@@ -73,3 +73,20 @@ Before building any feature, its spec in /docs/specs must be complete (all 21 as
 - Each phase plan in /docs/phases/phase-N.md lists the specs it uses.
 - Unknown numbers in a spec are marked PROPOSED; do not treat them as approved until the owner signs off.
 - Never delete owner-written text in a spec; mark doubts with "REVIEW:" and the reason.
+
+## Session hand-off: starting prompt and next-phase prompt
+
+The owner starts every phase in a **new session**. To make that possible:
+
+- **Starting prompt:** /docs/NEXT_SESSION_PROMPT.md always holds the exact text the owner pastes into a new session for the next piece of work. Read it at the start of every session; it says which phase is next.
+- **Rule: when a phase is completed, the agent must rewrite /docs/NEXT_SESSION_PROMPT.md** before ending the session. The new prompt must:
+  1. Name the next phase (number and title), the date written, and the phase just finished.
+  2. List the files to read first: AGENTS.md, the Agent Build Spec, docs/DECISIONS.md, docs/PROGRESS.md, docs/specs/README.md and every spec in the next docs/phases/phase-N.md.
+  3. Tell the new agent to stop if any of those specs is not "approved", and to name them.
+  4. Ask for a 5-line plan and the owner's "go" before coding.
+  5. Summarise what the next phase must build, in plain language, taken from its phase file and specs.
+  6. List open questions, known bugs and unfinished items carried over from the finished phase (also recorded in docs/PROGRESS.md).
+  7. End with the same finishing steps: tests for every rule, variant and transition; small commits; the "Phase N done" report; status updates in docs/specs/README.md; and rewriting this file again for the phase after.
+- If a phase is **not** finished when a session ends, rewrite the file as a "continue Phase N" prompt that says exactly where work stopped and what is left.
+- Keep only the current prompt in the file; older prompts live in git history.
+- In the "Phase N done" report, tell the owner: "The prompt for the next session is in docs/NEXT_SESSION_PROMPT.md."

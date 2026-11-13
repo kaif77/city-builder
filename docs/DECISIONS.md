@@ -2,6 +2,12 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-13 — Every phase starts in a new session from a ready-made prompt
+
+**Decision:** `docs/NEXT_SESSION_PROMPT.md` holds the exact prompt the owner pastes into a new agent session. It currently targets Phase 0. **Rule (in AGENTS.md, "Session hand-off"):** when a phase is completed, the agent must rewrite that file with the prompt for the next phase, including files to read, an approval check, what to build, carried-over issues and the finishing steps. If a phase is unfinished, it writes a "continue Phase N" prompt instead.
+
+**Why:** long sessions get confused and expensive. A fresh session per phase, started from one known prompt, keeps work consistent and lets the owner switch agents or tools safely.
+
 ## 2026-11-13 — Keep stricter road rules than the reference
 
 Hands-on tests showed the reference game accepts shallow junction angles, highways joined straight to streets, tiny drags without a message, and long water-side spans. **We keep our stricter approved rules** (20° minimum junction angle, highways only via ramps, a "too short" message, bridge span limits, bridge style by span). **Why:** fewer messy layouts, clearer feedback, and simpler traffic and junction geometry.
