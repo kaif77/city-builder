@@ -14,7 +14,9 @@ Buildings are what the city is made of. They grow on zoned lots, house people an
 - Decline: missing utilities, low land value, pollution or no services → unhappy → empty → abandoned.
 - Old buildings get an era and may join a heritage district ([districts](districts.md)).
 
-## 3. Validation (placed buildings)
+## 3. Validation
+Applies to placed buildings; grown buildings are validated by [zoning](zoning.md).
+
 
 | Blocked case | Message key → English |
 | --- | --- |
