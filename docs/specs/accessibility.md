@@ -1,0 +1,84 @@
+# Accessibility
+
+Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [languages](languages.md), [graphics-settings](graphics-settings.md), [hud-toolbar](hud-toolbar.md)
+
+## 1. Purpose
+More people can play comfortably: colour-blind safe overlays, larger UI, remappable keys, reduced motion.
+
+## 2. Core functionality
+- Colour-blind modes (protan, deutan, tritan) for overlays, zones and ghost previews; patterns in addition to colour everywhere.
+- UI scale 85–130 %.
+- Remappable keyboard shortcuts; full keyboard navigation of menus.
+- Reduced motion: no screen shake, softer camera, no head bob.
+- Subtitles/text for important sounds.
+
+## 3. Validation
+Key remap conflict: `msg.keys.conflict` → "{key} is already used for {action}. Swap them?"
+
+## 4. Edge cases
+Remapping Esc: not allowed (always cancel/pause).
+
+## 5. Controls & UI
+Settings → Interface / Controls.
+
+## 6. Feedback
+Preview of colour mode.
+
+## 7. Effects on other systems
+All UI and overlays.
+
+## 8. Game balance
+Not applicable.
+
+## 9. Game modes
+Same.
+
+## 10. Data & saving
+Preferences.
+
+## 11. Undo/redo
+"Reset to defaults" for keys.
+
+## 12. Performance
+No cost.
+
+## 13. Platforms & inputs
+Keyboard-only path through all menus.
+
+## 14. Languages & accessibility
+This feature.
+
+## 15. Stability & errors
+Invalid key map → defaults.
+
+## 16. Art & assets
+Patterns and palettes.
+
+## 17. Testing
+- Per colour mode (variants), overlays use the safe palette and patterns.
+- Given a conflicting remap, Then the swap prompt.
+- Given Esc remap attempt, Then refused.
+- Keyboard-only Playwright run through menus.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Option | Values |
+| --- | --- |
+| Colour mode | normal, protan, deutan, tritan |
+| UI scale | 85, 100, 115, 130 % |
+| Reduced motion | on/off |
+
+## 20. Lifecycle
+Not applicable - settings.
+
+## 21. Combinations & conversions
+Not applicable.
+
+## Out of scope
+Screen-reader play of the 3D map.
+
+## Open questions
+None.
