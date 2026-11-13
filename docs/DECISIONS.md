@@ -2,6 +2,24 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-13 — Phase 0–2 details
+
+| Topic | Decision |
+| --- | --- |
+| Road wear | Not in v1 |
+| Steep roads | Override key allows up to 15 % slope at double cost |
+| Tunnels under water | Not in v1 |
+| Bridge style | Automatic by span (beam / arch / cable) |
+| Traffic signals | Fixed 30-second cycle in v1 |
+| Roundabout prices | 2,000 / 4,000 / 7,000 |
+| Day length | 24 real minutes per game day at ×1 (adjustable 6–60) |
+| Autosaves | Keep the last 3 per city |
+| City styles | Looks only; 3 at start, one more every 2,000 residents |
+| Undo bulldoze | Restores the building and residents within 1 game hour |
+| Map expansion | Later; whole map open in v1 |
+
+The Phase 0–2 specs are **not yet signed off**; they stay draft until the owner approves them.
+
 ## 2026-11-13 — Owner answers to the first 10 open questions
 
 | Topic | Decision |

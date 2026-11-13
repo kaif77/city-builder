@@ -129,6 +129,6 @@ Preview ─▶ Built ─▶ Worn ─▶ Built (repaired)
 Underwater tunnels, opening (bascule) bridges, multi-deck bridges.
 
 ## Open questions
-1. Allow tunnels under water (needs extra rules) or keep them out of v1?
-2. Bridge styles chosen automatically by span, or let the player pick?
+1. ~~Tunnels under water~~ — decided 2026-11-13: not in v1 (validation `msg.structures.tunnelWater` stays).
+2. ~~Bridge style~~ — decided 2026-11-13: chosen automatically by span.
 3. Clearance values (6/8/12 m) OK?

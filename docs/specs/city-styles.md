@@ -106,5 +106,5 @@ Player-made styles; gameplay bonuses per style.
 
 ## Open questions
 1. ~~Which 3 styles ship first~~ — approved 2026-11-13: Garden City, Lankan Fort Town, Tropical Coast.
-2. Styles cosmetic only, or small bonuses?
-3. Unlock schedule (every 2,000 residents)?
+2. ~~Style effect~~ — decided 2026-11-13: looks only.
+3. ~~Unlock schedule~~ — decided 2026-11-13: 3 at start, one more every 2,000 residents.

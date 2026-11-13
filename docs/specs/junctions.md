@@ -116,5 +116,5 @@ Signals on a roundabout: not allowed. Roundabout with a ramp arm: allowed for la
 Custom signal timing editor, turbo roundabouts, interchanges designer (highway ramps cover it).
 
 ## Open questions
-1. Signal cycle fixed (30 s) or adaptive?
-2. Roundabout costs OK?
+1. ~~Signal cycle~~ — decided 2026-11-13: fixed 30 s in v1.
+2. ~~Roundabout costs~~ — decided 2026-11-13: approved (2,000 / 4,000 / 7,000).

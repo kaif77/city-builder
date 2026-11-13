@@ -111,4 +111,4 @@ Random map generator for players (map editor covers custom maps); real-world map
 ## Open questions
 1. ~~Starting money~~ — approved 2026-11-13: Classic 100,000, Tough 50,000, Sandbox unlimited.
 2. ~~Which 4 maps first~~ — approved: Green Valley, Tea Slopes, Coral Bay, Twin Lakes.
-3. Map expansion tiles (buy more land) in v1 or later?
+3. ~~Map expansion tiles~~ — decided 2026-11-13: later; the whole map is open in v1.

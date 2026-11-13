@@ -101,5 +101,5 @@ Duplicate city → new id; import of a duplicate id gets a new id.
 Cloud sync accounts (backlog).
 
 ## Open questions
-1. Keep last 3 autosaves?
+1. ~~Autosaves kept~~ — decided 2026-11-13: last 3 per city.
 2. Cloud sync later?

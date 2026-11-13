@@ -85,4 +85,4 @@ Combined with seasons for sun height.
 Real-world time sync.
 
 ## Open questions
-1. Default 24 minutes per day OK?
+1. ~~Day length~~ — decided 2026-11-13: 24 minutes per game day at ×1.

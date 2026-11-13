@@ -155,7 +155,7 @@ Values **approved by the owner as starting values on 2026-11-13**; stored in `ro
 | none | Preview | Tool active, drag starts | — | — |
 | Preview | Built | Release, all validations pass | aspect 3 rules | Cost charged |
 | Preview | none | Esc, tool switch, invalid release | — | No cost |
-| Built | Worn | Age ≥ 20 years (PROPOSED) | — | Capacity −10 %, upkeep +20 % |
+| Built | Worn (not in v1) | Age ≥ 20 years | — | Capacity −10 %, upkeep +20 % |
 | Worn | Built | Repair (cost 30 % of build) | money | — |
 | Built | Wrecked | Earthquake/tornado/meteor | — | Vehicles rerouted; closed |
 | Wrecked | Built | Repair the streets tool | money | — |
@@ -176,5 +176,5 @@ Toll roads, road-specific speed limits set by the player, lane painting per lane
 ## Open questions
 1. ~~Numbers in aspect 19~~ — approved as starting values (2026-11-13).
 2. ~~Refund rule~~ — approved: 100 % same day, 50 % later.
-3. Road wear after 20 years: keep or drop for v1?
-4. Steep override: allow up to 15 % at double cost?
+3. ~~Road wear~~ — decided 2026-11-13: not in v1 (the Worn state in aspect 20 is for a later update).
+4. ~~Steep override~~ — decided 2026-11-13: yes, up to 15 % at double cost.

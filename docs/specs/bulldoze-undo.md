@@ -95,5 +95,5 @@ A new action after undo clears the redo stack.
 History browser.
 
 ## Open questions
-1. Undo bulldoze restores residents within 1 hour?
+1. ~~Undo bulldoze~~ — decided 2026-11-13: yes, building and residents restored if undone within 1 game hour.
 2. ~~Refund rules~~ — approved 2026-11-13: 100 % same day, 50 % later, 0 % for grown buildings.
