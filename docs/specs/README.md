@@ -1,0 +1,69 @@
+# Feature Specs — Index
+
+Every feature follows [`/docs/standards/FEATURE_STANDARD.md`](../standards/FEATURE_STANDARD.md) (21 aspects). **No game code exists yet**, so every spec is a **draft** waiting for owner approval. "Aspects" counts filled headings; all 57 have 21/21. Specs marked † inherit some aspects from a parent spec by link (e.g. Education → Services); those links count as filled.
+
+Status values: draft → approved (owner signed) → built → tested.
+
+Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT.md) · phase plans in [`/docs/phases`](../phases/).
+
+| Feature | Spec | Phase | Status | Aspects |
+| --- | --- | --- | --- | --- |
+| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | draft | 21/21 |
+| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | draft | 21/21 |
+| Day/night & clock | [day-night.md](day-night.md) | 0, 15 | draft | 21/21 |
+| Saves & versioning | [saves.md](saves.md) | 0, 14 | draft | 21/21 |
+| Languages | [languages.md](languages.md) | 0, 15 | draft | 21/21 |
+| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | draft | 21/21 |
+| Terrain & editing | [terrain.md](terrain.md) | 1 | draft | 21/21 |
+| Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | draft | 21/21 |
+| Roads | [roads.md](roads.md) | 2 | draft | 21/21 |
+| Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | draft | 21/21 |
+| Junctions & roundabouts | [junctions.md](junctions.md) | 2 | draft | 21/21 |
+| Zoning | [zoning.md](zoning.md) | 3 | draft | 21/21 |
+| Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | draft | 21/21 |
+| Power | [power.md](power.md) | 4 | draft | 21/21 |
+| Water | [water.md](water.md) † | 4 | draft | 21/21 |
+| Sewage | [sewage.md](sewage.md) † | 4 | draft | 21/21 |
+| Garbage | [garbage.md](garbage.md) | 4 | draft | 21/21 |
+| Pollution | [pollution.md](pollution.md) | 4 | draft | 21/21 |
+| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | draft | 21/21 |
+| Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | draft | 21/21 |
+| Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | draft (REVIEW) | 21/21 |
+| Approval & happiness | [approval.md](approval.md) | 5 | draft | 21/21 |
+| Policies & decrees | [policies.md](policies.md) | 5 | draft | 21/21 |
+| Services (shared) | [services.md](services.md) | 6 | draft | 21/21 |
+| Education | [education.md](education.md) † | 6 | draft | 21/21 |
+| Health | [health.md](health.md) † | 6 | draft | 21/21 |
+| Police & crime | [police.md](police.md) † | 6 | draft | 21/21 |
+| Fire | [fire.md](fire.md) | 6, 10 | draft | 21/21 |
+| Deathcare | [deathcare.md](deathcare.md) † | 6 | draft | 21/21 |
+| Parks & recreation | [parks.md](parks.md) † | 6 | draft | 21/21 |
+| Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | draft | 21/21 |
+| Land value | [land-value.md](land-value.md) | 7 | draft | 21/21 |
+| Progression & unlocks | [progression.md](progression.md) | 7 | draft | 21/21 |
+| City info, advisors & feed | [city-info-feed.md](city-info-feed.md) | 8 | draft | 21/21 |
+| Industry, trade & neighbours | [industry-trade.md](industry-trade.md) | 9 | draft | 21/21 |
+| Disasters | [disasters.md](disasters.md) | 10 | draft | 21/21 |
+| Traffic & vehicles | [traffic.md](traffic.md) | 11 | draft | 21/21 |
+| Public transport | [public-transport.md](public-transport.md) | 11 | draft | 21/21 |
+| Rail, harbour, airport, taxi, bikes | [external-transport.md](external-transport.md) † | 11 | draft | 21/21 |
+| Game modes & scenarios | [game-modes.md](game-modes.md) | 12, 14 | draft (REVIEW) | 21/21 |
+| Building catalog & upgrades | [building-catalog.md](building-catalog.md) | 13 | draft | 21/21 |
+| Districts | [districts.md](districts.md) | 13 | draft | 21/21 |
+| Decoration & surfaces | [decoration-surfaces.md](decoration-surfaces.md) | 13 | draft | 21/21 |
+| Achievements & profile | [achievements.md](achievements.md) | 14 | draft | 21/21 |
+| Map editor | [map-editor.md](map-editor.md) | 14 | draft | 21/21 |
+| Walk mode | [walk-mode.md](walk-mode.md) | 15 | draft | 21/21 |
+| Drive mode | [drive-mode.md](drive-mode.md) | 15 | draft | 21/21 |
+| Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | 15 | draft | 21/21 |
+| Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15 | draft | 21/21 |
+| Tourism | [tourism.md](tourism.md) | 15 | draft | 21/21 |
+| Tutorial / first steps | [tutorial.md](tutorial.md) | 15 | draft | 21/21 |
+| Audio | [audio.md](audio.md) | 15 | draft | 21/21 |
+| Accessibility | [accessibility.md](accessibility.md) | 15 | draft | 21/21 |
+| Graphics settings | [graphics-settings.md](graphics-settings.md) | 15 | draft | 21/21 |
+| Photo mode | [photo-mode.md](photo-mode.md) | 15 | draft | 21/21 |
+| Performance | [performance.md](performance.md) | all, 16 | draft | 21/21 |
+| PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
+
+**Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
