@@ -1,0 +1,98 @@
+# Bulldoze & Undo
+
+Status: draft · Phase: 0 (undo bus), 3 (bulldoze) · Owner sign-off: ☐ · Related: [roads](roads.md), [buildings](buildings.md), [hud-toolbar](hud-toolbar.md)
+
+## 1. Purpose
+Remove things and take back mistakes safely, with clear refund rules.
+
+## 2. Core functionality
+- **Command log:** every player action is a command with `do`/`undo` and recorded money; undo stack 100 steps (`undo.maxSteps`), cleared on load.
+- **Bulldoze (B):** click or drag-box; hover label names the target and refund ("Refund {n}" or "No refund: you didn't build it; the lot stays empty until tomorrow").
+- Refund rules (`bulldoze.json`): placed by player same game day 100 %; later 50 %; grown buildings 0 %; roads per [roads](roads.md).
+- No confirm for single items; confirm for drag-box over > 10 items or any service/landmark.
+
+## 3. Validation
+
+| Blocked case | Message key → English |
+| --- | --- |
+| Heritage-protected | `msg.place.protected` → "{name} is protected." |
+| Ruin/active disaster area | allowed (clears ruin) |
+| Undo after something depends on it | `msg.undo.blockedByLater` → "Can't undo: something was built here since." |
+| Undo with nothing to undo | button disabled |
+
+## 4. Edge cases
+Bulldozing a power plant: dependants lose power (warning icons). Bulldozing a building with people: they leave over 1 day. Undo of bulldoze restores the building and its residents if within 1 game hour (PROPOSED).
+
+## 5. Controls & UI
+Bulldoze button/B; drag-box; Ctrl+Z / Ctrl+Y; undo/redo buttons.
+
+## 6. Feedback
+Crumble animation and dust (never instant disappear); refund toast.
+
+## 7. Effects on other systems
+Everything that depends on the removed thing.
+
+## 8. Game balance
+Refund rules stop build/demolish money farming.
+
+## 9. Game modes
+Sandbox: always 100 % (money ∞ anyway).
+
+## 10. Data & saving
+Undo stack not saved.
+
+## 11. Undo/redo
+This feature.
+
+## 12. Performance
+Drag-box over 500 items ≤ 100 ms.
+
+## 13. Platforms & inputs
+Touch: tap to select, Bulldoze button to confirm.
+
+## 14. Languages & accessibility
+Labels translated.
+
+## 15. Stability & errors
+Failed undo leaves state unchanged and shows a message.
+
+## 16. Art & assets
+Crumble effect, dust.
+
+## 17. Testing
+- Per refund row (variants), Given that case, Then the refund matches.
+- Given heritage, Then `msg.place.protected`.
+- Given a dependant built later, When undo, Then `msg.undo.blockedByLater`.
+- Given 101 actions, Then only the last 100 can be undone.
+- Given drag-box over 11 items, Then confirm appears.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Target | Refund | Confirm |
+| --- | --- | --- |
+| Player-placed, same day | 100 % | no |
+| Player-placed, later | 50 % | no |
+| Grown building | 0 % | no |
+| Service / landmark | 50 % | yes |
+| Road | per roads spec | no |
+| Ruin | — (costs clear price) | no |
+
+## 20. Lifecycle
+Command: Done → Undone → Redone; dropped when the stack exceeds 100 or after load.
+
+| From | To | Condition |
+| --- | --- | --- |
+| Done | Undone | Ctrl+Z, no dependants |
+| Undone | Redone | Ctrl+Y, still valid |
+
+## 21. Combinations & conversions
+A new action after undo clears the redo stack.
+
+## Out of scope
+History browser.
+
+## Open questions
+1. Undo bulldoze restores residents within 1 hour?
