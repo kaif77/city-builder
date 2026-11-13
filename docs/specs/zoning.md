@@ -1,0 +1,119 @@
+# Zoning
+
+Status: draft · Phase: 3 · Owner sign-off: ☐ · Related: [buildings](buildings.md), [roads](roads.md), [districts](districts.md), [population-demand](population-demand.md), [power](power.md), [water](water.md)
+
+## 1. Purpose
+Zoning tells the city what may grow where: homes, shops, offices or industry. The player paints land along roads; buildings then grow by themselves when there is demand and utilities.
+
+## 2. Core functionality
+- Brushes: rectangle drag, fill (fills an enclosed block), paint (freehand along a road), de-zone.
+- Zone cells must touch a road frontage within depth `zoning.maxDepthCells` = 4 cells (32 m).
+- Zone types and densities in aspect 19. Each cell stores `{zoneType, density, style}`; style comes from the district pen under it.
+- Cells group into **lots** automatically along frontage (1×1 to 4×4; variety from a seed).
+- A lot is **waiting** until it has road access, power and water; then it may start construction when demand for its type is above 0.
+- Painting cost: `zoning.costPerCell` = 0 in v1 (PROPOSED: zoning is free; buildings pay for themselves).
+- Live counter: "Zone: 12 tiles · Homes · European".
+
+## 3. Validation
+
+| Blocked case | Message key → English |
+| --- | --- |
+| No road within 4 cells | `msg.zoning.noRoad` → "Zones need a road next to them." (cells stay unpainted) |
+| On water | `msg.zoning.water` → "You can't zone on water." |
+| Slope > 35 % | `msg.zoning.tooSteep` → "Too steep to build here." |
+| Over existing buildings | cells under buildings are skipped silently; label shows "{n} cells skipped" |
+| Over roads / structures / tunnel portals | skipped silently |
+| Locked density | `msg.lock.population` → "Unlocks at {n} residents." |
+| Outside map | clipped |
+| Heritage-protected lot | `msg.place.protected` → "{name} is protected." |
+
+## 4. Edge cases
+- Re-zoning a cell with a building of another type: the building keeps running until it is abandoned or bulldozed; it is marked "wrong zone" and will not upgrade (PROPOSED).
+- De-zoning a waiting lot: lot removed instantly.
+- De-zoning under a building: building becomes "unzoned" and is abandoned after 7 days (PROPOSED) unless re-zoned.
+- Road removed later: zone remains but lots lose access → waiting with a warning.
+- Painting across two districts: each cell takes its own district's style.
+
+## 5. Controls & UI
+Zones button or `Z`; cards for each zone type + De-zone; brush mode buttons (rectangle, fill, paint). LMB drag to paint; RMB/Esc to stop. Touch: drag + "Apply". Hint strip: "Homes, shops, factories and offices grow on their own in your pen's style."
+
+## 6. Feedback
+Coloured cell overlay per type (with pattern for colour-blind mode), lightning/drop icons on waiting lots, feed posts: "The new lots have no power or water", advisor praise for first zone.
+
+## 7. Effects on other systems
+Demand ([population-demand](population-demand.md)), building growth ([buildings](buildings.md)), land value, traffic generation, utilities demand.
+
+## 8. Game balance
+Free zoning keeps early game simple. Exploit: zoning huge areas to pin demand — demand uses built buildings, not zoned cells; waiting lots decay to unzoned after 60 days without growth (PROPOSED).
+
+## 9. Game modes
+Same in all; Scenarios may lock types.
+
+## 10. Data & saving
+`zones: Uint8Array size² (type<<4 | density)`, `lots[{id, cells[], frontageEdgeId, state}]`.
+
+## 11. Undo/redo
+Each brush stroke is one undo step. Undo blocked for cells where construction has started.
+
+## 12. Performance
+Overlay drawn as one texture; lot splitting in the worker; ≤ 2 ms per stroke frame on 384.
+
+## 13. Platforms & inputs
+Mouse, touch; keyboard shortcuts for brush modes (`R` rectangle, `F` fill).
+
+## 14. Languages & accessibility
+Colour + pattern per zone type; labels translated.
+
+## 15. Stability & errors
+Lot generation failure leaves cells zoned but lotless; next tick retries.
+
+## 16. Art & assets
+Overlay patterns; icons per zone type. No 3D assets.
+
+## 17. Testing
+- Given a street, When homes are painted 3 cells deep, Then lots form and wait for utilities.
+- Given cells 6 deep, Then only 4 deep are zoned.
+- Given no road, Then `msg.zoning.noRoad`.
+- Given water, Then `msg.zoning.water`; Given 40 % slope, Then `msg.zoning.tooSteep`.
+- Per variant (each zone type × density), Given power+water+demand, Then a building of that type and density starts.
+- Given a locked density, Then `msg.lock.population`.
+- Lifecycle: test each transition; undo blocked after construction starts.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Zone | Densities | Typical buildings | Needs | Noise | Unlock |
+| --- | --- | --- | --- | --- | --- |
+| Homes | low / medium / high | houses / townhouses & walk-ups / apartment blocks & towers | road, power, water | — | low: start; medium: 500 res; high: 4,000 res |
+| Shops | low / high | corner shops / malls & department stores | road, power, water, customers | low | low: start; high: 2,000 res |
+| Offices | low / high | studios / office towers | road, power, water, educated workers | low | low: 1,000 res; high: 10,000 res |
+| Industry | general / farming / forestry / ore / oil | workshops, factories, farms, sawmills, mines, refineries | road, power, water, workers | high | general: start; specialised: 2,000 res |
+| De-zone | — | — | — | — | start |
+
+## 20. Lifecycle
+
+```text
+Unzoned ─paint─▶ Zoned ─lot formed─▶ Waiting ─utilities+demand─▶ Constructing ─▶ Built (see buildings)
+   ▲                                     │
+   └──────────── de-zone / 60 days idle ─┘
+```
+
+| From | To | Condition | Blocked by |
+| --- | --- | --- | --- |
+| Unzoned | Zoned | Paint | water, slope, no road |
+| Zoned | Waiting | Lot formed | — |
+| Waiting | Constructing | Road + power + water + demand > 0 | missing utility (icon) |
+| Waiting | Unzoned | De-zone or 60 days idle | — |
+
+## 21. Combinations & conversions
+Painting a different zone over a zoned cell replaces it (no building) or marks the building "wrong zone" (with building). Shops + homes mixed lots: not in v1 (mixed-use buildings exist as catalogue items).
+
+## Out of scope
+Mixed-use zoning, zone height limits per cell (handled by policies).
+
+## Open questions
+1. Free zoning (PROPOSED) or a small cost per cell?
+2. Idle zone decay after 60 days?
+3. "Wrong zone" buildings: abandon after 7 days or keep forever?
