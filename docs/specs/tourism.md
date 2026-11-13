@@ -83,4 +83,4 @@ Heritage districts boost attractiveness.
 Events/festivals scheduling.
 
 ## Open questions
-1. Tourism in v1 or later?
+1. ~~Tourism in v1?~~ — yes, decided 2026-11-13.

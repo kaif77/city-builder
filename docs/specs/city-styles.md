@@ -105,6 +105,6 @@ District style change converts future buildings; "Rebuild now" converts existing
 Player-made styles; gameplay bonuses per style.
 
 ## Open questions
-1. Which 3 styles ship first?
+1. ~~Which 3 styles ship first~~ — approved 2026-11-13: Garden City, Lankan Fort Town, Tropical Coast.
 2. Styles cosmetic only, or small bonuses?
 3. Unlock schedule (every 2,000 residents)?

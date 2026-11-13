@@ -87,10 +87,12 @@ Status draft. Owner sign-off ☐.
 | Zone | Densities | Typical buildings | Needs | Noise | Unlock |
 | --- | --- | --- | --- | --- | --- |
 | Homes | low / medium / high | houses / townhouses & walk-ups / apartment blocks & towers | road, power, water | — | low: start; medium: 500 res; high: 4,000 res |
-| Shops | low / high | corner shops / malls & department stores | road, power, water, customers | low | low: start; high: 2,000 res |
-| Offices | low / high | studios / office towers | road, power, water, educated workers | low | low: 1,000 res; high: 10,000 res |
-| Industry | general / farming / forestry / ore / oil | workshops, factories, farms, sawmills, mines, refineries | road, power, water, workers | high | general: start; specialised: 2,000 res |
+| Shops | low / medium / high | corner shops / shopping parades / malls & department stores | road, power, water, customers | low | low: start; medium: 1,000 res; high: 4,000 res |
+| Offices | low / medium / high | studio offices / office blocks / office towers | road, power, water, educated workers | low | low: 1,000 res; medium: 4,000 res; high: 10,000 res |
+| Industry | low / medium / high | workshops / factories / large plants | road, power, water, workers | high | low: start; medium: 1,000 res; high: 4,000 res |
 | De-zone | — | — | — | — | start |
+
+**Owner decision (2026-11-13):** every zone type has **3 densities** (low / medium / high). Specialised industry (farming, forestry, ore, oil) is a separate option on industry zones that sit on a matching resource; see [industry-trade](industry-trade.md).
 
 ## 20. Lifecycle
 

@@ -123,6 +123,6 @@ District taxes combine with city taxes (override replaces the city rate in that 
 Property tax, bonds trading, inflation.
 
 ## Open questions
-1. Tax max 30 % (research) vs 20 % (Build Guide) — which?
+1. ~~Tax max 30 % vs 20 %~~ — decided 2026-11-13: **0–30 %, residents get angry above 14 %**.
 2. Base tax per resident per point 0.21?
 3. Default tax 9 %?

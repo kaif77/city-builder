@@ -96,4 +96,4 @@ Transfer stations link lines; bus line can be upgraded to tram along the same ro
 Timetables per minute.
 
 ## Open questions
-1. Include trams in v1?
+1. ~~Include trams in v1?~~ — yes, decided 2026-11-13.

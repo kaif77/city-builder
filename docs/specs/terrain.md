@@ -178,7 +178,8 @@ Committed ──later build on cells──▶ Locked for undo
 Underground caves, dynamic water flow simulation, tides, volcanoes erupting.
 
 ## Open questions
-1. Cell size 8 m (PROPOSED) — fine for the look?
-2. Terrain cost ¢1 per m³ (PROPOSED) and Tough × 1.5 — acceptable?
-3. Lock hill/mountain stamps behind 500 residents, or always free?
-4. Max height 400 m / min −60 m (PROPOSED)?
+All four were **approved as drafted by the owner on 2026-11-13**:
+1. ~~Cell size~~ — 8 m.
+2. ~~Terrain cost~~ — 1 per m³ moved; Tough × 1.5.
+3. ~~Hill/mountain lock~~ — unlocks at 500 residents in Classic/Tough.
+4. ~~Height limits~~ — max 400 m, min −60 m.

@@ -6,7 +6,7 @@ Status: draft · Phase: 5 · Owner sign-off: ☐ · Related: [budget-taxes](budg
 Loans let a growing city borrow for big projects and survive bad times. A credit rating rewards careful players with cheaper loans and punishes risky ones. Debt that runs out of control can end a Classic or Tough game.
 
 ## 2. Core functionality
-REVIEW: the Build Guide asks for 3 loan sizes, max 3 active loans, credit rating, bonds and debt consequences; the Agent Build Spec (from research) uses one bank loan at a time with escalating tiers and refinancing. This spec **combines both** (PROPOSED); the owner must choose.
+**Owner decision (2026-11-13):** use the Build Guide model: **3 loan sizes, up to 3 active loans, credit rating AAA–D, city bonds later**. The research "one loan with growing tiers" model is not used. Refinancing stays only as a scenario/story event.
 
 - **Loan offers:** three sizes, each with amount, interest (flat %), term in game days (`loans.json`).
 - **Max active loans:** 3 (Build Guide). Taking a loan credits the treasury at once and posts "The bank lent you {amount}."
@@ -87,7 +87,7 @@ Bank icons, rating badges.
 - Per lifecycle transition, one test; undo within the hour.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐. REVIEW item in aspect 2 must be resolved.
+Status draft. Owner sign-off ☐. Loan model decided by the owner on 2026-11-13.
 
 ## 19. Variants
 
@@ -131,7 +131,7 @@ Two loans can be consolidated into one at the current rating's rate (PROPOSED, f
 Variable interest rates, inflation.
 
 ## Open questions
-1. **Choose the model:** 3 sizes / max 3 loans (Build Guide) or one loan with tiers (research)? This spec proposes the Build Guide model.
+1. ~~Choose the model~~ — decided: 3 sizes, max 3 loans, credit rating.
 2. Loan amounts, interest and terms (aspect 19)?
 3. Early repayment fee 2 %?
 4. Takeover after 12 months (Classic) / 6 months (Tough)?

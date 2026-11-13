@@ -95,4 +95,4 @@ Rail + metro transfer stations; cargo rail feeds industry.
 High-speed rail, helicopters.
 
 ## Open questions
-1. Which of these ship in v1 vs later?
+1. ~~Which ship in v1?~~ — decided 2026-11-13: rail, harbour and airport are in v1 (with taxis, bikes, footpaths).

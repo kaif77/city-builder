@@ -109,6 +109,6 @@ A city cannot change map later. Size cannot grow in v1 (map expansion tiles are 
 Random map generator for players (map editor covers custom maps); real-world maps.
 
 ## Open questions
-1. Starting money per mode (PROPOSED 100k / 50k)?
-2. Which 4 maps first?
+1. ~~Starting money~~ — approved 2026-11-13: Classic 100,000, Tough 50,000, Sandbox unlimited.
+2. ~~Which 4 maps first~~ — approved: Green Valley, Tea Slopes, Coral Bay, Twin Lakes.
 3. Map expansion tiles (buy more land) in v1 or later?

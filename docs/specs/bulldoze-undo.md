@@ -96,3 +96,4 @@ History browser.
 
 ## Open questions
 1. Undo bulldoze restores residents within 1 hour?
+2. ~~Refund rules~~ — approved 2026-11-13: 100 % same day, 50 % later, 0 % for grown buildings.

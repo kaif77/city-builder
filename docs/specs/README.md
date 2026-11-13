@@ -28,7 +28,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Pollution | [pollution.md](pollution.md) | 4 | draft | 21/21 |
 | Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | draft | 21/21 |
 | Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | draft | 21/21 |
-| Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | draft (REVIEW) | 21/21 |
+| Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | draft | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | draft | 21/21 |
 | Policies & decrees | [policies.md](policies.md) | 5 | draft | 21/21 |
 | Services (shared) | [services.md](services.md) | 6 | draft | 21/21 |
@@ -47,7 +47,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Traffic & vehicles | [traffic.md](traffic.md) | 11 | draft | 21/21 |
 | Public transport | [public-transport.md](public-transport.md) | 11 | draft | 21/21 |
 | Rail, harbour, airport, taxi, bikes | [external-transport.md](external-transport.md) † | 11 | draft | 21/21 |
-| Game modes & scenarios | [game-modes.md](game-modes.md) | 12, 14 | draft (REVIEW) | 21/21 |
+| Game modes & scenarios | [game-modes.md](game-modes.md) | 12, 14 | draft | 21/21 |
 | Building catalog & upgrades | [building-catalog.md](building-catalog.md) | 13 | draft | 21/21 |
 | Districts | [districts.md](districts.md) | 13 | draft | 21/21 |
 | Decoration & surfaces | [decoration-surfaces.md](decoration-surfaces.md) | 13 | draft | 21/21 |
@@ -55,7 +55,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Map editor | [map-editor.md](map-editor.md) | 14 | draft | 21/21 |
 | Walk mode | [walk-mode.md](walk-mode.md) | 15 | draft | 21/21 |
 | Drive mode | [drive-mode.md](drive-mode.md) | 15 | draft | 21/21 |
-| Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | 15 | draft | 21/21 |
+| Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | after v1 | draft (later) | 21/21 |
 | Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15 | draft | 21/21 |
 | Tourism | [tourism.md](tourism.md) | 15 | draft | 21/21 |
 | Tutorial / first steps | [tutorial.md](tutorial.md) | 15 | draft | 21/21 |

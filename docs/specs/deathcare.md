@@ -82,5 +82,5 @@ Closed cemetery converts to a memorial park.
 Religious variants.
 
 ## Open questions
-1. Keep deathcare in v1 (not in research)?
+1. ~~Keep deathcare in v1?~~ — yes, decided 2026-11-13.
 2. Own tab or under Health?

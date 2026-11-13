@@ -2,7 +2,7 @@
 
 Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
-**Goal:** Tutorial, audio, settings, languages, accessibility, graphics presets, photo mode, day/night visuals, seasons and weather, tourism, walk, drive, outbreak.
+**Goal:** Tutorial, audio, settings, languages, accessibility, graphics presets, photo mode, day/night visuals, seasons and weather, tourism, walk, drive. (Outbreak mode moved to after v1 on 2026-11-13.)
 
 ## Specs used in this phase
 
@@ -21,7 +21,6 @@ Every spec below must be **approved** before building starts and **tested** befo
 | [tourism](../specs/tourism.md) | draft |
 | [walk-mode](../specs/walk-mode.md) | draft |
 | [drive-mode](../specs/drive-mode.md) | draft |
-| [outbreak-mode](../specs/outbreak-mode.md) | draft |
 
 ## Done when
 

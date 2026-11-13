@@ -2,7 +2,7 @@
 
 Status: draft · Phase: 12 (scenarios), 14 (modes) · Owner sign-off: ☐ · Related: [budget-taxes](budget-taxes.md), [loans-credit](loans-credit.md), [disasters](disasters.md), [achievements](achievements.md)
 
-REVIEW: the Build Guide and Agent Build Spec use **Career / Sandbox / Scenarios (campaigns + challenges)**. This audit's brief names **Sandbox / Classic / Tough / Scenarios**. This spec maps Career → Classic and adds Tough as a harder Classic (PROPOSED). Owner to confirm.
+**Owner decision (2026-11-13):** modes are **Sandbox / Classic / Tough / Scenarios**. "Career" in older documents means Classic. Starting money approved: Classic 100,000, Tough 50,000, Sandbox unlimited.
 
 ## 1. Purpose
 Let players choose how they want to play: freely build, run a real city, face a hard challenge, or follow goals.
@@ -70,7 +70,7 @@ Scenario cover art (original).
 - Given daily challenge, Then same seed for all players that day.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐. REVIEW at top must be resolved.
+Status draft. Owner sign-off ☐. Mode names and starting money decided by the owner on 2026-11-13.
 
 ## 19. Variants
 
@@ -102,6 +102,6 @@ Classic → Sandbox one-way.
 Online co-op (backlog), global leaderboards (needs server).
 
 ## Open questions
-1. Confirm mode names (Classic/Tough vs Career).
+1. ~~Confirm mode names~~ — decided: Sandbox / Classic / Tough / Scenarios.
 2. Allow Classic → Sandbox switch?
 3. Number of scenarios at launch (3 PROPOSED)?

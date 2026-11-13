@@ -1,6 +1,8 @@
 # Outbreak Mode
 
-Status: draft · Phase: 15 (explore modes) · Owner sign-off: ☐ · Related: [walk-mode](walk-mode.md), [game-modes](game-modes.md)
+Status: draft · Phase: after v1 (backlog) · Owner sign-off: ☐ · Related: [walk-mode](walk-mode.md), [game-modes](game-modes.md)
+
+**Owner decision (2026-11-13):** outbreak mode is **not in v1**. Keep this spec for a later free update; do not build it in Phase 15.
 
 ## 1. Purpose
 An optional cartoon (not gory) survival game inside your own city: survive waves of original "shamblers" for N nights. The city keeps its buildings when you leave.
@@ -87,4 +89,4 @@ Not applicable.
 Online co-op outbreak.
 
 ## Open questions
-1. Keep outbreak mode at all for v1 (brand fit)?
+1. ~~Keep for v1?~~ — decided 2026-11-13: moved to after v1.

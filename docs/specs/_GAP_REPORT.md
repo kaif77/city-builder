@@ -48,7 +48,24 @@ No code exists, so nothing is broken *today*. The real risk is that an agent bui
 
 ## 5. Open questions for the owner (grouped by feature)
 
-### Answer these first (they block Phase 0–2 or change data shapes)
+### Answered by the owner on 2026-11-13
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Game modes | Sandbox / Classic / Tough / Scenarios ("Career" = Classic) |
+| 2 | Loans model | 3 sizes, up to 3 active loans, credit rating AAA–D, bonds later |
+| 3 | Tax range | 0–30 %, residents angry above 14 % |
+| 4 | Road numbers | Approved as starting values |
+| 5 | Terrain numbers | Approved: 8 m cells, 1 per m³, 400 m / −60 m, hills unlock at 500 residents |
+| 6 | Zone densities | 3 densities for every zone type; specialised industry is an option on industry zones |
+| 7 | First styles and maps | Garden City, Lankan Fort Town, Tropical Coast · Green Valley, Tea Slopes, Coral Bay, Twin Lakes |
+| 8 | Starting money | Classic 100,000, Tough 50,000, Sandbox unlimited |
+| 9 | v1 scope | Keep deathcare, tourism, trams, rail, harbour, airport. **Outbreak mode moves to after v1.** |
+| 10 | Refunds | 100 % same day, 50 % later, 0 % for grown buildings |
+
+This resolves contradictions 2, 3, 4, 5, 9 and 12 in section 4. The specs themselves stay **draft** until you sign each one off.
+
+### Original list (kept for history)
 
 1. **Game modes:** Sandbox / Classic / Tough / Scenarios, or keep "Career"? ([game-modes](game-modes.md))
 2. **Loans model:** 3 sizes with max 3 loans + credit rating (Build Guide), or one loan at a time with tiers (research)? ([loans-credit](loans-credit.md))
