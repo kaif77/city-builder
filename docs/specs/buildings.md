@@ -13,6 +13,8 @@ Buildings are what the city is made of. They grow on zoned lots, house people an
 - Levels 1–5 (homes) / 1–3 (others); each level adds capacity and tax. Upgrade automatic when land value, services and demand pass thresholds (`buildings.levels[n].requires`), or bought early from the inspector with a shown payback ("pays back in N days").
 - Decline: missing utilities, low land value, pollution or no services → unhappy → empty → abandoned.
 - Old buildings get an era and may join a heritage district ([districts](districts.md)).
+- **Home parking at night:** homes generate parked cars at night; shortage shown in the inspector ("14 cars at home at night: 8 in their own spaces, 6 with no space; no lot with free spaces within 100 m: build one nearby") and lowers happiness slightly.
+- **Utility badges** in the inspector include duration and cause for failures, e.g. "garbage for 6 d: landfill full".
 
 ## 3. Validation
 Applies to placed buildings; grown buildings are validated by [zoning](zoning.md).

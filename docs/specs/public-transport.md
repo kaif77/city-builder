@@ -13,6 +13,8 @@ Transit moves many people with less traffic. Players draw lines, place stops and
 - Mode choice per trip: time by car vs transit (walk to stop + wait + ride) vs walk/bike.
 - Fares income; operating cost per vehicle per day.
 - Control centre: line map, riders/day per line, cost, coverage ("54 % of residents have a stop nearby").
+- **Line card** (click a line): colour picker; mode, stop count and whether it is a loop; **vehicles stepper** (−/+); **fare stepper** (−/+); riders a day; load %; **headway** ("every 12 min"); round-trip time ("circle 70 min"); people waiting now; fares a day; daily expenses; warnings such as "A stop is gone: the line passes by" with a fix button ("Take off the line"); buttons Route (edit), Pause line, Delete.
+- Headway = round-trip time ÷ vehicles; adding vehicles shortens waits and raises ridership and cost.
 
 ## 3. Validation
 
@@ -69,6 +71,10 @@ Buses, trams, metro trains, stops, stations (original designs); 3 LODs.
 - Validation rows each tested.
 - Given a jam, Then bus frequency drops.
 - Given free transit policy, Then ridership +30 %.
+- Given a 70-minute loop with 6 buses, Then the line card shows "every 12 min".
+- Given the fare raised, Then fares/day change and ridership falls per `transport.fareElasticity`.
+- Given a stop bulldozed, Then the card warns "A stop is gone" and "Take off the line" repairs the route.
+- Given Pause line, Then its vehicles return to depot and its expenses stop.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.

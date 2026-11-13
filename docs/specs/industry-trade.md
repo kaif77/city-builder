@@ -9,7 +9,13 @@ Industry makes goods; shops sell them; trade with the outside world balances sho
 - Chains: farming (fields → food plant), forestry (forest → sawmill → furniture), ore (mine → steel), oil (well → refinery → plastics); general factories make goods from imports if no chain.
 - Goods move by truck (and rail/ship if built); shops consume goods; shortage → shop income −50 %, posts "Shelves are empty".
 - Map-edge connections (highway, rail, port) for import/export at prices in `trade.json`.
-- Neighbour towns (2–4): role, population, tax, mood; commuters in/out; **deals**: requests to buy spare capacity (power, water, sewage, garbage) for N days at about 2× base price with an answer deadline; Help/Decline.
+- Neighbour towns (2–4): role, population (growing toward a target), tax, mood (unfriendly / neutral / friendly); commuters in/out shown as a "cross-border commute" counter; **deals**: requests to buy spare capacity (power, water, sewage, garbage) for N days at about 2× base price with an answer deadline; Help/Decline.
+- **Deals tab (player-initiated trade):** pick a neighbour; each resource row shows our surplus or shortage, a quantity stepper (−/+) and a button: **Sell** (+₵/day) for a surplus, **Hand over** (−₵/day, we pay them) for a shortage such as garbage. Contracts run daily until changed.
+- **Relationship memory:** each neighbour keeps a score with visible reasons, e.g. "help when asked +15", "a request left unanswered −5 / −13". The score sets mood, deal prices and how often they ask. Unanswered requests **do** cost relationship (PROPOSED values from research).
+- **Joint projects:** a neighbour may propose a shared build (e.g. a shortcut road between towns) with our share paid up front; **Chip in** raises the relationship, makes commuting easier and raises both towns' growth targets; **Decline** is free but lowers the score slightly.
+- **Neighbour events:** news lines that change their needs for a few days (a drought → keen to buy water; a new factory → need power, water and workers; an election → tax change).
+- **Competition:** a nicer neighbour can lure residents away ("life's nicer there right now"); shown on their card with the commuter count.
+- **District manager** (Region → Manager tab, unlocks at 6,000 residents): see [districts](districts.md).
 
 ## 3. Validation
 
@@ -65,6 +71,11 @@ Farms, sawmills, mines, wells, refineries; trucks; 3 LODs.
 - Given no spare, Then Help disabled.
 - Given deadline passed, Then expired.
 - Given no edge connection, Then trade blocked message.
+- Given a power surplus, When Sell 13 MW to a neighbour, Then +₵/day appears in the budget and supply drops by 13 MW.
+- Given a garbage shortage, When Hand over 21 t, Then −₵/day and the shortage shrinks by 21 t.
+- Given a request left unanswered past its deadline, Then that neighbour's score drops by the configured amount and the reason is listed.
+- Given Chip in on a joint project, Then money is charged, the score rises, commuting time between the towns drops and both growth targets rise.
+- Given a neighbour event "drought", Then their water deal price rises for its duration.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
@@ -104,3 +115,5 @@ Stock markets.
 ## Open questions
 1. Include all 4 chains in v1?
 2. Number of neighbour towns?
+3. Relationship values: +15 for help, −5 to −13 for ignoring (PROPOSED from research)?
+4. Joint projects in v1, or later?

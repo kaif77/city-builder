@@ -9,7 +9,9 @@ Districts are named areas the player paints. Each district can have its own styl
 - District brush paints cells (size S/M/L). Each district: name (1–24 chars), colour, style pen, tax overrides, policies, heritage flag.
 - Unpainted cells belong to "City" (default district) with the map-chosen style ("pale tiles").
 - "Rebuild now" option: re-skins existing buildings to the district's style over 7 days (cost 10 % of building value, PROPOSED).
-- Heritage district: chosen from an old building's inspector ("Historic district"); buildings inside cannot be bulldozed or replaced; +5 % land value (PROPOSED).
+- **Two kinds of district tools** (as seen in research): a **style brush** (paints the style pen onto cells) and a **named district** made by **outlining a block** and giving it a name, which then shows on the map. Taxes, policies and heritage apply to named districts.
+- Heritage district: from an old building's inspector ("Historic district…") the game asks the player to outline the block and name it, then declare it historic; buildings inside cannot be bulldozed or replaced; +5 % land value (PROPOSED).
+- **District manager** (unlocks at 6,000 residents, Region → Manager): hand a finished named district to an automatic manager who buys extra power and water from neighbours when short, keeps its services funded and handles complaints, for a monthly fee (PROPOSED 2 % of the district's taxes). The player can take the district back at any time.
 - Max districts: `districts.max` = 64.
 - Names shown on the map (toggle "hide names").
 
@@ -72,6 +74,8 @@ Style icons; heritage plaque prop.
 - Given heritage, When bulldoze, Then `msg.place.protected`.
 - Given rebuild now, Then buildings re-skin over 7 days and cost is charged.
 - Per variant and lifecycle transition, one test.
+- Given Historic District on an old building, Then the outline tool opens; Given a named outline, Then "declare historic" becomes available.
+- Given 5,999 residents, Then District manager is locked ("Unlocks at 6,000 residents"); Given 6,000 and a named district handed over, Then shortages in that district are bought automatically and the fee is charged.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
@@ -107,3 +111,4 @@ District-specific budgets for services.
 ## Open questions
 1. Per-district tax limit ±5 points?
 2. Heritage +5 % land value and 30-year rule?
+3. District manager in v1? Fee 2 % of district taxes (PROPOSED)?
