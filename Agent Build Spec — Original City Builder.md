@@ -260,7 +260,7 @@ Every player-facing string is an i18n key with variables (`{count}`, `{cost}`); 
 | E-DIS-04 | Fire, no fire service | Spread each hour; much worse | Our |
 | E-DIS-05 | Clear rubble / repair streets | Live counts and prices; toast | Obs |
 | E-DEAL-01 | Deal request | Help/Decline, deadline, capacity reserved | Obs |
-| E-DEAL-02 | Deal expires | Request disappears, no penalty | Inf |
+| E-DEAL-02 | Deal expires unanswered | Request disappears; that neighbour's relationship drops (e.g. −5 / −13, shown as "a request left unanswered") | Obs (corrected after pass 6) |
 | E-DEAL-03 | Accept without spare capacity | Help disabled with reason | Inf |
 | E-SAVE-01 | New city on free tier | Confirm "will be erased" (our game: unlimited slots, no erase) | Obs |
 | E-SAVE-02 | Leave with unsaved | "Save your city?" Cancel / Don't save / Save | Obs |

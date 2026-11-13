@@ -454,6 +454,20 @@ Opening the game on a 375 px phone viewport redirects to an app page: "**We stro
 
 Tabs: Leisure 26 (benches, picnic, bistro sets, bandstand), Play & Sport 14 (Snail Hopscotch ₡20 … Play Fortress ₡4,000), Water 14 (Pond Edge ₡40/m, Canal ₡90/m, fountains up to ₡5,000), Garden 20 (hedges ₡30/m … Rose Garden ₡1,200), Power 7 (lamps ₡140–₡900), one more 17-item tab (name not read), Household 10 (bins, bike share, clock), Fences & Paths 23 (paths ₡14/m … Colonnade ₡260/m, plazas ₡500–₡600), and a 1,481-item library count. Items are priced **per piece or per metre**.
 
+## 3f. Addendum — sixth pass (one full check-play, day 65)
+
+Screenshots 106–113. All Observed. The campaign city had kept running to day 65: 3,900 residents, ₵1.4 M, approval 38 % (30 % housing tax and cut services still set), and the **landfill was full** (garbage meter 0, red).
+
+- **Welcome screen (F1):** tabs "Where to start" and "Keys"; a compact controls table and three starter tips (style pen, stretching buildings, "Ctrl+Z undoes anything, and you get your money back"). (106)
+- **Region → Deals tab (new):** per neighbour, per resource: our surplus or shortage, a quantity stepper and **Sell** (e.g. 13 MW → +₵261/day) or **Hand over** (garbage shortage: we pay ₵628/day to send 21 t). Player-initiated trade, not only incoming requests. (107)
+- **Region → Manager tab (new):** "District manager — unlocks at 6,000 residents. Hand a finished district over to the manager. They'll buy extra power and water, keep services running, and deal with complaints." (108)
+- **Neighbour memory and joint projects (new):** cards show "They remember: help when asked +15, a request left unanswered −5 / −13"; a request to build a **shortcut road together** (our share ₵5,306 up front; Chip in / Decline). After Chip in the town turned **friendly** and its growth target rose 12,500 → 13,000. Neighbour news lines change needs (drought → buy water; new cannery → need power, water, workers; elected a mayor, tax stays). A resort town was **luring our residents** ("life's nicer there right now", 57 commute here). This corrects the earlier inference that ignoring a request has no penalty. (109, 110)
+- **Bus line card (new):** colour picker, "Bus, stops: 20, loop", buses stepper (6), fare stepper (₵2), 337 riders a day, load 24 %, every 12 min, circle 70 min, waiting now, fares ₵674/day vs expenses ₵780/day, warning "A stop is gone: the line passes by" with "Take off the line", Route / Pause / Delete. (111)
+- **Inspector extras:** home parking at night ("14 cars at home at night: 8 in their own spaces, 6 with no space") and a timed failure badge "garbage for 6 d: landfill full". (112)
+- **Historic district flow:** the inspector's "Historic District…" opens the **Districts outline tool**: "Outline a block and name it. Then you can declare it historic." Named districts are drawn by outlining a block, separate from the style brush. (113)
+
+All of these are now in the specs: [industry-trade](docs/specs/industry-trade.md), [public-transport](docs/specs/public-transport.md), [districts](docs/specs/districts.md), [buildings](docs/specs/buildings.md); E-DEAL-02 corrected in the Agent Build Spec.
+
 ## 4. Coverage summary
 
 | Area | Observed | Inferred | Unknown | Screenshots |
