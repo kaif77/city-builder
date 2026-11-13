@@ -1,0 +1,85 @@
+# Pollution (Air, Ground/Water, Noise)
+
+Status: draft · Phase: 4 · Owner sign-off: ☐ · Related: [power](power.md), [sewage](sewage.md), [garbage](garbage.md), [health](health.md), [land-value](land-value.md), [seasons-weather](seasons-weather.md)
+
+## 1. Purpose
+Cities make a mess. Pollution makes places less pleasant, lowers land value and makes people sick, pushing players to separate industry from homes and choose cleaner options.
+
+## 2. Core functionality
+- **Air:** from industry, coal/gas plants, incinerators, traffic. Drifts with a global wind vector (default east, changes with weather). Decays over distance.
+- **Ground/water:** from landfills, industry, sewage outfalls; spreads in water bodies downstream.
+- **Noise:** from roads (by type and traffic), industry, airports; does not drift.
+- Grids per type, updated hourly; homes "in smog" counted for the Smog layer.
+
+## 3. Validation
+Not applicable for direct input; placement warnings belong to sources ([power](power.md)).
+
+## 4. Edge cases
+- Wind change moves smog over homes suddenly: approval dips are smoothed over 1 day.
+- Rain halves air pollution for that day.
+- Pollution on water flowing off the map: removed.
+
+## 5. Controls & UI
+Smog, Dirty Water layers; noise shown in Building Info; pins mark worst spots.
+
+## 6. Feedback
+Haze shader, smoke plumes, brown water, coughing posts.
+
+## 7. Effects on other systems
+Health, land value, approval (top gripes), tourism, demand.
+
+## 8. Game balance
+Clean options cost more; parks and trees absorb 10 % air pollution nearby (PROPOSED).
+
+## 9. Game modes
+Tough: effects × 1.5.
+
+## 10. Data & saving
+Grids not saved (recomputed from sources over 1 day on load), wind direction saved.
+
+## 11. Undo/redo
+Not applicable - derived from sources.
+
+## 12. Performance
+Three 128×128 coarse grids even on 384 maps; ≤ 2 ms/hour.
+
+## 13. Platforms & inputs
+Read-only.
+
+## 14. Languages & accessibility
+Layers with colour-blind ramps.
+
+## 15. Stability & errors
+Keep previous grid on failure.
+
+## 16. Art & assets
+Haze, plume particles, water tint.
+
+## 17. Testing
+- Given a factory and east wind, Then smog appears east of it.
+- Given rain, Then air pollution halves.
+- Given an outfall, Then water pollution spreads downstream only.
+- Per variant (type), Given a source, Then the right grid rises and decays with distance.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Type | Sources | Drift | Decay distance | Main effects |
+| --- | --- | --- | --- | --- |
+| Air | industry, coal/gas, incinerator, traffic | wind | 400 m | health, land value, approval |
+| Ground/water | landfill, industry, outfalls | water flow | 600 m along water | health, water quality |
+| Noise | roads, industry, airport, rail | none | 120 m | land value, approval |
+
+## 20. Lifecycle
+Not applicable - a continuous field, not an object.
+
+## 21. Combinations & conversions
+Air + noise both count in approval gripes; trees reduce air and noise.
+
+## Out of scope
+Light pollution, climate change.
+
+## Open questions
+1. Wind changes with weather or fixed per map?

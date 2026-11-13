@@ -1,0 +1,99 @@
+# Approval & Happiness
+
+Status: draft · Phase: 5 · Owner sign-off: ☐ · Related: [budget-taxes](budget-taxes.md), [services](services.md), [pollution](pollution.md), [game-modes](game-modes.md)
+
+## 1. Purpose
+Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tells the player what is wrong, and in Classic/Tough a long low approval can end the game.
+
+## 2. Core functionality
+- Approval = weighted average of building happiness, each from components (`balance.json → approval.*`): taxes (curve), service coverage, funding cuts, pollution, commute, crime, health, land value, decrees, disaster aftermath.
+- Tax curve (PROPOSED, from research scale): 0 % → +6, 5 % → +4, 9 % → 0, 14 % → −4, 20 % → −14, 30 % → −25.
+- Funding at 0 %: police −2, fire −1, health −3, education −3, parks −2 (PROPOSED for last two).
+- `approvalBreakdown()` returns the top 3 gripes in plain sentences for the Approval layer and advisors.
+
+## 3. Validation
+Not applicable - computed value.
+
+## 4. Edge cases
+- Approval 0 % for 30 days (Classic/Tough): "voted out" ending (see [game-modes](game-modes.md)).
+- New city with no residents: approval shows "—".
+
+## 5. Controls & UI
+Top bar % with tooltip; Approval layer with gripes and "Why?"; advisors.
+
+## 6. Feedback
+Street/yard tint by local approval; posts from citizens; warning at < 40 %.
+
+## 7. Effects on other systems
+Growth rate, people leaving, scenario goals, game over.
+
+## 8. Game balance
+Exploit: tax holiday decree spam → cooldown 30 days per decree.
+
+## 9. Game modes
+Sandbox: no voting out. Classic: voted out after 30 days < 20 %. Tough: after 14 days < 25 %.
+
+## 10. Data & saving
+`approval.history[]`, decree cooldowns saved.
+
+## 11. Undo/redo
+Not applicable - derived.
+
+## 12. Performance
+Hourly, ≤ 1 ms.
+
+## 13. Platforms & inputs
+Read-only.
+
+## 14. Languages & accessibility
+Gripes are template sentences with variables; translated.
+
+## 15. Stability & errors
+Clamp 0–100.
+
+## 16. Art & assets
+Tint ramp; face icons.
+
+## 17. Testing
+- Per tax point in the curve (variants), Given that rate, Then the component equals the table value.
+- Given police funding 0 %, Then −2.
+- Given 30 days < 20 % in Classic, Then voted-out screen; in Sandbox, nothing.
+- Given causes, Then the top 3 gripes are sorted by size.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Component | Range | Source |
+| --- | --- | --- |
+| Taxes | +6 … −25 | tax curve |
+| Service coverage | 0 … +10 | services |
+| Funding cuts | 0 … −13 | budget |
+| Pollution | 0 … −15 | pollution |
+| Commute | +3 … −10 | traffic |
+| Crime | 0 … −10 | police |
+| Decrees | +4 … +9 for 1 day | policies |
+| Disaster | −10 for 3 days | disasters |
+
+## 20. Lifecycle
+
+```text
+Normal ─<40 %─▶ Unhappy ─<20 % for 30 days (Classic)─▶ Voted out (game over, reload offered)
+Unhappy ─≥40 %─▶ Normal
+```
+
+| From | To | Condition |
+| --- | --- | --- |
+| Normal | Unhappy | < 40 % |
+| Unhappy | Voted out | mode threshold and days |
+| Unhappy | Normal | ≥ 40 % |
+
+## 21. Combinations & conversions
+Not applicable - single value.
+
+## Out of scope
+Elections with candidates.
+
+## Open questions
+1. Voted-out thresholds per mode?
