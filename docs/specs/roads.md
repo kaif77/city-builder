@@ -1,0 +1,180 @@
+# Roads
+
+Status: draft · Phase: 2 · Owner sign-off: ☐ · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
+
+## 1. Purpose
+Roads are the skeleton of the city. Zones only grow along roads, utilities' pipes follow them, and every vehicle and citizen moves on them. Drawing roads should feel like sketching with a pencil.
+
+## 2. Core functionality
+- Draw by dragging: straight, curve (3-point), arc, or free-angle. Start from empty ground or snap to an existing road (end, side, or junction).
+- Snapping: to road ends within `roads.snap.endMeters` = 6 m, to road sides at any point, to 15° angle steps while Shift is held (`roads.snap.angleStepDeg` = 15).
+- Minimum segment length 8 m; minimum curve radius per type (table in aspect 19).
+- Height profile (key V): follow terrain / constant grade / level. Level stepper −/+ in 5.4 m steps (PgUp/PgDn); Shift for 1 m, Alt+Shift for 0.5 m.
+- Max grade per type (aspect 19). Steeper → refused, unless "steep override" (Shift+V) which allows up to 15 % on any type with a cost × 2.
+- Side treatment (M / Shift+M): auto / slope / retaining wall.
+- Cost = length × `costPerTile` (per 8 m) × slope multiplier × terrain type multiplier; shown live before release.
+- Auto street furniture: lamps every 24 m, kerbs, crosswalks at junctions, lane markings.
+- Roads carry water and sewage pipes and power distribution automatically.
+- Surface (asphalt, setts, brick, cobbles, gravel, dirt) as a cosmetic option, with "Repaint" for existing roads.
+- Upkeep per tile per day (`roads.<type>.upkeepPerTile`).
+
+## 3. Validation
+
+| Blocked case | Rule | Message key → English |
+| --- | --- | --- |
+| Too steep | grade > type max (no override) | `msg.roads.tooSteep` → "Too steep for this road. Try a gentler route, a viaduct or a tunnel." |
+| Over water without structure | crossing water cells | Auto-converts to a bridge if span ≤ max; else `msg.roads.spanTooLong` → "Too far to bridge here. Find a narrower crossing." |
+| Through a building | overlap with any building footprint | `msg.place.blocked` → "Blocked by {name} and {n} more." |
+| Too sharp a curve | radius < type minimum | `msg.roads.tooSharp` → "That bend is too sharp. Make the curve wider." |
+| Too short | length < 8 m | `msg.roads.tooShort` → "That road is too short." |
+| Angle too tight at a junction | angle between roads < 20° | `msg.roads.angleTooTight` → "Roads meet at too narrow an angle." |
+| Junction too close | new junction < 16 m from another | `msg.roads.junctionTooClose` → "Too close to another junction." |
+| Outside map | any point outside bounds | `msg.place.outside` → "That goes off the map." |
+| Not enough money | cost > money (Classic/Tough) | `msg.money.notEnough` → "Not enough money for this. You need {cost}." |
+| Locked type | type unlock not reached | `msg.lock.population` → "Unlocks at {n} residents." |
+| Through a landmark or heritage building | protected | `msg.place.protected` → "{name} is protected." |
+| Highway joins street directly | highways connect only via ramps | `msg.roads.needsRamp` → "Highways connect through ramps." |
+
+Every variant row in aspect 19 has its own max grade, min radius and span limit checked by these rules.
+
+## 4. Edge cases
+- Dragging off the window: drag continues; release outside commits the road up to the last valid point.
+- Road crossing a zone: zone cells under the road are cleared; buildings are not.
+- Road along a riverbank with partial water cells: becomes an embankment (cost × 1.3) if water depth < 1 m, else bridge.
+- Two roads overlapping along the same line: merge into one with the higher type.
+- Ending a road in the middle of nowhere: allowed (dead end); turnaround added if length > 64 m.
+- Money runs out exactly at commit: cost is checked at release; no partial road.
+- Esc mid-drag: cancels without cost.
+- Tool switch mid-drag: cancels.
+- Paused game: roads build instantly (construction time 0 in v1) but traffic starts when time runs.
+
+## 5. Controls & UI
+- Open: Roads button or `T`. Panel tabs: Streets, Curbside, Wide, Highway, Traffic control, Surface.
+- Toolbar above panel: Straight / Curve / Arc / Free / Ramp / Roundabout; level −/+ stepper; surface dropdown; lane profile dropdown.
+- LMB drag to draw; release to build; RMB or Esc cancels; Ctrl+Z undo.
+- Touch: drag with one finger; a "Build" button confirms; two fingers move the camera.
+- Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.
+
+## 6. Feedback
+- Ghost road in green (valid) or red (blocked) with the blocker label.
+- Live cost and length label; grade % shown when > 3 %.
+- On build: road "paints" along the curve (200 ms), lamps pop in, a soft brush sound.
+- Advisor post on first road.
+
+## 7. Effects on other systems
+Zoning frontage ([zoning](zoning.md)); pipes and power ([water](water.md), [sewage](sewage.md), [power](power.md)); traffic graph ([traffic](traffic.md)); noise pollution ([pollution](pollution.md)); land value (main streets +, highways −); service reach by road time ([services](services.md)); garbage truck routes.
+
+## 8. Game balance
+- Cheap streets, expensive avenues/highways; upkeep makes over-building costly.
+- Exploit: drawing a long road then deleting for refunds → refund 100 % only within the same game day, else 50 % (`roads.refund.*`).
+- Exploit: roads everywhere for land value → highways reduce land value within 32 m.
+
+## 9. Game modes
+
+| Mode | Difference |
+| --- | --- |
+| Sandbox | All types unlocked, free |
+| Classic | Costs and unlocks as listed |
+| Tough | Costs × 1.25, upkeep × 1.25 |
+| Scenarios | May restrict types |
+
+## 10. Data & saving
+`roads.nodes[{id,x,y,z}]`, `roads.edges[{id,from,to,typeId,curve:{cx,cy},profile,levels[],surface,sideL,sideR,builtDay}]`. Save version bump adds new fields with defaults.
+
+## 11. Undo/redo
+Each drawn road = one undo step (edges + nodes + money). Undo blocked if a building now depends on the road for access (`msg.undo.blockedByLater`). Redo re-validates.
+
+## 12. Performance
+Road mesh generated per edge; instanced lamps; chunked batching. Drawing preview ≤ 3 ms per frame on a 384 map with 3,000 buildings. Phone on Low: no lamp lights, simplified kerbs.
+
+## 13. Platforms & inputs
+Mouse + keyboard full; touch with Build button; gamepad not supported for drawing in v1.
+
+## 14. Languages & accessibility
+All labels translated. Valid/blocked ghost uses colour plus pattern (hatched red). Grade label text readable at UI scale 85–130 %.
+
+## 15. Stability & errors
+Self-intersecting splines are rejected with `msg.roads.invalidShape` → "That shape won't work. Try a simpler line." Graph rebuild errors logged; the road is rolled back.
+
+## 16. Art & assets
+Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces as textures. Licences in `ASSETS.md`.
+
+## 17. Testing
+- Given flat ground, When a street is dragged 80 m, Then a road of 10 tiles is built and money drops by 10 × cost.
+- Per variant (aspect 19), Given a grade above that type's max, When released, Then `msg.roads.tooSteep` shows and nothing is built.
+- Per variant, Given a curve below its min radius, Then `msg.roads.tooSharp`.
+- Given a house in the path, Then `msg.place.blocked` names the house.
+- Given water ≤ max span, Then a bridge is built ([road-structures](road-structures.md)).
+- Given water > max span, Then `msg.roads.spanTooLong`.
+- Given a 15° junction angle, Then `msg.roads.angleTooTight`.
+- Given a junction 10 m from another, Then `msg.roads.junctionTooClose`.
+- Given a highway dragged into a street, Then `msg.roads.needsRamp`.
+- Given money 1 below cost, Then `msg.money.notEnough`; Given exact money, Then built and money = 0.
+- Given steep override on, Given a 12 % grade street, Then built at cost × 2.
+- Undo/redo per variant; undo blocked when a building depends on the road.
+- Lifecycle transitions in aspect 20 each have one test.
+- Snap tests: end snap within 6 m, side snap, 15° step with Shift.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Type | Lanes | One-way | Speed km/h | Capacity (veh/h) | Cost/tile | Upkeep/tile/day | Max grade | Min radius | Max bridge span | Noise | Unlock |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street | 2 | no | 40 | 600 | 60 | 0.5 | 10 % | 12 m | 64 m | low | start |
+| One-way, 1 lane | 1 | yes | 40 | 400 | 50 | 0.4 | 10 % | 10 m | 64 m | low | start |
+| One-way, 2 lanes | 2 | yes | 50 | 900 | 70 | 0.6 | 10 % | 14 m | 64 m | low | 500 res |
+| Boulevard (tree median) | 4 | no | 50 | 1,400 | 140 | 1.2 | 8 % | 24 m | 96 m | med | 1,000 res |
+| Pedestrian street | 0 cars | — | walk | 2,000 ppl | 90 | 0.6 | 12 % | 8 m | 48 m | none | 500 res |
+| Curbside: street + parking | 2 | no | 40 | 550 | 160 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Curbside: street + tree walks | 2 | no | 40 | 600 | 150 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Main street (shops-friendly) | 2 | no | 30 | 500 | 165 | 1.1 | 8 % | 12 m | 64 m | low | 2,000 res |
+| Four-lane road | 4 | no | 60 | 2,000 | 180 | 1.4 | 8 % | 30 m | 128 m | med | 2,000 res |
+| Avenue (4 lanes + median) | 4 | no | 60 | 2,200 | 240 | 1.8 | 7 % | 36 m | 128 m | med | 4,000 res |
+| Highway | 4–6 | per side | 100 | 4,000 | 320 | 2.5 | 6 % | 120 m | 256 m | high | 10,000 res |
+| Highway ramp | 1 | yes | 60 | 1,200 | 200 | 1.5 | 8 % | 40 m | 128 m | med | with highway |
+| Bridge | as base type | — | — | — | base × 3 | base × 2 | — | — | see type | — | see [road-structures](road-structures.md) |
+| Viaduct | as base type | — | — | — | base × 4 | base × 2.5 | — | — | — | — | see [road-structures](road-structures.md) |
+| Tunnel | as base type | — | — | — | base × 6 | base × 3 | — | — | — | — | see [road-structures](road-structures.md) |
+
+All values PROPOSED; stored in `roads.json`.
+
+## 20. Lifecycle
+
+```text
+(none) ─drag─▶ Preview ─release ok─▶ Built ─time─▶ Worn (after 20 years) ─repair─▶ Built
+                  │                    │
+                  └─invalid/Esc─▶ (none)├─bulldoze─▶ (none)
+                                       ├─disaster─▶ Wrecked ─repair─▶ Built
+                                       └─upgrade─▶ Built (new type)
+```
+
+| From | To | Condition | Blocked by | People / money / vehicles |
+| --- | --- | --- | --- | --- |
+| none | Preview | Tool active, drag starts | — | — |
+| Preview | Built | Release, all validations pass | aspect 3 rules | Cost charged |
+| Preview | none | Esc, tool switch, invalid release | — | No cost |
+| Built | Worn | Age ≥ 20 years (PROPOSED) | — | Capacity −10 %, upkeep +20 % |
+| Worn | Built | Repair (cost 30 % of build) | money | — |
+| Built | Wrecked | Earthquake/tornado/meteor | — | Vehicles rerouted; closed |
+| Wrecked | Built | Repair the streets tool | money | — |
+| Built | Built (upgraded) | Draw a higher type over it | slope/radius of new type | Pay difference; traffic keeps flowing |
+| Built | none | Bulldoze | buildings depending on it (warning only) | Refund per rule; vehicles rerouted |
+
+## 21. Combinations & conversions
+- Street meets street: junction ([junctions](junctions.md)).
+- Different types meet: junction takes the larger type's style; lane counts taper over 16 m.
+- Highway meets anything: only via ramp.
+- Upgrade/downgrade: draw a new type over an existing road; pay the difference (downgrade refunds 50 % of the difference).
+- Road over water → bridge; road into hill → tunnel offer; raised road → viaduct ([road-structures](road-structures.md)).
+- Pedestrian street meets street: crosswalk junction, cars blocked.
+
+## Out of scope
+Toll roads, road-specific speed limits set by the player, lane painting per lane.
+
+## Open questions
+1. All numbers in aspect 19 are PROPOSED; approve or adjust.
+2. Refund rule (100 % same day, 50 % later)?
+3. Road wear after 20 years: keep or drop for v1?
+4. Steep override: allow up to 15 % at double cost?
