@@ -1,0 +1,86 @@
+# Tourism
+
+Status: draft · Phase: 15 (expansion module) · Owner sign-off: ☐ · Related: [parks](parks.md), [building-catalog](building-catalog.md), [external-transport](external-transport.md)
+
+## 1. Purpose
+Attractions and hotels bring visitors who spend money, adding income and life to the city.
+
+## 2. Core functionality
+- Attractiveness score from landmarks, parks, heritage, beaches, weather, safety, cleanliness.
+- Visitors/day = attractiveness × access (rail, airport, harbour, highway).
+- Visitors need hotel beds; spend per visitor at shops and attractions → tourism income.
+- Chronicle shows tourists.
+
+## 3. Validation
+Hotels follow building rules. Tourism module toggle in settings.
+
+## 4. Edge cases
+No hotels: visitors are day-trippers (spend 40 %). Disaster: tourism −50 % for 7 days.
+
+## 5. Controls & UI
+Tourism tab in Townsfolk/Budget; attractiveness breakdown.
+
+## 6. Feedback
+Tour buses, visitors with cameras, posts.
+
+## 7. Effects on other systems
+Budget, traffic, shops demand, noise.
+
+## 8. Game balance
+Tourism should be a bonus, not the main income.
+
+## 9. Game modes
+Toggle; Tough: crime affects more.
+
+## 10. Data & saving
+`tourism{attractiveness, visitorsHistory[]}`.
+
+## 11. Undo/redo
+Not applicable - derived.
+
+## 12. Performance
+Daily computation.
+
+## 13. Platforms & inputs
+All.
+
+## 14. Languages & accessibility
+Translated.
+
+## 15. Stability & errors
+Clamp values.
+
+## 16. Art & assets
+Hotels per style, tour buses; 3 LODs.
+
+## 17. Testing
+- Given a landmark and rail access, Then visitors > 0 and income rises.
+- Given no hotels, Then spend × 0.4.
+- Per hotel type (variants), beds and cost per table.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Hotel | Beds | Cost | Unlock |
+| --- | --- | --- | --- |
+| Guesthouse | 20 | 3,000 | 1,000 res |
+| Hotel | 120 | 12,000 | 4,000 res |
+| Grand hotel | 400 | 40,000 | 10,000 res |
+
+## 20. Lifecycle
+Visitor: Arriving → Staying → Leaving (aggregate).
+
+| From | To | Condition |
+| --- | --- | --- |
+| Arriving | Staying | bed available |
+
+## 21. Combinations & conversions
+Heritage districts boost attractiveness.
+
+## Out of scope
+Events/festivals scheduling.
+
+## Open questions
+1. Tourism in v1 or later?
