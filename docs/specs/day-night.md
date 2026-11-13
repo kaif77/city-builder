@@ -1,0 +1,88 @@
+# Day/Night & Game Clock
+
+Status: draft · Phase: 0 (clock), 15 (visuals) · Owner sign-off: ☐ · Related: [seasons-weather](seasons-weather.md), [power](power.md), [hud-toolbar](hud-toolbar.md)
+
+## 1. Purpose
+A calendar and clock drive the simulation; a day/night cycle with lit windows makes the city feel alive.
+
+## 2. Core functionality
+- Calendar starts at the city's start year; default **24 real minutes per game day at ×1** (`time.minutesPerDay`, slider 6–60).
+- Speeds: pause, ×1, ×2, ×4 (keys P/1/2/3).
+- Day/night: sun path, colour grading; windows light one by one in the evening; street lamps on at dusk.
+- Options: "day turns into night" on/off; presets Morning/Afternoon/Evening/Night (fixed light).
+
+## 3. Validation
+Not applicable - settings only; slider limits enforce 6–60 min.
+
+## 4. Edge cases
+Pause in menus (setting): clock freezes while menus open. Construction only advances while time runs.
+
+## 5. Controls & UI
+Top bar clock, speed buttons, Weather & Time panel.
+
+## 6. Feedback
+Smooth transitions; ambient sound changes at night.
+
+## 7. Effects on other systems
+Solar power, traffic peaks (rush hours), crime at night (+), tourism nightlife.
+
+## 8. Game balance
+Not applicable.
+
+## 9. Game modes
+Scenarios may fix speed limits.
+
+## 10. Data & saving
+`time{day, minute, speed, minutesPerDay, cycleOn, fixedPreset}`.
+
+## 11. Undo/redo
+Not applicable.
+
+## 12. Performance
+Lighting baked into shader uniforms; window lights via instance attribute.
+
+## 13. Platforms & inputs
+All.
+
+## 14. Languages & accessibility
+Clock 24 h / 12 h by locale.
+
+## 15. Stability & errors
+Clock never moves backwards; on load clamp.
+
+## 16. Art & assets
+Sky gradients, light presets.
+
+## 17. Testing
+- Per speed (variants), Given 1 real minute, Then game minutes advance 60/120/240 (at 24 min/day).
+- Given cycle off and preset Night, Then lighting fixed.
+- Given pause in menus on, When a menu opens, Then the clock stops.
+
+## 18. Documentation & sign-off
+Status draft. Owner sign-off ☐.
+
+## 19. Variants
+
+| Speed | Game minutes per real second (24 min/day) |
+| --- | --- |
+| Pause | 0 |
+| ×1 | 1 |
+| ×2 | 2 |
+| ×4 | 4 |
+
+## 20. Lifecycle
+Dawn → Day → Dusk → Night → Dawn.
+
+| From | To | Condition |
+| --- | --- | --- |
+| Night | Dawn | 05:30 |
+| Day | Dusk | 18:30 |
+
+## 21. Combinations & conversions
+Combined with seasons for sun height.
+
+## Out of scope
+Real-world time sync.
+
+## Open questions
+1. Default 24 minutes per day OK?
