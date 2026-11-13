@@ -1,6 +1,6 @@
 # Saves & Versioning
 
-Status: draft · Phase: 0 (version field), 14 (full) · Owner sign-off: ☐ · Related: [game-modes](game-modes.md), [maps-new-city](maps-new-city.md), [pwa-release](pwa-release.md)
+Status: approved · Phase: 0 (version field), 14 (full) · Owner sign-off: ☑ 2026-11-13 · Related: [game-modes](game-modes.md), [maps-new-city](maps-new-city.md), [pwa-release](pwa-release.md)
 
 ## 1. Purpose
 Players never lose their cities. Saves live on the device, autosave often, can be exported and imported, and old saves always load after updates.
@@ -70,7 +70,7 @@ Thumbnails rendered at save time (256×160).
 - Given two tabs, Then the second is read-only.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

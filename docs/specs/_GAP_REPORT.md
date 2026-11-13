@@ -67,7 +67,7 @@ This resolves contradictions 2, 3, 4, 5, 9 and 12 in section 4. The specs themse
 
 ### Phase 0–2 details answered on 2026-11-13
 
-Road wear: not in v1 · steep override: 15 % at double cost · no tunnels under water · bridge style automatic · signals fixed 30 s · roundabout prices approved · 24 min game day · keep 3 autosaves · styles looks-only, one more every 2,000 residents · undo bulldoze within 1 hour · map expansion later. **Still open for Phases 0–2:** hotkeys for Surfaces and More, bridge clearances (6 / 8 / 12 m), cloud sync later, who translates Sinhala and Tamil, reference test devices. **Phase 0–2 specs are not signed off yet.**
+Road wear: not in v1 · steep override: 15 % at double cost · no tunnels under water · bridge style automatic · signals fixed 30 s · roundabout prices approved · 24 min game day · keep 3 autosaves · styles looks-only, one more every 2,000 residents · undo bulldoze within 1 hour · map expansion later. **Still open for Phases 0–2:** hotkeys for Surfaces and More, bridge clearances (6 / 8 / 12 m), cloud sync later, who translates Sinhala and Tamil, reference test devices. **Phase 0–2 specs were approved by the owner on 2026-11-13 (not built; owner asked not to build yet).**
 
 ### Original list (kept for history)
 

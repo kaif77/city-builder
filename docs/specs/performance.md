@@ -1,6 +1,6 @@
 # Performance
 
-Status: draft · Phase: all (budgets), 16 (final pass) · Owner sign-off: ☐ · Related: [graphics-settings](graphics-settings.md), every feature's aspect 12
+Status: approved · Phase: all (budgets), 16 (final pass) · Owner sign-off: ☑ 2026-11-13 · Related: [graphics-settings](graphics-settings.md), every feature's aspect 12
 
 ## 1. Purpose
 The game must stay smooth as cities grow, on laptops and phones.
@@ -58,7 +58,7 @@ Asset size budgets per model (LOD0 ≤ 5k tris for houses).
 - Given 3,000 buildings, Then tick ≤ budget.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

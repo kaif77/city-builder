@@ -1,6 +1,6 @@
 # Bulldoze & Undo
 
-Status: draft · Phase: 0 (undo bus), 3 (bulldoze) · Owner sign-off: ☐ · Related: [roads](roads.md), [buildings](buildings.md), [hud-toolbar](hud-toolbar.md)
+Status: approved · Phase: 0 (undo bus), 3 (bulldoze) · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [buildings](buildings.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 Remove things and take back mistakes safely, with clear refund rules.
@@ -67,7 +67,7 @@ Crumble effect, dust.
 - Given drag-box over 11 items, Then confirm appears.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

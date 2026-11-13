@@ -1,6 +1,6 @@
 # Languages
 
-Status: draft · Phase: 0 (framework), 15 (translations) · Owner sign-off: ☐ · Related: [accessibility](accessibility.md)
+Status: approved · Phase: 0 (framework), 15 (translations) · Owner sign-off: ☑ 2026-11-13 · Related: [accessibility](accessibility.md)
 
 ## 1. Purpose
 Play in your own language. All player-facing text comes from translation files.
@@ -60,7 +60,7 @@ Fonts with licences.
 - Given 130 % scale and Tamil, Then no clipped text in key panels.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

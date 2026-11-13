@@ -1,6 +1,6 @@
 # Day/Night & Game Clock
 
-Status: draft · Phase: 0 (clock), 15 (visuals) · Owner sign-off: ☐ · Related: [seasons-weather](seasons-weather.md), [power](power.md), [hud-toolbar](hud-toolbar.md)
+Status: approved · Phase: 0 (clock), 15 (visuals) · Owner sign-off: ☑ 2026-11-13 · Related: [seasons-weather](seasons-weather.md), [power](power.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 A calendar and clock drive the simulation; a day/night cycle with lit windows makes the city feel alive.
@@ -59,7 +59,7 @@ Sky gradients, light presets.
 - Given pause in menus on, When a menu opens, Then the clock stops.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

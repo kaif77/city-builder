@@ -1,6 +1,6 @@
 # Roads
 
-Status: draft · Phase: 2 · Owner sign-off: ☐ · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
+Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
 
 ## 1. Purpose
 Roads are the skeleton of the city. Zones only grow along roads, utilities' pipes follow them, and every vehicle and citizen moves on them. Drawing roads should feel like sketching with a pencil.
@@ -116,7 +116,7 @@ Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces
 - Snap tests: end snap within 6 m, side snap, 15° step with Shift.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

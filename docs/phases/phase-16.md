@@ -10,7 +10,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [performance](../specs/performance.md) | draft |
+| [performance](../specs/performance.md) | approved |
 | [pwa-release](../specs/pwa-release.md) | draft |
 
 ## Done when

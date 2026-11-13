@@ -1,6 +1,6 @@
 # Junctions, Roundabouts & Traffic Control
 
-Status: draft · Phase: 2 · Owner sign-off: ☐ · Related: [roads](roads.md), [road-structures](road-structures.md), [traffic](traffic.md)
+Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [road-structures](road-structures.md), [traffic](traffic.md)
 
 ## 1. Purpose
 Where roads meet, the game builds a correct junction automatically: kerbs, crosswalks, markings and right of way. Players can upgrade busy junctions to roundabouts or add signals to keep traffic flowing.
@@ -79,7 +79,7 @@ Signs, signals, roundabout centre islands per city style (3 LODs).
 - Lifecycle transitions and undo tested per row.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

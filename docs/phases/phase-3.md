@@ -12,7 +12,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 | --- | --- |
 | [zoning](../specs/zoning.md) | draft |
 | [buildings](../specs/buildings.md) | draft |
-| [bulldoze-undo](../specs/bulldoze-undo.md) | draft |
+| [bulldoze-undo](../specs/bulldoze-undo.md) | approved |
 
 ## Done when
 

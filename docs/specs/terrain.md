@@ -1,6 +1,6 @@
 # Terrain & Terrain Editing
 
-Status: draft · Phase: 1 · Owner sign-off: ☐ · Related: [maps-new-city](maps-new-city.md), [roads](roads.md), [road-structures](road-structures.md), [buildings](buildings.md), [map-editor](map-editor.md)
+Status: approved · Phase: 1 · Owner sign-off: ☑ 2026-11-13 · Related: [maps-new-city](maps-new-city.md), [roads](roads.md), [road-structures](road-structures.md), [buildings](buildings.md), [map-editor](map-editor.md)
 
 ## 1. Purpose
 The ground the city stands on: hills, valleys, rivers, lakes and coast. Players can reshape it to make room, add water features or create scenic spots. Slopes matter: they change what can be built and how much it costs.
@@ -128,7 +128,7 @@ Terrain shader with blended ground types, cliffs and retaining walls (3 LODs: fu
 - Lifecycle: test each transition in aspect 20.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐. Numbers marked PROPOSED need approval.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

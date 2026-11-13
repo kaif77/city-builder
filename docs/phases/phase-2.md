@@ -10,10 +10,10 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [roads](../specs/roads.md) | draft |
-| [road-structures](../specs/road-structures.md) | draft |
-| [junctions](../specs/junctions.md) | draft |
-| [bulldoze-undo](../specs/bulldoze-undo.md) | draft |
+| [roads](../specs/roads.md) | approved |
+| [road-structures](../specs/road-structures.md) | approved |
+| [junctions](../specs/junctions.md) | approved |
+| [bulldoze-undo](../specs/bulldoze-undo.md) | approved |
 
 ## Done when
 

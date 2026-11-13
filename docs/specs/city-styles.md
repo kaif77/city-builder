@@ -1,6 +1,6 @@
 # City Styles ("pens")
 
-Status: draft · Phase: 0.5 (look), 13 (content) · Owner sign-off: ☐ · Related: [districts](districts.md), [building-catalog](building-catalog.md), [buildings](buildings.md)
+Status: approved · Phase: 0.5 (look), 13 (content) · Owner sign-off: ☑ 2026-11-13 · Related: [districts](districts.md), [building-catalog](building-catalog.md), [buildings](buildings.md)
 
 ## 1. Purpose
 A style is a complete look for buildings, street furniture and landmarks. Players pick a style like a pen and paint districts with it, so one city can mix neighbourhoods with different characters. All styles are free in our game.
@@ -66,7 +66,7 @@ Per style: palette, roof/facade kits, 4–5 landmarks, street furniture, icons. 
 - Lifecycle: Locked → Unlocked → Active test.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

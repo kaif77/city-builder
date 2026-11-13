@@ -10,7 +10,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [city-styles](../specs/city-styles.md) | draft |
+| [city-styles](../specs/city-styles.md) | approved |
 | [districts](../specs/districts.md) | draft |
 | [building-catalog](../specs/building-catalog.md) | draft |
 | [decoration-surfaces](../specs/decoration-surfaces.md) | draft |

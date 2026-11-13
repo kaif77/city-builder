@@ -10,12 +10,12 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [hud-toolbar](../specs/hud-toolbar.md) | draft |
-| [bulldoze-undo](../specs/bulldoze-undo.md) | draft |
-| [languages](../specs/languages.md) | draft |
-| [saves](../specs/saves.md) | draft |
-| [day-night](../specs/day-night.md) | draft |
-| [performance](../specs/performance.md) | draft |
+| [hud-toolbar](../specs/hud-toolbar.md) | approved |
+| [bulldoze-undo](../specs/bulldoze-undo.md) | approved |
+| [languages](../specs/languages.md) | approved |
+| [saves](../specs/saves.md) | approved |
+| [day-night](../specs/day-night.md) | approved |
+| [performance](../specs/performance.md) | approved |
 
 ## Done when
 

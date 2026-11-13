@@ -1,6 +1,6 @@
 # Road Structures: Bridges, Viaducts, Tunnels
 
-Status: draft · Phase: 2 · Owner sign-off: ☐ · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
+Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
 
 ## 1. Purpose
 Let roads cross water, valleys and hills, and pass over or under other roads. They make interesting terrain usable and enable highway interchanges.
@@ -88,7 +88,7 @@ Bridge styles: beam (short), arch (medium), cable-stayed (long) chosen by span; 
 - One test per variant row and per lifecycle transition (aspect 20), including undo.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

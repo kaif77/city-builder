@@ -1,6 +1,6 @@
 # Maps & New City Wizard
 
-Status: draft · Phase: 1 · Owner sign-off: ☐ · Related: [terrain](terrain.md), [game-modes](game-modes.md), [saves](saves.md), [city-styles](city-styles.md)
+Status: approved · Phase: 1 · Owner sign-off: ☑ 2026-11-13 · Related: [terrain](terrain.md), [game-modes](game-modes.md), [saves](saves.md), [city-styles](city-styles.md)
 
 ## 1. Purpose
 Lets the player pick where and how to start a city: a map, a size, a starting style and a mode. Good maps give variety (coast, mountains, river) and replay value.
@@ -75,7 +75,7 @@ Thumbnail per map and size; loading illustration; licences in `ASSETS.md`.
 - Lifecycle: one test per transition.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 

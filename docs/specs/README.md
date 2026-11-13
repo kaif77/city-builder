@@ -8,17 +8,17 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
-| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | draft | 21/21 |
-| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | draft | 21/21 |
-| Day/night & clock | [day-night.md](day-night.md) | 0, 15 | draft | 21/21 |
-| Saves & versioning | [saves.md](saves.md) | 0, 14 | draft | 21/21 |
-| Languages | [languages.md](languages.md) | 0, 15 | draft | 21/21 |
-| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | draft | 21/21 |
-| Terrain & editing | [terrain.md](terrain.md) | 1 | draft | 21/21 |
-| Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | draft | 21/21 |
-| Roads | [roads.md](roads.md) | 2 | draft | 21/21 |
-| Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | draft | 21/21 |
-| Junctions & roundabouts | [junctions.md](junctions.md) | 2 | draft | 21/21 |
+| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | approved | 21/21 |
+| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | approved | 21/21 |
+| Day/night & clock | [day-night.md](day-night.md) | 0, 15 | approved | 21/21 |
+| Saves & versioning | [saves.md](saves.md) | 0, 14 | approved | 21/21 |
+| Languages | [languages.md](languages.md) | 0, 15 | approved | 21/21 |
+| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | approved | 21/21 |
+| Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
+| Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
+| Roads | [roads.md](roads.md) | 2 | approved | 21/21 |
+| Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | approved | 21/21 |
+| Junctions & roundabouts | [junctions.md](junctions.md) | 2 | approved | 21/21 |
 | Zoning | [zoning.md](zoning.md) | 3 | draft | 21/21 |
 | Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | draft | 21/21 |
 | Power | [power.md](power.md) | 4 | draft | 21/21 |
@@ -63,7 +63,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Accessibility | [accessibility.md](accessibility.md) | 15 | draft | 21/21 |
 | Graphics settings | [graphics-settings.md](graphics-settings.md) | 15 | draft | 21/21 |
 | Photo mode | [photo-mode.md](photo-mode.md) | 15 | draft | 21/21 |
-| Performance | [performance.md](performance.md) | all, 16 | draft | 21/21 |
+| Performance | [performance.md](performance.md) | all, 16 | approved | 21/21 |
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.

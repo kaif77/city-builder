@@ -10,7 +10,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [saves](../specs/saves.md) | draft |
+| [saves](../specs/saves.md) | approved |
 | [game-modes](../specs/game-modes.md) | draft |
 | [achievements](../specs/achievements.md) | draft |
 | [map-editor](../specs/map-editor.md) | draft |

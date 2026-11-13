@@ -2,6 +2,10 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-13 — Phase 0–2 specs approved (not built)
+
+The owner approved all 12 specs used by Phases 0, 0.5, 1 and 2: hud-toolbar, bulldoze-undo, languages, saves, day-night, performance, city-styles, terrain, maps-new-city, roads, road-structures, junctions. **The owner also said not to build anything yet.** Approval means the specs are the agreed reference; building waits for a separate go-ahead.
+
 ## 2026-11-13 — Phase 0–2 details
 
 | Topic | Decision |
@@ -18,7 +22,7 @@ Important choices and why, newest first. Plain language.
 | Undo bulldoze | Restores the building and residents within 1 game hour |
 | Map expansion | Later; whole map open in v1 |
 
-The Phase 0–2 specs are **not yet signed off**; they stay draft until the owner approves them.
+The Phase 0–2 specs were approved later the same day (see above).
 
 ## 2026-11-13 — Owner answers to the first 10 open questions
 

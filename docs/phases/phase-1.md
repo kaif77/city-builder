@@ -10,9 +10,9 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [terrain](../specs/terrain.md) | draft |
-| [maps-new-city](../specs/maps-new-city.md) | draft |
-| [hud-toolbar](../specs/hud-toolbar.md) | draft |
+| [terrain](../specs/terrain.md) | approved |
+| [maps-new-city](../specs/maps-new-city.md) | approved |
+| [hud-toolbar](../specs/hud-toolbar.md) | approved |
 
 ## Done when
 

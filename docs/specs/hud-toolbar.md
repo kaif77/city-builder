@@ -1,6 +1,6 @@
 # HUD, Toolbar & Camera
 
-Status: draft · Phase: 0 (shell), 1 (camera) · Owner sign-off: ☐ · Related: [bulldoze-undo](bulldoze-undo.md), [accessibility](accessibility.md), [tutorial](tutorial.md)
+Status: approved · Phase: 0 (shell), 1 (camera) · Owner sign-off: ☑ 2026-11-13 · Related: [bulldoze-undo](bulldoze-undo.md), [accessibility](accessibility.md), [tutorial](tutorial.md)
 
 ## 1. Purpose
 The frame around the city: top bar with key numbers, bottom tool bar, side icons, panels and camera controls. It must be readable, fast and consistent.
@@ -64,7 +64,7 @@ Original hand-drawn-feeling icons and panels (our own design).
 - Given 375 px width, Then bar scrolls and labels hide.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** by the owner on 2026-11-13. Not built yet.
 
 ## 19. Variants
 One row per bottom-bar category listed in aspect 2, each with hotkey: T, `,`, L, Z, Y, U, O, J, C, K, V, N, (surfaces), `\`, B, (more), X, I.

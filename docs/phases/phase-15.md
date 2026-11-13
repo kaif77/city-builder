@@ -12,11 +12,11 @@ Every spec below must be **approved** before building starts and **tested** befo
 | --- | --- |
 | [tutorial](../specs/tutorial.md) | draft |
 | [audio](../specs/audio.md) | draft |
-| [languages](../specs/languages.md) | draft |
+| [languages](../specs/languages.md) | approved |
 | [accessibility](../specs/accessibility.md) | draft |
 | [graphics-settings](../specs/graphics-settings.md) | draft |
 | [photo-mode](../specs/photo-mode.md) | draft |
-| [day-night](../specs/day-night.md) | draft |
+| [day-night](../specs/day-night.md) | approved |
 | [seasons-weather](../specs/seasons-weather.md) | draft |
 | [tourism](../specs/tourism.md) | draft |
 | [walk-mode](../specs/walk-mode.md) | draft |

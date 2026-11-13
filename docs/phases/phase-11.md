@@ -13,7 +13,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 | [traffic](../specs/traffic.md) | draft |
 | [public-transport](../specs/public-transport.md) | draft |
 | [external-transport](../specs/external-transport.md) | draft |
-| [junctions](../specs/junctions.md) | draft |
+| [junctions](../specs/junctions.md) | approved |
 
 ## Done when
 
