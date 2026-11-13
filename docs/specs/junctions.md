@@ -2,7 +2,8 @@
 
 Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [road-structures](road-structures.md), [traffic](traffic.md)
 
-> **REVIEW (reference check, 2026-11-13):** approved spec unchanged. In the reference the roundabout is a **toggle**: click a junction to make it a roundabout and click it again to turn it back (one size seen, no size picker). Shallow-angle roads were accepted (see [roads](roads.md) REVIEW). Roundabout placement itself could not be completed in the test.
+> **Reference check (2026-11-13):** approved spec unchanged. In the reference the roundabout is a **toggle**: click a junction to make it a roundabout and click it again to turn it back (one size seen, no size picker). Shallow-angle roads were accepted (see [roads](roads.md) REVIEW). Roundabout placement itself could not be completed in the test.
+> **Owner decision (2026-11-13): keep our stricter rules.** The reference differences below are kept for information only; the rules in this spec stay as approved.
 
 ## 1. Purpose
 Where roads meet, the game builds a correct junction automatically: kerbs, crosswalks, markings and right of way. Players can upgrade busy junctions to roundabouts or add signals to keep traffic flowing.

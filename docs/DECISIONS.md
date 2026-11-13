@@ -2,6 +2,10 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-13 — Keep stricter road rules than the reference
+
+Hands-on tests showed the reference game accepts shallow junction angles, highways joined straight to streets, tiny drags without a message, and long water-side spans. **We keep our stricter approved rules** (20° minimum junction angle, highways only via ramps, a "too short" message, bridge span limits, bridge style by span). **Why:** fewer messy layouts, clearer feedback, and simpler traffic and junction geometry.
+
 ## 2026-11-13 — Phase 0–2 specs approved (not built)
 
 The owner approved all 12 specs used by Phases 0, 0.5, 1 and 2: hud-toolbar, bulldoze-undo, languages, saves, day-night, performance, city-styles, terrain, maps-new-city, roads, road-structures, junctions. **The owner also said not to build anything yet.** Approval means the specs are the agreed reference; building waits for a separate go-ahead.

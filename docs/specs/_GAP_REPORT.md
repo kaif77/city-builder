@@ -71,7 +71,7 @@ Road wear: not in v1 · steep override: 15 % at double cost · no tunnels under 
 
 ### Reference check of approved road specs (2026-11-13)
 
-Hands-on tests showed the reference game is **more permissive** than four approved road rules: shallow junction angles were accepted, a highway joined a street without a ramp, tiny drags are silently ignored, and no span limit appeared along a river. The bridge look follows road type and style, not span. These are flagged as `REVIEW:` at the top of `roads.md`, `road-structures.md` and `junctions.md`. **Owner decision needed:** keep our stricter rules or relax them.
+Hands-on tests showed the reference game is **more permissive** than four approved road rules: shallow junction angles were accepted, a highway joined a street without a ramp, tiny drags are silently ignored, and no span limit appeared along a river. The bridge look follows road type and style, not span. These are flagged as `REVIEW:` at the top of `roads.md`, `road-structures.md` and `junctions.md`. **Owner decided 2026-11-13: keep our stricter rules.**
 
 ### Original list (kept for history)
 

@@ -2,14 +2,14 @@
 
 Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
 
-> **REVIEW (reference check, 2026-11-13, research guide section 3g):** this spec is approved, and nothing below was changed. In hands-on tests the reference game differed from these rules:
+> **Reference check (2026-11-13, research guide section 3g):** this spec is approved, and nothing below was changed. In hands-on tests the reference game differed from these rules:
 > 1. **Junction angle < 20° (`msg.roads.angleTooTight`)**: the reference accepted an almost-parallel road over an existing one and only added the non-overlapping part.
 > 2. **Highway only via ramps (`msg.roads.needsRamp`)**: the reference let a highway join a street directly.
 > 3. **Too short (`msg.roads.tooShort`)**: the reference silently ignores tiny drags (no message).
 > 4. **Span limit (`msg.roads.spanTooLong`)**: the reference built a long stretch along the river with no limit message.
 > 5. **Tools:** the reference also has **Replace** (drag over a road to convert it to the picked type; dragging the same one-way flips it) and **Repaint**; our toolbar list does not name Replace.
 > 6. **Confirmed:** roads can start on empty ground; houses block roads ("a house is in the way"); undo refunds exactly; an elevated road costs about 4× and a tunnel about 4× a street on flat ground.
-> Owner to decide: keep our stricter rules (fewer odd layouts) or relax them to match the reference.
+> **Owner decision (2026-11-13): keep our stricter rules.** The reference differences below are kept for information only; the rules in this spec stay as approved.
 
 ## 1. Purpose
 Roads are the skeleton of the city. Zones only grow along roads, utilities' pipes follow them, and every vehicle and citizen moves on them. Drawing roads should feel like sketching with a pencil.
