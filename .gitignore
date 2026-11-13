@@ -1,0 +1,4 @@
+.idea/
+# Private research screenshots of a third-party game: never publish
+screenshots/
+.DS_Store
