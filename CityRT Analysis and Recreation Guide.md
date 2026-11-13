@@ -468,6 +468,56 @@ Screenshots 106–113. All Observed. The campaign city had kept running to day 6
 
 All of these are now in the specs: [industry-trade](docs/specs/industry-trade.md), [public-transport](docs/specs/public-transport.md), [districts](docs/specs/districts.md), [buildings](docs/specs/buildings.md); E-DEAL-02 corrected in the Agent Build Spec.
 
+## 3g. Addendum — seventh pass (hands-on build tests: roads, buildings, utilities)
+
+Screenshots 114–123. All Observed in the campaign city (paused while testing).
+
+### G1. Road tools (tooltips read in game)
+
+| Tool | Behaviour (reference wording summarised) |
+| --- | --- |
+| Straight | Along the grid: straight or an L |
+| Free-angle | A straight road at any angle; drag from point to point, across streets and into them |
+| Curved | Move the mouse like a pencil; the road follows in a smooth line |
+| Arc | Click start, a point it passes through, and the end; further clicks continue it; Esc stops |
+| Replace | Drag over a road to turn it into the picked type; the same one-way flips its direction |
+| Repaint | Hover a road and click; the stretch up to the junction gets the selected paving |
+| Level − / 0 / + | "On the ground"; **+1 "Higher: the road rises on pillars, an overpass above streets and rivers"**; **−1 "Lower: the road goes underground, a tunnel"** |
+| Bridge over water (by style) | Bridge look follows the pen's style: pedestrian bridge for pedestrian streets, rural for dirt roads, regular otherwise |
+| Roundabout | Point at a junction and click: it becomes a roundabout; click a roundabout to turn it back (button not shown in every toolbar layout; not placed in this test) |
+| Highway | Its toolbar shows fewer shapes (straight, free, replace) |
+
+### G2. Road build results and blockers
+
+| Test | Result |
+| --- | --- |
+| Free-angle street from an existing road | Built; ₵1,080 for a short street |
+| Street starting on empty grass | **Built** (roads need not start from a road); ₵720 |
+| Elevated road (+1) | Built on pillars; ₵3,240 for a similar length (about 4× a street) |
+| Tunnel (−1) on flat ground | Built underground (no hill needed); ₵2,860 |
+| Road through houses | **Refused: "Can't build the road here: a house is in the way"** |
+| Click as a road where no road fits | Refused: "The road can't go here" |
+| Road almost parallel over an existing road (very shallow angle) | **Accepted**; only the non-overlapping part was added (₵600); no angle warning |
+| Very short drag (a few pixels) | Silently ignored; no message, no cost |
+| Road dragged lengthwise along the river | **Accepted** as a long water-side/bridge stretch (₵1,680); no span-limit message |
+| Highway drawn straight out of a street | **Accepted**: highway joins the street directly; **no ramp required** |
+| Ctrl+Z after a road | "Undone: Road"; **exact refund** (+₵1,680) |
+
+### G3. Placing buildings
+
+- Card tooltip on the ghost: size, cost, jobs, variant ("Bakery 1×1, ₵1,000, 7 jobs, Variant 1/12"). Placement bar: style pen, **Fill**, variant ◀ ▶, **Front** (auto-turned to face the street, shown as "Front: south"), R to rotate; Grid / Free toggle.
+- Dragging a stretched bakery cost **₵1,400** instead of ₵1,000 (price scales with size) and showed "Bakery is under construction".
+- **Blockers seen:** "Water is in the way" · "Won't fit here: a neighbouring house is in the way" · "The street's sidewalk is in the way". Stretch limits shown as "8 m (1 tile, max)" and "16 m (2 tiles, max)".
+
+### G4. Utilities
+
+- Sewage outfall ghost: "1×1, ₵3,000, 20K m³ of sewage/day, radius 6 tiles"; away from water: **"Sewage Outfall goes on the shore of a river or pond"**. The Sewage layer highlights the roads that carry pipes; unconnected new roads show as disconnected.
+- Landfill: "3×3, ₵6,000, 90 t/day, radius 6 tiles", 13 jobs. Placed it next to a new road; the city's garbage meter went **0 → 125** within about one game hour, ending the "landfill full" problem.
+
+### G5. What this means for our approved specs
+
+The reference is **more permissive** than several rules in our approved road specs. These are now flagged with `REVIEW:` in [roads](docs/specs/roads.md), [road-structures](docs/specs/road-structures.md) and [junctions](docs/specs/junctions.md). Our rules are still valid design choices; the owner decides whether to keep them stricter than the reference.
+
 ## 4. Coverage summary
 
 | Area | Observed | Inferred | Unknown | Screenshots |

@@ -69,6 +69,10 @@ This resolves contradictions 2, 3, 4, 5, 9 and 12 in section 4. The specs themse
 
 Road wear: not in v1 · steep override: 15 % at double cost · no tunnels under water · bridge style automatic · signals fixed 30 s · roundabout prices approved · 24 min game day · keep 3 autosaves · styles looks-only, one more every 2,000 residents · undo bulldoze within 1 hour · map expansion later. **Still open for Phases 0–2:** hotkeys for Surfaces and More, bridge clearances (6 / 8 / 12 m), cloud sync later, who translates Sinhala and Tamil, reference test devices. **Phase 0–2 specs were approved by the owner on 2026-11-13 (not built; owner asked not to build yet).**
 
+### Reference check of approved road specs (2026-11-13)
+
+Hands-on tests showed the reference game is **more permissive** than four approved road rules: shallow junction angles were accepted, a highway joined a street without a ramp, tiny drags are silently ignored, and no span limit appeared along a river. The bridge look follows road type and style, not span. These are flagged as `REVIEW:` at the top of `roads.md`, `road-structures.md` and `junctions.md`. **Owner decision needed:** keep our stricter rules or relax them.
+
 ### Original list (kept for history)
 
 1. **Game modes:** Sandbox / Classic / Tough / Scenarios, or keep "Career"? ([game-modes](game-modes.md))

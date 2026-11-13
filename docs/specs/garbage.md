@@ -19,7 +19,7 @@ Every home and job makes trash. Trucks collect it and take it to landfills, recy
 | Landfill on water/slope > 20 % | `msg.garbage.landfillSite` → "Landfills need flat dry ground." |
 
 ## 4. Edge cases
-- Landfill full: stops accepting; pickups route to the next facility or stop.
+- Landfill full: stops accepting; pickups route to the next facility or stop. Inspector badge "garbage for N d: landfill full". In the reference, adding a new 3×3 landfill (₵6,000, 90 t/day, radius 6 tiles) restored collection within about one game hour (meter 0 → 125).
 - Unreachable area (no bridge): piles grow; feed post points to the cause.
 - Emptying a landfill: "Empty" button sends trash to an incinerator over days.
 

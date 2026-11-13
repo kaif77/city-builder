@@ -2,6 +2,8 @@
 
 Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
 
+> **REVIEW (reference check, 2026-11-13, research guide section 3g):** approved spec unchanged. Reference observations: level +1 builds an overpass on pillars and level −1 builds a tunnel **even on flat ground** (matches our level-stepper rule); the reference picks the **bridge look by road type and style** (pedestrian bridge for pedestrian streets, rural bridge for dirt roads), while our approved rule picks it by **span**. No span-limit message appeared for a long water-side stretch. Owner may combine both: span chooses the structure type, road type and style choose its look.
+
 ## 1. Purpose
 Let roads cross water, valleys and hills, and pass over or under other roads. They make interesting terrain usable and enable highway interchanges.
 

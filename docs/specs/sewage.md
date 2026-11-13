@@ -15,7 +15,7 @@ Wastewater has to go somewhere. Cheap outfalls pollute rivers; treatment plants 
 
 | Blocked case | Message key → English |
 | --- | --- |
-| Outfall not touching water | `msg.sewage.needsWater` → "Outfalls must drain into a river or lake." |
+| Outfall not touching water | `msg.sewage.needsWater` → "Outfalls must drain into a river or lake." (reference wording: "goes on the shore of a river or pond"; outfall radius 6 tiles) |
 | Standard placement rules | see [buildings](buildings.md) |
 
 ## 4. Edge cases

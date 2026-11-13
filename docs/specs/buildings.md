@@ -13,6 +13,7 @@ Buildings are what the city is made of. They grow on zoned lots, house people an
 - Levels 1–5 (homes) / 1–3 (others); each level adds capacity and tax. Upgrade automatic when land value, services and demand pass thresholds (`buildings.levels[n].requires`), or bought early from the inspector with a shown payback ("pays back in N days").
 - Decline: missing utilities, low land value, pollution or no services → unhappy → empty → abandoned.
 - Old buildings get an era and may join a heritage district ([districts](districts.md)).
+- **Placement details seen in the reference:** price scales with the stretched size (a 1×1 bakery card at ₵1,000 cost ₵1,400 when stretched); the front turns automatically to face the nearest street (R rotates); a **Fill** option fills the outline with the building; stretch limits are shown live ("16 m, 2 tiles, max").
 - **Home parking at night:** homes generate parked cars at night; shortage shown in the inspector ("14 cars at home at night: 8 in their own spaces, 6 with no space; no lot with free spaces within 100 m: build one nearby") and lowers happiness slightly.
 - **Utility badges** in the inspector include duration and cause for failures, e.g. "garbage for 6 d: landfill full".
 
@@ -25,6 +26,8 @@ Applies to placed buildings; grown buildings are validated by [zoning](zoning.md
 | Overlaps buildings/roads/props | `msg.place.blocked` → "Blocked by {name} and {n} more." |
 | No road access (placed) | allowed with warning `msg.place.noAccess` → "No road yet. Construction will wait until you build a street to it." |
 | On water | `msg.place.water` → "You can't build on water." |
+| Sidewalk of a street under the outline | `msg.place.sidewalk` → "The street's sidewalk is in the way." (seen in the reference) |
+| Neighbouring house would overlap after stretching | `msg.place.neighbour` → "Won't fit here: a neighbouring house is in the way." (seen in the reference) |
 | Slope > 35 % | `msg.place.tooSteep` → "Too steep to build here." |
 | Stretch beyond card min/max | outline stops at the limit; `msg.place.sizeLimit` → "This building can be {min}–{max} tiles." |
 | Floors beyond limit | `msg.place.floorLimit` → "{min}–{max} floors for this building." |
