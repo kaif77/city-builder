@@ -19,8 +19,15 @@ describe('preferences', () => {
 
   it('saves and reloads the chosen language', () => {
     const storage = memoryStorage();
-    savePreferences({ language: 'ta', uiScale: 100 }, storage);
-    expect(loadPreferences(storage).language).toBe('ta');
+    savePreferences({ language: 'en', uiScale: 110 }, storage);
+    expect(loadPreferences(storage)).toEqual({ language: 'en', uiScale: 110 });
+  });
+
+  it('falls back to English when a stored language is not enabled yet', () => {
+    const storage = memoryStorage({
+      'terra-nova.preferences': JSON.stringify({ language: 'ta', uiScale: 100 }),
+    });
+    expect(loadPreferences(storage).language).toBe('en');
   });
 
   it('ignores an unknown language and clamps the scale', () => {

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { LANGUAGE_LABEL_KEYS, SUPPORTED_LANGUAGES, type Language } from '../i18n';
+import { ENABLED_LANGUAGES, LANGUAGE_LABEL_KEYS, type Language } from '../i18n';
 
 interface Props {
   language: Language;
@@ -10,7 +10,7 @@ export function LanguagePicker({ language, onChange }: Props) {
   const { t } = useTranslation();
   return (
     <div className="language-picker" role="group" aria-label={t('language.label')}>
-      {SUPPORTED_LANGUAGES.map((lng) => (
+      {ENABLED_LANGUAGES.map((lng) => (
         <button
           key={lng}
           type="button"

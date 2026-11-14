@@ -1,6 +1,6 @@
 # Feature Specs — Index
 
-Every feature follows [`/docs/standards/FEATURE_STANDARD.md`](../standards/FEATURE_STANDARD.md) (21 aspects). **No game code exists yet**, so every spec is a **draft** waiting for owner approval. "Aspects" counts filled headings; all 57 have 21/21. Specs marked † inherit some aspects from a parent spec by link (e.g. Education → Services); those links count as filled.
+Every feature follows [`/docs/standards/FEATURE_STANDARD.md`](../standards/FEATURE_STANDARD.md) (21 aspects). Phase 0 code exists; specs for later features are still **drafts** waiting for owner approval. "Aspects" counts filled headings; all 57 have 21/21. Specs marked † inherit some aspects from a parent spec by link (e.g. Education → Services); those links count as filled.
 
 Status values: draft → approved (owner signed) → built → tested.
 
@@ -12,7 +12,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | tested (Phase 0 slice) | 21/21 |
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
-| Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice) | 21/21 |
+| Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
 | City styles | [city-styles.md](city-styles.md) | 0.5, 13 | approved | 21/21 |
 | Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
 | Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
@@ -68,4 +68,4 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
 
-**Phase 0 note (2026-11-14):** the six Phase 0 specs are marked **tested (Phase 0 slice)**. Their Phase 0 parts are built with passing unit and browser tests. Parts assigned to later phases (camera polish, full bulldoze, IndexedDB album, day/night visuals, final translations, performance pass) are still to come and will be re-checked in those phases.
+**Phase 0 note (2026-11-14):** the six Phase 0 specs are marked **tested (Phase 0 slice)**. Their Phase 0 parts are built with passing unit and browser tests. Parts assigned to later phases (camera polish, full bulldoze, IndexedDB album, day/night visuals, final translations, performance pass) are still to come and will be re-checked in those phases. Per the owner's rule of 2026-11-14, only English is offered in the UI until the MVP; the Sinhala and Tamil files stay in the repo and their key-parity test keeps running.

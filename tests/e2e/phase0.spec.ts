@@ -18,7 +18,7 @@ async function startCity(page: import('@playwright/test').Page) {
   await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
 }
 
-test('title screen, New City and language switch', async ({ page }) => {
+test('title screen, New City and English-only language picker', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -26,12 +26,9 @@ test('title screen, New City and language switch', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('title-screen')).toBeVisible();
   await expect(page.getByTestId('new-city')).toHaveText('New City');
-
-  await page.getByTestId('lang-si').click();
-  await expect(page.getByTestId('new-city')).toHaveText('නව නගරයක්');
-  await page.getByTestId('lang-ta').click();
-  await expect(page.getByTestId('new-city')).toHaveText('புதிய நகரம்');
-  await page.getByTestId('lang-en').click();
+  await expect(page.getByTestId('lang-en')).toBeVisible();
+  await expect(page.getByTestId('lang-si')).toHaveCount(0);
+  await expect(page.getByTestId('lang-ta')).toHaveCount(0);
 
   await page.getByTestId('new-city').click();
   await expect(page.getByTestId('game-screen')).toBeVisible();
@@ -125,28 +122,25 @@ test('hover preview shows green and red tiles with a reason before any click', a
   expect(errors).toEqual([]);
 });
 
-for (const language of ['en', 'si', 'ta'] as const) {
-  test(`no missing translation keys or console errors (${language})`, async ({ page }) => {
-    const missing: string[] = [];
-    const errors: string[] = [];
-    page.on('console', (message) => {
-      const text = message.text();
-      if (message.type() === 'error') errors.push(text);
-      if (text.includes('[i18n]')) missing.push(text);
-    });
-    await page.goto('/');
-    if (language !== 'en') await page.getByTestId(`lang-${language}`).click();
-    await page.getByTestId('new-city').click();
-    await expect(page.getByTestId('game-screen')).toBeVisible();
-
-    for (const category of categoryList) {
-      await page.locator(`[data-category="${category.id}"]`).click();
-    }
-
-    expect(missing).toEqual([]);
-    expect(errors).toEqual([]);
+test('no missing translation keys or console errors (en)', async ({ page }) => {
+  const missing: string[] = [];
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    const text = message.text();
+    if (message.type() === 'error') errors.push(text);
+    if (text.includes('[i18n]')) missing.push(text);
   });
-}
+  await page.goto('/');
+  await page.getByTestId('new-city').click();
+  await expect(page.getByTestId('game-screen')).toBeVisible();
+
+  for (const category of categoryList) {
+    await page.locator(`[data-category="${category.id}"]`).click();
+  }
+
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test('speed buttons switch the game speed', async ({ page }) => {
   await startCity(page);
@@ -156,11 +150,10 @@ test('speed buttons switch the game speed', async ({ page }) => {
   await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('Tamil text at 375 px wraps without clipping the page', async ({ page }) => {
+test('title screen and city at 375 px do not clip the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/');
-  await page.getByTestId('lang-ta').click();
-  await expect(page.getByTestId('new-city')).toHaveText('புதிய நகரம்');
+  await expect(page.getByTestId('new-city')).toHaveText('New City');
   const cardFits = await page.locator('.title-card').evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
   expect(cardFits).toBe(true);
   await page.getByTestId('new-city').click();

@@ -1,4 +1,4 @@
-import { isLanguage, type Language } from './i18n';
+import { isEnabledLanguage, type Language } from './i18n';
 
 export interface Preferences {
   language: Language;
@@ -25,9 +25,10 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULTS };
     const parsed = JSON.parse(raw) as Partial<Preferences>;
-    const language = typeof parsed.language === 'string' && isLanguage(parsed.language)
-      ? parsed.language
-      : DEFAULTS.language;
+    const language =
+      typeof parsed.language === 'string' && isEnabledLanguage(parsed.language)
+        ? parsed.language
+        : DEFAULTS.language;
     const uiScale = typeof parsed.uiScale === 'number' && Number.isFinite(parsed.uiScale)
       ? Math.min(130, Math.max(85, parsed.uiScale))
       : DEFAULTS.uiScale;

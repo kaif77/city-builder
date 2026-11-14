@@ -8,7 +8,9 @@ Important choices and why, newest first. Plain language.
 
 **Why:** translating and testing three languages while rules still change slows every phase. English first, translate once the game is stable.
 
-**What changed in the docs:** AGENTS.md, languages spec, phase 15 notes, Build Guide, Agent Build Spec, PROGRESS.md, ASSETS.md and the next-session prompt.
+**Phase 0 adjustment (same day):** the build already had all three languages. The UI now offers English only (`ENABLED_LANGUAGES`), a stored Sinhala/Tamil preference falls back to English, and the browser tests assert that Sinhala and Tamil are not selectable. The kept locale files and the unit test that their keys match English stay for after the MVP.
+
+**What changed in the docs:** AGENTS.md, languages spec, phase 15 notes, Build Guide, Agent Build Spec, PROGRESS.md, ASSETS.md, the specs index and the next-session prompt.
 
 ## 2026-11-14 — Phase 0 built: Terra Nova, Coins, and the tool shell
 
@@ -25,7 +27,7 @@ Important choices and why, newest first. Plain language.
 - Translation files are loaded only when chosen (each is about 3 KB), keeping the first load small.
 - The 3D look is original low-poly boxes and CSS gradients; no third-party art or fonts are bundled.
 
-**Tests:** 88 unit tests and 12 browser tests pass. They cover every Phase 0 rule, refund variant, save lifecycle and Esc transition, and check the hover preview in the running game for both green and red.
+**Tests:** 89 unit tests and 10 browser tests pass. They cover every Phase 0 rule, refund variant, save lifecycle and Esc transition, and check the hover preview in the running game for both green and red.
 
 ## 2026-11-14 — Prompts folder, and no commits without the owner's OK
 

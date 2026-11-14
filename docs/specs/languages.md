@@ -62,7 +62,7 @@ Fonts with licences.
 - Post-MVP: given 130 % scale and Tamil, Then no clipped text in key panels.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. The Phase 0 loader, three languages, fallback and key-coverage checks are built and tested on 2026-11-14; final translation review belongs to Phase 15.
+Status **approved** by the owner on 2026-11-13. The Phase 0 loader, English UI, fallback and key-coverage checks are built and tested on 2026-11-14. Per the owner rule of 2026-11-14, only English is selectable until the MVP; the Sinhala/Tamil files are kept but hidden, and final translation review moves to post-MVP.
 
 ## 19. Variants
 

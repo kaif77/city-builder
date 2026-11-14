@@ -6,6 +6,13 @@ export const SUPPORTED_LANGUAGES = ['en', 'si', 'ta'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const FALLBACK_LANGUAGE: Language = 'en';
 
+/**
+ * Owner rule 2026-11-14: English only until the MVP is finished.
+ * The Sinhala and Tamil files stay in the repo for later but are not offered
+ * in the UI yet. Re-add them here after the MVP (end of Phase 16).
+ */
+export const ENABLED_LANGUAGES = ['en'] as const;
+
 export const LANGUAGE_LABEL_KEYS: Record<Language, string> = {
   en: 'language.en',
   si: 'language.si',
@@ -21,6 +28,10 @@ const lazyLoaders: Record<Exclude<Language, 'en'>, () => Promise<LocaleModule>> 
 
 export function isLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
+}
+
+export function isEnabledLanguage(value: string): value is Language {
+  return (ENABLED_LANGUAGES as readonly string[]).includes(value);
 }
 
 /** Warn about a missing key, then fall back to English. */

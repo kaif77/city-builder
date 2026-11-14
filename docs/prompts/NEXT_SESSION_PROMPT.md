@@ -36,7 +36,7 @@ one. The three are Garden City, Lankan Fort Town and Tropical Coast. Each option
 clearly different in palette, roof and facade shapes, street furniture and a small landmark,
 using our own simple low-poly models only. Add a scene/screen that shows the same small
 street block rendered in each option, with side-by-side or switchable views and the style
-name/description in all three languages. Nothing may copy the reference game's art, names
+name/description as English i18n keys (other languages come after the MVP). Nothing may copy the reference game's art, names
 or styling. Use the approved city-styles spec's data shape (styles.json with id, nameKey,
 descKey, palette, roofKit, facadeKit, streetFurniture, landmarks, buildingDefs, unlock) and
 keep all numbers/colours in config files. Record the chosen look and any new asset decisions

@@ -7,8 +7,8 @@ Last updated: 2026-11-14
 ### Done
 - Vite + React + TypeScript + Three.js project with ESLint, Vitest and Playwright.
 - Working title **Terra Nova**; money shown as **Coins ◉** (owner choice, 2026-11-14).
-- Title screen with **New City**, language switch, and a disabled Continue/Load until saves exist.
-- i18n loader with English, Sinhala and Tamil key files; English fallback; missing keys logged; language saved in local preferences.
+- Title screen with **New City**, an English-only language chip until the MVP, and a disabled Continue/Load until saves exist.
+- i18n loader with the English key file; Sinhala and Tamil files kept but hidden until after the MVP (owner rule 2026-11-14); English fallback; missing keys logged; language saved in local preferences.
 - Hotkey registry for the bottom-bar categories and system keys, with the Esc order: tool → panel → pause.
 - Command/undo bus (100 steps, redo cleared by a new action, dependency guard, money recorded, cleared on load).
 - Refund rules for bulldoze (100 % same day, 50 % later, 0 % grown, 50 % service/landmark, confirm over 10 items).
@@ -18,11 +18,11 @@ Last updated: 2026-11-14
 - Hover placement preview on every build tool: tile-snapped green square when allowed, red hatched square with a reason label when blocked. Proved in the running game for both colours.
 - Bulldoze tool on the demo map with real undo (command bus) and a heritage-protected refusal.
 - Performance budget file and automated test harness (10 % tolerance).
-- Closing console check: no console errors in any of the three languages.
+- Closing console check: no console errors in English (the only language shown).
 
 ### Tests
-- 88 unit tests (clock, commands, refunds, preview, saves, i18n, hotkeys, camera, performance).
-- 12 Playwright browser tests (title, language switch, every category by click and hotkey, panel toggle, Esc order, live green/red hover preview, speeds, phone layout, Tamil wrapping, console errors).
+- 89 unit tests (clock, commands, refunds, preview, saves, i18n, hotkeys, camera, performance, preferences). The i18n test still checks that the kept Sinhala/Tamil files have the same key set as English.
+- 10 Playwright browser tests (title, English-only picker, every category by click and hotkey, panel toggle, Esc order, live green/red hover preview, speeds, phone layout, console errors).
 
 ### Next
 1. Owner plays the build and writes **"Approve phase 0"**.
