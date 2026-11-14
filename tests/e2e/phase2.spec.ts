@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, openTerrain, startCity } from './helpers';
 
 type Terra = {
   world: {
@@ -464,5 +464,91 @@ test.describe('Phase 2 step 2.2a (Claude): refused drag, two-step Esc, click wit
     await page.waitForTimeout(2400);
     await page.mouse.move(spot.x + 1, spot.y + 1);
     await expect(label).not.toHaveAttribute('data-reason', 'msg.roads.tooShort');
+  });
+});
+
+test.describe('Phase 2 step 2.2.1 (Claude): L-shape, Free, Shift snap, hover fix', () => {
+  test('a diagonal drag in Straight mode builds an L (two roads, one corner), shows both legs, one undo takes it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('+');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(2);
+    const nodes = await page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.roads.nodes.size);
+    expect(nodes).toBe(3);
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Free mode draws one line at any angle; a house on the second leg of an L is red', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('free'));
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    await page.getByTestId('undo').click();
+
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('straight'));
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 8, row.z + 1]);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-bad-count', '1');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+
+  test('Shift during the drag makes one straight line, not an L', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    expect(await roadCount(page)).toBe(1);
+  });
+
+  test('the armed terrain tile and the open road tab keep their dark fill under the pointer', async ({ page }) => {
+    await startCity(page);
+    await openTerrain(page);
+    await page.getByTestId('terrain-tool-raise').click();
+    const tile = page.getByTestId('terrain-tool-raise');
+    await expect(tile).toHaveClass(/armed/);
+    await tile.hover();
+    const color = await tile.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(color).not.toBe('rgb(255, 253, 248)');
   });
 });

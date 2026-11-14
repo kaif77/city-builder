@@ -4,7 +4,7 @@
     "labelKey": "mode.sandbox",
     "descKey": "mode.sandboxDesc",
     "startMoney": null,
-    "terrainCostMult": 0,
+    "buildCostMult": 0,
     "unlockAll": true
   },
   "classic": {
@@ -12,7 +12,7 @@
     "labelKey": "mode.classic",
     "descKey": "mode.classicDesc",
     "startMoney": 100000,
-    "terrainCostMult": 1,
+    "buildCostMult": 1,
     "unlockAll": false
   },
   "tough": {
@@ -20,7 +20,7 @@
     "labelKey": "mode.tough",
     "descKey": "mode.toughDesc",
     "startMoney": 50000,
-    "terrainCostMult": 1.5,
+    "buildCostMult": 1.25,
     "unlockAll": false
   }
 }

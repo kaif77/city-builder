@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import terrainData from '../data/terrain.json';
+import { MODES } from './wizard';
 import {
   CELL_AREA,
   CELL_METERS,
@@ -252,7 +253,7 @@ export interface TerrainPreview {
 
 export function costMultiplier(mode: ModeId): number {
   if (mode === 'sandbox') return 0;
-  return mode === 'tough' ? TERRAIN.modes.toughCostMult : 1;
+  return MODES[mode]?.buildCostMult ?? 1;
 }
 
 function cellsInsideWorld(world: TerrainWorld, cells: TileCoord[]): TileCoord[] {

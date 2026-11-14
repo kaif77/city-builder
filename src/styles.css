@@ -46,6 +46,17 @@ button:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(35, 48, 58, 0.15);
 }
 
+/* Selected state wins over the global hover: an active chip or armed tile keeps its dark fill
+   under the pointer in every panel (it used to turn white-on-white, owner fix list item 1). */
+button.chip.active:hover:not(:disabled),
+button.terrain-tool.armed:hover:not(:disabled),
+button.chip.active:focus-visible,
+button.terrain-tool.armed:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
 button:active:not(:disabled) {
   transform: translateY(1px);
 }

@@ -92,9 +92,6 @@
       "canalWaterOffset": 0.4,
       "beachWidthCells": 2
     },
-    "modes": {
-      "toughCostMult": 1.5
-    },
     "canvas": {
       "chunkCells": 32,
       "contourStepMeters": 5,

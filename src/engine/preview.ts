@@ -1,5 +1,5 @@
 import type { TerrainPreview } from './terrainTools';
-import { isRoadTool, previewRoad, ROAD_RULES } from './roads';
+import { isRoadTool, previewRoad, ROAD_RULES, type RoadShape } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -17,6 +17,9 @@ export interface PreviewOptions {
   targetHeight?: number | null;
   /** Road tool: which road type is picked, and the game day (for the build date). */
   roadType?: string;
+  roadShape?: RoadShape;
+  /** Shift held while drawing a road: one straight line at a 15° step. */
+  snapAngle?: boolean;
   day?: number;
 }
 
@@ -32,6 +35,8 @@ export interface RoadPreviewInfo {
   /** True when the drag only covers road that already exists: neutral grey, nothing built. */
   noop: boolean;
   existingTypeId?: string;
+  /** Length of each leg in metres for an L-shape drag. */
+  legLengths?: number[];
 }
 
 export interface PreviewResult {
@@ -92,6 +97,8 @@ export function previewForTool(
       residents: options.residents ?? world.population,
       day: options.day ?? 1,
       dragStart: options.dragStart ?? null,
+      shape: options.roadShape,
+      snapAngle: options.snapAngle,
     });
   }
 

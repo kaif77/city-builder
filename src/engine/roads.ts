@@ -1,6 +1,7 @@
 import roadsData from '../data/roads.json';
 import type { Command } from './commands';
 import type { PreviewResult } from './preview';
+import { MODES } from './wizard';
 import type { RoadChange, RoadEdge, RoadNode, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 import { CELL_METERS, TERRAIN_TYPES, terrainTypeAt, type ModeId, type TerrainWorld, type TileCoord, type TreeInstance } from './world';
 
@@ -51,8 +52,7 @@ export function roadUnlocked(type: RoadType, mode: ModeId, residents: number): b
 }
 
 export function modeCostMult(mode: ModeId): number {
-  if (mode === 'sandbox') return roadsData.modes.sandboxCostMult;
-  return mode === 'tough' ? roadsData.modes.toughCostMult : roadsData.modes.classicCostMult;
+  return MODES[mode]?.buildCostMult ?? 1;
 }
 
 export function slopeCostMult(gradePercent: number): number {
@@ -79,8 +79,45 @@ function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: n
 }
 
 /**
- * The cells a straight road claims. Narrow roads claim every cell whose centre is
- * within half a cell (+2 m, so diagonals stay joined) of the centre line. Wide
+ * The thin, edge-joined row of cells a straight centre line passes through (a grid walk).
+ * Axis-aligned roads are one cell wide; any other angle is a clean staircase where each
+ * cell touches the next along an edge. Walked from the end with the smaller (x, z), so the
+ * same road gives the same cells whichever way it was drawn.
+ */
+export function lineCells(ax: number, az: number, bx: number, bz: number): TileCoord[] {
+  if (bx < ax || (bx === ax && bz < az)) [ax, az, bx, bz] = [bx, bz, ax, az];
+  let cx = Math.floor(ax / CELL_METERS);
+  let cz = Math.floor(az / CELL_METERS);
+  const ex = Math.floor(bx / CELL_METERS);
+  const ez = Math.floor(bz / CELL_METERS);
+  const dx = bx - ax;
+  const dz = bz - az;
+  const stepX = Math.sign(dx);
+  const stepZ = Math.sign(dz);
+  const deltaX = dx === 0 ? Infinity : CELL_METERS / Math.abs(dx);
+  const deltaZ = dz === 0 ? Infinity : CELL_METERS / Math.abs(dz);
+  let maxX = dx === 0 ? Infinity : ((stepX > 0 ? (cx + 1) * CELL_METERS - ax : ax - cx * CELL_METERS) / Math.abs(dx));
+  let maxZ = dz === 0 ? Infinity : ((stepZ > 0 ? (cz + 1) * CELL_METERS - az : az - cz * CELL_METERS) / Math.abs(dz));
+  const cells: TileCoord[] = [];
+  const limit = Math.abs(ex - cx) + Math.abs(ez - cz) + 1;
+  for (let i = 0; i < limit; i += 1) {
+    cells.push({ x: cx, z: cz });
+    if (cx === ex && cz === ez) break;
+    // A tie (a line through a cell corner) steps along x first, then z, so the walk stays edge-joined.
+    const stepAlongX = cz === ez || (cx !== ex && maxX <= maxZ);
+    if (stepAlongX) {
+      cx += stepX;
+      maxX += deltaX;
+    } else {
+      cz += stepZ;
+      maxZ += deltaZ;
+    }
+  }
+  return cells;
+}
+
+/**
+ * The cells a straight road claims: the thin walk along its centre line (`lineCells`). Wide
  * roads also claim one extra cell on one side. PROPOSED shape rule (owner Q1).
  */
 export function segmentCells(
@@ -91,20 +128,8 @@ export function segmentCells(
   bz: number,
   widthCells: number,
 ): { cells: TileCoord[]; outside: boolean } {
-  const tolerance = CELL_METERS / 2 + 2;
-  const minX = Math.floor((Math.min(ax, bx) - tolerance) / CELL_METERS) - 1;
-  const maxX = Math.floor((Math.max(ax, bx) + tolerance) / CELL_METERS) + 1;
-  const minZ = Math.floor((Math.min(az, bz) - tolerance) / CELL_METERS) - 1;
-  const maxZ = Math.floor((Math.max(az, bz) + tolerance) / CELL_METERS) + 1;
   const base = new Map<string, TileCoord>();
-  for (let cz = minZ; cz <= maxZ; cz += 1) {
-    for (let cx = minX; cx <= maxX; cx += 1) {
-      const centre = tileCentre({ x: cx, z: cz });
-      if (distanceToSegment(centre.x, centre.z, ax, az, bx, bz).distance <= tolerance) {
-        base.set(`${cx},${cz}`, { x: cx, z: cz });
-      }
-    }
-  }
+  for (const cell of lineCells(ax, az, bx, bz)) base.set(`${cell.x},${cell.z}`, cell);
   const all = new Map(base);
   if (widthCells >= 2) {
     // Same shape whichever way the road was drawn.
@@ -237,6 +262,8 @@ export interface RoadPlan {
    * Left out when the whole drag is at fault (money, off the map, too short).
    */
   badTiles?: TileCoord[];
+  /** Length of each leg in metres when the drag is an L-shape (two legs); left out for one straight road. */
+  legLengths?: number[];
 }
 
 function refuse(
@@ -572,6 +599,110 @@ export function planRoad(
   };
 }
 
+// ---- Shapes: Straight (L), Free, Shift snap ---------------------------------
+
+/** Drawing shapes. Curve and Arc join in steps 2.2.2 and 2.2.3. */
+export type RoadShape = 'straight' | 'free';
+export const ROAD_SHAPES: RoadShape[] = ['straight', 'free'];
+export const DEFAULT_ROAD_SHAPE: RoadShape = 'straight';
+
+export interface RoadShapeOptions {
+  /** Straight = an L of two grid legs (one leg when the drag is already on a grid line). Free = one line at any angle. */
+  shape: RoadShape;
+  /** Shift held: one straight line, its direction snapped to `roads.snap.angleStepDeg` steps. */
+  snapAngle: boolean;
+}
+
+/** The end tile moved onto the nearest multiple of the angle step (about the start tile). */
+export function snapAngleTile(start: TileCoord, end: TileCoord, stepDeg: number = roadsData.snap.angleStepDeg): TileCoord {
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  if (dx === 0 && dz === 0) return end;
+  const step = (stepDeg * Math.PI) / 180;
+  const angle = Math.atan2(dz, dx);
+  const snapped = Math.round(angle / step) * step;
+  const along = Math.hypot(dx, dz) * Math.cos(angle - snapped);
+  return { x: start.x + Math.round(along * Math.cos(snapped)), z: start.z + Math.round(along * Math.sin(snapped)) };
+}
+
+/** Where the two legs of an L meet: the longer leg goes first. null when the drag is already on a grid line. */
+export function cornerTile(start: TileCoord, end: TileCoord): TileCoord | null {
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  if (dx === 0 || dz === 0) return null;
+  return Math.abs(dx) >= Math.abs(dz) ? { x: end.x, z: start.z } : { x: start.x, z: end.z };
+}
+
+const unionCells = (lists: TileCoord[][]): TileCoord[] => [...new Map(lists.flat().map((c) => [`${c.x},${c.z}`, c])).values()];
+
+/** Two straight legs that meet at `corner`, planned as one road: one price, one undo step, one shared corner node. */
+function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner: TileCoord, end: TileCoord, options: RoadPlanOptions): RoadPlan {
+  const first = planRoad(world, typeId, start, corner, options);
+  const second = planRoad(world, typeId, corner, end, options);
+  const tiles = unionCells([first.tiles, second.tiles]);
+  const legLengths = [first.lengthMeters, second.lengthMeters];
+  const sides = snapPoint(world, corner).kind === 'side';
+  if (sides) {
+    // The corner would land on the side of a road: that needs a junction (step 2.3).
+    return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, { badTiles: [corner], legLengths });
+  }
+  const moneyOnly = (plan: RoadPlan) => !plan.allowed && plan.reasonKey === 'msg.money.notEnough';
+  const hard = [first, second].filter((plan) => !plan.allowed && !moneyOnly(plan));
+  if (hard.length > 0) {
+    const reason = hard[0];
+    const bad = hard.filter((plan) => plan.reasonKey === reason.reasonKey).flatMap((plan) => plan.badTiles ?? []);
+    const badTiles = bad.length > 0 ? unionCells([bad]) : undefined;
+    return { ...reason, tiles, badTiles, legLengths, lengthMeters: first.lengthMeters + second.lengthMeters };
+  }
+  const cost = first.cost + second.cost;
+  const lengthMeters = first.lengthMeters + second.lengthMeters;
+  const gradePercent = Math.max(first.gradePercent, second.gradePercent);
+  const trees = [...new Set([...first.trees, ...second.trees])];
+  if (options.money !== null && cost > options.money) {
+    return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, { lengthMeters, gradePercent, cost, trees, legLengths });
+  }
+  if (first.noop && second.noop) {
+    return { ...first, tiles, lengthMeters, legLengths, cost: 0 };
+  }
+  const changes = [first.change, second.change].filter((change): change is RoadChange => change !== null);
+  const addNodes: RoadNode[] = [];
+  const idMap = new Map<string, string>();
+  const centre = tileCentre(corner);
+  for (const node of changes.flatMap((change) => change.addNodes)) {
+    const twin = node.x === centre.x && node.z === centre.z ? addNodes.find((n) => n.x === centre.x && n.z === centre.z) : undefined;
+    if (twin) idMap.set(node.id, twin.id);
+    else addNodes.push(node);
+  }
+  const addEdges = changes.flatMap((change) => change.addEdges).map((edge) => ({
+    ...edge,
+    from: idMap.get(edge.from) ?? edge.from,
+    to: idMap.get(edge.to) ?? edge.to,
+  }));
+  const removeEdges = [...new Map(changes.flatMap((change) => change.removeEdges).map((edge) => [edge.id, edge])).values()];
+  return {
+    allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths,
+    change: { addNodes, removeNodes: [], addEdges, removeEdges },
+  };
+}
+
+/** Rules for a drag in the chosen shape. Pure: nothing is changed. */
+export function planRoadShape(
+  world: TerrainWorld,
+  typeId: string,
+  startTile: TileCoord,
+  endTile: TileCoord,
+  options: RoadPlanOptions & RoadShapeOptions,
+): RoadPlan {
+  const end = options.snapAngle ? snapAngleTile(startTile, endTile) : endTile;
+  if (options.shape === 'straight' && !options.snapAngle) {
+    const corner = cornerTile(startTile, end);
+    if (corner && world.inBounds(startTile.x, startTile.z) && world.inBounds(end.x, end.z)) {
+      return planLegs(world, typeId, startTile, corner, end, options);
+    }
+  }
+  return planRoad(world, typeId, startTile, end, options);
+}
+
 /** Hover before any click: can a road start on this tile? */
 export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoord, options: RoadPlanOptions): RoadPlan {
   const type = roadType(typeId);
@@ -605,6 +736,8 @@ export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoo
 
 export interface RoadPreviewOptions extends RoadPlanOptions {
   dragStart?: TileCoord | null;
+  shape?: RoadShape;
+  snapAngle?: boolean;
 }
 
 /** Placement preview for the road tool (hover square, or the whole ghost while dragging). */
@@ -619,7 +752,7 @@ export function previewRoad(
   const sameTile = options.dragStart && options.dragStart.x === tile.x && options.dragStart.z === tile.z;
   const dragging = Boolean(options.dragStart) && !sameTile;
   const plan = dragging && options.dragStart
-    ? planRoad(world, typeId, options.dragStart, tile, options)
+    ? planRoadShape(world, typeId, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle) })
     : planRoadStart(world, typeId, tile, options);
   return {
     tool: ROAD_TOOL,
@@ -637,6 +770,7 @@ export function previewRoad(
       treesCleared: plan.trees.length,
       noop: Boolean(plan.noop),
       existingTypeId: plan.existingTypeId,
+      legLengths: plan.legLengths,
     },
   };
 }

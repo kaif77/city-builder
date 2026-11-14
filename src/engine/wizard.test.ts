@@ -54,7 +54,7 @@ describe('wizard defaults', () => {
     expect(startMoneyForMode('sandbox')).toBeNull();
     expect(startMoneyForMode('classic')).toBe(100000);
     expect(startMoneyForMode('tough')).toBe(50000);
-    expect(MODES.tough.terrainCostMult).toBe(1.5);
+    expect(MODES.tough.buildCostMult).toBe(1.25);
     expect(MODES.sandbox.unlockAll).toBe(true);
   });
 });

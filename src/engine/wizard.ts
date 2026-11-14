@@ -11,7 +11,8 @@ export interface ModeDef {
   labelKey: string;
   descKey: string;
   startMoney: number | null;
-  terrainCostMult: number;
+  /** One build-price multiplier shared by terrain tools and roads (owner decision 2026-11-15). */
+  buildCostMult: number;
   unlockAll: boolean;
 }
 
@@ -158,7 +159,7 @@ export function startMoneyForMode(mode: ModeId): number | null {
 }
 
 export function modeIsFree(mode: ModeId): boolean {
-  return MODES[mode]?.terrainCostMult === 0;
+  return MODES[mode]?.buildCostMult === 0;
 }
 
 export function modeUnlocksAll(mode: ModeId): boolean {

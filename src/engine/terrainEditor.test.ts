@@ -318,12 +318,12 @@ describe('game modes (terrain.md aspect 9)', () => {
     expect(world.cornerHeight(10, 10)).toBeGreaterThan(10);
   });
 
-  it('Tough costs 1.5 ×', () => {
+  it('Tough costs 1.25 ×', () => {
     const classic = setup('classic');
     hold(classic.editor, 'raise', { x: 10, z: 10 }, 1);
     const tough = setup('tough');
     hold(tough.editor, 'raise', { x: 10, z: 10 }, 1);
-    expect(50000 - (tough.world.treasury as number)).toBeCloseTo((100000 - (classic.world.treasury as number)) * 1.5, 1);
+    expect(50000 - (tough.world.treasury as number)).toBeCloseTo((100000 - (classic.world.treasury as number)) * 1.25, 1);
   });
 
   it('Hill/Mountain are locked below 500 residents in Classic and Tough, open in Sandbox', () => {

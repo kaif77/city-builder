@@ -9,18 +9,23 @@ import {
   type RoadType,
   ROAD_RULES,
   ROAD_TYPES,
+  cornerTile,
   gradeAlong,
+  lineCells,
   planRoad,
+  planRoadShape,
   planRoadStart,
   restoreRoads,
   roadCommand,
   saveRoads,
   segmentCells,
   slopeCostMult,
+  snapAngleTile,
   snapPoint,
   type RoadPlanOptions,
 } from './roads';
 import { TerrainEditor } from './terrainEditor';
+import { MODES } from './wizard';
 
 const OPTS: RoadPlanOptions = { money: 100000, mode: 'classic', residents: 20000, day: 1 };
 
@@ -460,5 +465,186 @@ describe('C-2.2a: a refused drag marks only the bad cells', () => {
     expect(planRoad(mixed, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS)).toMatchObject({
       reasonKey: 'msg.place.blocked', reasonVars: { name: 'scenery.stoneBarn' },
     });
+  });
+});
+
+const L: RoadPlanOptions & { shape: 'straight' | 'free'; snapAngle: boolean } = { ...OPTS, shape: 'straight', snapAngle: false };
+const key = (cells: Array<{ x: number; z: number }>) => cells.map((c) => `${c.x},${c.z}`);
+
+describe('C-2.2.1: clean diagonal cell band', () => {
+  it('a 45° road is a thin staircase: every cell touches the next along an edge, one cell per step', () => {
+    const cells = lineCells(12, 12, 52, 52);
+    expect(key(cells)).toEqual(['1,1', '2,1', '2,2', '3,2', '3,3', '4,3', '4,4', '5,4', '5,5', '6,5', '6,6']);
+    for (let i = 1; i < cells.length; i += 1) {
+      expect(Math.abs(cells[i].x - cells[i - 1].x) + Math.abs(cells[i].z - cells[i - 1].z)).toBe(1);
+    }
+  });
+
+  it('the band is the same whichever way the road is drawn, for several angles', () => {
+    for (const [bx, bz] of [[52, 52], [76, 28], [28, 76], [100, 20], [20, 100]]) {
+      const forward = key(lineCells(12, 12, bx, bz)).sort();
+      const back = key(lineCells(bx, bz, 12, 12)).sort();
+      expect(back).toEqual(forward);
+    }
+  });
+
+  it('a steep slope stays edge-joined and has no more cells than its steps', () => {
+    const cells = lineCells(12, 12, 28, 100);
+    for (let i = 1; i < cells.length; i += 1) {
+      expect(Math.abs(cells[i].x - cells[i - 1].x) + Math.abs(cells[i].z - cells[i - 1].z)).toBe(1);
+    }
+    expect(cells.length).toBe(Math.abs(3 - 1) + Math.abs(12 - 1) + 1);
+  });
+
+  it('an axis road is one cell wide, a wide diagonal road stays joined and keeps both rows', () => {
+    expect(new Set(lineCells(12, 20, 52, 20).map((c) => c.z)).size).toBe(1);
+    const wide = segmentCells(32, 12, 12, 100, 100, 2).cells;
+    expect(wide.length).toBeGreaterThan(lineCells(12, 12, 100, 100).length);
+  });
+});
+
+describe('C-2.2.1: Shift snaps the direction to 15° steps', () => {
+  const start = { x: 5, z: 5 };
+  it('a near-horizontal drag lands exactly on the row', () => {
+    expect(snapAngleTile(start, { x: 15, z: 6 })).toEqual({ x: 15, z: 5 });
+  });
+  it('a near-diagonal drag lands on the 45° line', () => {
+    const end = snapAngleTile(start, { x: 14, z: 16 });
+    expect(end.x - start.x).toBe(end.z - start.z);
+  });
+  it('30° steps land on an exact 15° multiple within a tile of rounding', () => {
+    const end = snapAngleTile({ x: 0, z: 0 }, { x: 17, z: 9 });
+    const angle = (Math.atan2(end.z, end.x) * 180) / Math.PI;
+    expect(Math.abs(angle - 30)).toBeLessThan(4);
+  });
+  it('the step comes from roads.json, and a zero drag stays put', () => {
+    expect(ROAD_RULES.snap.angleStepDeg).toBe(15);
+    expect(snapAngleTile(start, start)).toEqual(start);
+  });
+  it('planRoadShape with snapAngle builds one straight line at the snapped angle, even in Straight mode', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'street', { x: 5, z: 5 }, { x: 15, z: 6 }, { ...L, snapAngle: true });
+    expect(plan.allowed).toBe(true);
+    expect(plan.legLengths).toBeUndefined();
+    expect(plan.change?.addEdges).toHaveLength(1);
+    expect(new Set(plan.tiles.map((t) => t.z))).toEqual(new Set([5]));
+  });
+});
+
+describe('C-2.2.1: Straight is an L of two grid legs', () => {
+  it('the longer leg goes first and the corner is on the grid', () => {
+    expect(cornerTile({ x: 2, z: 3 }, { x: 12, z: 8 })).toEqual({ x: 12, z: 3 });
+    expect(cornerTile({ x: 2, z: 3 }, { x: 6, z: 13 })).toEqual({ x: 2, z: 13 });
+    expect(cornerTile({ x: 2, z: 3 }, { x: 12, z: 3 })).toBeNull();
+  });
+
+  it('a drag already on a grid line is one straight road, no legs', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.legLengths).toBeUndefined();
+    expect(plan.change?.addEdges).toHaveLength(1);
+  });
+
+  it('a diagonal drag is two legs sharing one corner node, priced and undone as one road', () => {
+    const world = flatWorld({ size: 32 });
+    const before = world.treasury as number;
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.legLengths).toEqual([80, 40]);
+    expect(plan.lengthMeters).toBe(120);
+    expect(plan.change?.addNodes).toHaveLength(3);
+    expect(plan.change?.addEdges).toHaveLength(2);
+    const [a, b] = plan.change?.addEdges ?? [];
+    expect([a.from, a.to].filter((id) => [b.from, b.to].includes(id))).toHaveLength(1);
+    expect(plan.cost).toBeCloseTo(plan.legLengths ? (120 / 8) * (roadType('street')?.costPerTile ?? 0) : 0, -1);
+    const command = roadCommand(world, plan);
+    expect(command).not.toBeNull();
+    const bus = new CommandBus();
+    if (command) bus.execute(command);
+    expect(world.treasury).toBe(before - plan.cost);
+    expect(world.roads.edges.size).toBe(2);
+    expect(world.roads.nodes.size).toBe(3);
+    bus.undo();
+    expect(world.roads.edges.size).toBe(0);
+    expect(world.roads.nodes.size).toBe(0);
+    expect(world.treasury).toBe(before);
+  });
+
+  it('the L claims its corner cell once and every leg cell', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 8, z: 6 }, L);
+    expect(key(plan.tiles)).toContain('8,3');
+    expect(plan.tiles).toHaveLength(new Set(key(plan.tiles)).size);
+  });
+
+  it('a house on the second leg: only its cell is red, the first leg stays neutral', () => {
+    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 12, 6)] });
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.blocked' });
+    expect(plan.badTiles).toEqual([{ x: 12, z: 6 }]);
+    expect(plan.tiles.length).toBeGreaterThan(10);
+  });
+
+  it('water on either leg is red on the wet cells only', () => {
+    const world = flatWorld({ size: 32, water: [{ x: 6, z: 3 }, { x: 12, z: 7 }] });
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
+    expect(plan.badTiles).toEqual(expect.arrayContaining([{ x: 6, z: 3 }, { x: 12, z: 7 }]));
+    expect(plan.badTiles).toHaveLength(2);
+  });
+
+  it('money is checked on the whole L, not leg by leg', () => {
+    const world = flatWorld({ size: 32 });
+    const legCost = planRoad(world, 'street', { x: 2, z: 3 }, { x: 12, z: 3 }, OPTS).cost;
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, { ...L, money: legCost + 5 });
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough' });
+    expect(plan.reasonVars?.cost).toBeGreaterThan(legCost + 5);
+    expect(plan.badTiles).toBeUndefined();
+  });
+
+  it('Free mode draws the same drag as one straight line at its own angle', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, { ...L, shape: 'free' });
+    expect(plan.allowed).toBe(true);
+    expect(plan.legLengths).toBeUndefined();
+    expect(plan.change?.addEdges).toHaveLength(1);
+    expect(plan.lengthMeters).toBeCloseTo(Math.hypot(80, 40), 5);
+  });
+
+  it('an L whose corner lands on the side of a road is refused for now (junctions are step 2.3)', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [12, 2], [12, 14]);
+    const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 12, z: 9 }, L);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
+  });
+
+  it('the hover preview carries the leg lengths and the same red cells while dragging', () => {
+    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 12, 6)] });
+    const base = { roadType: 'street', money: 100000, mode: 'classic' as const, residents: 0, dragStart: { x: 2, z: 3 }, roadShape: 'straight' as const };
+    const red = previewForTool('road', { x: 12, z: 8 }, world, base);
+    expect(red.allowed).toBe(false);
+    expect(red.badTiles).toEqual([{ x: 12, z: 6 }]);
+    const clear = flatWorld({ size: 32 });
+    const green = previewForTool('road', { x: 12, z: 8 }, clear, base);
+    expect(green.allowed).toBe(true);
+    expect(green.road?.legLengths).toEqual([80, 40]);
+    expect(green.badTiles).toBeUndefined();
+    const free = previewForTool('road', { x: 12, z: 8 }, clear, { ...base, roadShape: 'free' });
+    expect(free.road?.legLengths).toBeUndefined();
+    const shift = previewForTool('road', { x: 12, z: 8 }, clear, { ...base, snapAngle: true });
+    expect(shift.road?.legLengths).toBeUndefined();
+  });
+});
+
+describe('C-2.2.1: one shared Tough price number', () => {
+  it('roads and terrain both read the Tough multiplier from modes.json (1.25)', () => {
+    expect(MODES.tough.buildCostMult).toBe(1.25);
+    expect(MODES.classic.buildCostMult).toBe(1);
+    expect(MODES.sandbox.buildCostMult).toBe(0);
+    const world = flatWorld({ size: 32 });
+    const classic = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
+    const tough = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, mode: 'tough' });
+    expect(tough.cost).toBeCloseTo(classic.cost * 1.25, 0);
   });
 });

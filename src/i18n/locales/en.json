@@ -494,6 +494,8 @@
       "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
       "build": "{type} · {length} m · {cost}",
       "buildFree": "{type} · {length} m · Free in Sandbox",
+      "buildLegs": "{type} · {legs} m · {cost}",
+      "buildLegsFree": "{type} · {legs} m · Free in Sandbox",
       "grade": "grade {grade}%",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",

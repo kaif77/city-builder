@@ -28,11 +28,6 @@
     }
   ],
   "treeClearCost": 25,
-  "modes": {
-    "sandboxCostMult": 0,
-    "classicCostMult": 1,
-    "toughCostMult": 1.25
-  },
   "refund": {
     "sameDayPercent": 100,
     "laterPercent": 50

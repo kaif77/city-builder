@@ -13,7 +13,7 @@ import {
   type Speed,
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
-import { ROAD_TOOL, isRoadTool, planRoad, roadCommand, roadType, ROAD_RULES, type RoadType } from '../engine/roads';
+import { DEFAULT_ROAD_SHAPE, ROAD_TOOL, isRoadTool, planRoadShape, roadCommand, roadType, ROAD_RULES, type RoadShape, type RoadType } from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
   BRUSH_SIZES,
@@ -96,6 +96,37 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   armedRef.current = armedTool;
   const roadTypeRef = useRef(roadTypeId);
   roadTypeRef.current = roadTypeId;
+  /** Drawing shape of the road tool (the panel's shape buttons read and set this; Freebuff wires them in F-2.2). */
+  const [roadShape, setRoadShape] = useState<RoadShape>(DEFAULT_ROAD_SHAPE);
+  const roadShapeRef = useRef(roadShape);
+  roadShapeRef.current = roadShape;
+  /** Shift held: a road drag becomes one straight line at a 15° step. */
+  const shiftHeldRef = useRef(false);
+  useEffect(() => {
+    const track = (event: KeyboardEvent) => {
+      shiftHeldRef.current = event.shiftKey;
+    };
+    const release = () => {
+      shiftHeldRef.current = false;
+    };
+    window.addEventListener('keydown', track);
+    window.addEventListener('keyup', track);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('keydown', track);
+      window.removeEventListener('keyup', track);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
+  // Test and panel hook for the shape tool state.
+  useEffect(() => {
+    const holder = window as unknown as { __terraRoad?: unknown };
+    const hook = { get shape() { return roadShapeRef.current; }, setShape: setRoadShape };
+    holder.__terraRoad = hook;
+    return () => {
+      if (holder.__terraRoad === hook) delete holder.__terraRoad;
+    };
+  }, []);
   const clockRef = useRef(clock);
   clockRef.current = clock;
   /** Where the current road drag began (null when no road is being drawn). */
@@ -236,6 +267,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         return previewForTool(tool, tile, world, {
           roadType: roadTypeRef.current,
           dragStart: roadDragRef.current,
+          roadShape: roadShapeRef.current,
+          snapAngle: shiftHeldRef.current,
           money: world.treasury,
           mode: world.meta.mode,
           residents: world.population,
@@ -306,7 +339,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         setPillNote(String(t('msg.roads.tooShort')));
         return;
       }
-      const plan = planRoad(world, roadTypeRef.current, start, tile, {
+      const plan = planRoadShape(world, roadTypeRef.current, start, tile, {
+        shape: roadShapeRef.current,
+        snapAngle: shiftHeldRef.current,
         money: world.treasury,
         mode: world.meta.mode,
         residents: world.population,
@@ -573,10 +608,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       );
     }
     const length = Math.round(info.lengthMeters);
+    // An L-shape shows each leg ("64 + 40 m"); a single line shows its length.
+    const legs = info.legLengths && info.legLengths.length > 1 ? info.legLengths.map((leg) => Math.round(leg)).join(' + ') : null;
     let text = String(
       world.treasury === null
-        ? t('road.preview.buildFree', { type: name, length })
-        : t('road.preview.build', { type: name, length, cost: formatMoney(info.cost) }),
+        ? t(legs ? 'road.preview.buildLegsFree' : 'road.preview.buildFree', { type: name, length, legs })
+        : t(legs ? 'road.preview.buildLegs' : 'road.preview.build', { type: name, length, legs, cost: formatMoney(info.cost) }),
     );
     if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
     if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
