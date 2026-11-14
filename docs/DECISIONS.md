@@ -2,6 +2,75 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — All 40 MVP buildings approved
+
+**Owner:** "Approve parks". Pocket Park, Playground, Town Green, Picnic Grove and Ball Field are approved, so every MVP building (8 categories × 5) is owner-approved. Still to do before they appear in the game: placement on lots, detail-level switching, animation of moving parts, and mesh merging/instancing for the speed target. Phase 1 is still unfinished.
+
+## 2026-11-14 — All MVP landmarks approved; parks next (last category)
+
+**Owner:** "Approve, do parks". Founders' Monument, Clock Dome Courthouse, Rail Depot, Marquee Theater and Hometown Stadium are approved. Next and last: the five MVP parks (5,000-triangle budget, same as buildings).
+
+## 2026-11-14 — All MVP utilities approved; landmarks next
+
+**Owner:** "Approve, do landmarks". Gas Power Plant, Wind Turbine, Sewage Plant and County Landfill are approved (all five utilities now done). Next: the five MVP landmarks, with the 15,000-triangle landmark budget from the quality bar. Signs on landmarks carry no letters; the monument shows no real person.
+
+## 2026-11-14 — All five MVP services approved; utilities next
+
+**Owner:** "Approve, do utilities". Town Hall, Engine House No. 1, Sheriff's Office, Family Clinic and Elementary School are approved. Next: the four remaining MVP utilities. **Rule added:** a model may list parts that overhang in the air (`overhang` in `americanModels.json`, e.g. wind-turbine blades); the lot check ignores those parts, everything on the ground must still fit the lot.
+
+## 2026-11-14 — All five MVP industry buildings approved; services next
+
+**Owner:** "Approve, do services". Machine Shop, Farm Silos, Freight Warehouse, Cannery and Steel Mill are approved. Next: the five MVP services. Service vehicles (fire engine, patrol car, ambulance, school bus) are generic shapes with plain colour stripes and light bars: no lettering, badges or real-agency markings. The clinic uses a plain cross; it is not the protected Red Cross emblem (we use green/teal, not red on white).
+
+## 2026-11-14 — All five MVP offices approved; industry next
+
+**Owner:** "Approve, do industry next". Main Street Office, Savings Bank, Brick Mid-Rise, Office Park Building and Skyline Office Tower are approved. Next: the five MVP industry buildings.
+
+## 2026-11-14 — All five MVP shops approved; offices next
+
+**Owner:** "Approve, do offices next". Corner Dry Goods, Filling Station, Fresh Market and Roadside Plaza are approved. Next: the five MVP offices. Offices get 2 colour versions too (not required by the quality bar, but cheap and they stop streets repeating).
+
+## 2026-11-14 — All five MVP homes approved; shops next
+
+**Owner:** "Approve, do shops next". Ranch Bungalow, Side-by-Side Twin House, Stacked Flats and Downtown Apartment Tower are approved (with their colour versions and detail levels). Next: the four remaining MVP shops.
+
+## 2026-11-14 — Test buildings approved; keep building the catalogue now
+
+**Owner:** "Approve, build more". The Clapboard Family Home, Corner Diner and Hilltop Water Tank are approved as the quality level for American Hometown. The owner asked to carry on building catalogue models now, ahead of Phase 13 (Phase 1 is still unfinished); recorded as the owner's choice. Next batch: detail levels and colour versions for the three, then the other four homes. Built models are listed in `src/data/americanModels.json` with their approval date.
+
+## 2026-11-14 — Buildings are built in code by the AI agent
+
+**Owner:** the models must be developed by AI agents, for free (Build Guide source 3: agent-written scripts); no paid AI 3D service. **Decision:** the agent builds each building in TypeScript with Three.js from a shared parts kit (`src/models/kit.ts`): bevelled walls, framed windows with sills and shutters, panelled doors, real roofs with gutters and rake boards, porches, fences, props, night lights, and textures drawn in code at real-world scale. **Why not Blender scripts:** Blender is not installed here, and Three.js code needs no install, runs in the game directly, and is easy to test. If an install is wanted later, Blender scripts can export the same designs to glTF.
+
+**Test result (3 buildings):** Clapboard Family Home 4,492 triangles, Corner Diner 3,252, Hilltop Water Tank 3,074 (budget 5,000 each); all fit their lots and have textures and night lights. Shown on `/model-preview.html` (day, night, close, far, street view). Still to do after owner approval: 3 detail levels per model, colour variants.
+
+## 2026-11-14 — Art quality bar for buildings (PROPOSED numbers)
+
+**Owner request:** buildings must have a real 3D effect at the quality players expect, not plain boxes. The owner clarified this is about quality level, not copying another game's models. **Decision:** a minimum-detail checklist (depth in walls, shape breaks, real roofs, readable materials, bevels and baked shading, lots with props, night lights, colour variants), triangle and LOD limits, and a preview-sheet approval by the owner for every building. Written in `docs/specs/building-catalog.md` (section 16, "Art quality bar"). **Why:** code-only geometry tends to look boxy; a written bar plus owner sign-off keeps quality up. The AGENTS.md originality rules stay unchanged. **Open:** owner OK for a paid AI 3D generator plan (needed for commercial rights) to run a 3-building test.
+
+## 2026-11-14 — Reference American catalogue checked; 11 MVP names changed
+
+**Owner request:** screenshots of the reference game's American catalogue. Taken from its public catalogue page (no login) as screenshots 124–127, kept in the git-ignored `/screenshots` folder, used for behaviour and layout only (notes in the CityRT Analysis guide, section 3h). Their building art is not used to design ours.
+
+**Name check:** some approved MVP names matched or came close to the reference names, so we renamed them (buildings, sizes and numbers unchanged): Porch House → Clapboard Family Home, Side-by-Side Duplex → Side-by-Side Twin House, Three-Flat Apartments → Stacked Flats, Main Street Store → Corner Dry Goods, Grocery Market → Fresh Market, Strip Plaza → Roadside Plaza, Glass Office Tower → Skyline Office Tower, Fire House → Engine House No. 1, Water Tower → Hilltop Water Tank (also the look-test landmark text), County Courthouse → Clock Dome Courthouse, Hometown Ballpark → Hometown Stadium. **Why:** our rules say building names must be our own writing.
+
+**Different from the reference:** our catalogue cards will also show size, cost and capacity, which the reference page leaves out.
+
+## 2026-11-14 — MVP catalogue: at most 5 buildings per category (approved)
+
+**Owner idea:** keep the first catalogue small, at most 5 buildings per category, and add more after the MVP. **Agent draft:** 40 buildings across homes, shops, offices, industry, services, utilities, landmarks and parks, all American Hometown, listed in `docs/specs/building-catalog.md` section 19. **Different from the owner's wording:** the owner suggested screenshots of each building type from the reference catalogue. We use a written list instead and design each building from real-world US towns, because our rules forbid using the reference game's art as a source. Status: **approved by the owner 2026-11-14** ("Approve the list"). Numbers are starting values to tune in `balance.json`. The rest of the building-catalog spec (search panel, upgrades, thumbnails) is still draft. Still open (REVIEW in the spec): water tower as utility vs look-test landmark; MVP yard-decor list.
+
+## 2026-11-14 — American Hometown is the main look (replaces Tropical Coast as main)
+
+**Owner decision:** for now the owner wants to develop one style only, an American town look (pointed at the reference game's "American" style as the kind of city wanted). Asked about the three earlier looks, the owner chose **keep them as extras**; asked for a name, the owner chose **American Hometown**.
+
+**What this means:** American Hometown (`american-hometown`) is the default style for new cities and the only look we design new buildings, street furniture and landmarks for until the owner says otherwise. Garden City, Lankan Fort Town and Tropical Coast stay in the game as pickable alternatives but get no new content. Any later phase needing a default `styleId` uses `american-hometown`. The 3-at-start / +1 per 2,000 residents unlock rule is unchanged; the look test now shows four looks.
+
+**The look (our own design):** painted clapboard houses with front porches and shutters, barn-style gambrel roofs, red-brick main-street shops and offices with cornices and awnings, a barn-red workshop, dark lamp posts, wooden benches, a steel water tower as the landmark. Colours: lawn green, asphalt grey, concrete kerbs, navy trim, barn red.
+
+**Originality:** built from ordinary real-world US small-town architecture, not from the reference game. We did not open, screenshot or copy the reference game's American catalogue art, models, names or text; the owner offered a browser login for screenshots and it was not needed. All geometry is generated in our code from `src/data/styles.json`.
+
+
 ## 2026-11-14 — Phase 0.5 approved; Tropical Coast is the main look
 
 **Owner decisions:** Phase 0.5 is approved. The main look is **Tropical Coast**. The working title **Terra Nova** is final.

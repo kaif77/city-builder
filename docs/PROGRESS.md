@@ -2,6 +2,15 @@
 
 Last updated: 2026-11-14
 
+## Owner change 2026-11-14 — American Hometown look
+- New original look **American Hometown** (clapboard houses with porches, gambrel roofs, red-brick shops/offices with cornices, barn-red workshop, water tower landmark) is now the **main look** and the New City default (`american-hometown`). Garden City, Lankan Fort Town and Tropical Coast stay as extras.
+- The look test opens on American Hometown and shows four looks (side by side is four columns).
+- Tests: style-data and block tests updated for four looks plus a new American Hometown test (siding, cornice, porch, 4-leg water tower); the five look-test browser tests pass against the dev server.
+- MVP building list (max 5 per category, 40 American Hometown buildings) in `docs/specs/building-catalog.md`: **approved by the owner 2026-11-14**.
+- Reference American catalogue screenshots 124–127 taken (behaviour only); 11 MVP building names renamed to stay clear of reference names; look-test landmark is now "Hilltop Water Tank".
+- Art quality bar added to `docs/specs/building-catalog.md` (minimum detail, triangle/LOD limits, preview-sheet owner approval); numbers PROPOSED. Waiting on owner OK for a paid AI 3D plan to run a 3-building quality test.
+- **Building models (agent-built in code, ahead of Phase 13 at the owner's request): all 40 MVP buildings done.** All 40 approved by the owner (2026-11-14). Every model has 3 detail levels, night lights and colour versions, and passes every check on `/model-preview.html`. 259 model/preview tests. **Not yet:** hooking the models into the game (placement, lots, LOD switching, animating turbine rotors and sewage bridges), merging meshes / instancing for the 3,000-building speed target.
+
 ## Phase 0.5 — Art style test (approved 2026-11-14; main look: Tropical Coast)
 
 ### Done
@@ -52,7 +61,7 @@ Phase 1 — World: terrain, maps, camera and terrain tools, using `terrain.md`, 
 
 ## Known issues / notes
 - The style test is a **look slice only**: the block is a simple stand-in, the camera is fixed for a fair comparison, and the full building catalogue, district brush and unlock ladder arrive in Phase 13.
-- The main look is now **Tropical Coast**; the other two styles remain available as alternative looks.
+- The main look is now **American Hometown** (owner, 2026-11-14); Garden City, Lankan Fort Town and Tropical Coast remain as extras.
 - The demo map is a stand-in so the hover preview and undo can be shown before roads, zones or utilities exist.
 - Continue / Load are disabled because the save album arrives in Phase 14; the save schema and migrations exist and are tested.
 - Only preferences persist in `localStorage` for now; full city saving uses IndexedDB in Phase 14.

@@ -72,6 +72,7 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 
 | Style (owner's themes, PROPOSED order) | Ships | Unlock (Classic) |
 | --- | --- | --- |
+| American Hometown (main look, added 2026-11-14) | v1 | start |
 | Garden City | v1 | start |
 | Lankan Fort Town | v1 | start |
 | Tropical Coast | v1 | start |
@@ -106,5 +107,6 @@ Player-made styles; gameplay bonuses per style.
 
 ## Open questions
 1. ~~Which 3 styles ship first~~ — approved 2026-11-13: Garden City, Lankan Fort Town, Tropical Coast.
+   - Update 2026-11-14 (owner): American Hometown added and made the main look; the three above stay as extras. v1 now ships four looks at start. REVIEW: the "3 at start" unlock line in this spec now means these four; confirm with the owner before Phase 13.
 2. ~~Style effect~~ — decided 2026-11-13: looks only.
 3. ~~Unlock schedule~~ — decided 2026-11-13: 3 at start, one more every 2,000 residents.

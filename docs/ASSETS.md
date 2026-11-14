@@ -10,7 +10,7 @@ without a licence that allows use in a commercial web game.
 | Title-screen sky and hills | `src/styles.css` | Ours (4BEX) | Plain CSS gradients and a clip path; no image files. |
 | Placement preview colours and hatching | `src/render/CityScene.tsx` | Ours (4BEX) | Colours and a canvas-drawn diagonal pattern generated in code. |
 | Demo low-poly buildings, ground, water | `src/render/CityScene.tsx` | Ours (4BEX) | Three.js boxes and planes generated in code. |
-| Style test street blocks (Garden City, Lankan Fort Town, Tropical Coast) | `src/render/styleBlock.ts` | Ours (4BEX) | Original low-poly boxes, prisms, cones and cylinders generated in code from `src/data/styles.json`; no downloaded models or textures. |
+| Style test street blocks (American Hometown, Garden City, Lankan Fort Town, Tropical Coast) | `src/render/styleBlock.ts` | Ours (4BEX) | Original low-poly boxes, prisms, cones and cylinders generated in code from `src/data/styles.json`; no downloaded models or textures. |
 | Style palettes, roof/facade kits, furniture and landmarks | `src/data/styles.json` | Ours (4BEX) | Our own colour and shape choices; no reference art or names copied. |
 | UI layout and styling | `src/styles.css` | Ours (4BEX) | Original warm-paper palette; not copied from any game. |
 | All player-facing wording | `src/i18n/locales/*.json` | Ours (4BEX) | English, Sinhala and Tamil keys written for this game. |
@@ -46,3 +46,10 @@ own font; no download is required for Phase 0.
 2. Prefer assets we make ourselves or CC0/commercial-use packs.
 3. Never download, scrape or reuse files from another game.
 4. The reference screenshots stay private and are never published or shipped.
+
+## Building models (not in the game yet)
+
+| Asset | Where | Source | Licence | Notes |
+| --- | --- | --- | --- | --- |
+| American Hometown buildings: all 40 MVP buildings (homes, shops, offices, industry, services, utilities, landmarks, parks) (status per model in `src/data/americanModels.json`) | `src/models/american/*.ts`, parts kit `src/models/kit.ts`, list `src/data/americanModels.json` | Built in code by the AI agent (Three.js geometry) | Ours (4BEX) | No downloaded models or images. Textures (wood boards, shingles, brick, concrete, checker floor, painted steel, gravel, chain-link, brick facades with window grids, glass curtain walls, corrugated metal, board-and-batten, and lit-window glow maps) are drawn in code on a canvas. The generic parked car, bins, street lamp, trees, pumps, carts, trucks, pickups, oil drums, smoke puffs, fire engine, patrol car, ambulance, school bus, playground, locomotive, coach, park furniture (benches, picnic tables, grills, bandstand) and blank sign boards (no text, no brands, no badges) are ours too. |
+

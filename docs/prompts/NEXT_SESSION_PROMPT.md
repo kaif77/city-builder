@@ -4,12 +4,16 @@
 
 Current target: **Phase 1 — World: terrain, maps, camera** · Written: 2026-11-14 · Phase just finished: **Phase 0.5 — Art style test**
 
-> **Owner note:** Phase 0.5 is approved on 2026-11-14 and **Tropical Coast** is the main look. The previous prompt is kept at `docs/prompts/old/2026-11-14-phase-0.5.md`.
+> **Owner note:** Phase 0.5 is approved on 2026-11-14. Later the same day the owner made **American Hometown** the main look (Tropical Coast, Garden City and Lankan Fort Town stay as extras). The previous prompt is kept at `docs/prompts/old/2026-11-14-phase-0.5.md`.
+
+> **Also done on 2026-11-14 (ahead of Phase 13, owner's request):** all 40 MVP American Hometown buildings were built in code by the agent (`src/models/american`, list in `src/data/americanModels.json`, review page `/model-preview.html`). All 40 are owner-approved. They are not in the game yet.
 
 ```text
 You are the developer of our original browser city-builder (title Terra Nova; money is
 Coins ◉). I am the owner and not a programmer; explain decisions in plain language.
-Phase 0.5 is approved: we chose Tropical Coast as the main look and the title is final.
+Phase 0.5 is approved and the title is final. The main look is now American Hometown
+(owner, 2026-11-14); the other three looks stay as extras. Design new content for
+American Hometown only.
 
 1. Read these files fully before doing anything:
    - AGENTS.md (master instructions and rules; they override everything else)
@@ -67,8 +71,9 @@ BUILD AND VERIFY:
    built, the acceptance checklist and anything I must decide.
 
 CARRIED OVER FROM PHASE 0.5 (also in docs/PROGRESS.md):
-- The main look is Tropical Coast (style id `tropical-coast`). Garden City and Lankan Fort
-  Town stay as alternative looks. Use Tropical Coast as the default style going forward.
+- The main look is American Hometown (style id `american-hometown`, owner 2026-11-14).
+  Garden City, Lankan Fort Town and Tropical Coast stay as extras with no new content.
+  Use American Hometown as the default style going forward.
 - The style test is a look slice: the full style catalogue, district brush and unlock ladder
   stay for Phase 13. Do not extend it in Phase 1.
 - The 24x24 demo map is a stand-in; Phase 1 replaces it with the real world.

@@ -518,6 +518,20 @@ Screenshots 114–123. All Observed in the campaign city (paused while testing).
 
 The reference is **more permissive** than several rules in our approved road specs. These are now flagged with `REVIEW:` in [roads](docs/specs/roads.md), [road-structures](docs/specs/road-structures.md) and [junctions](docs/specs/junctions.md). Our rules are still valid design choices; the owner decides whether to keep them stricter than the reference.
 
+## 3h. Addendum — eighth pass (American catalogue page, 2026-11-14)
+
+Screenshots 124–127, taken from the public catalogue page (`/en/catalog?style=american`), no login. **Behaviour and layout reference only**: the building art in them must not be used to design our buildings (see section 6). Used to check how a catalogue browser works and to make sure our MVP names do not repeat theirs.
+
+| Observed | Notes |
+| --- | --- |
+| Page layout | Back (Esc) at top-left, title and short tagline; a row of style chips (14 styles + All Styles), then category chips (All, Housing, Shops, Offices, Industry, Services, Parks, Landmarks, Utilities); a count ("112 buildings") on the right. (124) |
+| Card grid | Four columns; each card is a 3D thumbnail on a round plinth, the name and the style tag. Cards load as you scroll. (124, 125) |
+| Filters | Category chip narrows the grid and updates the count. (125) |
+| Card detail | Click opens a modal: large 3D view (blank while loading, then the model), name, style and category tags, close (×). No cost, size or capacity on this page. (126, 127) |
+| American counts | Housing 25, Shops 32, Offices 11, Industry 11, Services 12, Parks 10, Landmarks 10, Utilities 1 (112 total). |
+
+**What we take:** a style filter + category filter + count + model preview is a clear flow for our catalogue browser (building-catalog spec, Phase 13); we add size, cost and capacity to our card, which theirs lacks. **Names:** five of our MVP names came too close to theirs and were renamed (see DECISIONS 2026-11-14).
+
 ## 4. Coverage summary
 
 | Area | Observed | Inferred | Unknown | Screenshots |

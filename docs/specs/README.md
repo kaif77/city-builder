@@ -13,7 +13,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
 | Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
-| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | tested (Phase 0.5 look slice; main look Tropical Coast; content/unlocks Phase 13) | 21/21 |
+| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | tested (Phase 0.5 look slice; main look American Hometown (2026-11-14); content/unlocks Phase 13) | 21/21 |
 | Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
 | Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
 | Roads | [roads.md](roads.md) | 2 | approved | 21/21 |
@@ -48,7 +48,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Public transport | [public-transport.md](public-transport.md) | 11 | draft | 21/21 |
 | Rail, harbour, airport, taxi, bikes | [external-transport.md](external-transport.md) † | 11 | draft | 21/21 |
 | Game modes & scenarios | [game-modes.md](game-modes.md) | 12, 14 | draft | 21/21 |
-| Building catalog & upgrades | [building-catalog.md](building-catalog.md) | 13 | draft | 21/21 |
+| Building catalog & upgrades | [building-catalog.md](building-catalog.md) | 13 | draft (MVP list approved 2026-11-14: 40 buildings, max 5 per category, American Hometown; rest of spec still draft) | 21/21 |
 | Districts | [districts.md](districts.md) | 13 | draft | 21/21 |
 | Decoration & surfaces | [decoration-surfaces.md](decoration-surfaces.md) | 13 | draft | 21/21 |
 | Achievements & profile | [achievements.md](achievements.md) | 14 | draft | 21/21 |
