@@ -2,11 +2,11 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 2 — Roads, bridges, junctions · step 2.1** · Written: 2026-11-14 · Phase just finished: **Phase 1 — World: terrain, maps, camera** (built and tested; waiting for the owner's "Approve phase 1")
+Current target: **Phase 2 — Roads, bridges, junctions · step 2.1** · Written: 2026-11-14 · Phase just finished: **Phase 1 — World: terrain, maps, camera** (approved by the owner 2026-11-14)
 
 > **Owner notes (token saving, rule of 2026-11-14):**
-> 1. Write "Approve phase 1" first.
-> 2. Optional but recommended: run `docs/prompts/freebuff-phase-2-prep.md` in **Freebuff** first. It writes `docs/reviews/phase-2-prep.md` (spec gaps + test checklist) with no code, so Claude reads less.
+> 1. Done: Phase 1 approved 2026-11-14.
+> 2. Done: Freebuff wrote `docs/reviews/phase-2-prep.md` (step 2.0); Claude checked it and the owner answered its 5 questions (see `docs/DECISIONS.md`).
 > 3. Then open a **Claude** session, pick **Sonnet** in the model picker, and paste the box below. Phase 2 is split into steps 2.1–2.6 (see `docs/phases/phase-2.md`); each step is one session. Use **Opus** only for steps 2.2, 2.3 and 2.4.
 > 4. The full single-session Phase 2 prompt is kept at `docs/prompts/old/2026-11-14-phase-2.md`.
 

@@ -1,12 +1,12 @@
 # Progress
 
-Last updated: 2026-11-14 (Phase 1 built)
+Last updated: 2026-11-14 (Phase 1 approved; Phase 2 prep done)
 
 ## Next: Phase 2 — Roads (split into steps)
 
-Phase 2 is done in steps 2.0–2.6 (`docs/phases/phase-2.md`), one session each, to save Claude tokens. 2.0 is no-code prep that Freebuff may run (`docs/prompts/freebuff-phase-2-prep.md`). Steps 2.1–2.6 are Claude only. The next prompt is step 2.1.
+Phase 2 is done in steps 2.0–2.6 (`docs/phases/phase-2.md`), one session each, to save Claude tokens. 2.0 (no-code prep) is done by Freebuff: `docs/reviews/phase-2-prep.md`, checked by Claude; owner answers in `docs/DECISIONS.md`. Steps 2.1–2.6 are Claude only. The next prompt is step 2.1.
 
-## Phase 1 — World: terrain, maps, camera (built and tested 2026-11-14; waiting for "Approve phase 1")
+## Phase 1 — World: terrain, maps, camera (approved by the owner 2026-11-14)
 
 ### Done
 - **New City wizard** from the title screen: 1 Map (big map card with ‹ › arrows, swipe, arrow keys, "1 of 4", tags with icons, start bonus; four thumbnail cards drawn from the real land), 2 Your city (name with our own default names, size per map, style pen with American Hometown first, Sandbox/Classic/Tough, Casual/Advanced, start year 1900–2000), 3 Start (summary with start money). Enter = next, Esc = back.

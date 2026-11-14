@@ -21,7 +21,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Step | What | Who | Model | Status |
 | --- | --- | --- | --- | --- |
-| 2.0 | Prep: check the 4 specs for gaps (mark `REVIEW:`), list every validation rule / variant / transition as a test checklist in `docs/reviews/phase-2-prep.md`, note which Phase 1 hooks roads must use (`TerrainWorld.addRoadCell`, `roadCells`, `window.__terra`). No code. | Freebuff (or Claude) | DeepSeek / Sonnet | not started |
+| 2.0 | Prep: check the 4 specs for gaps (mark `REVIEW:`), list every validation rule / variant / transition as a test checklist in `docs/reviews/phase-2-prep.md`, note which Phase 1 hooks roads must use (`TerrainWorld.addRoadCell`, `roadCells`, `window.__terra`). No code. | Freebuff (or Claude) | DeepSeek / Sonnet | done |
 | 2.1 | Road catalogue in data files, road graph data model, save/version hook, straight road drawing with snapping, min length, live cost, green/red hover preview, roads lock terrain. Road panel (T). | Claude | Sonnet | not started |
 | 2.2 | Curves (3-point), arcs, free angle, 15° Shift snap, min curve radius, height profile (V modes, level stepper, steep override, side treatment), all "blocked" messages. | Claude | Opus | not started |
 | 2.3 | Junctions and roundabouts (`junctions.md`): split roads on crossing, angle < 20° and too-close refusals. | Claude | Opus | not started |

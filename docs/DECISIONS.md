@@ -2,6 +2,20 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Phase 2 road questions answered (owner chose the options)
+
+Freebuff's prep (`docs/reviews/phase-2-prep.md`, section 6) asked 5 questions. Claude checked the prep against the code and recommended the answers; the owner accepted them.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| Q1 | Road width on the 8 m grid | **(b)** Narrow types (streets, one-way, pedestrian, curbside, main street, ramps) claim 1 cell. Wide types (4-lane, avenue, boulevard, highway) claim 2 cells. Claude chose (b) over Freebuff's (a) because a 6-lane highway squeezed into 8 m looks wrong, and zones/buildings in Phase 3 line up along the road edge, so the footprint must be honest. The exact cell count per type goes into `roads.json` in step 2.1 as a data value (PROPOSED until the owner sees it in play). |
+| Q2 | 12 m / 8 m minimum curve radius on an 8 m grid | **(a)** Keep the spec's radii. Curves are smooth splines; the road claims every cell its width passes through. Radius is a shape rule, not a tile rule. |
+| Q3 | Who sets the bridge span limit | **(a)** The road type's max span wins (street 64 m). Arch and cable styles apply only to road types whose span limit reaches them. |
+| Q4 | Bulldoze confirm on a drag-box of road tiles | **(a)** Roads never ask (roads spec wins). Other things still confirm over 10 items. |
+| Q5 | Which lifecycle rows count as "tested" in Phase 2 | **(a)** Test Preview → Built, Preview → none, Built → upgrade, Built → bulldozed, and undo/redo. Worn, Wrecked and repair rows are marked "later phase" in the specs and not counted for Phase 2. |
+
+**Why:** Q1 and Q4–Q5 shape step 2.1's data model and tests; Q2–Q3 shape steps 2.2 and 2.4. Deciding now stops each Claude session from re-asking.
+
 ## 2026-11-14 — Claude-only phases: token-saving workflow (owner request)
 
 The owner is running short on Claude tokens and also has Freebuff (DeepSeek). Options considered: (1) keep Claude but work more cheaply, (2) let Freebuff do the no-code prep, (3) let Freebuff write part of the road code. Chosen: **1 + 2**. Roads are the base for traffic (Phase 11), so road code stays Claude-only.

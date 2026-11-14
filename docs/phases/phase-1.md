@@ -26,7 +26,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 6. **Tests and verification.** Unit tests for every tool variant, cost, brush variant, blocked case, map × size, wizard validation and lifecycle, undo and preview. Browser tests for the wizard, each terrain tool panel, green/red previews and a real raise/lower stroke. Run lint, typecheck, unit tests, browser tests, build and the game; fix every console error.
 7. **Docs.** Mark terrain, maps-new-city and hud-toolbar built/tested (Phase 1 slice) in the specs index; update PROGRESS, DECISIONS and ASSETS; copy this prompt to `docs/prompts/old/` and rewrite `NEXT_SESSION_PROMPT.md` for Phase 2.
 
-## Progress (2026-11-14, finished; waiting for "Approve phase 1")
+## Progress (2026-11-14, finished; approved by the owner 2026-11-14)
 
 - Steps 1–7: **done**. The engine bugs found while testing were fixed (undo data was wiped after a stroke, pond/beach charged every frame, Level/Pond chased a moving start height, a 2-wide canal was one cell too long, Coral Bay had no sea, the 24×24 demo world is no longer used).
 - Tests: 465 unit tests and 28 browser tests pass; lint, type check and build are clean; no console errors.
