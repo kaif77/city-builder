@@ -2,6 +2,10 @@
 
 Last updated: 2026-11-14 (Phase 1 built)
 
+## Next: Phase 2 — Roads (split into steps)
+
+Phase 2 is done in steps 2.0–2.6 (`docs/phases/phase-2.md`), one session each, to save Claude tokens. 2.0 is no-code prep that Freebuff may run (`docs/prompts/freebuff-phase-2-prep.md`). Steps 2.1–2.6 are Claude only. The next prompt is step 2.1.
+
 ## Phase 1 — World: terrain, maps, camera (built and tested 2026-11-14; waiting for "Approve phase 1")
 
 ### Done
@@ -9,7 +13,7 @@ Last updated: 2026-11-14 (Phase 1 built)
 - **Loading screen** with a map picture, three staged lines ("Shaping the land", "Placing water", "Getting ready") and rotating tips. Map building runs in a Web Worker (sync fallback); if it fails, the wizard returns to step 1 with a message.
 - **Four original maps** at 128/256/384 cells (Twin Lakes 128/256), 8 m per cell: Green Valley (river, fields), Tea Slopes (hills, woods, stream gorge, +20 % start money), Coral Bay (sea and beach, +10 %), Twin Lakes (two lakes, +10 %). Same map + size + seed always makes the same land. Original scenery buildings (not player-built) and edge connections.
 - **Land drawing:** 32 × 32-cell chunks (only touched chunks redraw), blended ground colours, rocky steep slopes, sun shadows, low-poly trees in woods (instanced), water with depth colour, shore foam and slow ripples, earth walls round the map edge, elevation view (Shift+`\`: height colours, lines every 5 m, bold every 25 m).
-- **Terrain panel** (key `\`): Raise, Lower, Level, Smooth, Slope, Flat lot, Pond, Lake, Canal (width 1/2), Fill water, Beach, Hill, Mountain, Erosion. Brush S/M/L/XL, strength 0–100 %, soft/hard. Keys `[ ]` size, Shift+`[ ]` strength, Shift/Alt+wheel, Shift = straight stroke, Ctrl = 1 m steps, Alt+click = height eyedropper for Level. Live label: "Raise +2.6 m · ≈ ◉ 962/s · L · 50%".
+- **Terrain panel** (key `\`): Raise, Lower, Level, Smooth, Slope, Flat lot, Pond, Lake, Canal (width 1/2), Drain water (was "Fill water"), Beach, Hill, Mountain, Erosion. Brush S/M/L/XL, strength 0–100 %, soft/hard. Keys `[ ]` size, Shift+`[ ]` strength, Shift/Alt+wheel, Shift = straight stroke, Ctrl = 1 m steps, Alt+click = height eyedropper for Level. Live label: "Raise +2.6 m · ≈ ◉ 962/s · L · 50%".
 - **Hover preview on every terrain tool** before any click: tile-snapped footprint draped on the ground, green when allowed, red with hatching and a reason (held by a building/road, would flood, canal across road, too high/deep, no money, nothing to fill, locked).
 - **Money rules:** Classic costs as listed, Tough ×1.5, Sandbox free; a stroke stops at 0; one stroke = one undo step with the exact refund; undo refused after something is built on the changed cells. Hill/Mountain locked below 500 residents except in Sandbox.
 - **HUD:** city name, year, day, population, money (∞ in Sandbox), approval, Home button. **Camera** over real land: never under the ground, map + 200 m, zoom 20–1,200 m, tilt 15–89°, Home, zoom to cursor, inertia, double-click fly-to, touch pan/pinch/rotate.
@@ -23,7 +27,7 @@ Last updated: 2026-11-14 (Phase 1 built)
 - Speed: 384 map with ~14,500 trees at 60 fps on the owner's Mac (GPU); a 384 map builds in about 1.1 s.
 
 ### Bug hunt fixes (2026-11-14)
-- A Freebuff play test found 9 bugs (`docs/reviews/phase-1-bug-hunt.md`). Claude fixed B-01 to B-07 and B-09: water keeps one level per body, Pond/Lake/Canal on water is refused and free, the sea can't be drained, Fill water counts the whole body, raising ground drains water under it, the cost label matches the charge, label wording and plurals, "Mountain" no longer clipped. Rules in `docs/DECISIONS.md`.
+- A Freebuff play test found 9 bugs (`docs/reviews/phase-1-bug-hunt.md`). Claude fixed B-01 to B-07 and B-09: water keeps one level per body, Pond/Lake/Canal on water is refused and free, the sea can't be drained, Drain water counts the whole body, raising ground drains water under it, the cost label matches the charge, label wording and plurals, "Mountain" no longer clipped. Rules in `docs/DECISIONS.md`.
 - Tests: 495 unit tests (30 new for these bugs) and 28 browser tests pass; checked in the running game on Coral Bay (Classic). No console errors.
 - **Still open: B-08** — the top bar overflows under ~820 px and hides Undo/Redo/Home behind a scroll. This is Phase 0 HUD work (not Claude-only).
 

@@ -2,6 +2,19 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Claude-only phases: token-saving workflow (owner request)
+
+The owner is running short on Claude tokens and also has Freebuff (DeepSeek). Options considered: (1) keep Claude but work more cheaply, (2) let Freebuff do the no-code prep, (3) let Freebuff write part of the road code. Chosen: **1 + 2**. Roads are the base for traffic (Phase 11), so road code stays Claude-only.
+
+- Other models may do **prep and check work with no code** in a Claude-only phase: spec-gap lists, test checklists, bug/risk lists, docs. Prompt: `docs/prompts/freebuff-phase-2-prep.md` → `docs/reviews/phase-2-prep.md`.
+- Claude works the phase in **small steps, one session each** (Phase 2 steps 2.1–2.6 in `docs/phases/phase-2.md`). Sonnet for routine steps, Opus for curves/height, junctions and bridges. Short sessions are cheaper because every message re-reads the whole history.
+- Read only the spec sections a step needs; use text page reads and take one screenshot for the final proof.
+- `NEXT_SESSION_PROMPT.md` is rewritten after every **step**, not only every phase. The old single-session Phase 2 prompt is in `docs/prompts/old/2026-11-14-phase-2.md`.
+
+## 2026-11-14 — "Fill water" renamed to "Drain water" (owner request)
+
+After the bug hunt the owner pointed out that "Fill water" reads as "add water" when the tool does the opposite: it removes a water body and leaves its bed. Renamed in the English label (`terrain.tool.fillWater` = "Drain water"), the refusal message ("There's no water here to drain."), the spec (`terrain.md` aspects 2 and 19) and `PROGRESS.md`. Internal ids (`fill-water`, cost rule `fill`, key `fillWater`) and all rules/costs are unchanged, so no test or save format is affected.
+
 ## 2026-11-14 — Water tool rules after the play-test bug hunt (owner chose the options)
 
 Fixes for `docs/reviews/phase-1-bug-hunt.md` B-01 to B-07 and B-09 (B-08, the top bar, is Phase 0 HUD work and is left for another agent).
