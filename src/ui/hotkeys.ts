@@ -2,6 +2,8 @@ import hotkeysConfig from '../data/hotkeys.json';
 
 export interface KeyEventLike {
   key: string;
+  /** Physical key; used so Shift+[ is not read as "{" on most keyboards. */
+  code?: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -10,6 +12,13 @@ export interface KeyEventLike {
 
 const KEYS = hotkeysConfig.keys as Record<string, string>;
 export const FIXED_ESCAPE = hotkeysConfig.fixed['system.cancel'];
+
+/** Keys whose shifted character differs by layout; we bind them by the physical key. */
+const SHIFTED_CODES: Record<string, string> = {
+  Backslash: '\\',
+  BracketLeft: '[',
+  BracketRight: ']',
+};
 
 function normalizeToken(token: string): string {
   const lower = token.toLowerCase();
@@ -23,7 +32,7 @@ export function normalizeKeyEvent(event: KeyEventLike): string {
   if (event.ctrlKey || event.metaKey) parts.push('mod');
   if (event.altKey) parts.push('alt');
   if (event.shiftKey) parts.push('shift');
-  let key = normalizeToken(event.key);
+  let key = (event.shiftKey && event.code && SHIFTED_CODES[event.code]) || normalizeToken(event.key);
   if (key === 'escape' || key === 'esc') key = 'escape';
   parts.push(key);
   return parts.join('+');

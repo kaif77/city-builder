@@ -12,19 +12,30 @@ import {
   type ClockState,
   type Speed,
 } from '../engine/clock';
-import { DemoWorld, type BuildingSnapshot } from '../engine/demoWorld';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
-import { CityScene } from '../render/CityScene';
+import { TerrainEditor } from '../engine/terrainEditor';
+import {
+  BRUSH_SIZES,
+  TOOL_BY_ID,
+  isTerrainTool,
+  lockReason,
+  type TerrainToolDef,
+} from '../engine/terrainTools';
+import { TERRAIN, type TerrainWorld } from '../engine/world';
+import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
 import { SettingsModal } from './SettingsModal';
+import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ToolPanel } from './ToolPanel';
 import type { Language } from '../i18n';
 
 interface Props {
+  world: TerrainWorld;
   language: Language;
   onLanguage: (language: Language) => void;
   onExitToTitle: () => void;
+  onNewCity: () => void;
 }
 
 const CATEGORIES = categories as Array<{ id: string; labelKey: string; hotkey: string | null }>;
@@ -38,33 +49,87 @@ const SPEED_BY_ACTION: Record<string, Speed> = {
   'speed.x4': 4,
 };
 
-export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
+const SIZE_KEYS: string[] = BRUSH_SIZES.map((size) => size.key);
+
+/** Keep the brush on a straight line from where the stroke started (Shift+drag). */
+function straighten(start: TileCoord, tile: TileCoord): TileCoord {
+  return Math.abs(tile.x - start.x) >= Math.abs(tile.z - start.z) ? { x: tile.x, z: start.z } : { x: start.x, z: tile.z };
+}
+
+export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCity }: Props) {
   const { t, i18n } = useTranslation();
-  const worldRef = useRef<DemoWorld>(new DemoWorld(24));
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
+  const editorRef = useRef<TerrainEditor>(new TerrainEditor(world, busRef.current));
   const [clock, setClock] = useState<ClockState>(() => createClock());
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [unsavedPrompt, setUnsavedPrompt] = useState(false);
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(0);
   const [preview, setPreview] = useState<{ result: PreviewResult; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [brush, setBrush] = useState<BrushState>({
+    brushKey: TERRAIN.brush.defaultSize,
+    strength: TERRAIN.brush.defaultStrength,
+    soft: true,
+    width: 1,
+  });
+  const [targetHeight, setTargetHeight] = useState<number | null>(null);
+  const [elevation, setElevation] = useState(false);
+  const [homeSignal, setHomeSignal] = useState(0);
+  const [stats, setStats] = useState({ money: world.treasury, population: world.population });
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const settingsRef = useRef(settingsOpen);
   settingsRef.current = settingsOpen;
+  const brushRef = useRef(brush);
+  brushRef.current = brush;
+  const targetRef = useRef(targetHeight);
+  targetRef.current = targetHeight;
+  const armedRef = useRef(armedTool);
+  armedRef.current = armedTool;
+  const strokeStartRef = useRef<TileCoord | null>(null);
+  const changedRef = useRef(false);
 
-  const moneyFormatter = useMemo(
+  const numberFormatter = useMemo(
     () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }),
     [i18n.language],
+  );
+  const formatMoney = useCallback(
+    (value: number) => `${balance.game.currencySymbol} ${numberFormatter.format(Math.round(value))}`,
+    [numberFormatter],
   );
   const canUndo = useMemo(() => history >= 0 && busRef.current.canUndo(), [history]);
   const canRedo = useMemo(() => history >= 0 && busRef.current.canRedo(), [history]);
 
   const showToast = useCallback((text: string) => setToast(text), []);
+
+  /** Translate a blocker list like "scenery.stoneBarn, road" into player words. */
+  const translateVars = useCallback(
+    (vars?: Record<string, string | number>) => {
+      if (!vars) return undefined;
+      const out: Record<string, string | number> = { ...vars };
+      if (typeof out.name === 'string' && out.name) out.name = t(out.name);
+      if (typeof out.list === 'string') {
+        out.list = out.list
+          .split(', ')
+          .filter(Boolean)
+          .map((key) => t(key.includes('.') ? key : `map.blocker.${key}`))
+          .join(', ');
+      }
+      if (typeof out.cost === 'number') out.cost = formatMoney(out.cost);
+      return out;
+    },
+    [t, formatMoney],
+  );
+
+  const reasonText = useCallback(
+    (key: string, vars?: Record<string, string | number>) => String(t(key, translateVars(vars))),
+    [t, translateVars],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -72,77 +137,162 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Clock and HUD numbers: at most 4 updates a second (hud-toolbar aspect 12).
   const lastTick = useRef(performance.now());
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = performance.now();
       const delta = Math.min(1, (now - lastTick.current) / 1000);
       lastTick.current = now;
+      setStats((current) =>
+        current.money === world.treasury && current.population === world.population
+          ? current
+          : { money: world.treasury, population: world.population },
+      );
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [world]);
+
+  const afterHistory = useCallback(() => {
+    changedRef.current = true;
+    setHistory((value) => value + 1);
+    setRevision((value) => value + 1);
+    setStats({ money: world.treasury, population: world.population });
+  }, [world]);
+
+  const finishStroke = useCallback(
+    (tile?: TileCoord | null) => {
+      const editor = editorRef.current;
+      if (!editor.isActive) return;
+      const before = busRef.current.undoCount;
+      const result = editor.finish(tile ?? undefined);
+      strokeStartRef.current = null;
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (busRef.current.undoCount !== before) afterHistory();
+    },
+    [afterHistory, reasonText, showToast],
+  );
+
+  // A tool switch or Esc ends the stroke: what was done stays as one undo step.
+  useEffect(() => {
+    finishStroke();
+  }, [armedTool, finishStroke]);
 
   const handleUndo = useCallback(() => {
+    finishStroke();
     const result = busRef.current.undo();
-    setHistory((value) => value + 1);
-    setRevision((value) => value + 1);
-    showToast(result.ok ? t('toast.undo') : t(result.reasonKey));
-  }, [showToast, t]);
+    afterHistory();
+    showToast(result.ok ? t('toast.undo') : reasonText(result.reasonKey));
+  }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const handleRedo = useCallback(() => {
+    finishStroke();
     const result = busRef.current.redo();
-    setHistory((value) => value + 1);
-    setRevision((value) => value + 1);
-    showToast(result.ok ? t('toast.redo') : t(result.reasonKey));
-  }, [showToast, t]);
+    afterHistory();
+    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey));
+  }, [afterHistory, finishStroke, reasonText, showToast, t]);
+
+  const editorOptions = useCallback(
+    () => ({ ...brushRef.current, targetHeight: targetRef.current }),
+    [],
+  );
+
+  const getPreview = useCallback(
+    (tool: string, tile: TileCoord | null): PreviewResult => {
+      if (isTerrainTool(tool)) {
+        const terrain = editorRef.current.preview(tile, tool, editorOptions());
+        return {
+          tool,
+          tiles: terrain.tiles,
+          allowed: terrain.allowed,
+          reasonKey: terrain.reasonKey,
+          reasonVars: terrain.reasonVars,
+          warningKey: terrain.warningKey,
+          warningVars: terrain.warningVars,
+          terrain,
+        };
+      }
+      return previewForTool(tool, tile, world);
+    },
+    [editorOptions, world],
+  );
+
+  const onStrokeStart = useCallback(
+    (tile: TileCoord, mods: StrokeModifiers): boolean => {
+      const tool = armedRef.current;
+      if (!tool || !isTerrainTool(tool)) return false;
+      if (mods.alt && tool === 'level') {
+        const height = Math.round(world.cellHeight(tile.x, tile.z) * 10) / 10;
+        setTargetHeight(height);
+        showToast(t('terrain.levelPicked', { height: height.toFixed(1) }));
+        return false;
+      }
+      const before = busRef.current.undoCount;
+      const result = editorRef.current.begin(tool, tile, editorOptions());
+      if (!result.ok && result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (busRef.current.undoCount !== before) afterHistory();
+      if (!editorRef.current.isActive) return false;
+      strokeStartRef.current = tile;
+      return true;
+    },
+    [afterHistory, editorOptions, reasonText, showToast, t, world],
+  );
+
+  const onStrokeTick = useCallback(
+    (tile: TileCoord, dt: number, mods: StrokeModifiers) => {
+      const editor = editorRef.current;
+      if (!editor.isActive) return;
+      const start = strokeStartRef.current;
+      const target = mods.shift && start ? straighten(start, tile) : tile;
+      const result = editor.tick(target, dt, mods.ctrl);
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (!editor.isActive) {
+        strokeStartRef.current = null;
+        afterHistory();
+      }
+    },
+    [afterHistory, reasonText, showToast],
+  );
+
+  const onStrokeEnd = useCallback((tile: TileCoord | null) => finishStroke(tile), [finishStroke]);
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
-      if (!armedTool) return;
-      const current = worldRef.current;
-      const result = previewForTool(armedTool, tile, current);
+      const tool = armedRef.current;
+      if (!tool || isTerrainTool(tool)) return;
+      const result = previewForTool(tool, tile, world);
       if (!result.allowed) {
-        if (result.reasonKey) showToast(String(t(result.reasonKey, result.reasonVars)));
+        if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
         return;
       }
-      if (armedTool !== 'bulldoze') {
+      if (tool !== 'bulldoze') {
         showToast(t('msg.toolNotReady'));
         return;
       }
-      const target = current.tile(tile.x, tile.z);
-      if (!target?.buildingId || !target.nameKey) return;
-      const snapshot: BuildingSnapshot = {
-        buildingId: target.buildingId,
-        nameKey: target.nameKey,
-        protected: target.protected ?? false,
-        builtByPlayer: target.builtByPlayer ?? false,
-        height: target.height ?? 1,
-        color: target.color ?? 0xcccccc,
-      };
-      const { x, z } = tile;
+      const occupant = world.occupantAt(tile.x, tile.z);
+      const item = occupant?.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
+      if (!item) return;
       const command: Command = {
         labelKey: 'cmd.bulldoze',
         moneyDelta: 0,
-        do: () => {
-          current.removeBuilding(x, z);
-          setRevision((value) => value + 1);
+        do: () => world.removeScenery(item),
+        undo: () => world.restoreScenery(item),
+        canUndo: () => {
+          for (let dx = 0; dx < item.w; dx += 1) {
+            for (let dz = 0; dz < item.d; dz += 1) {
+              if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
+            }
+          }
+          return { ok: true };
         },
-        undo: () => {
-          current.setBuilding(x, z, snapshot);
-          setRevision((value) => value + 1);
-        },
-        canUndo: () =>
-          current.tile(x, z)?.buildingId
-            ? { ok: false, reasonKey: 'msg.undo.blockedByLater' }
-            : { ok: true },
       };
       busRef.current.execute(command);
-      setHistory((value) => value + 1);
-      setRevision((value) => value + 1);
+      showToast(t('msg.bulldoze.noRefund'));
+      afterHistory();
     },
-    [armedTool, showToast, t],
+    [afterHistory, reasonText, showToast, t, world],
   );
 
   const chooseCategory = useCallback((id: string) => {
@@ -150,15 +300,46 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     if (id === 'bulldoze') setArmedTool('bulldoze');
   }, []);
 
+  const armTerrainTool = useCallback(
+    (tool: TerrainToolDef) => {
+      const reason = lockReason(tool, world.meta.mode, world.population);
+      if (reason) {
+        showToast(t(reason, { n: TERRAIN.unlock.hillMountainResidents }));
+        return;
+      }
+      setArmedTool((current) => (current === tool.id ? null : tool.id));
+    },
+    [showToast, t, world],
+  );
+
+  const changeBrush = useCallback((change: Partial<BrushState>) => {
+    setBrush((current) => ({ ...current, ...change }));
+  }, []);
+
+  const stepBrush = useCallback(
+    (kind: 'size' | 'strength', direction: 1 | -1) => {
+      setBrush((current) => {
+        if (kind === 'size') {
+          const index = Math.min(SIZE_KEYS.length - 1, Math.max(0, SIZE_KEYS.indexOf(current.brushKey) + direction));
+          return { ...current, brushKey: SIZE_KEYS[index] };
+        }
+        return { ...current, strength: Math.min(100, Math.max(0, current.strength + direction * 5)) };
+      });
+    },
+    [],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (unsavedPrompt) return;
       const action = actionForEvent(event);
       if (!action) return;
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        finishStroke();
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
@@ -180,6 +361,28 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
         handleRedo();
         return;
       }
+      if (action === 'camera.home') {
+        event.preventDefault();
+        setHomeSignal((value) => value + 1);
+        return;
+      }
+      if (action === 'terrain.elevation') {
+        event.preventDefault();
+        setElevation((value) => !value);
+        return;
+      }
+      const brushStep: Record<string, ['size' | 'strength', 1 | -1]> = {
+        'terrain.brushSmaller': ['size', -1],
+        'terrain.brushBigger': ['size', 1],
+        'terrain.strengthDown': ['strength', -1],
+        'terrain.strengthUp': ['strength', 1],
+      };
+      if (brushStep[action]) {
+        if (!armedTool || !isTerrainTool(armedTool)) return;
+        event.preventDefault();
+        stepBrush(...brushStep[action]);
+        return;
+      }
       const speed = SPEED_BY_ACTION[action];
       if (speed) {
         event.preventDefault();
@@ -194,33 +397,57 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [armedTool, openPanel, paused, handleUndo, handleRedo, chooseCategory]);
+  }, [armedTool, openPanel, paused, unsavedPrompt, handleUndo, handleRedo, chooseCategory, finishStroke, stepBrush]);
 
-  const resetCity = useCallback(() => {
-    worldRef.current = new DemoWorld(24);
-    busRef.current.clear();
-    setClock(createClock());
-    setArmedTool(null);
-    setOpenPanel(null);
-    setPaused(false);
-    setSettingsOpen(false);
-    setPreview(null);
-    setRevision((value) => value + 1);
-    setHistory((value) => value + 1);
-  }, []);
+  const requestNewCity = useCallback(() => {
+    finishStroke();
+    if (changedRef.current || busRef.current.undoCount > 0) {
+      setUnsavedPrompt(true);
+      return;
+    }
+    onNewCity();
+  }, [finishStroke, onNewCity]);
 
   const handlePreview = useCallback((result: PreviewResult | null, x: number, y: number) => {
     setPreview(result ? { result, x, y } : null);
   }, []);
 
-  const reasonVars = preview?.result.reasonVars ? { ...preview.result.reasonVars } : undefined;
-  if (reasonVars && typeof reasonVars.name === 'string' && reasonVars.name) {
-    reasonVars.name = t(reasonVars.name);
-  }
+  // ---- Labels -------------------------------------------------------------
+  const terrainLabel = (result: PreviewResult | null): string => {
+    const terrain = result?.terrain;
+    if (!result || !terrain) return '';
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const tool = TOOL_BY_ID.get(terrain.tool);
+    const name = t(tool?.labelKey ?? 'bar.terrain');
+    const free = world.treasury === null;
+    const cost = free ? t('terrain.freeInSandbox') : formatMoney(terrain.cost);
+    let text: string;
+    if (tool?.shape === 'brush') {
+      const delta = terrain.heightDelta;
+      text = String(
+        t('terrain.preview.live', {
+          tool: name,
+          delta: `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`,
+          cost: free ? t('terrain.freeInSandbox') : formatMoney(terrain.costPerSecond),
+          brush: terrain.brushKey,
+          strength: terrain.strength,
+        }),
+      );
+    } else if (tool?.shape === 'stamp') {
+      text = String(t('terrain.preview.stamp', { tool: name, cost }));
+    } else {
+      text = String(t('terrain.preview.area', { tool: name, cells: terrain.tiles.length, cost }));
+    }
+    if (result.warningKey) text += ` · ${reasonText('terrain.preview.warning', result.warningVars)}`;
+    return text;
+  };
+
   const previewText = preview
-    ? preview.result.allowed
-      ? t('preview.allowed')
-      : String(t(preview.result.reasonKey ?? 'preview.blocked', reasonVars))
+    ? preview.result.terrain
+      ? terrainLabel(preview.result)
+      : preview.result.allowed
+        ? t('preview.allowed')
+        : reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
     : '';
 
   const speedButtons: Array<{ speed: Speed; key: string; testId: string }> = [
@@ -229,37 +456,49 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     { speed: 2, key: 'speed.x2', testId: 'speed-2' },
     { speed: 4, key: 'speed.x4', testId: 'speed-4' },
   ];
+  const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
+  const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
 
   return (
-    <div className="game-root" data-testid="game-screen">
+    <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
       <CityScene
-        world={worldRef.current}
+        world={world}
         revision={revision}
         armedTool={armedTool}
         clock={clock}
+        elevation={elevation}
+        homeSignal={homeSignal}
+        getPreview={getPreview}
         onPreview={handlePreview}
         onTileClick={handleTileClick}
+        onStrokeStart={onStrokeStart}
+        onStrokeTick={onStrokeTick}
+        onStrokeEnd={onStrokeEnd}
         onCancel={() => setArmedTool(null)}
+        onBrushWheel={stepBrush}
       />
 
       <header className="topbar">
-        <div className="city-card">
-          <strong>{t('hud.cityName')}</strong>
+        <div className="city-card" data-testid="city-card">
+          <strong data-testid="city-name">{world.meta.cityName}</strong>
+          <span data-testid="year">{t('hud.year', { year })}</span>
           <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
         </div>
         <div className="stat" data-testid="population">
           <span className="stat-label">{t('hud.population')}</span>
-          <span className="stat-value">{moneyFormatter.format(0)}</span>
+          <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </div>
         <div className="stat" data-testid="money">
           <span className="stat-label">{t('hud.money')}</span>
-          <span className="stat-value">
-            {moneyFormatter.format(balance.startMoney.classic)} {balance.game.currencySymbol}
+          <span className="stat-value" data-testid="money-value">
+            {stats.money === null
+              ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
+              : formatMoney(stats.money)}
           </span>
         </div>
         <div className="stat" data-testid="approval">
           <span className="stat-label">{t('hud.approval')}</span>
-          <span className="stat-value">100%</span>
+          <span className="stat-value">{t('hud.approvalValue', { value: 100 })}</span>
         </div>
         <div className="clock" data-testid="clock">
           {formatClock(clock)}
@@ -285,6 +524,14 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
           <button type="button" disabled={!canRedo} onClick={handleRedo} data-testid="redo" title={t('hud.redo')}>
             {t('hud.redo')}
           </button>
+          <button
+            type="button"
+            onClick={() => setHomeSignal((value) => value + 1)}
+            data-testid="camera-home"
+            title={t('hud.homeHint')}
+          >
+            {t('hud.home')}
+          </button>
         </div>
       </header>
 
@@ -303,7 +550,23 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
         ))}
       </nav>
 
-      {openPanel ? (
+      {openPanel === 'terrain' ? (
+        <TerrainPanel
+          armedTool={terrainArmed}
+          brush={brush}
+          mode={world.meta.mode}
+          residents={world.population}
+          elevation={elevation}
+          liveLabel={preview?.result.terrain ? previewText : ''}
+          liveAllowed={preview?.result.terrain ? preview.result.allowed : null}
+          targetHeight={targetHeight}
+          onArm={armTerrainTool}
+          onBrush={changeBrush}
+          onToggleElevation={() => setElevation((value) => !value)}
+          onClearTarget={() => setTargetHeight(null)}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel ? (
         <ToolPanel
           categoryId={openPanel}
           armed={armedTool === openPanel}
@@ -318,9 +581,16 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
           className={preview.result.allowed ? 'preview-label ok' : 'preview-label bad'}
           data-testid="preview-label"
           data-allowed={preview.result.allowed}
+          data-reason={preview.result.reasonKey ?? ''}
           style={{ left: preview.x + 18, top: preview.y + 18 }}
         >
           {previewText}
+        </div>
+      ) : null}
+
+      {elevation ? (
+        <div className="elevation-badge" data-testid="elevation-badge">
+          {t('terrain.elevationOn')}
         </div>
       ) : null}
 
@@ -336,8 +606,36 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
           onSave={() => showToast(t('msg.saved'))}
           onSettings={() => setSettingsOpen(true)}
           onMainMenu={onExitToTitle}
-          onNewCity={resetCity}
+          onNewCity={requestNewCity}
         />
+      ) : null}
+
+      {unsavedPrompt ? (
+        <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">
+          <div className="modal">
+            <h2>{t('msg.save.newCityPrompt')}</h2>
+            <p>{t('msg.save.newCityHint')}</p>
+            <div className="menu-row">
+              <button type="button" onClick={() => setUnsavedPrompt(false)} data-testid="unsaved-cancel">
+                {t('common.cancel')}
+              </button>
+              <button type="button" onClick={onNewCity} data-testid="unsaved-discard">
+                {t('msg.save.dontSave')}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                data-testid="unsaved-save"
+                onClick={() => {
+                  showToast(t('msg.saved'));
+                  onNewCity();
+                }}
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {settingsOpen ? (
