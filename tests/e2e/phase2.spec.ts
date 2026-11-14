@@ -468,7 +468,7 @@ test.describe('Phase 2 step 2.2a (Claude): refused drag, two-step Esc, click wit
 });
 
 test.describe('Phase 2 step 2.2.1 (Claude): L-shape, Free, Shift snap, hover fix', () => {
-  test('a diagonal drag in Straight mode builds an L (two roads, one corner), shows both legs, one undo takes it back', async ({ page }) => {
+  test('a diagonal drag in Straight mode builds an L with a rounded corner (two straights and an arc), shows both legs, one undo takes it back', async ({ page }) => {
     const errors = collectErrors(page);
     await startCity(page);
     const row = await freeRow(page, 9);
@@ -485,9 +485,10 @@ test.describe('Phase 2 step 2.2.1 (Claude): L-shape, Free, Shift snap, hover fix
     await expect(label).toHaveAttribute('data-allowed', 'true');
     await expect(label).toContainText('+');
     await page.mouse.up();
-    expect(await roadCount(page)).toBe(2);
+    // Two straight pieces and a rounded corner between them.
+    expect(await roadCount(page)).toBe(3);
     const nodes = await page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.roads.nodes.size);
-    expect(nodes).toBe(3);
+    expect(nodes).toBe(4);
     await page.getByTestId('undo').click();
     expect(await roadCount(page)).toBe(0);
     expect(errors).toEqual([]);
@@ -550,5 +551,168 @@ test.describe('Phase 2 step 2.2.1 (Claude): L-shape, Free, Shift snap, hover fix
     await tile.hover();
     const color = await tile.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(color).not.toBe('rgb(255, 253, 248)');
+  });
+});
+
+test.describe('Phase 2 step 2.2.2 (Claude): refused numbers, arc, shape key', () => {
+  test('a refused drag still shows its metres and price; the L pill adds a total', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toContainText('in all');
+    await expect(label).toContainText('turn 90');
+    await page.mouse.up();
+    await page.getByTestId('undo').click();
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 8, row.z + 1]);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText(' m');
+    await expect(label).toContainText('◉');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('G changes the shape and the panel says which one; Arc takes three clicks and Esc goes one step back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const shape = page.getByTestId('road-shape');
+    await expect(shape).toContainText('Straight');
+    await page.keyboard.press('g');
+    await expect(shape).toContainText('Free');
+    await page.keyboard.press('g');
+    await expect(shape).toContainText('Arc');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z + 2);
+    const mid = await cellPoint(page, row.x + 4, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up(); // the start is picked
+    await page.mouse.move(mid.x, mid.y, { steps: 6 });
+    await expect(label).toContainText('curve passes through');
+    // Esc drops the start; nothing is half-drawn, the tool stays armed.
+    await page.keyboard.press('Escape');
+    await page.mouse.move(mid.x + 2, mid.y + 2);
+    await expect(label).not.toContainText('curve passes through');
+
+    // Draw it for real: click start, click the point on the curve, click the end.
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(mid.x, mid.y, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('radius');
+    // Esc once: back to picking the middle point, nothing built.
+    await page.keyboard.press('Escape');
+    await expect(label).toContainText('curve passes through');
+    expect(await roadCount(page)).toBe(0);
+    await page.mouse.move(mid.x, mid.y, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    const curved = await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { curve: unknown }> } } } }).__terra.world.roads.edges.values()][0].curve);
+    expect(curved).not.toBeNull();
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a bend too tight for the road is a red ghost with the reason and builds nothing', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('arc'));
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z + 1);
+    const mid = await cellPoint(page, row.x + 1, row.z);
+    const end = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(mid.x, mid.y, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 4 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText('too tight');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+});
+
+test.describe('Phase 2 step 2.2.2: review screenshots', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the C-2.2.2 review screenshots');
+
+  test('rounded L corner, an arc, and a wide L', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 5, 200, 0.35);
+    await page.keyboard.press('t');
+    const drag = async (a: [number, number], b: [number, number]) => {
+      const s = await cellPoint(page, row.x + a[0], row.z + a[1]);
+      const e = await cellPoint(page, row.x + b[0], row.z + b[1]);
+      await page.mouse.move(s.x, s.y);
+      await page.mouse.down();
+      await page.mouse.move(e.x, e.y, { steps: 10 });
+      await page.mouse.up();
+    };
+    await drag([0, 0], [8, 4]);
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-l-corner.png' });
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('arc'));
+    const pt = async (x: number, z: number) => cellPoint(page, row.x + x, row.z + z);
+    const click = async (x: number, z: number) => {
+      const p = await pt(x, z);
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      await page.mouse.down();
+      await page.mouse.up();
+    };
+    await click(0, 11);
+    await click(5, 8);
+    const last = await pt(11, 11);
+    await page.mouse.move(last.x, last.y, { steps: 6 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-arc-ghost.png' });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-arc-built.png' });
   });
 });

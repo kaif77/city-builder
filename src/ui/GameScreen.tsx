@@ -13,7 +13,7 @@ import {
   type Speed,
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
-import { DEFAULT_ROAD_SHAPE, ROAD_TOOL, isRoadTool, planRoadShape, roadCommand, roadType, ROAD_RULES, type RoadShape, type RoadType } from '../engine/roads';
+import { DEFAULT_ROAD_SHAPE, ROAD_SHAPES, ROAD_TOOL, isRoadTool, planRoadShape, roadCommand, roadType, ROAD_RULES, type RoadShape, type RoadType } from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
   BRUSH_SIZES,
@@ -100,38 +100,81 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [roadShape, setRoadShape] = useState<RoadShape>(DEFAULT_ROAD_SHAPE);
   const roadShapeRef = useRef(roadShape);
   roadShapeRef.current = roadShape;
+  const changeShapeRef = useRef<(shape: RoadShape) => void>(() => undefined);
+  /** Arc shape: the point already picked on the curve. The drag start lives in roadDragRef. */
+  const arcMidRef = useRef<TileCoord | null>(null);
+  /** 0 = nothing picked, 1 = start picked, 2 = start and middle point picked (the next click is the end). */
+  const [arcStage, setArcStage] = useState(0);
+  /** Goes up when the preview must be redrawn without a pointer move (Shift, the shape key, Esc steps). */
+  const [previewSignal, setPreviewSignal] = useState(0);
+  const refreshPreviewNow = useCallback(() => setPreviewSignal((value) => value + 1), []);
+  const resetArc = useCallback(() => {
+    arcMidRef.current = null;
+    setArcStage(0);
+  }, []);
   /** Shift held: a road drag becomes one straight line at a 15° step. */
   const shiftHeldRef = useRef(false);
   useEffect(() => {
+    // The preview is redrawn the moment Shift goes down or up, not on the next pointer move (F-07).
     const track = (event: KeyboardEvent) => {
-      shiftHeldRef.current = event.shiftKey;
+      if (shiftHeldRef.current !== event.shiftKey) {
+        shiftHeldRef.current = event.shiftKey;
+        refreshPreviewNow();
+      }
     };
     const release = () => {
-      shiftHeldRef.current = false;
+      if (shiftHeldRef.current) {
+        shiftHeldRef.current = false;
+        refreshPreviewNow();
+      }
     };
     window.addEventListener('keydown', track);
     window.addEventListener('keyup', track);
     window.addEventListener('blur', release);
+    window.addEventListener('focus', release);
     return () => {
       window.removeEventListener('keydown', track);
       window.removeEventListener('keyup', track);
       window.removeEventListener('blur', release);
+      window.removeEventListener('focus', release);
     };
-  }, []);
+  }, [refreshPreviewNow]);
   // Test and panel hook for the shape tool state.
   useEffect(() => {
     const holder = window as unknown as { __terraRoad?: unknown };
-    const hook = { get shape() { return roadShapeRef.current; }, setShape: setRoadShape };
+    const hook = { get shape() { return roadShapeRef.current; }, setShape: (shape: RoadShape) => changeShapeRef.current(shape), get arcStage() { return arcMidRef.current ? 2 : roadDragRef.current ? 1 : 0; } };
     holder.__terraRoad = hook;
     return () => {
       if (holder.__terraRoad === hook) delete holder.__terraRoad;
     };
   }, []);
+  useEffect(() => {
+    if (!armedTool || !isRoadTool(armedTool)) {
+      roadDragRef.current = null;
+      resetArc();
+    }
+  }, [armedTool, resetArc]);
   const clockRef = useRef(clock);
   clockRef.current = clock;
   /** Where the current road drag began (null when no road is being drawn). */
   const roadDragRef = useRef<TileCoord | null>(null);
   const strokeStartRef = useRef<TileCoord | null>(null);
+  /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
+  const changeRoadShape = useCallback(
+    (shape: RoadShape) => {
+      roadDragRef.current = null;
+      resetArc();
+      setPillNote(null);
+      setRoadShape(shape);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, resetArc],
+  );
+  changeShapeRef.current = changeRoadShape;
+  const cycleRoadShape = useCallback(() => {
+    const index = ROAD_SHAPES.indexOf(roadShapeRef.current);
+    changeRoadShape(ROAD_SHAPES[(index + 1) % ROAD_SHAPES.length]);
+  }, [changeRoadShape]);
   const changedRef = useRef(false);
 
   const numberFormatter = useMemo(
@@ -269,6 +312,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           dragStart: roadDragRef.current,
           roadShape: roadShapeRef.current,
           snapAngle: shiftHeldRef.current,
+          arcMid: arcMidRef.current,
           money: world.treasury,
           mode: world.meta.mode,
           residents: world.population,
@@ -284,9 +328,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     (tile: TileCoord, mods: StrokeModifiers): boolean => {
       const tool = armedRef.current;
       if (tool && isRoadTool(tool)) {
+        setPillNote(null);
+        // Arc: with the start (and maybe the middle point) already picked, this press picks the next point.
+        if (roadShapeRef.current === 'arc' && roadDragRef.current) return true;
         const hover = getPreview(tool, tile);
         roadDragRef.current = null;
-        setPillNote(null);
         if (!hover.allowed) {
           if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
           return false;
@@ -332,8 +378,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const commitRoad = useCallback(
     (tile: TileCoord | null) => {
       const start = roadDragRef.current;
+      if (!start || !tile) {
+        roadDragRef.current = null;
+        return;
+      }
+      if (roadShapeRef.current === 'arc' && !arcMidRef.current) {
+        // Arc, first two points: a click (or a drag) fixes the start, then the point on the curve.
+        if (start.x === tile.x && start.z === tile.z) return; // start picked; wait for the next click
+        const probe = getPreview(ROAD_TOOL, tile);
+        if (probe.reasonKey === 'msg.place.outOfBounds') return;
+        arcMidRef.current = tile;
+        setArcStage(2);
+        return;
+      }
+      const mid = roadShapeRef.current === 'arc' ? arcMidRef.current : null;
       roadDragRef.current = null;
-      if (!start || !tile) return;
+      resetArc();
       // Pressed and released on the same tile: nothing is built, and the pill says why for a moment (C8).
       if (start.x === tile.x && start.z === tile.z) {
         setPillNote(String(t('msg.roads.tooShort')));
@@ -341,6 +401,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       const plan = planRoadShape(world, roadTypeRef.current, start, tile, {
         shape: roadShapeRef.current,
+        arcMid: mid,
         snapAngle: shiftHeldRef.current,
         money: world.treasury,
         mode: world.meta.mode,
@@ -358,13 +419,35 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
   );
 
   /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
+  /** Esc or right-click while an arc is half drawn: one step back (the middle point, then the start). Returns true if it did. */
+  const arcStepBack = useCallback((): boolean => {
+    if (roadShapeRef.current !== 'arc' || !roadDragRef.current) return false;
+    if (arcMidRef.current) {
+      arcMidRef.current = null;
+      setArcStage(1);
+    } else {
+      roadDragRef.current = null;
+      setArcStage(0);
+    }
+    refreshPreviewNow();
+    return true;
+  }, [refreshPreviewNow]);
+
   const onStrokeAbort = useCallback(() => {
+    if (arcStepBack()) return;
     roadDragRef.current = null;
-  }, []);
+  }, [arcStepBack]);
+
+  /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
+  const handleCancel = useCallback(() => {
+    if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
+    resetArc();
+    setArmedTool(null);
+  }, [arcStepBack, resetArc]);
 
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
@@ -476,16 +559,27 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         event.preventDefault();
         // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
         if (armedTool && isRoadTool(armedTool) && roadDragRef.current) {
-          roadDragRef.current = null;
-          setPillNote(null);
+          // An arc goes back one point at a time; anything else drops the whole drag.
+          if (!arcStepBack()) {
+            roadDragRef.current = null;
+            setPillNote(null);
+            refreshPreviewNow();
+          }
           return;
         }
         finishStroke();
         roadDragRef.current = null;
+        resetArc();
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
         setPaused(next.paused);
+        return;
+      }
+      if (action === 'road.shape') {
+        if (!armedTool || !isRoadTool(armedTool)) return;
+        event.preventDefault();
+        cycleRoadShape();
         return;
       }
       if (action === 'system.pause') {
@@ -539,7 +633,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [armedTool, openPanel, paused, unsavedPrompt, handleUndo, handleRedo, chooseCategory, finishStroke, stepBrush]);
+  }, [armedTool, openPanel, paused, unsavedPrompt, handleUndo, handleRedo, chooseCategory, finishStroke, stepBrush, arcStepBack, resetArc, refreshPreviewNow, cycleRoadShape]);
 
   const requestNewCity = useCallback(() => {
     finishStroke();
@@ -590,10 +684,32 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     return text;
   };
 
+  /** "64 + 24 m (86 m)" for an L, "64 m" for one line: what the player reads as the length. */
+  const roadLengthText = (info: NonNullable<PreviewResult['road']>): string => {
+    const length = Math.round(info.lengthMeters);
+    const legs = info.legLengths && info.legLengths.length > 1 ? info.legLengths.map((leg) => Math.round(leg)).join(' + ') : null;
+    return String(legs ? t('road.preview.lengthLegs', { legs, length }) : t('road.preview.length', { length }));
+  };
+  /** "turn 90° · radius 12 m" for an arc or a rounded corner. */
+  const roadCurveText = (info: NonNullable<PreviewResult['road']>): string | null =>
+    info.turnDegrees !== undefined && info.radius !== undefined
+      ? String(t('road.preview.curve', { turn: Math.round(info.turnDegrees), radius: Math.round(info.radius) }))
+      : null;
+
   const roadLabel = (result: PreviewResult | null): string => {
     const info = result?.road;
     if (!result || !info) return '';
-    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const shapeIsArc = roadShape === 'arc';
+    if (!result.allowed) {
+      const reason = reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+      // A refused drag still shows how long it is and what it would cost (F-01); no numbers, no extras.
+      if (!info.dragging || info.lengthMeters <= 0) return reason;
+      const parts = [reason, roadLengthText(info)];
+      if (world.treasury !== null && info.cost > 0 && result.reasonKey !== 'msg.money.notEnough') parts.push(formatMoney(info.cost));
+      const curve = roadCurveText(info);
+      if (curve) parts.push(curve);
+      return parts.join(' · ');
+    }
     const type = roadType(info.typeId);
     const name = t(type?.nameKey ?? 'bar.roads');
     if (info.noop) return String(t('road.preview.already', { type: t(roadType(info.existingTypeId ?? info.typeId)?.nameKey ?? 'bar.roads') }));
@@ -601,20 +717,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     // (the same number the panel tile shows; Sandbox still says free).
     if (!info.dragging) {
       return String(
-        t(world.treasury === null ? 'road.preview.startFree' : 'road.preview.start', {
+        t(world.treasury === null ? (shapeIsArc ? 'road.preview.arcStartFree' : 'road.preview.startFree') : shapeIsArc ? 'road.preview.arcStart' : 'road.preview.start', {
           type: name,
           cost: formatMoney(type?.costPerTile ?? 0),
         }),
       );
     }
-    const length = Math.round(info.lengthMeters);
-    // An L-shape shows each leg ("64 + 40 m"); a single line shows its length.
-    const legs = info.legLengths && info.legLengths.length > 1 ? info.legLengths.map((leg) => Math.round(leg)).join(' + ') : null;
+    // Arc, start picked but not the middle point yet: the line is only a guide.
+    if (shapeIsArc && arcStage < 2) return String(t('road.preview.arcMid', { length: Math.round(info.lengthMeters) }));
     let text = String(
       world.treasury === null
-        ? t(legs ? 'road.preview.buildLegsFree' : 'road.preview.buildFree', { type: name, length, legs })
-        : t(legs ? 'road.preview.buildLegs' : 'road.preview.build', { type: name, length, legs, cost: formatMoney(info.cost) }),
+        ? t('road.preview.buildFree', { type: name, length: roadLengthText(info) })
+        : t('road.preview.build', { type: name, length: roadLengthText(info), cost: formatMoney(info.cost) }),
     );
+    const curve = roadCurveText(info);
+    if (curve) text += ` · ${curve}`;
     if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
     if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
     return text;
@@ -673,7 +790,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         onStrokeTick={onStrokeTick}
         onStrokeEnd={onStrokeEnd}
         onStrokeAbort={onStrokeAbort}
-        onCancel={() => setArmedTool(null)}
+        onCancel={handleCancel}
+        previewSignal={previewSignal}
         onBrushWheel={stepBrush}
       />
 
@@ -757,6 +875,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           residents={world.population}
           liveLabel={preview?.result.road ? previewText : ''}
           liveAllowed={preview?.result.road ? preview.result.allowed : null}
+          shape={roadShape}
+          onShape={cycleRoadShape}
           formatMoney={formatMoney}
           onPick={pickRoadType}
           onClose={() => setOpenPanel(null)}

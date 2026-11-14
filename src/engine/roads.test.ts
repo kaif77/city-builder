@@ -546,29 +546,34 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.change?.addEdges).toHaveLength(1);
   });
 
-  it('a diagonal drag is two legs sharing one corner node, priced and undone as one road', () => {
+  it('a diagonal drag is two legs with a rounded corner, priced and undone as one road', () => {
     const world = flatWorld({ size: 32 });
     const before = world.treasury as number;
     const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
     expect(plan.allowed).toBe(true);
     expect(plan.legLengths).toEqual([80, 40]);
-    expect(plan.lengthMeters).toBe(120);
-    expect(plan.change?.addNodes).toHaveLength(3);
-    expect(plan.change?.addEdges).toHaveLength(2);
-    const [a, b] = plan.change?.addEdges ?? [];
-    expect([a.from, a.to].filter((id) => [b.from, b.to].includes(id))).toHaveLength(1);
-    expect(plan.cost).toBeCloseTo(plan.legLengths ? (120 / 8) * (roadType('street')?.costPerTile ?? 0) : 0, -1);
+    // The corner is cut by the street's minimum radius (12 m): a little shorter than 80 + 40.
+    expect(plan.lengthMeters).toBeLessThan(120);
+    expect(plan.lengthMeters).toBeGreaterThan(110);
+    expect(plan.change?.addNodes).toHaveLength(4);
+    expect(plan.change?.addEdges).toHaveLength(3);
+    expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(1);
+    expect(plan.curve).toMatchObject({ turnDegrees: 90, radius: 12 });
+    expect(plan.cost).toBeCloseTo((plan.lengthMeters / 8) * (roadType('street')?.costPerTile ?? 0), -1);
     const command = roadCommand(world, plan);
     expect(command).not.toBeNull();
     const bus = new CommandBus();
     if (command) bus.execute(command);
     expect(world.treasury).toBe(before - plan.cost);
-    expect(world.roads.edges.size).toBe(2);
-    expect(world.roads.nodes.size).toBe(3);
+    expect(world.roads.edges.size).toBe(3);
+    expect(world.roads.nodes.size).toBe(4);
     bus.undo();
     expect(world.roads.edges.size).toBe(0);
     expect(world.roads.nodes.size).toBe(0);
     expect(world.treasury).toBe(before);
+    bus.redo();
+    expect(world.roads.edges.size).toBe(3);
+    expect(world.treasury).toBe(before - plan.cost);
   });
 
   it('the L claims its corner cell once and every leg cell', () => {
@@ -629,6 +634,7 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     const green = previewForTool('road', { x: 12, z: 8 }, clear, base);
     expect(green.allowed).toBe(true);
     expect(green.road?.legLengths).toEqual([80, 40]);
+    expect(green.road?.turnDegrees).toBe(90);
     expect(green.badTiles).toBeUndefined();
     const free = previewForTool('road', { x: 12, z: 8 }, clear, { ...base, roadShape: 'free' });
     expect(free.road?.legLengths).toBeUndefined();

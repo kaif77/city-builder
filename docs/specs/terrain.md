@@ -86,7 +86,7 @@ The ground the city stands on: hills, valleys, rivers, lakes and coast. Players 
 | --- | --- |
 | Sandbox | Free, no locks |
 | Classic | Costs as listed |
-| Tough | Costs × 1.5 (`modes.tough.terrainCostMult`) |
+| Tough | Costs × 1.25 (`modes.json` `buildCostMult`, one number shared with roads). **Changed from × 1.5 by the owner on 2026-11-15**; the old key `modes.tough.terrainCostMult` no longer exists. |
 | Scenarios | Per scenario: may disable terrain tools |
 
 ## 10. Data & saving
@@ -184,6 +184,6 @@ Underground caves, dynamic water flow simulation, tides, volcanoes erupting.
 ## Open questions
 All four were **approved as drafted by the owner on 2026-11-13**:
 1. ~~Cell size~~ — 8 m.
-2. ~~Terrain cost~~ — 1 per m³ moved; Tough × 1.5.
+2. ~~Terrain cost~~ — 1 per m³ moved; Tough × 1.25 (was × 1.5 when approved on 2026-11-13; the owner moved Tough to one shared `buildCostMult` of 1.25 on 2026-11-15, see DECISIONS).
 3. ~~Hill/mountain lock~~ — unlocks at 500 residents in Classic/Tough.
 4. ~~Height limits~~ — max 400 m, min −60 m.

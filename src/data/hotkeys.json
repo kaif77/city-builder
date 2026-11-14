@@ -38,6 +38,7 @@
     "camera.tiltUp": "r",
     "camera.tiltDown": "f",
     "camera.home": "home",
+    "road.shape": "g",
     "terrain.elevation": "shift+\\",
     "terrain.brushSmaller": "[",
     "terrain.brushBigger": "]",

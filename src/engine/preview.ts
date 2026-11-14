@@ -20,6 +20,8 @@ export interface PreviewOptions {
   roadShape?: RoadShape;
   /** Shift held while drawing a road: one straight line at a 15° step. */
   snapAngle?: boolean;
+  /** Arc shape: the point already picked on the curve. */
+  arcMid?: TileCoord | null;
   day?: number;
 }
 
@@ -37,6 +39,9 @@ export interface RoadPreviewInfo {
   existingTypeId?: string;
   /** Length of each leg in metres for an L-shape drag. */
   legLengths?: number[];
+  /** Arc or rounded corner: the turn in degrees and the tightest radius in metres. */
+  turnDegrees?: number;
+  radius?: number;
 }
 
 export interface PreviewResult {
@@ -99,6 +104,7 @@ export function previewForTool(
       dragStart: options.dragStart ?? null,
       shape: options.roadShape,
       snapAngle: options.snapAngle,
+      arcMid: options.arcMid,
     });
   }
 

@@ -63,6 +63,8 @@ describe('road panel', () => {
         residents={0}
         liveLabel=""
         liveAllowed={null}
+        shape="straight"
+        onShape={() => undefined}
         formatMoney={(value) => `◉ ${Math.round(value)}`}
         onPick={onPick}
         onClose={() => undefined}

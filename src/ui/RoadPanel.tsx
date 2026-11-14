@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
-import { ROAD_TABS, ROAD_TYPES, roadUnlocked, type RoadType } from '../engine/roads';
+import { ROAD_TABS, ROAD_TYPES, roadUnlocked, type RoadShape, type RoadType } from '../engine/roads';
 import type { ModeId } from '../engine/world';
 import { RoadGlyph } from './RoadGlyph';
 
@@ -12,12 +12,15 @@ interface Props {
   residents: number;
   liveLabel: string;
   liveAllowed: boolean | null;
+  /** The drawing shape in use, and a way to step to the next one (the G key does the same). */
+  shape: RoadShape;
+  onShape: () => void;
   formatMoney: (value: number) => string;
   onPick: (type: RoadType) => void;
   onClose: () => void;
 }
 
-export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAllowed, formatMoney, onPick, onClose }: Props) {
+export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAllowed, shape, onShape, formatMoney, onPick, onClose }: Props) {
   const { t } = useTranslation();
   const selectedType = ROAD_TYPES.find((type) => type.id === selected);
   const [tab, setTab] = useState<string>(selectedType?.tab ?? ROAD_TABS[0]);
@@ -28,6 +31,10 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
   const [collapsed, setCollapsed] = useState(false);
   /** The armed tile was clicked again: say it is already in use instead of doing nothing. */
   const [rePicked, setRePicked] = useState<string | null>(null);
+  // The "already in use" hint goes as soon as the tool is used or put away (F-09).
+  useEffect(() => {
+    if (liveLabel || !armed) setRePicked(null);
+  }, [liveLabel, armed]);
   const groups = [...new Set(types.map((type) => type.group ?? ''))];
 
   const lanes = (type: RoadType) =>
@@ -156,7 +163,11 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
       )}
 
       {/* Settings row slot: shape buttons + level stepper (step 2.2), surface picker (step 2.5). Hidden while empty. */}
-      <div className="terrain-brush road-settings" data-testid="road-settings" />
+      <div className="terrain-brush road-settings" data-testid="road-settings">
+        <button type="button" className="chip" data-testid="road-shape" onClick={onShape} title={String(t('road.panel.shapeKey'))}>
+          {t('road.panel.shapeLabel')}: {t(`road.shape.${shape}`)} · G
+        </button>
+      </div>
 
       <p
         className={liveState === null ? 'terrain-live' : liveState ? 'terrain-live ok' : 'terrain-live bad'}

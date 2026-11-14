@@ -166,7 +166,9 @@
     "roads": {
       "tooShort": "That road is too short.",
       "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
-      "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel."
+      "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
+      "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
+      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend."
     }
   },
   "demo": {
@@ -463,6 +465,11 @@
       "highway": "Highway",
       "ramp": "Highway ramp"
     },
+    "shape": {
+      "straight": "Straight (L)",
+      "free": "Free angle",
+      "arc": "Arc"
+    },
     "tab": {
       "streets": "Local",
       "curbside": "Kerbside",
@@ -470,7 +477,9 @@
       "highway": "Motorway"
     },
     "panel": {
-      "hint": "Drag on the map to draw a straight road. Esc cancels.",
+      "hint": "Drag on the map to draw a road. Esc cancels. Press G to change the shape.",
+      "shapeLabel": "Shape",
+      "shapeKey": "press G to change",
       "alreadyArmed": "Already in use — press Esc to put it away",
       "collapse": "Hide the road types",
       "expand": "Show the road types",
@@ -492,10 +501,14 @@
     "preview": {
       "start": "{type} · {cost} / tile · drag to draw",
       "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
-      "build": "{type} · {length} m · {cost}",
-      "buildFree": "{type} · {length} m · Free in Sandbox",
-      "buildLegs": "{type} · {legs} m · {cost}",
-      "buildLegsFree": "{type} · {legs} m · Free in Sandbox",
+      "build": "{type} · {length} · {cost}",
+      "buildFree": "{type} · {length} · Free in Sandbox",
+      "length": "{length} m",
+      "lengthLegs": "{legs} m ({length} m in all)",
+      "curve": "turn {turn}° · radius {radius} m",
+      "arcStart": "{type} · {cost} / tile · click where the curve starts",
+      "arcStartFree": "{type} · {cost} / tile · free in Sandbox · click where the curve starts",
+      "arcMid": "Now click a point the curve passes through · {length} m so far",
       "grade": "grade {grade}%",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",

@@ -48,6 +48,8 @@ interface Props extends SceneHandlers {
   clock: ClockState;
   elevation: boolean;
   homeSignal: number;
+  /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
+  previewSignal?: number;
 }
 
 interface SceneHooks {
@@ -56,6 +58,7 @@ interface SceneHooks {
   setElevation: (on: boolean) => void;
   goHome: () => void;
   hidePreview: () => void;
+  refreshPreview: () => void;
 }
 
 interface Rig {
@@ -153,6 +156,7 @@ export function CityScene(props: Props) {
     setElevation: () => {},
     goHome: () => {},
     hidePreview: () => {},
+    refreshPreview: () => {},
   });
 
   useEffect(() => {
@@ -916,6 +920,7 @@ export function CityScene(props: Props) {
         needsDraw = true;
       },
       goHome,
+      refreshPreview,
       hidePreview: () => {
         hidePreview();
         propsRef.current.onPreview(null, pointer.x, pointer.y);
@@ -1059,6 +1064,10 @@ export function CityScene(props: Props) {
   useEffect(() => {
     if (props.homeSignal > 0) hooksRef.current.goHome();
   }, [props.homeSignal]);
+
+  useEffect(() => {
+    if (props.previewSignal) hooksRef.current.refreshPreview();
+  }, [props.previewSignal]);
 
   useEffect(() => {
     if (!props.armedTool) hooksRef.current.hidePreview();

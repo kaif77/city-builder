@@ -1,6 +1,7 @@
 import roadsData from '../data/roads.json';
 import type { Command } from './commands';
 import type { PreviewResult } from './preview';
+import { arcThrough, centrePath, lineCells, shapeCells, type Pt } from './roadCurve';
 import { MODES } from './wizard';
 import type { RoadChange, RoadEdge, RoadNode, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 import { CELL_METERS, TERRAIN_TYPES, terrainTypeAt, type ModeId, type TerrainWorld, type TileCoord, type TreeInstance } from './world';
@@ -78,48 +79,9 @@ function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: n
   return { t, x, z, distance: Math.hypot(px - x, pz - z) };
 }
 
-/**
- * The thin, edge-joined row of cells a straight centre line passes through (a grid walk).
- * Axis-aligned roads are one cell wide; any other angle is a clean staircase where each
- * cell touches the next along an edge. Walked from the end with the smaller (x, z), so the
- * same road gives the same cells whichever way it was drawn.
- */
-export function lineCells(ax: number, az: number, bx: number, bz: number): TileCoord[] {
-  if (bx < ax || (bx === ax && bz < az)) [ax, az, bx, bz] = [bx, bz, ax, az];
-  let cx = Math.floor(ax / CELL_METERS);
-  let cz = Math.floor(az / CELL_METERS);
-  const ex = Math.floor(bx / CELL_METERS);
-  const ez = Math.floor(bz / CELL_METERS);
-  const dx = bx - ax;
-  const dz = bz - az;
-  const stepX = Math.sign(dx);
-  const stepZ = Math.sign(dz);
-  const deltaX = dx === 0 ? Infinity : CELL_METERS / Math.abs(dx);
-  const deltaZ = dz === 0 ? Infinity : CELL_METERS / Math.abs(dz);
-  let maxX = dx === 0 ? Infinity : ((stepX > 0 ? (cx + 1) * CELL_METERS - ax : ax - cx * CELL_METERS) / Math.abs(dx));
-  let maxZ = dz === 0 ? Infinity : ((stepZ > 0 ? (cz + 1) * CELL_METERS - az : az - cz * CELL_METERS) / Math.abs(dz));
-  const cells: TileCoord[] = [];
-  const limit = Math.abs(ex - cx) + Math.abs(ez - cz) + 1;
-  for (let i = 0; i < limit; i += 1) {
-    cells.push({ x: cx, z: cz });
-    if (cx === ex && cz === ez) break;
-    // A tie (a line through a cell corner) steps along x first, then z, so the walk stays edge-joined.
-    const stepAlongX = cz === ez || (cx !== ex && maxX <= maxZ);
-    if (stepAlongX) {
-      cx += stepX;
-      maxX += deltaX;
-    } else {
-      cz += stepZ;
-      maxZ += deltaZ;
-    }
-  }
-  return cells;
-}
+export { lineCells };
 
-/**
- * The cells a straight road claims: the thin walk along its centre line (`lineCells`). Wide
- * roads also claim one extra cell on one side. PROPOSED shape rule (owner Q1).
- */
+/** The cells a straight road claims (see `shapeCells`). Wide roads claim every cell under their ribbon. */
 export function segmentCells(
   size: number,
   ax: number,
@@ -128,38 +90,7 @@ export function segmentCells(
   bz: number,
   widthCells: number,
 ): { cells: TileCoord[]; outside: boolean } {
-  const base = new Map<string, TileCoord>();
-  for (const cell of lineCells(ax, az, bx, bz)) base.set(`${cell.x},${cell.z}`, cell);
-  const all = new Map(base);
-  if (widthCells >= 2) {
-    // Same shape whichever way the road was drawn.
-    let dx = bx - ax;
-    let dz = bz - az;
-    if (dx < 0 || (dx === 0 && dz < 0)) {
-      dx = -dx;
-      dz = -dz;
-    }
-    const length = Math.hypot(dx, dz) || 1;
-    const nx = -dz / length;
-    const nz = dx / length;
-    const shiftX = Math.abs(nx) > 0.38 ? Math.sign(nx) : 0;
-    const shiftZ = Math.abs(nz) > 0.38 ? Math.sign(nz) : 0;
-    for (const cell of base.values()) {
-      for (let step = 1; step < widthCells; step += 1) {
-        const cx = cell.x + shiftX * step;
-        const cz = cell.z + shiftZ * step;
-        all.set(`${cx},${cz}`, { x: cx, z: cz });
-      }
-    }
-  }
-  let outside = false;
-  const cells: TileCoord[] = [];
-  for (const cell of all.values()) {
-    if (cell.x < 0 || cell.z < 0 || cell.x >= size || cell.z >= size) outside = true;
-    else cells.push(cell);
-  }
-  cells.sort((a, b) => a.z - b.z || a.x - b.x);
-  return { cells, outside };
+  return shapeCells(size, { x: ax, z: az }, { x: bx, z: bz }, null, widthCells);
 }
 
 /** Steepest grade (percent) along a straight road, measured over `gradeSampleMeters` steps. */
@@ -179,6 +110,19 @@ export function gradeAlong(world: TerrainWorld, ax: number, az: number, bx: numb
   return worst;
 }
 
+/** Steepest grade along a straight road or an arc (an arc is measured along the curve itself). */
+export function gradeAlongShape(world: TerrainWorld, a: Pt, b: Pt, mid: Pt | null): number {
+  if (!mid || !arcThrough(a, mid, b)) return gradeAlong(world, a.x, a.z, b.x, b.z);
+  const path = centrePath(a, b, mid, roadsData.gradeSampleMeters);
+  let worst = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    const run = Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z) || 1;
+    const rise = Math.abs(world.heightAt(path[i].x / CELL_METERS, path[i].z / CELL_METERS) - world.heightAt(path[i - 1].x / CELL_METERS, path[i - 1].z / CELL_METERS));
+    worst = Math.max(worst, (rise / run) * 100);
+  }
+  return worst;
+}
+
 // ---- Snapping ---------------------------------------------------------------
 
 export interface RoadSnap {
@@ -192,7 +136,11 @@ export interface RoadSnap {
 }
 
 export function snapPoint(world: TerrainWorld, tile: TileCoord): RoadSnap {
-  const centre = tileCentre(tile);
+  return snapAtPoint(world, tile, tileCentre(tile));
+}
+
+/** Snap a point (not always a tile centre: the end of a rounded corner) to the roads on the cell under it. */
+export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): RoadSnap {
   const free: RoadSnap = { kind: 'free', x: centre.x, z: centre.z, reachEdges: [] };
   const edgeIds = world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z));
   if (edgeIds.length === 0) return free;
@@ -208,6 +156,7 @@ export function snapPoint(world: TerrainWorld, tile: TileCoord): RoadSnap {
       const distance = Math.hypot(node.x - centre.x, node.z - centre.z);
       if (!bestNode || distance < bestNode.distance) bestNode = { node, distance };
     }
+    if (edge.curve) continue; // A curved road is joined at its ends only until junctions arrive (step 2.3).
     const hit = distanceToSegment(centre.x, centre.z, from.x, from.z, to.x, to.z);
     if (!bestSide || hit.distance < bestSide.distance) bestSide = { edge, x: hit.x, z: hit.z, distance: hit.distance };
   }
@@ -264,6 +213,8 @@ export interface RoadPlan {
   badTiles?: TileCoord[];
   /** Length of each leg in metres when the drag is an L-shape (two legs); left out for one straight road. */
   legLengths?: number[];
+  /** Arcs and rounded corners: how far the road turns and its tightest radius (metres). */
+  curve?: { turnDegrees: number; radius: number };
 }
 
 function refuse(
@@ -344,16 +295,15 @@ function buildEdge(
   type: RoadType,
   day: number,
   template?: RoadEdge,
+  mid: Pt | null = null,
 ): RoadEdge {
-  const cells = segmentCells(world.size, from.x, from.z, to.x, to.z, type.widthCells).cells.map((cell) =>
-    world.cellIndex(cell.x, cell.z),
-  );
+  const cells = shapeCells(world.size, from, to, mid, type.widthCells).cells.map((cell) => world.cellIndex(cell.x, cell.z));
   return {
     id,
     from: from.id,
     to: to.id,
     typeId: type.id,
-    curve: null,
+    curve: mid ? { cx: mid.x, cz: mid.z } : null,
     profile: 'follow',
     levels: [],
     surface: template?.surface ?? 'asphalt',
@@ -412,6 +362,7 @@ export function planRoad(
   startTile: TileCoord,
   endTile: TileCoord,
   options: RoadPlanOptions,
+  midTile: TileCoord | null = null,
 ): RoadPlan {
   const type = roadType(typeId);
   const ends = [startTile, endTile];
@@ -429,13 +380,55 @@ export function planRoad(
   if (start.kind === 'side' && end.kind === 'side' && start.edgeId === end.edgeId) {
     end = { ...end, kind: 'free', edgeId: undefined, reachEdges: [] };
   }
-  const length = Math.hypot(end.x - start.x, end.z - start.z);
-  if (length < roadsData.minLengthMeters) {
+  return planBetween(world, type, start, end, ends, options, { mid: midTile ? tileCentre(midTile) : null });
+}
+
+export interface BetweenOptions {
+  /** A point on the road between its ends: the road is the arc through the three points. */
+  mid?: Pt | null;
+  /** The corner arc of a rounded L: shrunk to fit, so the minimum radius never refuses it. */
+  rounded?: boolean;
+}
+
+/** Longest arc turn allowed (degrees); beyond it the road nearly closes on itself. */
+const MAX_TURN_DEGREES = 270;
+
+/** Rules for one road (a line or an arc) between two snapped points. Pure: nothing is changed. */
+export function planBetween(
+  world: TerrainWorld,
+  type: RoadType,
+  start: RoadSnap,
+  end: RoadSnap,
+  ends: TileCoord[],
+  options: RoadPlanOptions,
+  shapeOptions: BetweenOptions = {},
+): RoadPlan {
+  const typeId = type.id;
+  const arc = shapeOptions.mid ? arcThrough(start, shapeOptions.mid, end) : null;
+  const mid = arc ? (shapeOptions.mid as Pt) : null;
+  const chord = Math.hypot(end.x - start.x, end.z - start.z);
+  const length = arc ? arc.length : chord;
+  if (chord < roadsData.minLengthMeters) {
     return refuse(typeId, ends, 'msg.roads.tooShort', undefined, { lengthMeters: length });
   }
 
-  const shape = segmentCells(world.size, start.x, start.z, end.x, end.z, type.widthCells);
+  const shape = shapeCells(world.size, start, end, mid, type.widthCells);
   if (shape.outside) return refuse(typeId, shape.cells.length ? shape.cells : ends, 'msg.place.outOfBounds');
+  const curveStats = arc ? { turnDegrees: arc.turnDegrees, radius: arc.radius } : undefined;
+  if (arc && !shapeOptions.rounded) {
+    if (arc.turnDegrees > MAX_TURN_DEGREES) {
+      // The two ends come round to meet: the cells near the ends are the fault.
+      const reach = type.widthCells * CELL_METERS;
+      const bad = shape.cells.filter((cell) => {
+        const c = tileCentre(cell);
+        return Math.hypot(c.x - start.x, c.z - start.z) <= reach || Math.hypot(c.x - end.x, c.z - end.z) <= reach;
+      });
+      return refuse(typeId, shape.cells, 'msg.roads.invalidShape', undefined, { lengthMeters: length, badTiles: bad, curve: curveStats });
+    }
+    if (arc.radius < type.minRadiusMeters) {
+      return refuse(typeId, shape.cells, 'msg.roads.tooSharp', { radius: Math.ceil(type.minRadiusMeters) }, { lengthMeters: length, curve: curveStats });
+    }
+  }
   const net = world.roads;
 
   // Drawing along a road that is already there (same type or better): nothing to build, free (P2-B-04).
@@ -464,7 +457,7 @@ export function planRoad(
   // that are already road are skipped (or upgraded) and only the new parts are built.
   const points: RoadSnap[] = [start];
   const interior: Array<{ t: number; node: RoadNode }> = [];
-  for (const node of net.nodes.values()) {
+  for (const node of mid ? [] : net.nodes.values()) {
     if (node.id === start.nodeId || node.id === end.nodeId) continue;
     const hit = distanceToSegment(node.x, node.z, start.x, start.z, end.x, end.z);
     if (hit.distance > 2 || hit.t <= 0 || hit.t >= 1) continue;
@@ -483,10 +476,10 @@ export function planRoad(
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
-    const spanLength = Math.hypot(b.x - a.x, b.z - a.z);
+    const spanLength = mid ? length : Math.hypot(b.x - a.x, b.z - a.z);
     const existing = edgeBetween(world, a.nodeId, b.nodeId);
     const existingType = existing && roadType(existing.typeId);
-    const cells = segmentCells(world.size, a.x, a.z, b.x, b.z, type.widthCells).cells;
+    const cells = points.length === 2 ? shape.cells : segmentCells(world.size, a.x, a.z, b.x, b.z, type.widthCells).cells;
     if (existing && existingType && existingType.upgradeRank >= type.upgradeRank) {
       spans.push({ kind: 'noop', existing: existingType, cells });
       continue;
@@ -511,7 +504,7 @@ export function planRoad(
       failures.push(refuse(typeId, shape.cells, 'msg.place.water', undefined, { lengthMeters: length, badTiles: wet }));
       continue;
     }
-    const grade = gradeAlong(world, a.x, a.z, b.x, b.z);
+    const grade = gradeAlongShape(world, a, b, mid);
     if (grade > type.maxGradePercent) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
       continue;
@@ -527,7 +520,11 @@ export function planRoad(
     const same = failures.filter((plan) => plan.reasonKey === first.reasonKey);
     const key = new Set<string>();
     const badTiles = same.flatMap((plan) => plan.badTiles ?? []).filter((cell) => !key.has(`${cell.x},${cell.z}`) && key.add(`${cell.x},${cell.z}`));
-    return { ...first, badTiles };
+    // The numbers of the whole drag, so a refused road still shows its length and price (F-01, F-02).
+    const wholeGrade = gradeAlongShape(world, start, end, mid);
+    const wholeTrees = treesInCells(world, shape.cells);
+    const wholeCost = wholeCoins(rawPrice(world, type, length, wholeGrade, shape.cells, options.mode) + wholeTrees.length * roadsData.treeClearCost);
+    return { ...first, badTiles, lengthMeters: length, gradePercent: Math.max(wholeGrade, first.gradePercent), cost: wholeCost, trees: wholeTrees, curve: curveStats };
   }
 
   const building = spans.filter((span): span is Extract<Span, { kind: 'build' | 'upgrade' }> => 'kind' in span && span.kind !== 'noop');
@@ -545,7 +542,7 @@ export function planRoad(
   const grade = Math.max(...building.map((span) => span.grade));
   const cost = wholeCoins(building.reduce((sum, span) => sum + span.raw, 0) + trees.length * roadsData.treeClearCost);
   if (options.money !== null && cost > options.money) {
-    return refuse(typeId, allCells, 'msg.money.notEnough', { cost }, { lengthMeters: length, gradePercent: grade, cost, trees });
+    return refuse(typeId, allCells, 'msg.money.notEnough', { cost }, { lengthMeters: length, gradePercent: grade, cost, trees, curve: curveStats });
   }
 
   // ---- The change: new nodes, new edges, and splits where it lands on a road side.
@@ -583,7 +580,7 @@ export function planRoad(
       addEdges.push(buildEdge(world, net.newEdgeId(), node, oldB, oldType, options.day, old));
     }
     if (span.replace) removeEdges.push(span.replace);
-    addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace));
+    addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid));
   }
 
   return {
@@ -596,14 +593,15 @@ export function planRoad(
     cost,
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
     trees,
+    curve: curveStats,
   };
 }
 
 // ---- Shapes: Straight (L), Free, Shift snap ---------------------------------
 
-/** Drawing shapes. Curve and Arc join in steps 2.2.2 and 2.2.3. */
-export type RoadShape = 'straight' | 'free';
-export const ROAD_SHAPES: RoadShape[] = ['straight', 'free'];
+/** Drawing shapes. The pencil Curve joins in step 2.2.3. */
+export type RoadShape = 'straight' | 'free' | 'arc';
+export const ROAD_SHAPES: RoadShape[] = ['straight', 'free', 'arc'];
 export const DEFAULT_ROAD_SHAPE: RoadShape = 'straight';
 
 export interface RoadShapeOptions {
@@ -611,6 +609,8 @@ export interface RoadShapeOptions {
   shape: RoadShape;
   /** Shift held: one straight line, its direction snapped to `roads.snap.angleStepDeg` steps. */
   snapAngle: boolean;
+  /** Arc: the point picked on the curve between the start and the end (null before it is picked). */
+  arcMid?: TileCoord | null;
 }
 
 /** The end tile moved onto the nearest multiple of the angle step (about the start tile). */
@@ -635,41 +635,54 @@ export function cornerTile(start: TileCoord, end: TileCoord): TileCoord | null {
 
 const unionCells = (lists: TileCoord[][]): TileCoord[] => [...new Map(lists.flat().map((c) => [`${c.x},${c.z}`, c])).values()];
 
-/** Two straight legs that meet at `corner`, planned as one road: one price, one undo step, one shared corner node. */
-function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner: TileCoord, end: TileCoord, options: RoadPlanOptions): RoadPlan {
-  const first = planRoad(world, typeId, start, corner, options);
-  const second = planRoad(world, typeId, corner, end, options);
-  const tiles = unionCells([first.tiles, second.tiles]);
-  const legLengths = [first.lengthMeters, second.lengthMeters];
-  const sides = snapPoint(world, corner).kind === 'side';
-  if (sides) {
-    // The corner would land on the side of a road: that needs a junction (step 2.3).
-    return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, { badTiles: [corner], legLengths });
-  }
+/**
+ * The pieces of an L with a rounded corner. The corner cut-back `d` (also the corner radius)
+ * is the type's minimum radius, shrunk when a leg is short: a short leg never refuses the L.
+ * Every straight piece that is left over is at least the minimum road length.
+ */
+export function cornerCut(type: RoadType, firstLeg: number, secondLeg: number): number {
+  const minLength = roadsData.minLengthMeters;
+  const allowed = (leg: number) => (type.minRadiusMeters >= leg ? leg : Math.min(type.minRadiusMeters, leg - minLength));
+  return Math.max(0, Math.min(allowed(firstLeg), allowed(secondLeg)));
+}
+
+/** Add up what several pieces of one road cost. A tree standing where two pieces meet is priced once (F-08). */
+function combinePlans(typeId: string, plans: RoadPlan[], options: RoadPlanOptions, curve?: RoadPlan['curve'], legs?: number[]): RoadPlan {
+  const tiles = unionCells(plans.map((plan) => plan.tiles));
+  const lengthMeters = plans.map((plan) => plan.lengthMeters).reduce((sum, value) => sum + value, 0);
+  const gradePercent = Math.max(...plans.map((plan) => plan.gradePercent));
+  const legLengths = legs ?? plans.map((plan) => plan.lengthMeters);
+  const trees = [...new Set(plans.flatMap((plan) => plan.trees))];
+  const treeSum = plans.reduce((sum, plan) => sum + plan.trees.length, 0);
+  const cost = plans.reduce((sum, plan) => sum + plan.cost, 0) - (treeSum - trees.length) * roadsData.treeClearCost;
+  const numbers = { lengthMeters, gradePercent, cost, trees, legLengths, curve };
   const moneyOnly = (plan: RoadPlan) => !plan.allowed && plan.reasonKey === 'msg.money.notEnough';
-  const hard = [first, second].filter((plan) => !plan.allowed && !moneyOnly(plan));
+  const hard = plans.filter((plan) => !plan.allowed && !moneyOnly(plan));
   if (hard.length > 0) {
     const reason = hard[0];
     const bad = hard.filter((plan) => plan.reasonKey === reason.reasonKey).flatMap((plan) => plan.badTiles ?? []);
-    const badTiles = bad.length > 0 ? unionCells([bad]) : undefined;
-    return { ...reason, tiles, badTiles, legLengths, lengthMeters: first.lengthMeters + second.lengthMeters };
+    return { ...reason, ...numbers, tiles, badTiles: bad.length > 0 ? unionCells([bad]) : undefined };
   }
-  const cost = first.cost + second.cost;
-  const lengthMeters = first.lengthMeters + second.lengthMeters;
-  const gradePercent = Math.max(first.gradePercent, second.gradePercent);
-  const trees = [...new Set([...first.trees, ...second.trees])];
   if (options.money !== null && cost > options.money) {
-    return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, { lengthMeters, gradePercent, cost, trees, legLengths });
+    return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, numbers);
   }
-  if (first.noop && second.noop) {
-    return { ...first, tiles, lengthMeters, legLengths, cost: 0 };
+  if (plans.every((plan) => plan.noop)) {
+    return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve };
   }
-  const changes = [first.change, second.change].filter((change): change is RoadChange => change !== null);
+  const changes = plans.map((plan) => plan.change).filter((change): change is RoadChange => change !== null);
+  // Two pieces must not both cut the same old road (a junction is step 2.3).
+  const cut = new Set<string>();
+  for (const change of changes) {
+    for (const edge of change.removeEdges) {
+      if (cut.has(edge.id)) return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, numbers);
+      cut.add(edge.id);
+    }
+  }
+  // Nodes made at the same spot by two pieces are one node.
   const addNodes: RoadNode[] = [];
   const idMap = new Map<string, string>();
-  const centre = tileCentre(corner);
   for (const node of changes.flatMap((change) => change.addNodes)) {
-    const twin = node.x === centre.x && node.z === centre.z ? addNodes.find((n) => n.x === centre.x && n.z === centre.z) : undefined;
+    const twin = addNodes.find((n) => Math.hypot(n.x - node.x, n.z - node.z) < 0.5);
     if (twin) idMap.set(node.id, twin.id);
     else addNodes.push(node);
   }
@@ -678,11 +691,63 @@ function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner:
     from: idMap.get(edge.from) ?? edge.from,
     to: idMap.get(edge.to) ?? edge.to,
   }));
-  const removeEdges = [...new Map(changes.flatMap((change) => change.removeEdges).map((edge) => [edge.id, edge])).values()];
+  const removeEdges = changes.flatMap((change) => change.removeEdges);
   return {
-    allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths,
+    allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths, curve,
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
   };
+}
+
+const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, z: a.z - b.z });
+const unit = (a: Pt): Pt => {
+  const length = Math.hypot(a.x, a.z) || 1;
+  return { x: a.x / length, z: a.z / length };
+};
+
+/** Two straight legs joined by a rounded corner, planned as one road: one price, one undo step. */
+function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner: TileCoord, end: TileCoord, options: RoadPlanOptions): RoadPlan {
+  const type = roadType(typeId) as RoadType;
+  const ends = [start, end];
+  if (snapPoint(world, corner).kind === 'side') {
+    // The corner would land on the side of a road: that needs a junction (step 2.3).
+    const first = planRoad(world, typeId, start, corner, options);
+    const second = planRoad(world, typeId, corner, end, options);
+    const tiles = unionCells([first.tiles, second.tiles]);
+    return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, {
+      badTiles: [corner],
+      legLengths: [first.lengthMeters, second.lengthMeters],
+      lengthMeters: first.lengthMeters + second.lengthMeters,
+      cost: first.cost + second.cost,
+      gradePercent: Math.max(first.gradePercent, second.gradePercent),
+      trees: [...new Set([...first.trees, ...second.trees])],
+    });
+  }
+  const S = tileCentre(start);
+  const C = tileCentre(corner);
+  const E = tileCentre(end);
+  const leg1 = Math.hypot(S.x - C.x, S.z - C.z);
+  const leg2 = Math.hypot(E.x - C.x, E.z - C.z);
+  const d = cornerCut(type, leg1, leg2);
+  const u1 = unit(sub(S, C));
+  const u2 = unit(sub(E, C));
+  const t1: Pt = { x: C.x + u1.x * d, z: C.z + u1.z * d };
+  const t2: Pt = { x: C.x + u2.x * d, z: C.z + u2.z * d };
+  const toTile = (point: Pt): TileCoord => ({ x: Math.floor(point.x / CELL_METERS), z: Math.floor(point.z / CELL_METERS) });
+  const startSnap = snapPoint(world, start);
+  const endSnap = snapPoint(world, end);
+  const stub1 = leg1 - d >= 1;
+  const stub2 = leg2 - d >= 1;
+  const arcStart = stub1 ? snapAtPoint(world, toTile(t1), t1) : startSnap;
+  const arcEnd = stub2 ? snapAtPoint(world, toTile(t2), t2) : endSnap;
+  // The middle of the corner arc: the point on the circle nearest the corner.
+  const bend = { x: u1.x + u2.x, z: u1.z + u2.z };
+  const k = d - d / Math.SQRT2;
+  const mid: Pt = { x: C.x + bend.x * k, z: C.z + bend.z * k };
+  const plans: RoadPlan[] = [];
+  if (stub1) plans.push(planBetween(world, type, startSnap, arcStart, ends, options));
+  plans.push(planBetween(world, type, arcStart, arcEnd, ends, options, { mid, rounded: true }));
+  if (stub2) plans.push(planBetween(world, type, arcEnd, endSnap, ends, options));
+  return combinePlans(typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]);
 }
 
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
@@ -693,7 +758,10 @@ export function planRoadShape(
   endTile: TileCoord,
   options: RoadPlanOptions & RoadShapeOptions,
 ): RoadPlan {
-  const end = options.snapAngle ? snapAngleTile(startTile, endTile) : endTile;
+  if (options.shape === 'arc' && options.arcMid) {
+    return planRoad(world, typeId, startTile, endTile, options, options.arcMid);
+  }
+  const end = options.snapAngle && options.shape !== 'arc' ? snapAngleTile(startTile, endTile) : endTile;
   if (options.shape === 'straight' && !options.snapAngle) {
     const corner = cornerTile(startTile, end);
     if (corner && world.inBounds(startTile.x, startTile.z) && world.inBounds(end.x, end.z)) {
@@ -738,6 +806,7 @@ export interface RoadPreviewOptions extends RoadPlanOptions {
   dragStart?: TileCoord | null;
   shape?: RoadShape;
   snapAngle?: boolean;
+  arcMid?: TileCoord | null;
 }
 
 /** Placement preview for the road tool (hover square, or the whole ghost while dragging). */
@@ -752,7 +821,7 @@ export function previewRoad(
   const sameTile = options.dragStart && options.dragStart.x === tile.x && options.dragStart.z === tile.z;
   const dragging = Boolean(options.dragStart) && !sameTile;
   const plan = dragging && options.dragStart
-    ? planRoadShape(world, typeId, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle) })
+    ? planRoadShape(world, typeId, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle), arcMid: options.arcMid ?? null })
     : planRoadStart(world, typeId, tile, options);
   return {
     tool: ROAD_TOOL,
@@ -771,6 +840,8 @@ export function previewRoad(
       noop: Boolean(plan.noop),
       existingTypeId: plan.existingTypeId,
       legLengths: plan.legLengths,
+      turnDegrees: plan.curve?.turnDegrees,
+      radius: plan.curve?.radius,
     },
   };
 }
@@ -831,7 +902,7 @@ export function saveRoads(world: TerrainWorld): SavedRoadNetwork {
 export function restoreRoads(world: TerrainWorld, saved: SavedRoadNetwork): void {
   world.roads.restore(saved, (edge: SavedRoadEdge, from: RoadNode, to: RoadNode) => {
     const type = roadType(edge.typeId) ?? (roadType(roadsData.defaultType) as RoadType);
-    return segmentCells(world.size, from.x, from.z, to.x, to.z, type.widthCells).cells.map((cell) => world.cellIndex(cell.x, cell.z));
+    return shapeCells(world.size, from, to, edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null, type.widthCells).cells.map((cell) => world.cellIndex(cell.x, cell.z));
   });
   // Trees are not saved: cut again the ones that grew back under a restored road.
   removeTrees(
