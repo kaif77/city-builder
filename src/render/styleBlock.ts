@@ -98,7 +98,14 @@ function buildRoof(shape: string, width: number, depth: number, height: number, 
 
   const shape2d = new THREE.Shape();
   const halfWidth = width / 2;
-  if (shape === 'shed') {
+  if (shape === 'gambrel') {
+    // Barn roof: steep lower slopes, shallow upper slopes.
+    shape2d.moveTo(-halfWidth, 0);
+    shape2d.lineTo(halfWidth, 0);
+    shape2d.lineTo(halfWidth * 0.6, height * 0.65);
+    shape2d.lineTo(0, height);
+    shape2d.lineTo(-halfWidth * 0.6, height * 0.65);
+  } else if (shape === 'shed') {
     shape2d.moveTo(-halfWidth, 0);
     shape2d.lineTo(halfWidth, 0);
     shape2d.lineTo(halfWidth, height);
@@ -244,6 +251,27 @@ function buildBuilding(
     }
   }
 
+  if (extras.has('siding')) {
+    // Clapboard: thin, slightly darker boards across the front and sides.
+    const boardColor = `#${new THREE.Color(wallColor).multiplyScalar(0.86).getHexString()}`;
+    for (let y = baseY + 0.1; y < baseY + height - 0.04; y += 0.12) {
+      const front = boxMesh(width + 0.01, 0.014, 0.012, boardColor, 'siding');
+      front.position.set(0, y, depth / 2 + 0.006);
+      group.add(front);
+      for (const side of [-1, 1]) {
+        const board = boxMesh(0.012, 0.014, depth + 0.01, boardColor, 'siding');
+        board.position.set((side * (width + 0.012)) / 2, y, 0);
+        group.add(board);
+      }
+    }
+  }
+
+  if (extras.has('cornice')) {
+    const cornice = boxMesh(width + 0.1, 0.07, depth + 0.1, trimColor, 'cornice');
+    cornice.position.y = baseY + height - 0.035;
+    group.add(cornice);
+  }
+
   if (extras.has('lowWall')) {
     for (const side of [-1, 1]) {
       const wallPiece = boxMesh(0.06, 0.16, depth + 0.24, trimColor, 'garden-wall');
@@ -338,6 +366,41 @@ function buildLandmark(def: LandmarkDef, block: BlockLayout): THREE.Group {
     const door = boxMesh(0.16, 0.26, 0.04, def.accent, 'lighthouse-door');
     door.position.set(0, 0.16, 0.29);
     group.add(door);
+  } else if (def.kind === 'waterTower') {
+    const legHeight = 1.05;
+    for (const x of [-0.3, 0.3]) {
+      for (const z of [-0.3, 0.3]) {
+        const leg = boxMesh(0.06, legHeight, 0.06, def.color, 'tower-leg');
+        leg.position.set(x, legHeight / 2, z);
+        group.add(leg);
+      }
+    }
+    for (const z of [-0.3, 0.3]) {
+      const brace = boxMesh(0.66, 0.035, 0.035, def.color, 'tower-brace');
+      brace.position.set(0, 0.5, z);
+      group.add(brace);
+    }
+    for (const x of [-0.3, 0.3]) {
+      const brace = boxMesh(0.035, 0.035, 0.66, def.color, 'tower-brace');
+      brace.position.set(x, 0.5, 0);
+      group.add(brace);
+    }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.46, 14), material(def.color));
+    tank.position.y = legHeight + 0.23;
+    tank.name = 'tower-tank';
+    group.add(tank);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.1, 14), material(def.accent));
+    band.position.y = legHeight + 0.23;
+    group.add(band);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.24, 14), material(def.color));
+    cap.position.y = legHeight + 0.58;
+    group.add(cap);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), material(def.accent));
+    finial.position.y = legHeight + 0.72;
+    group.add(finial);
+    const ladder = boxMesh(0.08, legHeight, 0.02, def.accent, 'tower-ladder');
+    ladder.position.set(0, legHeight / 2, 0.31);
+    group.add(ladder);
   } else {
     const marker = boxMesh(0.8, 0.8, 0.8, def.color, 'landmark-marker');
     marker.position.y = 0.4;

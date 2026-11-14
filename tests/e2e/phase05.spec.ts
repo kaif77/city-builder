@@ -7,7 +7,7 @@ async function openStyleTest(page: import('@playwright/test').Page) {
   await expect(page.locator('[data-testid="style-stage"] canvas')).toBeVisible();
 }
 
-test('style test opens on Garden City and flips through all three looks', async ({ page }) => {
+test('style test opens on American Hometown and flips through all four looks', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -16,6 +16,11 @@ test('style test opens on Garden City and flips through all three looks', async 
   await openStyleTest(page);
 
   const caption = page.getByTestId('style-caption');
+  await expect(caption.getByRole('heading', { name: 'American Hometown' })).toBeVisible();
+  await expect(page.getByTestId('style-tab-american-hometown')).toHaveAttribute('aria-selected', 'true');
+  await expect(caption.getByText('Hilltop Water Tank', { exact: true })).toBeVisible();
+
+  await page.getByTestId('style-tab-garden-city').click();
   await expect(caption.getByRole('heading', { name: 'Garden City' })).toBeVisible();
   await expect(page.getByTestId('style-tab-garden-city')).toHaveAttribute('aria-selected', 'true');
 
@@ -32,14 +37,14 @@ test('style test opens on Garden City and flips through all three looks', async 
   expect(errors).toEqual([]);
 });
 
-test('side-by-side view shows all three blocks and switches back', async ({ page }) => {
+test('side-by-side view shows all four blocks and switches back', async ({ page }) => {
   await openStyleTest(page);
 
   await page.getByTestId('view-side').click();
   await expect(page.getByTestId('view-side')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('style-grid')).toBeVisible();
-  await expect(page.locator('[data-testid="style-grid"] canvas')).toHaveCount(3);
-  for (const id of ['garden-city', 'lankan-fort-town', 'tropical-coast']) {
+  await expect(page.locator('[data-testid="style-grid"] canvas')).toHaveCount(4);
+  for (const id of ['american-hometown', 'garden-city', 'lankan-fort-town', 'tropical-coast']) {
     await expect(page.getByTestId(`style-panel-${id}`)).toBeVisible();
   }
 

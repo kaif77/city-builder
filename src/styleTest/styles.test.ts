@@ -32,8 +32,9 @@ function cloneStyle(style: StyleDef): StyleDef {
 }
 
 describe('city style data (Phase 0.5 look slice)', () => {
-  it('ships exactly the three owner-approved styles', () => {
+  it('ships American Hometown first (main look), then the three earlier looks as extras', () => {
     expect(getStyles().map((style) => style.id)).toEqual([
+      'american-hometown',
       'garden-city',
       'lankan-fort-town',
       'tropical-coast',
@@ -85,7 +86,7 @@ describe('city style data (Phase 0.5 look slice)', () => {
     }
   });
 
-  it('keeps the three looks clearly different from one another', () => {
+  it('keeps all four looks clearly different from one another', () => {
     const styles = getStyles();
     for (let left = 0; left < styles.length; left += 1) {
       for (let right = left + 1; right < styles.length; right += 1) {
@@ -108,7 +109,7 @@ describe('city style data (Phase 0.5 look slice)', () => {
     expect(new Set(furnitureShapes).size).toBe(furnitureShapes.length);
   });
 
-  it('starts all three styles unlocked (the real unlock ladder is Phase 13)', () => {
+  it('starts all four styles unlocked (the real unlock ladder is Phase 13)', () => {
     for (const style of getStyles()) {
       expect(style.unlock).toEqual({ mode: 'start', population: 0 });
     }

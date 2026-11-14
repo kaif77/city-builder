@@ -665,7 +665,7 @@ button.primary:hover:not(:disabled) {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.8rem;
   overflow: auto;
 }
@@ -720,7 +720,7 @@ button.primary:hover:not(:disabled) {
   }
 
   .style-grid {
-    grid-template-columns: repeat(3, minmax(230px, 1fr));
+    grid-template-columns: repeat(4, minmax(230px, 1fr));
     overflow-x: auto;
   }
 }

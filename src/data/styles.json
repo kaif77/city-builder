@@ -66,6 +66,51 @@
   },
   "styles": [
     {
+      "id": "american-hometown",
+      "nameKey": "styles.americanHometown.name",
+      "descKey": "styles.americanHometown.desc",
+      "palette": {
+        "ground": "#8cb862",
+        "road": "#5d5f63",
+        "sidewalk": "#d4d0c6",
+        "sky": "#c6dff0",
+        "foliage": "#4f8a3c",
+        "water": "#4f86b0",
+        "accent": "#c8423a"
+      },
+      "roofKit": { "shape": "gambrel", "color": "#5b5f66", "pitch": 0.9, "overhang": 0.12 },
+      "facadeKit": {
+        "shape": "clapboard",
+        "wallColor": "#f1ede2",
+        "trimColor": "#2f4a6b",
+        "windowColor": "#b9d4e3",
+        "windowRatio": 0.3
+      },
+      "streetFurniture": [
+        { "kind": "lamp", "shape": "post", "color": "#3c4148", "accent": "#fff2c8" },
+        { "kind": "seat", "shape": "wood", "color": "#7a5236", "accent": "#3d4a3a" },
+        { "kind": "planter", "shape": "barrel", "color": "#8a5a34", "accent": "#5f9a48" }
+      ],
+      "landmarks": [
+        {
+          "id": "water-tower",
+          "nameKey": "styles.americanHometown.landmark",
+          "kind": "waterTower",
+          "color": "#dfe3e6",
+          "accent": "#c8423a",
+          "footprint": { "w": 2, "d": 2 }
+        }
+      ],
+      "buildingDefs": [
+        { "id": "home-a", "category": "housing", "nameKey": "demo.cottage", "wallColor": "#f1ede2", "roofColor": "#5b5f66", "roofShape": "gable", "extras": ["porch", "shutters", "siding"] },
+        { "id": "home-b", "category": "housing", "nameKey": "demo.rowhouse", "wallColor": "#c9d8e2", "roofColor": "#4b4f55", "roofShape": "gambrel", "extras": ["porch", "siding", "chimney"] },
+        { "id": "shop", "category": "shop", "nameKey": "demo.shop", "wallColor": "#a5543c", "trimColor": "#efe6d4", "roofColor": "#4a4643", "roofShape": "flat", "extras": ["awning", "cornice"] },
+        { "id": "workshop", "category": "industry", "nameKey": "demo.workshop", "wallColor": "#a8382f", "trimColor": "#efe6d4", "roofColor": "#5d6066", "roofShape": "gambrel", "extras": ["siding"] },
+        { "id": "office", "category": "office", "nameKey": "demo.office", "wallColor": "#8e4a37", "trimColor": "#e6dccb", "roofColor": "#3f3d3c", "roofShape": "flat", "extras": ["cornice"] }
+      ],
+      "unlock": { "mode": "start", "population": 0 }
+    },
+    {
       "id": "garden-city",
       "nameKey": "styles.gardenCity.name",
       "descKey": "styles.gardenCity.desc",

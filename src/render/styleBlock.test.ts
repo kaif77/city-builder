@@ -62,7 +62,23 @@ describe('low-poly style block builder', () => {
       const landmark = built.group.children.find((child) => child.name.startsWith('landmark:'));
       return landmark?.name;
     });
-    expect(kinds).toEqual(['landmark:pavilion', 'landmark:fortTower', 'landmark:lighthouse']);
+    expect(kinds).toEqual(['landmark:waterTower', 'landmark:pavilion', 'landmark:fortTower', 'landmark:lighthouse']);
+  });
+
+  it('gives American Hometown clapboard siding, brick cornices and a water tower', () => {
+    const style = getStyles().find((item) => item.id === 'american-hometown');
+    expect(style).toBeTruthy();
+    const built = buildStyleBlock(style!, blockLayout);
+    const buildings = built.group.getObjectByName('buildings') as THREE.Group;
+    const home = buildings.getObjectByName('building:home-a') as THREE.Group;
+    expect(home.getObjectByName('siding')).toBeTruthy();
+    expect(home.getObjectByName('porch')).toBeTruthy();
+    const shop = buildings.getObjectByName('building:shop') as THREE.Group;
+    expect(shop.getObjectByName('cornice')).toBeTruthy();
+    expect(shop.getObjectByName('siding')).toBeFalsy();
+    const tower = built.group.getObjectByName('landmark:waterTower') as THREE.Group;
+    expect(tower.getObjectByName('tower-tank')).toBeTruthy();
+    expect(tower.children.filter((child) => child.name === 'tower-leg')).toHaveLength(4);
   });
 
   it('falls back to a neutral block and reports missing models instead of crashing', () => {

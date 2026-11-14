@@ -137,6 +137,11 @@
       "name": "Neutral",
       "desc": "The plain fallback look used when a style is missing a model."
     },
+    "americanHometown": {
+      "name": "American Hometown",
+      "desc": "Painted clapboard houses with front porches, red-brick shops along main street and a hilltop water tank above the rooftops.",
+      "landmark": "Hilltop Water Tank"
+    },
     "gardenCity": {
       "name": "Garden City",
       "desc": "Cream walls, terracotta roofs and leafy kerbs for a calm, green neighbourhood.",
@@ -155,7 +160,7 @@
   },
   "styleTest": {
     "title": "Choose a look",
-    "subtitle": "The same small street block, built three ways. Flip between them, or compare side by side.",
+    "subtitle": "The same small street block, built in every look. Flip between them, or compare side by side.",
     "viewLabel": "View",
     "viewTabs": "One at a time",
     "viewSide": "Side by side",
