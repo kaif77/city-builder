@@ -3,7 +3,9 @@ import type { Command } from './commands';
 import type { PreviewResult } from './preview';
 import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
 import { MODES } from './wizard';
-import type { RoadChange, RoadEdge, RoadNode, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
+import type { RoadChange, RoadEdge, RoadNode, RoadProfile, RoadSide, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
+
+export type { RoadProfile, RoadSide };
 import { CELL_METERS, TERRAIN_TYPES, terrainTypeAt, type ModeId, type TerrainWorld, type TileCoord, type TreeInstance } from './world';
 
 export const ROAD_TOOL = 'road';
@@ -217,6 +219,14 @@ export interface RoadPlan {
   legLengths?: number[];
   /** Arcs and rounded corners: how far the road turns and its tightest radius (metres). */
   curve?: { turnDegrees: number; radius: number };
+  /** Height profile chosen for the drag, and the side treatment stored on its edges (C-2.2.4). */
+  profile?: RoadProfile;
+  side?: RoadSide;
+  /** Level or constant-grade roads: the deepest cut and highest fill along the drag (metres). */
+  cutMeters?: number;
+  fillMeters?: number;
+  /** Level profile: the flat height the road is pinned to (metres above sea level), for the pill. */
+  levelMeters?: number;
 }
 
 function refuse(
@@ -298,6 +308,7 @@ function buildEdge(
   day: number,
   template?: RoadEdge,
   mid: Pt | null = null,
+  design?: { profile?: RoadProfile; levels?: number[]; side?: RoadSide },
 ): RoadEdge {
   const cells = shapeCells(world.size, from, to, mid, type.widthCells).cells.map((cell) => world.cellIndex(cell.x, cell.z));
   return {
@@ -306,11 +317,11 @@ function buildEdge(
     to: to.id,
     typeId: type.id,
     curve: mid ? { cx: mid.x, cz: mid.z } : null,
-    profile: 'follow',
-    levels: [],
+    profile: design?.profile ?? template?.profile ?? 'follow',
+    levels: design?.levels ? [...design.levels] : [...(template?.levels ?? [])],
     surface: template?.surface ?? 'asphalt',
-    sideL: template?.sideL ?? 'auto',
-    sideR: template?.sideR ?? 'auto',
+    sideL: design?.side ?? template?.sideL ?? 'auto',
+    sideR: design?.side ?? template?.sideR ?? 'auto',
     builtDay: template?.builtDay ?? day,
     cells,
   };
@@ -355,6 +366,9 @@ type Span =
       raw: number;
       pairs: Array<[RoadSnap, RoadSnap]>;
       replace?: RoadEdge;
+      /** Chosen height profile only: deepest cut and highest fill against the ground (metres). */
+      cut?: number;
+      fill?: number;
     };
 
 /** Rules for a straight road from one tile to another. Pure: nothing is changed. */
@@ -365,6 +379,7 @@ export function planRoad(
   endTile: TileCoord,
   options: RoadPlanOptions,
   midTile: TileCoord | null = null,
+  shapeOptions: BetweenOptions = {},
 ): RoadPlan {
   const type = roadType(typeId);
   const ends = [startTile, endTile];
@@ -382,7 +397,10 @@ export function planRoad(
   if (start.kind === 'side' && end.kind === 'side' && start.edgeId === end.edgeId) {
     end = { ...end, kind: 'free', edgeId: undefined, reachEdges: [] };
   }
-  return planBetween(world, type, start, end, ends, options, { mid: midTile ? tileCentre(midTile) : null });
+  return planBetween(world, type, start, end, ends, options, {
+    mid: midTile ? tileCentre(midTile) : null,
+    ...shapeOptions,
+  });
 }
 
 export interface BetweenOptions {
@@ -390,10 +408,42 @@ export interface BetweenOptions {
   mid?: Pt | null;
   /** The corner arc of a rounded L: shrunk to fit, so the minimum radius never refuses it. */
   rounded?: boolean;
+  /** Designed heights (metres above sea level) at the two ends: a constant-grade or level stretch. */
+  heights?: { from: number; to: number };
+  /** Which profile the heights belong to, and the side treatment to store on the edge. */
+  profile?: RoadProfile;
+  side?: RoadSide;
+  /** Shift+V: up to the override limit on any type, at the override cost multiplier. */
+  steepOverride?: boolean;
 }
 
 /** Longest arc turn allowed (degrees); beyond it the road nearly closes on itself. */
 const MAX_TURN_DEGREES = 270;
+
+/**
+ * Compare a chosen height profile with the ground under it: the deepest cut and highest fill, and
+ * whether the road would run under the ground (a cut or a tunnel, which is step 2.4 work).
+ */
+function designAgainstGround(world: TerrainWorld, a: Pt, b: Pt, mid: Pt | null, heights: { from: number; to: number }) {
+  const path = centrePath(a, b, mid, 4);
+  const tolerance = roadsData.profile.belowGroundToleranceMeters;
+  let cut = 0;
+  let fill = 0;
+  let below = false;
+  const bad: TileCoord[] = [];
+  for (let i = 0; i < path.length; i += 1) {
+    const t = path.length === 1 ? 0 : i / (path.length - 1);
+    const design = heights.from + (heights.to - heights.from) * t;
+    const ground = world.heightAt(path[i].x / CELL_METERS, path[i].z / CELL_METERS);
+    cut = Math.max(cut, ground - design);
+    fill = Math.max(fill, design - ground);
+    if (ground - design <= tolerance) continue;
+    below = true;
+    const cell = { x: Math.floor(path[i].x / CELL_METERS), z: Math.floor(path[i].z / CELL_METERS) };
+    if (world.inBounds(cell.x, cell.z) && !bad.some((other) => other.x === cell.x && other.z === cell.z)) bad.push(cell);
+  }
+  return { cut: Math.max(0, cut), fill: Math.max(0, fill), below, bad };
+}
 
 /** Rules for one road (a line or an arc) between two snapped points. Pure: nothing is changed. */
 export function planBetween(
@@ -506,14 +556,37 @@ export function planBetween(
       failures.push(refuse(typeId, shape.cells, 'msg.place.water', undefined, { lengthMeters: length, badTiles: wet }));
       continue;
     }
-    const grade = gradeAlongShape(world, a, b, mid);
-    if (grade > type.maxGradePercent) {
+    // A chosen height profile replaces the ground's grade with the road's own (C-2.2.4).
+    const heights = shapeOptions.heights;
+    const grade = heights
+      ? (Math.abs(heights.to - heights.from) / Math.max(spanLength, 1e-6)) * 100
+      : gradeAlongShape(world, a, b, mid);
+    // Steep override (Shift+V) raises the limit for any road; the cost multiplier is applied below.
+    const limit = shapeOptions.steepOverride ? roadsData.profile.steepOverridePercent : type.maxGradePercent;
+    if (grade > limit) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
       continue;
     }
+    const design = heights ? designAgainstGround(world, a, b, mid, heights) : null;
+    if (design?.below) {
+      failures.push(refuse(typeId, shape.cells, 'msg.roads.belowGround', undefined, { lengthMeters: length, gradePercent: grade, badTiles: design.bad }));
+      continue;
+    }
     let raw = rawPrice(world, type, spanLength, grade, cells, options.mode);
+    // Only a road that is steeper than its own type's limit pays the override price.
+    if (grade > type.maxGradePercent) raw *= roadsData.profile.steepOverrideCostMult;
     if (existing && existingType) raw = Math.max(0, raw - rawPrice(world, existingType, spanLength, grade, cells, options.mode));
-    spans.push({ kind: existing ? 'upgrade' : 'build', cells, length: spanLength, grade, raw, pairs: [[a, b]], replace: existing });
+    spans.push({
+      kind: existing ? 'upgrade' : 'build',
+      cells,
+      length: spanLength,
+      grade,
+      raw,
+      pairs: [[a, b]],
+      replace: existing,
+      cut: design?.cut ?? 0,
+      fill: design?.fill ?? 0,
+    });
   }
 
   if (failures.length > 0) {
@@ -578,11 +651,32 @@ export function planBetween(
       const oldType = old && roadType(old.typeId);
       if (!old || !oldA || !oldB || !oldType) continue;
       removeEdges.push(old);
-      addEdges.push(buildEdge(world, net.newEdgeId(), oldA, node, oldType, options.day, old));
-      addEdges.push(buildEdge(world, net.newEdgeId(), node, oldB, oldType, options.day, old));
+      // A road with a chosen profile keeps its height where it is cut in two.
+      const levelsAt = (at: RoadNode): number => {
+        const low = old.levels[0];
+        const high = old.levels[old.levels.length - 1];
+        const span = Math.hypot(oldB.x - oldA.x, oldB.z - oldA.z) || 1;
+        const t = Math.max(0, Math.min(1, Math.hypot(at.x - oldA.x, at.z - oldA.z) / span));
+        return low + (high - low) * t;
+      };
+      const half = (startAt: RoadNode, endAt: RoadNode) =>
+        old.profile === 'follow'
+          ? undefined
+          : { profile: old.profile, levels: [levelsAt(startAt), levelsAt(endAt)], side: old.sideL };
+      addEdges.push(buildEdge(world, net.newEdgeId(), oldA, node, oldType, options.day, old, null, half(oldA, node)));
+      addEdges.push(buildEdge(world, net.newEdgeId(), node, oldB, oldType, options.day, old, null, half(node, oldB)));
     }
     if (span.replace) removeEdges.push(span.replace);
-    addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid));
+    const chosenSide = shapeOptions.side && shapeOptions.side !== 'auto' ? shapeOptions.side : undefined;
+    const design =
+      shapeOptions.heights || chosenSide
+        ? {
+            profile: shapeOptions.heights ? (shapeOptions.profile ?? 'grade') : undefined,
+            levels: shapeOptions.heights ? [shapeOptions.heights.from, shapeOptions.heights.to] : undefined,
+            side: chosenSide,
+          }
+        : undefined;
+    addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid, design));
   }
 
   return {
@@ -596,6 +690,8 @@ export function planBetween(
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
     trees,
     curve: curveStats,
+    cutMeters: Math.max(0, ...building.map((span) => span.cut ?? 0)),
+    fillMeters: Math.max(0, ...building.map((span) => span.fill ?? 0)),
   };
 }
 
@@ -606,6 +702,10 @@ export type RoadShape = 'straight' | 'free' | 'arc' | 'curve';
 export const ROAD_SHAPES: RoadShape[] = ['straight', 'free', 'arc', 'curve'];
 export const DEFAULT_ROAD_SHAPE: RoadShape = 'straight';
 
+/** Height profiles, in the order **V** cycles them, and the side treatments **M** cycles. */
+export const ROAD_PROFILES: RoadProfile[] = ['follow', 'grade', 'level'];
+export const ROAD_SIDES: RoadSide[] = roadsData.profile.sides as RoadSide[];
+
 export interface RoadShapeOptions {
   /** Straight = an L of two grid legs (one leg when the drag is already on a grid line). Free = one line at any angle. */
   shape: RoadShape;
@@ -615,6 +715,82 @@ export interface RoadShapeOptions {
   arcMid?: TileCoord | null;
   /** Curve: the trail of tiles the pointer has been over since the press, in order. */
   trail?: TileCoord[] | null;
+  /** Height profile of the whole drag: follow the ground (default), one constant grade, or one level. */
+  profile?: RoadProfile;
+  /** Level profile: metres added to the ground height under the drag's start (multiples of the level step). */
+  levelOffset?: number;
+  /** Shift+V: allow up to the override grade on any type, at the override price. */
+  steepOverride?: boolean;
+  /** Side treatment stored on the road (auto / slope / retaining wall). */
+  side?: RoadSide;
+}
+
+/** The height profile chosen for a whole drag, as one design height per point on the map. */
+interface DesignLine {
+  profile: RoadProfile;
+  side: RoadSide;
+  steepOverride: boolean;
+  /** The flat height of a level road, and the design heights at the drag's two ends. */
+  levelMeters: number;
+  heightAt: (point: Pt) => number;
+}
+
+/**
+ * Work out where a drag would run for the chosen height profile (C-2.2.4). Constant grade is one tilted
+ * plane between the drag's two ends; level is one flat height, the start's ground plus the stepper.
+ * Returns null for `follow`, which is planned from the ground itself.
+ */
+function designLine(
+  world: TerrainWorld,
+  start: Pt,
+  end: Pt,
+  options: { profile?: RoadProfile; levelOffset?: number; steepOverride?: boolean; side?: RoadSide },
+): DesignLine | null {
+  const profile = options.profile ?? 'follow';
+  if (profile === 'follow') return null;
+  const startY = world.heightAt(start.x / CELL_METERS, start.z / CELL_METERS);
+  const endY = world.heightAt(end.x / CELL_METERS, end.z / CELL_METERS);
+  const levelY = startY + (options.levelOffset ?? 0);
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const chordSq = Math.max(dx * dx + dz * dz, 1e-6);
+  return {
+    profile,
+    side: options.side ?? 'auto',
+    steepOverride: Boolean(options.steepOverride),
+    levelMeters: levelY,
+    heightAt: (point) => {
+      if (profile === 'level') return levelY;
+      const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.z - start.z) * dz) / chordSq));
+      return startY + (endY - startY) * t;
+    },
+  };
+}
+
+/** What one planned stretch needs to know about the chosen profile and side treatment. */
+function betweenDesign(line: DesignLine | null, from: Pt, to: Pt, side: RoadSide = 'auto'): BetweenOptions {
+  const chosen: BetweenOptions = side === 'auto' ? {} : { side };
+  if (!line) return chosen;
+  return {
+    ...chosen,
+    heights: { from: line.heightAt(from), to: line.heightAt(to) },
+    profile: line.profile,
+    side: side === 'auto' ? line.side : side,
+    steepOverride: line.steepOverride,
+  };
+}
+
+/** Put the profile, the side treatment and the cut / fill numbers onto a finished plan. */
+function withDesign(plan: RoadPlan, line: DesignLine | null, pieces: RoadPlan[], side: RoadSide = 'auto'): RoadPlan {
+  const base: RoadPlan = { ...plan, side };
+  if (!line) return base;
+  return {
+    ...base,
+    profile: line.profile,
+    levelMeters: line.profile === 'level' ? line.levelMeters : undefined,
+    cutMeters: Math.max(0, ...pieces.map((piece) => piece.cutMeters ?? 0)),
+    fillMeters: Math.max(0, ...pieces.map((piece) => piece.fillMeters ?? 0)),
+  };
 }
 
 /** The end tile moved onto the nearest multiple of the angle step (about the start tile). */
@@ -709,7 +885,16 @@ const unit = (a: Pt): Pt => {
 };
 
 /** Two straight legs joined by a rounded corner, planned as one road: one price, one undo step. */
-function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner: TileCoord, end: TileCoord, options: RoadPlanOptions): RoadPlan {
+function planLegs(
+  world: TerrainWorld,
+  typeId: string,
+  start: TileCoord,
+  corner: TileCoord,
+  end: TileCoord,
+  options: RoadPlanOptions,
+  line: DesignLine | null = null,
+  side: RoadSide = 'auto',
+): RoadPlan {
   const type = roadType(typeId) as RoadType;
   const ends = [start, end];
   if (snapPoint(world, corner).kind === 'side') {
@@ -748,10 +933,10 @@ function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner:
   const k = d - d / Math.SQRT2;
   const mid: Pt = { x: C.x + bend.x * k, z: C.z + bend.z * k };
   const plans: RoadPlan[] = [];
-  if (stub1) plans.push(planBetween(world, type, startSnap, arcStart, ends, options));
-  plans.push(planBetween(world, type, arcStart, arcEnd, ends, options, { mid, rounded: true }));
-  if (stub2) plans.push(planBetween(world, type, arcEnd, endSnap, ends, options));
-  return combinePlans(typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]);
+  if (stub1) plans.push(planBetween(world, type, startSnap, arcStart, ends, options, betweenDesign(line, startSnap, arcStart, side)));
+  plans.push(planBetween(world, type, arcStart, arcEnd, ends, options, { mid, rounded: true, ...betweenDesign(line, arcStart, arcEnd, side) }));
+  if (stub2) plans.push(planBetween(world, type, arcEnd, endSnap, ends, options, betweenDesign(line, arcEnd, endSnap, side)));
+  return withDesign(combinePlans(typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]), line, plans, side);
 }
 
 /**
@@ -760,7 +945,14 @@ function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner:
  * road or an arc (`planBetween`), then the stretches are joined into one road: one price, one undo
  * step. A trail that runs into itself is refused as `msg.roads.invalidShape`.
  */
-export function planPencil(world: TerrainWorld, typeId: string, trail: TileCoord[], options: RoadPlanOptions): RoadPlan {
+export function planPencil(
+  world: TerrainWorld,
+  typeId: string,
+  trail: TileCoord[],
+  options: RoadPlanOptions,
+  line: DesignLine | null = null,
+  side: RoadSide = 'auto',
+): RoadPlan {
   const type = roadType(typeId);
   const ends = trail.length > 1 ? [trail[0], trail[trail.length - 1]] : trail;
   if (!type) return refuse(typeId, ends, 'preview.blocked');
@@ -781,7 +973,10 @@ export function planPencil(world: TerrainWorld, typeId: string, trail: TileCoord
     // free, because a road is only cut by a junction (step 2.3).
     const from = index === 0 ? snapAtPoint(world, firstTile, piece.from) : free(piece.from);
     const to = index === fit.pieces.length - 1 ? snapAtPoint(world, lastTile, piece.to) : free(piece.to);
-    const plan = planBetween(world, type, from, to, ends, options, piece.mid ? { mid: piece.mid } : {});
+    const plan = planBetween(world, type, from, to, ends, options, {
+      ...(piece.mid ? { mid: piece.mid } : {}),
+      ...betweenDesign(line, from, to, side),
+    });
     // A bend too tight is the fault of that stretch, so only its cells turn red.
     const inTheBend = plan.reasonKey === 'msg.roads.tooSharp' || plan.reasonKey === 'msg.roads.invalidShape';
     return !plan.allowed && inTheBend && !plan.badTiles ? { ...plan, badTiles: plan.tiles } : plan;
@@ -817,7 +1012,7 @@ export function planPencil(world: TerrainWorld, typeId: string, trail: TileCoord
       curve: { turnDegrees: curve?.turnDegrees ?? 0, radius: bend.radius },
     });
   }
-  return combinePlans(typeId, plans, options, curve, []);
+  return withDesign(combinePlans(typeId, plans, options, curve, []), line, plans, side);
 }
 
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
@@ -828,22 +1023,29 @@ export function planRoadShape(
   endTile: TileCoord,
   options: RoadPlanOptions & RoadShapeOptions,
 ): RoadPlan {
+  // The chosen height profile is worked out once for the whole drag (C-2.2.4).
+  const startPoint = tileCentre(startTile);
+  const endPoint = tileCentre(endTile);
+  const line = designLine(world, startPoint, endPoint, options);
+  const side = options.side ?? 'auto';
   if (options.shape === 'curve') {
     // The pencil draws the trail, not a start and an end: a short trail falls back to start → end.
     const trail = options.trail && options.trail.length > 1 ? options.trail : [startTile, endTile];
-    return planPencil(world, typeId, trail, options);
+    return planPencil(world, typeId, trail, options, line, side);
   }
   if (options.shape === 'arc' && options.arcMid) {
-    return planRoad(world, typeId, startTile, endTile, options, options.arcMid);
+    const plan = planRoad(world, typeId, startTile, endTile, options, options.arcMid, betweenDesign(line, startPoint, endPoint, side));
+    return withDesign(plan, line, [plan], side);
   }
   const end = options.snapAngle && options.shape !== 'arc' ? snapAngleTile(startTile, endTile) : endTile;
   if (options.shape === 'straight' && !options.snapAngle) {
     const corner = cornerTile(startTile, end);
     if (corner && world.inBounds(startTile.x, startTile.z) && world.inBounds(end.x, end.z)) {
-      return planLegs(world, typeId, startTile, corner, end, options);
+      return planLegs(world, typeId, startTile, corner, end, options, line, side);
     }
   }
-  return planRoad(world, typeId, startTile, end, options);
+  const plan = planRoad(world, typeId, startTile, end, options, null, betweenDesign(line, startPoint, tileCentre(end), side));
+  return withDesign(plan, line, [plan], side);
 }
 
 /** Hover before any click: can a road start on this tile? */
@@ -884,6 +1086,11 @@ export interface RoadPreviewOptions extends RoadPlanOptions {
   arcMid?: TileCoord | null;
   /** Curve shape: the trail of tiles under the pointer since the press. */
   trail?: TileCoord[] | null;
+  /** Height profile of the drag, its level offset, the steep override and the side treatment. */
+  profile?: RoadProfile;
+  levelOffset?: number;
+  steepOverride?: boolean;
+  side?: RoadSide;
 }
 
 /** Placement preview for the road tool (hover square, or the whole ghost while dragging). */
@@ -899,6 +1106,9 @@ export function previewRoad(
   // The pencil draws its trail even when the pointer comes back to where it started.
   const trailDrawn = options.shape === 'curve' && (options.trail?.length ?? 0) > 1;
   const dragging = Boolean(options.dragStart) && (!sameTile || trailDrawn);
+  // Before the drag starts there is no shape to plan, but the pill still shows the chosen profile.
+  const hoverLevel =
+    !dragging && options.profile === 'level' ? world.heightAt(tile.x + 0.5, tile.z + 0.5) + (options.levelOffset ?? 0) : undefined;
   const plan = dragging && options.dragStart
     ? planRoadShape(world, typeId, options.dragStart, tile, {
         ...options,
@@ -927,6 +1137,12 @@ export function previewRoad(
       legLengths: plan.legLengths,
       turnDegrees: plan.curve?.turnDegrees,
       radius: plan.curve?.radius,
+      tileCount: plan.tiles.length,
+      profile: plan.profile ?? (options.profile === 'follow' ? undefined : options.profile),
+      side: plan.side ?? options.side,
+      cutMeters: plan.cutMeters,
+      fillMeters: plan.fillMeters,
+      levelMeters: plan.levelMeters ?? hoverLevel,
     },
   };
 }

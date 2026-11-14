@@ -1,5 +1,5 @@
 import type { TerrainPreview } from './terrainTools';
-import { isRoadTool, previewRoad, ROAD_RULES, type RoadShape } from './roads';
+import { isRoadTool, previewRoad, ROAD_RULES, type RoadProfile, type RoadShape, type RoadSide } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -24,6 +24,11 @@ export interface PreviewOptions {
   arcMid?: TileCoord | null;
   /** Curve (pencil) shape: the trail of tiles under the pointer since the press. */
   trail?: TileCoord[] | null;
+  /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
+  profile?: RoadProfile;
+  levelOffset?: number;
+  steepOverride?: boolean;
+  side?: RoadSide;
   day?: number;
 }
 
@@ -44,6 +49,15 @@ export interface RoadPreviewInfo {
   /** Arc or rounded corner: the turn in degrees and the tightest radius in metres. */
   turnDegrees?: number;
   radius?: number;
+  /** How many tiles the road claims, for the pill. */
+  tileCount?: number;
+  /** Height profile and side treatment chosen for the drag (C-2.2.4). */
+  profile?: RoadProfile;
+  side?: RoadSide;
+  cutMeters?: number;
+  fillMeters?: number;
+  /** Level profile: the flat height the road is pinned to (metres above sea level). */
+  levelMeters?: number;
 }
 
 export interface PreviewResult {
@@ -108,6 +122,10 @@ export function previewForTool(
       snapAngle: options.snapAngle,
       arcMid: options.arcMid,
       trail: options.trail ?? null,
+      profile: options.profile,
+      levelOffset: options.levelOffset,
+      steepOverride: options.steepOverride,
+      side: options.side,
     });
   }
 

@@ -13,7 +13,22 @@ import {
   type Speed,
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
-import { DEFAULT_ROAD_SHAPE, ROAD_SHAPES, ROAD_TOOL, isRoadTool, planRoadShape, roadCommand, roadType, ROAD_RULES, type RoadShape, type RoadType } from '../engine/roads';
+import {
+  DEFAULT_ROAD_SHAPE,
+  ROAD_PROFILES,
+  ROAD_SHAPES,
+  ROAD_SIDES,
+  ROAD_TOOL,
+  isRoadTool,
+  planRoadShape,
+  roadCommand,
+  roadType,
+  ROAD_RULES,
+  type RoadProfile,
+  type RoadShape,
+  type RoadSide,
+  type RoadType,
+} from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
   BRUSH_SIZES,
@@ -100,6 +115,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [roadShape, setRoadShape] = useState<RoadShape>(DEFAULT_ROAD_SHAPE);
   const roadShapeRef = useRef(roadShape);
   roadShapeRef.current = roadShape;
+  /** Height profile of the road tool (V), the level stepper's offset, the steep override and the side treatment. */
+  const [roadProfile, setRoadProfile] = useState<RoadProfile>('follow');
+  const [levelOffset, setLevelOffset] = useState(0);
+  const [steepOverride, setSteepOverride] = useState(false);
+  const [roadSide, setRoadSide] = useState<RoadSide>('auto');
+  const roadProfileRef = useRef(roadProfile);
+  roadProfileRef.current = roadProfile;
+  const levelOffsetRef = useRef(levelOffset);
+  levelOffsetRef.current = levelOffset;
+  const steepOverrideRef = useRef(steepOverride);
+  steepOverrideRef.current = steepOverride;
+  const roadSideRef = useRef(roadSide);
+  roadSideRef.current = roadSide;
   const changeShapeRef = useRef<(shape: RoadShape) => void>(() => undefined);
   /** Arc shape: the point already picked on the curve. The drag start lives in roadDragRef. */
   const arcMidRef = useRef<TileCoord | null>(null);
@@ -154,6 +182,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       get trailLength() {
         return trailRef.current?.length ?? 0;
       },
+      get profile() {
+        return roadProfileRef.current;
+      },
+      get levelOffset() {
+        return levelOffsetRef.current;
+      },
+      get side() {
+        return roadSideRef.current;
+      },
+      get steepOverride() {
+        return steepOverrideRef.current;
+      },
     };
     holder.__terraRoad = hook;
     return () => {
@@ -194,6 +234,33 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const index = ROAD_SHAPES.indexOf(roadShapeRef.current);
     changeRoadShape(ROAD_SHAPES[(index + 1) % ROAD_SHAPES.length]);
   }, [changeRoadShape]);
+  /** V: follow the ground → one constant grade → one level height. A half-drawn road is dropped. */
+  const cycleRoadProfile = useCallback(() => {
+    roadDragRef.current = null;
+    trailRef.current = null;
+    resetArc();
+    setRoadProfile((current) => ROAD_PROFILES[(ROAD_PROFILES.indexOf(current) + 1) % ROAD_PROFILES.length]);
+    refreshPreviewNow();
+  }, [refreshPreviewNow, resetArc]);
+  /** M / Shift+M: auto → slope → retaining wall (the choice is stored with the road; the art comes later). */
+  const cycleRoadSide = useCallback(() => {
+    setRoadSide((current) => ROAD_SIDES[(ROAD_SIDES.indexOf(current) + 1) % ROAD_SIDES.length]);
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+  /** PgUp / PgDn (Shift for 1 m, Alt+Shift for 0.5 m): the level height, in level profile only. */
+  const stepLevel = useCallback(
+    (direction: 1 | -1, step: number) => {
+      if (roadProfileRef.current !== 'level') {
+        // Say why nothing happened instead of doing nothing silently.
+        setPillNote(String(t('road.preview.levelOnly')));
+        return;
+      }
+      const limit = ROAD_RULES.profile.levelStepMeters * ROAD_RULES.profile.maxLevelSteps;
+      setLevelOffset((current) => Math.max(-limit, Math.min(limit, Math.round((current + direction * step) * 10) / 10)));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, t],
+  );
   const changedRef = useRef(false);
 
   const numberFormatter = useMemo(
@@ -333,6 +400,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           snapAngle: shiftHeldRef.current,
           arcMid: arcMidRef.current,
           trail: trailRef.current,
+          profile: roadProfileRef.current,
+          levelOffset: levelOffsetRef.current,
+          steepOverride: steepOverrideRef.current,
+          side: roadSideRef.current,
           money: world.treasury,
           mode: world.meta.mode,
           residents: world.population,
@@ -443,6 +514,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         shape: roadShapeRef.current,
         arcMid: mid,
         trail,
+        profile: roadProfileRef.current,
+        levelOffset: levelOffsetRef.current,
+        steepOverride: steepOverrideRef.current,
+        side: roadSideRef.current,
         snapAngle: shiftHeldRef.current,
         money: world.treasury,
         mode: world.meta.mode,
@@ -598,6 +673,45 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const action = actionForEvent(event);
       if (!action) return;
 
+      // Road height profile and side treatment (C-2.2.4). They only work while the road tool is armed.
+      if (armedTool && isRoadTool(armedTool)) {
+        // V belongs to the Yard panel, so the armed road tool takes it for the height profile.
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'v') {
+          event.preventDefault();
+          cycleRoadProfile();
+          return;
+        }
+        if (action === 'road.steepOverride') {
+          event.preventDefault();
+          setSteepOverride((value) => !value);
+          refreshPreviewNow();
+          return;
+        }
+        if (action === 'road.side' || action === 'road.sideShift') {
+          event.preventDefault();
+          cycleRoadSide();
+          return;
+        }
+        const levelSteps: Record<string, [1 | -1, number]> = {
+          'road.levelUp': [1, ROAD_RULES.profile.levelStepMeters],
+          'road.levelDown': [-1, ROAD_RULES.profile.levelStepMeters],
+          'road.levelUpFine': [1, ROAD_RULES.profile.fineStepMeters],
+          'road.levelDownFine': [-1, ROAD_RULES.profile.fineStepMeters],
+          'road.levelUpSuperFine': [1, ROAD_RULES.profile.superFineStepMeters],
+          'road.levelDownSuperFine': [-1, ROAD_RULES.profile.superFineStepMeters],
+        };
+        if (levelSteps[action]) {
+          event.preventDefault();
+          stepLevel(...levelSteps[action]);
+          return;
+        }
+        if (action === 'road.profile') {
+          event.preventDefault();
+          cycleRoadProfile();
+          return;
+        }
+      }
+
       if (action === 'system.cancel') {
         event.preventDefault();
         // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
@@ -678,7 +792,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [armedTool, openPanel, paused, unsavedPrompt, handleUndo, handleRedo, chooseCategory, finishStroke, stepBrush, arcStepBack, resetArc, refreshPreviewNow, cycleRoadShape]);
+  }, [
+    armedTool,
+    openPanel,
+    paused,
+    unsavedPrompt,
+    handleUndo,
+    handleRedo,
+    chooseCategory,
+    finishStroke,
+    stepBrush,
+    arcStepBack,
+    resetArc,
+    refreshPreviewNow,
+    cycleRoadShape,
+    cycleRoadProfile,
+    cycleRoadSide,
+    stepLevel,
+  ]);
 
   const requestNewCity = useCallback(() => {
     finishStroke();
@@ -741,6 +872,23 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? String(t('road.preview.curve', { turn: Math.round(info.turnDegrees), radius: Math.round(info.radius) }))
       : null;
 
+  /** Height profile, level height, cut / fill, override and sides, for the pill (C-2.2.4). */
+  const roadProfileText = (info: NonNullable<PreviewResult['road']>): string[] => {
+    const parts: string[] = [];
+    if (info.profile && info.profile !== 'follow') {
+      parts.push(t(`road.profile.${info.profile}`));
+      const cut = info.cutMeters ?? 0;
+      const fill = info.fillMeters ?? 0;
+      if (cut > 0.05 && fill > 0.05) parts.push(t('road.preview.cutFill', { cut: cut.toFixed(1), fill: fill.toFixed(1) }));
+      else if (cut > 0.05) parts.push(t('road.preview.cutOnly', { cut: cut.toFixed(1) }));
+      else if (fill > 0.05) parts.push(t('road.preview.fillOnly', { fill: fill.toFixed(1) }));
+    }
+    if (info.levelMeters !== undefined) parts.push(t('road.preview.levelHeight', { height: info.levelMeters.toFixed(1) }));
+    if (steepOverride) parts.push(t('road.preview.steepOverride'));
+    if (info.side && info.side !== 'auto') parts.push(t('road.preview.side', { side: t(`road.side.${info.side}`) }));
+    return parts;
+  };
+
   const roadLabel = (result: PreviewResult | null): string => {
     const info = result?.road;
     if (!result || !info) return '';
@@ -761,12 +909,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     // Row C1: the price per tile is on screen before the first click, read from the catalogue
     // (the same number the panel tile shows; Sandbox still says free).
     if (!info.dragging) {
-      return String(
+      const hover = String(
         t(world.treasury === null ? (shapeIsArc ? 'road.preview.arcStartFree' : 'road.preview.startFree') : shapeIsArc ? 'road.preview.arcStart' : 'road.preview.start', {
           type: name,
           cost: formatMoney(type?.costPerTile ?? 0),
         }),
       );
+      // The chosen profile, sides and override are on screen before the first click too.
+      const extras = roadProfileText(info);
+      return extras.length ? `${hover} · ${extras.join(' · ')}` : hover;
     }
     // Arc, start picked but not the middle point yet: the line is only a guide.
     if (shapeIsArc && arcStage < 2) return String(t('road.preview.arcMid', { length: Math.round(info.lengthMeters) }));
@@ -779,6 +930,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (curve) text += ` · ${curve}`;
     if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
     if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
+    // Height profile and side treatment (C-2.2.4), always read from the plan.
+    if (info.tileCount) text += ` · ${t('road.preview.tiles', { count: info.tileCount })}`;
+    for (const part of roadProfileText(info)) text += ` · ${part}`;
     return text;
   };
 

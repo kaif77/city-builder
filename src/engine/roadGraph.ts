@@ -14,7 +14,11 @@ export interface RoadNode {
   z: number;
 }
 
-export type RoadProfile = 'follow';
+/** How the road meets the ground: follow it, one constant grade, or one flat level (step C-2.2.4). */
+export type RoadProfile = 'follow' | 'grade' | 'level';
+
+/** What happens to the ground beside the road (art comes later; the choice is saved now). */
+export type RoadSide = 'auto' | 'slope' | 'wall';
 
 export interface RoadEdge {
   id: string;
@@ -23,13 +27,17 @@ export interface RoadEdge {
   typeId: string;
   /** Control point for a curve (step 2.2). null = straight. */
   curve: { cx: number; cz: number } | null;
-  /** Height profile. Step 2.1 only follows the terrain; 2.2 adds constant-grade and level. */
+  /** Height profile of this edge (step C-2.2.4). */
   profile: RoadProfile;
-  /** Per-point levels for bridges, viaducts and tunnels (steps 2.2 and 2.4). Empty = on the ground. */
+  /**
+   * Where the road runs, in metres above sea level: `[from, to]` for a constant-grade or level edge,
+   * drawn straight between those two heights. Empty = the edge drapes on the ground (`follow`).
+   * Bridges, viaducts and tunnels (step 2.4) may add more points.
+   */
   levels: number[];
   surface: string;
-  sideL: string;
-  sideR: string;
+  sideL: RoadSide;
+  sideR: RoadSide;
   builtDay: number;
   /** Cell indices this edge claims. Not saved: rebuilt from the shape when a save loads. */
   cells: number[];

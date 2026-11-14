@@ -34,6 +34,20 @@
       "mult": 1.6
     }
   ],
+  "profile": {
+    "levelStepMeters": 5.4,
+    "maxLevelSteps": 7,
+    "fineStepMeters": 1,
+    "superFineStepMeters": 0.5,
+    "steepOverridePercent": 15,
+    "steepOverrideCostMult": 2,
+    "belowGroundToleranceMeters": 0.3,
+    "sides": [
+      "auto",
+      "slope",
+      "wall"
+    ]
+  },
   "treeClearCost": 25,
   "refund": {
     "sameDayPercent": 100,

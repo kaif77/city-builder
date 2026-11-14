@@ -168,7 +168,8 @@
       "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
-      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend."
+      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",
+      "belowGround": "This road would run under the ground. Cutting and tunnels arrive in the next update."
     }
   },
   "demo": {
@@ -471,6 +472,16 @@
       "arc": "Arc",
       "curve": "Pencil curve"
     },
+    "profile": {
+      "follow": "Follow ground",
+      "grade": "Constant grade",
+      "level": "Level"
+    },
+    "side": {
+      "auto": "Auto",
+      "slope": "Slope",
+      "wall": "Retaining wall"
+    },
     "tab": {
       "streets": "Local",
       "curbside": "Kerbside",
@@ -511,6 +522,17 @@
       "arcStartFree": "{type} · {cost} / tile · free in Sandbox · click where the curve starts",
       "arcMid": "Now click a point the curve passes through · {length} m so far",
       "grade": "grade {grade}%",
+      "tiles_one": "{count} tile",
+      "tiles_other": "{count} tiles",
+      "profile": "{profile}",
+      "levelHeight": "level {height} m",
+      "cutFill": "cut {cut} m · fill {fill} m",
+      "cutOnly": "cut {cut} m",
+      "fillOnly": "fill {fill} m",
+      "steepOverride": "steep override",
+      "side": "sides: {side}",
+      "levelOnly": "Level steps only move a road in Level profile (press V)",
+      "sideHint": "Sides are kept with the road; walls and banks are drawn in a later update",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",
       "clears_other": "clears {count} trees"

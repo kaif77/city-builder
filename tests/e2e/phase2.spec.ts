@@ -771,6 +771,158 @@ test.describe('Phase 2 step 2.2.3 (Freebuff): pencil Curve', () => {
   });
 });
 
+test.describe('Phase 2 step 2.2.4 (Freebuff): height profile and side treatment', () => {
+  /** A clear, flat, dry square of `span` cells near the start: room to draw a road. */
+  async function freeBox(page: Page, span = 10) {
+    return page.evaluate((size) => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const range = 36;
+      for (let dz = -range; dz < range; dz += 1) {
+        for (let dx = -range; dx < range; dx += 1) {
+          const x = world.start.x + dx;
+          const z = world.start.z + dz;
+          let ok = true;
+          for (let i = 0; i < size && ok; i += 1) {
+            for (let j = 0; j < size && ok; j += 1) {
+              const cx = x + i;
+              const cz = z + j;
+              if (cx < 0 || cz < 0 || cx >= world.size || cz >= world.size) ok = false;
+              else if (world.isWater(cx, cz) || world.occupantAt(cx, cz) || world.slopePercent(cx, cz) > 3) ok = false;
+            }
+          }
+          if (ok) return { x, z };
+        }
+      }
+      return null;
+    }, span);
+  }
+
+  const roadState = (page: Page) =>
+    page.evaluate(() => {
+      const hook = (window as unknown as { __terraRoad: { profile: string; levelOffset: number; side: string; steepOverride: boolean } }).__terraRoad;
+      return { profile: hook.profile, levelOffset: hook.levelOffset, side: hook.side, steepOverride: hook.steepOverride };
+    });
+
+  /** Every built road with its saved profile data and the ground height under its first node. */
+  const edgeInfo = (page: Page) =>
+    page.evaluate(() => {
+      const world = (window as unknown as {
+        __terra: {
+          world: {
+            roads: {
+              edges: Map<string, { profile: string; levels: number[]; sideL: string; sideR: string; from: string }>;
+              nodes: Map<string, { x: number; z: number }>;
+            };
+            heightAt: (x: number, z: number) => number;
+          };
+        };
+      }).__terra.world;
+      return [...world.roads.edges.values()].map((edge) => {
+        const node = world.roads.nodes.get(edge.from);
+        return {
+          profile: edge.profile,
+          levels: edge.levels,
+          sideL: edge.sideL,
+          sideR: edge.sideR,
+          ground: node ? world.heightAt(node.x + 0.5, node.z + 0.5) : 0,
+        };
+      });
+    });
+
+  test('V cycles the height profile and PageUp builds a level road above the ground', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const box = await freeBox(page, 8);
+    if (!box) throw new Error('no free box');
+    await centerOn(page, box.x + 4, box.z + 4, 300, 0.32);
+    await page.keyboard.press('t');
+
+    await page.keyboard.press('v');
+    expect((await roadState(page)).profile).toBe('grade');
+    await page.keyboard.press('v');
+    expect((await roadState(page)).profile).toBe('level');
+    await page.keyboard.press('PageUp');
+    expect(Math.abs((await roadState(page)).levelOffset - 5.4)).toBeLessThan(0.01);
+    await page.keyboard.press('Shift+PageDown');
+    expect(Math.abs((await roadState(page)).levelOffset - 4.4)).toBeLessThan(0.01);
+
+    const a = await cellPoint(page, box.x + 1, box.z + 4);
+    const b = await cellPoint(page, box.x + 7, box.z + 4);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(a.x, a.y);
+    await expect(label).toContainText('Level');
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('level');
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    // The road is one flat height: the ground under its first tile plus the two steps taken (5.4 − 1 m).
+    const ground = await page.evaluate(
+      ([x, z]) => (window as unknown as { __terra: { world: { heightAt: (x: number, z: number) => number } } }).__terra.world.heightAt(x + 0.5, z + 0.5),
+      [box.x + 1, box.z + 4] as [number, number],
+    );
+    const edges = await edgeInfo(page);
+    expect(edges.length).toBeGreaterThan(0);
+    for (const edge of edges) {
+      expect(edge.profile).toBe('level');
+      expect(edge.levels).toHaveLength(2);
+      expect(Math.abs(edge.levels[0] - edge.levels[1])).toBeLessThan(0.01);
+      expect(Math.abs(edge.levels[0] - (ground + 4.4))).toBeLessThan(0.8);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('Shift+V toggles the steep override and the pill says so', async ({ page }) => {
+    await startCity(page);
+    const box = await freeBox(page, 8);
+    if (!box) throw new Error('no free box');
+    await centerOn(page, box.x + 4, box.z + 4, 300, 0.34);
+    await page.keyboard.press('t');
+
+    expect((await roadState(page)).steepOverride).toBe(false);
+    await page.keyboard.press('Shift+V');
+    expect((await roadState(page)).steepOverride).toBe(true);
+    const point = await cellPoint(page, box.x + 4, box.z + 4);
+    await page.mouse.move(point.x, point.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toContainText('steep override');
+    await page.keyboard.press('Shift+V');
+    expect((await roadState(page)).steepOverride).toBe(false);
+  });
+
+  test('M cycles the side treatment, which is saved on the road', async ({ page }) => {
+    await startCity(page);
+    const box = await freeBox(page, 10);
+    if (!box) throw new Error('no free box');
+    await centerOn(page, box.x + 4, box.z + 5, 300, 0.34);
+    await page.keyboard.press('t');
+
+    await page.keyboard.press('m');
+    expect((await roadState(page)).side).toBe('slope');
+    const a = await cellPoint(page, box.x + 1, box.z + 5);
+    const b = await cellPoint(page, box.x + 7, box.z + 5);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await expect(page.getByTestId('preview-label')).toContainText('sides:');
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    const edges = await edgeInfo(page);
+    expect(edges.length).toBeGreaterThan(0);
+    for (const edge of edges) {
+      expect(edge.sideL).toBe('slope');
+      expect(edge.sideR).toBe('slope');
+    }
+    const saved = await page.evaluate(() =>
+      [...(window as unknown as { __terra: { world: { roads: { toSaved: () => { edges: Array<{ sideL: string }> } } } } }).__terra.world.roads.toSaved().edges],
+    );
+    expect(saved.every((edge) => edge.sideL === 'slope')).toBe(true);
+  });
+});
+
 test.describe('Phase 2 step 2.2.2: review screenshots', () => {
   test.skip(!process.env.REVIEW_SHOTS, 'only when making the C-2.2.2 review screenshots');
 
