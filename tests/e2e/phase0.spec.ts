@@ -119,6 +119,8 @@ test('hover preview shows green and red tiles with a reason before any click', a
   expect(sawGreen, 'expected a green allowed tile').toBe(true);
   expect(sawRed, 'expected a red blocked tile').toBe(true);
   expect(redText.trim().length).toBeGreaterThan(0);
+  expect(redText).not.toContain('{');
+  expect(redText).not.toContain('demo.');
   expect(errors).toEqual([]);
 });
 

@@ -48,10 +48,23 @@ describe('languages', () => {
     expect(isLanguage('fr')).toBe(false);
   });
 
-  it('has the same key set in every language', () => {
-    const base = flattenKeys(en as Record<string, unknown>);
-    expect(flattenKeys(si as Record<string, unknown>)).toEqual(base);
-    expect(flattenKeys(ta as Record<string, unknown>)).toEqual(base);
+  // Owner rule 2026-11-14: English is the only language written until the MVP.
+  // The kept Sinhala/Tamil files stay untouched, so English may add keys; they
+  // must still be a subset (no orphan keys) and fall back to English.
+  it('keeps the kept Sinhala and Tamil keys inside English', () => {
+    const base = new Set(flattenKeys(en as Record<string, unknown>));
+    for (const bundle of [si, ta]) {
+      const orphan = flattenKeys(bundle as Record<string, unknown>).filter((key) => !base.has(key));
+      expect(orphan).toEqual([]);
+    }
+  });
+
+  it('fills the single-brace placeholders used by the game text', async () => {
+    const instance = createI18n();
+    await instance.init();
+    expect(instance.t('hud.day', { day: 4 })).toBe('Day 4');
+    expect(instance.t('msg.place.blocked', { name: 'Little Cottage' })).toBe('Blocked by Little Cottage');
+    expect(instance.t('msg.lock.style', { n: 2000 })).toBe('This style unlocks at 2000 residents.');
   });
 
   it('has no empty translation values', () => {

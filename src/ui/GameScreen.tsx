@@ -213,10 +213,14 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     setPreview(result ? { result, x, y } : null);
   }, []);
 
+  const reasonVars = preview?.result.reasonVars ? { ...preview.result.reasonVars } : undefined;
+  if (reasonVars && typeof reasonVars.name === 'string' && reasonVars.name) {
+    reasonVars.name = t(reasonVars.name);
+  }
   const previewText = preview
     ? preview.result.allowed
       ? t('preview.allowed')
-      : String(t(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars))
+      : String(t(preview.result.reasonKey ?? 'preview.blocked', reasonVars))
     : '';
 
   const speedButtons: Array<{ speed: Speed; key: string; testId: string }> = [

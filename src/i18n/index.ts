@@ -47,7 +47,8 @@ export function createI18n(): I18nInstance {
     lng: FALLBACK_LANGUAGE,
     fallbackLng: FALLBACK_LANGUAGE,
     supportedLngs: [...SUPPORTED_LANGUAGES],
-    interpolation: { escapeValue: false },
+    // Our text files use single braces (`{day}`), the format in the build spec.
+    interpolation: { escapeValue: false, prefix: '{', suffix: '}' },
     returnNull: false,
     saveMissing: true,
     missingKeyHandler: (lngs, _ns, key) => reportMissingKey(lngs, key),
