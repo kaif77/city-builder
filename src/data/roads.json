@@ -1,0 +1,329 @@
+{
+  "_note": "Road rules and numbers (spec roads.md aspect 19, owner-approved 2026-11-13). widthCells and the slope multipliers are PROPOSED (decisions Q1 / R-05) until the owner sees them in play. Bridge, viaduct and tunnel rows arrive with step 2.4. Each type has a tile icon object (surface, marks) and, in the Streets tab, a group; both are PROPOSED panel data (road-panel-ui-prep.md). treeClearCost (coins per tree cut for a road) and each type's upgradeRank (which road is 'better' when one is drawn over another; follows junctions.md right-of-way order) are PROPOSED owner rules of 2026-11-14.",
+  "cellMeters": 8,
+  "snap": {
+    "endMeters": 6,
+    "angleStepDeg": 15
+  },
+  "minLengthMeters": 8,
+  "joinReachMeters": 24,
+  "defaultType": "street",
+  "gradeSampleMeters": 8,
+  "slopeCost": [
+    {
+      "maxGradePercent": 3,
+      "mult": 1
+    },
+    {
+      "maxGradePercent": 6,
+      "mult": 1.15
+    },
+    {
+      "maxGradePercent": 10,
+      "mult": 1.35
+    },
+    {
+      "maxGradePercent": 100,
+      "mult": 1.6
+    }
+  ],
+  "treeClearCost": 25,
+  "modes": {
+    "sandboxCostMult": 0,
+    "classicCostMult": 1,
+    "toughCostMult": 1.25
+  },
+  "refund": {
+    "sameDayPercent": 100,
+    "laterPercent": 50
+  },
+  "tabs": [
+    "streets",
+    "curbside",
+    "wide",
+    "highway"
+  ],
+  "types": [
+    {
+      "id": "street",
+      "nameKey": "road.type.street",
+      "tab": "streets",
+      "lanes": 2,
+      "oneWay": false,
+      "speedKmh": 40,
+      "capacity": 600,
+      "costPerTile": 60,
+      "upkeepPerTile": 0.5,
+      "maxGradePercent": 10,
+      "minRadiusMeters": 12,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 0,
+      "color": "#6f7378",
+      "icon": {
+        "surface": "asphalt",
+        "marks": []
+      },
+      "group": "twoWay",
+      "upgradeRank": 4
+    },
+    {
+      "id": "oneWay1",
+      "nameKey": "road.type.oneWay1",
+      "tab": "streets",
+      "lanes": 1,
+      "oneWay": true,
+      "speedKmh": 40,
+      "capacity": 400,
+      "costPerTile": 50,
+      "upkeepPerTile": 0.4,
+      "maxGradePercent": 10,
+      "minRadiusMeters": 10,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 0,
+      "color": "#7a6f6f",
+      "icon": {
+        "surface": "asphalt",
+        "marks": []
+      },
+      "group": "oneWay",
+      "upgradeRank": 2
+    },
+    {
+      "id": "oneWay2",
+      "nameKey": "road.type.oneWay2",
+      "tab": "streets",
+      "lanes": 2,
+      "oneWay": true,
+      "speedKmh": 50,
+      "capacity": 900,
+      "costPerTile": 70,
+      "upkeepPerTile": 0.6,
+      "maxGradePercent": 10,
+      "minRadiusMeters": 14,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 500,
+      "color": "#6a6f7a",
+      "icon": {
+        "surface": "asphalt",
+        "marks": []
+      },
+      "group": "oneWay",
+      "upgradeRank": 3
+    },
+    {
+      "id": "pedestrian",
+      "nameKey": "road.type.pedestrian",
+      "tab": "streets",
+      "lanes": 0,
+      "oneWay": false,
+      "speedKmh": 5,
+      "capacity": 2000,
+      "costPerTile": 90,
+      "upkeepPerTile": 0.6,
+      "maxGradePercent": 12,
+      "minRadiusMeters": 8,
+      "maxSpanMeters": 48,
+      "widthCells": 1,
+      "unlockResidents": 500,
+      "color": "#b8a88a",
+      "icon": {
+        "surface": "paving",
+        "marks": []
+      },
+      "group": "people",
+      "upgradeRank": 1
+    },
+    {
+      "id": "curbParking",
+      "nameKey": "road.type.curbParking",
+      "tab": "curbside",
+      "lanes": 2,
+      "oneWay": false,
+      "speedKmh": 40,
+      "capacity": 550,
+      "costPerTile": 160,
+      "upkeepPerTile": 1.0,
+      "maxGradePercent": 10,
+      "minRadiusMeters": 12,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 1000,
+      "color": "#6f7378",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "bays"
+        ]
+      },
+      "upgradeRank": 6
+    },
+    {
+      "id": "curbTrees",
+      "nameKey": "road.type.curbTrees",
+      "tab": "curbside",
+      "lanes": 2,
+      "oneWay": false,
+      "speedKmh": 40,
+      "capacity": 600,
+      "costPerTile": 150,
+      "upkeepPerTile": 1.0,
+      "maxGradePercent": 10,
+      "minRadiusMeters": 12,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 1000,
+      "color": "#6f7378",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "trees"
+        ]
+      },
+      "upgradeRank": 5
+    },
+    {
+      "id": "mainStreet",
+      "nameKey": "road.type.mainStreet",
+      "tab": "curbside",
+      "lanes": 2,
+      "oneWay": false,
+      "speedKmh": 30,
+      "capacity": 500,
+      "costPerTile": 165,
+      "upkeepPerTile": 1.1,
+      "maxGradePercent": 8,
+      "minRadiusMeters": 12,
+      "maxSpanMeters": 64,
+      "widthCells": 1,
+      "unlockResidents": 2000,
+      "color": "#8a7a68",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "sidewalk"
+        ]
+      },
+      "upgradeRank": 7
+    },
+    {
+      "id": "boulevard",
+      "nameKey": "road.type.boulevard",
+      "tab": "wide",
+      "lanes": 4,
+      "oneWay": false,
+      "speedKmh": 50,
+      "capacity": 1400,
+      "costPerTile": 140,
+      "upkeepPerTile": 1.2,
+      "maxGradePercent": 8,
+      "minRadiusMeters": 24,
+      "maxSpanMeters": 96,
+      "widthCells": 2,
+      "unlockResidents": 1000,
+      "color": "#5f6a60",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "median"
+        ]
+      },
+      "upgradeRank": 8
+    },
+    {
+      "id": "fourLane",
+      "nameKey": "road.type.fourLane",
+      "tab": "wide",
+      "lanes": 4,
+      "oneWay": false,
+      "speedKmh": 60,
+      "capacity": 2000,
+      "costPerTile": 180,
+      "upkeepPerTile": 1.4,
+      "maxGradePercent": 8,
+      "minRadiusMeters": 30,
+      "maxSpanMeters": 128,
+      "widthCells": 2,
+      "unlockResidents": 2000,
+      "color": "#62666c",
+      "icon": {
+        "surface": "asphalt",
+        "marks": []
+      },
+      "upgradeRank": 9
+    },
+    {
+      "id": "avenue",
+      "nameKey": "road.type.avenue",
+      "tab": "wide",
+      "lanes": 4,
+      "oneWay": false,
+      "speedKmh": 60,
+      "capacity": 2200,
+      "costPerTile": 240,
+      "upkeepPerTile": 1.8,
+      "maxGradePercent": 7,
+      "minRadiusMeters": 36,
+      "maxSpanMeters": 128,
+      "widthCells": 2,
+      "unlockResidents": 4000,
+      "color": "#5c6a68",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "median",
+          "sidewalk"
+        ]
+      },
+      "upgradeRank": 10
+    },
+    {
+      "id": "highway",
+      "nameKey": "road.type.highway",
+      "tab": "highway",
+      "lanes": 4,
+      "oneWay": false,
+      "speedKmh": 100,
+      "capacity": 4000,
+      "costPerTile": 320,
+      "upkeepPerTile": 2.5,
+      "maxGradePercent": 6,
+      "minRadiusMeters": 120,
+      "maxSpanMeters": 256,
+      "widthCells": 2,
+      "unlockResidents": 10000,
+      "color": "#4f5358",
+      "icon": {
+        "surface": "asphalt",
+        "marks": []
+      },
+      "upgradeRank": 12
+    },
+    {
+      "id": "ramp",
+      "nameKey": "road.type.ramp",
+      "tab": "highway",
+      "lanes": 1,
+      "oneWay": true,
+      "speedKmh": 60,
+      "capacity": 1200,
+      "costPerTile": 200,
+      "upkeepPerTile": 1.5,
+      "maxGradePercent": 8,
+      "minRadiusMeters": 40,
+      "maxSpanMeters": 128,
+      "widthCells": 1,
+      "unlockResidents": 10000,
+      "color": "#585c62",
+      "icon": {
+        "surface": "asphalt",
+        "marks": [
+          "diagonal"
+        ]
+      },
+      "upgradeRank": 3
+    }
+  ]
+}

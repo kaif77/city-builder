@@ -85,7 +85,7 @@ test('hover preview shows green and red tiles with a reason before any click', a
     if (message.type() === 'error') errors.push(message.text());
   });
   await startCity(page);
-  await page.locator('[data-category="roads"]').click();
+  await page.locator('[data-category="housing"]').click();
   await page.getByTestId('arm-tool').click();
 
   // Phase 1 world: hover a known open cell, a river cell and a scenery building.

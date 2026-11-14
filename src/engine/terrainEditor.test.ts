@@ -368,7 +368,8 @@ describe('blocked cases (terrain.md aspect 3)', () => {
     const { world, editor } = setup();
     world.addRoadCell(10, 10);
     const preview = editor.preview({ x: 10, z: 10 }, 'lower', HARD);
-    expect(String(preview.warningVars?.list)).toContain('road');
+    expect(preview).toMatchObject({ allowed: false, reasonKey: 'msg.terrain.heldBy' });
+    expect(String(preview.reasonVars?.list)).toContain('road');
     hold(editor, 'lower', { x: 10, z: 10 }, 1);
     expect(world.cellHeight(10, 10)).toBe(10);
   });

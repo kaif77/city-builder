@@ -12,7 +12,7 @@ import {
 describe('saves and versioning', () => {
   it('writes a version number into every new save', () => {
     const save = createSave({ now: '2026-11-14T00:00:00.000Z' });
-    expect(save.saveVersion).toBe(1);
+    expect(save.saveVersion).toBe(2);
     expect(save.gameVersion).toBe('0.1.0');
     expect(isCurrentVersion(save)).toBe(true);
   });
@@ -36,7 +36,7 @@ describe('saves and versioning', () => {
       loans: [],
     };
     const loaded = loadSave(JSON.stringify(old));
-    expect(loaded.saveVersion).toBe(1);
+    expect(loaded.saveVersion).toBe(2);
     expect(loaded.time.day).toBe(1);
     expect(loaded.preferences.language).toBe('en');
     expect(loaded.meta.name).toBe('Old Town');
@@ -90,5 +90,37 @@ describe('saves and versioning', () => {
     save.time.minute = 99999;
     const loaded = parseSave(serializeSave(save));
     expect(loaded.time.minute).toBeLessThan(1440);
+  });
+});
+
+describe('road graph save (version 2)', () => {
+  it('migrates a version 1 save with no roads to an empty road graph', () => {
+    const v1 = { ...createSave(), saveVersion: 1, roads: { tiles: [] } };
+    const loaded = loadSave(JSON.stringify(v1));
+    expect(loaded.saveVersion).toBe(2);
+    expect(loaded.roads.nodes).toEqual([]);
+    expect(loaded.roads.edges).toEqual([]);
+  });
+
+  it('turns an old flat tile list into one street per tile', () => {
+    const size = 128;
+    const v1 = { ...createSave({ mapSize: size }), saveVersion: 1, roads: { tiles: [5 * size + 3, 5 * size + 4] } };
+    const loaded = loadSave(JSON.stringify(v1));
+    expect(loaded.roads.edges).toHaveLength(2);
+    expect(loaded.roads.edges[0].typeId).toBe('street');
+    // Tile 3 runs x 24..32, tile 4 runs x 32..40: they share the node at x = 32.
+    expect(loaded.roads.nodes).toHaveLength(3);
+    expect(loaded.roads.edges[0].to).toBe(loaded.roads.edges[1].from);
+  });
+
+  it('keeps a version 2 graph as it is', () => {
+    const save = createSave();
+    expect(loadSave(serializeSave(save))).toEqual(save);
+  });
+
+  it('chains 0 -> 1 -> 2 for the oldest fixture', () => {
+    const loaded = loadSave(JSON.stringify({ saveVersion: 0, buildings: [], loans: [] }));
+    expect(loaded.saveVersion).toBe(2);
+    expect(loaded.roads).toEqual({ nodes: [], edges: [], nextNode: 1, nextEdge: 1 });
   });
 });

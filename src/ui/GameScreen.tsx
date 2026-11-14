@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
@@ -13,6 +13,7 @@ import {
   type Speed,
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
+import { ROAD_TOOL, isRoadTool, planRoad, roadCommand, roadType, ROAD_RULES, type RoadType } from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
   BRUSH_SIZES,
@@ -25,6 +26,7 @@ import { TERRAIN, type TerrainWorld } from '../engine/world';
 import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
+import { RoadPanel } from './RoadPanel';
 import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ToolPanel } from './ToolPanel';
@@ -76,6 +78,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     soft: true,
     width: 1,
   });
+  const [roadTypeId, setRoadTypeId] = useState<string>(ROAD_RULES.defaultType);
   const [targetHeight, setTargetHeight] = useState<number | null>(null);
   const [elevation, setElevation] = useState(false);
   const [homeSignal, setHomeSignal] = useState(0);
@@ -91,6 +94,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   targetRef.current = targetHeight;
   const armedRef = useRef(armedTool);
   armedRef.current = armedTool;
+  const roadTypeRef = useRef(roadTypeId);
+  roadTypeRef.current = roadTypeId;
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
+  /** Where the current road drag began (null when no road is being drawn). */
+  const roadDragRef = useRef<TileCoord | null>(null);
   const strokeStartRef = useRef<TileCoord | null>(null);
   const changedRef = useRef(false);
 
@@ -178,6 +187,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // A tool switch or Esc ends the stroke: what was done stays as one undo step.
   useEffect(() => {
     finishStroke();
+    roadDragRef.current = null;
   }, [armedTool, finishStroke]);
 
   const handleUndo = useCallback(() => {
@@ -214,6 +224,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           terrain,
         };
       }
+      if (isRoadTool(tool)) {
+        return previewForTool(tool, tile, world, {
+          roadType: roadTypeRef.current,
+          dragStart: roadDragRef.current,
+          money: world.treasury,
+          mode: world.meta.mode,
+          residents: world.population,
+          day: clockRef.current.day,
+        });
+      }
       return previewForTool(tool, tile, world);
     },
     [editorOptions, world],
@@ -222,6 +242,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const onStrokeStart = useCallback(
     (tile: TileCoord, mods: StrokeModifiers): boolean => {
       const tool = armedRef.current;
+      if (tool && isRoadTool(tool)) {
+        const hover = getPreview(tool, tile);
+        roadDragRef.current = null;
+        if (!hover.allowed) {
+          if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
+          return false;
+        }
+        roadDragRef.current = tile;
+        return true;
+      }
       if (!tool || !isTerrainTool(tool)) return false;
       if (mods.alt && tool === 'level') {
         const height = Math.round(world.cellHeight(tile.x, tile.z) * 10) / 10;
@@ -237,7 +267,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       strokeStartRef.current = tile;
       return true;
     },
-    [afterHistory, editorOptions, reasonText, showToast, t, world],
+    [afterHistory, editorOptions, getPreview, reasonText, showToast, t, world],
   );
 
   const onStrokeTick = useCallback(
@@ -256,12 +286,50 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, reasonText, showToast],
   );
 
-  const onStrokeEnd = useCallback((tile: TileCoord | null) => finishStroke(tile), [finishStroke]);
+  /** Let go of a road drag: build it if every rule passes, otherwise say why not. */
+  const commitRoad = useCallback(
+    (tile: TileCoord | null) => {
+      const start = roadDragRef.current;
+      roadDragRef.current = null;
+      if (!start || !tile) return;
+      // Pressed and released on the same tile: nothing was drawn, so nothing to report.
+      if (start.x === tile.x && start.z === tile.z) return;
+      const plan = planRoad(world, roadTypeRef.current, start, tile, {
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
+      const command = roadCommand(world, plan);
+      if (!command) {
+        if (plan.noop) return;
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      busRef.current.execute(command);
+      showToast(t('toast.roadBuilt'));
+      afterHistory();
+    },
+    [afterHistory, reasonText, showToast, t, world],
+  );
+
+  /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
+  const onStrokeAbort = useCallback(() => {
+    roadDragRef.current = null;
+  }, []);
+
+  const onStrokeEnd = useCallback(
+    (tile: TileCoord | null) => {
+      if (roadDragRef.current) commitRoad(tile);
+      else finishStroke(tile);
+    },
+    [commitRoad, finishStroke],
+  );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
-      if (!tool || isTerrainTool(tool)) return;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
       const result = previewForTool(tool, tile, world);
       if (!result.allowed) {
         if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
@@ -298,7 +366,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const chooseCategory = useCallback((id: string) => {
     setOpenPanel((previous) => (previous === id ? null : id));
     if (id === 'bulldoze') setArmedTool('bulldoze');
+    // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
+    if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
   }, []);
+
+  const pickRoadType = useCallback(
+    (type: RoadType) => {
+      if (type.unlockResidents > world.population && world.meta.mode !== 'sandbox') {
+        showToast(t('msg.lock.population', { n: type.unlockResidents }));
+        return;
+      }
+      setRoadTypeId(type.id);
+      setArmedTool(ROAD_TOOL);
+    },
+    [showToast, t, world],
+  );
+
+  // Closing the Roads panel (or opening another) puts the road tool away.
+  useEffect(() => {
+    if (openPanel !== 'roads' && armedTool === ROAD_TOOL) setArmedTool(null);
+  }, [openPanel, armedTool]);
 
   const armTerrainTool = useCallback(
     (tool: TerrainToolDef) => {
@@ -340,6 +427,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (action === 'system.cancel') {
         event.preventDefault();
         finishStroke();
+        roadDragRef.current = null;
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
@@ -448,8 +536,43 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     return text;
   };
 
+  const roadLabel = (result: PreviewResult | null): string => {
+    const info = result?.road;
+    if (!result || !info) return '';
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const name = t(roadType(info.typeId)?.nameKey ?? 'bar.roads');
+    if (info.noop) return String(t('road.preview.already', { type: t(roadType(info.existingTypeId ?? info.typeId)?.nameKey ?? 'bar.roads') }));
+    if (!info.dragging) return String(t('road.preview.start', { type: name }));
+    const length = Math.round(info.lengthMeters);
+    let text = String(
+      world.treasury === null
+        ? t('road.preview.buildFree', { type: name, length })
+        : t('road.preview.build', { type: name, length, cost: formatMoney(info.cost) }),
+    );
+    if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
+    if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
+    return text;
+  };
+
+  // Keep the pill on screen: flip to the other side of the pointer near the right and bottom edges (P2-B-15).
+  const pillRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    if (!pill || !preview) return;
+    const { width, height } = pill.getBoundingClientRect();
+    const margin = 8;
+    let left = preview.x + 18;
+    let top = preview.y + 18;
+    if (left + width > window.innerWidth - margin) left = Math.max(margin, preview.x - 18 - width);
+    if (top + height > window.innerHeight - margin) top = Math.max(margin, preview.y - 18 - height);
+    pill.style.left = `${left}px`;
+    pill.style.top = `${top}px`;
+  });
+
   const previewText = preview
-    ? preview.result.terrain
+    ? preview.result.road
+      ? roadLabel(preview.result)
+      : preview.result.terrain
       ? terrainLabel(preview.result)
       : preview.result.allowed
         ? t('preview.allowed')
@@ -480,6 +603,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         onStrokeStart={onStrokeStart}
         onStrokeTick={onStrokeTick}
         onStrokeEnd={onStrokeEnd}
+        onStrokeAbort={onStrokeAbort}
         onCancel={() => setArmedTool(null)}
         onBrushWheel={stepBrush}
       />
@@ -556,7 +680,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         ))}
       </nav>
 
-      {openPanel === 'terrain' ? (
+      {openPanel === 'roads' ? (
+        <RoadPanel
+          selected={roadTypeId}
+          armed={armedTool === ROAD_TOOL}
+          mode={world.meta.mode}
+          residents={world.population}
+          liveLabel={preview?.result.road ? previewText : ''}
+          liveAllowed={preview?.result.road ? preview.result.allowed : null}
+          formatMoney={formatMoney}
+          onPick={pickRoadType}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'terrain' ? (
         <TerrainPanel
           armedTool={terrainArmed}
           brush={brush}
@@ -584,9 +720,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       {preview ? (
         <div
-          className={preview.result.allowed ? 'preview-label ok' : 'preview-label bad'}
+          ref={pillRef}
+          className={
+            preview.result.road?.noop ? 'preview-label neutral' : preview.result.allowed ? 'preview-label ok' : 'preview-label bad'
+          }
           data-testid="preview-label"
           data-allowed={preview.result.allowed}
+          data-neutral={Boolean(preview.result.road?.noop)}
           data-reason={preview.result.reasonKey ?? ''}
           style={{ left: preview.x + 18, top: preview.y + 18 }}
         >

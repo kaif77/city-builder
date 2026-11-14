@@ -383,7 +383,7 @@ button.primary:hover:not(:disabled) {
 
 .preview-label {
   position: fixed;
-  z-index: 20;
+  z-index: 35;
   pointer-events: none;
   padding: 0.3rem 0.55rem;
   border-radius: 8px;
@@ -396,6 +396,10 @@ button.primary:hover:not(:disabled) {
 
 .preview-label.ok {
   background: rgba(47, 143, 87, 0.95);
+}
+
+.preview-label.neutral {
+  background: rgba(96, 100, 106, 0.95);
 }
 
 .preview-label.bad {
@@ -1334,4 +1338,69 @@ button.primary:hover:not(:disabled) {
 .tag-icon {
   margin-right: 0.3rem;
   color: var(--accent-deep);
+}
+
+.road-panel .panel-header {
+  gap: 0.5rem;
+}
+
+.road-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-right: auto;
+}
+
+.road-groups {
+  margin-top: 0.45rem;
+}
+
+.road-card {
+  text-align: center;
+}
+
+.road-glyph {
+  display: block;
+  line-height: 0;
+}
+
+.road-tile-price {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.road-free-tag {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  padding: 0 0.25rem;
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  line-height: 1.2;
+}
+
+.road-card.armed .road-free-tag {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.road-card .terrain-lock {
+  font-size: 0.7rem;
+}
+
+.road-settings:empty {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .road-panel .panel-header {
+    flex-wrap: wrap;
+  }
+
+  .road-tabs {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
 }

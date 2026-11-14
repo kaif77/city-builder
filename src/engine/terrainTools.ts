@@ -334,6 +334,10 @@ export function previewTerrain(
   } else if (freeCells.length === 0) {
     reasonKey = 'msg.terrain.heldBy';
     reasonVars = { list: world.blockerSummary(tiles) || 'map.blocker.building' };
+  } else if (tool.shape === 'brush' && world.roadCells.has(world.cellIndex(pointer.x, pointer.z))) {
+    // A brush centred on a road does nothing there: red, not a green square with a footnote (P2-B-06).
+    reasonKey = 'msg.terrain.heldBy';
+    reasonVars = { list: world.blockerSummary(tiles) || 'map.blocker.road' };
   } else if (tool.id === 'canal' && tiles.some((cell) => world.roadCells.has(world.cellIndex(cell.x, cell.z)))) {
     reasonKey = 'msg.terrain.canalRoad';
   } else if (isDigWaterTool(tool.id) && freeCells.every((cell) => world.isWater(cell.x, cell.z))) {

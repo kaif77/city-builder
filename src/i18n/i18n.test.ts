@@ -98,6 +98,18 @@ describe('languages', () => {
     expect(missing, `missing keys: ${missing.join(', ')}`).toEqual([]);
   });
 
+  it('has a short tile name, price and capacity text for every road type', async () => {
+    const { ROAD_TYPES } = await import('../engine/roads');
+    const instance = createI18n();
+    await instance.init();
+    for (const type of ROAD_TYPES) {
+      expect(instance.exists(`road.short.${type.id}`), type.id).toBe(true);
+      expect(instance.exists(type.nameKey), type.id).toBe(true);
+    }
+    expect(instance.t('road.tile.price', { cost: '60' })).toBe('60 / tile');
+    expect(instance.t('road.panel.capacity', { n: 600 })).toBe('600 veh/h');
+  });
+
   it('loads Sinhala lazily and switches text without losing state', async () => {
     const instance = createI18n();
     await instance.init();

@@ -1,4 +1,4 @@
-import { TerrainWorld, type ModeId, type SceneryInstance } from '../engine/world';
+import { TerrainWorld, type ModeId, type SceneryInstance, type TreeInstance } from '../engine/world';
 
 export interface FlatWorldOptions {
   size?: number;
@@ -9,6 +9,7 @@ export interface FlatWorldOptions {
   water?: Array<{ x: number; z: number }>;
   waterLevel?: number;
   startBonus?: number;
+  trees?: TreeInstance[];
 }
 
 /** A small flat test world: every corner at `height` metres, all grass. */
@@ -41,7 +42,7 @@ export function flatWorld(options: FlatWorldOptions = {}): TerrainWorld {
     heights,
     types: new Uint8Array(size * size),
     waterLevels,
-    trees: [],
+    trees: options.trees ?? [],
     scenery: options.scenery ?? [],
     start: { x: Math.floor(size / 2), z: Math.floor(size / 2) },
   });

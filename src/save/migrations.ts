@@ -1,4 +1,5 @@
 import { createClock } from '../engine/clock';
+import roadsConfig from '../data/roads.json';
 import { CURRENT_SAVE_VERSION } from './schema';
 
 export type RawSave = Record<string, unknown>;
@@ -33,6 +34,55 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
         lastSaved: new Date(0).toISOString(),
       };
     }
+    return next;
+  },
+  // 1 -> 2: roads become a graph. An old flat tile list turns into one short street per tile.
+  1: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 2;
+    const old = (next.roads ?? {}) as { tiles?: unknown; nodes?: unknown };
+    if (Array.isArray(old.nodes)) return next;
+    const size = typeof (next.meta as { mapSize?: unknown } | undefined)?.mapSize === 'number'
+      ? ((next.meta as { mapSize: number }).mapSize)
+      : 128;
+    const cell = roadsConfig.cellMeters;
+    const nodes = new Map<string, { id: string; x: number; y: number; z: number }>();
+    const edges: Array<Record<string, unknown>> = [];
+    let nextNode = 1;
+    let nextEdge = 1;
+    const nodeAt = (x: number, z: number) => {
+      const key = `${x},${z}`;
+      let node = nodes.get(key);
+      if (!node) {
+        node = { id: `n${nextNode}`, x, y: 0, z };
+        nextNode += 1;
+        nodes.set(key, node);
+      }
+      return node;
+    };
+    const tiles = Array.isArray(old.tiles) ? (old.tiles as unknown[]) : [];
+    for (const tile of tiles) {
+      if (typeof tile !== 'number' || !Number.isInteger(tile) || tile < 0 || tile >= size * size) continue;
+      const x = tile % size;
+      const z = Math.floor(tile / size);
+      const from = nodeAt(x * cell, z * cell + cell / 2);
+      const to = nodeAt(x * cell + cell, z * cell + cell / 2);
+      edges.push({
+        id: `e${nextEdge}`,
+        from: from.id,
+        to: to.id,
+        typeId: roadsConfig.defaultType,
+        curve: null,
+        profile: 'follow',
+        levels: [],
+        surface: 'asphalt',
+        sideL: 'auto',
+        sideR: 'auto',
+        builtDay: 1,
+      });
+      nextEdge += 1;
+    }
+    next.roads = { nodes: [...nodes.values()], edges, nextNode, nextEdge };
     return next;
   },
 };

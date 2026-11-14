@@ -104,7 +104,8 @@
       "outOfBounds": "Outside the map",
       "water": "There is water here",
       "blocked": "Blocked by {name}",
-      "protected": "{name} is protected."
+      "protected": "{name} is protected.",
+      "blockedMore": "Blocked by {name} and {n} more."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -161,7 +162,11 @@
       "dontSave": "Don't save"
     },
     "saved": "Saved",
-    "toolNotReady": "This tool arrives in a later update."
+    "toolNotReady": "This tool arrives in a later update.",
+    "roads": {
+      "tooShort": "That road is too short.",
+      "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel."
+    }
   },
   "demo": {
     "cottage": "Little Cottage",
@@ -434,9 +439,81 @@
   "toast": {
     "undo": "Undone",
     "redo": "Redone",
-    "terrainChanged": "Land changed"
+    "terrainChanged": "Land changed",
+    "roadBuilt": "Road built"
   },
   "cmd": {
-    "terrain": "Terrain edit"
+    "terrain": "Terrain edit",
+    "road": "Road"
+  },
+  "road": {
+    "type": {
+      "street": "Street",
+      "oneWay1": "One-way street",
+      "oneWay2": "Wide one-way street",
+      "pedestrian": "Walking street",
+      "curbParking": "Street with parking",
+      "curbTrees": "Tree-lined street",
+      "mainStreet": "Main street",
+      "boulevard": "Boulevard",
+      "fourLane": "Four-lane road",
+      "avenue": "Avenue",
+      "highway": "Highway",
+      "ramp": "Highway ramp"
+    },
+    "tab": {
+      "streets": "Streets",
+      "curbside": "Curbside",
+      "wide": "Wide",
+      "highway": "Highway"
+    },
+    "panel": {
+      "hint": "Drag on the map to draw a straight road. Esc cancels.",
+      "pickHint": "Pick a road type to start drawing.",
+      "locked": "Unlocks at {n} residents",
+      "lanes_one": "{count} lane",
+      "lanes_other": "{count} lanes",
+      "noCars": "People only",
+      "oneWay": "one-way",
+      "speed": "{speed} km/h",
+      "cost": "{cost} per tile",
+      "upkeep": "{cost} a day per tile",
+      "live": "Road details",
+      "capacity": "{n} veh/h",
+      "freeShort": "Free",
+      "lockedShort": "{n} people",
+      "freeTip": "free in Sandbox"
+    },
+    "preview": {
+      "start": "{type}: drag to draw",
+      "build": "{type} · {length} m · {cost}",
+      "buildFree": "{type} · {length} m · Free in Sandbox",
+      "grade": "grade {grade}%",
+      "already": "Already a {type} here",
+      "clears_one": "clears {count} tree",
+      "clears_other": "clears {count} trees"
+    },
+    "short": {
+      "street": "Street",
+      "oneWay1": "One-way",
+      "oneWay2": "Wide one-way",
+      "pedestrian": "Walking",
+      "curbParking": "Parking",
+      "curbTrees": "Trees",
+      "mainStreet": "Main street",
+      "boulevard": "Boulevard",
+      "fourLane": "Four-lane",
+      "avenue": "Avenue",
+      "highway": "Highway",
+      "ramp": "Ramp"
+    },
+    "group": {
+      "twoWay": "Two-way",
+      "oneWay": "One-way",
+      "people": "People only"
+    },
+    "tile": {
+      "price": "{cost} / tile"
+    }
   }
 }

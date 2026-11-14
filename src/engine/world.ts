@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import terrainData from '../data/terrain.json';
+import { RoadNetwork } from './roadGraph';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -118,6 +119,15 @@ export class TerrainWorld {
 
   private readonly occupancy = new Map<number, Occupant>();
   readonly roadCells = new Set<number>();
+  /** Road graph (nodes + edges). It keeps `roadCells` in step, so terrain tools stay locked out. */
+  readonly roads = new RoadNetwork({
+    claim: (index) => {
+      this.roadCells.add(index);
+    },
+    release: (index) => {
+      this.roadCells.delete(index);
+    },
+  });
   readonly buildingCells = new Map<number, Occupant>();
   private revisionCounter = 0;
 
@@ -351,6 +361,13 @@ export class TerrainWorld {
   addRoadCell(x: number, z: number): void {
     if (this.inBounds(x, z)) {
       this.roadCells.add(this.cellIndex(x, z));
+      this.touch();
+    }
+  }
+
+  removeRoadCell(x: number, z: number): void {
+    if (this.inBounds(x, z)) {
+      this.roadCells.delete(this.cellIndex(x, z));
       this.touch();
     }
   }

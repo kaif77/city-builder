@@ -1,5 +1,6 @@
 import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
+import type { SavedRoadNetwork } from '../engine/roadGraph';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
 export const GAME_VERSION = savesConfig.gameVersion;
@@ -22,9 +23,8 @@ export interface SavedWorld {
   seed: number;
 }
 
-export interface SavedRoads {
-  tiles: number[];
-}
+/** Save version 2: the road graph (nodes + edges). Version 1 had only a flat tile list. */
+export type SavedRoads = SavedRoadNetwork;
 
 export interface SavedZones {
   tiles: number[];
@@ -71,7 +71,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
       lastSaved: overrides.now ?? new Date(0).toISOString(),
     },
     world: { seed: 12345 },
-    roads: { tiles: [] },
+    roads: { nodes: [], edges: [], nextNode: 1, nextEdge: 1 },
     zones: { tiles: [] },
     buildings: [],
     budget: { treasury: overrides.money ?? 100000 },

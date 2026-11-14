@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import balance from '../data/balance.json';
 import type { ClockState } from '../engine/clock';
 import type { PreviewResult, TileCoord } from '../engine/preview';
+import { isRoadTool } from '../engine/roads';
 import { isTerrainTool } from '../engine/terrainTools';
 import type { TerrainWorld } from '../engine/world';
 import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { detectQuality } from './quality';
+import { buildRoadMesh } from './roadMesh';
 import {
   buildChunkMesh,
   buildFootprintMesh,
@@ -18,6 +20,7 @@ import {
 
 const GREEN = 0x2fbf62;
 const RED = 0xe0453f;
+const NEUTRAL = 0x8a8f96;
 
 export interface StrokeModifiers {
   shift: boolean;
@@ -32,6 +35,8 @@ export interface SceneHandlers {
   onStrokeStart: (tile: TileCoord, mods: StrokeModifiers) => boolean;
   onStrokeTick: (tile: TileCoord, dt: number, mods: StrokeModifiers) => void;
   onStrokeEnd: (tile: TileCoord | null) => void;
+  /** The stroke was dropped (right-click, or released over a panel): build nothing. */
+  onStrokeAbort: () => void;
   onCancel: () => void;
   onBrushWheel: (kind: 'size' | 'strength', direction: 1 | -1) => void;
 }
@@ -252,6 +257,28 @@ export function CityScene(props: Props) {
     const skirt = new THREE.Mesh(toGeometry(buildSkirtMesh(world)), skirtMaterial);
     scene.add(skirt);
 
+    // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
+    const roadMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+    let roadVersion = -1;
+    const syncRoads = () => {
+      if (roadVersion === world.roads.version) return;
+      roadVersion = world.roads.version;
+      treesDirty = true;
+      roadMesh.geometry.dispose();
+      roadMesh.geometry = toGeometry(buildRoadMesh(world));
+      needsDraw = true;
+    };
+
     const rebuildChunk = (index: number) => {
       const cx = index % world.chunksPerSide;
       const cz = Math.floor(index / world.chunksPerSide);
@@ -409,8 +436,8 @@ export function CityScene(props: Props) {
     previewHatch.visible = false;
     scene.add(previewBase, previewHatch);
     let previewKey = '';
-    const showFootprint = (tiles: TileCoord[], allowed: boolean) => {
-      const key = `${allowed}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}`;
+    const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false) => {
+      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}`;
       if (key !== previewKey) {
         previewKey = key;
         const data = buildFootprintMesh(world, tiles);
@@ -422,10 +449,10 @@ export function CityScene(props: Props) {
         previewBase.geometry = geometry;
         previewHatch.geometry = geometry;
       }
-      previewBaseMat.color.setHex(allowed ? GREEN : RED);
+      previewBaseMat.color.setHex(neutral ? NEUTRAL : allowed ? GREEN : RED);
       needsDraw = true;
       previewBase.visible = tiles.length > 0;
-      previewHatch.visible = tiles.length > 0 && !allowed;
+      previewHatch.visible = tiles.length > 0 && !allowed && !neutral;
     };
     const hidePreview = () => {
       needsDraw = true;
@@ -505,6 +532,13 @@ export function CityScene(props: Props) {
       const { origin, direction } = raycaster.ray;
       return rayHitTerrain(world, origin, direction);
     };
+    /** The pointer is below the horizon: ground (or sea) exists there even where the map ends. */
+    const pointsAtGround = (clientX: number, clientY: number): boolean => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.ray.direction.y < -0.02;
+    };
     const tileAt = (clientX: number, clientY: number): TileCoord | null => {
       const hit = pickAt(clientX, clientY);
       if (!hit) return null;
@@ -515,6 +549,11 @@ export function CityScene(props: Props) {
     };
 
     const pointer = { x: 0, y: 0, inside: false };
+    /** True when the element under the pointer is a panel or button, not the map. */
+    const overUi = (clientX: number, clientY: number): boolean => {
+      const el = document.elementFromPoint(clientX, clientY);
+      return !!el && el !== renderer.domElement && !renderer.domElement.contains(el) && !el.closest('[data-testid="city-canvas"]');
+    };
     const refreshPreview = () => {
       const p = propsRef.current;
       const tool = p.armedTool;
@@ -523,14 +562,27 @@ export function CityScene(props: Props) {
         p.onPreview(null, pointer.x, pointer.y);
         return;
       }
-      const tile = tileAt(pointer.x, pointer.y);
-      const result = p.getPreview(tool, tile);
-      if (!tile) {
+      // While a stroke is held, a pointer over a panel or off the map keeps the last map tile.
+      const holding = dragging === 'stroke' && strokeTile;
+      if (holding && overUi(pointer.x, pointer.y)) {
         hidePreview();
         p.onPreview(null, pointer.x, pointer.y);
         return;
       }
-      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed);
+      let tile = tileAt(pointer.x, pointer.y);
+      if (!tile && holding) tile = strokeTile;
+      if (!tile) {
+        // Over the ground but past the map edge: red, with the reason (P2-B-05). Sky: nothing.
+        hidePreview();
+        if (pointsAtGround(pointer.x, pointer.y) && !overUi(pointer.x, pointer.y)) {
+          p.onPreview({ tool, tiles: [], allowed: false, reasonKey: 'msg.place.outOfBounds' }, pointer.x, pointer.y);
+        } else {
+          p.onPreview(null, pointer.x, pointer.y);
+        }
+        return;
+      }
+      const result = p.getPreview(tool, tile);
+      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop));
       p.onPreview(result, pointer.x, pointer.y);
     };
 
@@ -577,6 +629,14 @@ export function CityScene(props: Props) {
       pointer.y = event.clientY;
       pointer.inside = true;
       readMods(event);
+      // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
+      if (dragging === 'stroke' && isRoadTool(propsRef.current.armedTool) && (event.buttons & 2) !== 0) {
+        propsRef.current.onStrokeAbort();
+        dragging = 'none';
+        strokeTile = null;
+        refreshPreview();
+        return;
+      }
       if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
         touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touches.size >= 2 && pinch) {
@@ -632,7 +692,7 @@ export function CityScene(props: Props) {
         rmbMoved = 0;
       } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
         dragging = 'pan';
-      } else if (event.button === 0 && tool && isTerrainTool(tool)) {
+      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool))) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
           dragging = 'stroke';
@@ -653,7 +713,12 @@ export function CityScene(props: Props) {
         renderer.domElement.releasePointerCapture(event.pointerId);
       }
       if (dragging === 'stroke') {
-        propsRef.current.onStrokeEnd(strokeTile);
+        // Letting go over a panel drops a road drag instead of building behind it (P2-B-09).
+        if (isRoadTool(propsRef.current.armedTool) && overUi(event.clientX, event.clientY)) {
+          propsRef.current.onStrokeAbort();
+        } else {
+          propsRef.current.onStrokeEnd(strokeTile);
+        }
         strokeTile = null;
       }
       if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
@@ -668,7 +733,7 @@ export function CityScene(props: Props) {
 
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
-      if (!tool || isTerrainTool(tool)) return;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };
@@ -812,6 +877,7 @@ export function CityScene(props: Props) {
         refreshPreview();
       }
 
+      syncRoads();
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {

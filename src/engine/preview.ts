@@ -1,4 +1,5 @@
 import type { TerrainPreview } from './terrainTools';
+import { isRoadTool, previewRoad, ROAD_RULES } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -14,6 +15,23 @@ export interface PreviewOptions {
   mode?: ModeId;
   residents?: number;
   targetHeight?: number | null;
+  /** Road tool: which road type is picked, and the game day (for the build date). */
+  roadType?: string;
+  day?: number;
+}
+
+export interface RoadPreviewInfo {
+  typeId: string;
+  lengthMeters: number;
+  gradePercent: number;
+  cost: number;
+  /** True while a drag is in progress (the ghost road), false for the hover square. */
+  dragging: boolean;
+  /** Trees cut down for this road (their price is in `cost`). */
+  treesCleared: number;
+  /** True when the drag only covers road that already exists: neutral grey, nothing built. */
+  noop: boolean;
+  existingTypeId?: string;
 }
 
 export interface PreviewResult {
@@ -27,6 +45,8 @@ export interface PreviewResult {
   warningVars?: Record<string, string | number>;
   /** Full terrain detail (cost, height change, brush) when a terrain tool is armed. */
   terrain?: TerrainPreview;
+  /** Cost, length and grade when the road tool is armed. */
+  road?: RoadPreviewInfo;
 }
 
 /**
@@ -61,6 +81,16 @@ export function previewForTool(
       warningVars: terrain.warningVars,
       terrain,
     };
+  }
+
+  if (isRoadTool(tool)) {
+    return previewRoad(world, options.roadType ?? ROAD_RULES.defaultType, tile, {
+      money: options.money ?? world.treasury,
+      mode: options.mode ?? world.meta.mode,
+      residents: options.residents ?? world.population,
+      day: options.day ?? 1,
+      dragStart: options.dragStart ?? null,
+    });
   }
 
   const tiles = tile ? [{ x: tile.x, z: tile.z }] : [];
