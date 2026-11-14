@@ -6,6 +6,7 @@
   "title": {
     "subtitle": "A calm city-builder you can play in your browser.",
     "newCity": "New City",
+    "styleTest": "Compare looks",
     "continue": "Continue",
     "loadGame": "Load Game",
     "settings": "Settings",
@@ -108,6 +109,9 @@
       "blockedByLater": "Can't undo: something was built here since.",
       "failed": "That undo didn't work. Nothing changed."
     },
+    "lock": {
+      "style": "This style unlocks at {n} residents."
+    },
     "redo": {
       "nothing": "Nothing to redo"
     },
@@ -125,7 +129,39 @@
     "cottage": "Little Cottage",
     "rowhouse": "Row Houses",
     "shop": "Corner Shop",
-    "workshop": "Workshop"
+    "workshop": "Workshop",
+    "office": "Town Office"
+  },
+  "styles": {
+    "neutral": {
+      "name": "Neutral",
+      "desc": "The plain fallback look used when a style is missing a model."
+    },
+    "gardenCity": {
+      "name": "Garden City",
+      "desc": "Cream walls, terracotta roofs and leafy kerbs for a calm, green neighbourhood.",
+      "landmark": "Garden Pavilion"
+    },
+    "lankanFortTown": {
+      "name": "Lankan Fort Town",
+      "desc": "Warm ochre plaster, deep clay roofs and carved stone for a sturdy old trading town.",
+      "landmark": "Fort Clock Tower"
+    },
+    "tropicalCoast": {
+      "name": "Tropical Coast",
+      "desc": "Whitewash walls, coral roofs and bright seaside trim for a breezy coastal quarter.",
+      "landmark": "Coast Lighthouse"
+    }
+  },
+  "styleTest": {
+    "title": "Choose a look",
+    "subtitle": "The same small street block, built three ways. Flip between them, or compare side by side.",
+    "viewLabel": "View",
+    "viewTabs": "One at a time",
+    "viewSide": "Side by side",
+    "tabsLabel": "City looks",
+    "landmarkLabel": "Landmark",
+    "hint": "This is a look test only. Building tools, growth and unlocks are not affected."
   },
   "currency": {
     "coins": "Coins"

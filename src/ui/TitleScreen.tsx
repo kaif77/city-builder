@@ -6,10 +6,11 @@ interface Props {
   language: Language;
   onLanguage: (language: Language) => void;
   onNewCity: () => void;
+  onStyleTest: () => void;
   onOpenSettings: () => void;
 }
 
-export function TitleScreen({ language, onLanguage, onNewCity, onOpenSettings }: Props) {
+export function TitleScreen({ language, onLanguage, onNewCity, onStyleTest, onOpenSettings }: Props) {
   const { t } = useTranslation();
   return (
     <div className="title-screen" data-testid="title-screen">
@@ -23,6 +24,9 @@ export function TitleScreen({ language, onLanguage, onNewCity, onOpenSettings }:
         <div className="title-actions">
           <button type="button" className="primary" data-testid="new-city" onClick={onNewCity}>
             {t('title.newCity')}
+          </button>
+          <button type="button" data-testid="style-test-open" onClick={onStyleTest}>
+            {t('title.styleTest')}
           </button>
           <button type="button" disabled>{t('title.continue')}</button>
           <button type="button" disabled>{t('title.loadGame')}</button>

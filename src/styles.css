@@ -489,3 +489,238 @@ button.primary:hover:not(:disabled) {
     min-width: auto;
   }
 }
+
+/* Style test scene */
+.style-test {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 0.9rem 1rem 1rem;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #b9dbe2 0%, #e7efdc 55%, #f3ead7 100%);
+}
+
+.style-test-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.style-test-heading h1 {
+  margin: 0 0 0.2rem;
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+}
+
+.style-test-heading p {
+  margin: 0;
+  max-width: 640px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.style-test-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.view-toggle {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.view-toggle button {
+  padding: 0.42rem 0.65rem;
+  font-size: 0.82rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.view-toggle button.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.style-tabs {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.1rem 0.1rem 0.3rem;
+}
+
+.style-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 220px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 14px;
+  text-align: left;
+  background: rgba(251, 246, 236, 0.9);
+}
+
+.style-tab.active {
+  border-color: var(--accent);
+  background: #fffdf8;
+  box-shadow: 0 6px 18px rgba(35, 48, 58, 0.18);
+}
+
+.style-swatch {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 4px solid;
+}
+
+.style-tab-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.style-tab-text strong {
+  font-size: 0.92rem;
+}
+
+.style-tab-text span {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.style-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 0.9rem;
+}
+
+.style-scene {
+  position: relative;
+  min-height: 280px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #cfe7ef;
+  box-shadow: var(--shadow);
+}
+
+.style-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.style-caption {
+  align-self: start;
+  padding: 1rem 1.1rem;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.style-caption h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.15rem;
+}
+
+.style-caption p {
+  margin: 0 0 0.7rem;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.style-caption dl {
+  margin: 0;
+}
+
+.style-caption dt {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.style-caption dd {
+  margin: 0.1rem 0 0;
+  font-weight: 700;
+}
+
+.style-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  overflow: auto;
+}
+
+.style-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 0;
+  padding: 0.6rem;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.style-panel .style-scene {
+  flex: 1;
+  min-height: 240px;
+  box-shadow: none;
+}
+
+.style-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.style-panel p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.style-test-foot p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 900px) {
+  .style-test {
+    padding: 0.7rem 0.7rem 0.9rem;
+  }
+
+  .style-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .style-scene {
+    min-height: 240px;
+  }
+
+  .style-grid {
+    grid-template-columns: repeat(3, minmax(230px, 1fr));
+    overflow-x: auto;
+  }
+}

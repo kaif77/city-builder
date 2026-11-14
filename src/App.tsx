@@ -4,9 +4,10 @@ import { changeLanguage, type Language } from './i18n';
 import { loadPreferences, savePreferences, type Preferences } from './prefs';
 import { GameScreen } from './ui/GameScreen';
 import { SettingsModal } from './ui/SettingsModal';
+import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
 
-type Screen = 'title' | 'game';
+type Screen = 'title' | 'game' | 'styles';
 
 export default function App() {
   const { i18n } = useTranslation();
@@ -37,8 +38,11 @@ export default function App() {
           language={preferences.language}
           onLanguage={handleLanguage}
           onNewCity={() => setScreen('game')}
+          onStyleTest={() => setScreen('styles')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
+      ) : screen === 'styles' ? (
+        <StyleTestScreen onBack={() => setScreen('title')} />
       ) : (
         <GameScreen
           language={preferences.language}

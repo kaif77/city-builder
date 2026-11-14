@@ -1,0 +1,204 @@
+{
+  "block": {
+    "size": 9,
+    "metrics": {
+      "tile": 1,
+      "floorHeight": 0.85,
+      "wallInset": 0.08,
+      "sidewalkHeight": 0.06,
+      "roadHeight": 0.04,
+      "propScale": 0.55,
+      "landmarkScale": 1
+    },
+    "road": { "z": 4, "fromX": 0, "toX": 8 },
+    "sidewalks": [3, 5],
+    "buildings": [
+      { "id": "home-a", "category": "housing", "x": 1, "z": 6, "w": 2, "d": 2, "floors": 1 },
+      { "id": "home-b", "category": "housing", "x": 4, "z": 6, "w": 2, "d": 2, "floors": 2 },
+      { "id": "shop", "category": "shop", "x": 7, "z": 6, "w": 1, "d": 2, "floors": 1 },
+      { "id": "workshop", "category": "industry", "x": 1, "z": 1, "w": 2, "d": 2, "floors": 1 },
+      { "id": "office", "category": "office", "x": 4, "z": 1, "w": 2, "d": 2, "floors": 2 }
+    ],
+    "furniture": [
+      { "kind": "lamp", "x": 0, "z": 3 },
+      { "kind": "seat", "x": 2, "z": 3 },
+      { "kind": "planter", "x": 5, "z": 3 },
+      { "kind": "lamp", "x": 8, "z": 5 },
+      { "kind": "seat", "x": 6, "z": 5 }
+    ],
+    "landmark": { "x": 7, "z": 1, "w": 2, "d": 2 },
+    "water": { "x": 8, "z": 7, "w": 1, "d": 2 },
+    "trees": [
+      { "x": 0, "z": 0 },
+      { "x": 8, "z": 0 },
+      { "x": 0, "z": 8 }
+    ]
+  },
+  "neutral": {
+    "id": "neutral",
+    "nameKey": "styles.neutral.name",
+    "descKey": "styles.neutral.desc",
+    "palette": {
+      "ground": "#9a9a92",
+      "road": "#77736e",
+      "sidewalk": "#bdb6aa",
+      "sky": "#cfd6d8",
+      "foliage": "#74806d",
+      "water": "#7f98a0",
+      "accent": "#b3a06f"
+    },
+    "roofKit": { "shape": "flat", "color": "#8b8b86", "pitch": 0.2, "overhang": 0.05 },
+    "facadeKit": {
+      "shape": "plain",
+      "wallColor": "#c9c4ba",
+      "trimColor": "#a39d92",
+      "windowColor": "#aebcc2",
+      "windowRatio": 0.2
+    },
+    "streetFurniture": [
+      { "kind": "lamp", "shape": "post", "color": "#6f6f6a", "accent": "#d8d2b4" },
+      { "kind": "seat", "shape": "plain", "color": "#8a8479", "accent": "#b9b2a4" },
+      { "kind": "planter", "shape": "box", "color": "#8d867a", "accent": "#8f9c7f" }
+    ],
+    "landmarks": [],
+    "buildingDefs": [],
+    "unlock": { "mode": "start", "population": 0 }
+  },
+  "styles": [
+    {
+      "id": "garden-city",
+      "nameKey": "styles.gardenCity.name",
+      "descKey": "styles.gardenCity.desc",
+      "palette": {
+        "ground": "#8fc06e",
+        "road": "#6f7078",
+        "sidewalk": "#ddd3bd",
+        "sky": "#cfe7ef",
+        "foliage": "#3f7f4a",
+        "water": "#4a86a8",
+        "accent": "#e0b34a"
+      },
+      "roofKit": { "shape": "gable", "color": "#b5543f", "pitch": 1, "overhang": 0.14 },
+      "facadeKit": {
+        "shape": "timber",
+        "wallColor": "#efe6d2",
+        "trimColor": "#6f9a67",
+        "windowColor": "#a8d8e6",
+        "windowRatio": 0.32
+      },
+      "streetFurniture": [
+        { "kind": "lamp", "shape": "post", "color": "#33543a", "accent": "#ffe9a8" },
+        { "kind": "seat", "shape": "wood", "color": "#8a5a34", "accent": "#d9c6a5" },
+        { "kind": "planter", "shape": "flowers", "color": "#a0522d", "accent": "#e26d8a" }
+      ],
+      "landmarks": [
+        {
+          "id": "garden-pavilion",
+          "nameKey": "styles.gardenCity.landmark",
+          "kind": "pavilion",
+          "color": "#f0e7d2",
+          "accent": "#b5543f",
+          "footprint": { "w": 2, "d": 2 }
+        }
+      ],
+      "buildingDefs": [
+        { "id": "home-a", "category": "housing", "nameKey": "demo.cottage", "wallColor": "#f3ecd9", "roofColor": "#b5543f", "roofShape": "gable", "extras": ["porch", "flowers"] },
+        { "id": "home-b", "category": "housing", "nameKey": "demo.rowhouse", "wallColor": "#efe6d2", "roofColor": "#a94d39", "roofShape": "gable", "extras": ["balcony"] },
+        { "id": "shop", "category": "shop", "nameKey": "demo.shop", "wallColor": "#f6efdb", "roofColor": "#7c9a6a", "roofShape": "hip", "extras": ["awning"] },
+        { "id": "workshop", "category": "industry", "nameKey": "demo.workshop", "wallColor": "#d8cbb0", "roofColor": "#8f8a74", "roofShape": "gable", "extras": ["chimney"] },
+        { "id": "office", "category": "office", "nameKey": "demo.office", "wallColor": "#e7ddc7", "roofColor": "#b5543f", "roofShape": "hip", "extras": ["balcony"] }
+      ],
+      "unlock": { "mode": "start", "population": 0 }
+    },
+    {
+      "id": "lankan-fort-town",
+      "nameKey": "styles.lankanFortTown.name",
+      "descKey": "styles.lankanFortTown.desc",
+      "palette": {
+        "ground": "#a8a06a",
+        "road": "#7b6f61",
+        "sidewalk": "#cdbb9c",
+        "sky": "#e8d9ba",
+        "foliage": "#5f7a45",
+        "water": "#7c8f8a",
+        "accent": "#c08a2e"
+      },
+      "roofKit": { "shape": "hip", "color": "#8a3b2a", "pitch": 0.75, "overhang": 0.1 },
+      "facadeKit": {
+        "shape": "plaster",
+        "wallColor": "#d9b06a",
+        "trimColor": "#f2ead6",
+        "windowColor": "#3f6b6a",
+        "windowRatio": 0.24
+      },
+      "streetFurniture": [
+        { "kind": "lamp", "shape": "stone", "color": "#7a6450", "accent": "#ffd27a" },
+        { "kind": "seat", "shape": "stone", "color": "#9a8b74", "accent": "#c7b89f" },
+        { "kind": "planter", "shape": "pot", "color": "#a8543a", "accent": "#6f8f4e" }
+      ],
+      "landmarks": [
+        {
+          "id": "fort-tower",
+          "nameKey": "styles.lankanFortTown.landmark",
+          "kind": "fortTower",
+          "color": "#c79a52",
+          "accent": "#8a3b2a",
+          "footprint": { "w": 2, "d": 2 }
+        }
+      ],
+      "buildingDefs": [
+        { "id": "home-a", "category": "housing", "nameKey": "demo.cottage", "wallColor": "#d9b06a", "roofColor": "#8a3b2a", "roofShape": "hip", "extras": ["shutters", "lowWall"] },
+        { "id": "home-b", "category": "housing", "nameKey": "demo.rowhouse", "wallColor": "#c99b55", "roofColor": "#7c3424", "roofShape": "hip", "extras": ["shutters"] },
+        { "id": "shop", "category": "shop", "nameKey": "demo.shop", "wallColor": "#e0bd7c", "roofColor": "#8a3b2a", "roofShape": "hip", "extras": ["shutters", "awning"] },
+        { "id": "workshop", "category": "industry", "nameKey": "demo.workshop", "wallColor": "#b58f55", "roofColor": "#6f3022", "roofShape": "hip", "extras": ["chimney"] },
+        { "id": "office", "category": "office", "nameKey": "demo.office", "wallColor": "#c9a05e", "roofColor": "#8a3b2a", "roofShape": "hip", "extras": ["shutters", "balcony"] }
+      ],
+      "unlock": { "mode": "start", "population": 0 }
+    },
+    {
+      "id": "tropical-coast",
+      "nameKey": "styles.tropicalCoast.name",
+      "descKey": "styles.tropicalCoast.desc",
+      "palette": {
+        "ground": "#7fc07a",
+        "road": "#8d9188",
+        "sidewalk": "#efe0bf",
+        "sky": "#bfe9f4",
+        "foliage": "#2f9a6a",
+        "water": "#2fa7b8",
+        "accent": "#ef8a5a"
+      },
+      "roofKit": { "shape": "shed", "color": "#e07a4e", "pitch": 0.55, "overhang": 0.16 },
+      "facadeKit": {
+        "shape": "pastel",
+        "wallColor": "#f6f1e4",
+        "trimColor": "#2fa3a8",
+        "windowColor": "#bfe7f2",
+        "windowRatio": 0.36
+      },
+      "streetFurniture": [
+        { "kind": "lamp", "shape": "striped", "color": "#2fa3a8", "accent": "#fff4d6" },
+        { "kind": "seat", "shape": "parasol", "color": "#ef8a5a", "accent": "#fff4d6" },
+        { "kind": "planter", "shape": "palm", "color": "#b07a4a", "accent": "#3faa6a" }
+      ],
+      "landmarks": [
+        {
+          "id": "coast-lighthouse",
+          "nameKey": "styles.tropicalCoast.landmark",
+          "kind": "lighthouse",
+          "color": "#f7f3ea",
+          "accent": "#e05a4e",
+          "footprint": { "w": 2, "d": 2 }
+        }
+      ],
+      "buildingDefs": [
+        { "id": "home-a", "category": "housing", "nameKey": "demo.cottage", "wallColor": "#f6f1e4", "roofColor": "#e07a4e", "roofShape": "shed", "extras": ["balcony"] },
+        { "id": "home-b", "category": "housing", "nameKey": "demo.rowhouse", "wallColor": "#f3ead8", "roofColor": "#2fa3a8", "roofShape": "shed", "extras": ["balcony", "shutters"] },
+        { "id": "shop", "category": "shop", "nameKey": "demo.shop", "wallColor": "#fff6e2", "roofColor": "#ef8a5a", "roofShape": "shed", "extras": ["awning"] },
+        { "id": "workshop", "category": "industry", "nameKey": "demo.workshop", "wallColor": "#e8dcc4", "roofColor": "#779a8a", "roofShape": "flat", "extras": [] },
+        { "id": "office", "category": "office", "nameKey": "demo.office", "wallColor": "#fbf4e6", "roofColor": "#2fa3a8", "roofShape": "shed", "extras": ["balcony", "shutters"] }
+      ],
+      "unlock": { "mode": "start", "population": 0 }
+    }
+  ]
+}
