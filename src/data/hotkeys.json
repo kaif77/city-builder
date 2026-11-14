@@ -1,0 +1,41 @@
+{
+  "fixed": {
+    "system.cancel": "escape"
+  },
+  "keys": {
+    "tools.roads": "t",
+    "tools.transport": ",",
+    "tools.utilities": "l",
+    "tools.zones": "z",
+    "tools.housing": "y",
+    "tools.shops": "u",
+    "tools.offices": "o",
+    "tools.industry": "j",
+    "tools.services": "c",
+    "tools.parks": "k",
+    "tools.yard": "v",
+    "tools.landmarks": "n",
+    "tools.terrain": "\\",
+    "tools.bulldoze": "b",
+    "tools.districts": "x",
+    "tools.layers": "i",
+    "system.pause": "p",
+    "system.undo": "mod+z",
+    "system.redo": "mod+y",
+    "system.help": "f1",
+    "system.keys": "?",
+    "system.search": "/",
+    "system.hideUi": "h",
+    "speed.x1": "1",
+    "speed.x2": "2",
+    "speed.x4": "3",
+    "camera.forward": "w",
+    "camera.back": "s",
+    "camera.left": "a",
+    "camera.right": "d",
+    "camera.rotateLeft": "q",
+    "camera.rotateRight": "e",
+    "camera.tiltUp": "r",
+    "camera.tiltDown": "f"
+  }
+}

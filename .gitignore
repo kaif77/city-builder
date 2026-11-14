@@ -2,3 +2,12 @@
 # Private research screenshots of a third-party game: never publish
 screenshots/
 .DS_Store
+
+# Build and test output
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+test-results/
+playwright-report/
+coverage/

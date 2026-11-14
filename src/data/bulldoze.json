@@ -1,0 +1,16 @@
+{
+  "refund": {
+    "playerPlacedSameDayPercent": 100,
+    "playerPlacedLaterPercent": 50,
+    "grownBuildingPercent": 0,
+    "serviceOrLandmarkPercent": 50,
+    "ruinPercent": 0
+  },
+  "confirm": {
+    "dragBoxOverItems": 10
+  },
+  "performance": {
+    "dragBoxOverItems": 500,
+    "dragBoxBudgetMs": 100
+  }
+}

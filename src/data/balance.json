@@ -1,0 +1,43 @@
+{
+  "game": {
+    "title": "Terra Nova",
+    "currencySymbol": "◉",
+    "startYear": 1950,
+    "defaultMapSize": 128
+  },
+  "time": {
+    "minutesPerDay": 24,
+    "minutesPerDayMin": 6,
+    "minutesPerDayMax": 60,
+    "startHour": 8,
+    "startMinute": 0,
+    "speeds": { "pause": 0, "x1": 1, "x2": 2, "x4": 4 },
+    "dawnMinute": 330,
+    "duskMinute": 1110,
+    "pauseInMenus": true
+  },
+  "undo": {
+    "maxSteps": 100,
+    "restoreResidentsWithinGameHours": 1
+  },
+  "hud": {
+    "updatesPerSecond": 4,
+    "labelsHideBelowPx": 900
+  },
+  "camera": {
+    "minZoom": 20,
+    "maxZoom": 1200,
+    "minTilt": 15,
+    "maxTilt": 89,
+    "mapMarginMeters": 200,
+    "minHeightAboveTerrainMeters": 2
+  },
+  "startMoney": {
+    "sandbox": null,
+    "classic": 100000,
+    "tough": 50000
+  },
+  "errorBoundary": {
+    "toastMs": 4000
+  }
+}

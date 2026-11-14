@@ -1,0 +1,8 @@
+{
+  "currentVersion": 1,
+  "gameVersion": "0.1.0",
+  "autosaveMinutes": 1,
+  "autosavesKept": 3,
+  "thumbnail": { "width": 256, "height": 160 },
+  "maxSaveBytes": 3145728
+}

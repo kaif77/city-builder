@@ -1,0 +1,18 @@
+[
+  { "id": "roads", "labelKey": "bar.roads", "hotkey": "tools.roads" },
+  { "id": "transport", "labelKey": "bar.transport", "hotkey": "tools.transport" },
+  { "id": "utilities", "labelKey": "bar.utilities", "hotkey": "tools.utilities" },
+  { "id": "zones", "labelKey": "bar.zones", "hotkey": "tools.zones" },
+  { "id": "housing", "labelKey": "bar.housing", "hotkey": "tools.housing" },
+  { "id": "shops", "labelKey": "bar.shops", "hotkey": "tools.shops" },
+  { "id": "offices", "labelKey": "bar.offices", "hotkey": "tools.offices" },
+  { "id": "industry", "labelKey": "bar.industry", "hotkey": "tools.industry" },
+  { "id": "services", "labelKey": "bar.services", "hotkey": "tools.services" },
+  { "id": "parks", "labelKey": "bar.parks", "hotkey": "tools.parks" },
+  { "id": "yard", "labelKey": "bar.yard", "hotkey": "tools.yard" },
+  { "id": "landmarks", "labelKey": "bar.landmarks", "hotkey": "tools.landmarks" },
+  { "id": "surfaces", "labelKey": "bar.surfaces", "hotkey": null },
+  { "id": "terrain", "labelKey": "bar.terrain", "hotkey": "tools.terrain" },
+  { "id": "bulldoze", "labelKey": "bar.bulldoze", "hotkey": "tools.bulldoze" },
+  { "id": "more", "labelKey": "bar.more", "hotkey": null }
+]
