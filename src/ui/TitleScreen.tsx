@@ -1,0 +1,38 @@
+import { useTranslation } from 'react-i18next';
+import type { Language } from '../i18n';
+import { LanguagePicker } from './LanguagePicker';
+
+interface Props {
+  language: Language;
+  onLanguage: (language: Language) => void;
+  onNewCity: () => void;
+  onOpenSettings: () => void;
+}
+
+export function TitleScreen({ language, onLanguage, onNewCity, onOpenSettings }: Props) {
+  const { t } = useTranslation();
+  return (
+    <div className="title-screen" data-testid="title-screen">
+      <div className="title-sky" aria-hidden="true" />
+      <div className="title-hills" aria-hidden="true" />
+      <main className="title-card">
+        <div className="title-mark" aria-hidden="true">◇</div>
+        <h1>{t('app.title')}</h1>
+        <p className="title-tagline">{t('app.tagline')}</p>
+        <p className="title-subtitle">{t('title.subtitle')}</p>
+        <div className="title-actions">
+          <button type="button" className="primary" data-testid="new-city" onClick={onNewCity}>
+            {t('title.newCity')}
+          </button>
+          <button type="button" disabled>{t('title.continue')}</button>
+          <button type="button" disabled>{t('title.loadGame')}</button>
+          <button type="button" onClick={onOpenSettings} data-testid="open-settings">
+            {t('title.settings')}
+          </button>
+        </div>
+        <LanguagePicker language={language} onChange={onLanguage} />
+        <footer className="title-footer">{t('title.footer')}</footer>
+      </main>
+    </div>
+  );
+}

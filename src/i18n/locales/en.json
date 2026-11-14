@@ -1,0 +1,147 @@
+{
+  "app": {
+    "title": "Terra Nova",
+    "tagline": "Build a city that feels like home."
+  },
+  "title": {
+    "subtitle": "A calm city-builder you can play in your browser.",
+    "newCity": "New City",
+    "continue": "Continue",
+    "loadGame": "Load Game",
+    "settings": "Settings",
+    "footer": "An original city-builder made by 4BEX."
+  },
+  "common": {
+    "back": "Back",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "settings": "Settings",
+    "mainMenu": "Main menu",
+    "more": "More"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "si": "Sinhala",
+    "ta": "Tamil"
+  },
+  "bar": {
+    "roads": "Roads",
+    "transport": "Transport",
+    "utilities": "Utilities",
+    "zones": "Zones",
+    "housing": "Housing",
+    "shops": "Shops",
+    "offices": "Offices",
+    "industry": "Industry",
+    "services": "Services",
+    "parks": "Parks",
+    "yard": "Yard",
+    "landmarks": "Landmarks",
+    "surfaces": "Surfaces",
+    "terrain": "Terrain",
+    "bulldoze": "Bulldoze",
+    "more": "More",
+    "districts": "Districts",
+    "layers": "Layers"
+  },
+  "panel": {
+    "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
+    "armTool": "Try the hover preview",
+    "bulldozeHint": "Point at a building. Green means it can go; red explains why not.",
+    "bulldozeArmed": "Bulldoze is armed. Click a building, or press Esc to cancel.",
+    "moreTitle": "More",
+    "openDistricts": "Districts",
+    "openLayers": "Layers"
+  },
+  "hud": {
+    "cityName": "Terra Nova",
+    "population": "Population",
+    "money": "Treasury",
+    "approval": "Approval",
+    "undo": "Undo",
+    "redo": "Redo",
+    "day": "Day {day}",
+    "play": "Play"
+  },
+  "speed": {
+    "pause": "Pause",
+    "x1": "1x",
+    "x2": "2x",
+    "x4": "4x"
+  },
+  "pause": {
+    "title": "Paused",
+    "continue": "Continue",
+    "save": "Save",
+    "load": "Load",
+    "settings": "Settings",
+    "mainMenu": "Main menu",
+    "newCity": "New city"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "interface": "Interface",
+    "uiScale": "UI scale"
+  },
+  "preview": {
+    "allowed": "OK to build here",
+    "blocked": "Can't build here"
+  },
+  "msg": {
+    "place": {
+      "offMap": "Move the pointer over the map",
+      "outOfBounds": "Outside the map",
+      "water": "There is water here",
+      "blocked": "Blocked by {name}",
+      "protected": "{name} is protected."
+    },
+    "bulldoze": {
+      "nothing": "Nothing to bulldoze here",
+      "refund": "Refund {amount}",
+      "noRefund": "No refund"
+    },
+    "undo": {
+      "nothing": "Nothing to undo",
+      "blockedByLater": "Can't undo: something was built here since.",
+      "failed": "That undo didn't work. Nothing changed."
+    },
+    "redo": {
+      "nothing": "Nothing to redo"
+    },
+    "save": {
+      "noSpace": "Your browser storage is full. Delete or export a city first.",
+      "badFile": "That file isn't a city save.",
+      "tooNew": "This city was made in a newer version. Update the game to open it.",
+      "confirmDelete": "Delete {name} for good? This can't be undone.",
+      "unsavedPrompt": "Save your city?"
+    },
+    "saved": "Saved",
+    "toolNotReady": "This tool arrives in a later update."
+  },
+  "demo": {
+    "cottage": "Little Cottage",
+    "rowhouse": "Row Houses",
+    "shop": "Corner Shop",
+    "workshop": "Workshop"
+  },
+  "currency": {
+    "coins": "Coins"
+  },
+  "help": {
+    "title": "Help",
+    "keys": "Keys",
+    "controls": "Controls",
+    "hint": "Esc cancels a tool first, then a panel, then opens pause.",
+    "close": "Close"
+  },
+  "error": {
+    "panelCrashed": "A panel failed, but the game keeps running."
+  },
+  "toast": {
+    "undo": "Undone",
+    "redo": "Redone"
+  }
+}
