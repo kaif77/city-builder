@@ -17,12 +17,20 @@ Last updated: 2026-11-14 (Phase 1 built)
 - **Reference comparison** written: `docs/reviews/phase-1-vs-reference.md` (21 rows equal or above, 0 below).
 
 ### Tests
-- 465 unit tests (world, every map × size, determinism, every tool's shape and cost, brush sizes/strength/edge, every blocked case, modes, lock, undo per tool, Ctrl steps, NaN guard, wizard validation and lifecycle, preview green/red for every tool, quality detection). The 259 building-model tests still pass unchanged.
+- 495 unit tests since the bug hunt fixes; first 465 (world, every map × size, determinism, every tool's shape and cost, brush sizes/strength/edge, every blocked case, modes, lock, undo per tool, Ctrl steps, NaN guard, wizard validation and lifecycle, preview green/red for every tool, quality detection). The 259 building-model tests still pass unchanged.
 - 28 Playwright browser tests (10 Phase 0, 5 Phase 0.5, 13 Phase 1: wizard steps and validation, storage full, all maps in Sandbox, unsaved prompt, every terrain tool green and red, real Raise and Lower strokes with undo/redo, brush keys, elevation view, Home/zoom limits, camera above ground). Run with `E2E_PORT=4391 npx playwright test` when another server uses 4173.
 - Lint, `tsc -b`, production build: clean. No console errors.
 - Speed: 384 map with ~14,500 trees at 60 fps on the owner's Mac (GPU); a 384 map builds in about 1.1 s.
 
+### Bug hunt fixes (2026-11-14)
+- A Freebuff play test found 9 bugs (`docs/reviews/phase-1-bug-hunt.md`). Claude fixed B-01 to B-07 and B-09: water keeps one level per body, Pond/Lake/Canal on water is refused and free, the sea can't be drained, Fill water counts the whole body, raising ground drains water under it, the cost label matches the charge, label wording and plurals, "Mountain" no longer clipped. Rules in `docs/DECISIONS.md`.
+- Tests: 495 unit tests (30 new for these bugs) and 28 browser tests pass; checked in the running game on Coral Bay (Classic). No console errors.
+- **Still open: B-08** — the top bar overflows under ~820 px and hides Undo/Redo/Home behind a scroll. This is Phase 0 HUD work (not Claude-only).
+
 ### Known issues
+- B-08 (above): top bar hides Undo/Redo/Home on narrow screens.
+- A quick click with a brush tool (Raise, Pond, …) does nothing; the tool acts only while the button is held. Worth a small change so a click does one short dab.
+- The Pond price shown on hover is an estimate from cell centres; the real charge can be a few % lower (e.g. ◉ 984 shown, ◉ 935 charged).
 - Retaining-wall visuals and 3 terrain detail levels (spec aspect 16) are not built: there are no player buildings yet, and the speed target is met without them.
 - Brush ring colour per action (green raise / orange lower / blue water), dust and ripple particles and terrain sounds (spec aspect 6) are not built.
 - Save/Load is still Phase 14: "Save" in the unsaved-changes prompt only shows "Saved".

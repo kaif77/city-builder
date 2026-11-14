@@ -2,6 +2,17 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Water tool rules after the play-test bug hunt (owner chose the options)
+
+Fixes for `docs/reviews/phase-1-bug-hunt.md` B-01 to B-07 and B-09 (B-08, the top bar, is Phase 0 HUD work and is left for another agent).
+
+- **One water body, one level** (spec aspect 2 and 21). Pond, Lake and Canal next to or on existing water take that water's level instead of making a new one from the ground. If new water links two bodies at different levels, the whole body drops to the lower level (cells left above it go dry); water on the map edge (the sea, rivers) always keeps its level. The hover warns: "This joins two waters: the higher one drops to the lower level".
+- **Pond / Lake / Canal on existing water does nothing and costs nothing** (owner choice). The hover is red: "This spot is already water." Cells that are already water are never dug deeper or charged again. A Lake or Canal may still start on water and drag onto land.
+- **The sea can't be drained** (owner choice). Fill water is refused on any body that reaches the map edge (sea, and rivers that leave the map): "The sea and rivers that leave the map can't be drained." The Fill water label now counts the whole body it will remove, not the 1 cell under the pointer.
+- **Raising ground over water drains it** (owner choice). After any stroke, cells whose ground is now at or above their water are cleared in the same undo step, so no hidden water is left behind. Undo brings it back.
+- **Cost label = real charge.** The Raise/Lower/Smooth "per second" price now counts the corners the editor really moves (the same rule as the charge), so 1 s of holding costs what the label says. Pond and Beach are charged per cell painted, so their labels show a price, not "/s". Level shows its target height ("Level to 12.4 m"). "1 cell" / "5 cells" plurals; "Free in Sandbox" no longer gets "/s" stuck on.
+- Saves do not store water yet (Phase 14), so no old save can carry the mixed levels older builds made.
+
 ## 2026-11-14 — Phase 1 technical choices (terrain, maps, camera)
 
 - **Units:** the 3D scene uses metres (1 cell = 8 m, `balance.json → terrain.cellMeters`); heights are metres. Camera limits in `balance.json → camera` now mean real metres.
