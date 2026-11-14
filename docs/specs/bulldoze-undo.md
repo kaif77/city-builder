@@ -67,7 +67,7 @@ Crumble effect, dust.
 - Given drag-box over 11 items, Then confirm appears.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 undo bus, refund rules and preview/validation are built and tested on 2026-11-14; the full bulldoze tool arrives in Phase 3.
 
 ## 19. Variants
 

@@ -70,7 +70,7 @@ Thumbnails rendered at save time (256×160).
 - Given two tabs, Then the second is read-only.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 version field, migration runner, validation and round-trip are built and tested on 2026-11-14; the IndexedDB album and autosave arrive in Phase 14.
 
 ## 19. Variants
 

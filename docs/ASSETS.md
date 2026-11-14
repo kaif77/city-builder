@@ -1,0 +1,46 @@
+# Assets
+
+Every asset used by Terra Nova, with its source and licence. No asset may be added
+without a licence that allows use in a commercial web game.
+
+## Game-made assets (created by us)
+
+| Asset | Where | Licence | Notes |
+| --- | --- | --- | --- |
+| Title-screen sky and hills | `src/styles.css` | Ours (4BEX) | Plain CSS gradients and a clip path; no image files. |
+| Placement preview colours and hatching | `src/render/CityScene.tsx` | Ours (4BEX) | Colours and a canvas-drawn diagonal pattern generated in code. |
+| Demo low-poly buildings, ground, water | `src/render/CityScene.tsx` | Ours (4BEX) | Three.js boxes and planes generated in code. |
+| UI layout and styling | `src/styles.css` | Ours (4BEX) | Original warm-paper palette; not copied from any game. |
+| All player-facing wording | `src/i18n/locales/*.json` | Ours (4BEX) | English, Sinhala and Tamil keys written for this game. |
+
+No third-party art, sprites, UI kits, sounds or fonts are included yet.
+The research screenshots in `/screenshots` are **not shipped** and are git-ignored.
+
+## Fonts
+
+| Font | Source | Licence | Notes |
+| --- | --- | --- | --- |
+| System UI stack (Trebuchet MS, Segoe UI, system-ui) | Operating system | Not bundled | Chosen for Sinhala and Tamil glyph coverage on the owner's devices. |
+| Noto Sans Sinhala / Noto Sans Tamil | Not included yet | SIL Open Font License (planned) | Add as self-hosted files in the post-MVP language step (English only until then) and log the exact files here when added. |
+
+If a device cannot render a Sinhala or Tamil glyph, the browser falls back to its
+own font; no download is required for Phase 0.
+
+## Software libraries (code, not assets)
+
+| Library | Licence | Used for |
+| --- | --- | --- |
+| React / React DOM | MIT | UI |
+| Three.js | MIT | 3D scene |
+| i18next / react-i18next | MIT | translation loader |
+| Vite | MIT | build and dev server |
+| TypeScript | Apache-2.0 | language and type checks |
+| Vitest | MIT | unit tests |
+| Playwright | Apache-2.0 | browser tests |
+
+## Rules for future phases
+
+1. Record every new model, texture, icon, font and sound here with source and licence.
+2. Prefer assets we make ourselves or CC0/commercial-use packs.
+3. Never download, scrape or reuse files from another game.
+4. The reference screenshots stay private and are never published or shipped.

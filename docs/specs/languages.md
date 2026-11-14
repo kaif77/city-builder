@@ -1,22 +1,24 @@
 # Languages
 
-Status: approved · Phase: 0 (framework), 15 (translations) · Owner sign-off: ☑ 2026-11-13 · Related: [accessibility](accessibility.md)
+Status: approved · Phase: 0 (framework; English only), post-MVP (other languages) · Owner sign-off: ☑ 2026-11-13 · Related: [accessibility](accessibility.md)
 
 ## 1. Purpose
 Play in your own language. All player-facing text comes from translation files.
 
 ## 2. Core functionality
 - i18next; keys like `msg.roads.tooSteep`; variables and plurals.
-- Launch: English, Sinhala, Tamil (Build Guide); more later.
-- Fonts with Sinhala and Tamil glyphs (e.g. Noto Sans Sinhala/Tamil, licence logged).
+- **Owner decision 2026-11-14: English is the only language until the MVP is built (end of Phase 16). Sinhala, Tamil and more come after the MVP.** The original wish (English, Sinhala, Tamil at launch) is kept below as the post-MVP target.
+- Post-MVP target: English, Sinhala, Tamil, then more.
+- Post-MVP: fonts with Sinhala and Tamil glyphs (e.g. Noto Sans Sinhala/Tamil, licence logged).
 - Language switch in Settings → Interface; saves the city and reloads text without losing state.
+- Until the MVP, new keys need English only; other-language files are not extended or tested.
 - CI check: no hard-coded strings; missing keys fall back to English and are logged.
 
 ## 3. Validation
 Not applicable - setting.
 
 ## 4. Edge cases
-Long Tamil strings: UI must wrap; buttons grow; test at 130 % UI scale. Number/date formats per locale.
+Post-MVP: long Tamil strings: UI must wrap; buttons grow; test at 130 % UI scale. Number/date formats per locale.
 
 ## 5. Controls & UI
 Language dropdown in settings and main menu.
@@ -57,18 +59,19 @@ Fonts with licences.
 ## 17. Testing
 - Per language (variants), Given switch, Then every screen shows no missing keys (snapshot).
 - CI lint: no literal UI strings.
-- Given 130 % scale and Tamil, Then no clipped text in key panels.
+- Post-MVP: given 130 % scale and Tamil, Then no clipped text in key panels.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 loader, three languages, fallback and key-coverage checks are built and tested on 2026-11-14; final translation review belongs to Phase 15.
 
 ## 19. Variants
 
 | Language | Launch | Font |
 | --- | --- | --- |
 | English | v1 | UI font |
-| Sinhala | v1 | Noto Sans Sinhala |
-| Tamil | v1 | Noto Sans Tamil |
+| Sinhala | post-MVP (moved 2026-11-14) | Noto Sans Sinhala |
+| Tamil | post-MVP (moved 2026-11-14) | Noto Sans Tamil |
+| More | post-MVP | to decide |
 
 ## 20. Lifecycle
 Not applicable - a setting.
@@ -80,4 +83,4 @@ Not applicable.
 Right-to-left languages in v1.
 
 ## Open questions
-1. Who translates Sinhala/Tamil?
+1. Who translates Sinhala/Tamil? (post-MVP; not needed before then)

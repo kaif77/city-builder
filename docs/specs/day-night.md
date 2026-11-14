@@ -59,7 +59,7 @@ Sky gradients, light presets.
 - Given pause in menus on, When a menu opens, Then the clock stops.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 clock (speeds, day rollover, dawn/dusk, pause-in-menus, load clamping) is built and tested on 2026-11-14; full day/night visuals arrive in Phase 15.
 
 ## 19. Variants
 

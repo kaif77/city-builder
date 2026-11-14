@@ -8,11 +8,11 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
-| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | approved | 21/21 |
-| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | approved | 21/21 |
-| Day/night & clock | [day-night.md](day-night.md) | 0, 15 | approved | 21/21 |
-| Saves & versioning | [saves.md](saves.md) | 0, 14 | approved | 21/21 |
-| Languages | [languages.md](languages.md) | 0, 15 | approved | 21/21 |
+| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 slice) | 21/21 |
+| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | tested (Phase 0 slice) | 21/21 |
+| Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
+| Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
+| Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice) | 21/21 |
 | City styles | [city-styles.md](city-styles.md) | 0.5, 13 | approved | 21/21 |
 | Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
 | Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
@@ -63,7 +63,9 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Accessibility | [accessibility.md](accessibility.md) | 15 | draft | 21/21 |
 | Graphics settings | [graphics-settings.md](graphics-settings.md) | 15 | draft | 21/21 |
 | Photo mode | [photo-mode.md](photo-mode.md) | 15 | draft | 21/21 |
-| Performance | [performance.md](performance.md) | all, 16 | approved | 21/21 |
+| Performance | [performance.md](performance.md) | all, 16 | tested (Phase 0 slice) | 21/21 |
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
+
+**Phase 0 note (2026-11-14):** the six Phase 0 specs are marked **tested (Phase 0 slice)**. Their Phase 0 parts are built with passing unit and browser tests. Parts assigned to later phases (camera polish, full bulldoze, IndexedDB album, day/night visuals, final translations, performance pass) are still to come and will be re-checked in those phases.

@@ -58,7 +58,7 @@ Asset size budgets per model (LOD0 ≤ 5k tris for houses).
 - Given 3,000 buildings, Then tick ≤ budget.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 budget file and automated budget harness are built and tested on 2026-11-14; the full performance pass is Phase 16.
 
 ## 19. Variants
 

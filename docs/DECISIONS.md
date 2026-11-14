@@ -2,6 +2,31 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — English only until the MVP; other languages come after
+
+**Decision:** English is the only language we write, test and review until the MVP (the first full, playable release, end of Phase 16) is built. Sinhala, Tamil and any other language move to a post-MVP step. Every player-facing string is still an i18n key (so translating later is easy), but new keys only need English. Existing Sinhala and Tamil files from Phase 0 stay in the repo as they are, are not extended or reviewed, and missing keys already fall back to English. Language fonts (Noto Sans Sinhala/Tamil), the translator question and the Tamil/Sinhala wrapping checks move to post-MVP too.
+
+**Why:** translating and testing three languages while rules still change slows every phase. English first, translate once the game is stable.
+
+**What changed in the docs:** AGENTS.md, languages spec, phase 15 notes, Build Guide, Agent Build Spec, PROGRESS.md, ASSETS.md and the next-session prompt.
+
+## 2026-11-14 — Phase 0 built: Terra Nova, Coins, and the tool shell
+
+**Owner choices:** the working title is **Terra Nova** and money is shown as **Coins (◉)**.
+
+**What was built:** Vite + React + TypeScript + Three.js with ESLint, Vitest and Playwright; a title screen with New City; English/Sinhala/Tamil translation files; the hotkey registry with the Esc order; the command/undo bus; a versioned save schema with migrations; the game clock; performance budgets; and a small original 3D demo scene.
+
+**Why a demo scene:** the phase exists to prove the tool shell before roads, zones and utilities. A tiny 24×24 map with a river and five buildings lets the real hover preview (green/red) and real bulldoze/undo be seen and tested now. The demo map will be replaced by the Phase 1 world.
+
+**Tech choices in plain language:**
+- All numbers live in `src/data/*.json` (balance, bulldoze, saves, perf budgets, hotkeys, categories), never hard-coded.
+- The simulation is plain TypeScript with no browser code, so it can be tested without a screen.
+- Saves use an ordered migration list: one small function per version step. Phase 0 stores only preferences in the browser; the IndexedDB album comes in Phase 14.
+- Translation files are loaded only when chosen (each is about 3 KB), keeping the first load small.
+- The 3D look is original low-poly boxes and CSS gradients; no third-party art or fonts are bundled.
+
+**Tests:** 88 unit tests and 12 browser tests pass. They cover every Phase 0 rule, refund variant, save lifecycle and Esc transition, and check the hover preview in the running game for both green and red.
+
 ## 2026-11-14 — Prompts folder, and no commits without the owner's OK
 
 **Decision:** (1) All session prompts live in `docs/prompts/`. The current one is `docs/prompts/NEXT_SESSION_PROMPT.md`; older ones are kept in `docs/prompts/old/`, named by date and target phase. (2) The agent never commits or pushes until the owner confirms in chat, each time. This replaces the earlier "commit in small steps" line in AGENTS.md (commits are still small once approved).

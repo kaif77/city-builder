@@ -64,7 +64,7 @@ Original hand-drawn-feeling icons and panels (our own design).
 - Given 375 px width, Then bar scrolls and labels hide.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. The Phase 0 shell (bars, panels, Esc order, hotkeys) is built and tested on 2026-11-14; camera and later-phase items remain.
 
 ## 19. Variants
 One row per bottom-bar category listed in aspect 2, each with hotkey: T, `,`, L, Z, Y, U, O, J, C, K, V, N, (surfaces), `\`, B, (more), X, I.
