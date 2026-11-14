@@ -21,6 +21,16 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
+- CLAUDE-ONLY PHASES (hard rule): these may be built, changed or fixed only by a Claude model (Claude Code, Opus or Sonnet): Phase 1 (terrain and terrain tools), Phase 2 (roads, junctions, bridges), Phase 11 (traffic and transit pathfinding), and the walk and drive modes in Phase 15. If you are not a Claude model, do NOT write or edit code for these phases, not even a small fix or "just the UI part". Stop, tell the owner this phase is Claude-only, and leave the work untouched. Other models may read the code and may build every other phase. If you are unsure which model you are, stop and ask the owner.
+  - What other models MAY do in a Claude-only phase (owner rule, 2026-11-14, to save Claude tokens): prep and check work that writes no code under src/ or tests/. That means: check the phase's specs for missing aspects and mark gaps with "REVIEW:"; write the phase plan's step list; draft the reference-comparison checklist; read the code and write a bug or risk list in /docs/reviews/; update PROGRESS.md and DECISIONS.md text. Claude then reads these notes instead of re-deriving them.
+  - PHASE 2 EXCEPTION (owner rule, 2026-11-15, "Option B", to save Claude tokens): in Phase 2 only, other models (e.g. Freebuff) MAY also build the low-risk parts listed here, in code under src/ and tests/:
+    1. Data and text: road prices, names, tab names and other numbers in src/data/roads.json; English strings in src/i18n/locales/en.json.
+    2. Panel and HUD UI that holds no road rules: the road panel's tiles, tabs, collapse button, tooltips, hint and toast text, and the price shown in the hover pill (read from existing functions, never re-computed).
+    3. Art and looks: street lamps, kerbs, lane markings, crosswalk paint, turning-circle and roundabout-island models, bridge decks and railings, viaduct pillars, tunnel portals, the far-zoom road colour. New files or the mesh/material parts of src/render only; record every asset in /docs/ASSETS.md.
+    4. Tests and checks: Playwright browser tests, unit tests for the parts above, bug hunts, and the reference comparison.
+    Still Claude-only in Phase 2 (never touch, not even a small fix): road shapes and geometry (straight, L-shape, pencil curve, arc, free angle, radius), the road graph (nodes, edges, splitting, joining, snapping), every placement check and refusal reason logic (water, slope, blockers, money, overlap, crossings), which cells a road claims and which are marked red, levels / viaducts / bridges / tunnels placement, junction and roundabout placement, drag input handling (pointer, Esc, right-click, click-without-drag), undo/redo records, save format and migrations, and the city-link check. These live mainly in src/engine/roads.ts, src/engine/roadGraph.ts, src/engine/preview.ts, src/engine/world.ts, src/save/**, and the road parts of src/render/CityScene.tsx and src/ui/GameScreen.tsx. If a task needs a change there, stop and write what is needed in /docs/reviews/ for Claude.
+    Every Phase 2 change by another model is reviewed by Claude (read the diff, run the tests) before the owner is asked to commit it. The phase plan /docs/phases/phase-2.md marks each piece "Freebuff" or "Claude".
+  - How Claude works a Claude-only phase (token budget): split the phase into small steps listed in /docs/phases/phase-N.md and do ONE step per session. Use Sonnet for routine steps and Opus only for the hardest logic. Read only the spec sections a step needs, not every file in full. Check the game with text page reads; take a screenshot only for the final proof. At the end of each step, rewrite /docs/prompts/NEXT_SESSION_PROMPT.md as "continue Phase N, step X".
 - LANGUAGES: English is the only language until the MVP is built (end of Phase 16). Write, test and review English only. Do not add or translate Sinhala, Tamil or other languages before then; other languages come after the MVP.
 - PLACEMENT PREVIEW (all build tools: roads, buildings, zones, utilities, bulldoze, terrain): when a tool is armed and the pointer is over the map, BEFORE any click, a tile-snapped square/footprint follows the pointer and is green if the action is allowed here or red (with hatching and a reason label) if not. It updates on every pointer move. A tool is not done until this hover preview works and has a test for the green and red cases. Check it in the running game, not only in code.
 - Before building each feature, open the matching reference screenshots in /screenshots (named NN-topic.jpg; the CityRT Analysis and Recreation Guide lists which numbers cover which area) and compare them with the spec. Use them only to understand behaviour, flow and layout logic. Never copy art, UI styling, text or sounds from them, never ship or publish them, and note in the spec or /docs/DECISIONS.md anything you decide to do differently.
@@ -35,6 +45,12 @@ WORKFLOW
 - Write automated tests for the simulation rules (economy, growth, services).
 - Before saying a phase is done: run lint, run tests, run the game, and fix
   every error in the browser console.
+- REFERENCE COMPARISON (owner rule, 2026-11-14): after development and before the
+  "Phase N done" report, compare the build with the reference game (cityrt.com) to check
+  it is up to the same level, following /docs/standards/REFERENCE_COMPARISON.md. Always
+  required when a non-Claude agent (e.g. Freebuff) did the work. Write
+  /docs/reviews/phase-N-vs-reference.md and fix every "below" row inside the approved
+  specs. Compare level only; never copy their art, styling, text, sounds, code or data.
 
 DEFINITION OF DONE FOR EACH PHASE
 Reply with exactly these parts:

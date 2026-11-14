@@ -21,7 +21,7 @@ The ground the city stands on: hills, valleys, rivers, lakes and coast. Players 
 | Flat lot | Stamps a level rectangle 1×1 to 32×32 | same |
 | Pond / Lake | Digs and fills with water | dig volume + `terrain.cost.waterFill` per m² |
 | Canal | Width 1 or 2 cells, follows the drag | per metre (`terrain.cost.canalPerMetre`) |
-| Fill water | Removes a water body to its bed height | per m² |
+| Drain water | Removes a water body to its bed height | per m² |
 | Beach | Sand slope at a shoreline | per m² |
 | Hill / Mountain | One-click stamp with procedural erosion | fixed price per stamp |
 | Erosion | Runs erosion on the brush area | per second |
@@ -86,7 +86,7 @@ The ground the city stands on: hills, valleys, rivers, lakes and coast. Players 
 | --- | --- |
 | Sandbox | Free, no locks |
 | Classic | Costs as listed |
-| Tough | Costs × 1.5 (`modes.tough.terrainCostMult`) |
+| Tough | Costs × 1.25 (`modes.json` `buildCostMult`, one number shared with roads). **Changed from × 1.5 by the owner on 2026-11-15**; the old key `modes.tough.terrainCostMult` no longer exists. |
 | Scenarios | Per scenario: may disable terrain tools |
 
 ## 10. Data & saving
@@ -130,6 +130,10 @@ Terrain shader with blended ground types, cliffs and retaining walls (3 LODs: fu
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. Not built yet.
 
+**Built and tested 2026-11-14 (Phase 1 slice):** all 14 tools, brush sizes/strength/edge, every blocked case, money rules per mode, one-stroke undo with exact refund, Ctrl 1 m steps, Shift straight stroke, Alt height eyedropper, elevation view. Tests: `src/engine/terrainEditor.test.ts`, `src/engine/preview.test.ts`, `src/engine/world.test.ts`, `tests/e2e/phase1.spec.ts`. Not yet: retaining-wall visuals and terrain LODs (no buildings yet; speed target met without LODs), dust/ripple particles and sounds.
+
+**Rename 2026-11-14 (owner):** the tool called "Fill water" in the approved draft is now **Drain water** everywhere the player sees it, because "fill" read as "add water". Behaviour, rules and data ids (`fill-water`, `terrain.tool.fillWater`) are unchanged.
+
 ## 19. Variants
 
 | Tool | Shape | Size range | Cost rule | Blocked by |
@@ -143,7 +147,7 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 | Pond | brush | 8–24 m | dig + fill | flooding buildings |
 | Lake | area | up to 64×64 cells | dig + fill | flooding buildings |
 | Canal | line | width 1–2 cells | per metre | roads without bridge |
-| Fill water | area | one water body | per m² | — |
+| Drain water | area | one water body | per m² | — |
 | Beach | brush at shore | 8–24 m | per m² | buildings |
 | Hill | stamp | 64–128 m | fixed | buildings, roads |
 | Mountain | stamp | 128–256 m | fixed | buildings, roads |
@@ -180,6 +184,6 @@ Underground caves, dynamic water flow simulation, tides, volcanoes erupting.
 ## Open questions
 All four were **approved as drafted by the owner on 2026-11-13**:
 1. ~~Cell size~~ — 8 m.
-2. ~~Terrain cost~~ — 1 per m³ moved; Tough × 1.5.
+2. ~~Terrain cost~~ — 1 per m³ moved; Tough × 1.25 (was × 1.5 when approved on 2026-11-13; the owner moved Tough to one shared `buildCostMult` of 1.25 on 2026-11-15, see DECISIONS).
 3. ~~Hill/mountain lock~~ — unlocks at 500 residents in Classic/Tough.
 4. ~~Height limits~~ — max 400 m, min −60 m.

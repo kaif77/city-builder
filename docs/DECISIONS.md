@@ -2,6 +2,206 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-15 — Piece C-2.2.2: Arc, minimum radius, rounded L corner, and the C-2.2.1 fixes (Claude)
+
+- **Arc = three points.** Click the start, click a point the curve passes through, click the end (a drag also works for any click). The road is the circle through the three points (`src/engine/roadCurve.ts`). `RoadEdge.curve` holds that middle point (`{cx, cz}` = a point ON the arc), so the save format did not change and old saves with `curve: null` load as before. Esc or right-click goes back one point (middle point, then start); only then does the next Esc put the tool away. Before the middle point is picked the ghost is a straight guide line. Three points in a line make a straight road.
+- **Refusals.** Radius below the type's `minRadiusMeters` → `msg.roads.tooSharp` ("needs a turn at least N m wide"); the whole drag is red because the fault is the whole bend. A bend turning more than 270° → `msg.roads.invalidShape`, bad cells are those near the two ends where the arc folds back on itself. A 3-point arc cannot cross itself in any other way. Every other rule (house, water, steep, money, off the map) works along the curve.
+- **Rounded L corner.** Straight mode's L is now straight stub + arc + straight stub (up to 3 edges, 4 nodes, one undo step). The corner radius is the type's `minRadiusMeters`, shrunk when a leg is short (`cornerCut`): it never refuses an L on its own, and a stub that would be left shorter than the 8 m minimum is dropped instead. The corner arc is validated like any other piece, so a house tucked inside the corner is now free while one on the arc is red. The pill still shows the two legs ("64 + 24 m (86 m in all)"); the total is the real built length, a little less than the legs' sum because the corner is cut.
+- **Wide roads (F-03).** A wide road now claims the thin walk along its line plus every cell whose centre is under the drawn 16 m ribbon. The ribbon sits half a cell to the left of the centre line (looking from the lower end), as a true perpendicular offset, the same for lines and arcs. Test at 0°, 27°, 45°, 60°.
+- **Numbers on refusals (F-01/F-02/F-06/F-08).** A refused road carries the whole drag's length, price, trees and worst grade; the pill reads "{reason} · 64 m · ◉ 675". Pieces of one road are summed once and a tree on a joint is priced once.
+- **Shape is visible (F-05, owner choice).** Straight stays the default. The road panel's settings row shows "Shape: Straight (L) · G" (a button), and **G** cycles Straight → Free angle → Arc. Changing shape drops a half-drawn road.
+- **Shift (F-07).** The preview is redrawn the moment Shift goes down or up, and when the window loses or regains focus.
+- **Mesh (F-04).** Ribbons follow the curve and the ground. The cap that fills a joint was wound face-down; now face-up. Only the best road at a node draws the cap (no two greys), and two roads meeting in a straight line (a rounded corner) get no cap at all.
+- **Limits, on purpose, until junctions (2.3):** a curved road cannot be joined on its side (only at its ends); a drag along an existing curve can only be "already there" if every cell is covered; the wide-road ribbon of a straight stub and the arc beside it can sit on different sides of the centre line at a corner (the side comes from each piece's direction): look at it in the wide-L review picture before 2.3.
+- **Docs.** `docs/specs/terrain.md` now says Tough is × 1.25 (one shared `buildCostMult`), as the owner decided on 2026-11-15, instead of × 1.5 with the removed key. F-10 (toast over the live line) is carried.
+
+## 2026-11-15 — Step C-2.2a: refused drags mark only the bad cells; two-step Esc; click message; local grid (Claude)
+
+- **Red cells only where the fault is.** `planRoad` now returns `badTiles` for refusals that sit in particular cells: a building or scenery, water, a road in the way, a stretch that is too steep. The whole drag stays on screen in neutral grey; only `badTiles` are red and hatched (a second footprint layer in `CityScene`). Refusals about the whole drag (not enough money, off the map, too short) keep the whole footprint red. Every stretch of a drag is now checked, so all offending cells show, not just the first one; the reason text comes from the first refusal and the red cells are all stretches refused for that same reason. The pill keeps length and price beside the reason (unchanged label code).
+- **Crossing a road (interim, until C-2.3):** the reason is `msg.roads.crossingLater` ("A road is in the way. Crossing roads arrives in the next update."), with the crossed cells red. If a building is also in the way, the building is named instead.
+- **Two-step Esc (C16):** with a road drag in progress, the first Esc drops only the drag; the next Esc (or a right-click with no drag, already working) puts the tool away. The hint "press Esc to put it away" stays true.
+- **Click without a drag (C8):** the pill shows `msg.roads.tooShort` in red for 2 seconds (`pillNote` in `GameScreen`); starting a new drag clears it. Pointer-up after a real but too-short drag still uses the toast as before.
+- **Faint local grid (C7):** 5 x 5 cells of thin white lines draped on the ground around the hover tile while a road tool is armed (`CityScene` `localGrid`). Fixed size, cheap (60 line segments, rebuilt only when the tile changes).
+- **Not changed:** steep refusals mark the whole stretch (grade is measured per stretch, not per cell); the terrain-panel chip hover bug stays for a HUD pass. `docs/specs/roads.md` aspect 19 now lists the new prices.
+
+## 2026-11-15 — Step 2.2a: our own road prices, our own tab names (F-2.2a, built by Freebuff)
+
+Owner answer Q6 ([`reviews/phase-2-roads-vs-cityrt-live.md`](reviews/phase-2-roads-vs-cityrt-live.md) section 6). Our 12 prices used to be another game's list, and so did the four tab names. Both are now our own writing. Data and text only: no road rule, shape, check or save format changed.
+
+**The price rule in plain words.** A tile's price starts at a base of **45 Coins** for one plain lane on one cell of ground. Three things multiply it:
+
+1. **Lanes:** 1 lane ×1.00, 2 lanes ×1.45, 4 lanes ×2.55. A people-only street counts as 1 lane.
+2. **Width:** a 1-cell road ×1.00, a 2-cell (wide) road ×1.10 — a wide road pays for the extra strip of land and kerb.
+3. **Class mark-up:** what the road is for and how much finishing it carries — plain local street ×1.00, a one-way pair ×1.20, a paved people street ×2.30, a kerb-side street ×2.35–2.68 (trees, parking bays, sidewalks, a named main street), a motorway-class road ×1.55–2.35, and a motorway ramp ×4.75 (it is short but every tile of it carries merge lanes, barriers and signs).
+
+The result is rounded to the nearest multiple of **5 Coins**, so no price looks like a copied exact figure and every price is easy to read at a glance. Upkeep per tile was **not** changed: the money balance and the upkeep side of the economy stay exactly where the owner approved them.
+
+**The checks the rule had to pass** (all are automated tests in `src/ui/RoadPanel.test.tsx`):
+- no type keeps its old number, and no type takes any number from the old list;
+- every price stays within **±25 %** of its old price, so the game's money balance is unchanged in practice;
+- the **order** is kept — a walking street and the one-lane one-way stay the cheapest, the highway stays the dearest, and every step between them is in the same place as before;
+- every price is a whole multiple of 5.
+
+**Old → new price per tile (Coins):**
+
+| Type | Old | New | Change |
+| --- | --- | --- | --- |
+| One-way street (1 lane) | 50 | **45** | −10 % |
+| Street | 60 | **65** | +8 % |
+| Wide one-way street | 70 | **80** | +14 % |
+| Walking street | 90 | **105** | +17 % |
+| Boulevard | 140 | **125** | −11 % |
+| Tree-lined street | 150 | **155** | +3 % |
+| Street with parking | 160 | **170** | +6 % |
+| Main street | 165 | **175** | +6 % |
+| Four-lane road | 180 | **195** | +8 % |
+| Highway ramp | 200 | **215** | +8 % |
+| Avenue | 240 | **235** | −2 % |
+| Highway | 320 | **295** | −8 % |
+
+**Why these numbers and not a rounder set:** the old list itself rises in steps that a pure lane/width formula cannot follow (a ramp cost four one-way streets, and a boulevard cost less than a four-lane road). Since the owner asked to keep every price within ±25 % of today's, the class mark-up column is how the curve keeps its shape while the exact figures become ours. The mark-ups are our own choice and can be tuned later without touching any rule.
+
+**Tab names (English only; ids and test ids unchanged):**
+
+| id | Old label | New label |
+| --- | --- | --- |
+| `streets` | Streets | **Local** |
+| `curbside` | Curbside | **Kerbside** |
+| `wide` | Wide | **Main roads** |
+| `highway` | Highway | **Motorway** |
+
+The type names inside the tabs were already our own writing and did not change. `docs/specs/roads.md` aspect 5 now lists the new names.
+
+## 2026-11-15 — Phase 2 work split: Freebuff builds the low-risk parts ("Option B")
+
+**Owner rule (chat, 2026-11-15):** to save Claude tokens, Freebuff may now build Phase 2's data and text (prices, names, English strings), panel UI with no road rules, art and looks (lamps, markings, kerbs, bridge decks, pillars, portals, roundabout islands, far-zoom colour), and tests, bug hunts and reference comparisons. Road shapes, the road graph, placement checks and refusal logic, structures placement, junction/roundabout placement, drag input, undo, saves and the city-link check stay Claude-only. **Why:** most remaining Phase 2 sessions are looks, panel and data work; the hard logic is a small set of files. **Safety:** each Freebuff piece names its allowed files, stops and writes a "needs-claude" note when it hits Claude-only code, and is reviewed by Claude (diff + tests) before the owner commits. Written into AGENTS.md ("PHASE 2 EXCEPTION") and the build guide's master instructions; the work-split table (F-/C- pieces) is in `docs/phases/phase-2.md`. The build guide was also missing the 2026-11-14 Claude-only rule; that bullet was added with this change.
+
+## 2026-11-15 — Roads: owner answers after the live play test vs the reference
+
+Source: [`docs/reviews/phase-2-roads-vs-cityrt-live.md`](reviews/phase-2-roads-vs-cityrt-live.md) section 6. The owner picked the recommended option for all six questions in chat.
+
+- **L-shape roads (Q1):** the Straight tool gets an L-shape mode — one drag lays two grid legs joined by a rounded corner. The Free tool keeps one straight line at any angle. **Why:** fastest way to lay a city block; the reference's main road gesture. Built in step 2.2.
+- **Pencil curve (Q2):** "Curve" becomes a pencil tool (the road follows the pointer trail, smoothed, checked against `minRadiusMeters`). The approved 3-point curve becomes the "Arc" tool. **Why:** freer drawing without losing the precise tool. Step 2.2. Changes `roads.md` aspect 5 toolbar meaning (owner approved).
+- **Click and dead ends (Q3):** a click without a drag shows `msg.roads.tooShort` ("That road is too short."), so a click is never silent. **Every** dead end gets a turning circle, replacing the "> 64 m" rule in `roads.md` aspect 4. Message in step 2.2a, turning circle in step 2.5.
+- **Roundabout options (Q4):** 2 sizes and 3 centre islands (grass, tree, fountain; our own designs). Clicking an existing roundabout offers removal. This replaces the three sizes (mini / medium / large) in `junctions.md`; sizes are PROPOSED as small = 16 m and large = 28 m radius (the old medium and large). Step 2.3.
+- **Link to the city (Q5):** new cities start with a road built from the map's `edgeConnections`; a new road not joined to that network shows a "not linked to the city" warning in the pill but still builds. Step 2.6.
+- **Originality (Q6):** our road prices and tab names matched the reference exactly (from `CityRT Catalog Data.md`). Step 2.2a replaces them with our own price curve in `roads.json` and our own tab names. **Why:** AGENTS.md forbids copying another game's data or text.
+- **Also added:** step **2.2a** (quick fixes inside the 2.1 scope) to the Phase 2 plan, before 2.2.
+
+## 2026-11-15 — Step 2.1 bug-hunt fixes: choices Claude made
+
+- **Trees (P2-B-03):** built to the owner rules of 2026-11-14 (`treeClearCost` ◉ 25 PROPOSED, cut on build, restored on undo, dropped again on load).
+- **Overlap (P2-B-04):** built with `upgradeRank` per type (order from `junctions.md`: pedestrian < one-way < street < curbside/main street < boulevard < four-lane < avenue < highway; ramp ranks with the wide one-way). Open point 2 of the brief kept as recommended: a drag that crosses a road without a node there stays refused until 2.3. Overlap is handled when the drag runs along existing roads between nodes; a partly-overlapped road without a node is not split.
+- **Wide hover square (P2-B-02):** direction is unknown before the drag, so the square shows a 2×2 block (one cell east and south) and is red if any of those cells is blocked. This can be stricter than the finished road; refine in 2.2 when the shape tools exist.
+- **Money (P2-B-07, P2-B-08):** the hover refuses only below the cheapest possible road of the type (cost × cheapest ground × mode), the same number in pill and toast. All road prices are whole coins.
+- **Terrain over road (P2-B-06):** a brush centred on a road cell is red. A brush beside a road stays green (the ground beside it does change); a brush over a building keeps its older behaviour.
+- **Pressed without moving (P2-B-10), RMB cancel (P2-B-01), release over a panel cancels (P2-B-09), off-map red pill (P2-B-05), label flips at edges (P2-B-15), round caps at joins (P2-B-14).**
+- **P2-B-11 left alone:** the Phase 0 e2e test asserts hidden bottom-bar labels at 375 px. Changing it is a HUD decision, not a road bug.
+
+## 2026-11-14 — PROPOSED (needs owner OK): Build panels share the terrain panel's tile layout
+
+**What:** every build panel in the game (Roads, Zones, Utilities, Services, Parks, Landmarks, Surfaces, Bulldoze, Terrain) uses one layout: header + Close, tabs, small uppercase group headings, the same small square tile (icon on top, short name, one short line with the number a player compares — usually the price), one settings row for panel-wide controls, and one live strip. Numbers that do not fit on the tile go in the tooltip and the live strip, never in a third faded line on the tile. No panel invents its own tile size, type scale, locked look or live strip.
+
+**Why:** the terrain panel (key `\`) has small tiles with icons, a settings row and a live strip; the road panel (key `T`) ended up with wide info cards, a flat colour bar where an icon should be, three lines of 9.9 px faded text and no settings row. The owner read the two panels as two different games. Nothing in the spec or the feature standard said panels must match, so the road panel drifted while it was being built. One written rule stops the same drift in Zones, Utilities and Services, which are built by cheaper models and will be the next panels after roads.
+
+**Scope:** it fixes the look, not the rules. Road costs, lanes, speeds, capacity, unlocks and validation are untouched; the road panel keeps its tabs and its test ids. It also closes **P2-B-12** (capacity now shown in the tooltip and live strip; the numbers already exist in `roads.json`) and **P2-B-13** (price always shown, with a "Free" tag in Sandbox).
+
+**Built 2026-11-15 (Claude, step 2.1 panel work):** the road panel now uses the terrain tile layout with Freebuff's three recommended answers unchanged (the owner did not contradict them): short tile names, price on every tile plus a "Free" tag in Sandbox, capacity as "{n} veh/h". Tiles are 66–81 px wide and 56 px tall (70 px when locked, because of the "500 people" line) — the prep note guessed 62 px; the real height follows from the glyph + two 0.72rem lines. Icons come from `roads.json` (`icon.surface`, `icon.marks`, plus `group` in Streets) via `src/ui/roadGlyphSpec.ts` / `RoadGlyph.tsx`. Highway and four-lane roads look the same in the glyph (the data does not tell them apart except by colour); add a mark if the owner wants them distinct. The shared rule for ALL panels is still waiting for the owner's OK and `FEATURE_STANDARD.md` is not edited. Earlier text of this entry follows.
+
+**Not built, not approved (as written before the build):** Phase 2 is Claude-only, so this entry records the proposal only; the notes, measurements, an acceptance checklist and a 5-step plan for Claude are in `docs/reviews/road-panel-ui-prep.md`, and the spec text is in `docs/specs/roads.md` aspect 5 (marked PROPOSED). The copy-ready paragraph for `docs/standards/FEATURE_STANDARD.md` is in that review file, section 11 — the standard was not edited. The three questions were answered on 2026-11-14 with the recommended options — short tile names, price on every tile (with a "Free" tag in Sandbox), capacity as "{n} veh/h" — written in on the owner's instruction to "write them in". Because the owner did not name an option, these are recorded as Freebuff's recommended answers applied on request, not as the owner's own choice; if the owner picks a different option, only the tile names, the price line and the capacity string change. The paste-ready Claude prompt is `docs/prompts/claude-road-panel-ui.md`.
+
+**Out of scope:** P2-B-11 (bottom-bar labels hidden below 900 px) and B-08 (top-bar overflow) are separate HUD fixes; this layout change must not make them worse and does not attempt to fix them.
+
+## 2026-11-14 — Owner rules after the 2.1 play test: trees on the route, and drawing over a road
+
+Owner decisions given in chat after reading `docs/reviews/phase-2-step-2.1-bug-hunt.md` (they close **P2-B-03** and **P2-B-04**). Written up for Claude in `docs/reviews/phase-2-step-2.1-owner-fixes-brief.md`. **Not built:** steps 2.1+ are Claude-only, so Freebuff recorded the rules and wrote no code.
+
+- **Trees and woods (P2-B-03):** a road through trees is **built**, and the trees in its path are **cleared automatically**. Charge a small clearing price per tree — `treeClearCost` = **◉ 25 per tree (PROPOSED** until the owner sees it in play**)**, in `roads.json`. The hover stays **green** and the label says how many trees go, e.g. `Street · 64 m · ◉ 480 · clears 7 trees`. **Undo puts the trees back** and refunds the clearing price. Scenery buildings (stone barn, fishing shed) still block: red square, same reason as today.
+- **Drawing the same road over itself (P2-B-04):** it is **free and not an error**. Charge only the part of the drag that is new road. If the whole drag already lies on the same type, build nothing, charge nothing, and the label reads **“Already a Street here” in neutral grey** (a third preview state, not red). A **cheaper** type drawn over a better road keeps the better road and charges nothing. A **better** type drawn over a cheaper one is an **upgrade** and costs only the **difference** in price.
+- Because these change behaviour, `roads.md` must gain these lines (aspects 3, 4, 6, 19 and 21) as part of the step, and `junctions.md` needs a type order for “better/worse” covering all 12 types (prep gap **J-06**).
+- Freebuff may re-test the result afterwards (a read-only play test), but the code, the spec edits and the tests are Claude's.
+
+## 2026-11-14 — Step 2.1 built: road graph, straight roads (Claude choices)
+
+- **Graph, not tiles:** roads are nodes + edges in metres (`roadGraph.ts`); `world.roadCells` stays as the fast lock for terrain and is kept in step by the graph (a cell can belong to several roads). One undo step = one `RoadChange` (nodes and edges added or removed), so a split road restores exactly.
+- **Save version 2** (`roads: {nodes, edges, nextNode, nextEdge}`); migration 1 → 2 turns an old tile list into one short street per tile. Edge cells are not saved; they are rebuilt from the shape on load.
+- **Numbers in `roads.json`** (spec said "roads.json" but none existed): catalogue from roads.md aspect 19, snap 6 m, min length 8 m, `joinReachMeters` 24 (PROPOSED: how far a new road may overlap the road it joins), `gradeSampleMeters` 8, slope cost table 0–3 % x1, 3–6 % x1.15, 6–10 % x1.35, above x1.6 (PROPOSED, gap R-05).
+- **Wide roads (owner Q1 = b):** the road claims the cells near its centre line plus one extra row on one side (same side whichever way it is drawn). PROPOSED until seen in play; refined with curves in 2.2.
+- **Messages:** off-map reuses `msg.place.outOfBounds` ("Outside the map"; the spec's `msg.place.outside` does not exist). "Blocked by {name} and {n} more." is a new key `msg.place.blockedMore`, so the terrain wording is untouched. Water under a road uses `msg.place.water` until bridges (2.4).
+- **Road tool id** is `road` (the bottom-bar category is `roads`); opening the Roads panel arms the tool, closing it disarms.
+- **Tough mode:** roads x1.25 (roads spec) while terrain is x1.5 — left as is, one shared number to decide later (prep gap R-13).
+- **Not copied:** screenshots 10 and 115 were used for behaviour only (panel with type cards, red blocked square). No reference art, text or styling.
+
+## 2026-11-14 — Phase 2 road questions answered (owner chose the options)
+
+Freebuff's prep (`docs/reviews/phase-2-prep.md`, section 6) asked 5 questions. Claude checked the prep against the code and recommended the answers; the owner accepted them.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| Q1 | Road width on the 8 m grid | **(b)** Narrow types (streets, one-way, pedestrian, curbside, main street, ramps) claim 1 cell. Wide types (4-lane, avenue, boulevard, highway) claim 2 cells. Claude chose (b) over Freebuff's (a) because a 6-lane highway squeezed into 8 m looks wrong, and zones/buildings in Phase 3 line up along the road edge, so the footprint must be honest. The exact cell count per type goes into `roads.json` in step 2.1 as a data value (PROPOSED until the owner sees it in play). |
+| Q2 | 12 m / 8 m minimum curve radius on an 8 m grid | **(a)** Keep the spec's radii. Curves are smooth splines; the road claims every cell its width passes through. Radius is a shape rule, not a tile rule. |
+| Q3 | Who sets the bridge span limit | **(a)** The road type's max span wins (street 64 m). Arch and cable styles apply only to road types whose span limit reaches them. |
+| Q4 | Bulldoze confirm on a drag-box of road tiles | **(a)** Roads never ask (roads spec wins). Other things still confirm over 10 items. |
+| Q5 | Which lifecycle rows count as "tested" in Phase 2 | **(a)** Test Preview → Built, Preview → none, Built → upgrade, Built → bulldozed, and undo/redo. Worn, Wrecked and repair rows are marked "later phase" in the specs and not counted for Phase 2. |
+
+**Why:** Q1 and Q4–Q5 shape step 2.1's data model and tests; Q2–Q3 shape steps 2.2 and 2.4. Deciding now stops each Claude session from re-asking.
+
+## 2026-11-14 — Claude-only phases: token-saving workflow (owner request)
+
+The owner is running short on Claude tokens and also has Freebuff (DeepSeek). Options considered: (1) keep Claude but work more cheaply, (2) let Freebuff do the no-code prep, (3) let Freebuff write part of the road code. Chosen: **1 + 2**. Roads are the base for traffic (Phase 11), so road code stays Claude-only.
+
+- Other models may do **prep and check work with no code** in a Claude-only phase: spec-gap lists, test checklists, bug/risk lists, docs. Prompt: `docs/prompts/freebuff-phase-2-prep.md` → `docs/reviews/phase-2-prep.md`.
+- Claude works the phase in **small steps, one session each** (Phase 2 steps 2.1–2.6 in `docs/phases/phase-2.md`). Sonnet for routine steps, Opus for curves/height, junctions and bridges. Short sessions are cheaper because every message re-reads the whole history.
+- Read only the spec sections a step needs; use text page reads and take one screenshot for the final proof.
+- `NEXT_SESSION_PROMPT.md` is rewritten after every **step**, not only every phase. The old single-session Phase 2 prompt is in `docs/prompts/old/2026-11-14-phase-2.md`.
+
+## 2026-11-14 — "Fill water" renamed to "Drain water" (owner request)
+
+After the bug hunt the owner pointed out that "Fill water" reads as "add water" when the tool does the opposite: it removes a water body and leaves its bed. Renamed in the English label (`terrain.tool.fillWater` = "Drain water"), the refusal message ("There's no water here to drain."), the spec (`terrain.md` aspects 2 and 19) and `PROGRESS.md`. Internal ids (`fill-water`, cost rule `fill`, key `fillWater`) and all rules/costs are unchanged, so no test or save format is affected.
+
+## 2026-11-14 — Water tool rules after the play-test bug hunt (owner chose the options)
+
+Fixes for `docs/reviews/phase-1-bug-hunt.md` B-01 to B-07 and B-09 (B-08, the top bar, is Phase 0 HUD work and is left for another agent).
+
+- **One water body, one level** (spec aspect 2 and 21). Pond, Lake and Canal next to or on existing water take that water's level instead of making a new one from the ground. If new water links two bodies at different levels, the whole body drops to the lower level (cells left above it go dry); water on the map edge (the sea, rivers) always keeps its level. The hover warns: "This joins two waters: the higher one drops to the lower level".
+- **Pond / Lake / Canal on existing water does nothing and costs nothing** (owner choice). The hover is red: "This spot is already water." Cells that are already water are never dug deeper or charged again. A Lake or Canal may still start on water and drag onto land.
+- **The sea can't be drained** (owner choice). Fill water is refused on any body that reaches the map edge (sea, and rivers that leave the map): "The sea and rivers that leave the map can't be drained." The Fill water label now counts the whole body it will remove, not the 1 cell under the pointer.
+- **Raising ground over water drains it** (owner choice). After any stroke, cells whose ground is now at or above their water are cleared in the same undo step, so no hidden water is left behind. Undo brings it back.
+- **Cost label = real charge.** The Raise/Lower/Smooth "per second" price now counts the corners the editor really moves (the same rule as the charge), so 1 s of holding costs what the label says. Pond and Beach are charged per cell painted, so their labels show a price, not "/s". Level shows its target height ("Level to 12.4 m"). "1 cell" / "5 cells" plurals; "Free in Sandbox" no longer gets "/s" stuck on.
+- Saves do not store water yet (Phase 14), so no old save can carry the mixed levels older builds made.
+
+## 2026-11-14 — Phase 1 technical choices (terrain, maps, camera)
+
+- **Units:** the 3D scene uses metres (1 cell = 8 m, `balance.json → terrain.cellMeters`); heights are metres. Camera limits in `balance.json → camera` now mean real metres.
+- **Height grid and chunks:** one height per cell corner; the ground is drawn as 32 × 32-cell chunks (`terrain.canvas.chunkCells`) and only chunks a stroke touched are rebuilt. Picking uses our own ray march over the height grid instead of GPU picking, so it is exact and cheap.
+- **Corners next to buildings are locked:** a brush never moves a corner that touches a building, road or scenery cell, so buildings stay level (spec: "cells under any building are locked"). The retaining-wall visual comes with player buildings.
+- **Money for strokes** is charged from the ground actually moved each frame (each corner = one cell of ground), never from an estimate, so undo refunds exactly what was paid. A stroke that moves nothing makes no undo step.
+- **Raise rate:** `terrain.brush.heightPerSecond` (2.6) is the rate at the default 50 % strength, matching the spec label "Raise +2.6 m … 50 %"; 100 % is 5.2 m/s.
+- **Brush shape:** square and tile-snapped only (no round/square switch as the reference has). Our placement rule needs a tile-snapped footprint, and every cost is per cell.
+- **Hill and Mountain sizes** follow spec aspect 19 (hill 64–128 m, mountain 128–256 m): PROPOSED 12 cells / 20 m high and 24 cells / 60 m high (`terrain.forms`). The previous draft numbers (4 and 8 cells) were below the spec range.
+- **Tool size limits** in `terrain.json`: Pond and Beach stop at L (24 m), Erosion starts at M (16 m), per spec aspect 19.
+- **Fill water** on dry ground is refused with "There's no water here to fill." (new message) rather than showing green for an action that does nothing.
+- **Start money bonus** for hard maps (spec aspect 8 / variants table: Tea Slopes +20 %, Coral Bay and Twin Lakes +10 %) is applied on top of the mode's start money.
+- **Map thumbnails** are drawn at runtime from the generated land (a paper-tinted top view) instead of pre-rendered image files: no extra files to ship, and they always match the land.
+- **Graphics level:** software renderers and phones get "low" automatically (no shadows, redraw only on change, ~4 redraws a second when idle); `?quality=high|low` overrides. Real graphics cards get sun shadows at 60 fps.
+- **Test hook:** the scene exposes `window.__terra` (project a cell to the screen, read the world, centre the camera). Browser tests use it to hover exact cells; it holds no secrets. Remove or hide behind the developer panel before release.
+- **Test port:** `playwright.config.ts` reads `E2E_PORT` (default 4173) so a run can avoid a dev server another session already has open.
+- **Scenery and bulldoze:** map scenery is not player-built (owner choice A); bulldozing it gives no refund and can be undone. The Phase 0 "protected" refusal is kept for buildings marked protected.
+
+**Differences from the reference (on purpose):** 3 wizard steps (our spec) instead of 2; 4 maps for v1 (our spec); Erosion instead of a Flood tool (our spec); the map is a finished block with earth walls rather than land to the horizon. See `docs/reviews/phase-1-vs-reference.md`.
+
+## 2026-11-14 — Reference comparison before every "phase done"
+
+**Owner:** when Freebuff (or any agent) finishes development, compare it with cityrt.com to make sure it is up to that level. **Decision:** a new standard, `docs/standards/REFERENCE_COMPARISON.md`, and a rule in AGENTS.md. Before the done report, the agent compares completeness, behaviour, feel, visual quality and robustness feature by feature, writes `docs/reviews/phase-N-vs-reference.md`, and fixes every "below" row inside the approved specs. **Why:** cheaper models tend to stop at "it works"; a written side-by-side check keeps quality up. **Limits:** this compares level only. The originality rules are unchanged: no downloading, scraping or copying of their files, art, styling or text; reference screenshots stay private in `/screenshots`.
+
+## 2026-11-14 — Hard phases are Claude-only
+
+**Decision:** Phase 1 (terrain), Phase 2 (roads), Phase 11 (traffic and transit) and the walk/drive modes in Phase 15 may only be built or changed by a Claude model. Other models must stop and tell the owner. Everything else may use cheaper models. These are the "Hard" phases of the tools plan, mapped to the current phase numbers (the plan file still uses the older numbering: its 1, 2, 8, 9 are our 1, 2, 11 and 15).
+
+**Why:** these phases need 3D maths, pathfinding and physics where free models fail repeatedly and break working features.
+
+**Note:** this is an instruction in AGENTS.md; it cannot technically stop a tool, so check which model is running before you start these phases. The Agent Build Spec also lists other Claude-preferred work (stretchable lot meshes, fire spread, 50-year balance tuning, final review); those are not yet locked. Say so if you want them added.
+
 ## 2026-11-14 — All 40 MVP buildings approved
 
 **Owner:** "Approve parks". Pocket Park, Playground, Town Green, Picnic Grove and Ball Field are approved, so every MVP building (8 categories × 5) is owner-approved. Still to do before they appear in the game: placement on lots, detail-level switching, animation of moving parts, and mesh merging/instancing for the speed target. Phase 1 is still unfinished.
@@ -198,3 +398,12 @@ The Phase 0–2 specs were approved later the same day (see above).
 - Game modes are named Sandbox / Classic / Tough / Scenarios (Classic replaces "Career"). Pending owner confirmation.
 - `AGENTS.md` was created from the Build Guide's Master instructions, with the spec rule appended.
 - Research screenshots of the reference game are git-ignored and must never be published.
+
+## 2026-11-15 — Piece C-2.2.1 built: L-shape, Free, Shift snap, clean diagonals, one Tough number (Claude choices)
+
+- **Straight = L-shape.** A drag whose start and end are not on one grid line becomes two grid legs (the longer leg first), planned as ONE road: one price, one money check, one undo step, one shared corner node (`planRoadShape` / `planLegs` in `roads.ts`). A drag on a grid line stays one road. The pill shows each leg ("64 + 40 m"). **Corner is sharp for now** (the owner asked for a rounded corner): rounding needs `RoadEdge.curve`, which arrives with Arc in C-2.2.2, so the L's corner gets rounded there. If an L's corner would land on the side of an existing road it is refused with the interim `msg.roads.crossingLater` until junctions (2.3).
+- **Free = one straight line at any angle** (what Straight did before). Shape state lives in `GameScreen` (`roadShape`, default `straight`) and is exposed as `window.__terraRoad.shape / setShape` for tests and for Freebuff's panel buttons (F-2.2). No hotkey yet.
+- **Shift = 15° snap** (step from `roads.snap.angleStepDeg`): the end tile is moved onto the nearest 15° ray about the start tile. **My choice:** in Straight mode Shift gives one straight line at the snapped angle instead of an L, so diagonals stay reachable until the Free button exists. Takes effect on the next pointer move after Shift is pressed.
+- **Clean diagonal band.** `segmentCells` no longer takes every cell within 6 m of the line (a 3-cell-thick band at 45°). It walks the centre line (`lineCells`): axis roads stay one cell wide; other angles are a thin edge-joined staircase (one cell per step), the same whichever way the road is drawn. Wide roads add their one extra row as before (PROPOSED).
+- **One Tough number (owner confirmed 1.25):** `modes.json` now has `buildCostMult` (Sandbox 0, Classic 1, Tough 1.25) used by roads AND terrain tools; the old `roads.json modes` and `balance.json terrain.modes.toughCostMult` are gone. Terrain Tough prices drop from x1.5 to x1.25; the terrain test was updated.
+- **Chip hover bug fixed once:** `button.chip.active` and `button.terrain-tool.armed` keep their dark fill under hover/focus in every panel (rule right after the global hover rule in `styles.css`; test `src/styleTest/chipHover.test.ts` plus a browser hover check).

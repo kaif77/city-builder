@@ -64,6 +64,13 @@
     "undo": "Undo",
     "redo": "Redo",
     "day": "Day {day}",
+    "year": "Year {year}",
+    "mode": "Mode",
+    "style": "Style",
+    "sandboxMoney": "∞",
+    "approvalValue": "{value}%",
+    "home": "Home",
+    "homeHint": "Fly back to the town centre (Home key)",
     "play": "Play"
   },
   "speed": {
@@ -97,7 +104,8 @@
       "outOfBounds": "Outside the map",
       "water": "There is water here",
       "blocked": "Blocked by {name}",
-      "protected": "{name} is protected."
+      "protected": "{name} is protected.",
+      "blockedMore": "Blocked by {name} and {n} more."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -110,7 +118,35 @@
       "failed": "That undo didn't work. Nothing changed."
     },
     "lock": {
-      "style": "This style unlocks at {n} residents."
+      "style": "This style unlocks at {n} residents.",
+      "population": "Unlocks at {n} residents.",
+      "scenario": "Finish {scenario} to unlock this map."
+    },
+    "city": {
+      "nameEmpty": "Give your city a name.",
+      "nameLong": "That name is too long ({max} letters max)."
+    },
+    "wizard": {
+      "sizeNotOffered": "This map does not offer that size.",
+      "mapMissing": "Pick a map first.",
+      "loadFailed": "The land could not be built. Try another map."
+    },
+    "map": {
+      "loadFailed": "Couldn't build the land. Try again."
+    },
+    "terrain": {
+      "heldBy": "Can't move the ground here: held by {list}.",
+      "tooHigh": "That's as high as the land goes.",
+      "tooDeep": "That's as deep as you can dig.",
+      "wouldFlood": "Water here would flood {name}. Move it or dig elsewhere.",
+      "canalRoad": "A canal can't cut a road. Build a bridge first.",
+      "noWater": "There's no water here to drain.",
+      "alreadyWater": "This spot is already water.",
+      "cantDrainSea": "The sea and rivers that leave the map can't be drained.",
+      "waterEvensOut": "This joins two waters: the higher one drops to the lower level"
+    },
+    "money": {
+      "notEnough": "Not enough money for this. You need {cost}."
     },
     "redo": {
       "nothing": "Nothing to redo"
@@ -120,10 +156,20 @@
       "badFile": "That file isn't a city save.",
       "tooNew": "This city was made in a newer version. Update the game to open it.",
       "confirmDelete": "Delete {name} for good? This can't be undone.",
-      "unsavedPrompt": "Save your city?"
+      "unsavedPrompt": "Save your city?",
+      "newCityPrompt": "Save your city first?",
+      "newCityHint": "Starting a new city closes this one.",
+      "dontSave": "Don't save"
     },
     "saved": "Saved",
-    "toolNotReady": "This tool arrives in a later update."
+    "toolNotReady": "This tool arrives in a later update.",
+    "roads": {
+      "tooShort": "That road is too short.",
+      "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
+      "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
+      "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
+      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend."
+    }
   },
   "demo": {
     "cottage": "Little Cottage",
@@ -168,6 +214,218 @@
     "landmarkLabel": "Landmark",
     "hint": "This is a look test only. Building tools, growth and unlocks are not affected."
   },
+  "wizard": {
+    "title": "New City",
+    "subtitle": "Pick a place, give it a name, and shape the first piece of land.",
+    "step": "Step {current} of {total}",
+    "stepMap": "Pick a map",
+    "stepCity": "Your city",
+    "stepStart": "Start",
+    "next": "Next",
+    "back": "Back",
+    "start": "Build here",
+    "map": "Map",
+    "name": "City name",
+    "nameHint": "1 to 32 letters.",
+    "cityName": {
+      "prefix": {
+        "0": "Misty",
+        "1": "Coral",
+        "2": "Willow",
+        "3": "Amber",
+        "4": "Palm",
+        "5": "Harbor"
+      },
+      "suffix": {
+        "0": "Haven",
+        "1": "Reach",
+        "2": "Bend",
+        "3": "Field",
+        "4": "Bay",
+        "5": "Rise"
+      }
+    },
+    "style": "Style pen",
+    "styleHint": "This sets the default look for new neighbourhoods.",
+    "mode": "Mode",
+    "difficulty": "Difficulty",
+    "year": "Start year",
+    "size": "Map size",
+    "sizeCells": "{size} × {size} cells",
+    "sizeOption": "{size} × {size} · {km} km",
+    "summaryMoney": "Start money",
+    "summary": "Ready to build",
+    "summaryMap": "Map",
+    "summarySize": "Size",
+    "summaryName": "City",
+    "summaryStyle": "Style",
+    "summaryMode": "Mode",
+    "summaryYear": "Start year",
+    "startBonus": "Start bonus +{percent}%",
+    "selected": "Selected",
+    "loading": "Preparing your city",
+    "loadingShaping": "Shaping the land",
+    "loadingWater": "Placing water",
+    "loadingReady": "Getting ready",
+    "loadingTip": {
+      "0": "Flat land is cheaper to build on than a steep hillside.",
+      "1": "A river gives you water, but roads will need a bridge.",
+      "2": "Sand and rock cost more to build on than grass.",
+      "3": "You can reshape the ground at any time with the Terrain tools."
+    },
+    "loadFailed": "The land could not be built. Try another map.",
+    "mapMissing": "Pick a map first.",
+    "sizeNotOffered": "This map does not offer that size.",
+    "changeMap": "Change map",
+    "mapArrowHint": "Use the arrows, swipe the picture or pick a card below.",
+    "mapCount": "{current} of {total}",
+    "prevMap": "Previous map",
+    "nextMap": "Next map"
+  },
+  "map": {
+    "greenValley": {
+      "name": "Green Valley",
+      "desc": "A wide, gentle valley with a river winding through fields.",
+      "defaultName": "Green Valley"
+    },
+    "teaSlopes": {
+      "name": "Tea Slopes",
+      "desc": "Rolling green hills and forest, with a thin stream at the edge.",
+      "defaultName": "Tea Slopes"
+    },
+    "coralBay": {
+      "name": "Coral Bay",
+      "desc": "A warm coastline with a broad bay, sandy shore and quiet inland hills.",
+      "defaultName": "Coral Bay"
+    },
+    "twinLakes": {
+      "name": "Twin Lakes",
+      "desc": "Two calm lakes among soft hills, with marshland along the water.",
+      "defaultName": "Twin Lakes"
+    },
+    "blocker": {
+      "road": "road",
+      "building": "building"
+    },
+    "tag": {
+      "river": "river",
+      "flat": "flat",
+      "farmland": "farmland",
+      "hills": "hills",
+      "forest": "forest",
+      "coast": "coast",
+      "beach": "beach",
+      "lakes": "lakes"
+    },
+    "edge": {
+      "river": "river",
+      "stream": "stream",
+      "sea": "sea",
+      "lake": "lake"
+    }
+  },
+  "scenery": {
+    "fishingShed": "Fishing Shed",
+    "stoneBarn": "Stone Barn",
+    "teaHut": "Tea Drying Hut",
+    "watchtower": "Old Watchtower",
+    "beachHut": "Beach Hut",
+    "coastCottage": "Coast Cottage",
+    "boathouse": "Lakeside Boathouse",
+    "lakesideCabin": "Lakeside Cabin"
+  },
+  "mode": {
+    "sandbox": "Sandbox",
+    "classic": "Classic",
+    "tough": "Tough",
+    "sandboxDesc": "Unlimited money, no locks and free terrain edits.",
+    "classicDesc": "100,000 Coins and the normal rules.",
+    "toughDesc": "50,000 Coins and terrain edits cost 1.5× more."
+  },
+  "difficulty": {
+    "casual": "Casual",
+    "advanced": "Advanced"
+  },
+  "terrain": {
+    "group": {
+      "land": "Land",
+      "water": "Water",
+      "landforms": "Landforms"
+    },
+    "type": {
+      "grass": "Grass",
+      "forestFloor": "Forest floor",
+      "sand": "Sand",
+      "rock": "Rock",
+      "snow": "Snow",
+      "marsh": "Marsh",
+      "farmland": "Farmland",
+      "clay": "Clay",
+      "gravel": "Gravel",
+      "wetland": "Wetland"
+    },
+    "tool": {
+      "raise": "Raise",
+      "lower": "Lower",
+      "level": "Level",
+      "smooth": "Smooth",
+      "slope": "Slope",
+      "flatLot": "Flat lot",
+      "pond": "Pond",
+      "lake": "Lake",
+      "canal": "Canal",
+      "fillWater": "Drain water",
+      "beach": "Beach",
+      "hill": "Hill",
+      "mountain": "Mountain",
+      "erosion": "Erosion"
+    },
+    "brush": {
+      "size": "Size",
+      "strength": "Strength",
+      "soft": "Soft",
+      "hard": "Hard",
+      "edge": "Edge",
+      "sizeOption": "{key} · {meters} m",
+      "percent": "{value}%",
+      "meters": "{meters} m",
+      "width": "Canal width",
+      "widthOne": "1 cell",
+      "widthTwo": "2 cells"
+    },
+    "preview": {
+      "live": "{tool} {delta} m · {cost} · {brush} · {strength}%",
+      "perSecond": "≈ {cost}/s",
+      "level": "{tool} to {height} m · {cost} · {brush} · {strength}%",
+      "dig": "{tool} {delta} m · {cost} · {brush}",
+      "paint": "{tool} · {cost} · {brush}",
+      "stamp": "{tool} · {cost}",
+      "area_one": "{tool} · {count} cell · {cost}",
+      "area_other": "{tool} · {count} cells · {cost}",
+      "warning": "Held by {list}"
+    },
+    "tip": "Hold and drag the ground. Use the size and strength controls below.",
+    "elevation": "Elevation view",
+    "elevationKey": "Show height lines (Shift + \\)",
+    "pickTool": "Pick a tool, then hold and drag on the ground.",
+    "howTo": {
+      "brush": "Hold and drag on the ground. [ ] change size, Shift + [ ] change strength.",
+      "line": "Press where it starts, drag, and let go where it ends.",
+      "rect": "Drag a rectangle over the ground.",
+      "stamp": "Click once to place it."
+    },
+    "levelTarget": "Level to {height} m",
+    "levelTargetClear": "Use drag start",
+    "levelPicked": "Level height set to {height} m",
+    "elevationOn": "Elevation view on",
+    "elevationOff": "Elevation view off",
+    "lockedHint": "Unlocks at {n} residents.",
+    "lockedShort": "{n} people",
+    "freeInSandbox": "Free in Sandbox"
+  },
+  "loading": {
+    "title": "Preparing your city"
+  },
   "currency": {
     "coins": "Coins"
   },
@@ -183,6 +441,100 @@
   },
   "toast": {
     "undo": "Undone",
-    "redo": "Redone"
+    "redo": "Redone",
+    "terrainChanged": "Land changed",
+    "roadBuilt": "Road built",
+    "roadBuiltCost": "Road built · {cost}"
+  },
+  "cmd": {
+    "terrain": "Terrain edit",
+    "road": "Road"
+  },
+  "road": {
+    "type": {
+      "street": "Street",
+      "oneWay1": "One-way street",
+      "oneWay2": "Wide one-way street",
+      "pedestrian": "Walking street",
+      "curbParking": "Street with parking",
+      "curbTrees": "Tree-lined street",
+      "mainStreet": "Main street",
+      "boulevard": "Boulevard",
+      "fourLane": "Four-lane road",
+      "avenue": "Avenue",
+      "highway": "Highway",
+      "ramp": "Highway ramp"
+    },
+    "shape": {
+      "straight": "Straight (L)",
+      "free": "Free angle",
+      "arc": "Arc"
+    },
+    "tab": {
+      "streets": "Local",
+      "curbside": "Kerbside",
+      "wide": "Main roads",
+      "highway": "Motorway"
+    },
+    "panel": {
+      "hint": "Drag on the map to draw a road. Esc cancels. Press G to change the shape.",
+      "shapeLabel": "Shape",
+      "shapeKey": "press G to change",
+      "alreadyArmed": "Already in use — press Esc to put it away",
+      "collapse": "Hide the road types",
+      "expand": "Show the road types",
+      "pickHint": "Pick a road type to start drawing.",
+      "locked": "Unlocks at {n} residents",
+      "lanes_one": "{count} lane",
+      "lanes_other": "{count} lanes",
+      "noCars": "People only",
+      "oneWay": "one-way",
+      "speed": "{speed} km/h",
+      "cost": "{cost} per tile",
+      "upkeep": "{cost} a day per tile",
+      "live": "Road details",
+      "capacity": "{n} veh/h",
+      "freeShort": "Free",
+      "lockedShort": "{n} people",
+      "freeTip": "free in Sandbox"
+    },
+    "preview": {
+      "start": "{type} · {cost} / tile · drag to draw",
+      "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
+      "build": "{type} · {length} · {cost}",
+      "buildFree": "{type} · {length} · Free in Sandbox",
+      "length": "{length} m",
+      "lengthLegs": "{legs} m ({length} m in all)",
+      "curve": "turn {turn}° · radius {radius} m",
+      "arcStart": "{type} · {cost} / tile · click where the curve starts",
+      "arcStartFree": "{type} · {cost} / tile · free in Sandbox · click where the curve starts",
+      "arcMid": "Now click a point the curve passes through · {length} m so far",
+      "grade": "grade {grade}%",
+      "already": "Already a {type} here",
+      "clears_one": "clears {count} tree",
+      "clears_other": "clears {count} trees"
+    },
+    "short": {
+      "street": "Street",
+      "oneWay1": "One-way",
+      "oneWay2": "Wide one-way",
+      "pedestrian": "Walking",
+      "curbParking": "Parking",
+      "curbTrees": "Trees",
+      "mainStreet": "Main street",
+      "boulevard": "Boulevard",
+      "fourLane": "Four-lane",
+      "avenue": "Avenue",
+      "highway": "Highway",
+      "ramp": "Ramp"
+    },
+    "group": {
+      "twoWay": "Two-way",
+      "oneWay": "One-way",
+      "people": "People only"
+    },
+    "tile": {
+      "price": "{cost} / tile"
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { cellPoint, centerOn, startCity } from './helpers';
 
 const categories = JSON.parse(
   readFileSync(new URL('../../src/data/categories.json', import.meta.url), 'utf8'),
@@ -11,12 +12,6 @@ const hotkeys = JSON.parse(
 const categoryList = categories;
 const keyMap = hotkeys.keys;
 
-async function startCity(page: import('@playwright/test').Page) {
-  await page.goto('/');
-  await page.getByTestId('new-city').click();
-  await expect(page.getByTestId('game-screen')).toBeVisible();
-  await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
-}
 
 test('title screen, New City and English-only language picker', async ({ page }) => {
   const errors: string[] = [];
@@ -30,7 +25,7 @@ test('title screen, New City and English-only language picker', async ({ page })
   await expect(page.getByTestId('lang-si')).toHaveCount(0);
   await expect(page.getByTestId('lang-ta')).toHaveCount(0);
 
-  await page.getByTestId('new-city').click();
+  await startCity(page);
   await expect(page.getByTestId('game-screen')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -90,29 +85,45 @@ test('hover preview shows green and red tiles with a reason before any click', a
     if (message.type() === 'error') errors.push(message.text());
   });
   await startCity(page);
-  await page.locator('[data-category="roads"]').click();
+  await page.locator('[data-category="housing"]').click();
   await page.getByTestId('arm-tool').click();
 
-  const canvas = page.locator('[data-testid="city-canvas"] canvas');
-  const box = await canvas.boundingBox();
-  expect(box).not.toBeNull();
-  if (!box) return;
-
+  // Phase 1 world: hover a known open cell, a river cell and a scenery building.
   const label = page.getByTestId('preview-label');
   let sawGreen = false;
   let sawRed = false;
   let redText = '';
-
-  for (let y = box.y + 130; y < box.y + box.height * 0.68 && !(sawGreen && sawRed); y += 34) {
-    for (let x = box.x + 30; x < box.x + box.width - 30 && !(sawGreen && sawRed); x += 34) {
-      await page.mouse.move(x, y);
-      if ((await label.count()) === 0) continue;
-      const allowed = await label.getAttribute('data-allowed');
-      if (allowed === 'true') sawGreen = true;
-      if (allowed === 'false') {
-        sawRed = true;
-        redText = (await label.textContent()) ?? '';
+  const cells = await page.evaluate(() => {
+    const world = (window as unknown as {
+      __terra: {
+        world: {
+          size: number;
+          start: { x: number; z: number };
+          scenery: Array<{ x: number; z: number }>;
+          isWater: (x: number, z: number) => boolean;
+        };
+      };
+    }).__terra.world;
+    let water = { x: 0, z: 0 };
+    for (let x = 0; x < world.size; x += 1) {
+      if (world.isWater(x, world.start.z)) {
+        water = { x, z: world.start.z };
+        break;
       }
+    }
+    return [{ x: world.start.x, z: world.start.z }, water, world.scenery[0]];
+  });
+  for (const cell of cells) {
+    await centerOn(page, cell.x, cell.z);
+    const point = await cellPoint(page, cell.x, cell.z);
+    await page.mouse.move(point.x - 2, point.y - 2);
+    await page.mouse.move(point.x, point.y);
+    await expect(label).toBeVisible();
+    const allowed = await label.getAttribute('data-allowed');
+    if (allowed === 'true') sawGreen = true;
+    if (allowed === 'false') {
+      sawRed = true;
+      redText = (await label.textContent()) ?? '';
     }
   }
 
@@ -120,7 +131,8 @@ test('hover preview shows green and red tiles with a reason before any click', a
   expect(sawRed, 'expected a red blocked tile').toBe(true);
   expect(redText.trim().length).toBeGreaterThan(0);
   expect(redText).not.toContain('{');
-  expect(redText).not.toContain('demo.');
+  expect(redText).not.toContain('scenery.');
+  expect(redText).not.toContain('map.');
   expect(errors).toEqual([]);
 });
 
@@ -132,9 +144,7 @@ test('no missing translation keys or console errors (en)', async ({ page }) => {
     if (message.type() === 'error') errors.push(text);
     if (text.includes('[i18n]')) missing.push(text);
   });
-  await page.goto('/');
-  await page.getByTestId('new-city').click();
-  await expect(page.getByTestId('game-screen')).toBeVisible();
+  await startCity(page);
 
   for (const category of categoryList) {
     await page.locator(`[data-category="${category.id}"]`).click();
@@ -158,8 +168,7 @@ test('title screen and city at 375 px do not clip the page', async ({ page }) =>
   await expect(page.getByTestId('new-city')).toHaveText('New City');
   const cardFits = await page.locator('.title-card').evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
   expect(cardFits).toBe(true);
-  await page.getByTestId('new-city').click();
-  await expect(page.getByTestId('game-screen')).toBeVisible();
+  await startCity(page);
   const pageFits = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth + 1,
   );

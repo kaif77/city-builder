@@ -8,14 +8,14 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
-| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 slice) | 21/21 |
+| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 + Phase 1 slice: camera, HUD) | 21/21 |
 | Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | tested (Phase 0 slice) | 21/21 |
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
 | Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
 | City styles | [city-styles.md](city-styles.md) | 0.5, 13 | tested (Phase 0.5 look slice; main look American Hometown (2026-11-14); content/unlocks Phase 13) | 21/21 |
-| Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
-| Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
+| Terrain & editing | [terrain.md](terrain.md) | 1 | tested (Phase 1 slice) | 21/21 |
+| Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | tested (Phase 1 slice) | 21/21 |
 | Roads | [roads.md](roads.md) | 2 | approved | 21/21 |
 | Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | approved | 21/21 |
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | approved | 21/21 |

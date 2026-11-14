@@ -1,47 +1,85 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { DemoWorld } from '../engine/demoWorld';
-import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
+import balance from '../data/balance.json';
 import type { ClockState } from '../engine/clock';
-import { clampTarget, clampTilt, clampZoom } from './camera';
+import type { PreviewResult, TileCoord } from '../engine/preview';
+import { isRoadTool } from '../engine/roads';
+import { isTerrainTool } from '../engine/terrainTools';
+import type { TerrainWorld } from '../engine/world';
+import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
+import { detectQuality } from './quality';
+import { buildRoadMesh } from './roadMesh';
+import {
+  buildChunkMesh,
+  buildFootprintMesh,
+  buildSkirtMesh,
+  buildWaterMesh,
+  rayHitTerrain,
+  type MeshData,
+} from './terrainMesh';
 
-const GREEN = 0x35c26a;
-const RED = 0xe04949;
+const GREEN = 0x2fbf62;
+const RED = 0xe0453f;
+const NEUTRAL = 0x8a8f96;
 
-interface Props {
-  world: DemoWorld;
+export interface StrokeModifiers {
+  shift: boolean;
+  alt: boolean;
+  ctrl: boolean;
+}
+
+export interface SceneHandlers {
+  getPreview: (tool: string, tile: TileCoord | null) => PreviewResult;
+  onPreview: (result: PreviewResult | null, x: number, y: number) => void;
+  onTileClick: (tile: TileCoord, mods: StrokeModifiers) => void;
+  onStrokeStart: (tile: TileCoord, mods: StrokeModifiers) => boolean;
+  onStrokeTick: (tile: TileCoord, dt: number, mods: StrokeModifiers) => void;
+  onStrokeEnd: (tile: TileCoord | null) => void;
+  /** The stroke was dropped (right-click, or released over a panel): build nothing. */
+  onStrokeAbort: () => void;
+  onCancel: () => void;
+  onBrushWheel: (kind: 'size' | 'strength', direction: 1 | -1) => void;
+}
+
+interface Props extends SceneHandlers {
+  world: TerrainWorld;
   revision: number;
   armedTool: string | null;
   clock: ClockState;
-  onPreview: (result: PreviewResult | null, x: number, y: number) => void;
-  onTileClick: (tile: TileCoord) => void;
-  onCancel: () => void;
+  elevation: boolean;
+  homeSignal: number;
+  /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
+  previewSignal?: number;
 }
 
-interface CameraRig {
+interface SceneHooks {
+  rebuildScenery: () => void;
+  setLight: (clock: ClockState) => void;
+  setElevation: (on: boolean) => void;
+  goHome: () => void;
+  hidePreview: () => void;
+  refreshPreview: () => void;
+}
+
+interface Rig {
   targetX: number;
   targetZ: number;
+  targetY: number;
   zoom: number;
   tilt: number;
   yaw: number;
 }
 
-interface SceneContext {
-  renderer: THREE.WebGLRenderer;
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  buildings: THREE.Group;
-  preview: THREE.Group;
-  previewBase: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  previewHatch: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  raycaster: THREE.Raycaster;
-  groundPlane: THREE.Plane;
-  rig: CameraRig;
-  keys: Set<string>;
-  dragging: 'none' | 'rotate' | 'pan';
-  lastPointer: { x: number; y: number };
-  size: number;
-}
+const SCENERY_COLORS: Record<string, [number, number]> = {
+  'fishing-shed': [0x8c6b4f, 0x5b4636],
+  'stone-barn': [0xb7ab95, 0x7a3d2c],
+  'tea-hut': [0xc9a36b, 0x6b4a2e],
+  watchtower: [0x9d9584, 0x5d5a52],
+  'beach-hut': [0xe7d8b4, 0x3e8aa8],
+  'coast-cottage': [0xf2ece0, 0x4f6f86],
+  boathouse: [0x7f6047, 0x3f4c55],
+  'lakeside-cabin': [0x9a7350, 0x4a5a3c],
+};
 
 function makeHatchTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -49,10 +87,9 @@ function makeHatchTexture(): THREE.CanvasTexture {
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, 64, 64);
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = 7;
-    for (let i = -64; i < 128; i += 22) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 9;
+    for (let i = -64; i < 128; i += 24) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
       ctx.lineTo(i + 64, 64);
@@ -62,157 +99,487 @@ function makeHatchTexture(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 2);
   return texture;
 }
 
-function disposeGroup(group: THREE.Group): void {
-  for (const child of [...group.children]) {
-    group.remove(child);
-    child.traverse((node) => {
-      if (node instanceof THREE.Mesh) {
-        node.geometry.dispose();
-        const material = node.material;
-        if (Array.isArray(material)) material.forEach((m) => m.dispose());
-        else material.dispose();
-      }
-    });
-  }
+function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THREE.BufferGeometry {
+  geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+  geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  return geometry;
 }
 
-export function CityScene({
-  world,
-  revision,
-  armedTool,
-  clock,
-  onPreview,
-  onTileClick,
-  onCancel,
-}: Props) {
+/** Ground material with an optional elevation view: contour lines every 5 m, bold every 25 m. */
+function makeGroundMaterial(elevation: { value: number }): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const step = balance.terrain.canvas.contourStepMeters;
+  const bold = balance.terrain.canvas.boldContourStepMeters;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uElevation = elevation;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform float uElevation;')
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        if (uElevation > 0.5) {
+          float t = clamp((vWorldY + 10.0) / 160.0, 0.0, 1.0);
+          vec3 ramp = mix(vec3(0.22, 0.52, 0.36), vec3(0.93, 0.83, 0.55), smoothstep(0.0, 0.5, t));
+          ramp = mix(ramp, vec3(0.62, 0.38, 0.27), smoothstep(0.45, 1.0, t));
+          vec3 lit = gl_FragColor.rgb;
+          float shade = clamp(dot(lit, vec3(0.333)) * 2.2, 0.7, 1.2);
+          vec3 color = ramp * shade;
+          float a = vWorldY / ${step.toFixed(1)};
+          float fine = 1.0 - clamp(abs(fract(a - 0.5) - 0.5) / max(fwidth(a), 1e-4), 0.0, 1.0);
+          float b = vWorldY / ${bold.toFixed(1)};
+          float thick = 1.0 - clamp(abs(fract(b - 0.5) - 0.5) / max(fwidth(b) * 1.8, 1e-4), 0.0, 1.0);
+          color = mix(color, vec3(0.16, 0.13, 0.11), max(fine * 0.45, thick * 0.85));
+          gl_FragColor.rgb = color;
+        }`,
+      );
+  };
+  return material;
+}
+
+export function CityScene(props: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const ctxRef = useRef<SceneContext | null>(null);
-  const rebuildRef = useRef<() => void>(() => undefined);
-  const lightRef = useRef<(clock: ClockState) => void>(() => undefined);
-  const propsRef = useRef({ world, armedTool, clock, onPreview, onTileClick, onCancel });
-  propsRef.current = { world, armedTool, clock, onPreview, onTileClick, onCancel };
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const hooksRef = useRef<SceneHooks>({
+    rebuildScenery: () => {},
+    setLight: () => {},
+    setElevation: () => {},
+    goHome: () => {},
+    hidePreview: () => {},
+    refreshPreview: () => {},
+  });
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch {
       return;
     }
+    const world = propsRef.current.world;
+    const m = world.cellMeters;
+    const mapMeters = world.size * m;
+    const half = mapMeters / 2;
 
-    const size = propsRef.current.world.size;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9fc4d6);
-    scene.fog = new THREE.Fog(0x9fc4d6, size * 2.2, size * 6);
-
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const sky = new THREE.Color(0xa9cfe0);
+    scene.background = sky.clone();
+    scene.fog = new THREE.Fog(0xa9cfe0, 2600, 9000);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 14000);
+    const quality = detectQuality(renderer.getContext(), {
+      search: window.location.search,
+      coarsePointer: window.matchMedia?.('(pointer: coarse)').matches,
+      width: window.innerWidth,
+    });
+    const shadows = quality === 'high';
+    renderer.setPixelRatio(shadows ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    renderer.shadowMap.enabled = shadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    mount.dataset.quality = quality;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xf3f7ff, 0x3a4a3a, 1.05);
+    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x4a5838, 0.75);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff1d6, 1.25);
-    sun.position.set(-size, size * 1.6, size * 0.8);
-    scene.add(sun);
+    // A fairly low sun from the north-west so slopes and bumps read clearly.
+    const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
+    const sunDirection = new THREE.Vector3(-0.7, 0.55, -0.45).normalize();
+    sun.position.copy(sunDirection).multiplyScalar(1000);
+    sun.castShadow = shadows;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.6;
+    scene.add(sun, sun.target);
+    /** Keep the sun's shadow box around what the camera is looking at. */
+    const fitShadow = (x: number, y: number, z: number, zoom: number) => {
+      const reach = Math.min(1100, Math.max(140, zoom * 1.1));
+      const cam = sun.shadow.camera;
+      cam.left = -reach;
+      cam.right = reach;
+      cam.top = reach;
+      cam.bottom = -reach;
+      cam.near = 1;
+      cam.far = 4000;
+      cam.updateProjectionMatrix();
+      sun.target.position.set(x, y, z);
+      sun.position.copy(sunDirection).multiplyScalar(1600).add(sun.target.position);
+    };
 
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: 0x7fae6a, roughness: 1 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
+    // ---- Ground, water, skirt (chunked) -------------------------------
+    const elevationUniform = { value: propsRef.current.elevation ? 1 : 0 };
+    const groundMaterial = makeGroundMaterial(elevationUniform);
+    const waterTime = { value: 0 };
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.88,
+      // Matte enough that a big sea never turns into one white glare.
+      roughness: 0.62,
+      metalness: 0,
+      depthWrite: false,
+    });
+    // Gentle moving ripples: brightness waves across the surface (our own shader tweak).
+    waterMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = waterTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uTime;')
+        .replace(
+          '#include <dithering_fragment>',
+          `#include <dithering_fragment>
+          vec2 p = vWaterXZ;
+          float wave = sin(p.x * 0.113 + p.y * 0.071 + uTime * 0.8)
+            + 0.7 * sin(p.x * -0.067 + p.y * 0.157 - uTime * 0.6)
+            + 0.4 * sin(p.x * 0.31 - p.y * 0.23 + uTime * 1.3);
+          gl_FragColor.rgb *= 0.97 + wave * 0.022;`,
+        );
+    };
+    const skirtMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    const groundGroup = new THREE.Group();
+    const waterGroup = new THREE.Group();
+    scene.add(groundGroup, waterGroup);
+    const chunkMeshes = new Map<number, THREE.Mesh>();
+    // A new scene (also React's dev double-mount) must draw every chunk.
+    world.markAllDirty();
+    const waterMeshes = new Map<number, THREE.Mesh>();
+    const skirt = new THREE.Mesh(toGeometry(buildSkirtMesh(world)), skirtMaterial);
+    scene.add(skirt);
 
-    const grid = new THREE.GridHelper(size, size, 0x5c7f4d, 0x6f9960);
-    grid.position.y = 0.01;
-    scene.add(grid);
+    // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
+    const roadMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+    let roadVersion = -1;
+    const syncRoads = () => {
+      if (roadVersion === world.roads.version) return;
+      roadVersion = world.roads.version;
+      treesDirty = true;
+      roadMesh.geometry.dispose();
+      roadMesh.geometry = toGeometry(buildRoadMesh(world));
+      needsDraw = true;
+    };
 
-    const terrain = new THREE.Group();
-    scene.add(terrain);
-    for (let x = 0; x < size; x += 1) {
-      for (let z = 0; z < size; z += 1) {
-        const tile = propsRef.current.world.tile(x, z);
-        if (tile?.terrain === 'water') {
-          const water = new THREE.Mesh(
-            new THREE.PlaneGeometry(1, 1),
-            new THREE.MeshStandardMaterial({ color: 0x3f7fa8, roughness: 0.35, metalness: 0.15 }),
-          );
-          water.rotation.x = -Math.PI / 2;
-          water.position.set(x - size / 2 + 0.5, 0.03, z - size / 2 + 0.5);
-          terrain.add(water);
+    const rebuildChunk = (index: number) => {
+      const cx = index % world.chunksPerSide;
+      const cz = Math.floor(index / world.chunksPerSide);
+      const ground = buildChunkMesh(world, cx, cz);
+      const existing = chunkMeshes.get(index);
+      if (existing) {
+        existing.geometry.dispose();
+        existing.geometry = toGeometry(ground);
+      } else {
+        const mesh = new THREE.Mesh(toGeometry(ground), groundMaterial);
+        mesh.userData.chunk = index;
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        chunkMeshes.set(index, mesh);
+        groundGroup.add(mesh);
+      }
+      const waterData = buildWaterMesh(world, cx, cz);
+      const water = waterMeshes.get(index);
+      if (water) {
+        water.geometry.dispose();
+        waterGroup.remove(water);
+        waterMeshes.delete(index);
+      }
+      if (waterData) {
+        const mesh = new THREE.Mesh(toGeometry(waterData), waterMaterial);
+        mesh.renderOrder = 2;
+        waterMeshes.set(index, mesh);
+        waterGroup.add(mesh);
+      }
+    };
+
+    // ---- Trees (instanced, low-poly) ------------------------------------
+    const maxTrees = Math.max(1, world.trees.length);
+    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 3, 5).translate(0, 1.5, 0);
+    const coneGeo = new THREE.ConeGeometry(2.6, 7, 6).translate(0, 6, 0);
+    const roundGeo = new THREE.IcosahedronGeometry(2.8, 0).translate(0, 5.2, 0);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a33, roughness: 1 });
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
+    const cones = new THREE.InstancedMesh(coneGeo, crownMat, maxTrees);
+    const rounds = new THREE.InstancedMesh(roundGeo, crownMat.clone(), maxTrees);
+    for (const mesh of [trunks, cones, rounds]) mesh.castShadow = true;
+    scene.add(trunks, cones, rounds);
+    const matrix = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    const pos = new THREE.Vector3();
+    const tint = new THREE.Color();
+    const updateTrees = () => {
+      let t = 0;
+      let c = 0;
+      let r = 0;
+      for (const tree of world.trees) {
+        const ix = Math.floor(tree.x);
+        const iz = Math.floor(tree.z);
+        if (world.isWater(ix, iz) || world.isBlockedCell(ix, iz)) continue;
+        const h = world.heightAt(tree.x, tree.z);
+        const s = 0.7 + tree.height * 0.35;
+        pos.set(tree.x * m - half, h - 0.2, tree.z * m - half);
+        quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (tree.x * 13.1 + tree.z * 7.7) % 6.28);
+        scale.set(s, s, s);
+        matrix.compose(pos, quat, scale);
+        trunks.setMatrixAt(t, matrix);
+        t += 1;
+        const shade = 0.75 + ((tree.x * 3.7 + tree.z * 1.3) % 1) * 0.3;
+        if (tree.variant === 2) {
+          rounds.setMatrixAt(r, matrix);
+          rounds.setColorAt(r, tint.setRGB(0.36 * shade, 0.56 * shade, 0.27 * shade));
+          r += 1;
+        } else {
+          cones.setMatrixAt(c, matrix);
+          cones.setColorAt(c, tint.setRGB(0.2 * shade, 0.42 * shade, 0.25 * shade));
+          c += 1;
         }
       }
-    }
-
-    const buildings = new THREE.Group();
-    scene.add(buildings);
-
-    const hatch = makeHatchTexture();
-    const preview = new THREE.Group();
-    preview.visible = false;
-    const previewBase = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.96, 0.96),
-      new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.55, depthWrite: false }),
-    );
-    previewBase.rotation.x = -Math.PI / 2;
-    previewBase.position.y = 0.06;
-    const previewHatch = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.96, 0.96),
-      new THREE.MeshBasicMaterial({ map: hatch, transparent: true, opacity: 0.7, depthWrite: false }),
-    );
-    previewHatch.rotation.x = -Math.PI / 2;
-    previewHatch.position.y = 0.07;
-    preview.add(previewBase, previewHatch);
-    scene.add(preview);
-
-    const rig: CameraRig = { targetX: 0, targetZ: 0, zoom: size * 1.7, tilt: 53, yaw: Math.PI * 0.22 };
-
-    const context: SceneContext = {
-      renderer,
-      scene,
-      camera,
-      buildings,
-      preview,
-      previewBase,
-      previewHatch,
-      raycaster: new THREE.Raycaster(),
-      groundPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
-      rig,
-      keys: new Set<string>(),
-      dragging: 'none',
-      lastPointer: { x: 0, y: 0 },
-      size,
+      trunks.count = t;
+      cones.count = c;
+      rounds.count = r;
+      trunks.instanceMatrix.needsUpdate = true;
+      cones.instanceMatrix.needsUpdate = true;
+      rounds.instanceMatrix.needsUpdate = true;
+      if (cones.instanceColor) cones.instanceColor.needsUpdate = true;
+      if (rounds.instanceColor) rounds.instanceColor.needsUpdate = true;
+      trunks.computeBoundingSphere();
+      cones.computeBoundingSphere();
+      rounds.computeBoundingSphere();
     };
-    ctxRef.current = context;
 
+    // ---- Scenery (our own simple shapes, not player-built) --------------
+    const sceneryGroup = new THREE.Group();
+    scene.add(sceneryGroup);
+    const sceneryMaterials: THREE.Material[] = [];
+    const rebuildScenery = () => {
+      needsDraw = true;
+      for (const child of [...sceneryGroup.children]) {
+        sceneryGroup.remove(child);
+        if (child instanceof THREE.Mesh) child.geometry.dispose();
+      }
+      sceneryMaterials.splice(0).forEach((mat) => mat.dispose());
+      for (const item of world.scenery) {
+        if (item.removed) continue;
+        const [wallColor, roofColor] = SCENERY_COLORS[item.id] ?? [0xd8cdb8, 0x7a4b3a];
+        const wall = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.9 });
+        const roof = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.8, flatShading: true });
+        sceneryMaterials.push(wall, roof);
+        let base = -Infinity;
+        for (let dx = 0; dx <= item.w; dx += 1) {
+          for (let dz = 0; dz <= item.d; dz += 1) base = Math.max(base, world.cornerHeight(item.x + dx, item.z + dz));
+        }
+        const width = item.w * m * 0.8;
+        const depth = item.d * m * 0.8;
+        const tall = item.id === 'watchtower' ? 14 : 4.2;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(width, tall, depth), wall);
+        const cxm = (item.x + item.w / 2) * m - half;
+        const czm = (item.z + item.d / 2) * m - half;
+        body.position.set(cxm, base + tall / 2, czm);
+        const roofH = item.id === 'watchtower' ? 3 : 2.6;
+        const roofGeo = new THREE.CylinderGeometry(0.01, 1, 1, 4, 1).rotateY(Math.PI / 4);
+        roofGeo.scale(width * 0.78, roofH, depth * 0.78);
+        const cap = new THREE.Mesh(roofGeo, roof);
+        cap.position.set(cxm, base + tall + roofH / 2, czm);
+        // A low plinth so the building sits on the ground even on a slight slope.
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(width * 1.06, 1.2, depth * 1.06), wall);
+        plinth.position.set(cxm, base - 0.4, czm);
+        for (const mesh of [plinth, body, cap]) {
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        }
+        sceneryGroup.add(plinth, body, cap);
+      }
+    };
+
+    // ---- Hover preview (draped footprint + hatching) ---------------------
+    const hatch = makeHatchTexture();
+    const previewBaseMat = new THREE.MeshBasicMaterial({
+      color: GREEN,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      // Drawn on top so a red footprint stays visible under a building.
+      depthTest: false,
+    });
+    const previewHatchMat = new THREE.MeshBasicMaterial({
+      map: hatch,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const previewBase = new THREE.Mesh(new THREE.BufferGeometry(), previewBaseMat);
+    const previewHatch = new THREE.Mesh(new THREE.BufferGeometry(), previewHatchMat);
+    previewBase.renderOrder = 5;
+    previewHatch.renderOrder = 6;
+    previewBase.visible = false;
+    previewHatch.visible = false;
+    // Second layer for a refused road drag: only the offending cells are red and hatched.
+    const badBaseMat = new THREE.MeshBasicMaterial({
+      color: RED,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const badBase = new THREE.Mesh(new THREE.BufferGeometry(), badBaseMat);
+    const badHatch = new THREE.Mesh(new THREE.BufferGeometry(), previewHatchMat);
+    badBase.renderOrder = 7;
+    badHatch.renderOrder = 8;
+    badBase.visible = false;
+    badHatch.visible = false;
+    // A faint 5 x 5 grid around the hover marker while a road tool is armed (row C7).
+    const GRID_CELLS = 5;
+    const gridGeometry = new THREE.BufferGeometry();
+    const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
+    const localGrid = new THREE.LineSegments(gridGeometry, gridMat);
+    localGrid.renderOrder = 4;
+    localGrid.visible = false;
+    scene.add(previewBase, previewHatch, badBase, badHatch, localGrid);
+    let previewKey = '';
+    let gridKey = '';
+    const footprintGeometry = (tiles: TileCoord[]) => {
+      const data = buildFootprintMesh(world, tiles);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+      return geometry;
+    };
+    const showLocalGrid = (centre: TileCoord | null) => {
+      if (!centre) {
+        localGrid.visible = false;
+        return;
+      }
+      const reach = Math.floor(GRID_CELLS / 2);
+      const key = `${world.revision}:${centre.x},${centre.z}`;
+      if (key !== gridKey) {
+        gridKey = key;
+        const x0 = Math.max(0, centre.x - reach);
+        const x1 = Math.min(world.size, centre.x + reach + 1);
+        const z0 = Math.max(0, centre.z - reach);
+        const z1 = Math.min(world.size, centre.z + reach + 1);
+        const points: number[] = [];
+        const at = (cx: number, cz: number) => [cx * m - half, world.cornerHeight(cx, cz) + 0.25, cz * m - half];
+        for (let cx = x0; cx <= x1; cx += 1) {
+          for (let cz = z0; cz < z1; cz += 1) points.push(...at(cx, cz), ...at(cx, cz + 1));
+        }
+        for (let cz = z0; cz <= z1; cz += 1) {
+          for (let cx = x0; cx < x1; cx += 1) points.push(...at(cx, cz), ...at(cx + 1, cz));
+        }
+        gridGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
+        gridGeometry.computeBoundingSphere();
+      }
+      localGrid.visible = true;
+      needsDraw = true;
+    };
+    const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false, bad: TileCoord[] = []) => {
+      const partial = !allowed && !neutral && bad.length > 0;
+      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
+      if (key !== previewKey) {
+        previewKey = key;
+        const geometry = footprintGeometry(tiles);
+        previewBase.geometry.dispose();
+        previewBase.geometry = geometry;
+        previewHatch.geometry = geometry;
+        badBase.geometry.dispose();
+        badBase.geometry = footprintGeometry(partial ? bad : []);
+        badHatch.geometry = badBase.geometry;
+      }
+      previewBaseMat.color.setHex(neutral || partial ? NEUTRAL : allowed ? GREEN : RED);
+      needsDraw = true;
+      previewBase.visible = tiles.length > 0;
+      previewHatch.visible = tiles.length > 0 && !allowed && !neutral && !partial;
+      badBase.visible = partial;
+      badHatch.visible = partial;
+    };
+    const hidePreview = () => {
+      needsDraw = true;
+      previewBase.visible = false;
+      previewHatch.visible = false;
+      badBase.visible = false;
+      badHatch.visible = false;
+      localGrid.visible = false;
+    };
+
+    // ---- Camera rig (metres) ------------------------------------------------
+    const startScene = { x: (world.start.x + 0.5) * m - half, z: (world.start.z + 0.5) * m - half };
+    const homeZoom = Math.min(CAMERA_LIMITS.maxZoom, Math.max(260, world.size * 2.4));
+    const rig: Rig = {
+      targetX: startScene.x,
+      targetZ: startScene.z,
+      targetY: world.heightAt(world.start.x + 0.5, world.start.z + 0.5),
+      zoom: homeZoom,
+      tilt: 48,
+      yaw: Math.PI * 0.22,
+    };
+    let needsDraw = true;
+    const groundAtScene = (x: number, z: number) => {
+      const cx = (x + half) / m;
+      const cz = (z + half) / m;
+      const h = world.heightAt(cx, cz);
+      const ix = Math.min(world.size - 1, Math.max(0, Math.floor(cx)));
+      const iz = Math.min(world.size - 1, Math.max(0, Math.floor(cz)));
+      return world.isWater(ix, iz) ? Math.max(h, world.waterLevelAt(ix, iz)) : h;
+    };
     const applyRig = () => {
-      const half = size / 2;
       rig.zoom = clampZoom(rig.zoom);
       rig.tilt = clampTilt(rig.tilt);
-      rig.targetX = clampTarget(rig.targetX + half, size) - half;
-      rig.targetZ = clampTarget(rig.targetZ + half, size) - half;
+      rig.targetX = clampTarget(rig.targetX + half, mapMeters) - half;
+      rig.targetZ = clampTarget(rig.targetZ + half, mapMeters) - half;
+      const wanted = groundAtScene(rig.targetX, rig.targetZ);
+      rig.targetY += (wanted - rig.targetY) * 0.35;
       const tiltRad = (rig.tilt * Math.PI) / 180;
       const horizontal = Math.cos(tiltRad) * rig.zoom;
-      camera.position.set(
-        rig.targetX + Math.sin(rig.yaw) * horizontal,
-        Math.sin(tiltRad) * rig.zoom,
-        rig.targetZ + Math.cos(rig.yaw) * horizontal,
-      );
-      camera.lookAt(rig.targetX, 0, rig.targetZ);
+      const x = rig.targetX + Math.sin(rig.yaw) * horizontal;
+      const z = rig.targetZ + Math.cos(rig.yaw) * horizontal;
+      let y = rig.targetY + Math.sin(tiltRad) * rig.zoom;
+      // Never dip under the ground (hud-toolbar aspect 3).
+      const floor = groundAtScene(x, z) + CAMERA_LIMITS.minHeightAboveTerrainMeters + 1.5;
+      if (y < floor) y = floor;
+      camera.position.set(x, y, z);
+      camera.lookAt(rig.targetX, rig.targetY, rig.targetZ);
+      fitShadow(rig.targetX, rig.targetY, rig.targetZ, rig.zoom);
+      needsDraw = true;
+    };
+    rig.targetY = groundAtScene(rig.targetX, rig.targetZ);
+    const goHome = () => {
+      rig.targetX = startScene.x;
+      rig.targetZ = startScene.z;
+      rig.zoom = homeZoom;
+      rig.tilt = 48;
+      applyRig();
     };
 
     const resize = () => {
       const width = mount.clientWidth || 1;
       const height = mount.clientHeight || 1;
       renderer.setSize(width, height, false);
+      needsDraw = true;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
@@ -221,181 +588,423 @@ export function CityScene({
     resize();
     applyRig();
 
-    const rebuild = () => {
-      disposeGroup(buildings);
-      const current = propsRef.current.world;
-      for (const tile of current.buildings()) {
-        const height = tile.height ?? 1;
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.86, height, 0.86),
-          new THREE.MeshStandardMaterial({ color: tile.color ?? 0xcccccc, roughness: 0.85 }),
-        );
-        mesh.position.set(tile.x - size / 2 + 0.5, height / 2 + 0.02, tile.z - size / 2 + 0.5);
-        buildings.add(mesh);
-        if (tile.protected) {
-          const edges = new THREE.LineSegments(
-            new THREE.EdgesGeometry(mesh.geometry),
-            new THREE.LineBasicMaterial({ color: 0xe6c15a }),
-          );
-          edges.position.copy(mesh.position);
-          buildings.add(edges);
-        }
-      }
-    };
-    rebuildRef.current = rebuild;
-    rebuild();
-
-    lightRef.current = (current: ClockState) => {
-      const preset = current.fixedPreset;
-      const minute = current.minute;
-      let dark = preset === 'night' || (!preset && (minute < 330 || minute >= 1230));
-      let warm = preset === 'evening' || (!preset && minute >= 1080 && minute < 1230);
-      if (!current.cycleOn && preset) {
-        dark = preset === 'night';
-        warm = preset === 'evening';
-      }
-      const color = dark ? 0x223046 : warm ? 0xd9a878 : 0x9fc4d6;
-      (scene.background as THREE.Color).setHex(color);
-      if (scene.fog) scene.fog.color.setHex(color);
-      sun.intensity = dark ? 0.35 : warm ? 0.9 : 1.25;
-      hemi.intensity = dark ? 0.5 : 1.05;
-    };
-    lightRef.current(clock);
-
-    const tileAt = (event: PointerEvent): TileCoord | null => {
+    // ---- Picking --------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const pickAt = (clientX: number, clientY: number): { x: number; z: number } | null => {
       const rect = renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      context.raycaster.setFromCamera(ndc, camera);
-      const point = new THREE.Vector3();
-      const hit = context.raycaster.ray.intersectPlane(context.groundPlane, point);
+      ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const { origin, direction } = raycaster.ray;
+      return rayHitTerrain(world, origin, direction);
+    };
+    /** The pointer is below the horizon: ground (or sea) exists there even where the map ends. */
+    const pointsAtGround = (clientX: number, clientY: number): boolean => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.ray.direction.y < -0.02;
+    };
+    const tileAt = (clientX: number, clientY: number): TileCoord | null => {
+      const hit = pickAt(clientX, clientY);
       if (!hit) return null;
-      const x = Math.floor(point.x + size / 2);
-      const z = Math.floor(point.z + size / 2);
-      if (x < 0 || z < 0 || x >= size || z >= size) return null;
+      const x = Math.floor(hit.x);
+      const z = Math.floor(hit.z);
+      if (x < 0 || z < 0 || x >= world.size || z >= world.size) return null;
       return { x, z };
     };
 
-    const updatePreview = (event: PointerEvent) => {
-      const tool = propsRef.current.armedTool;
-      if (!tool) {
-        context.preview.visible = false;
-        propsRef.current.onPreview(null, event.clientX, event.clientY);
+    const pointer = { x: 0, y: 0, inside: false };
+    /** True when the element under the pointer is a panel or button, not the map. */
+    const overUi = (clientX: number, clientY: number): boolean => {
+      const el = document.elementFromPoint(clientX, clientY);
+      return !!el && el !== renderer.domElement && !renderer.domElement.contains(el) && !el.closest('[data-testid="city-canvas"]');
+    };
+    const refreshPreview = () => {
+      const p = propsRef.current;
+      const tool = p.armedTool;
+      if (!tool || !pointer.inside) {
+        hidePreview();
+        p.onPreview(null, pointer.x, pointer.y);
         return;
       }
-      const tile = tileAt(event);
+      // While a stroke is held, a pointer over a panel or off the map keeps the last map tile.
+      const holding = dragging === 'stroke' && strokeTile;
+      if (holding && overUi(pointer.x, pointer.y)) {
+        hidePreview();
+        p.onPreview(null, pointer.x, pointer.y);
+        return;
+      }
+      let tile = tileAt(pointer.x, pointer.y);
+      if (!tile && holding) tile = strokeTile;
       if (!tile) {
-        context.preview.visible = false;
-        propsRef.current.onPreview(null, event.clientX, event.clientY);
+        // Over the ground but past the map edge: red, with the reason (P2-B-05). Sky: nothing.
+        hidePreview();
+        if (pointsAtGround(pointer.x, pointer.y) && !overUi(pointer.x, pointer.y)) {
+          p.onPreview({ tool, tiles: [], allowed: false, reasonKey: 'msg.place.outOfBounds' }, pointer.x, pointer.y);
+        } else {
+          p.onPreview(null, pointer.x, pointer.y);
+        }
         return;
       }
-      const result = previewForTool(tool, tile, propsRef.current.world);
-      context.preview.visible = true;
-      context.preview.position.set(tile.x - size / 2 + 0.5, 0, tile.z - size / 2 + 0.5);
-      context.previewBase.material.color.setHex(result.allowed ? GREEN : RED);
-      context.previewHatch.visible = !result.allowed;
-      propsRef.current.onPreview(result, event.clientX, event.clientY);
+      const result = p.getPreview(tool, tile);
+      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop), result.badTiles);
+      showLocalGrid(isRoadTool(tool) ? tile : null);
+      p.onPreview(result, pointer.x, pointer.y);
+    };
+
+    // ---- Input ------------------------------------------------------------
+    const keys = new Set<string>();
+    const mods: StrokeModifiers = { shift: false, alt: false, ctrl: false };
+    const readMods = (event: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+      mods.shift = event.shiftKey;
+      mods.alt = event.altKey;
+      mods.ctrl = event.ctrlKey || event.metaKey;
+      return { ...mods };
+    };
+    type Drag = 'none' | 'rotate' | 'pan' | 'stroke' | 'touch';
+    let dragging: Drag = 'none';
+    let rmbMoved = 0;
+    let last = { x: 0, y: 0 };
+    let velocity = { x: 0, z: 0 };
+    let strokeTile: TileCoord | null = null;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { distance: number; angle: number; mid: { x: number; y: number } } | null = null;
+
+    const panBy = (dx: number, dy: number) => {
+      const factor = rig.zoom * 0.0016;
+      const mx = (Math.cos(rig.yaw) * dx + Math.sin(rig.yaw) * dy) * factor;
+      const mz = (-Math.sin(rig.yaw) * dx + Math.cos(rig.yaw) * dy) * factor;
+      rig.targetX -= mx;
+      rig.targetZ -= mz;
+      velocity = { x: -mx, z: -mz };
+    };
+
+    const pinchState = () => {
+      const pts = [...touches.values()];
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        distance: Math.max(1, Math.hypot(dx, dy)),
+        angle: Math.atan2(dy, dx),
+        mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+      };
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (context.dragging === 'rotate') {
-        const dx = event.clientX - context.lastPointer.x;
-        const dy = event.clientY - context.lastPointer.y;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.inside = true;
+      readMods(event);
+      // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
+      if (dragging === 'stroke' && isRoadTool(propsRef.current.armedTool) && (event.buttons & 2) !== 0) {
+        propsRef.current.onStrokeAbort();
+        dragging = 'none';
+        strokeTile = null;
+        refreshPreview();
+        return;
+      }
+      if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size >= 2 && pinch) {
+          const next = pinchState();
+          rig.zoom = clampZoom(rig.zoom * (pinch.distance / next.distance));
+          rig.yaw -= next.angle - pinch.angle;
+          panBy(next.mid.x - pinch.mid.x, next.mid.y - pinch.mid.y);
+          pinch = next;
+          applyRig();
+          return;
+        }
+      }
+      const dx = event.clientX - last.x;
+      const dy = event.clientY - last.y;
+      if (dragging === 'rotate') {
+        rmbMoved += Math.abs(dx) + Math.abs(dy);
         rig.yaw -= dx * 0.005;
         rig.tilt = clampTilt(rig.tilt + dy * 0.2);
-        context.lastPointer = { x: event.clientX, y: event.clientY };
+        last = { x: event.clientX, y: event.clientY };
         applyRig();
         return;
       }
-      if (context.dragging === 'pan') {
-        const dx = event.clientX - context.lastPointer.x;
-        const dy = event.clientY - context.lastPointer.y;
-        const factor = rig.zoom * 0.0018;
-        rig.targetX -= (Math.cos(rig.yaw) * dx - Math.sin(rig.yaw) * dy) * factor;
-        rig.targetZ -= (Math.sin(rig.yaw) * dx + Math.cos(rig.yaw) * dy) * factor;
-        context.lastPointer = { x: event.clientX, y: event.clientY };
+      if (dragging === 'pan' || dragging === 'touch') {
+        panBy(dx, dy);
+        last = { x: event.clientX, y: event.clientY };
         applyRig();
         return;
       }
-      updatePreview(event);
+      if (dragging === 'stroke') {
+        const tile = tileAt(event.clientX, event.clientY);
+        if (tile) strokeTile = tile;
+      }
+      refreshPreview();
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      context.lastPointer = { x: event.clientX, y: event.clientY };
-      if (event.button === 2) {
-        context.dragging = 'rotate';
-      } else if (event.button === 1 || (event.button === 0 && context.keys.has(' '))) {
-        context.dragging = 'pan';
-      }
+      last = { x: event.clientX, y: event.clientY };
+      velocity = { x: 0, z: 0 };
+      readMods(event);
       renderer.domElement.setPointerCapture(event.pointerId);
+      if (event.pointerType === 'touch') {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size >= 2) {
+          if (dragging === 'stroke') propsRef.current.onStrokeEnd(strokeTile);
+          dragging = 'touch';
+          pinch = pinchState();
+          return;
+        }
+      }
+      const tool = propsRef.current.armedTool;
+      if (event.button === 2) {
+        dragging = 'rotate';
+        rmbMoved = 0;
+      } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
+        dragging = 'pan';
+      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool))) {
+        const tile = tileAt(event.clientX, event.clientY);
+        if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
+          dragging = 'stroke';
+          strokeTile = tile;
+        }
+        refreshPreview();
+      } else if (event.button === 0 && !tool && event.pointerType === 'touch') {
+        dragging = 'touch';
+      } else if (event.button === 0 && !tool) {
+        dragging = 'pan';
+      }
     };
 
-    const onPointerUp = (event: PointerEvent) => {
-      context.dragging = 'none';
+    const endPointer = (event: PointerEvent) => {
+      touches.delete(event.pointerId);
+      if (touches.size < 2) pinch = null;
       if (renderer.domElement.hasPointerCapture(event.pointerId)) {
         renderer.domElement.releasePointerCapture(event.pointerId);
       }
+      if (dragging === 'stroke') {
+        // Letting go over a panel drops a road drag instead of building behind it (P2-B-09).
+        if (isRoadTool(propsRef.current.armedTool) && overUi(event.clientX, event.clientY)) {
+          propsRef.current.onStrokeAbort();
+        } else {
+          propsRef.current.onStrokeEnd(strokeTile);
+        }
+        strokeTile = null;
+      }
+      if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
+      dragging = 'none';
+      refreshPreview();
+    };
+
+    const onPointerLeave = () => {
+      pointer.inside = false;
+      if (dragging === 'none') refreshPreview();
     };
 
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
-      if (!tool) return;
-      const tile = tileAt(event as PointerEvent);
-      if (tile) propsRef.current.onTileClick(tile);
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      const tile = tileAt(event.clientX, event.clientY);
+      if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };
 
-    const onContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      propsRef.current.onCancel();
+    const onContextMenu = (event: MouseEvent) => event.preventDefault();
+
+    // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
+    let flight: { x: number; z: number; zoom: number } | null = null;
+    const onDoubleClick = (event: MouseEvent) => {
+      if (propsRef.current.armedTool) return;
+      const tile = tileAt(event.clientX, event.clientY);
+      if (!tile || !world.occupantAt(tile.x, tile.z)) return;
+      const occupant = world.occupantAt(tile.x, tile.z);
+      const item = occupant?.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
+      const cx = item ? item.x + item.w / 2 : tile.x + 0.5;
+      const cz = item ? item.z + item.d / 2 : tile.z + 0.5;
+      flight = { x: cx * m - half, z: cz * m - half, zoom: 120 };
     };
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      rig.zoom = clampZoom(rig.zoom * Math.exp(event.deltaY * 0.0012));
+      const tool = propsRef.current.armedTool;
+      if (tool && isTerrainTool(tool) && (event.shiftKey || event.altKey)) {
+        const delta = event.deltaY || event.deltaX;
+        propsRef.current.onBrushWheel(event.shiftKey ? 'size' : 'strength', delta < 0 ? 1 : -1);
+        refreshPreview();
+        return;
+      }
+      // Zoom toward the point under the cursor.
+      const before = rig.zoom;
+      const next = clampZoom(before * Math.exp(event.deltaY * 0.0012));
+      const hit = pickAt(event.clientX, event.clientY);
+      if (hit) {
+        const pull = 1 - next / before;
+        rig.targetX += (hit.x * m - half - rig.targetX) * pull;
+        rig.targetZ += (hit.z * m - half - rig.targetZ) * pull;
+      }
+      rig.zoom = next;
       applyRig();
+      refreshPreview();
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      context.keys.add(event.key.toLowerCase());
+      keys.add(event.key.toLowerCase());
+      readMods(event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      context.keys.delete(event.key.toLowerCase());
+      keys.delete(event.key.toLowerCase());
+      readMods(event);
     };
+    const onBlur = () => keys.clear();
 
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-    renderer.domElement.addEventListener('pointerleave', onPointerUp);
-    renderer.domElement.addEventListener('click', onClick);
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+    const canvas = renderer.domElement;
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('pointerleave', onPointerLeave);
+    canvas.addEventListener('click', onClick);
+    canvas.addEventListener('contextmenu', onContextMenu);
+    canvas.addEventListener('dblclick', onDoubleClick);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
 
+    // ---- Lighting by time of day -----------------------------------------
+    const setLight = (clock: ClockState) => {
+      const preset = clock.fixedPreset;
+      const minute = clock.minute;
+      let dark = preset === 'night' || (!preset && (minute < 330 || minute >= 1230));
+      let warm = preset === 'evening' || (!preset && minute >= 1080 && minute < 1230);
+      if (!clock.cycleOn && preset) {
+        dark = preset === 'night';
+        warm = preset === 'evening';
+      }
+      const color = dark ? 0x223046 : warm ? 0xd9b08a : 0xa9cfe0;
+      (scene.background as THREE.Color).setHex(color);
+      scene.fog?.color.setHex(color);
+      sun.intensity = dark ? 0.4 : warm ? 1.8 : 2.6;
+      sun.color.setHex(warm ? 0xffc890 : 0xfff0d2);
+      hemi.intensity = dark ? 0.35 : 0.75;
+      needsDraw = true;
+    };
+
+    // ---- Test/debug hook: screen position of a cell (used by browser tests) ----
+    const projector = new THREE.Vector3();
+    const debug = {
+      project: (cx: number, cz: number) => {
+        projector.set(cx * m - half, world.heightAt(cx, cz), cz * m - half).project(camera);
+        const rect = canvas.getBoundingClientRect();
+        return { x: rect.left + ((projector.x + 1) / 2) * rect.width, y: rect.top + ((1 - projector.y) / 2) * rect.height };
+      },
+      world,
+      rig,
+      camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      ground: (x: number, z: number) => groundAtScene(x, z),
+      /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
+      center: (cx: number, cz: number, zoom?: number, lift = 0) => {
+        const distance = zoom ?? rig.zoom;
+        rig.targetX = cx * m - half - Math.sin(rig.yaw) * distance * lift * -1;
+        rig.targetZ = cz * m - half - Math.cos(rig.yaw) * distance * lift * -1;
+        if (zoom) rig.zoom = zoom;
+        rig.targetY = groundAtScene(rig.targetX, rig.targetZ);
+        applyRig();
+      },
+    };
+    (window as unknown as { __terra?: unknown }).__terra = debug;
+
+    hooksRef.current = {
+      rebuildScenery,
+      setLight,
+      setElevation: (on) => {
+        elevationUniform.value = on ? 1 : 0;
+        needsDraw = true;
+      },
+      goHome,
+      refreshPreview,
+      hidePreview: () => {
+        hidePreview();
+        propsRef.current.onPreview(null, pointer.x, pointer.y);
+      },
+    };
+    rebuildScenery();
+    setLight(propsRef.current.clock);
+
+    // ---- Frame loop -------------------------------------------------------
     let frame = 0;
     let previous = performance.now();
+    let treesDirty = true;
+    let lastDraw = 0;
     const animate = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
-      const keys = context.keys;
+      waterTime.value = (now / 1000) % 1000;
+
+      if (dragging === 'stroke' && strokeTile) {
+        propsRef.current.onStrokeTick(strokeTile, dt, { ...mods });
+        refreshPreview();
+      }
+
+      syncRoads();
+      if (world.dirtyChunks.size > 0) {
+        let border = false;
+        for (const index of world.dirtyChunks) {
+          rebuildChunk(index);
+          const cx = index % world.chunksPerSide;
+          const cz = Math.floor(index / world.chunksPerSide);
+          if (cx === 0 || cz === 0 || cx === world.chunksPerSide - 1 || cz === world.chunksPerSide - 1) border = true;
+        }
+        world.dirtyChunks.clear();
+        if (border) {
+          skirt.geometry.dispose();
+          skirt.geometry = toGeometry(buildSkirtMesh(world));
+        }
+        treesDirty = true;
+        previewKey = '';
+        needsDraw = true;
+      }
+      if (treesDirty) {
+        updateTrees();
+        treesDirty = false;
+      }
+
       const forward = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0);
       const strafe = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
       const rotate = (keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0);
-      const tilt = (keys.has('r') ? 1 : 0) - (keys.has('f') ? 1 : 0);
+      const noTool = !propsRef.current.armedTool;
+      const tilt = noTool ? (keys.has('r') ? 1 : 0) - (keys.has('f') ? 1 : 0) : 0;
+      let moved = false;
+      if (flight) {
+        const ease = Math.min(1, dt * 4);
+        rig.targetX += (flight.x - rig.targetX) * ease;
+        rig.targetZ += (flight.z - rig.targetZ) * ease;
+        rig.zoom += (flight.zoom - rig.zoom) * ease;
+        if (Math.hypot(flight.x - rig.targetX, flight.z - rig.targetZ) < 0.5 && Math.abs(flight.zoom - rig.zoom) < 1) flight = null;
+        moved = true;
+      }
       if (forward || strafe || rotate || tilt) {
+        flight = null;
         const speed = rig.zoom * 0.9 * dt;
         rig.targetX += (-Math.sin(rig.yaw) * forward + Math.cos(rig.yaw) * strafe) * speed;
         rig.targetZ += (-Math.cos(rig.yaw) * forward - Math.sin(rig.yaw) * strafe) * speed;
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
-        applyRig();
+        moved = true;
+      } else if (dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
+        // Gentle inertia after a pan.
+        rig.targetX += velocity.x;
+        rig.targetZ += velocity.z;
+        velocity = { x: velocity.x * 0.88, z: velocity.z * 0.88 };
+        moved = true;
       }
-      renderer.render(scene, camera);
+      if (moved || Math.abs(groundAtScene(rig.targetX, rig.targetZ) - rig.targetY) > 0.05) applyRig();
+      // Low quality redraws only when something changed (plus a slow tick for
+      // the water), so weak devices stay responsive.
+      if (shadows || (needsDraw && now - lastDraw >= 32) || now - lastDraw >= 250) {
+        renderer.render(scene, camera);
+        lastDraw = now;
+        needsDraw = false;
+      }
       frame = requestAnimationFrame(animate);
     };
     animate();
@@ -403,48 +1012,66 @@ export function CityScene({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('pointerleave', onPointerUp);
-      renderer.domElement.removeEventListener('click', onClick);
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', endPointer);
+      canvas.removeEventListener('pointercancel', endPointer);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+      canvas.removeEventListener('dblclick', onDoubleClick);
+      canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      disposeGroup(buildings);
-      disposeGroup(terrain);
+      window.removeEventListener('blur', onBlur);
+      for (const mesh of [...chunkMeshes.values(), ...waterMeshes.values()]) mesh.geometry.dispose();
+      skirt.geometry.dispose();
+      for (const child of sceneryGroup.children) if (child instanceof THREE.Mesh) child.geometry.dispose();
+      sceneryMaterials.forEach((mat) => mat.dispose());
+      [trunkGeo, coneGeo, roundGeo, previewBase.geometry].forEach((geo) => geo.dispose());
+      [groundMaterial, waterMaterial, skirtMaterial, trunkMat, crownMat, rounds.material as THREE.Material, previewBaseMat, previewHatchMat].forEach(
+        (mat) => mat.dispose(),
+      );
+      trunks.dispose();
+      cones.dispose();
+      rounds.dispose();
       hatch.dispose();
-      previewBase.geometry.dispose();
-      previewBase.material.dispose();
-      previewHatch.geometry.dispose();
-      previewHatch.material.dispose();
-      ground.geometry.dispose();
-      (ground.material as THREE.Material).dispose();
-      grid.geometry.dispose();
-      (grid.material as THREE.Material).dispose();
+      badBase.geometry.dispose();
+      gridGeometry.dispose();
+      gridMat.dispose();
+      badBaseMat.dispose();
       renderer.dispose();
-      if (renderer.domElement.parentElement === mount) mount.removeChild(renderer.domElement);
-      ctxRef.current = null;
+      if (canvas.parentElement === mount) mount.removeChild(canvas);
+      const holder = window as unknown as { __terra?: unknown };
+      if (holder.__terra === debug) delete holder.__terra;
     };
-    // The scene is created once; live props are read through propsRef.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // The scene is created once per world; live props are read through propsRef.
+     
+  }, [props.world]);
 
   useEffect(() => {
-    rebuildRef.current();
-  }, [revision]);
+    hooksRef.current.rebuildScenery();
+  }, [props.revision]);
 
   useEffect(() => {
-    lightRef.current(clock);
-  }, [clock]);
+    hooksRef.current.setLight(props.clock);
+  }, [props.clock]);
 
   useEffect(() => {
-    if (armedTool) return;
-    const ctx = ctxRef.current;
-    if (ctx) ctx.preview.visible = false;
-    propsRef.current.onPreview(null, 0, 0);
-  }, [armedTool]);
+    hooksRef.current.setElevation(props.elevation);
+  }, [props.elevation]);
+
+  useEffect(() => {
+    if (props.homeSignal > 0) hooksRef.current.goHome();
+  }, [props.homeSignal]);
+
+  useEffect(() => {
+    if (props.previewSignal) hooksRef.current.refreshPreview();
+  }, [props.previewSignal]);
+
+  useEffect(() => {
+    if (!props.armedTool) hooksRef.current.hidePreview();
+  }, [props.armedTool]);
 
   return <div className="city-canvas" ref={mountRef} data-testid="city-canvas" />;
 }

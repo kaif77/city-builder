@@ -1,0 +1,539 @@
+import balance from '../data/balance.json';
+import terrainData from '../data/terrain.json';
+import { RoadNetwork } from './roadGraph';
+
+export type ModeId = 'sandbox' | 'classic' | 'tough';
+export type DifficultyId = 'casual' | 'advanced';
+
+export interface TileCoord {
+  x: number;
+  z: number;
+}
+
+export interface TreeInstance {
+  x: number;
+  z: number;
+  height: number;
+  variant: number;
+}
+
+export interface SceneryInstance {
+  id: string;
+  nameKey: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  builtByPlayer: boolean;
+  /** True once the player bulldozed it (kept so undo can bring it back). */
+  removed?: boolean;
+}
+
+export interface WorldMeta {
+  mapId: string;
+  mapNameKey: string;
+  mapVersion: number;
+  size: number;
+  seed: number;
+  cityName: string;
+  styleId: string;
+  mode: ModeId;
+  difficulty: DifficultyId;
+  startYear: number;
+  /** Extra start money for hard maps, e.g. 0.2 = +20 %. */
+  startBonus?: number;
+}
+
+export interface Occupant {
+  kind: 'scenery' | 'road' | 'building';
+  nameKey: string;
+  id: string;
+  protected?: boolean;
+}
+
+export interface EdgeConnection {
+  kind: string;
+  x: number;
+  z: number;
+  labelKey: string;
+}
+
+export interface WorldInit {
+  meta: WorldMeta;
+  heights: Float32Array;
+  types: Uint8Array;
+  waterLevels: Float32Array;
+  trees: TreeInstance[];
+  scenery: SceneryInstance[];
+  start: { x: number; z: number };
+  edgeConnections?: EdgeConnection[];
+}
+
+export interface TerrainTypeDef {
+  id: string;
+  nameKey: string;
+  color: string;
+  buildCostMult: number;
+  treeGrowth: number;
+}
+
+const TYPES = terrainData.types as TerrainTypeDef[];
+const TYPE_INDEX = new Map(TYPES.map((type, index) => [type.id, index]));
+export const TERRAIN_TYPES = TYPES;
+export const TERRAIN = balance.terrain;
+export const CELL_METERS = TERRAIN.cellMeters;
+export const CELL_AREA = CELL_METERS * CELL_METERS;
+
+export function terrainTypeIndex(id: string): number {
+  return TYPE_INDEX.get(id) ?? 0;
+}
+
+export function terrainTypeAt(index: number): TerrainTypeDef {
+  return TYPES[index] ?? TYPES[0];
+}
+
+const keyOf = (x: number, z: number) => `${x},${z}`;
+
+/**
+ * The real world for Phase 1: one height per grid corner, one ground type and
+ * one water level per cell, plus trees, scenery and future road/building cells.
+ * It is plain TypeScript so every rule can be tested without a browser.
+ */
+export class TerrainWorld {
+  readonly size: number;
+  readonly sizePlus: number;
+  readonly cellMeters = CELL_METERS;
+  readonly areaMeters: number;
+  readonly meta: WorldMeta;
+  readonly heights: Float32Array;
+  readonly types: Uint8Array;
+  readonly waterLevels: Float32Array;
+  readonly trees: TreeInstance[];
+  readonly scenery: SceneryInstance[];
+  readonly start: { x: number; z: number };
+  readonly edgeConnections: EdgeConnection[];
+
+  treasury: number | null;
+  population = 0;
+  styleId: string;
+
+  private readonly occupancy = new Map<number, Occupant>();
+  readonly roadCells = new Set<number>();
+  /** Road graph (nodes + edges). It keeps `roadCells` in step, so terrain tools stay locked out. */
+  readonly roads = new RoadNetwork({
+    claim: (index) => {
+      this.roadCells.add(index);
+    },
+    release: (index) => {
+      this.roadCells.delete(index);
+    },
+  });
+  readonly buildingCells = new Map<number, Occupant>();
+  private revisionCounter = 0;
+
+  constructor(init: WorldInit) {
+    this.size = init.meta.size;
+    this.sizePlus = this.size + 1;
+    this.areaMeters = this.size * CELL_METERS;
+    this.meta = init.meta;
+    this.styleId = init.meta.styleId;
+    this.heights = init.heights;
+    this.types = init.types;
+    this.waterLevels = init.waterLevels;
+    this.trees = init.trees;
+    this.scenery = init.scenery;
+    this.start = init.start;
+    this.edgeConnections = init.edgeConnections ?? [];
+    this.treasury = startMoneyWithBonus(init.meta.mode, init.meta.startBonus ?? 0);
+    this.chunkCells = TERRAIN.canvas.chunkCells;
+    this.chunksPerSide = Math.ceil(this.size / this.chunkCells);
+    for (const item of this.scenery) {
+      if (!item.removed) this.occupyScenery(item);
+    }
+    this.markAllDirty();
+  }
+
+  readonly chunkCells: number;
+  readonly chunksPerSide: number;
+  /** Chunks whose mesh must be rebuilt; the renderer drains this set. */
+  readonly dirtyChunks = new Set<number>();
+
+  chunkOf(x: number, z: number): number {
+    return Math.floor(z / this.chunkCells) * this.chunksPerSide + Math.floor(x / this.chunkCells);
+  }
+
+  /** Mark the chunks touching a cell box (plus a one-cell border for shared corners). */
+  markDirty(x0: number, z0: number, x1: number, z1: number): void {
+    const cx0 = Math.max(0, Math.floor((Math.min(x0, x1) - 1) / this.chunkCells));
+    const cz0 = Math.max(0, Math.floor((Math.min(z0, z1) - 1) / this.chunkCells));
+    const cx1 = Math.min(this.chunksPerSide - 1, Math.floor((Math.max(x0, x1) + 1) / this.chunkCells));
+    const cz1 = Math.min(this.chunksPerSide - 1, Math.floor((Math.max(z0, z1) + 1) / this.chunkCells));
+    for (let cz = cz0; cz <= cz1; cz += 1) {
+      for (let cx = cx0; cx <= cx1; cx += 1) this.dirtyChunks.add(cz * this.chunksPerSide + cx);
+    }
+  }
+
+  markCellsDirty(cells: Iterable<{ x: number; z: number }>): void {
+    let x0 = Infinity;
+    let z0 = Infinity;
+    let x1 = -Infinity;
+    let z1 = -Infinity;
+    for (const cell of cells) {
+      x0 = Math.min(x0, cell.x);
+      z0 = Math.min(z0, cell.z);
+      x1 = Math.max(x1, cell.x);
+      z1 = Math.max(z1, cell.z);
+    }
+    if (Number.isFinite(x0)) this.markDirty(x0, z0, x1, z1);
+  }
+
+  markAllDirty(): void {
+    for (let i = 0; i < this.chunksPerSide * this.chunksPerSide; i += 1) this.dirtyChunks.add(i);
+  }
+
+  private occupyScenery(item: SceneryInstance): void {
+    for (let dx = 0; dx < item.w; dx += 1) {
+      for (let dz = 0; dz < item.d; dz += 1) {
+        if (this.inBounds(item.x + dx, item.z + dz)) {
+          this.occupancy.set(this.cellIndex(item.x + dx, item.z + dz), {
+            kind: 'scenery',
+            nameKey: item.nameKey,
+            id: item.id,
+          });
+        }
+      }
+    }
+  }
+
+  sceneryById(id: string): SceneryInstance | undefined {
+    return this.scenery.find((item) => item.id === id);
+  }
+
+  /** Ground height in metres at any point, in cell units (bilinear between corners). */
+  heightAt(cx: number, cz: number): number {
+    const x = Math.min(this.size, Math.max(0, cx));
+    const z = Math.min(this.size, Math.max(0, cz));
+    const x0 = Math.min(this.size - 1, Math.floor(x));
+    const z0 = Math.min(this.size - 1, Math.floor(z));
+    const fx = x - x0;
+    const fz = z - z0;
+    const h00 = this.cornerHeight(x0, z0);
+    const h10 = this.cornerHeight(x0 + 1, z0);
+    const h01 = this.cornerHeight(x0, z0 + 1);
+    const h11 = this.cornerHeight(x0 + 1, z0 + 1);
+    return h00 * (1 - fx) * (1 - fz) + h10 * fx * (1 - fz) + h01 * (1 - fx) * fz + h11 * fx * fz;
+  }
+
+  /** True when a corner touches a cell that holds a building, road or scenery. */
+  cornerLocked(x: number, z: number): boolean {
+    for (let dz = -1; dz <= 0; dz += 1) {
+      for (let dx = -1; dx <= 0; dx += 1) {
+        const cx = x + dx;
+        const cz = z + dz;
+        if (this.inBounds(cx, cz) && this.isBlockedCell(cx, cz)) return true;
+      }
+    }
+    return false;
+  }
+
+  get revision(): number {
+    return this.revisionCounter;
+  }
+
+  touch(): number {
+    this.revisionCounter += 1;
+    return this.revisionCounter;
+  }
+
+  inBounds(x: number, z: number): boolean {
+    return Number.isInteger(x) && Number.isInteger(z) && x >= 0 && z >= 0 && x < this.size && z < this.size;
+  }
+
+  inCornerBounds(x: number, z: number): boolean {
+    return Number.isInteger(x) && Number.isInteger(z) && x >= 0 && z >= 0 && x < this.sizePlus && z < this.sizePlus;
+  }
+
+  cellIndex(x: number, z: number): number {
+    return z * this.size + x;
+  }
+
+  cellFromIndex(index: number): { x: number; z: number } {
+    return { x: index % this.size, z: Math.floor(index / this.size) };
+  }
+
+  cornerIndex(x: number, z: number): number {
+    return z * this.sizePlus + x;
+  }
+
+  cornerHeight(x: number, z: number): number {
+    if (!this.inCornerBounds(x, z)) return 0;
+    return this.heights[this.cornerIndex(x, z)];
+  }
+
+  setCornerHeight(x: number, z: number, value: number): void {
+    if (!this.inCornerBounds(x, z)) return;
+    this.heights[this.cornerIndex(x, z)] = value;
+  }
+
+  /** Average of the four corners of a cell, in metres. */
+  cellHeight(x: number, z: number): number {
+    if (!this.inBounds(x, z)) return 0;
+    const h = this.heights;
+    const stride = this.sizePlus;
+    const base = z * stride + x;
+    return (h[base] + h[base + 1] + h[base + stride] + h[base + stride + 1]) / 4;
+  }
+
+  cellHeightAtIndex(index: number): number {
+    const { x, z } = this.cellFromIndex(index);
+    return this.cellHeight(x, z);
+  }
+
+  typeIndexAt(x: number, z: number): number {
+    return this.inBounds(x, z) ? this.types[this.cellIndex(x, z)] : 0;
+  }
+
+  typeAt(x: number, z: number): TerrainTypeDef {
+    return terrainTypeAt(this.typeIndexAt(x, z));
+  }
+
+  setType(x: number, z: number, index: number): void {
+    if (this.inBounds(x, z)) this.types[this.cellIndex(x, z)] = index;
+  }
+
+  waterLevelAt(x: number, z: number): number {
+    return this.inBounds(x, z) ? this.waterLevels[this.cellIndex(x, z)] : -Infinity;
+  }
+
+  setWaterLevel(x: number, z: number, level: number): void {
+    if (this.inBounds(x, z)) this.waterLevels[this.cellIndex(x, z)] = level;
+  }
+
+  isWater(x: number, z: number): boolean {
+    const level = this.waterLevelAt(x, z);
+    return Number.isFinite(level) && level > this.cellHeight(x, z) + 0.01;
+  }
+
+  /** Highest corner minus lowest corner across the cell, as a percentage of cell width. */
+  slopePercent(x: number, z: number): number {
+    if (!this.inBounds(x, z)) return 0;
+    const stride = this.sizePlus;
+    const base = z * stride + x;
+    const corners = [
+      this.heights[base],
+      this.heights[base + 1],
+      this.heights[base + stride],
+      this.heights[base + stride + 1],
+    ];
+    const min = Math.min(...corners);
+    const max = Math.max(...corners);
+    return ((max - min) / CELL_METERS) * 100;
+  }
+
+  occupantAt(x: number, z: number): Occupant | undefined {
+    if (!this.inBounds(x, z)) return undefined;
+    const index = this.cellIndex(x, z);
+    return this.buildingCells.get(index) ?? this.occupancy.get(index);
+  }
+
+  occupantKeyAt(x: number, z: number): string | null {
+    const occupant = this.occupantAt(x, z);
+    if (!occupant) return this.roadCells.has(this.cellIndex(x, z)) ? 'road' : null;
+    return `${occupant.kind}:${occupant.id}`;
+  }
+
+  blockersIn(cells: Array<{ x: number; z: number }>): string[] {
+    const names = new Set<string>();
+    for (const cell of cells) {
+      const index = this.cellIndex(cell.x, cell.z);
+      const occupant = this.buildingCells.get(index) ?? this.occupancy.get(index);
+      if (occupant) names.add(occupant.nameKey);
+      if (this.roadCells.has(index)) names.add('map.blocker.road');
+    }
+    return [...names];
+  }
+
+  isBlockedCell(x: number, z: number): boolean {
+    const index = this.cellIndex(x, z);
+    return Boolean(this.buildingCells.get(index) ?? this.occupancy.get(index)) || this.roadCells.has(index);
+  }
+
+  addRoadCell(x: number, z: number): void {
+    if (this.inBounds(x, z)) {
+      this.roadCells.add(this.cellIndex(x, z));
+      this.touch();
+    }
+  }
+
+  removeRoadCell(x: number, z: number): void {
+    if (this.inBounds(x, z)) {
+      this.roadCells.delete(this.cellIndex(x, z));
+      this.touch();
+    }
+  }
+
+  addBuildingCell(x: number, z: number, nameKey = 'map.blocker.building', id = 'building', isProtected = false): void {
+    if (!this.inBounds(x, z)) return;
+    this.buildingCells.set(this.cellIndex(x, z), { kind: 'building', nameKey, id, protected: isProtected });
+    this.touch();
+  }
+
+  removeBuildingCell(x: number, z: number): void {
+    if (!this.inBounds(x, z)) return;
+    this.buildingCells.delete(this.cellIndex(x, z));
+    this.touch();
+  }
+
+  removeScenery(item: SceneryInstance): void {
+    for (let dx = 0; dx < item.w; dx += 1) {
+      for (let dz = 0; dz < item.d; dz += 1) {
+        if (this.inBounds(item.x + dx, item.z + dz)) {
+          this.occupancy.delete(this.cellIndex(item.x + dx, item.z + dz));
+        }
+      }
+    }
+    item.removed = true;
+    this.markDirty(item.x, item.z, item.x + item.w - 1, item.z + item.d - 1);
+    this.touch();
+  }
+
+  restoreScenery(item: SceneryInstance): void {
+    item.removed = false;
+    this.occupyScenery(item);
+    this.markDirty(item.x, item.z, item.x + item.w - 1, item.z + item.d - 1);
+    this.touch();
+  }
+
+  /** True when a water body of this level would touch an occupied cell. */
+  waterWouldReach(level: number, cells: Array<{ x: number; z: number }>): string | null {
+    const seen = new Set<number>();
+    for (const cell of cells) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        for (let dz = -2; dz <= 2; dz += 1) {
+          const x = cell.x + dx;
+          const z = cell.z + dz;
+          if (!this.inBounds(x, z)) continue;
+          const index = this.cellIndex(x, z);
+          if (seen.has(index)) continue;
+          seen.add(index);
+          const occupant = this.buildingCells.get(index) ?? this.occupancy.get(index);
+          if (occupant && this.cellHeight(x, z) < level) return occupant.nameKey;
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Cell indices of the connected water body under each start cell (no change made). */
+  waterBodyCells(starts: Array<{ x: number; z: number }>): number[] {
+    const out: number[] = [];
+    const seen = new Set<number>();
+    const stack: number[] = [];
+    for (const start of starts) {
+      if (this.inBounds(start.x, start.z) && this.isWater(start.x, start.z)) {
+        stack.push(this.cellIndex(start.x, start.z));
+      }
+    }
+    const size = this.size;
+    while (stack.length > 0) {
+      const index = stack.pop() as number;
+      if (seen.has(index)) continue;
+      seen.add(index);
+      const x = index % size;
+      const z = (index - x) / size;
+      if (!this.isWater(x, z)) continue;
+      out.push(index);
+      if (x > 0) stack.push(index - 1);
+      if (x < size - 1) stack.push(index + 1);
+      if (z > 0) stack.push(index - size);
+      if (z < size - 1) stack.push(index + size);
+    }
+    return out;
+  }
+
+  /** True when any of these cells lies on the map edge (sea, or a river that flows off the map). */
+  touchesEdge(indices: number[]): boolean {
+    const last = this.size - 1;
+    for (const index of indices) {
+      const x = index % this.size;
+      const z = (index - x) / this.size;
+      if (x === 0 || z === 0 || x === last || z === last) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The level new water on these cells must take so one connected body keeps
+   * one level (terrain.md aspect 2 and 21). Water under or beside the cells
+   * decides it; when that water already has several levels, water that reaches
+   * the map edge (the sea, rivers) keeps its level, otherwise the lowest wins.
+   * `mixed` = the joined water does not share one level yet and must be evened out.
+   * Returns null when no water touches the cells.
+   */
+  waterJoin(cells: Array<{ x: number; z: number }>): { level: number; mixed: boolean } | null {
+    const levels = new Set<number>();
+    const starts: Array<{ x: number; z: number }> = [];
+    const look = (x: number, z: number) => {
+      if (!this.isWater(x, z)) return;
+      levels.add(this.waterLevelAt(x, z));
+      starts.push({ x, z });
+    };
+    for (const cell of cells) {
+      look(cell.x, cell.z);
+      look(cell.x - 1, cell.z);
+      look(cell.x + 1, cell.z);
+      look(cell.x, cell.z - 1);
+      look(cell.x, cell.z + 1);
+    }
+    if (levels.size === 0) return null;
+    // One level next to the cells: the body is already even, no need to walk it
+    // (keeps the hover cheap beside a big sea).
+    if (levels.size === 1) return { level: levels.values().next().value as number, mixed: false };
+    const body = this.waterBodyCells(starts);
+    let low = Infinity;
+    let edgeLow = Infinity;
+    const last = this.size - 1;
+    for (const index of body) {
+      const level = this.waterLevels[index];
+      low = Math.min(low, level);
+      const x = index % this.size;
+      const z = (index - x) / this.size;
+      if (x === 0 || z === 0 || x === last || z === last) edgeLow = Math.min(edgeLow, level);
+    }
+    return { level: Number.isFinite(edgeLow) ? edgeLow : low, mixed: true };
+  }
+
+  /** Remove the connected water body under a cell, returning the cells that changed. */
+  removeWaterBodyAt(x: number, z: number): Array<{ x: number; z: number }> {
+    const cells = this.waterBodyCells([{ x, z }]).map((index) => this.cellFromIndex(index));
+    for (const cell of cells) this.waterLevels[this.cellIndex(cell.x, cell.z)] = -Infinity;
+    this.markCellsDirty(cells);
+    return cells;
+  }
+
+  /** A stable one-line description of occupants, used in blocked messages. */
+  blockerSummary(cells: Array<{ x: number; z: number }>): string {
+    const names = this.blockersIn(cells).map((name) => name.replace('map.blocker.', ''));
+    return names.join(', ');
+  }
+
+  startMoney(): number | null {
+    return startMoneyWithBonus(this.meta.mode, this.meta.startBonus ?? 0);
+  }
+}
+
+export function startMoneyForMode(mode: ModeId): number | null {
+  if (mode === 'sandbox') return null;
+  return mode === 'tough' ? balance.startMoney.tough : balance.startMoney.classic;
+}
+
+/** Start money plus the map's hard-map bonus (maps-new-city aspect 8). Sandbox is unlimited. */
+export function startMoneyWithBonus(mode: ModeId, bonus: number): number | null {
+  const base = startMoneyForMode(mode);
+  if (base === null) return null;
+  return Math.round(base * (1 + Math.max(0, bonus)));
+}
+
+export function cellKey(x: number, z: number): string {
+  return keyOf(x, z);
+}

@@ -532,6 +532,28 @@ Screenshots 124–127, taken from the public catalogue page (`/en/catalog?style=
 
 **What we take:** a style filter + category filter + count + model preview is a clear flow for our catalogue browser (building-catalog spec, Phase 13); we add size, cost and capacity to our card, which theirs lacks. **Names:** five of our MVP names came too close to theirs and were renamed (see DECISIONS 2026-11-14).
 
+## 3i. Addendum — ninth pass (live road play test, 2026-11-15)
+
+Screenshots 128–142, played live (River map, Sandbox, 1440 × 900). **Behaviour reference only.** Full comparison and update plan: [`docs/reviews/phase-2-roads-vs-cityrt-live.md`](docs/reviews/phase-2-roads-vs-cityrt-live.md).
+
+| No. | Shows |
+| --- | --- |
+| 128 | Road panel open, hover pill with price per tile, local grid around the cursor |
+| 129 | Straight tool drag = two grid legs (L-shape) with per-leg length labels and the main pill |
+| 130 | Drag crossing an existing road (allowed, becomes a crossroads) |
+| 131 | Hover over the river: bridge price per tile, height and slope |
+| 132 | Drag across the river: pill with bridge tile count and "not linked to the city" warning |
+| 133 | Automatic bridge built (ramps, deck, lamps) |
+| 134 | Pencil curve tool mid-drag: length, turn, radius, price |
+| 135 | Curve joined to a road: T-junction with crosswalks added |
+| 136 | Level +1 drag: viaduct tile count and side-view profile in the pill |
+| 137 | Viaduct built passing over another road |
+| 138 | Level −1 across the river: red marks only on water tiles, "no road under the water" |
+| 139 | Level −1 on land: tunnel pill |
+| 140 | Roundabout tool: size and island choices, hover price on a junction |
+| 141 | Arc tool waiting for the bend-point click |
+| 142 | Single click: one-tile dead end with a turning bulb |
+
 ## 4. Coverage summary
 
 | Area | Observed | Inferred | Unknown | Screenshots |

@@ -32,6 +32,11 @@ export class CommandBus {
 
   execute(command: Command): void {
     command.do();
+    this.push(command);
+  }
+
+  /** Record a command whose effect has already been applied (e.g. a live terrain stroke). */
+  push(command: Command): void {
     this.undoStack.push(command);
     if (this.undoStack.length > this.maxSteps) {
       this.undoStack.shift();

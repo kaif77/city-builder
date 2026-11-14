@@ -77,6 +77,8 @@ Thumbnail per map and size; loading illustration; licences in `ASSETS.md`.
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. Not built yet.
 
+**Built and tested 2026-11-14 (Phase 1 slice):** 3-step wizard, four maps × sizes, name/size/lock/storage validation, start bonus, unsaved-changes prompt, loading screen with staged text and tips, generation failure back to step 1. Tests: `src/engine/mapGen.test.ts`, `src/engine/wizard.test.ts`, `tests/e2e/phase1.spec.ts`. Thumbnails are drawn at runtime from the generated land (not pre-rendered image files).
+
 ## 19. Variants
 
 | Map (our names, PROPOSED) | Tags | Sizes | Start bonus |

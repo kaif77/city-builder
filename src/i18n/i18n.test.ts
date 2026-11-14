@@ -67,6 +67,13 @@ describe('languages', () => {
     expect(instance.t('msg.lock.style', { n: 2000 })).toBe('This style unlocks at 2000 residents.');
   });
 
+  it('says "1 cell" and "5 cells" in the terrain area label', async () => {
+    const instance = createI18n();
+    await instance.init();
+    expect(instance.t('terrain.preview.area', { tool: 'Lake', count: 1, cost: 'X' })).toBe('Lake · 1 cell · X');
+    expect(instance.t('terrain.preview.area', { tool: 'Lake', count: 5, cost: 'X' })).toBe('Lake · 5 cells · X');
+  });
+
   it('has no empty translation values', () => {
     for (const [language, bundle] of Object.entries(languages)) {
       for (const [key, value] of Object.entries(flattenValues(bundle as Record<string, unknown>))) {
@@ -86,8 +93,21 @@ describe('languages', () => {
         used.add(match[1]);
       }
     }
-    const missing = [...used].filter((key) => !base.has(key));
+    // Plural keys live as key_one / key_other (i18next picks one from `count`).
+    const missing = [...used].filter((key) => !base.has(key) && !(base.has(`${key}_one`) && base.has(`${key}_other`)));
     expect(missing, `missing keys: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('has a short tile name, price and capacity text for every road type', async () => {
+    const { ROAD_TYPES } = await import('../engine/roads');
+    const instance = createI18n();
+    await instance.init();
+    for (const type of ROAD_TYPES) {
+      expect(instance.exists(`road.short.${type.id}`), type.id).toBe(true);
+      expect(instance.exists(type.nameKey), type.id).toBe(true);
+    }
+    expect(instance.t('road.tile.price', { cost: '60' })).toBe('60 / tile');
+    expect(instance.t('road.panel.capacity', { n: 600 })).toBe('600 veh/h');
   });
 
   it('loads Sinhala lazily and switches text without losing state', async () => {

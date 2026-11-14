@@ -14,6 +14,12 @@ without a licence that allows use in a commercial web game.
 | Style palettes, roof/facade kits, furniture and landmarks | `src/data/styles.json` | Ours (4BEX) | Our own colour and shape choices; no reference art or names copied. |
 | UI layout and styling | `src/styles.css` | Ours (4BEX) | Original warm-paper palette; not copied from any game. |
 | All player-facing wording | `src/i18n/locales/*.json` | Ours (4BEX) | English, Sinhala and Tamil keys written for this game. |
+| Terrain ground, water, map-edge walls | `src/render/terrainMesh.ts`, `src/render/CityScene.tsx` | Ours (4BEX) | Height-grid meshes and colours generated in code from `terrain.json`; water ripple/foam is our own shader tweak. No textures. |
+| Low-poly trees | `src/render/CityScene.tsx` | Ours (4BEX) | Cylinder trunk with cone or faceted-ball crown, generated in code. |
+| Map scenery buildings (Fishing Shed, Stone Barn, Tea Drying Hut, …) | `src/render/CityScene.tsx`, `src/data/maps.json` | Ours (4BEX) | Simple boxes with pyramid roofs; names and colours are our own. Not the American Hometown models. |
+| Four maps (Green Valley, Tea Slopes, Coral Bay, Twin Lakes) | `src/data/maps.json`, `src/engine/mapGen.ts` | Ours (4BEX) | Procedurally generated from our own seeds and shape rules; no reference map data. |
+| Map thumbnails | `src/ui/mapThumbnail.ts` | Ours (4BEX) | Drawn at runtime on a canvas from the generated land. |
+| Terrain tool and tag glyphs | `src/ui/TerrainPanel.tsx`, `src/ui/NewCityWizard.tsx` | Ours (4BEX) | Plain Unicode symbols (▲ ▼ ≈ ◉ …), no icon set copied. |
 
 No third-party art, sprites, UI kits, sounds or fonts are included yet.
 The research screenshots in `/screenshots` are **not shipped** and are git-ignored.

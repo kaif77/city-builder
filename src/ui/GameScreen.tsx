@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
@@ -12,19 +12,32 @@ import {
   type ClockState,
   type Speed,
 } from '../engine/clock';
-import { DemoWorld, type BuildingSnapshot } from '../engine/demoWorld';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
-import { CityScene } from '../render/CityScene';
+import { DEFAULT_ROAD_SHAPE, ROAD_SHAPES, ROAD_TOOL, isRoadTool, planRoadShape, roadCommand, roadType, ROAD_RULES, type RoadShape, type RoadType } from '../engine/roads';
+import { TerrainEditor } from '../engine/terrainEditor';
+import {
+  BRUSH_SIZES,
+  TOOL_BY_ID,
+  isTerrainTool,
+  lockReason,
+  type TerrainToolDef,
+} from '../engine/terrainTools';
+import { TERRAIN, type TerrainWorld } from '../engine/world';
+import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
+import { RoadPanel } from './RoadPanel';
 import { SettingsModal } from './SettingsModal';
+import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ToolPanel } from './ToolPanel';
 import type { Language } from '../i18n';
 
 interface Props {
+  world: TerrainWorld;
   language: Language;
   onLanguage: (language: Language) => void;
   onExitToTitle: () => void;
+  onNewCity: () => void;
 }
 
 const CATEGORIES = categories as Array<{ id: string; labelKey: string; hotkey: string | null }>;
@@ -38,33 +51,176 @@ const SPEED_BY_ACTION: Record<string, Speed> = {
   'speed.x4': 4,
 };
 
-export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
+const SIZE_KEYS: string[] = BRUSH_SIZES.map((size) => size.key);
+
+/** Keep the brush on a straight line from where the stroke started (Shift+drag). */
+function straighten(start: TileCoord, tile: TileCoord): TileCoord {
+  return Math.abs(tile.x - start.x) >= Math.abs(tile.z - start.z) ? { x: tile.x, z: start.z } : { x: start.x, z: tile.z };
+}
+
+export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCity }: Props) {
   const { t, i18n } = useTranslation();
-  const worldRef = useRef<DemoWorld>(new DemoWorld(24));
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
+  const editorRef = useRef<TerrainEditor>(new TerrainEditor(world, busRef.current));
   const [clock, setClock] = useState<ClockState>(() => createClock());
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [unsavedPrompt, setUnsavedPrompt] = useState(false);
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState(0);
   const [preview, setPreview] = useState<{ result: PreviewResult; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [brush, setBrush] = useState<BrushState>({
+    brushKey: TERRAIN.brush.defaultSize,
+    strength: TERRAIN.brush.defaultStrength,
+    soft: true,
+    width: 1,
+  });
+  const [roadTypeId, setRoadTypeId] = useState<string>(ROAD_RULES.defaultType);
+  const [targetHeight, setTargetHeight] = useState<number | null>(null);
+  const [elevation, setElevation] = useState(false);
+  const [homeSignal, setHomeSignal] = useState(0);
+  const [stats, setStats] = useState({ money: world.treasury, population: world.population });
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const settingsRef = useRef(settingsOpen);
   settingsRef.current = settingsOpen;
+  const brushRef = useRef(brush);
+  brushRef.current = brush;
+  const targetRef = useRef(targetHeight);
+  targetRef.current = targetHeight;
+  const armedRef = useRef(armedTool);
+  armedRef.current = armedTool;
+  const roadTypeRef = useRef(roadTypeId);
+  roadTypeRef.current = roadTypeId;
+  /** Drawing shape of the road tool (the panel's shape buttons read and set this; Freebuff wires them in F-2.2). */
+  const [roadShape, setRoadShape] = useState<RoadShape>(DEFAULT_ROAD_SHAPE);
+  const roadShapeRef = useRef(roadShape);
+  roadShapeRef.current = roadShape;
+  const changeShapeRef = useRef<(shape: RoadShape) => void>(() => undefined);
+  /** Arc shape: the point already picked on the curve. The drag start lives in roadDragRef. */
+  const arcMidRef = useRef<TileCoord | null>(null);
+  /** 0 = nothing picked, 1 = start picked, 2 = start and middle point picked (the next click is the end). */
+  const [arcStage, setArcStage] = useState(0);
+  /** Goes up when the preview must be redrawn without a pointer move (Shift, the shape key, Esc steps). */
+  const [previewSignal, setPreviewSignal] = useState(0);
+  const refreshPreviewNow = useCallback(() => setPreviewSignal((value) => value + 1), []);
+  const resetArc = useCallback(() => {
+    arcMidRef.current = null;
+    setArcStage(0);
+  }, []);
+  /** Shift held: a road drag becomes one straight line at a 15° step. */
+  const shiftHeldRef = useRef(false);
+  useEffect(() => {
+    // The preview is redrawn the moment Shift goes down or up, not on the next pointer move (F-07).
+    const track = (event: KeyboardEvent) => {
+      if (shiftHeldRef.current !== event.shiftKey) {
+        shiftHeldRef.current = event.shiftKey;
+        refreshPreviewNow();
+      }
+    };
+    const release = () => {
+      if (shiftHeldRef.current) {
+        shiftHeldRef.current = false;
+        refreshPreviewNow();
+      }
+    };
+    window.addEventListener('keydown', track);
+    window.addEventListener('keyup', track);
+    window.addEventListener('blur', release);
+    window.addEventListener('focus', release);
+    return () => {
+      window.removeEventListener('keydown', track);
+      window.removeEventListener('keyup', track);
+      window.removeEventListener('blur', release);
+      window.removeEventListener('focus', release);
+    };
+  }, [refreshPreviewNow]);
+  // Test and panel hook for the shape tool state.
+  useEffect(() => {
+    const holder = window as unknown as { __terraRoad?: unknown };
+    const hook = { get shape() { return roadShapeRef.current; }, setShape: (shape: RoadShape) => changeShapeRef.current(shape), get arcStage() { return arcMidRef.current ? 2 : roadDragRef.current ? 1 : 0; } };
+    holder.__terraRoad = hook;
+    return () => {
+      if (holder.__terraRoad === hook) delete holder.__terraRoad;
+    };
+  }, []);
+  useEffect(() => {
+    if (!armedTool || !isRoadTool(armedTool)) {
+      roadDragRef.current = null;
+      resetArc();
+    }
+  }, [armedTool, resetArc]);
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
+  /** Where the current road drag began (null when no road is being drawn). */
+  const roadDragRef = useRef<TileCoord | null>(null);
+  const strokeStartRef = useRef<TileCoord | null>(null);
+  /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
+  const changeRoadShape = useCallback(
+    (shape: RoadShape) => {
+      roadDragRef.current = null;
+      resetArc();
+      setPillNote(null);
+      setRoadShape(shape);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, resetArc],
+  );
+  changeShapeRef.current = changeRoadShape;
+  const cycleRoadShape = useCallback(() => {
+    const index = ROAD_SHAPES.indexOf(roadShapeRef.current);
+    changeRoadShape(ROAD_SHAPES[(index + 1) % ROAD_SHAPES.length]);
+  }, [changeRoadShape]);
+  const changedRef = useRef(false);
 
-  const moneyFormatter = useMemo(
+  const numberFormatter = useMemo(
     () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }),
     [i18n.language],
+  );
+  const formatMoney = useCallback(
+    (value: number) => `${balance.game.currencySymbol} ${numberFormatter.format(Math.round(value))}`,
+    [numberFormatter],
   );
   const canUndo = useMemo(() => history >= 0 && busRef.current.canUndo(), [history]);
   const canRedo = useMemo(() => history >= 0 && busRef.current.canRedo(), [history]);
 
   const showToast = useCallback((text: string) => setToast(text), []);
+
+  /** A short note shown in the map pill itself (a click without a drag: "too short"), for about 2 seconds. */
+  const [pillNote, setPillNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pillNote) return;
+    const timer = window.setTimeout(() => setPillNote(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [pillNote]);
+
+  /** Translate a blocker list like "scenery.stoneBarn, road" into player words. */
+  const translateVars = useCallback(
+    (vars?: Record<string, string | number>) => {
+      if (!vars) return undefined;
+      const out: Record<string, string | number> = { ...vars };
+      if (typeof out.name === 'string' && out.name) out.name = t(out.name);
+      if (typeof out.list === 'string') {
+        out.list = out.list
+          .split(', ')
+          .filter(Boolean)
+          .map((key) => t(key.includes('.') ? key : `map.blocker.${key}`))
+          .join(', ');
+      }
+      if (typeof out.cost === 'number') out.cost = formatMoney(out.cost);
+      return out;
+    },
+    [t, formatMoney],
+  );
+
+  const reasonText = useCallback(
+    (key: string, vars?: Record<string, string | number>) => String(t(key, translateVars(vars))),
+    [t, translateVars],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -72,97 +228,358 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Clock and HUD numbers: at most 4 updates a second (hud-toolbar aspect 12).
   const lastTick = useRef(performance.now());
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = performance.now();
       const delta = Math.min(1, (now - lastTick.current) / 1000);
       lastTick.current = now;
+      setStats((current) =>
+        current.money === world.treasury && current.population === world.population
+          ? current
+          : { money: world.treasury, population: world.population },
+      );
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [world]);
+
+  const afterHistory = useCallback(() => {
+    changedRef.current = true;
+    setHistory((value) => value + 1);
+    setRevision((value) => value + 1);
+    setStats({ money: world.treasury, population: world.population });
+  }, [world]);
+
+  const finishStroke = useCallback(
+    (tile?: TileCoord | null) => {
+      const editor = editorRef.current;
+      if (!editor.isActive) return;
+      const before = busRef.current.undoCount;
+      const result = editor.finish(tile ?? undefined);
+      strokeStartRef.current = null;
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (busRef.current.undoCount !== before) afterHistory();
+    },
+    [afterHistory, reasonText, showToast],
+  );
+
+  // A tool switch or Esc ends the stroke: what was done stays as one undo step.
+  useEffect(() => {
+    finishStroke();
+    roadDragRef.current = null;
+  }, [armedTool, finishStroke]);
 
   const handleUndo = useCallback(() => {
+    finishStroke();
     const result = busRef.current.undo();
-    setHistory((value) => value + 1);
-    setRevision((value) => value + 1);
-    showToast(result.ok ? t('toast.undo') : t(result.reasonKey));
-  }, [showToast, t]);
+    afterHistory();
+    showToast(result.ok ? t('toast.undo') : reasonText(result.reasonKey));
+  }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const handleRedo = useCallback(() => {
+    finishStroke();
     const result = busRef.current.redo();
-    setHistory((value) => value + 1);
-    setRevision((value) => value + 1);
-    showToast(result.ok ? t('toast.redo') : t(result.reasonKey));
-  }, [showToast, t]);
+    afterHistory();
+    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey));
+  }, [afterHistory, finishStroke, reasonText, showToast, t]);
+
+  const editorOptions = useCallback(
+    () => ({ ...brushRef.current, targetHeight: targetRef.current }),
+    [],
+  );
+
+  const getPreview = useCallback(
+    (tool: string, tile: TileCoord | null): PreviewResult => {
+      if (isTerrainTool(tool)) {
+        const terrain = editorRef.current.preview(tile, tool, editorOptions());
+        return {
+          tool,
+          tiles: terrain.tiles,
+          allowed: terrain.allowed,
+          reasonKey: terrain.reasonKey,
+          reasonVars: terrain.reasonVars,
+          warningKey: terrain.warningKey,
+          warningVars: terrain.warningVars,
+          terrain,
+        };
+      }
+      if (isRoadTool(tool)) {
+        return previewForTool(tool, tile, world, {
+          roadType: roadTypeRef.current,
+          dragStart: roadDragRef.current,
+          roadShape: roadShapeRef.current,
+          snapAngle: shiftHeldRef.current,
+          arcMid: arcMidRef.current,
+          money: world.treasury,
+          mode: world.meta.mode,
+          residents: world.population,
+          day: clockRef.current.day,
+        });
+      }
+      return previewForTool(tool, tile, world);
+    },
+    [editorOptions, world],
+  );
+
+  const onStrokeStart = useCallback(
+    (tile: TileCoord, mods: StrokeModifiers): boolean => {
+      const tool = armedRef.current;
+      if (tool && isRoadTool(tool)) {
+        setPillNote(null);
+        // Arc: with the start (and maybe the middle point) already picked, this press picks the next point.
+        if (roadShapeRef.current === 'arc' && roadDragRef.current) return true;
+        const hover = getPreview(tool, tile);
+        roadDragRef.current = null;
+        if (!hover.allowed) {
+          if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
+          return false;
+        }
+        roadDragRef.current = tile;
+        return true;
+      }
+      if (!tool || !isTerrainTool(tool)) return false;
+      if (mods.alt && tool === 'level') {
+        const height = Math.round(world.cellHeight(tile.x, tile.z) * 10) / 10;
+        setTargetHeight(height);
+        showToast(t('terrain.levelPicked', { height: height.toFixed(1) }));
+        return false;
+      }
+      const before = busRef.current.undoCount;
+      const result = editorRef.current.begin(tool, tile, editorOptions());
+      if (!result.ok && result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (busRef.current.undoCount !== before) afterHistory();
+      if (!editorRef.current.isActive) return false;
+      strokeStartRef.current = tile;
+      return true;
+    },
+    [afterHistory, editorOptions, getPreview, reasonText, showToast, t, world],
+  );
+
+  const onStrokeTick = useCallback(
+    (tile: TileCoord, dt: number, mods: StrokeModifiers) => {
+      const editor = editorRef.current;
+      if (!editor.isActive) return;
+      const start = strokeStartRef.current;
+      const target = mods.shift && start ? straighten(start, tile) : tile;
+      const result = editor.tick(target, dt, mods.ctrl);
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      if (!editor.isActive) {
+        strokeStartRef.current = null;
+        afterHistory();
+      }
+    },
+    [afterHistory, reasonText, showToast],
+  );
+
+  /** Let go of a road drag: build it if every rule passes, otherwise say why not. */
+  const commitRoad = useCallback(
+    (tile: TileCoord | null) => {
+      const start = roadDragRef.current;
+      if (!start || !tile) {
+        roadDragRef.current = null;
+        return;
+      }
+      if (roadShapeRef.current === 'arc' && !arcMidRef.current) {
+        // Arc, first two points: a click (or a drag) fixes the start, then the point on the curve.
+        if (start.x === tile.x && start.z === tile.z) return; // start picked; wait for the next click
+        const probe = getPreview(ROAD_TOOL, tile);
+        if (probe.reasonKey === 'msg.place.outOfBounds') return;
+        arcMidRef.current = tile;
+        setArcStage(2);
+        return;
+      }
+      const mid = roadShapeRef.current === 'arc' ? arcMidRef.current : null;
+      roadDragRef.current = null;
+      resetArc();
+      // Pressed and released on the same tile: nothing is built, and the pill says why for a moment (C8).
+      if (start.x === tile.x && start.z === tile.z) {
+        setPillNote(String(t('msg.roads.tooShort')));
+        return;
+      }
+      const plan = planRoadShape(world, roadTypeRef.current, start, tile, {
+        shape: roadShapeRef.current,
+        arcMid: mid,
+        snapAngle: shiftHeldRef.current,
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
+      const command = roadCommand(world, plan);
+      if (!command) {
+        if (plan.noop) return;
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      busRef.current.execute(command);
+      // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
+      showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
+      afterHistory();
+    },
+    [afterHistory, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
+  );
+
+  /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
+  /** Esc or right-click while an arc is half drawn: one step back (the middle point, then the start). Returns true if it did. */
+  const arcStepBack = useCallback((): boolean => {
+    if (roadShapeRef.current !== 'arc' || !roadDragRef.current) return false;
+    if (arcMidRef.current) {
+      arcMidRef.current = null;
+      setArcStage(1);
+    } else {
+      roadDragRef.current = null;
+      setArcStage(0);
+    }
+    refreshPreviewNow();
+    return true;
+  }, [refreshPreviewNow]);
+
+  const onStrokeAbort = useCallback(() => {
+    if (arcStepBack()) return;
+    roadDragRef.current = null;
+  }, [arcStepBack]);
+
+  /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
+  const handleCancel = useCallback(() => {
+    if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
+    resetArc();
+    setArmedTool(null);
+  }, [arcStepBack, resetArc]);
+
+  const onStrokeEnd = useCallback(
+    (tile: TileCoord | null) => {
+      if (roadDragRef.current) commitRoad(tile);
+      else finishStroke(tile);
+    },
+    [commitRoad, finishStroke],
+  );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
-      if (!armedTool) return;
-      const current = worldRef.current;
-      const result = previewForTool(armedTool, tile, current);
+      const tool = armedRef.current;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      const result = previewForTool(tool, tile, world);
       if (!result.allowed) {
-        if (result.reasonKey) showToast(String(t(result.reasonKey, result.reasonVars)));
+        if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
         return;
       }
-      if (armedTool !== 'bulldoze') {
+      if (tool !== 'bulldoze') {
         showToast(t('msg.toolNotReady'));
         return;
       }
-      const target = current.tile(tile.x, tile.z);
-      if (!target?.buildingId || !target.nameKey) return;
-      const snapshot: BuildingSnapshot = {
-        buildingId: target.buildingId,
-        nameKey: target.nameKey,
-        protected: target.protected ?? false,
-        builtByPlayer: target.builtByPlayer ?? false,
-        height: target.height ?? 1,
-        color: target.color ?? 0xcccccc,
-      };
-      const { x, z } = tile;
+      const occupant = world.occupantAt(tile.x, tile.z);
+      const item = occupant?.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
+      if (!item) return;
       const command: Command = {
         labelKey: 'cmd.bulldoze',
         moneyDelta: 0,
-        do: () => {
-          current.removeBuilding(x, z);
-          setRevision((value) => value + 1);
+        do: () => world.removeScenery(item),
+        undo: () => world.restoreScenery(item),
+        canUndo: () => {
+          for (let dx = 0; dx < item.w; dx += 1) {
+            for (let dz = 0; dz < item.d; dz += 1) {
+              if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
+            }
+          }
+          return { ok: true };
         },
-        undo: () => {
-          current.setBuilding(x, z, snapshot);
-          setRevision((value) => value + 1);
-        },
-        canUndo: () =>
-          current.tile(x, z)?.buildingId
-            ? { ok: false, reasonKey: 'msg.undo.blockedByLater' }
-            : { ok: true },
       };
       busRef.current.execute(command);
-      setHistory((value) => value + 1);
-      setRevision((value) => value + 1);
+      showToast(t('msg.bulldoze.noRefund'));
+      afterHistory();
     },
-    [armedTool, showToast, t],
+    [afterHistory, reasonText, showToast, t, world],
   );
 
   const chooseCategory = useCallback((id: string) => {
     setOpenPanel((previous) => (previous === id ? null : id));
     if (id === 'bulldoze') setArmedTool('bulldoze');
+    // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
+    if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
   }, []);
+
+  const pickRoadType = useCallback(
+    (type: RoadType) => {
+      if (type.unlockResidents > world.population && world.meta.mode !== 'sandbox') {
+        showToast(t('msg.lock.population', { n: type.unlockResidents }));
+        return;
+      }
+      setRoadTypeId(type.id);
+      setArmedTool(ROAD_TOOL);
+    },
+    [showToast, t, world],
+  );
+
+  // Closing the Roads panel (or opening another) puts the road tool away.
+  useEffect(() => {
+    if (openPanel !== 'roads' && armedTool === ROAD_TOOL) setArmedTool(null);
+  }, [openPanel, armedTool]);
+
+  const armTerrainTool = useCallback(
+    (tool: TerrainToolDef) => {
+      const reason = lockReason(tool, world.meta.mode, world.population);
+      if (reason) {
+        showToast(t(reason, { n: TERRAIN.unlock.hillMountainResidents }));
+        return;
+      }
+      setArmedTool((current) => (current === tool.id ? null : tool.id));
+    },
+    [showToast, t, world],
+  );
+
+  const changeBrush = useCallback((change: Partial<BrushState>) => {
+    setBrush((current) => ({ ...current, ...change }));
+  }, []);
+
+  const stepBrush = useCallback(
+    (kind: 'size' | 'strength', direction: 1 | -1) => {
+      setBrush((current) => {
+        if (kind === 'size') {
+          const index = Math.min(SIZE_KEYS.length - 1, Math.max(0, SIZE_KEYS.indexOf(current.brushKey) + direction));
+          return { ...current, brushKey: SIZE_KEYS[index] };
+        }
+        return { ...current, strength: Math.min(100, Math.max(0, current.strength + direction * 5)) };
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (unsavedPrompt) return;
       const action = actionForEvent(event);
       if (!action) return;
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
+        if (armedTool && isRoadTool(armedTool) && roadDragRef.current) {
+          // An arc goes back one point at a time; anything else drops the whole drag.
+          if (!arcStepBack()) {
+            roadDragRef.current = null;
+            setPillNote(null);
+            refreshPreviewNow();
+          }
+          return;
+        }
+        finishStroke();
+        roadDragRef.current = null;
+        resetArc();
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
         setPaused(next.paused);
+        return;
+      }
+      if (action === 'road.shape') {
+        if (!armedTool || !isRoadTool(armedTool)) return;
+        event.preventDefault();
+        cycleRoadShape();
         return;
       }
       if (action === 'system.pause') {
@@ -180,6 +597,28 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
         handleRedo();
         return;
       }
+      if (action === 'camera.home') {
+        event.preventDefault();
+        setHomeSignal((value) => value + 1);
+        return;
+      }
+      if (action === 'terrain.elevation') {
+        event.preventDefault();
+        setElevation((value) => !value);
+        return;
+      }
+      const brushStep: Record<string, ['size' | 'strength', 1 | -1]> = {
+        'terrain.brushSmaller': ['size', -1],
+        'terrain.brushBigger': ['size', 1],
+        'terrain.strengthDown': ['strength', -1],
+        'terrain.strengthUp': ['strength', 1],
+      };
+      if (brushStep[action]) {
+        if (!armedTool || !isTerrainTool(armedTool)) return;
+        event.preventDefault();
+        stepBrush(...brushStep[action]);
+        return;
+      }
       const speed = SPEED_BY_ACTION[action];
       if (speed) {
         event.preventDefault();
@@ -194,33 +633,136 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [armedTool, openPanel, paused, handleUndo, handleRedo, chooseCategory]);
+  }, [armedTool, openPanel, paused, unsavedPrompt, handleUndo, handleRedo, chooseCategory, finishStroke, stepBrush, arcStepBack, resetArc, refreshPreviewNow, cycleRoadShape]);
 
-  const resetCity = useCallback(() => {
-    worldRef.current = new DemoWorld(24);
-    busRef.current.clear();
-    setClock(createClock());
-    setArmedTool(null);
-    setOpenPanel(null);
-    setPaused(false);
-    setSettingsOpen(false);
-    setPreview(null);
-    setRevision((value) => value + 1);
-    setHistory((value) => value + 1);
-  }, []);
+  const requestNewCity = useCallback(() => {
+    finishStroke();
+    if (changedRef.current || busRef.current.undoCount > 0) {
+      setUnsavedPrompt(true);
+      return;
+    }
+    onNewCity();
+  }, [finishStroke, onNewCity]);
 
   const handlePreview = useCallback((result: PreviewResult | null, x: number, y: number) => {
     setPreview(result ? { result, x, y } : null);
   }, []);
 
-  const reasonVars = preview?.result.reasonVars ? { ...preview.result.reasonVars } : undefined;
-  if (reasonVars && typeof reasonVars.name === 'string' && reasonVars.name) {
-    reasonVars.name = t(reasonVars.name);
-  }
+  // ---- Labels -------------------------------------------------------------
+  const terrainLabel = (result: PreviewResult | null): string => {
+    const terrain = result?.terrain;
+    if (!result || !terrain) return '';
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const tool = TOOL_BY_ID.get(terrain.tool);
+    const name = t(tool?.labelKey ?? 'bar.terrain');
+    const free = world.treasury === null;
+    const cost = free ? t('terrain.freeInSandbox') : formatMoney(terrain.cost);
+    // Brushes that keep working while held are priced per second; the rest per click.
+    const perSecond = free
+      ? t('terrain.freeInSandbox')
+      : t('terrain.preview.perSecond', { cost: formatMoney(terrain.costPerSecond) });
+    const brushVars = { tool: name, brush: terrain.brushKey, strength: terrain.strength };
+    let text: string;
+    if (terrain.tool === 'level' && terrain.targetHeight !== undefined) {
+      text = String(t('terrain.preview.level', { ...brushVars, height: terrain.targetHeight.toFixed(1), cost: perSecond }));
+    } else if (terrain.tool === 'pond') {
+      text = String(t('terrain.preview.dig', { ...brushVars, delta: terrain.heightDelta.toFixed(1), cost }));
+    } else if (terrain.tool === 'beach') {
+      text = String(t('terrain.preview.paint', { ...brushVars, cost }));
+    } else if (tool?.shape === 'brush') {
+      const delta = terrain.heightDelta;
+      text = String(
+        t('terrain.preview.live', { ...brushVars, delta: `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`, cost: perSecond }),
+      );
+    } else if (tool?.shape === 'stamp') {
+      text = String(t('terrain.preview.stamp', { tool: name, cost }));
+    } else {
+      text = String(t('terrain.preview.area', { tool: name, count: terrain.areaCells, cost }));
+    }
+    if (result.warningKey === 'msg.terrain.heldBy') text += ` · ${reasonText('terrain.preview.warning', result.warningVars)}`;
+    else if (result.warningKey) text += ` · ${reasonText(result.warningKey, result.warningVars)}`;
+    return text;
+  };
+
+  /** "64 + 24 m (86 m)" for an L, "64 m" for one line: what the player reads as the length. */
+  const roadLengthText = (info: NonNullable<PreviewResult['road']>): string => {
+    const length = Math.round(info.lengthMeters);
+    const legs = info.legLengths && info.legLengths.length > 1 ? info.legLengths.map((leg) => Math.round(leg)).join(' + ') : null;
+    return String(legs ? t('road.preview.lengthLegs', { legs, length }) : t('road.preview.length', { length }));
+  };
+  /** "turn 90° · radius 12 m" for an arc or a rounded corner. */
+  const roadCurveText = (info: NonNullable<PreviewResult['road']>): string | null =>
+    info.turnDegrees !== undefined && info.radius !== undefined
+      ? String(t('road.preview.curve', { turn: Math.round(info.turnDegrees), radius: Math.round(info.radius) }))
+      : null;
+
+  const roadLabel = (result: PreviewResult | null): string => {
+    const info = result?.road;
+    if (!result || !info) return '';
+    const shapeIsArc = roadShape === 'arc';
+    if (!result.allowed) {
+      const reason = reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+      // A refused drag still shows how long it is and what it would cost (F-01); no numbers, no extras.
+      if (!info.dragging || info.lengthMeters <= 0) return reason;
+      const parts = [reason, roadLengthText(info)];
+      if (world.treasury !== null && info.cost > 0 && result.reasonKey !== 'msg.money.notEnough') parts.push(formatMoney(info.cost));
+      const curve = roadCurveText(info);
+      if (curve) parts.push(curve);
+      return parts.join(' · ');
+    }
+    const type = roadType(info.typeId);
+    const name = t(type?.nameKey ?? 'bar.roads');
+    if (info.noop) return String(t('road.preview.already', { type: t(roadType(info.existingTypeId ?? info.typeId)?.nameKey ?? 'bar.roads') }));
+    // Row C1: the price per tile is on screen before the first click, read from the catalogue
+    // (the same number the panel tile shows; Sandbox still says free).
+    if (!info.dragging) {
+      return String(
+        t(world.treasury === null ? (shapeIsArc ? 'road.preview.arcStartFree' : 'road.preview.startFree') : shapeIsArc ? 'road.preview.arcStart' : 'road.preview.start', {
+          type: name,
+          cost: formatMoney(type?.costPerTile ?? 0),
+        }),
+      );
+    }
+    // Arc, start picked but not the middle point yet: the line is only a guide.
+    if (shapeIsArc && arcStage < 2) return String(t('road.preview.arcMid', { length: Math.round(info.lengthMeters) }));
+    let text = String(
+      world.treasury === null
+        ? t('road.preview.buildFree', { type: name, length: roadLengthText(info) })
+        : t('road.preview.build', { type: name, length: roadLengthText(info), cost: formatMoney(info.cost) }),
+    );
+    const curve = roadCurveText(info);
+    if (curve) text += ` · ${curve}`;
+    if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
+    if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
+    return text;
+  };
+
+  // Keep the pill on screen: flip to the other side of the pointer near the right and bottom edges (P2-B-15).
+  const pillRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    if (!pill || !preview) return;
+    const { width, height } = pill.getBoundingClientRect();
+    const margin = 8;
+    let left = preview.x + 18;
+    let top = preview.y + 18;
+    if (left + width > window.innerWidth - margin) left = Math.max(margin, preview.x - 18 - width);
+    if (top + height > window.innerHeight - margin) top = Math.max(margin, preview.y - 18 - height);
+    pill.style.left = `${left}px`;
+    pill.style.top = `${top}px`;
+  });
+
+  const noteShown = Boolean(pillNote && preview?.result.road);
   const previewText = preview
-    ? preview.result.allowed
-      ? t('preview.allowed')
-      : String(t(preview.result.reasonKey ?? 'preview.blocked', reasonVars))
+    ? noteShown
+      ? String(pillNote)
+      : preview.result.road
+      ? roadLabel(preview.result)
+      : preview.result.terrain
+      ? terrainLabel(preview.result)
+      : preview.result.allowed
+        ? t('preview.allowed')
+        : reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
     : '';
 
   const speedButtons: Array<{ speed: Speed; key: string; testId: string }> = [
@@ -229,37 +771,51 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
     { speed: 2, key: 'speed.x2', testId: 'speed-2' },
     { speed: 4, key: 'speed.x4', testId: 'speed-4' },
   ];
+  const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
+  const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
 
   return (
-    <div className="game-root" data-testid="game-screen">
+    <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
       <CityScene
-        world={worldRef.current}
+        world={world}
         revision={revision}
         armedTool={armedTool}
         clock={clock}
+        elevation={elevation}
+        homeSignal={homeSignal}
+        getPreview={getPreview}
         onPreview={handlePreview}
         onTileClick={handleTileClick}
-        onCancel={() => setArmedTool(null)}
+        onStrokeStart={onStrokeStart}
+        onStrokeTick={onStrokeTick}
+        onStrokeEnd={onStrokeEnd}
+        onStrokeAbort={onStrokeAbort}
+        onCancel={handleCancel}
+        previewSignal={previewSignal}
+        onBrushWheel={stepBrush}
       />
 
       <header className="topbar">
-        <div className="city-card">
-          <strong>{t('hud.cityName')}</strong>
+        <div className="city-card" data-testid="city-card">
+          <strong data-testid="city-name">{world.meta.cityName}</strong>
+          <span data-testid="year">{t('hud.year', { year })}</span>
           <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
         </div>
         <div className="stat" data-testid="population">
           <span className="stat-label">{t('hud.population')}</span>
-          <span className="stat-value">{moneyFormatter.format(0)}</span>
+          <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </div>
         <div className="stat" data-testid="money">
           <span className="stat-label">{t('hud.money')}</span>
-          <span className="stat-value">
-            {moneyFormatter.format(balance.startMoney.classic)} {balance.game.currencySymbol}
+          <span className="stat-value" data-testid="money-value">
+            {stats.money === null
+              ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
+              : formatMoney(stats.money)}
           </span>
         </div>
         <div className="stat" data-testid="approval">
           <span className="stat-label">{t('hud.approval')}</span>
-          <span className="stat-value">100%</span>
+          <span className="stat-value">{t('hud.approvalValue', { value: 100 })}</span>
         </div>
         <div className="clock" data-testid="clock">
           {formatClock(clock)}
@@ -285,6 +841,14 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
           <button type="button" disabled={!canRedo} onClick={handleRedo} data-testid="redo" title={t('hud.redo')}>
             {t('hud.redo')}
           </button>
+          <button
+            type="button"
+            onClick={() => setHomeSignal((value) => value + 1)}
+            data-testid="camera-home"
+            title={t('hud.homeHint')}
+          >
+            {t('hud.home')}
+          </button>
         </div>
       </header>
 
@@ -303,7 +867,37 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
         ))}
       </nav>
 
-      {openPanel ? (
+      {openPanel === 'roads' ? (
+        <RoadPanel
+          selected={roadTypeId}
+          armed={armedTool === ROAD_TOOL}
+          mode={world.meta.mode}
+          residents={world.population}
+          liveLabel={preview?.result.road ? previewText : ''}
+          liveAllowed={preview?.result.road ? preview.result.allowed : null}
+          shape={roadShape}
+          onShape={cycleRoadShape}
+          formatMoney={formatMoney}
+          onPick={pickRoadType}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'terrain' ? (
+        <TerrainPanel
+          armedTool={terrainArmed}
+          brush={brush}
+          mode={world.meta.mode}
+          residents={world.population}
+          elevation={elevation}
+          liveLabel={preview?.result.terrain ? previewText : ''}
+          liveAllowed={preview?.result.terrain ? preview.result.allowed : null}
+          targetHeight={targetHeight}
+          onArm={armTerrainTool}
+          onBrush={changeBrush}
+          onToggleElevation={() => setElevation((value) => !value)}
+          onClearTarget={() => setTargetHeight(null)}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel ? (
         <ToolPanel
           categoryId={openPanel}
           armed={armedTool === openPanel}
@@ -315,12 +909,31 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
 
       {preview ? (
         <div
-          className={preview.result.allowed ? 'preview-label ok' : 'preview-label bad'}
+          ref={pillRef}
+          className={
+            noteShown
+              ? 'preview-label bad'
+              : preview.result.road?.noop
+                ? 'preview-label neutral'
+                : preview.result.allowed
+                  ? 'preview-label ok'
+                  : 'preview-label bad'
+          }
           data-testid="preview-label"
-          data-allowed={preview.result.allowed}
+          data-allowed={noteShown ? false : preview.result.allowed}
+          data-neutral={!noteShown && Boolean(preview.result.road?.noop)}
+          data-reason={noteShown ? 'msg.roads.tooShort' : (preview.result.reasonKey ?? '')}
+          data-tile-count={preview.result.tiles.length}
+          data-bad-count={preview.result.badTiles?.length ?? 0}
           style={{ left: preview.x + 18, top: preview.y + 18 }}
         >
           {previewText}
+        </div>
+      ) : null}
+
+      {elevation ? (
+        <div className="elevation-badge" data-testid="elevation-badge">
+          {t('terrain.elevationOn')}
         </div>
       ) : null}
 
@@ -336,8 +949,36 @@ export function GameScreen({ language, onLanguage, onExitToTitle }: Props) {
           onSave={() => showToast(t('msg.saved'))}
           onSettings={() => setSettingsOpen(true)}
           onMainMenu={onExitToTitle}
-          onNewCity={resetCity}
+          onNewCity={requestNewCity}
         />
+      ) : null}
+
+      {unsavedPrompt ? (
+        <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">
+          <div className="modal">
+            <h2>{t('msg.save.newCityPrompt')}</h2>
+            <p>{t('msg.save.newCityHint')}</p>
+            <div className="menu-row">
+              <button type="button" onClick={() => setUnsavedPrompt(false)} data-testid="unsaved-cancel">
+                {t('common.cancel')}
+              </button>
+              <button type="button" onClick={onNewCity} data-testid="unsaved-discard">
+                {t('msg.save.dontSave')}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                data-testid="unsaved-save"
+                onClick={() => {
+                  showToast(t('msg.saved'));
+                  onNewCity();
+                }}
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {settingsOpen ? (

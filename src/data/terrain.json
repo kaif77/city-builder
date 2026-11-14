@@ -1,0 +1,237 @@
+{
+  "types": [
+    {
+      "id": "grass",
+      "nameKey": "terrain.type.grass",
+      "color": "#7fae6a",
+      "buildCostMult": 1,
+      "treeGrowth": 0.55
+    },
+    {
+      "id": "forest-floor",
+      "nameKey": "terrain.type.forestFloor",
+      "color": "#5f8a52",
+      "buildCostMult": 1.05,
+      "treeGrowth": 1
+    },
+    {
+      "id": "sand",
+      "nameKey": "terrain.type.sand",
+      "color": "#d8c58c",
+      "buildCostMult": 1.15,
+      "treeGrowth": 0.1
+    },
+    {
+      "id": "rock",
+      "nameKey": "terrain.type.rock",
+      "color": "#8b8e8a",
+      "buildCostMult": 1.5,
+      "treeGrowth": 0.05
+    },
+    {
+      "id": "snow",
+      "nameKey": "terrain.type.snow",
+      "color": "#e8eef0",
+      "buildCostMult": 1.6,
+      "treeGrowth": 0
+    },
+    {
+      "id": "marsh",
+      "nameKey": "terrain.type.marsh",
+      "color": "#708b63",
+      "buildCostMult": 1.4,
+      "treeGrowth": 0.25
+    },
+    {
+      "id": "farmland",
+      "nameKey": "terrain.type.farmland",
+      "color": "#b6a25a",
+      "buildCostMult": 0.9,
+      "treeGrowth": 0.15
+    },
+    {
+      "id": "clay",
+      "nameKey": "terrain.type.clay",
+      "color": "#a97355",
+      "buildCostMult": 1.2,
+      "treeGrowth": 0.2
+    },
+    {
+      "id": "gravel",
+      "nameKey": "terrain.type.gravel",
+      "color": "#9a9c94",
+      "buildCostMult": 1.3,
+      "treeGrowth": 0.05
+    },
+    {
+      "id": "wetland",
+      "nameKey": "terrain.type.wetland",
+      "color": "#5d8a86",
+      "buildCostMult": 1.45,
+      "treeGrowth": 0.3
+    }
+  ],
+  "tools": [
+    {
+      "id": "raise",
+      "labelKey": "terrain.tool.raise",
+      "group": "land",
+      "shape": "brush",
+      "costRule": "cubic",
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "lower",
+      "labelKey": "terrain.tool.lower",
+      "group": "land",
+      "shape": "brush",
+      "costRule": "cubic",
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "level",
+      "labelKey": "terrain.tool.level",
+      "group": "land",
+      "shape": "brush",
+      "costRule": "cubic",
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "smooth",
+      "labelKey": "terrain.tool.smooth",
+      "group": "land",
+      "shape": "brush",
+      "costRule": "smooth",
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "slope",
+      "labelKey": "terrain.tool.slope",
+      "group": "land",
+      "shape": "line",
+      "costRule": "cubic",
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "flat-lot",
+      "labelKey": "terrain.tool.flatLot",
+      "group": "land",
+      "shape": "rect",
+      "costRule": "cubic",
+      "rectMax": 32,
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "pond",
+      "labelKey": "terrain.tool.pond",
+      "group": "water",
+      "shape": "brush",
+      "costRule": "water",
+      "blocked": [
+        "building",
+        "road"
+      ],
+      "brushMax": "L"
+    },
+    {
+      "id": "lake",
+      "labelKey": "terrain.tool.lake",
+      "group": "water",
+      "shape": "rect",
+      "costRule": "water",
+      "rectMax": 64,
+      "blocked": [
+        "building",
+        "road"
+      ]
+    },
+    {
+      "id": "canal",
+      "labelKey": "terrain.tool.canal",
+      "group": "water",
+      "shape": "line",
+      "costRule": "canal",
+      "widths": [
+        1,
+        2
+      ],
+      "blocked": [
+        "building"
+      ]
+    },
+    {
+      "id": "fill-water",
+      "labelKey": "terrain.tool.fillWater",
+      "group": "water",
+      "shape": "rect",
+      "costRule": "fill",
+      "rectMax": 64,
+      "blocked": []
+    },
+    {
+      "id": "beach",
+      "labelKey": "terrain.tool.beach",
+      "group": "water",
+      "shape": "brush",
+      "costRule": "beach",
+      "blocked": [
+        "building"
+      ],
+      "brushMax": "L"
+    },
+    {
+      "id": "hill",
+      "labelKey": "terrain.tool.hill",
+      "group": "landforms",
+      "shape": "stamp",
+      "costRule": "hill",
+      "blocked": [
+        "building",
+        "road"
+      ],
+      "locked": true
+    },
+    {
+      "id": "mountain",
+      "labelKey": "terrain.tool.mountain",
+      "group": "landforms",
+      "shape": "stamp",
+      "costRule": "mountain",
+      "blocked": [
+        "building",
+        "road"
+      ],
+      "locked": true
+    },
+    {
+      "id": "erosion",
+      "labelKey": "terrain.tool.erosion",
+      "group": "landforms",
+      "shape": "brush",
+      "costRule": "erosion",
+      "blocked": [
+        "building",
+        "road"
+      ],
+      "brushMin": "M"
+    }
+  ]
+}

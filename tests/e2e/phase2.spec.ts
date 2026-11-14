@@ -1,0 +1,718 @@
+import { expect, test, type Page } from '@playwright/test';
+import { cellPoint, centerOn, collectErrors, openTerrain, startCity } from './helpers';
+
+type Terra = {
+  world: {
+    scenery: Array<{ id: string; x: number; z: number; w: number; d: number; removed?: boolean }>;
+    start: { x: number; z: number };
+    size: number;
+    treasury: number | null;
+    isWater: (x: number, z: number) => boolean;
+    slopePercent: (x: number, z: number) => number;
+    occupantAt: (x: number, z: number) => unknown;
+    roadCells: Set<number>;
+    roads: { edges: Map<string, { typeId: string; from: string; to: string }>; nodes: Map<string, unknown> };
+  };
+};
+
+/** A clear, flat, dry row of `length` cells near the start (so a straight road is legal there). */
+async function freeRow(page: Page, length = 7) {
+  return page.evaluate((len) => {
+    const world = (window as unknown as { __terra: Terra }).__terra.world;
+    const range = 30;
+    for (let dz = 0; dz < range; dz += 1) {
+      for (let dx = -range; dx < range; dx += 1) {
+        const z = world.start.z + dz - 5;
+        const x = world.start.x + dx;
+        let ok = true;
+        for (let i = 0; i < len && ok; i += 1) {
+          for (const row of [z, z + 1]) {
+            if (x + i < 0 || x + i >= world.size || row >= world.size) ok = false;
+            else if (world.isWater(x + i, row) || world.occupantAt(x + i, row) || world.slopePercent(x + i, row) > 4) ok = false;
+          }
+        }
+        if (ok) return { x, z };
+      }
+    }
+    return null;
+  }, length);
+}
+
+async function money(page: Page): Promise<number | null> {
+  return page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.treasury);
+}
+
+async function roadCount(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.roads.edges.size);
+}
+
+test.describe('Phase 2 step 2.1: straight roads', () => {
+  test('T opens the road panel, a drag builds a straight road and undo takes it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page);
+    expect(row).not.toBeNull();
+    if (!row) return;
+    await centerOn(page, row.x + 3, row.z);
+
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'roads');
+    await expect(page.getByTestId('road-card-street')).toBeVisible();
+    await expect(page.getByTestId('road-card-highway')).toHaveCount(0);
+    await page.getByTestId('road-tab-highway').click();
+    await expect(page.getByTestId('road-card-highway')).toHaveAttribute('data-locked', 'true');
+    await page.getByTestId('road-tab-streets').click();
+    await page.getByTestId('road-card-street').click();
+
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 6, row.z);
+    const before = await money(page);
+
+    // Hover before any click: green square and a hint.
+    await page.mouse.move(start.x - 4, start.y - 4);
+    await page.mouse.move(start.x, start.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+
+    // Drag: the live cost shows before release.
+    await page.mouse.down();
+    await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 6 });
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('◉');
+    expect(await money(page)).toBe(before);
+    await page.mouse.up();
+
+    await expect(page.getByTestId('toast')).toBeVisible();
+    expect(await roadCount(page)).toBe(1);
+    const after = await money(page);
+    expect(after).not.toBeNull();
+    expect(after as number).toBeLessThan(before as number);
+
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('Esc during a drag builds nothing and costs nothing', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 6, row.z);
+    const before = await money(page);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(before);
+  });
+
+  test('the hover square turns red with a reason over a house or scenery', async ({ page }) => {
+    await startCity(page);
+    const spot = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const item = world.scenery.find((entry) => entry.w === 2 && entry.d === 2) ?? world.scenery[0];
+      return { x: item.x, z: item.z };
+    });
+    await centerOn(page, spot.x, spot.z);
+    await page.keyboard.press('t');
+    const point = await cellPoint(page, spot.x, spot.z);
+    await page.mouse.move(point.x - 3, point.y - 3);
+    await page.mouse.move(point.x, point.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-reason', 'msg.place.blocked');
+    await expect(label).toContainText('Blocked by');
+
+    // Pressing on a red square starts nothing.
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+
+  test('a drag across the scenery shows a red ghost and builds nothing on release', async ({ page }) => {
+    await startCity(page);
+    const spot = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const item = world.scenery.find((entry) => entry.w === 2 && entry.d === 2) ?? world.scenery[0];
+      return { x: item.x, z: item.z, size: world.size };
+    });
+    await centerOn(page, spot.x, spot.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, spot.x - 3, spot.z);
+    const end = await cellPoint(page, spot.x + 4, spot.z);
+    await page.mouse.move(start.x, start.y);
+    const hover = page.getByTestId('preview-label');
+    const startAllowed = await hover.getAttribute('data-allowed');
+    test.skip(startAllowed !== 'true', 'the start tile is not free on this map');
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await expect(hover).toHaveAttribute('data-allowed', 'false');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+});
+
+test.describe('Phase 2 step 2.1: road panel layout', () => {
+  test('hovering a tile lists capacity in the live strip; tiles keep a price and have a glyph', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('road-card-street').getByText('/ tile')).toBeVisible();
+    await expect(page.getByTestId('road-glyph-street')).toBeVisible();
+    await expect(page.getByTestId('road-group-twoWay')).toBeVisible();
+    await expect(page.getByTestId('road-group-people')).toBeVisible();
+    await page.getByTestId('road-card-street').hover();
+    await expect(page.getByTestId('road-live')).toContainText('veh/h');
+    const box = await page.getByTestId('road-card-street').boundingBox();
+    expect(box?.height ?? 0).toBeLessThan(70);
+    expect(errors).toEqual([]);
+  });
+
+  test('Sandbox keeps the price and adds a Free tag', async ({ page }) => {
+    await startCity(page, { mode: 'sandbox' });
+    await page.keyboard.press('t');
+    const card = page.getByTestId('road-card-street');
+    await expect(card.getByText('/ tile')).toBeVisible();
+    await expect(card.getByText('Free', { exact: true })).toBeVisible();
+  });
+});
+
+test.describe('Phase 2 step 2.2a: price before the first click, own names, collapse', () => {
+  test('the pill shows the price per tile on free ground, and a red case is still red', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+
+    const point = await cellPoint(page, row.x, row.z);
+    await page.mouse.move(point.x - 3, point.y - 3);
+    await page.mouse.move(point.x, point.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('◉');
+    await expect(label).toContainText('/ tile');
+    await expect(label).toContainText('drag to draw');
+
+    // A refusal from 2.1 still shows red with its reason.
+    const spot = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const item = world.scenery.find((entry) => entry.w === 2 && entry.d === 2) ?? world.scenery[0];
+      return { x: item.x, z: item.z };
+    });
+    await centerOn(page, spot.x, spot.z);
+    const blocked = await cellPoint(page, spot.x, spot.z);
+    await page.mouse.move(blocked.x - 3, blocked.y - 3);
+    await page.mouse.move(blocked.x, blocked.y);
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-reason', 'msg.place.blocked');
+    expect(errors).toEqual([]);
+  });
+
+  test('tabs are our own names; collapse hides the tiles but keeps the live line; the armed tile stays dark', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('road-tab-streets')).toHaveText('Local');
+    await expect(page.getByTestId('road-tab-highway')).toHaveText('Motorway');
+    await expect(page.getByTestId('road-card-street')).toBeVisible();
+
+    // Clicking the armed tile again keeps its name and price, and the live line says why.
+    const card = page.getByTestId('road-card-street');
+    await card.click();
+    await card.click();
+    await expect(card).toContainText('Street');
+    await expect(card).toContainText('/ tile');
+    await expect(page.getByTestId('road-live')).toContainText('Already in use');
+    const background = await card.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background).toBe('rgb(35, 48, 58)');
+
+    await page.getByTestId('road-collapse').click();
+    await expect(page.getByTestId('road-card-street')).toHaveCount(0);
+    await expect(page.getByTestId('road-tab-streets')).toHaveCount(0);
+    await expect(page.getByTestId('road-live')).toBeVisible();
+
+    await page.getByTestId('road-collapse').click();
+    await expect(page.getByTestId('road-card-street')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Phase 2 step 2.1: bug-hunt fixes', () => {
+  async function ready(page: Page) {
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page);
+    expect(row).not.toBeNull();
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    return {
+      row,
+      start: await cellPoint(page, row.x, row.z),
+      end: await cellPoint(page, row.x + 6, row.z),
+    };
+  }
+
+  test('P2-B-01 right-click during a drag cancels it: nothing built, nothing paid', async ({ page }) => {
+    const { start, end } = await ready(page);
+    const before = await money(page);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(before);
+  });
+
+  test('P2-B-09 letting go over the road panel builds nothing', async ({ page }) => {
+    const { start, end } = await ready(page);
+    const panel = await page.getByTestId('road-card-street').boundingBox();
+    expect(panel).not.toBeNull();
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 4 });
+    await page.mouse.move((panel?.x ?? 0) + 5, (panel?.y ?? 0) + 5, { steps: 6 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+
+  test('P2-B-10 pressing without moving stays green; P2-B-04 the same road again is neutral and free', async ({ page }) => {
+    const { start, end } = await ready(page);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    const paid = await money(page);
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await expect(label).toHaveAttribute('data-neutral', 'true');
+    await expect(label).toContainText('Already a Street here');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect(await money(page)).toBe(paid);
+  });
+
+  test('P2-B-05 past the map edge the square is red with "Outside the map"', async ({ page }) => {
+    await startCity(page, { mode: 'classic' });
+    await centerOn(page, 2, 40);
+    await page.keyboard.press('t');
+    const point = await cellPoint(page, -4, 40);
+    await page.mouse.move(point.x - 3, point.y);
+    await page.mouse.move(point.x, point.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-reason', 'msg.place.outOfBounds');
+  });
+
+  test('P2-B-15 the label stays inside the window near the right edge', async ({ page }) => {
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    await page.mouse.move(1270, 200);
+    await page.mouse.move(1278, 200);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    const box = await label.boundingBox();
+    const width = await page.evaluate(() => window.innerWidth);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  });
+});
+
+test.describe('Phase 2 step 2.2a: review screenshots', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the F-2.2a review screenshots');
+
+  test('price pill, toast amount and collapsed panel', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z, 220, 0.35);
+    await page.keyboard.press('t');
+    const card = page.getByTestId('road-card-street');
+    await card.click();
+    await card.click();
+    await page.waitForTimeout(200);
+
+    const start = await cellPoint(page, row.x, row.z);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-hover-price.png' });
+
+    const end = await cellPoint(page, row.x + 6, row.z);
+    await page.mouse.down();
+    await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 6 });
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-toast-amount.png' });
+
+    await page.getByTestId('road-collapse').click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-panel-collapsed.png' });
+  });
+});
+
+test.describe('Phase 2 step 2.2a (Claude): refused drag, two-step Esc, click without a drag, local grid', () => {
+  test('a refused drag marks only the cell in the way; a clear drag is green with none', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z);
+    const label = page.getByTestId('preview-label');
+
+    // Green case first: nothing bad.
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toHaveAttribute('data-bad-count', '0');
+    await page.mouse.up();
+    await page.getByTestId('undo').click();
+
+    // Put a protected building in the middle of the row: red case, exactly one bad cell.
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 4, row.z]);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-bad-count', '1');
+    const tiles = Number(await label.getAttribute('data-tile-count'));
+    expect(tiles).toBeGreaterThan(1);
+    await expect(label).toContainText('protected');
+    const before = await money(page);
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('Esc during a drag cancels only the drag; a second Esc puts the road tool away', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 6, row.z);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await expect(label).toContainText('m');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+
+    // The tool is still armed: the hover square comes back and the panel is open.
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.move(start.x + 2, start.y + 2);
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'roads');
+
+    // Second Esc: tool away, no hover square.
+    await page.keyboard.press('Escape');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.move(start.x + 3, start.y + 1);
+    await expect(label).toHaveCount(0);
+  });
+
+  test('a click without a drag says "too short" in the pill for about 2 seconds', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    const spot = await cellPoint(page, row.x + 2, row.z);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(spot.x - 2, spot.y);
+    await page.mouse.move(spot.x, spot.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(label).toHaveAttribute('data-reason', 'msg.roads.tooShort');
+    await expect(label).toContainText('too short');
+    expect(await roadCount(page)).toBe(0);
+    await page.waitForTimeout(2400);
+    await page.mouse.move(spot.x + 1, spot.y + 1);
+    await expect(label).not.toHaveAttribute('data-reason', 'msg.roads.tooShort');
+  });
+});
+
+test.describe('Phase 2 step 2.2.1 (Claude): L-shape, Free, Shift snap, hover fix', () => {
+  test('a diagonal drag in Straight mode builds an L with a rounded corner (two straights and an arc), shows both legs, one undo takes it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('+');
+    await page.mouse.up();
+    // Two straight pieces and a rounded corner between them.
+    expect(await roadCount(page)).toBe(3);
+    const nodes = await page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.roads.nodes.size);
+    expect(nodes).toBe(4);
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Free mode draws one line at any angle; a house on the second leg of an L is red', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('free'));
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    await page.getByTestId('undo').click();
+
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('straight'));
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 8, row.z + 1]);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-bad-count', '1');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+
+  test('Shift during the drag makes one straight line, not an L', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    expect(await roadCount(page)).toBe(1);
+  });
+
+  test('the armed terrain tile and the open road tab keep their dark fill under the pointer', async ({ page }) => {
+    await startCity(page);
+    await openTerrain(page);
+    await page.getByTestId('terrain-tool-raise').click();
+    const tile = page.getByTestId('terrain-tool-raise');
+    await expect(tile).toHaveClass(/armed/);
+    await tile.hover();
+    const color = await tile.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(color).not.toBe('rgb(255, 253, 248)');
+  });
+});
+
+test.describe('Phase 2 step 2.2.2 (Claude): refused numbers, arc, shape key', () => {
+  test('a refused drag still shows its metres and price; the L pill adds a total', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toContainText('in all');
+    await expect(label).toContainText('turn 90');
+    await page.mouse.up();
+    await page.getByTestId('undo').click();
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 8, row.z + 1]);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText(' m');
+    await expect(label).toContainText('◉');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('G changes the shape and the panel says which one; Arc takes three clicks and Esc goes one step back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    const shape = page.getByTestId('road-shape');
+    await expect(shape).toContainText('Straight');
+    await page.keyboard.press('g');
+    await expect(shape).toContainText('Free');
+    await page.keyboard.press('g');
+    await expect(shape).toContainText('Arc');
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z + 2);
+    const mid = await cellPoint(page, row.x + 4, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z + 2);
+
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up(); // the start is picked
+    await page.mouse.move(mid.x, mid.y, { steps: 6 });
+    await expect(label).toContainText('curve passes through');
+    // Esc drops the start; nothing is half-drawn, the tool stays armed.
+    await page.keyboard.press('Escape');
+    await page.mouse.move(mid.x + 2, mid.y + 2);
+    await expect(label).not.toContainText('curve passes through');
+
+    // Draw it for real: click start, click the point on the curve, click the end.
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(mid.x, mid.y, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('radius');
+    // Esc once: back to picking the middle point, nothing built.
+    await page.keyboard.press('Escape');
+    await expect(label).toContainText('curve passes through');
+    expect(await roadCount(page)).toBe(0);
+    await page.mouse.move(mid.x, mid.y, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    const curved = await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { curve: unknown }> } } } }).__terra.world.roads.edges.values()][0].curve);
+    expect(curved).not.toBeNull();
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a bend too tight for the road is a red ghost with the reason and builds nothing', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('arc'));
+    const label = page.getByTestId('preview-label');
+    const start = await cellPoint(page, row.x, row.z + 1);
+    const mid = await cellPoint(page, row.x + 1, row.z);
+    const end = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(mid.x, mid.y, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(end.x, end.y, { steps: 4 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText('too tight');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+});
+
+test.describe('Phase 2 step 2.2.2: review screenshots', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the C-2.2.2 review screenshots');
+
+  test('rounded L corner, an arc, and a wide L', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 5, 200, 0.35);
+    await page.keyboard.press('t');
+    const drag = async (a: [number, number], b: [number, number]) => {
+      const s = await cellPoint(page, row.x + a[0], row.z + a[1]);
+      const e = await cellPoint(page, row.x + b[0], row.z + b[1]);
+      await page.mouse.move(s.x, s.y);
+      await page.mouse.down();
+      await page.mouse.move(e.x, e.y, { steps: 10 });
+      await page.mouse.up();
+    };
+    await drag([0, 0], [8, 4]);
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-l-corner.png' });
+    await page.evaluate(() => (window as unknown as { __terraRoad: { setShape: (s: string) => void } }).__terraRoad.setShape('arc'));
+    const pt = async (x: number, z: number) => cellPoint(page, row.x + x, row.z + z);
+    const click = async (x: number, z: number) => {
+      const p = await pt(x, z);
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      await page.mouse.down();
+      await page.mouse.up();
+    };
+    await click(0, 11);
+    await click(5, 8);
+    const last = await pt(11, 11);
+    await page.mouse.move(last.x, last.y, { steps: 6 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-arc-ghost.png' });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/c222-arc-built.png' });
+  });
+});

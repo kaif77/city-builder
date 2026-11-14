@@ -1,0 +1,228 @@
+import balance from '../data/balance.json';
+import mapsData from '../data/maps.json';
+import modesData from '../data/modes.json';
+import stylesData from '../data/styles.json';
+import type { DifficultyId, ModeId } from './world';
+
+export type WizardStep = 1 | 2 | 3;
+
+export interface ModeDef {
+  id: ModeId;
+  labelKey: string;
+  descKey: string;
+  startMoney: number | null;
+  /** One build-price multiplier shared by terrain tools and roads (owner decision 2026-11-15). */
+  buildCostMult: number;
+  unlockAll: boolean;
+}
+
+export interface NewCityConfig {
+  mapId: string;
+  size: number;
+  cityName: string;
+  styleId: string;
+  mode: ModeId;
+  difficulty: DifficultyId;
+  startYear: number;
+}
+
+export interface WizardState extends NewCityConfig {
+  step: WizardStep;
+}
+
+export const MODES = modesData as Record<ModeId, ModeDef>;
+export const DIFFICULTIES: DifficultyId[] = ['casual', 'advanced'];
+export const START_YEAR_MIN = 1900;
+export const START_YEAR_MAX = 2000;
+export const NAME_MAX = 32;
+export const DEFAULT_STYLE_ID = 'american-hometown';
+export const DIFFICULTY_KEYS: Record<DifficultyId, string> = {
+  casual: 'difficulty.casual',
+  advanced: 'difficulty.advanced',
+};
+
+export interface MapSummary {
+  id: string;
+  sizes: number[];
+  seed: number;
+  /** Scenario that must be finished first (Scenarios only); none of the v1 maps are locked. */
+  lockedBy?: string;
+}
+
+export const MAP_SUMMARIES: MapSummary[] = (mapsData.maps as MapSummary[]).map((map) => ({
+  id: map.id,
+  sizes: map.sizes,
+  seed: map.seed,
+  lockedBy: map.lockedBy,
+}));
+
+/** Why a map cannot be picked, or null when it can. */
+export function mapLock(map: MapSummary | undefined): ValidationResult | null {
+  if (!map) return { ok: false, reasonKey: 'msg.wizard.mapMissing' };
+  if (map.lockedBy) return { ok: false, reasonKey: 'msg.lock.scenario', vars: { scenario: map.lockedBy } };
+  return null;
+}
+
+interface StyleSummary {
+  id: string;
+  nameKey: string;
+  descKey: string;
+}
+
+export const STYLE_OPTIONS = (stylesData.styles as StyleSummary[]).map((style) => ({
+  id: style.id,
+  nameKey: style.nameKey,
+  descKey: style.descKey,
+}));
+
+const NAME_PREFIXES = [
+  'wizard.cityName.prefix.0',
+  'wizard.cityName.prefix.1',
+  'wizard.cityName.prefix.2',
+  'wizard.cityName.prefix.3',
+  'wizard.cityName.prefix.4',
+  'wizard.cityName.prefix.5',
+];
+
+const NAME_SUFFIXES = [
+  'wizard.cityName.suffix.0',
+  'wizard.cityName.suffix.1',
+  'wizard.cityName.suffix.2',
+  'wizard.cityName.suffix.3',
+  'wizard.cityName.suffix.4',
+  'wizard.cityName.suffix.5',
+];
+
+export function nameKeysForMap(mapId: string): { prefixKey: string; suffixKey: string } {
+  const map = MAP_SUMMARIES.find((item) => item.id === mapId) ?? MAP_SUMMARIES[0];
+  const seed = map?.seed ?? 1;
+  return {
+    prefixKey: NAME_PREFIXES[seed % NAME_PREFIXES.length],
+    suffixKey: NAME_SUFFIXES[Math.floor(seed / 7) % NAME_SUFFIXES.length],
+  };
+}
+
+/** Default city name as an i18n key pair; the wizard joins the two translated parts. */
+export function defaultNameKeys(mapId: string): { prefixKey: string; suffixKey: string } {
+  return nameKeysForMap(mapId);
+}
+
+export function sizeOptions(mapId: string): number[] {
+  return MAP_SUMMARIES.find((map) => map.id === mapId)?.sizes ?? [balance.game.defaultMapSize];
+}
+
+export function defaultSize(mapId: string): number {
+  return sizeOptions(mapId)[0] ?? balance.game.defaultMapSize;
+}
+
+export function clampStartYear(year: number): number {
+  if (!Number.isFinite(year)) return balance.game.startYear;
+  return Math.min(START_YEAR_MAX, Math.max(START_YEAR_MIN, Math.round(year)));
+}
+
+export function defaultWizardState(mapId = MAP_SUMMARIES[0]?.id ?? 'green-valley'): WizardState {
+  return {
+    step: 1,
+    mapId,
+    size: defaultSize(mapId),
+    cityName: '',
+    styleId: DEFAULT_STYLE_ID,
+    mode: 'classic',
+    difficulty: 'casual',
+    startYear: balance.game.startYear,
+  };
+}
+
+export interface ValidationResult {
+  ok: boolean;
+  reasonKey?: string;
+  vars?: Record<string, string | number>;
+}
+
+export function validateCityName(name: string): ValidationResult {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return { ok: false, reasonKey: 'msg.city.nameEmpty' };
+  if ([...trimmed].length > NAME_MAX) {
+    return { ok: false, reasonKey: 'msg.city.nameLong', vars: { max: NAME_MAX } };
+  }
+  return { ok: true };
+}
+
+export function validateSize(mapId: string, size: number): ValidationResult {
+  return sizeOptions(mapId).includes(size)
+    ? { ok: true }
+    : { ok: false, reasonKey: 'msg.wizard.sizeNotOffered' };
+}
+
+export function startMoneyForMode(mode: ModeId): number | null {
+  return MODES[mode]?.startMoney ?? null;
+}
+
+export function modeIsFree(mode: ModeId): boolean {
+  return MODES[mode]?.buildCostMult === 0;
+}
+
+export function modeUnlocksAll(mode: ModeId): boolean {
+  return MODES[mode]?.unlockAll ?? false;
+}
+
+export function storageHasRoom(estimate?: { usage?: number; quota?: number } | null): boolean {
+  if (!estimate || !estimate.quota || estimate.quota <= 0) return true;
+  const usage = estimate.usage ?? 0;
+  return usage < estimate.quota * 0.99;
+}
+
+export async function browserStorageHasRoom(): Promise<boolean> {
+  try {
+    const storage = navigator.storage;
+    if (!storage?.estimate) return true;
+    return storageHasRoom(await storage.estimate());
+  } catch {
+    return true;
+  }
+}
+
+/** Wizard lifecycle: Closed → Map → City → Start → Loading → Playing / back to Map on error. */
+export interface StepResult {
+  state: WizardState;
+  errorKey?: string;
+  errorVars?: Record<string, string | number>;
+}
+
+export function nextStep(state: WizardState, maps: MapSummary[] = MAP_SUMMARIES): StepResult {
+  if (state.step === 1) {
+    const lock = mapLock(maps.find((map) => map.id === state.mapId));
+    if (lock) return { state, errorKey: lock.reasonKey, errorVars: lock.vars };
+    const size = sizeOptions(state.mapId).includes(state.size) ? state.size : defaultSize(state.mapId);
+    return { state: { ...state, step: 2, size } };
+  }
+  if (state.step === 2) {
+    const name = validateCityName(state.cityName);
+    if (!name.ok) return { state, errorKey: name.reasonKey, errorVars: name.vars };
+    const size = validateSize(state.mapId, state.size);
+    if (!size.ok) return { state, errorKey: size.reasonKey };
+    return { state: { ...state, step: 3, startYear: clampStartYear(state.startYear) } };
+  }
+  return { state };
+}
+
+export function previousStep(state: WizardState): WizardState {
+  if (state.step === 1) return state;
+  return { ...state, step: (state.step - 1) as WizardStep };
+}
+
+export function setMap(state: WizardState, mapId: string): WizardState {
+  return { ...state, mapId, size: defaultSize(mapId) };
+}
+
+export function toNewCityConfig(state: WizardState): NewCityConfig {
+  return {
+    mapId: state.mapId,
+    size: state.size,
+    cityName: state.cityName.trim(),
+    styleId: state.styleId,
+    mode: state.mode,
+    difficulty: state.difficulty,
+    startYear: clampStartYear(state.startYear),
+  };
+}

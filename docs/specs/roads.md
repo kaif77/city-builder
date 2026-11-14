@@ -52,17 +52,33 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Road along a riverbank with partial water cells: becomes an embankment (cost × 1.3) if water depth < 1 m, else bridge.
 - Two roads overlapping along the same line: merge into one with the higher type.
 - Ending a road in the middle of nowhere: allowed (dead end); turnaround added if length > 64 m.
+  - **OWNER DECISION 2026-11-15 (replaces the 64 m limit):** every dead end gets a turning circle, whatever its length. A click without a drag shows `msg.roads.tooShort`. Built in steps 2.2a (message) and 2.5 (turning circle). See DECISIONS 2026-11-15.
+  - **OWNER DECISION 2026-11-15:** a new road not joined to the city network shows a "not linked to the city" warning (new key, own wording) in the pill but still builds. New cities start with a road built from the map's `edgeConnections`. Step 2.6.
 - Money runs out exactly at commit: cost is checked at release; no partial road.
 - Esc mid-drag: cancels without cost.
 - Tool switch mid-drag: cancels.
 - Paused game: roads build instantly (construction time 0 in v1) but traffic starts when time runs.
 
 ## 5. Controls & UI
-- Open: Roads button or `T`. Panel tabs: Streets, Curbside, Wide, Highway, Traffic control, Surface.
+- Open: Roads button or `T`. Panel tabs: Local, Kerbside, Main roads, Motorway, Traffic control, Surface.
 - Toolbar above panel: Straight / Curve / Arc / Free / Ramp / Roundabout; level −/+ stepper; surface dropdown; lane profile dropdown.
+  - **OWNER DECISION 2026-11-15:** **Straight** gets an L-shape mode (one drag = two grid legs joined by a rounded corner; per-leg length labels). **Curve** is a pencil tool (road follows the pointer trail, smoothed, checked against `minRadiusMeters`). The approved 3-point curve becomes **Arc** (Esc / RMB = one step back). **Free** = one straight line at any angle. Step 2.2.
+  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). **Done in step 2.2a (2026-11-15):** the four tabs are now **Local** (`streets`), **Kerbside** (`curbside`), **Main roads** (`wide`), **Motorway** (`highway`) — ids and test ids unchanged; the English labels are in `src/i18n/locales/en.json` under `road.tab`. REVIEW (Freebuff, 2026-11-15): the price curve and the old → new table are in `docs/DECISIONS.md` (2026-11-15, "Step 2.2a"); aspect 19's price table was updated by Claude in C-2.2a, and the two later tabs (Traffic control, Surface) are still not built.
 - LMB drag to draw; release to build; RMB or Esc cancels; Ctrl+Z undo.
 - Touch: drag with one finger; a "Build" button confirms; two fingers move the camera.
 - Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.
+
+PROPOSED (Freebuff prep, 2026-11-14 — text only, not built, not yet owner-approved): the road panel uses the terrain panel's tile layout, so the two panels feel like one game. Each type is one small square tile (same minimum size as a terrain tile, growing sideways to fit its name) with an icon on top, a short name, and one short line giving the price per tile. Tiles sit under small uppercase group headings inside a tab where the tab holds more than one kind (Streets: Two-way / One-way / People only). The full name, lanes, speed, capacity, cost per tile and upkeep per tile go in the tile's tooltip **and** in the live strip while that tile is hovered or its type is armed — this closes the missing-capacity gap (P2-B-12). In Sandbox every tile still shows its catalogue price next to a small "Free" tag (closes P2-B-13); the price is never replaced by "Free in Sandbox". Locked tiles use the terrain lock look: hatched, dimmed, short population label on the tile and "Unlocks at {n} residents" in the tooltip. A settings row directly under the tiles, styled like the terrain panel's Size / Strength / Edge row, is reserved for the shape buttons and level stepper (step 2.2) and the surface picker (step 2.5); it stays empty until then. At 375 px the tab row wraps instead of scrolling, so the panel has no inner horizontal scroll.
+
+PROPOSED: each type's tile icon is generated from data, not drawn by hand per type — `roads.json` `widthCells` sets the strip width, `lanes` the lane lines, `oneWay` the arrow, `lanes: 0` a people-only paving strip with dots, `color` the fill — plus a new optional `icon` object per type for the extras (median, sidewalk bands, parking bays, trees, diagonal ramp). No letters, numbers, real-world signs or shields in an icon.
+
+PROPOSED (new keys, our own wording): `road.short.<id>` for the 12 short tile names, `road.tile.price` = "{cost} / tile", `road.panel.capacity` = "{n} veh/h" (settled in Q3, see the line below), `road.panel.freeShort` = "Free".
+
+PROPOSED (applied 2026-11-14 on the owner's instruction to write the answers in; the owner may still change any of them): the three open questions on the panel get these answers — (1) each tile shows a **short name** for its type (`road.short.<id>`), with the approved full name in the tooltip and in every other place the name appears; (2) every tile shows its **price**, Sandbox included with a small "Free" tag, so a road tile is one text line taller than a terrain tile; (3) capacity reads "{n} veh/h" (`road.panel.capacity`).
+
+BUILT AND TESTED 2026-11-15 (bug-hunt fixes P2-B-01..10, 14, 15: trees cleared at `roads.treeClearCost`, overlap = already / partial build / upgrade with `upgradeRank`, neutral grey preview state, whole-coin prices, RMB cancel, off-map red; see DECISIONS 2026-11-15). BUILT AND TESTED 2026-11-15 (road panel layout, glyphs, short names, price + Free tag, capacity in tooltip and live strip, group headings, empty settings-row slot, 375 px wrap). The settings row controls (shape buttons, level stepper, surface picker) are not built yet: steps 2.2 and 2.5. Highway and four-lane share one glyph look (data differs only by colour).
+
+REVIEW: this aspect never said what the panel looks like — only that it has tabs and that cards have a tooltip — so the built panel grew its own look (wide cards, a flat colour bar where an icon belongs, three small faded lines, no settings row, no group headings) and does not match the terrain panel. Cause, measurements and an acceptance checklist are in `docs/reviews/road-panel-ui-prep.md`. The status line above stays **approved** until the owner reads these PROPOSED lines; the look itself should then be marked built and tested with the panel change.
 
 ## 6. Feedback
 - **Hover cursor (required, shows BEFORE the first click):** as soon as the Roads tool is armed and the pointer is over the map, a square (one tile, snapped to the grid) follows the pointer. Green = a road can start here; red (with hatching) = it cannot, with the reason label ("Can't build the road here: a house is in the way", water too wide, off the map, not enough money). The "Drag: a road at any angle…" hint sits under the pointer. See reference screenshots 115 and 31.
@@ -134,23 +150,23 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 
 | Type | Lanes | One-way | Speed km/h | Capacity (veh/h) | Cost/tile | Upkeep/tile/day | Max grade | Min radius | Max bridge span | Noise | Unlock |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Street | 2 | no | 40 | 600 | 60 | 0.5 | 10 % | 12 m | 64 m | low | start |
-| One-way, 1 lane | 1 | yes | 40 | 400 | 50 | 0.4 | 10 % | 10 m | 64 m | low | start |
-| One-way, 2 lanes | 2 | yes | 50 | 900 | 70 | 0.6 | 10 % | 14 m | 64 m | low | 500 res |
-| Boulevard (tree median) | 4 | no | 50 | 1,400 | 140 | 1.2 | 8 % | 24 m | 96 m | med | 1,000 res |
-| Pedestrian street | 0 cars | — | walk | 2,000 ppl | 90 | 0.6 | 12 % | 8 m | 48 m | none | 500 res |
-| Curbside: street + parking | 2 | no | 40 | 550 | 160 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
-| Curbside: street + tree walks | 2 | no | 40 | 600 | 150 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
-| Main street (shops-friendly) | 2 | no | 30 | 500 | 165 | 1.1 | 8 % | 12 m | 64 m | low | 2,000 res |
-| Four-lane road | 4 | no | 60 | 2,000 | 180 | 1.4 | 8 % | 30 m | 128 m | med | 2,000 res |
-| Avenue (4 lanes + median) | 4 | no | 60 | 2,200 | 240 | 1.8 | 7 % | 36 m | 128 m | med | 4,000 res |
-| Highway | 4–6 | per side | 100 | 4,000 | 320 | 2.5 | 6 % | 120 m | 256 m | high | 10,000 res |
-| Highway ramp | 1 | yes | 60 | 1,200 | 200 | 1.5 | 8 % | 40 m | 128 m | med | with highway |
+| Street | 2 | no | 40 | 600 | 65 | 0.5 | 10 % | 12 m | 64 m | low | start |
+| One-way, 1 lane | 1 | yes | 40 | 400 | 45 | 0.4 | 10 % | 10 m | 64 m | low | start |
+| One-way, 2 lanes | 2 | yes | 50 | 900 | 80 | 0.6 | 10 % | 14 m | 64 m | low | 500 res |
+| Boulevard (tree median) | 4 | no | 50 | 1,400 | 125 | 1.2 | 8 % | 24 m | 96 m | med | 1,000 res |
+| Pedestrian street | 0 cars | — | walk | 2,000 ppl | 105 | 0.6 | 12 % | 8 m | 48 m | none | 500 res |
+| Curbside: street + parking | 2 | no | 40 | 550 | 170 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Curbside: street + tree walks | 2 | no | 40 | 600 | 155 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Main street (shops-friendly) | 2 | no | 30 | 500 | 175 | 1.1 | 8 % | 12 m | 64 m | low | 2,000 res |
+| Four-lane road | 4 | no | 60 | 2,000 | 195 | 1.4 | 8 % | 30 m | 128 m | med | 2,000 res |
+| Avenue (4 lanes + median) | 4 | no | 60 | 2,200 | 235 | 1.8 | 7 % | 36 m | 128 m | med | 4,000 res |
+| Highway | 4–6 | per side | 100 | 4,000 | 295 | 2.5 | 6 % | 120 m | 256 m | high | 10,000 res |
+| Highway ramp | 1 | yes | 60 | 1,200 | 215 | 1.5 | 8 % | 40 m | 128 m | med | with highway |
 | Bridge | as base type | — | — | — | base × 3 | base × 2 | — | — | see type | — | see [road-structures](road-structures.md) |
 | Viaduct | as base type | — | — | — | base × 4 | base × 2.5 | — | — | — | — | see [road-structures](road-structures.md) |
 | Tunnel | as base type | — | — | — | base × 6 | base × 3 | — | — | — | — | see [road-structures](road-structures.md) |
 
-Values **approved by the owner as starting values on 2026-11-13**; stored in `roads.json` and tuned later by the 50-year balance test.
+Values **approved by the owner as starting values on 2026-11-13**; the Cost/tile column was replaced with our own price curve on 2026-11-15 (owner Q6, step 2.2a; rule and old → new table in `docs/DECISIONS.md`; upkeep unchanged); stored in `roads.json` and tuned later by the 50-year balance test.
 
 ## 20. Lifecycle
 
