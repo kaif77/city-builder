@@ -1,0 +1,82 @@
+import savesConfig from '../data/saves.json';
+import { createClock, type ClockState } from '../engine/clock';
+
+export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
+export const GAME_VERSION = savesConfig.gameVersion;
+
+export type GameMode = 'sandbox' | 'classic' | 'tough' | 'scenario';
+
+export interface SaveMeta {
+  id: string;
+  name: string;
+  mode: GameMode;
+  mapId: string;
+  mapSize: number;
+  residents: number;
+  money: number;
+  day: number;
+  lastSaved: string;
+}
+
+export interface SavedWorld {
+  seed: number;
+}
+
+export interface SavedRoads {
+  tiles: number[];
+}
+
+export interface SavedZones {
+  tiles: number[];
+}
+
+export interface SaveData {
+  saveVersion: number;
+  gameVersion: string;
+  meta: SaveMeta;
+  world: SavedWorld;
+  roads: SavedRoads;
+  zones: SavedZones;
+  buildings: unknown[];
+  budget: { treasury: number };
+  loans: unknown[];
+  time: ClockState;
+  preferences: { language: string };
+}
+
+export interface NewSaveOverrides {
+  id?: string;
+  name?: string;
+  mode?: GameMode;
+  mapId?: string;
+  mapSize?: number;
+  money?: number;
+  now?: string;
+  language?: string;
+}
+
+export function createSave(overrides: NewSaveOverrides = {}): SaveData {
+  return {
+    saveVersion: CURRENT_SAVE_VERSION,
+    gameVersion: GAME_VERSION,
+    meta: {
+      id: overrides.id ?? 'city-new',
+      name: overrides.name ?? 'New City',
+      mode: overrides.mode ?? 'classic',
+      mapId: overrides.mapId ?? 'green-valley',
+      mapSize: overrides.mapSize ?? 128,
+      residents: 0,
+      money: overrides.money ?? 100000,
+      day: 1,
+      lastSaved: overrides.now ?? new Date(0).toISOString(),
+    },
+    world: { seed: 12345 },
+    roads: { tiles: [] },
+    zones: { tiles: [] },
+    buildings: [],
+    budget: { treasury: overrides.money ?? 100000 },
+    loans: [],
+    time: createClock(),
+    preferences: { language: overrides.language ?? 'en' },
+  };
+}
