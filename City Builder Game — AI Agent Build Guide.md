@@ -51,6 +51,13 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
+- CLAUDE-ONLY PHASES (owner rule, 2026-11-14): Phase 1 (terrain), Phase 2 (roads,
+  junctions, bridges), Phase 11 (traffic and transit pathfinding) and the walk/drive
+  modes of Phase 15 may be built only by a Claude model. Other models may do prep work
+  that writes no code. PHASE 2 EXCEPTION (owner rule, 2026-11-15): other models may also
+  build Phase 2's data/text, panel UI, art/looks and tests, but never road shapes, the
+  road graph, placement checks, structures, input handling, undo, saves or the city-link
+  check; Claude reviews every such change before commit. Full wording: AGENTS.md.
 
 WORKFLOW
 - Work in the phases given. Never start the next phase until the owner

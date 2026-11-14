@@ -52,6 +52,8 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Road along a riverbank with partial water cells: becomes an embankment (cost × 1.3) if water depth < 1 m, else bridge.
 - Two roads overlapping along the same line: merge into one with the higher type.
 - Ending a road in the middle of nowhere: allowed (dead end); turnaround added if length > 64 m.
+  - **OWNER DECISION 2026-11-15 (replaces the 64 m limit):** every dead end gets a turning circle, whatever its length. A click without a drag shows `msg.roads.tooShort`. Built in steps 2.2a (message) and 2.5 (turning circle). See DECISIONS 2026-11-15.
+  - **OWNER DECISION 2026-11-15:** a new road not joined to the city network shows a "not linked to the city" warning (new key, own wording) in the pill but still builds. New cities start with a road built from the map's `edgeConnections`. Step 2.6.
 - Money runs out exactly at commit: cost is checked at release; no partial road.
 - Esc mid-drag: cancels without cost.
 - Tool switch mid-drag: cancels.
@@ -60,9 +62,23 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 ## 5. Controls & UI
 - Open: Roads button or `T`. Panel tabs: Streets, Curbside, Wide, Highway, Traffic control, Surface.
 - Toolbar above panel: Straight / Curve / Arc / Free / Ramp / Roundabout; level −/+ stepper; surface dropdown; lane profile dropdown.
+  - **OWNER DECISION 2026-11-15:** **Straight** gets an L-shape mode (one drag = two grid legs joined by a rounded corner; per-leg length labels). **Curve** is a pencil tool (road follows the pointer trail, smoothed, checked against `minRadiusMeters`). The approved 3-point curve becomes **Arc** (Esc / RMB = one step back). **Free** = one straight line at any angle. Step 2.2.
+  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). New names and the price curve are written in `roads.json` in step 2.2a and listed here then; until then the tab names above stand. REVIEW: update this line with the new names when 2.2a is done.
 - LMB drag to draw; release to build; RMB or Esc cancels; Ctrl+Z undo.
 - Touch: drag with one finger; a "Build" button confirms; two fingers move the camera.
 - Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.
+
+PROPOSED (Freebuff prep, 2026-11-14 — text only, not built, not yet owner-approved): the road panel uses the terrain panel's tile layout, so the two panels feel like one game. Each type is one small square tile (same minimum size as a terrain tile, growing sideways to fit its name) with an icon on top, a short name, and one short line giving the price per tile. Tiles sit under small uppercase group headings inside a tab where the tab holds more than one kind (Streets: Two-way / One-way / People only). The full name, lanes, speed, capacity, cost per tile and upkeep per tile go in the tile's tooltip **and** in the live strip while that tile is hovered or its type is armed — this closes the missing-capacity gap (P2-B-12). In Sandbox every tile still shows its catalogue price next to a small "Free" tag (closes P2-B-13); the price is never replaced by "Free in Sandbox". Locked tiles use the terrain lock look: hatched, dimmed, short population label on the tile and "Unlocks at {n} residents" in the tooltip. A settings row directly under the tiles, styled like the terrain panel's Size / Strength / Edge row, is reserved for the shape buttons and level stepper (step 2.2) and the surface picker (step 2.5); it stays empty until then. At 375 px the tab row wraps instead of scrolling, so the panel has no inner horizontal scroll.
+
+PROPOSED: each type's tile icon is generated from data, not drawn by hand per type — `roads.json` `widthCells` sets the strip width, `lanes` the lane lines, `oneWay` the arrow, `lanes: 0` a people-only paving strip with dots, `color` the fill — plus a new optional `icon` object per type for the extras (median, sidewalk bands, parking bays, trees, diagonal ramp). No letters, numbers, real-world signs or shields in an icon.
+
+PROPOSED (new keys, our own wording): `road.short.<id>` for the 12 short tile names, `road.tile.price` = "{cost} / tile", `road.panel.capacity` = "{n} veh/h" (settled in Q3, see the line below), `road.panel.freeShort` = "Free".
+
+PROPOSED (applied 2026-11-14 on the owner's instruction to write the answers in; the owner may still change any of them): the three open questions on the panel get these answers — (1) each tile shows a **short name** for its type (`road.short.<id>`), with the approved full name in the tooltip and in every other place the name appears; (2) every tile shows its **price**, Sandbox included with a small "Free" tag, so a road tile is one text line taller than a terrain tile; (3) capacity reads "{n} veh/h" (`road.panel.capacity`).
+
+BUILT AND TESTED 2026-11-15 (bug-hunt fixes P2-B-01..10, 14, 15: trees cleared at `roads.treeClearCost`, overlap = already / partial build / upgrade with `upgradeRank`, neutral grey preview state, whole-coin prices, RMB cancel, off-map red; see DECISIONS 2026-11-15). BUILT AND TESTED 2026-11-15 (road panel layout, glyphs, short names, price + Free tag, capacity in tooltip and live strip, group headings, empty settings-row slot, 375 px wrap). The settings row controls (shape buttons, level stepper, surface picker) are not built yet: steps 2.2 and 2.5. Highway and four-lane share one glyph look (data differs only by colour).
+
+REVIEW: this aspect never said what the panel looks like — only that it has tabs and that cards have a tooltip — so the built panel grew its own look (wide cards, a flat colour bar where an icon belongs, three small faded lines, no settings row, no group headings) and does not match the terrain panel. Cause, measurements and an acceptance checklist are in `docs/reviews/road-panel-ui-prep.md`. The status line above stays **approved** until the owner reads these PROPOSED lines; the look itself should then be marked built and tested with the panel change.
 
 ## 6. Feedback
 - **Hover cursor (required, shows BEFORE the first click):** as soon as the Roads tool is armed and the pointer is over the map, a square (one tile, snapped to the grid) follows the pointer. Green = a road can start here; red (with hatching) = it cannot, with the reason label ("Can't build the road here: a house is in the way", water too wide, off the map, not enough money). The "Drag: a road at any angle…" hint sits under the pointer. See reference screenshots 115 and 31.
