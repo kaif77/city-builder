@@ -10,6 +10,8 @@ without a licence that allows use in a commercial web game.
 | Title-screen sky and hills | `src/styles.css` | Ours (4BEX) | Plain CSS gradients and a clip path; no image files. |
 | Placement preview colours and hatching | `src/render/CityScene.tsx` | Ours (4BEX) | Colours and a canvas-drawn diagonal pattern generated in code. |
 | Demo low-poly buildings, ground, water | `src/render/CityScene.tsx` | Ours (4BEX) | Three.js boxes and planes generated in code. |
+| Style test street blocks (Garden City, Lankan Fort Town, Tropical Coast) | `src/render/styleBlock.ts` | Ours (4BEX) | Original low-poly boxes, prisms, cones and cylinders generated in code from `src/data/styles.json`; no downloaded models or textures. |
+| Style palettes, roof/facade kits, furniture and landmarks | `src/data/styles.json` | Ours (4BEX) | Our own colour and shape choices; no reference art or names copied. |
 | UI layout and styling | `src/styles.css` | Ours (4BEX) | Original warm-paper palette; not copied from any game. |
 | All player-facing wording | `src/i18n/locales/*.json` | Ours (4BEX) | English, Sinhala and Tamil keys written for this game. |
 

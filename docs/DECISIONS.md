@@ -2,6 +2,32 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Phase 0.5 approved; Tropical Coast is the main look
+
+**Owner decisions:** Phase 0.5 is approved. The main look is **Tropical Coast**. The working title **Terra Nova** is final.
+
+**What this means:** Tropical Coast is the default style for new cities and the reference look for future buildings, street furniture and landmarks. The other two approved styles (Garden City, Lankan Fort Town) stay in the game as alternative looks. Full style content, district painting and the unlock ladder still arrive in Phase 13. If a later phase needs a default `styleId`, use `tropical-coast`.
+
+**Recorded in:** this file, `docs/PROGRESS.md`, `docs/phases/phase-0.5.md`, the specs index note and the next-session prompt.
+
+## 2026-11-14 — Phase 0.5 built: three original looks to compare
+
+**Decision:** Ship a look-test screen reachable from the title screen ("Compare looks") with the three owner-approved styles: **Garden City**, **Lankan Fort Town**, **Tropical Coast**. The default view is **tabs** (one street block, flip between looks); a **side-by-side** button shows all three at once. Each style is our own low-poly Three.js geometry: different palette, roof shape, facade details, street furniture and one landmark (Garden Pavilion, Fort Clock Tower, Coast Lighthouse).
+
+**Data:** `src/data/styles.json` follows the approved `city-styles` shape (`id`, `nameKey`, `descKey`, `palette`, `roofKit`, `facadeKit`, `streetFurniture`, `landmarks`, `buildingDefs`, `unlock`) and also holds the shared street-block plan and sizes. A neutral fallback style is used and logged when a model is missing. English-only i18n keys; no Sinhala/Tamil work.
+
+**Originality:** the reference screenshots (22 style picker, 13 industry panel) were used only to understand flow and layout logic. Our layout is our own: three style cards with a colour swatch, a live 3D block and a short caption. No reference art, names, UI styling, text or sounds were copied. The reference's 14 paid styles, painted district brush and thumbnails are not built (Phase 13).
+
+**Comparison choices:** the camera is fixed (no auto-spin) so all three panels are seen from the identical angle, which makes judging shapes fair. The Garden Pavilion was made taller on purpose so its landmark is not hidden behind the two-storey office.
+
+**Why:** the owner asked to compare the looks and pick one before art direction is locked. The phase is the look slice only; full style content and unlocks stay for Phase 13.
+
+## 2026-11-14 — Phase 0.5 fixes found while playing
+
+**Single-brace text placeholders were not filling in.** i18next defaults to `{{name}}`, but our approved text uses `{name}`. Result: the HUD showed "Day {day}" and the hover label showed "Blocked by {name}". Fixed the i18n setup to use single braces and translated the blocked-building name before filling it. A unit test now checks `Day 4` and `Blocked by Little Cottage`, and the browser preview test rejects any leftover `{` or raw `demo.` key.
+
+**Sinhala/Tamil key test relaxed (files untouched).** The owner rule is English only until the MVP, so new English keys must not force edits to the kept Sinhala/Tamil files. The old test required identical key sets. It now requires the Sinhala/Tamil keys to be a **subset** of English (no orphan keys); missing keys still fall back to English. The files themselves were not changed.
+
 ## 2026-11-14 — English only until the MVP; other languages come after
 
 **Decision:** English is the only language we write, test and review until the MVP (the first full, playable release, end of Phase 16) is built. Sinhala, Tamil and any other language move to a post-MVP step. Every player-facing string is still an i18n key (so translating later is easy), but new keys only need English. Existing Sinhala and Tamil files from Phase 0 stay in the repo as they are, are not extended or reviewed, and missing keys already fall back to English. Language fonts (Noto Sans Sinhala/Tamil), the translator question and the Tamil/Sinhala wrapping checks move to post-MVP too.

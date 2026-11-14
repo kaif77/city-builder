@@ -2,7 +2,29 @@
 
 Last updated: 2026-11-14
 
-## Phase 0 — Project setup and tool shell (built, awaiting owner playtest)
+## Phase 0.5 — Art style test (approved 2026-11-14; main look: Tropical Coast)
+
+### Done
+- Title screen button **Compare looks** opens a style test screen; Back returns to the title.
+- Three original looks, all from our own code: **Garden City** (cream walls, terracotta gable roofs, garden pavilion), **Lankan Fort Town** (ochre plaster, deep clay hip roofs, fort clock tower) and **Tropical Coast** (whitewash walls, coral/teal shed roofs, coast lighthouse).
+- Same small street block in every look: two homes, a shop, a workshop, an office, kerbs, street furniture and one landmark.
+- Default **tabs** view flips one block between the three looks; **side by side** shows all three at once. Names, descriptions and landmark names are English i18n keys.
+- All palettes, roof/facade kits, furniture, landmark shapes and block sizes live in `src/data/styles.json` (the approved `city-styles` shape plus a shared block plan and a neutral fallback style).
+- Missing models fall back to the neutral look and log a warning instead of crashing.
+- Fixed a Phase 0 text bug found while playing: single-brace placeholders (`{day}`, `{name}`) now fill in (was showing literal `{day}` and `Blocked by {name}`); the blocked label also translates the building name.
+- Kept the Sinhala/Tamil files untouched per the English-only rule; their key-parity test now checks they are a subset of English.
+
+### Tests
+- 107 unit tests, including 13 style-data tests (three variants, data shape, every building/furniture covered, distinct looks, neutral fallback with a warning, key coverage, locked-style message) and 4 low-poly block tests (all styles build, colours/shapes apply, distinct landmarks, fallback does not crash).
+- 15 Playwright browser tests: the five Phase 0.5 tests cover opening the screen, flipping all three tabs, side-by-side showing three blocks, Back, no missing keys/console errors, and 375 px fitting. The 10 Phase 0 tests still pass, including real green/red hover-preview checks; the red label is now checked for filled text (no `{` or raw keys).
+- Lint, typecheck, production build and console check are clean.
+
+**Owner decision 2026-11-14:** Phase 0.5 approved. **Tropical Coast** is the main look; Garden City and Lankan Fort Town stay as alternatives. Title **Terra Nova** is final.
+
+### Next
+Phase 1 — World: terrain, maps, camera and terrain tools, using `terrain.md`, `maps-new-city.md` and `hud-toolbar.md`.
+
+## Phase 0 — Project setup and tool shell (approved 2026-11-14)
 
 ### Done
 - Vite + React + TypeScript + Three.js project with ESLint, Vitest and Playwright.
@@ -29,6 +51,8 @@ Last updated: 2026-11-14
 2. Phase 0.5 — art style test (three original look options), using `city-styles.md`.
 
 ## Known issues / notes
+- The style test is a **look slice only**: the block is a simple stand-in, the camera is fixed for a fair comparison, and the full building catalogue, district brush and unlock ladder arrive in Phase 13.
+- The main look is now **Tropical Coast**; the other two styles remain available as alternative looks.
 - The demo map is a stand-in so the hover preview and undo can be shown before roads, zones or utilities exist.
 - Continue / Load are disabled because the save album arrives in Phase 14; the save schema and migrations exist and are tested.
 - Only preferences persist in `localStorage` for now; full city saving uses IndexedDB in Phase 14.
@@ -37,4 +61,4 @@ Last updated: 2026-11-14
 - UI scale control (85–130 %) is not wired yet; it belongs to the accessibility phase.
 
 ## Open questions
-- Confirm the game title **Terra Nova** is final; changing it later is a text-only change.
+- None from Phase 0.5. The title **Terra Nova** is final (owner, 2026-11-14).

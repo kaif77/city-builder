@@ -13,7 +13,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
 | Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
-| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | approved | 21/21 |
+| City styles | [city-styles.md](city-styles.md) | 0.5, 13 | tested (Phase 0.5 look slice; main look Tropical Coast; content/unlocks Phase 13) | 21/21 |
 | Terrain & editing | [terrain.md](terrain.md) | 1 | approved | 21/21 |
 | Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | approved | 21/21 |
 | Roads | [roads.md](roads.md) | 2 | approved | 21/21 |
@@ -67,5 +67,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
+
+**Phase 0.5 note (2026-11-14):** `city-styles` is **tested for the look slice only**: the three approved styles exist in `src/data/styles.json` with the spec's data shape, the style test screen shows the same block in each, missing models fall back to neutral and log, and unit/browser tests cover the three variants plus the fallback and message keys. District painting, the unlock ladder, Ctrl+1…9 pens, conversion and the full 14-style content stay for Phase 13.
 
 **Phase 0 note (2026-11-14):** the six Phase 0 specs are marked **tested (Phase 0 slice)**. Their Phase 0 parts are built with passing unit and browser tests. Parts assigned to later phases (camera polish, full bulldoze, IndexedDB album, day/night visuals, final translations, performance pass) are still to come and will be re-checked in those phases. Per the owner's rule of 2026-11-14, only English is offered in the UI until the MVP; the Sinhala and Tamil files stay in the repo and their key-parity test keeps running.
