@@ -1,7 +1,7 @@
 import roadsData from '../data/roads.json';
 import type { Command } from './commands';
 import type { PreviewResult } from './preview';
-import { arcThrough, centrePath, lineCells, shapeCells, type Pt } from './roadCurve';
+import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
 import { MODES } from './wizard';
 import type { RoadChange, RoadEdge, RoadNode, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 import { CELL_METERS, TERRAIN_TYPES, terrainTypeAt, type ModeId, type TerrainWorld, type TileCoord, type TreeInstance } from './world';
@@ -36,6 +36,8 @@ export type RoadMark = 'median' | 'sidewalk' | 'bays' | 'trees' | 'diagonal';
 export const ROAD_MARKS: RoadMark[] = ['median', 'sidewalk', 'bays', 'trees', 'diagonal'];
 
 export const ROAD_RULES = roadsData;
+/** Pencil Curve numbers: point spacing, smoothing, fit tolerance and joint rule (all in `roads.json`). */
+export const ROAD_PENCIL = roadsData.pencil as PencilConstants;
 export const ROAD_TYPES = roadsData.types as RoadType[];
 export const ROAD_TABS = roadsData.tabs as string[];
 const BY_ID = new Map(ROAD_TYPES.map((type) => [type.id, type]));
@@ -597,11 +599,11 @@ export function planBetween(
   };
 }
 
-// ---- Shapes: Straight (L), Free, Shift snap ---------------------------------
+// ---- Shapes: Straight (L), Pencil Curve, Arc, Free, Shift snap -----------------
 
-/** Drawing shapes. The pencil Curve joins in step 2.2.3. */
-export type RoadShape = 'straight' | 'free' | 'arc';
-export const ROAD_SHAPES: RoadShape[] = ['straight', 'free', 'arc'];
+/** Drawing shapes: Straight (an L of grid legs), Free (one line at any angle), Arc (three points), Curve (the pencil trail). */
+export type RoadShape = 'straight' | 'free' | 'arc' | 'curve';
+export const ROAD_SHAPES: RoadShape[] = ['straight', 'free', 'arc', 'curve'];
 export const DEFAULT_ROAD_SHAPE: RoadShape = 'straight';
 
 export interface RoadShapeOptions {
@@ -611,6 +613,8 @@ export interface RoadShapeOptions {
   snapAngle: boolean;
   /** Arc: the point picked on the curve between the start and the end (null before it is picked). */
   arcMid?: TileCoord | null;
+  /** Curve: the trail of tiles the pointer has been over since the press, in order. */
+  trail?: TileCoord[] | null;
 }
 
 /** The end tile moved onto the nearest multiple of the angle step (about the start tile). */
@@ -750,6 +754,72 @@ function planLegs(world: TerrainWorld, typeId: string, start: TileCoord, corner:
   return combinePlans(typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]);
 }
 
+/**
+ * Rules for a pencil road: the trail the pointer left, smoothed and fitted into a chain of short
+ * straights and three-point arcs. Each fitted stretch is planned with the same rules as a straight
+ * road or an arc (`planBetween`), then the stretches are joined into one road: one price, one undo
+ * step. A trail that runs into itself is refused as `msg.roads.invalidShape`.
+ */
+export function planPencil(world: TerrainWorld, typeId: string, trail: TileCoord[], options: RoadPlanOptions): RoadPlan {
+  const type = roadType(typeId);
+  const ends = trail.length > 1 ? [trail[0], trail[trail.length - 1]] : trail;
+  if (!type) return refuse(typeId, ends, 'preview.blocked');
+  if (!roadUnlocked(type, options.mode, options.residents)) {
+    return refuse(typeId, ends, 'msg.lock.population', { n: type.unlockResidents });
+  }
+  if (trail.some((tile) => !world.inBounds(tile.x, tile.z))) {
+    return refuse(typeId, trail.filter((tile) => world.inBounds(tile.x, tile.z)), 'msg.place.outOfBounds');
+  }
+  const fit = fitPencilTrail(trail.map(tileCentre), ROAD_PENCIL, roadsData.minLengthMeters);
+  if (fit.pieces.length === 0) return refuse(typeId, ends, 'msg.roads.tooShort', undefined, { lengthMeters: 0 });
+
+  const free = (point: Pt): RoadSnap => ({ kind: 'free', x: point.x, z: point.z, reachEdges: [] });
+  const firstTile = trail[0];
+  const lastTile = trail[trail.length - 1];
+  const plans: RoadPlan[] = fit.pieces.map((piece, index) => {
+    // The two ends of the trail join whatever road is under them; the joints inside the trail stay
+    // free, because a road is only cut by a junction (step 2.3).
+    const from = index === 0 ? snapAtPoint(world, firstTile, piece.from) : free(piece.from);
+    const to = index === fit.pieces.length - 1 ? snapAtPoint(world, lastTile, piece.to) : free(piece.to);
+    const plan = planBetween(world, type, from, to, ends, options, piece.mid ? { mid: piece.mid } : {});
+    // A bend too tight is the fault of that stretch, so only its cells turn red.
+    const inTheBend = plan.reasonKey === 'msg.roads.tooSharp' || plan.reasonKey === 'msg.roads.invalidShape';
+    return !plan.allowed && inTheBend && !plan.badTiles ? { ...plan, badTiles: plan.tiles } : plan;
+  });
+  // A trail is only ever all straight (no arc) or has at least one bend to report.
+  const curve = fit.minRadius === Infinity ? undefined : { turnDegrees: fit.turnDegrees, radius: fit.minRadius };
+  const tiles = unionCells(plans.map((plan) => plan.tiles));
+  const fittedLength = fit.pieces.reduce((sum, piece) => sum + pieceLength(piece), 0);
+  const lengthMeters = plans.reduce((sum, plan) => sum + plan.lengthMeters, 0) || fittedLength;
+  // A refusal still shows what the trail is worth (F-01), even when its stretches could not be planned.
+  const estimate = wholeCoins(rawPrice(world, type, fittedLength, 0, [], options.mode));
+  const cost = plans.reduce((sum, plan) => sum + plan.cost, 0) || estimate;
+
+  const crossing = firstTrailCrossing(fit.pieces);
+  if (crossing) {
+    const point = { x: Math.floor(crossing.x / CELL_METERS), z: Math.floor(crossing.z / CELL_METERS) };
+    return refuse(typeId, tiles, 'msg.roads.invalidShape', undefined, {
+      lengthMeters,
+      cost,
+      badTiles: world.inBounds(point.x, point.z) ? [point] : undefined,
+      curve,
+    });
+  }
+
+  // A trail that bends tighter than this road can turn is refused, and the tight bend is the red cell.
+  const bend = trailTightestBend(trail.map(tileCentre), ROAD_PENCIL);
+  if (bend.at && bend.radius < type.minRadiusMeters) {
+    const point = { x: Math.floor(bend.at.x / CELL_METERS), z: Math.floor(bend.at.z / CELL_METERS) };
+    return refuse(typeId, tiles, 'msg.roads.tooSharp', { radius: Math.ceil(type.minRadiusMeters) }, {
+      lengthMeters,
+      cost,
+      badTiles: world.inBounds(point.x, point.z) ? [point] : undefined,
+      curve: { turnDegrees: curve?.turnDegrees ?? 0, radius: bend.radius },
+    });
+  }
+  return combinePlans(typeId, plans, options, curve, []);
+}
+
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
 export function planRoadShape(
   world: TerrainWorld,
@@ -758,6 +828,11 @@ export function planRoadShape(
   endTile: TileCoord,
   options: RoadPlanOptions & RoadShapeOptions,
 ): RoadPlan {
+  if (options.shape === 'curve') {
+    // The pencil draws the trail, not a start and an end: a short trail falls back to start → end.
+    const trail = options.trail && options.trail.length > 1 ? options.trail : [startTile, endTile];
+    return planPencil(world, typeId, trail, options);
+  }
   if (options.shape === 'arc' && options.arcMid) {
     return planRoad(world, typeId, startTile, endTile, options, options.arcMid);
   }
@@ -807,6 +882,8 @@ export interface RoadPreviewOptions extends RoadPlanOptions {
   shape?: RoadShape;
   snapAngle?: boolean;
   arcMid?: TileCoord | null;
+  /** Curve shape: the trail of tiles under the pointer since the press. */
+  trail?: TileCoord[] | null;
 }
 
 /** Placement preview for the road tool (hover square, or the whole ghost while dragging). */
@@ -819,9 +896,17 @@ export function previewRoad(
   if (!tile) return { tool: ROAD_TOOL, tiles: [], allowed: false, reasonKey: 'msg.place.outOfBounds' };
   // Pressed but not moved yet: still the start square, not a "too short" error (P2-B-10).
   const sameTile = options.dragStart && options.dragStart.x === tile.x && options.dragStart.z === tile.z;
-  const dragging = Boolean(options.dragStart) && !sameTile;
+  // The pencil draws its trail even when the pointer comes back to where it started.
+  const trailDrawn = options.shape === 'curve' && (options.trail?.length ?? 0) > 1;
+  const dragging = Boolean(options.dragStart) && (!sameTile || trailDrawn);
   const plan = dragging && options.dragStart
-    ? planRoadShape(world, typeId, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle), arcMid: options.arcMid ?? null })
+    ? planRoadShape(world, typeId, options.dragStart, tile, {
+        ...options,
+        shape: options.shape ?? DEFAULT_ROAD_SHAPE,
+        snapAngle: Boolean(options.snapAngle),
+        arcMid: options.arcMid ?? null,
+        trail: options.trail ?? null,
+      })
     : planRoadStart(world, typeId, tile, options);
   return {
     tool: ROAD_TOOL,

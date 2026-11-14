@@ -672,6 +672,105 @@ test.describe('Phase 2 step 2.2.2 (Claude): refused numbers, arc, shape key', ()
   });
 });
 
+test.describe('Phase 2 step 2.2.3 (Freebuff): pencil Curve', () => {
+  /** A clear, flat, dry square of `span` cells near the start: room to draw a real bend. */
+  async function freeBox(page: Page, span = 10) {
+    return page.evaluate((size) => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const range = 36;
+      for (let dz = -range; dz < range; dz += 1) {
+        for (let dx = -range; dx < range; dx += 1) {
+          const x = world.start.x + dx;
+          const z = world.start.z + dz;
+          let ok = true;
+          for (let i = 0; i < size && ok; i += 1) {
+            for (let j = 0; j < size && ok; j += 1) {
+              const cx = x + i;
+              const cz = z + j;
+              if (cx < 0 || cz < 0 || cx >= world.size || cz >= world.size) ok = false;
+              else if (world.isWater(cx, cz) || world.occupantAt(cx, cz) || world.slopePercent(cx, cz) > 3) ok = false;
+            }
+          }
+          if (ok) return { x, z };
+        }
+      }
+      return null;
+    }, span);
+  }
+
+  const setShape = (page: Page, shape: string) =>
+    page.evaluate((value) => (window as unknown as { __terraRoad: { setShape: (shape: string) => void } }).__terraRoad.setShape(value), shape);
+
+  test('G reaches the pencil, and the drawn trail becomes one curved road that one undo removes', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const box = await freeBox(page);
+    if (!box) throw new Error('no free box');
+    await centerOn(page, box.x + 5, box.z + 6, 300, 0.32);
+    await page.keyboard.press('t');
+    const shape = page.getByTestId('road-shape');
+    await expect(shape).toContainText('Straight');
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('g');
+    await expect(shape).toContainText('Pencil');
+
+    // A half circle of radius 4 cells: the pointer trail is the road.
+    const cells: Array<[number, number]> = [];
+    for (let i = 0; i <= 10; i += 1) {
+      const angle = Math.PI - (Math.PI * i) / 10;
+      const cell: [number, number] = [Math.round(box.x + 5 + Math.cos(angle) * 4), Math.round(box.z + 8 + Math.sin(angle) * 4)];
+      const last = cells[cells.length - 1];
+      if (!last || last[0] !== cell[0] || last[1] !== cell[1]) cells.push(cell);
+    }
+    const screen = await Promise.all(cells.map(([x, z]) => cellPoint(page, x, z)));
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(screen[0].x - 3, screen[0].y - 3);
+    await page.mouse.move(screen[0].x, screen[0].y);
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await page.mouse.down();
+    for (const point of screen.slice(1)) await page.mouse.move(point.x, point.y, { steps: 4 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('radius');
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    const edges = await page.evaluate(() =>
+      [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { curve: unknown }> } } } }).__terra.world.roads.edges.values()],
+    );
+    expect(edges.length).toBeGreaterThan(0);
+    expect(edges.some((edge) => edge.curve !== null)).toBe(true);
+
+    await page.getByTestId('undo').click();
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a trail that bends too tightly is red with the reason and builds nothing', async ({ page }) => {
+    await startCity(page);
+    const box = await freeBox(page, 6);
+    if (!box) throw new Error('no free box');
+    await centerOn(page, box.x + 3, box.z + 3, 300, 0.34);
+    await page.keyboard.press('t');
+    await setShape(page, 'curve');
+    const a = await cellPoint(page, box.x + 1, box.z + 2);
+    const b = await cellPoint(page, box.x + 2, box.z + 2);
+    const c = await cellPoint(page, box.x + 3, box.z + 2);
+    const d = await cellPoint(page, box.x + 3, box.z + 3);
+    await page.mouse.move(a.x - 2, a.y - 2);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 3 });
+    await page.mouse.move(c.x, c.y, { steps: 3 });
+    await page.mouse.move(d.x, d.y, { steps: 3 });
+    const label = page.getByTestId('preview-label');
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-reason', 'msg.roads.tooSharp');
+    await expect(label).toContainText('too tight');
+    await expect(label).toHaveAttribute('data-bad-count', '1');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+  });
+});
+
 test.describe('Phase 2 step 2.2.2: review screenshots', () => {
   test.skip(!process.env.REVIEW_SHOTS, 'only when making the C-2.2.2 review screenshots');
 

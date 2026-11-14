@@ -142,7 +142,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // Test and panel hook for the shape tool state.
   useEffect(() => {
     const holder = window as unknown as { __terraRoad?: unknown };
-    const hook = { get shape() { return roadShapeRef.current; }, setShape: (shape: RoadShape) => changeShapeRef.current(shape), get arcStage() { return arcMidRef.current ? 2 : roadDragRef.current ? 1 : 0; } };
+    const hook = {
+      get shape() {
+        return roadShapeRef.current;
+      },
+      setShape: (shape: RoadShape) => changeShapeRef.current(shape),
+      get arcStage() {
+        return arcMidRef.current ? 2 : roadDragRef.current ? 1 : 0;
+      },
+      /** How many tiles the pencil trail has right now (tests and debugging). */
+      get trailLength() {
+        return trailRef.current?.length ?? 0;
+      },
+    };
     holder.__terraRoad = hook;
     return () => {
       if (holder.__terraRoad === hook) delete holder.__terraRoad;
@@ -151,6 +163,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   useEffect(() => {
     if (!armedTool || !isRoadTool(armedTool)) {
       roadDragRef.current = null;
+      trailRef.current = null;
       resetArc();
     }
   }, [armedTool, resetArc]);
@@ -158,11 +171,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   clockRef.current = clock;
   /** Where the current road drag began (null when no road is being drawn). */
   const roadDragRef = useRef<TileCoord | null>(null);
+  /** Curve shape (the pencil): the tiles the pointer has been over since the press, in order. */
+  const trailRef = useRef<TileCoord[] | null>(null);
+  const clearTrail = useCallback(() => {
+    trailRef.current = null;
+  }, []);
   const strokeStartRef = useRef<TileCoord | null>(null);
   /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
   const changeRoadShape = useCallback(
     (shape: RoadShape) => {
       roadDragRef.current = null;
+      trailRef.current = null;
       resetArc();
       setPillNote(null);
       setRoadShape(shape);
@@ -313,6 +332,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           roadShape: roadShapeRef.current,
           snapAngle: shiftHeldRef.current,
           arcMid: arcMidRef.current,
+          trail: trailRef.current,
           money: world.treasury,
           mode: world.meta.mode,
           residents: world.population,
@@ -338,6 +358,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return false;
         }
         roadDragRef.current = tile;
+        // The pencil starts its trail here; the other shapes ignore it.
+        trailRef.current = [{ x: tile.x, z: tile.z }];
         return true;
       }
       if (!tool || !isTerrainTool(tool)) return false;
@@ -360,6 +382,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const onStrokeTick = useCallback(
     (tile: TileCoord, dt: number, mods: StrokeModifiers) => {
+      // The pencil Curve: remember every tile the pointer is over, so the trail becomes the road.
+      if (roadDragRef.current && roadShapeRef.current === 'curve') {
+        const trail = trailRef.current ?? [roadDragRef.current];
+        const last = trail[trail.length - 1];
+        if (last.x !== tile.x || last.z !== tile.z) {
+          if (trail.length < ROAD_RULES.pencil.maxTrailPoints) trail.push({ x: tile.x, z: tile.z });
+        }
+        trailRef.current = trail;
+        return;
+      }
       const editor = editorRef.current;
       if (!editor.isActive) return;
       const start = strokeStartRef.current;
@@ -380,6 +412,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const start = roadDragRef.current;
       if (!start || !tile) {
         roadDragRef.current = null;
+        clearTrail();
         return;
       }
       if (roadShapeRef.current === 'arc' && !arcMidRef.current) {
@@ -392,16 +425,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         return;
       }
       const mid = roadShapeRef.current === 'arc' ? arcMidRef.current : null;
+      // The pencil's road is the whole trail; the tile it is released on is the last point of it.
+      const trail = roadShapeRef.current === 'curve' ? [...(trailRef.current ?? [start])] : null;
+      if (trail) {
+        const last = trail[trail.length - 1];
+        if (last.x !== tile.x || last.z !== tile.z) trail.push({ x: tile.x, z: tile.z });
+      }
       roadDragRef.current = null;
+      trailRef.current = null;
       resetArc();
-      // Pressed and released on the same tile: nothing is built, and the pill says why for a moment (C8).
-      if (start.x === tile.x && start.z === tile.z) {
+      // Pressed and released on the same spot without a trail: nothing is built, and the pill says why (C8).
+      if (start.x === tile.x && start.z === tile.z && !(trail && trail.length > 1)) {
         setPillNote(String(t('msg.roads.tooShort')));
         return;
       }
       const plan = planRoadShape(world, roadTypeRef.current, start, tile, {
         shape: roadShapeRef.current,
         arcMid: mid,
+        trail,
         snapAngle: shiftHeldRef.current,
         money: world.treasury,
         mode: world.meta.mode,
@@ -419,7 +460,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
       afterHistory();
     },
-    [afterHistory, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
+    [afterHistory, clearTrail, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
   );
 
   /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
@@ -440,12 +481,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const onStrokeAbort = useCallback(() => {
     if (arcStepBack()) return;
     roadDragRef.current = null;
+    trailRef.current = null;
   }, [arcStepBack]);
 
   /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
   const handleCancel = useCallback(() => {
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
     resetArc();
+    trailRef.current = null;
     setArmedTool(null);
   }, [arcStepBack, resetArc]);
 
@@ -562,6 +605,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           // An arc goes back one point at a time; anything else drops the whole drag.
           if (!arcStepBack()) {
             roadDragRef.current = null;
+            trailRef.current = null;
             setPillNote(null);
             refreshPreviewNow();
           }
@@ -569,6 +613,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         }
         finishStroke();
         roadDragRef.current = null;
+        trailRef.current = null;
         resetArc();
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);

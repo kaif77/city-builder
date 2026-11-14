@@ -22,6 +22,8 @@ export interface PreviewOptions {
   snapAngle?: boolean;
   /** Arc shape: the point already picked on the curve. */
   arcMid?: TileCoord | null;
+  /** Curve (pencil) shape: the trail of tiles under the pointer since the press. */
+  trail?: TileCoord[] | null;
   day?: number;
 }
 
@@ -105,6 +107,7 @@ export function previewForTool(
       shape: options.roadShape,
       snapAngle: options.snapAngle,
       arcMid: options.arcMid,
+      trail: options.trail ?? null,
     });
   }
 

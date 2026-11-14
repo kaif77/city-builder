@@ -468,7 +468,8 @@
     "shape": {
       "straight": "Straight (L)",
       "free": "Free angle",
-      "arc": "Arc"
+      "arc": "Arc",
+      "curve": "Pencil curve"
     },
     "tab": {
       "streets": "Local",

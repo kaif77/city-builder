@@ -58,6 +58,8 @@ SPEC
   build Phase 2's data/text, panel UI, art/looks and tests, but never road shapes, the
   road graph, placement checks, structures, input handling, undo, saves or the city-link
   check; Claude reviews every such change before commit. Full wording: AGENTS.md.
+  FREEBUFF HAND-OFF RULE (owner rule, 2026-11-15): because the owner's Claude tokens are used up, other models (e.g. Freebuff) may build and change code in every phase, including the Claude-only ones. Claude only reviews each change (diff, lint, tsc, tests) and does the hardest logic when the owner asks. Freebuff reads the spec and latest DECISIONS first, writes tests for every rule it touches, and marks the change "unreviewed by Claude" in /docs/PROGRESS.md until reviewed. Full wording: AGENTS.md.
+  PLAY-TEST-FIX LOOP (owner rule, 2026-11-15, for Freebuff and other non-Claude models): before reporting a piece done, play it in the running game and run lint, tsc, unit tests, browser tests and the build; write every problem found in /docs/reviews/, fix it, add a test, and repeat the whole pass until nothing is found and the console is clean. Anything unfixable is reported as an open issue with steps to repeat. Full wording: AGENTS.md.
 
 WORKFLOW
 - Work in the phases given. Never start the next phase until the owner

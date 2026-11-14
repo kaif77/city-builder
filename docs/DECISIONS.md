@@ -1,6 +1,20 @@
 # Decisions
 
-Important choices and why, newest first. Plain language.
+Important choices and why, newest first.
+
+## 2026-11-15 — Piece C-2.2.3: Pencil Curve (built by Freebuff, reviewed by Claude)
+
+- **The trail is the road.** Pencil Curve is the fourth shape (**G** cycles Straight → Free → Arc → Curve). Press, drag freely, let go; what you dragged becomes one road. Before it becomes a road the trail is tidied: points closer than one cell are dropped, it gets two gentle averaging passes with both ends held exactly where you pressed and let go, then it is cut into stretches of about 16 m. Each stretch is a straight line when the trail is straight there, otherwise an arc through the point in the middle of the stretch. A stretch that strays more than 2 m from its line or arc is split in half and refitted, so a real corner gets its own small stretch instead of being smoothed away. All the numbers live in `roads.json` under `pencil`.
+- **The road is a chain of ordinary edges.** Each stretch goes through the existing `planBetween` (so house, water, steep, 8 m minimum, money, off the map, snapping and the "already there" rule behave exactly as for straight roads) and the stretches are joined with `combinePlans` (one price, one undo step, redo, trees counted once). `RoadEdge.curve` is still a point ON the arc, so **the save format is unchanged** and older saves load as before.
+- **The minimum radius is judged on the trail itself, not only on the fitted arcs.** Reason: a 90° corner drawn at one-cell steps would otherwise be built as two straight edges meeting at a sharp point, and no radius check would ever see it. The rule now measures the smallest circle through three points in a row of the smoothed trail and refuses with `msg.roads.tooSharp`, with the tight bend the only red cell. The fitted arcs are checked again by `planBetween` as a second guard. Consequence to know: **smoothing widens a bend slightly**, so a trail drawn just under the limit can pass.
+- **A self-crossing trail is refused** (`msg.roads.invalidShape`, red at the crossing). This includes a trail that comes back to where it started: the closing move counts as running into itself. Drawing out and straight back along the same line is refused too. If the owner wants "out and back" to build the first half, that is a later decision, not a guess made here.
+- **Only the two ends of a trail join the road network.** The joints between stretches stay free points, because a road is only cut by a junction (step 2.3). So a pencil road can start and end on existing roads, but crossing a road mid-trail is still the interim "a road is in the way" refusal.
+- **What the player sees.** The pill during a drag reads like an arc's: metres, price, "turn N° · radius N m". A refused trail keeps its metres and price (F-01), with red only where the fault is. The price of a trail whose stretches could not be priced is estimated from its fitted length, so the pill never goes blank.
+- **Every fitted stretch is at least as long as the smallest road (8 m).** Smoothing pulls the last trail point toward its neighbour, so the final stretch could come out at 6 m, and the 8 m minimum would then refuse the whole drag (Claude review F1). The fitter now drops the anchor before the last one while that would happen, so the last stretch takes the stub in. Proven by test: with the rule switched off the review's 11-tile staircase trail builds nothing; with it the road builds.
+- **Guard rails.** The trail stops growing at 512 points (about 4 km) so a runaway drag cannot slow the game; it refuses nothing, the road just stops following the pointer. Shift does nothing in pencil mode (it still snaps the other shapes to 15°).
+- **Pencil corners must be rounded.** A corner drawn as two straight runs is refused as `tooSharp` (its trail bend is 8.6 m against a Street's 12 m). This matches the rule rather than being a bug; rounding such corners automatically is offered as a follow-up, not built.
+- **Not changed:** no road price, catalogue number, save version, or spec text. `roads.md` aspect 5's "Curve is a pencil tool" line is built but not yet marked "built/tested"; that happens at step 2.6 like the other aspects.
+ Plain language.
 
 ## 2026-11-15 — Piece C-2.2.2: Arc, minimum radius, rounded L corner, and the C-2.2.1 fixes (Claude)
 

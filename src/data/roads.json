@@ -9,6 +9,13 @@
   "joinReachMeters": 24,
   "defaultType": "street",
   "gradeSampleMeters": 8,
+  "pencil": {
+    "pointSpacingMeters": 8,
+    "smoothPasses": 2,
+    "toleranceMeters": 2,
+    "maxPieceMeters": 96,
+    "maxTrailPoints": 512
+  },
   "slopeCost": [
     {
       "maxGradePercent": 3,

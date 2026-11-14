@@ -4,7 +4,7 @@
 >
 > **PHASE 2 EXCEPTION (owner rule, 2026-11-15, "Option B"):** Freebuff may build the pieces marked **Freebuff** in the work-split table below (data/text, panel UI, art/looks, tests, reviews). Everything marked **Claude** stays Claude-only. Claude reviews every Freebuff change before the owner commits it. Full wording: AGENTS.md, "PHASE 2 EXCEPTION".
 
-Status: in progress (steps 2.0 and 2.1 done; pieces F-2.2a, C-2.2a, C-2.2.1, C-2.2.2 done) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: in progress (steps 2.0 and 2.1 done; pieces F-2.2a, C-2.2a, C-2.2.1, C-2.2.2, C-2.2.3 done) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Road catalogue, drawing, snapping, slope/angle/water checks, junctions, roundabouts, bridges, viaducts, tunnels.
 
@@ -44,7 +44,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | C-2.2a | Refused drags mark only the bad cells red (pill keeps length + price); Esc = cancel drag, second Esc = put tool away; click without drag shows `msg.roads.tooShort`; interim crossing reason; faint local grid around the hover marker | Claude | Sonnet | F-2.2a review | done (2026-11-15, uncommitted) |
 | C-2.2.1 | L-shape Straight (one drag = two grid legs, per-leg lengths; the corner was left sharp here and rounded in C-2.2.2), Free angle, Shift 15° snap, shape-tool state exposed for the panel buttons, clean diagonal cell band, plus the FIX / DECIDE list (chip hover bug, tough multiplier) | Claude | Sonnet | C-2.2a | done (2026-11-15, uncommitted; corner deferred to C-2.2.2) |
 | C-2.2.2 | **First the C-2.2.1 fixes F-01 to F-04 and F-06 to F-08, F-11, then:** Arc (3-point, Esc / right-click one step back), min radius per type, `tooSharp` and `invalidShape` refusals (bad cells red), RoadEdge.curve filled, rounded L corner. Fix list: `docs/reviews/c-2.2.1-test-report.md` | Claude | Sonnet | C-2.2.1 | done (2026-11-15, uncommitted) |
-| C-2.2.3 | Pencil Curve (pointer trail, smoothing, radius check) — hardest part; Opus for this one session only if affordable, else Sonnet with extra tests | Claude | Sonnet (Opus optional) | C-2.2.2 | not started |
+| C-2.2.3 | Pencil Curve (pointer trail, smoothing, radius check) — hardest part; Opus for this one session only if affordable, else Sonnet with extra tests | Claude | Sonnet (Opus optional) | C-2.2.2 | done (2026-11-15, built by Freebuff under the hand-off rule, **reviewed by Claude: pass with F1 fixed** — `docs/reviews/c-2.2.3-claude-verdict.md`, notes in `docs/reviews/c-2.2.3-for-claude-review.md`) |
 | C-2.2.4 | Height profile (follow / constant grade / level), level stepper PgUp/PgDn, steep override, side treatment data, grade check along the whole shape, pill numbers (tiles, turn, radius) | Claude | Sonnet | C-2.2.3 | not started |
 | F-2.2 | Panel settings-row buttons (Straight / Curve / Arc / Free, level − n +) wired to Claude's tool state; side-view profile drawing in the pill; i18n strings; Playwright tests for the shape tools | Freebuff | — | C-2.2.4 | not started |
 | C-2.3 | Crossings make 4-arm junctions, snap near ends/sides, angle and spacing refusals, roundabout placement (2 sizes) and removal | Claude | Sonnet | F-2.2 | not started |
@@ -57,7 +57,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | F-2.6 | Bug hunt, live comparison re-run vs the reference (update `docs/reviews/phase-2-roads-vs-cityrt-live.md`), missing Playwright tests from the 2.0 checklist | Freebuff | — | C-2.6 | not started |
 | C-2.6b | Fix what F-2.6 found in Claude-only code, lint/tsc/build, console clean, spec status, "Phase 2 done" report | Claude | Sonnet | F-2.6 | not started |
 
-Claude sessions left: **10** (C-2.2.1 to C-2.2.4, C-2.3, C-2.4, C-2.5, C-2.6, C-2.6b; C-2.2a, C-2.6 and C-2.6b are short), plus a short review after each F row. Freebuff sessions: **6**.
+Claude sessions left: **9** (C-2.2.4, C-2.3, C-2.4, C-2.5, C-2.6, C-2.6b; C-2.6 and C-2.6b are short), plus a short review after each F row and of the Freebuff-built C-2.2.3. Freebuff sessions: **6**.
 
 ## Done when
 
