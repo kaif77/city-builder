@@ -21,7 +21,7 @@ The ground the city stands on: hills, valleys, rivers, lakes and coast. Players 
 | Flat lot | Stamps a level rectangle 1×1 to 32×32 | same |
 | Pond / Lake | Digs and fills with water | dig volume + `terrain.cost.waterFill` per m² |
 | Canal | Width 1 or 2 cells, follows the drag | per metre (`terrain.cost.canalPerMetre`) |
-| Fill water | Removes a water body to its bed height | per m² |
+| Drain water | Removes a water body to its bed height | per m² |
 | Beach | Sand slope at a shoreline | per m² |
 | Hill / Mountain | One-click stamp with procedural erosion | fixed price per stamp |
 | Erosion | Runs erosion on the brush area | per second |
@@ -132,6 +132,8 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 
 **Built and tested 2026-11-14 (Phase 1 slice):** all 14 tools, brush sizes/strength/edge, every blocked case, money rules per mode, one-stroke undo with exact refund, Ctrl 1 m steps, Shift straight stroke, Alt height eyedropper, elevation view. Tests: `src/engine/terrainEditor.test.ts`, `src/engine/preview.test.ts`, `src/engine/world.test.ts`, `tests/e2e/phase1.spec.ts`. Not yet: retaining-wall visuals and terrain LODs (no buildings yet; speed target met without LODs), dust/ripple particles and sounds.
 
+**Rename 2026-11-14 (owner):** the tool called "Fill water" in the approved draft is now **Drain water** everywhere the player sees it, because "fill" read as "add water". Behaviour, rules and data ids (`fill-water`, `terrain.tool.fillWater`) are unchanged.
+
 ## 19. Variants
 
 | Tool | Shape | Size range | Cost rule | Blocked by |
@@ -145,7 +147,7 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 | Pond | brush | 8–24 m | dig + fill | flooding buildings |
 | Lake | area | up to 64×64 cells | dig + fill | flooding buildings |
 | Canal | line | width 1–2 cells | per metre | roads without bridge |
-| Fill water | area | one water body | per m² | — |
+| Drain water | area | one water body | per m² | — |
 | Beach | brush at shore | 8–24 m | per m² | buildings |
 | Hill | stamp | 64–128 m | fixed | buildings, roads |
 | Mountain | stamp | 128–256 m | fixed | buildings, roads |

@@ -139,7 +139,7 @@
       "tooDeep": "That's as deep as you can dig.",
       "wouldFlood": "Water here would flood {name}. Move it or dig elsewhere.",
       "canalRoad": "A canal can't cut a road. Build a bridge first.",
-      "noWater": "There's no water here to fill.",
+      "noWater": "There's no water here to drain.",
       "alreadyWater": "This spot is already water.",
       "cantDrainSea": "The sea and rivers that leave the map can't be drained.",
       "waterEvensOut": "This joins two waters: the higher one drops to the lower level"
@@ -366,7 +366,7 @@
       "pond": "Pond",
       "lake": "Lake",
       "canal": "Canal",
-      "fillWater": "Fill water",
+      "fillWater": "Drain water",
       "beach": "Beach",
       "hill": "Hill",
       "mountain": "Mountain",

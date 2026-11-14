@@ -241,7 +241,7 @@ export interface TerrainPreview {
   heightDelta: number;
   cost: number;
   costPerSecond: number;
-  /** Cells the action really covers (Fill water: the whole water body, not the pointer box). */
+  /** Cells the action really covers (Drain water: the whole water body, not the pointer box). */
   areaCells: number;
   /** Level / Flat lot / Slope: the height the ground moves to. */
   targetHeight?: number;
