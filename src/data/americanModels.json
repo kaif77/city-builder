@@ -1,0 +1,694 @@
+{
+  "about": "American Hometown buildings built in code by the AI agent (src/models/american). Only built models are listed; the full MVP list is in docs/specs/building-catalog.md section 19. Review them on /model-preview.html. Descriptions are our own wording from real-world US small-town buildings.",
+  "cellMeters": 8,
+  "lodDistances": [
+    0,
+    140,
+    320
+  ],
+  "models": [
+    {
+      "id": "us-clapboard-home",
+      "name": "Clapboard Family Home",
+      "category": "housing",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "White and navy",
+        "Butter yellow and green",
+        "Sage and cream"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two-storey clapboard house with shutters, a covered front porch, gable roof with a dormer and a brick chimney; picket fence, mailbox and a maple tree. No text, no logos."
+    },
+    {
+      "id": "us-corner-diner",
+      "name": "Corner Diner",
+      "category": "shops",
+      "footprint": {
+        "w": 2,
+        "d": 1
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Cherry red",
+        "Teal"
+      ],
+      "approved": "2026-11-14",
+      "description": "Low stainless-steel roadside diner with rounded ends, a coloured stripe, booths seen through a band of windows, a curved door canopy and a blank sign with a neon frame. No text, no logos."
+    },
+    {
+      "id": "us-water-tank",
+      "name": "Hilltop Water Tank",
+      "category": "utilities",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Silver with red band"
+      ],
+      "approved": "2026-11-14",
+      "description": "Steel water tower on four braced legs with a catwalk, ladder, chain-link fence and a small pump house; red beacon at night. No text, no logos."
+    },
+    {
+      "id": "us-ranch-bungalow",
+      "name": "Ranch Bungalow",
+      "category": "housing",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Tan brick",
+        "Grey brick and blue"
+      ],
+      "approved": "2026-11-14",
+      "description": "Long one-storey house with a low roof, brick front and board siding, a wide picture window, an attached carport with a parked car and a driveway. No text, no logos."
+    },
+    {
+      "id": "us-twin-house",
+      "name": "Side-by-Side Twin House",
+      "category": "housing",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue and sage halves",
+        "Cream and rose halves"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two homes under one barn-style gambrel roof, each half painted its own colour, two front doors with small hooded stoops, shed dormers and a shared front lawn. No text, no logos."
+    },
+    {
+      "id": "us-stacked-flats",
+      "name": "Stacked Flats",
+      "category": "housing",
+      "footprint": {
+        "w": 2,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Buff brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Narrow three-storey brick block with one flat per floor, a front bay window, stone sills, a bracketed cornice, a raised front stoop and stacked wooden back porches with stairs. No text, no logos."
+    },
+    {
+      "id": "us-downtown-tower",
+      "name": "Downtown Apartment Tower",
+      "category": "housing",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 12,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brown brick",
+        "Cream brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Twelve-storey brick apartment tower on a two-storey stone base with a glass lobby and canopy, floor ledges, a stepped crown and a wooden water tank on the roof. No text, no logos."
+    },
+    {
+      "id": "us-dry-goods",
+      "name": "Corner Dry Goods",
+      "category": "shops",
+      "footprint": {
+        "w": 1,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick, red awning",
+        "Painted green, green awning"
+      ],
+      "approved": "2026-11-14",
+      "description": "Narrow two-storey main-street brick store with a shopfront, striped awning, blank sign board, tall upper windows, a bracketed cornice and a back stair to the flat above. No text, no logos."
+    },
+    {
+      "id": "us-filling-station",
+      "name": "Filling Station",
+      "category": "shops",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue canopy",
+        "Red canopy"
+      ],
+      "approved": "2026-11-14",
+      "description": "Canopy over two pump islands, a small glass-front shop, a blank price pylon, air pump and ice chest on a concrete apron. No text, no logos, no fuel brand."
+    },
+    {
+      "id": "us-fresh-market",
+      "name": "Fresh Market",
+      "category": "shops",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Green accents",
+        "Red accents"
+      ],
+      "approved": "2026-11-14",
+      "description": "Wide single-storey grocery store with a raised glass entrance, brick base, rooftop units and a striped parking lot with cars, cart corral and lamps in front. No text, no logos."
+    },
+    {
+      "id": "us-roadside-plaza",
+      "name": "Roadside Plaza",
+      "category": "shops",
+      "footprint": {
+        "w": 4,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Warm colours",
+        "Cool colours"
+      ],
+      "approved": "2026-11-14",
+      "description": "Row of five small shops under one flat roof with a covered walkway, each with its own awning colour and blank sign board, a shared parking row and a blank pylon sign. No text, no logos."
+    },
+    {
+      "id": "us-main-street-office",
+      "name": "Main Street Office",
+      "category": "offices",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Grey stone"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two-storey brick office with a stone-framed entrance, tall windows with lintels, a bracketed cornice with a small pediment, a flagpole and a small back car park. No text, no logos."
+    },
+    {
+      "id": "us-savings-bank",
+      "name": "Savings Bank",
+      "category": "offices",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Limestone",
+        "Sandstone"
+      ],
+      "approved": "2026-11-14",
+      "description": "Stone bank hall with four columns, wide front steps, a pediment holding a round clock, bronze doors and tall side windows on a small lawn. No text, no logos."
+    },
+    {
+      "id": "us-brick-midrise",
+      "name": "Brick Mid-Rise",
+      "category": "offices",
+      "footprint": {
+        "w": 2,
+        "d": 3
+      },
+      "floors": 5,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Brown brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Five-storey brick office with stone corners and ledges, a glass ground floor with an entrance canopy, a cornice and rooftop plant room. No text, no logos."
+    },
+    {
+      "id": "us-office-park",
+      "name": "Office Park Building",
+      "category": "offices",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "White panels, blue glass",
+        "Tan panels, green glass"
+      ],
+      "approved": "2026-11-14",
+      "description": "Low three-storey office with bands of glass and panels, a glass entrance canopy, a lawn with trees and a blank stone sign, and a parking lot in front. No text, no logos."
+    },
+    {
+      "id": "us-skyline-tower",
+      "name": "Skyline Office Tower",
+      "category": "offices",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 20,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue glass",
+        "Bronze glass"
+      ],
+      "approved": "2026-11-14",
+      "description": "Twenty-storey glass office tower on a two-storey lobby base, stepping back near the top to a crown and spire, with a front plaza, fountain and planters. No text, no logos."
+    },
+    {
+      "id": "us-machine-shop",
+      "name": "Machine Shop",
+      "category": "industry",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Barn red",
+        "Weathered grey"
+      ],
+      "approved": "2026-11-14",
+      "description": "Barn-red board shed with a gambrel roof facing the road, a big sliding door with cross bracing, a hayloft door, a lean-to, a pickup truck, oil drums and a stack of steel. No text, no logos."
+    },
+    {
+      "id": "us-farm-silos",
+      "name": "Farm Silos",
+      "category": "industry",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Galvanised steel",
+        "Painted green"
+      ],
+      "approved": "2026-11-14",
+      "description": "Three round ribbed metal silos with domed tops, a tall elevator leg with chutes, an open loading shed and a grain truck on a gravel yard. No text, no logos."
+    },
+    {
+      "id": "us-freight-warehouse",
+      "name": "Freight Warehouse",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey metal, blue doors",
+        "Tan metal, red doors"
+      ],
+      "approved": "2026-11-14",
+      "description": "Long corrugated-metal warehouse with three truck docks and roll-up doors, a dock canopy, a small office corner, and box trucks backed in on a striped yard. No text, no logos."
+    },
+    {
+      "id": "us-cannery",
+      "name": "Cannery",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Yellow brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two-storey brick plant with a sawtooth roof, a tall brick chimney, a steel water tank on stilts, a loading platform with pallets and a truck. No text, no logos."
+    },
+    {
+      "id": "us-steel-mill",
+      "name": "Steel Mill",
+      "category": "industry",
+      "footprint": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Dark steel",
+        "Rust red"
+      ],
+      "approved": "2026-11-14",
+      "description": "Big dark mill sheds with a raised roof light, two tall smoking stacks, a conveyor bridge from an ore pile, tanks and pipes, a rail siding and furnace glow at night. High pollution. No text, no logos."
+    },
+    {
+      "id": "us-town-hall",
+      "name": "Town Hall",
+      "category": "services",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "White clapboard",
+        "Pale yellow clapboard"
+      ],
+      "approved": "2026-11-14",
+      "description": "White clapboard meeting hall with a columned porch, tall shuttered windows, a bell cupola with a clock, a flagpole and a small green with benches. No text, no logos."
+    },
+    {
+      "id": "us-engine-house",
+      "name": "Engine House No. 1",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Brown brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Red-brick fire station with two big engine doors, a fire engine on the apron, a tall hose-drying tower, a flat roof with a cornice, a siren pole and a small lawn. No text, no logos."
+    },
+    {
+      "id": "us-sheriff-office",
+      "name": "Sheriff's Office",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Tan brick",
+        "Grey brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Low brick office with a flat-roofed entrance, a flagpole, a radio mast, patrol cars, and a fenced vehicle yard at the side. No text, no logos."
+    },
+    {
+      "id": "us-family-clinic",
+      "name": "Family Clinic",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "White and teal",
+        "Cream and blue"
+      ],
+      "approved": "2026-11-14",
+      "description": "One-storey clinic with a covered drop-off on posts, a glass entrance, a plain cross sign, an ambulance bay with an ambulance, and planting. No text, no logos."
+    },
+    {
+      "id": "us-elementary-school",
+      "name": "Elementary School",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Buff brick"
+      ],
+      "approved": "2026-11-14",
+      "description": "Long brick school with a central entrance and bell cupola, rows of tall windows, a school bus at the kerb, and a playground with swings, slide and climbing frame behind. No text, no logos."
+    },
+    {
+      "id": "us-gas-power-plant",
+      "name": "Gas Power Plant",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey and blue",
+        "Grey and green"
+      ],
+      "approved": "2026-11-14",
+      "description": "Square power plant with a turbine hall, two exhaust stacks, a cooling-fan deck, a fenced transformer yard, gas pipes and a power-line tower; light exhaust plumes. No text, no logos."
+    },
+    {
+      "id": "us-wind-turbine",
+      "name": "Wind Turbine",
+      "category": "utilities",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "White"
+      ],
+      "overhang": [
+        "blade",
+        "rotor-hub"
+      ],
+      "approved": "2026-11-14",
+      "description": "Three-blade wind turbine on a tapered white tower with a nacelle and red night beacon, on a gravel pad with a small transformer. Blades sweep above neighbouring lots. No text, no logos."
+    },
+    {
+      "id": "us-sewage-plant",
+      "name": "Sewage Plant",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Concrete and green",
+        "Concrete and blue"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two round settling tanks with turning bridges, long aeration basins, a domed digester, a brick pump house, walkways and an outfall pipe to the water's edge. No text, no logos."
+    },
+    {
+      "id": "us-county-landfill",
+      "name": "County Landfill",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Summer green",
+        "Dry brown"
+      ],
+      "approved": "2026-11-14",
+      "description": "Fenced landfill with a terraced grassy mound, an active tipping face, a compactor, a garbage truck, a weigh shed with scale at the gate and methane vents. No text, no logos."
+    },
+    {
+      "id": "us-founders-monument",
+      "name": "Founders' Monument",
+      "category": "landmarks",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 0,
+      "triangleBudget": 15000,
+      "variants": [
+        "Granite and bronze",
+        "Limestone and bronze"
+      ],
+      "approved": "2026-11-14",
+      "description": "Tall stone column on stepped plinths with a bronze torch on top, in a small round garden with benches, flower beds and uplights. No text, no logos, no real person."
+    },
+    {
+      "id": "us-clock-dome-courthouse",
+      "name": "Clock Dome Courthouse",
+      "category": "landmarks",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 2,
+      "triangleBudget": 15000,
+      "variants": [
+        "Red brick, white dome",
+        "Limestone, copper dome"
+      ],
+      "approved": "2026-11-14",
+      "description": "Two-storey courthouse with a columned portico, wide steps and a central dome on a drum with four clock faces and a lantern, on a green square with trees and paths. No text, no logos."
+    },
+    {
+      "id": "us-rail-depot",
+      "name": "Rail Depot",
+      "category": "landmarks",
+      "footprint": {
+        "w": 4,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 15000,
+      "variants": [
+        "Red brick",
+        "Yellow board"
+      ],
+      "approved": "2026-11-14",
+      "description": "Brick station with a bracketed hip roof, ticket bay window and gable clock, a long platform canopy, a freight shed, a short train on the track and baggage carts. No text, no logos."
+    },
+    {
+      "id": "us-marquee-theater",
+      "name": "Marquee Theater",
+      "category": "landmarks",
+      "footprint": {
+        "w": 2,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 15000,
+      "variants": [
+        "Cream and red",
+        "Black and gold"
+      ],
+      "approved": "2026-11-14",
+      "description": "Main-street movie palace with a stepped front, a tall blade sign of coloured light bands, a marquee canopy edged with glowing bulbs, lit poster cases, a ticket booth and the auditorium behind. No text, no logos: no letters on the signs."
+    },
+    {
+      "id": "us-hometown-stadium",
+      "name": "Hometown Stadium",
+      "category": "landmarks",
+      "footprint": {
+        "w": 5,
+        "d": 5
+      },
+      "floors": 2,
+      "triangleBudget": 15000,
+      "variants": [
+        "Green seats",
+        "Red seats"
+      ],
+      "approved": "2026-11-14",
+      "description": "Small baseball park with a diamond, outfield wall and blank scoreboard, a roofed grandstand behind home plate, dugouts, four light towers and a brick entrance gate. No text, no logos, no team names."
+    },
+    {
+      "id": "us-pocket-park",
+      "name": "Pocket Park",
+      "category": "parks",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Summer",
+        "Autumn"
+      ],
+      "approved": "2026-11-14",
+      "description": "Small corner park with a brick path, two benches, a maple tree, flower beds, a low iron fence, a drinking fountain and a lamp. No text, no logos."
+    },
+    {
+      "id": "us-playground",
+      "name": "Playground",
+      "category": "parks",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red and blue",
+        "Green and yellow"
+      ],
+      "approved": "2026-11-14",
+      "description": "Fenced playground with swings, a slide, a climbing dome, a sandbox, a see-saw and spring riders, with benches and shade trees for parents. No text, no logos."
+    },
+    {
+      "id": "us-town-green",
+      "name": "Town Green",
+      "category": "parks",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "White bandstand",
+        "Green bandstand"
+      ],
+      "approved": "2026-11-14",
+      "description": "Square lawn with crossing paths, a white octagonal bandstand in the middle, shade trees round the edge, benches, flower beds and lamps. No text, no logos."
+    },
+    {
+      "id": "us-picnic-grove",
+      "name": "Picnic Grove",
+      "category": "parks",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Summer",
+        "Autumn"
+      ],
+      "approved": "2026-11-14",
+      "description": "Grove of trees with picnic tables, an open grill shelter, barbecue grills, a gravel path, bins and lamps. No text, no logos."
+    },
+    {
+      "id": "us-ball-field",
+      "name": "Ball Field",
+      "category": "parks",
+      "footprint": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Green bleachers",
+        "Silver bleachers"
+      ],
+      "approved": "2026-11-14",
+      "description": "Sandlot baseball diamond with a chain-link backstop, two small bleachers, players' benches, a low outfield fence with foul poles and two light poles. No text, no logos."
+    }
+  ]
+}

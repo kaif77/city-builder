@@ -1,0 +1,90 @@
+// Code-built American Hometown models, keyed by catalogue id.
+import type * as THREE from 'three';
+import { buildBallField, VARIANTS as ballFieldVariants } from './ballField';
+import { buildBrickMidrise, VARIANTS as midriseVariants } from './brickMidrise';
+import { buildCannery, VARIANTS as canneryVariants } from './cannery';
+import { buildClapboardHome, VARIANTS as homeVariants } from './clapboardHome';
+import { buildCornerDiner, VARIANTS as dinerVariants } from './cornerDiner';
+import { buildCountyLandfill, VARIANTS as landfillVariants } from './countyLandfill';
+import { buildCourthouse, VARIANTS as courthouseVariants } from './courthouse';
+import { buildDowntownTower, VARIANTS as towerVariants } from './downtownTower';
+import { buildDryGoods, VARIANTS as dryGoodsVariants } from './dryGoods';
+import { buildElementarySchool, VARIANTS as schoolVariants } from './elementarySchool';
+import { buildEngineHouse, VARIANTS as engineVariants } from './engineHouse';
+import { buildFamilyClinic, VARIANTS as clinicVariants } from './familyClinic';
+import { buildFarmSilos, VARIANTS as silosVariants } from './farmSilos';
+import { buildFillingStation, VARIANTS as stationVariants } from './fillingStation';
+import { buildFoundersMonument, VARIANTS as monumentVariants } from './foundersMonument';
+import { buildFreightWarehouse, VARIANTS as warehouseVariants } from './freightWarehouse';
+import { buildHometownStadium, VARIANTS as stadiumVariants } from './hometownStadium';
+import { buildFreshMarket, VARIANTS as marketVariants } from './freshMarket';
+import { buildGasPowerPlant, VARIANTS as powerVariants } from './gasPowerPlant';
+import { buildMachineShop, VARIANTS as machineVariants } from './machineShop';
+import { buildMainStreetOffice, VARIANTS as officeVariants } from './mainStreetOffice';
+import { buildMarqueeTheater, VARIANTS as theaterVariants } from './marqueeTheater';
+import { buildOfficePark, VARIANTS as parkVariants } from './officePark';
+import { buildPicnicGrove, VARIANTS as groveVariants } from './picnicGrove';
+import { buildPlaygroundPark, VARIANTS as playgroundVariants } from './playgroundPark';
+import { buildPocketPark, VARIANTS as pocketVariants } from './pocketPark';
+import { buildRailDepot, VARIANTS as depotVariants } from './railDepot';
+import { buildRanchBungalow, VARIANTS as ranchVariants } from './ranchBungalow';
+import { buildRoadsidePlaza, VARIANTS as plazaVariants } from './roadsidePlaza';
+import { buildSavingsBank, VARIANTS as bankVariants } from './savingsBank';
+import { buildSewagePlant, VARIANTS as sewageVariants } from './sewagePlant';
+import { buildSheriffOffice, VARIANTS as sheriffVariants } from './sheriffOffice';
+import { buildSkylineTower, VARIANTS as skylineVariants } from './skylineTower';
+import { buildStackedFlats, VARIANTS as flatsVariants } from './stackedFlats';
+import { buildSteelMill, VARIANTS as millVariants } from './steelMill';
+import { buildTownGreen, VARIANTS as greenVariants } from './townGreen';
+import { buildTownHall, VARIANTS as hallVariants } from './townHall';
+import { buildTwinHouse, VARIANTS as twinVariants } from './twinHouse';
+import { buildWaterTank, VARIANTS as tankVariants } from './waterTank';
+import { buildWindTurbine, VARIANTS as turbineVariants } from './windTurbine';
+
+export interface ModelDef {
+  build: (variant?: number) => THREE.Group;
+  variants: number;
+}
+
+export const americanModels: Record<string, ModelDef> = {
+  'us-clapboard-home': { build: buildClapboardHome, variants: homeVariants.length },
+  'us-corner-diner': { build: buildCornerDiner, variants: dinerVariants.length },
+  'us-water-tank': { build: buildWaterTank, variants: tankVariants.length },
+  'us-ranch-bungalow': { build: buildRanchBungalow, variants: ranchVariants.length },
+  'us-twin-house': { build: buildTwinHouse, variants: twinVariants.length },
+  'us-stacked-flats': { build: buildStackedFlats, variants: flatsVariants.length },
+  'us-downtown-tower': { build: buildDowntownTower, variants: towerVariants.length },
+  'us-dry-goods': { build: buildDryGoods, variants: dryGoodsVariants.length },
+  'us-filling-station': { build: buildFillingStation, variants: stationVariants.length },
+  'us-fresh-market': { build: buildFreshMarket, variants: marketVariants.length },
+  'us-roadside-plaza': { build: buildRoadsidePlaza, variants: plazaVariants.length },
+  'us-main-street-office': { build: buildMainStreetOffice, variants: officeVariants.length },
+  'us-savings-bank': { build: buildSavingsBank, variants: bankVariants.length },
+  'us-brick-midrise': { build: buildBrickMidrise, variants: midriseVariants.length },
+  'us-office-park': { build: buildOfficePark, variants: parkVariants.length },
+  'us-skyline-tower': { build: buildSkylineTower, variants: skylineVariants.length },
+  'us-machine-shop': { build: buildMachineShop, variants: machineVariants.length },
+  'us-farm-silos': { build: buildFarmSilos, variants: silosVariants.length },
+  'us-freight-warehouse': { build: buildFreightWarehouse, variants: warehouseVariants.length },
+  'us-cannery': { build: buildCannery, variants: canneryVariants.length },
+  'us-steel-mill': { build: buildSteelMill, variants: millVariants.length },
+  'us-town-hall': { build: buildTownHall, variants: hallVariants.length },
+  'us-engine-house': { build: buildEngineHouse, variants: engineVariants.length },
+  'us-sheriff-office': { build: buildSheriffOffice, variants: sheriffVariants.length },
+  'us-family-clinic': { build: buildFamilyClinic, variants: clinicVariants.length },
+  'us-elementary-school': { build: buildElementarySchool, variants: schoolVariants.length },
+  'us-gas-power-plant': { build: buildGasPowerPlant, variants: powerVariants.length },
+  'us-wind-turbine': { build: buildWindTurbine, variants: turbineVariants.length },
+  'us-sewage-plant': { build: buildSewagePlant, variants: sewageVariants.length },
+  'us-county-landfill': { build: buildCountyLandfill, variants: landfillVariants.length },
+  'us-founders-monument': { build: buildFoundersMonument, variants: monumentVariants.length },
+  'us-clock-dome-courthouse': { build: buildCourthouse, variants: courthouseVariants.length },
+  'us-rail-depot': { build: buildRailDepot, variants: depotVariants.length },
+  'us-marquee-theater': { build: buildMarqueeTheater, variants: theaterVariants.length },
+  'us-hometown-stadium': { build: buildHometownStadium, variants: stadiumVariants.length },
+  'us-pocket-park': { build: buildPocketPark, variants: pocketVariants.length },
+  'us-playground': { build: buildPlaygroundPark, variants: playgroundVariants.length },
+  'us-town-green': { build: buildTownGreen, variants: greenVariants.length },
+  'us-picnic-grove': { build: buildPicnicGrove, variants: groveVariants.length },
+  'us-ball-field': { build: buildBallField, variants: ballFieldVariants.length },
+};

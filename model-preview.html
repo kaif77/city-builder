@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Model Preview Sheet</title>
+    <style>
+      :root { --bg: #f4efe4; --ink: #2b2a27; --muted: #6d675c; --card: #fffaf0; --line: #d9cfbd; --pass: #2f7d4a; --fail: #b3412e; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; padding: 16px; }
+      h1 { margin: 0 0 4px; font-size: 1.4rem; }
+      .lede { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+      .model { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+      .model h2 { margin: 0; font-size: 1.15rem; }
+      .tag { color: var(--muted); font-size: 0.85rem; }
+      .stand-in { color: var(--fail); font-weight: 600; }
+      .views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+      .views figure { margin: 0; }
+      .views img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; background: #cfe0ea; }
+      .views figcaption { font-size: 0.8rem; color: var(--muted); text-align: center; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+      td { border-top: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+      .pass { color: var(--pass); font-weight: 600; }
+      .fail { color: var(--fail); font-weight: 600; }
+      .street img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+      @media (max-width: 700px) { .views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+  </head>
+  <body>
+    <h1>Model preview sheet</h1>
+    <p class="lede">American Hometown buildings, built in code. Each is shown by day and night, close up and far away, at its middle and far detail levels and in every colour version, and checked against the art quality bar. Add <code>?only=&lt;id&gt;</code> to see one. Developer tool, not part of the game.</p>
+    <div id="sheet" data-testid="model-sheet">Loading…</div>
+    <script type="module" src="/src/tools/modelPreview.ts"></script>
+  </body>
+</html>
