@@ -2,19 +2,19 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 2 — Roads · piece C-2.2 (Claude, Opus)** · Written: 2026-11-15 · Just finished: **F-2.2a (reviewed, committed 903a5d2) and C-2.2a (built, owner commit confirmation pending)**
+Current target: **Phase 2 — Roads · piece C-2.2.1 (Claude, Sonnet)** · Written: 2026-11-15 · Just finished: **F-2.2a (903a5d2) and C-2.2a (c185e17), both committed**. C-2.2 is split into C-2.2.1 to C-2.2.4, all on Sonnet (owner cannot afford Opus), see `docs/phases/phase-2.md`.
 
 > **Owner notes:**
-> 1. Confirm the C-2.2a commit (old session, or tell the new Claude session "commit C-2.2a") so 2.2 starts from a clean tree.
-> 2. Open a **Claude** session, pick **Opus**, and paste the box below.
+> 1. The tree should be clean (only `.claude/` untracked).
+> 2. Open a **Claude** session, pick **Sonnet**, and paste the box below.
 > 3. The road panel has an empty settings row (`data-testid="road-settings"`); Freebuff fills it with the shape buttons later (F-2.2), wired to the tool state you expose. Do not restyle tiles.
-> 4. After C-2.2, write the Freebuff prompt for F-2.2 using `docs/prompts/freebuff-phase-2-2.2a.md` as the template (allowed files by name, forbidden files, tests, "STOP and write needs-claude" rule).
+> 4. After C-2.2.4, write the Freebuff prompt for F-2.2 using `docs/prompts/freebuff-phase-2-2.2a.md` as the template (allowed files by name, forbidden files, tests, "STOP and write needs-claude" rule).
 
 ```text
 CLAUDE-ONLY CHECK: Phase 2 (roads) is Claude-only (AGENTS.md, CLAUDE-ONLY PHASES).
 If you are not a Claude model, stop now and tell me; do not write any code.
 
-You are building Phase 2, STEP 2.2 ONLY, of our original browser city-builder
+You are building Phase 2, PIECE C-2.2.1 ONLY (first quarter of step 2.2), of our original browser city-builder
 (Terra Nova; money is Coins ◉). I am the owner and not a programmer; explain in plain
 language. Save tokens: read only what this step needs, prefer text page reads over
 screenshots, and keep replies short.
@@ -42,7 +42,12 @@ ADDED 2026-11-15 (owner answers, all recommended; see docs/phases/phase-2.md row
   New refusals (tooSharp, invalidShape, tooSteep) should also fill badTiles where the fault
   is in particular cells.
 
-STEP 2.2 MUST BUILD (roads.md aspect 2, 3, 5):
+PIECE C-2.2.1 BUILDS ONLY: L-shape Straight, Free angle, Shift 15° snap, shape-tool state for
+the panel buttons, clean diagonal cell band, and the FIX / DECIDE list below. The bullets
+that follow are the whole of step 2.2 for context; Arc and min radius are C-2.2.2, pencil Curve
+is C-2.2.3, height profile and level stepper are C-2.2.4. Do not build those now.
+
+STEP 2.2 (whole) (roads.md aspect 2, 3, 5):
 - Shapes: L-shape Straight, pencil Curve, Arc (3-point), Free angle, Shift = 15° angle snap (buttons go in the panel's settings row
   in F-2.2; expose the tool state for them). Fill in RoadEdge.curve (already in the
   save). Radius is a SHAPE rule: min radius per type (roads.json minRadiusMeters) refused
@@ -70,10 +75,20 @@ CARRIED OVER (also in docs/PROGRESS.md):
   (24 m) with the interim "crossing" reason (C-2.2a); junctions are not checked yet (2.3). Side snaps split the
   old road into two halves (undoable). Wide road = centre-line cells plus one extra row
   (segmentCells), PROPOSED shape.
-- Tough multiplier: roads x1.25 (roads.json) vs terrain x1.5 — pick one shared number later.
-- Owner questions in docs/reviews/phase-1-vs-reference.md are still open (more maps,
-  Flood tool, auto contours, map "block" edges). Don't act on them; remind me once.
-- Bug B-08 (top bar overflow under ~820 px) is Phase 0 HUD work; leave it.
+- FIX / DECIDE LIST (owner asked to carry these, 2026-11-15). At the start, remind me of the
+  open items once, then handle them like this:
+  1. Chip hover bug (fix in this step): `.chip.active` and `.terrain-tool.armed` turn
+     white-on-white under the pointer in the TERRAIN panel and other panels (global
+     `button:hover:not(:disabled)` wins). C-2.2a fixed only `.road-panel`. Fix the shared
+     rule in src/styles.css so every panel's active chip/armed tile keeps its dark fill, and
+     add a test.
+  2. Tough multiplier: roads x1.25 (roads.json) vs terrain x1.5. Propose one shared number
+     (data file), ask me to confirm, then apply and test it.
+  3. Owner questions in docs/reviews/phase-1-vs-reference.md are still open (more maps,
+     Flood tool, auto contours, map "block" edges). Don't build them; remind me once and
+     ask for answers.
+  4. Bug B-08 (top bar overflow under ~820 px) is Phase 0 HUD work; remind me, leave it
+     unless I say otherwise.
 - Browser tests: E2E_PORT=4391 if 4173 is busy. ?quality=high for screenshots.
 - DO NOT TOUCH the American Hometown building models (src/models/**, src/tools/model*,
   src/data/americanModels.json, model-preview.html, docs/specs/building-catalog.md,
@@ -86,15 +101,14 @@ RULES THAT NEVER CHANGE:
 - Do NOT git commit or push until I confirm in chat. Ask each time. Stage files by name,
   never `git add -A` or `git add .`.
 
-FINISHING STEP 2.2:
+FINISHING PIECE C-2.2.1:
 - Unit tests for every rule built; Playwright for the curve and the red too-sharp case.
   Run lint, `tsc -b`, unit tests, browser tests and build; fix every console error.
-- Set step 2.2 to "done" in docs/phases/phase-2.md; update docs/PROGRESS.md and
+- Set C-2.2.1 to "done" in docs/phases/phase-2.md; update docs/PROGRESS.md and
   docs/DECISIONS.md.
-- Write the Freebuff prompt for F-2.2 (template: docs/prompts/freebuff-phase-2-2.2a.md).
-- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.2.md, then rewrite
-  docs/prompts/NEXT_SESSION_PROMPT.md for the next piece (F-2.2 review by Claude, then
-  C-2.3 on Opus) in the same short shape.
+- (The Freebuff prompt for F-2.2 is written after C-2.2.4.)
+- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.2.1.md, then rewrite
+  docs/prompts/NEXT_SESSION_PROMPT.md for C-2.2.2 (Sonnet) in the same short shape.
 - Reply: what was built (short bullets), tests run, what is next, and "The prompt for the
   next session is in docs/prompts/NEXT_SESSION_PROMPT.md."
 - At step 2.6 only: reference comparison (docs/standards/REFERENCE_COMPARISON.md →
