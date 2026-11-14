@@ -21,6 +21,7 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
+- LANGUAGES: English is the only language until the MVP is built (end of Phase 16). Write, test and review English only. Do not add or translate Sinhala, Tamil or other languages before then; other languages come after the MVP.
 - PLACEMENT PREVIEW (all build tools: roads, buildings, zones, utilities, bulldoze, terrain): when a tool is armed and the pointer is over the map, BEFORE any click, a tile-snapped square/footprint follows the pointer and is green if the action is allowed here or red (with hatching and a reason label) if not. It updates on every pointer move. A tool is not done until this hover preview works and has a test for the green and red cases. Check it in the running game, not only in code.
 - Before building each feature, open the matching reference screenshots in /screenshots (named NN-topic.jpg; the CityRT Analysis and Recreation Guide lists which numbers cover which area) and compare them with the spec. Use them only to understand behaviour, flow and layout logic. Never copy art, UI styling, text or sounds from them, never ship or publish them, and note in the spec or /docs/DECISIONS.md anything you decide to do differently.
 

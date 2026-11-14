@@ -137,7 +137,7 @@ The game is a free, no-install browser city builder. It is single-player only: o
 | Tutorial & audio | Guided first city, tooltips, music and sound effects | 11 |
 | Photo mode | Hide UI, free camera, filters, save screenshots | 11 |
 | Accessibility | Colour-blind overlays, UI scaling, remappable shortcuts, graphics presets | 11 |
-| Languages | i18n framework; English, Sinhala, Tamil first, then more | 11 |
+| Languages | i18n framework; **English only until the MVP**, then Sinhala, Tamil and more (owner decision 2026-11-14) | post-MVP |
 | Mobile | Touch controls, responsive HUD | 11 |
 | Release | Offline-capable web app (PWA), crash reporting, privacy policy and terms, public hosting | 12 |
 
@@ -542,8 +542,8 @@ Confirm save versioning: a save from Phase 4 still loads.
 
 ```text
 Phase 11. Guided tutorial for the first city, tooltips on every tool.
-Music and sound effects with volume controls. i18next with English,
-Sinhala and Tamil. Touch controls and a responsive HUD for phones and
+Music and sound effects with volume controls. i18next with English only
+(Sinhala, Tamil and more come after the MVP). Touch controls and a responsive HUD for phones and
 tablets. Settings menu: graphics quality, language, audio, controls.
 ```
 

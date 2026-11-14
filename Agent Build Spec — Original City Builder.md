@@ -299,7 +299,7 @@ Each phase ends with the Definition of Done from the Master instructions plus a 
 | 12 Scenarios | Campaigns and challenges | Runner, goals, stages, fork, daily challenge, difficulty | — |
 | 13 Styles & catalogue | Content scale | 3 styles then up to 14, ~44 housing / 43 shops / 22 industry / 13 offices / 18 services / 16 utilities / 21 landmarks each, surfaces, yard props | — |
 | 14 Saves & modes | Persistence | IndexedDB, autosave 1 min, album, export/import, migrations, Sandbox/Career | E-SAVE-01..03 |
-| 15 Polish | Tutorial, audio, settings, languages, mobile, accessibility, PWA | Everything in section 6 settings, First Steps full | — |
+| 15 Polish | Tutorial, audio, settings, mobile (languages: English only until MVP; others post-MVP), accessibility, PWA | Everything in section 6 settings, First Steps full | — |
 | 16 Release | Perf, privacy pages, analytics, crash reports | Budgets from section 2 met | — |
 
 **Phase prompt template (paste per phase):**
