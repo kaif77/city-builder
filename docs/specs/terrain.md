@@ -130,6 +130,8 @@ Terrain shader with blended ground types, cliffs and retaining walls (3 LODs: fu
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. Not built yet.
 
+**Built and tested 2026-11-14 (Phase 1 slice):** all 14 tools, brush sizes/strength/edge, every blocked case, money rules per mode, one-stroke undo with exact refund, Ctrl 1 m steps, Shift straight stroke, Alt height eyedropper, elevation view. Tests: `src/engine/terrainEditor.test.ts`, `src/engine/preview.test.ts`, `src/engine/world.test.ts`, `tests/e2e/phase1.spec.ts`. Not yet: retaining-wall visuals and terrain LODs (no buildings yet; speed target met without LODs), dust/ripple particles and sounds.
+
 ## 19. Variants
 
 | Tool | Shape | Size range | Cost rule | Blocked by |

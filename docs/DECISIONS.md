@@ -2,6 +2,38 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Phase 1 technical choices (terrain, maps, camera)
+
+- **Units:** the 3D scene uses metres (1 cell = 8 m, `balance.json → terrain.cellMeters`); heights are metres. Camera limits in `balance.json → camera` now mean real metres.
+- **Height grid and chunks:** one height per cell corner; the ground is drawn as 32 × 32-cell chunks (`terrain.canvas.chunkCells`) and only chunks a stroke touched are rebuilt. Picking uses our own ray march over the height grid instead of GPU picking, so it is exact and cheap.
+- **Corners next to buildings are locked:** a brush never moves a corner that touches a building, road or scenery cell, so buildings stay level (spec: "cells under any building are locked"). The retaining-wall visual comes with player buildings.
+- **Money for strokes** is charged from the ground actually moved each frame (each corner = one cell of ground), never from an estimate, so undo refunds exactly what was paid. A stroke that moves nothing makes no undo step.
+- **Raise rate:** `terrain.brush.heightPerSecond` (2.6) is the rate at the default 50 % strength, matching the spec label "Raise +2.6 m … 50 %"; 100 % is 5.2 m/s.
+- **Brush shape:** square and tile-snapped only (no round/square switch as the reference has). Our placement rule needs a tile-snapped footprint, and every cost is per cell.
+- **Hill and Mountain sizes** follow spec aspect 19 (hill 64–128 m, mountain 128–256 m): PROPOSED 12 cells / 20 m high and 24 cells / 60 m high (`terrain.forms`). The previous draft numbers (4 and 8 cells) were below the spec range.
+- **Tool size limits** in `terrain.json`: Pond and Beach stop at L (24 m), Erosion starts at M (16 m), per spec aspect 19.
+- **Fill water** on dry ground is refused with "There's no water here to fill." (new message) rather than showing green for an action that does nothing.
+- **Start money bonus** for hard maps (spec aspect 8 / variants table: Tea Slopes +20 %, Coral Bay and Twin Lakes +10 %) is applied on top of the mode's start money.
+- **Map thumbnails** are drawn at runtime from the generated land (a paper-tinted top view) instead of pre-rendered image files: no extra files to ship, and they always match the land.
+- **Graphics level:** software renderers and phones get "low" automatically (no shadows, redraw only on change, ~4 redraws a second when idle); `?quality=high|low` overrides. Real graphics cards get sun shadows at 60 fps.
+- **Test hook:** the scene exposes `window.__terra` (project a cell to the screen, read the world, centre the camera). Browser tests use it to hover exact cells; it holds no secrets. Remove or hide behind the developer panel before release.
+- **Test port:** `playwright.config.ts` reads `E2E_PORT` (default 4173) so a run can avoid a dev server another session already has open.
+- **Scenery and bulldoze:** map scenery is not player-built (owner choice A); bulldozing it gives no refund and can be undone. The Phase 0 "protected" refusal is kept for buildings marked protected.
+
+**Differences from the reference (on purpose):** 3 wizard steps (our spec) instead of 2; 4 maps for v1 (our spec); Erosion instead of a Flood tool (our spec); the map is a finished block with earth walls rather than land to the horizon. See `docs/reviews/phase-1-vs-reference.md`.
+
+## 2026-11-14 — Reference comparison before every "phase done"
+
+**Owner:** when Freebuff (or any agent) finishes development, compare it with cityrt.com to make sure it is up to that level. **Decision:** a new standard, `docs/standards/REFERENCE_COMPARISON.md`, and a rule in AGENTS.md. Before the done report, the agent compares completeness, behaviour, feel, visual quality and robustness feature by feature, writes `docs/reviews/phase-N-vs-reference.md`, and fixes every "below" row inside the approved specs. **Why:** cheaper models tend to stop at "it works"; a written side-by-side check keeps quality up. **Limits:** this compares level only. The originality rules are unchanged: no downloading, scraping or copying of their files, art, styling or text; reference screenshots stay private in `/screenshots`.
+
+## 2026-11-14 — Hard phases are Claude-only
+
+**Decision:** Phase 1 (terrain), Phase 2 (roads), Phase 11 (traffic and transit) and the walk/drive modes in Phase 15 may only be built or changed by a Claude model. Other models must stop and tell the owner. Everything else may use cheaper models. These are the "Hard" phases of the tools plan, mapped to the current phase numbers (the plan file still uses the older numbering: its 1, 2, 8, 9 are our 1, 2, 11 and 15).
+
+**Why:** these phases need 3D maths, pathfinding and physics where free models fail repeatedly and break working features.
+
+**Note:** this is an instruction in AGENTS.md; it cannot technically stop a tool, so check which model is running before you start these phases. The Agent Build Spec also lists other Claude-preferred work (stretchable lot meshes, fire spread, 50-year balance tuning, final review); those are not yet locked. Say so if you want them added.
+
 ## 2026-11-14 — All 40 MVP buildings approved
 
 **Owner:** "Approve parks". Pocket Park, Playground, Town Green, Picnic Grove and Ball Field are approved, so every MVP building (8 categories × 5) is owner-approved. Still to do before they appear in the game: placement on lots, detail-level switching, animation of moving parts, and mesh merging/instancing for the speed target. Phase 1 is still unfinished.

@@ -2,94 +2,96 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every phase, so it always holds the prompt for the next step.
 
-Current target: **Phase 1 — World: terrain, maps, camera** · Written: 2026-11-14 · Phase just finished: **Phase 0.5 — Art style test**
+Current target: **Phase 2 — Roads, bridges, junctions** · Written: 2026-11-14 · Phase just finished: **Phase 1 — World: terrain, maps, camera** (built and tested; waiting for the owner's "Approve phase 1")
 
-> **Owner note:** Phase 0.5 is approved on 2026-11-14. Later the same day the owner made **American Hometown** the main look (Tropical Coast, Garden City and Lankan Fort Town stay as extras). The previous prompt is kept at `docs/prompts/old/2026-11-14-phase-0.5.md`.
-
-> **Also done on 2026-11-14 (ahead of Phase 13, owner's request):** all 40 MVP American Hometown buildings were built in code by the agent (`src/models/american`, list in `src/data/americanModels.json`, review page `/model-preview.html`). All 40 are owner-approved. They are not in the game yet.
+> **Owner note:** start this only after you have played Phase 1 and written "Approve phase 1". The previous prompt is kept at `docs/prompts/old/2026-11-14-phase-1-continue.md`.
 
 ```text
-You are the developer of our original browser city-builder (title Terra Nova; money is
-Coins ◉). I am the owner and not a programmer; explain decisions in plain language.
-Phase 0.5 is approved and the title is final. The main look is now American Hometown
-(owner, 2026-11-14); the other three looks stay as extras. Design new content for
-American Hometown only.
+CLAUDE-ONLY CHECK: Phase 2 (roads) is a Claude-only phase (AGENTS.md, CLAUDE-ONLY
+PHASES). If you are not a Claude model, stop now and tell me; do not write any code.
 
-1. Read these files fully before doing anything:
-   - AGENTS.md (master instructions and rules; they override everything else)
-   - Agent Build Spec — Original City Builder.md
-   - docs/DECISIONS.md (owner decisions; newest first)
-   - docs/PROGRESS.md (what Phase 0.5 built, known issues, carried-over items)
-   - docs/specs/README.md and every spec listed in docs/phases/phase-1.md:
-     docs/specs/terrain.md, docs/specs/maps-new-city.md, docs/specs/hud-toolbar.md
-   - docs/standards/FEATURE_STANDARD.md
-   - The reference screenshots in /screenshots that match terrain, maps and camera
-     (the CityRT Analysis and Recreation Guide says which numbers cover which area;
-     16 shows terrain tools, 41 the map picker, 90-91 terrain blocking and cost).
-     Use them only to understand behaviour, flow and layout logic. Never copy art,
-     UI styling, text or sounds, never ship or publish them, and note in
-     docs/DECISIONS.md anything we do differently.
-2. Check that every spec used by Phase 1 is marked "approved" in docs/specs/README.md.
-   If any is not, stop and name it.
-3. Reply with a 5-line summary of what you will build in Phase 1 and any question you
-   must ask first. Wait for my "go" before writing code.
+You are building Phase 2 — Roads, bridges, junctions — of our original browser
+city-builder (Terra Nova; money is Coins ◉). I am the owner and not a programmer;
+explain in plain language.
 
-PHASE 1 GOAL (from docs/phases/phase-1.md and its specs):
-Build the real world the city will stand on. Replace the 24x24 Phase 0 demo map with a
-height grid, ground types and water at the approved map sizes (128 / 256 / 384 cells,
-8 m per cell). Add the New City wizard: pick a map, then city name, style pen, mode,
-start year and size, then Start; ship the four original maps (Green Valley, Tea Slopes,
-Coral Bay, Twin Lakes) with their own names and descriptions. Add the terrain tools
-(raise, lower, level, smooth, slope, flat lot, pond/lake, canal, fill water, beach,
-hill/mountain, erosion) with brush size and strength, live cost labels, money limits,
-and the blocked cases and exact messages from terrain.md. Keep the camera controls,
-day/night and HUD working; the tool, panel and Esc rules stay the same.
+1. Read fully first: AGENTS.md, "Agent Build Spec — Original City Builder.md",
+   docs/DECISIONS.md (newest first; read the "Phase 1 technical choices" entry),
+   docs/PROGRESS.md, docs/specs/README.md, docs/phases/phase-2.md, and every spec it
+   lists: docs/specs/roads.md, docs/specs/road-structures.md, docs/specs/junctions.md,
+   docs/specs/bulldoze-undo.md. Also docs/standards/FEATURE_STANDARD.md and
+   docs/standards/REFERENCE_COMPARISON.md.
+   Check that roads, road-structures and junctions are "approved" and bulldoze-undo is
+   at least "approved" in docs/specs/README.md. If any is not, stop and name it.
+   Reference screenshots in /screenshots (10 roads panel, 102 river before road,
+   103 road over river auto bridge, 114 elevated road cost, 115 road blocked by a house,
+   116 undo road full refund, 117 highway joins street, 123 tunnel level −1 cost; the
+   CityRT guide F4 and "Roads on relief" rows): behaviour and layout only, never copy
+   art, styling, text or sounds. roads.md lists where the reference differs; the owner
+   chose to keep our stricter rules.
+
+2. Reply with a 5-line plan and wait for my "go" before coding. Write the plan into
+   docs/phases/phase-2.md first.
+
+WHAT PHASE 2 MUST BUILD (from phase-2.md and the specs):
+- Road catalogue (types, widths, costs, max grade, min curve radius, upkeep) in data
+  files, not code. Road tool panel opened by T.
+- Drawing by dragging: straight, curve (3-point), arc, free angle. Snapping to road ends
+  (6 m), road sides, and 15° steps with Shift. Minimum length 8 m.
+- Height profile (V): follow terrain / constant grade / level; level stepper −/+ in
+  5.4 m steps (Shift 1 m, Alt+Shift 0.5 m); steep override (Shift+V, up to 15 %, cost ×2);
+  side treatment (M / Shift+M).
+- Every blocked case with its message (too steep, too long to bridge, through a building,
+  too sharp, too short, junction angle < 20°, junction too close, …), live cost before
+  release, and the green/red hover preview (hatching + reason) for every road tool BEFORE
+  any click, on the real Phase 1 terrain.
+- Junctions and roundabouts (junctions.md); bridges (beam/arch/cable by span), viaducts
+  with piers, tunnels with portals, over/under passes without junctions (road-structures.md).
+- Roads lock the ground under them: the Phase 1 terrain tools already refuse road cells
+  (TerrainWorld.addRoadCell / roadCells). Use those hooks; Canal-across-road is refused.
+- Bulldoze for roads with refunds and one-step undo (bulldoze-undo.md).
+- Auto street furniture (lamps every 24 m, kerbs, crosswalks, lane markings) as our own
+  low-poly shapes.
+
+CARRIED OVER FROM PHASE 1 (also in docs/PROGRESS.md):
+- Owner questions from docs/reviews/phase-1-vs-reference.md: add more maps (we have 4,
+  the reference 20)? Add a Flood terrain tool? Show faint contours automatically while a
+  terrain tool is armed? Keep the map as a "block" with earth walls, or add land beyond?
+- Not built yet in terrain: retaining-wall visuals and 3 terrain detail levels (needed
+  once buildings/roads sit on slopes; roads.md side treatment "retaining wall" will need
+  the wall mesh), brush ring colour per action, dust/ripple particles, terrain sounds.
+- window.__terra is a test/debug hook (cell → screen point, world, camera centre). Keep
+  it working for browser tests; extend it for roads if useful.
+- Run browser tests with E2E_PORT=4391 (or any free port) if another session already has
+  a server on 4173. Phones and software graphics use the lighter "low" mode automatically;
+  ?quality=high forces the full look for screenshots.
+- DO NOT TOUCH the American Hometown building models (src/models/**, src/tools/model*,
+  src/data/americanModels.json, model-preview.html, docs/specs/building-catalog.md,
+  docs/specs/city-styles.md and the "Building models" parts of PROGRESS/ASSETS/DECISIONS).
 
 RULES THAT NEVER CHANGE:
-- Every player-facing string is an i18n key with our own wording; no hard-coded text.
-  English only until the MVP; leave the kept Sinhala/Tamil files alone.
-- Placement hover preview: for every build tool (roads, buildings, zones, utilities,
-  bulldoze, terrain), before any click the tile-snapped footprint follows the pointer and
-  is green when allowed or red with hatching and a reason label when not, updating on every
-  pointer move. It must have tests for the green and red cases and be checked in the running
-  game, not only in code. Keep the Phase 0/0.5 preview system working and tested, and apply
-  it to every new terrain tool.
+- Every player-facing string is an i18n key with our own wording. English only until the
+  MVP; leave the kept Sinhala/Tamil files alone.
+- Placement hover preview on every build tool, green/red, tested and checked in the
+  running game.
 - Never copy any existing game's name, logo, art, sprites, UI layout, text, sounds, code or
   data. Do not download, scrape or reuse files from other games.
-- Do NOT commit or push anything until I confirm in chat. Ask each time; an earlier yes does
-  not carry over. Once I confirm, commit in small steps with clear messages.
-
-BUILD AND VERIFY:
-4. Write the plan in docs/phases/phase-1.md first, then build the world, wizard and tools.
-5. Write tests for every rule, validation, variant and lifecycle transition in the
-   terrain, maps-new-city and hud-toolbar specs that this phase builds; keep all existing
-   tests passing. Test terrain cost, blocked cases, brush variants, map/size variants,
-   start/new-city lifecycle and the green/red preview for terrain.
-6. Run lint, typecheck, unit tests and browser tests, and run the game. Fix every error in
-   the browser console. Check the terrain tools and the hover preview in the running game.
-7. Finish with the "Phase 1 done" report from AGENTS.md, including how to play, what was
-   built, the acceptance checklist and anything I must decide.
-
-CARRIED OVER FROM PHASE 0.5 (also in docs/PROGRESS.md):
-- The main look is American Hometown (style id `american-hometown`, owner 2026-11-14).
-  Garden City, Lankan Fort Town and Tropical Coast stay as extras with no new content.
-  Use American Hometown as the default style going forward.
-- The style test is a look slice: the full style catalogue, district brush and unlock ladder
-  stay for Phase 13. Do not extend it in Phase 1.
-- The 24x24 demo map is a stand-in; Phase 1 replaces it with the real world.
-- Continue and Load are disabled until the save album exists (Phase 14).
-- The production bundle warns about size (three.js); code splitting is Phase 16.
-- UI scale 85-130 % is not wired yet (accessibility, Phase 15).
-- Title Terra Nova is final (owner, 2026-11-14).
+- Do NOT git commit or push until I confirm in chat. Ask each time. When I confirm, commit
+  only Phase 2 files (stage them by name, never `git add -A` or `git add .`), in small steps.
 
 FINISHING STEPS:
-- Mark terrain, maps-new-city and hud-toolbar "built" and "tested (Phase 1 slice)" in
-  docs/specs/README.md when their Phase 1 tests pass, and note anything left for later phases.
-- Update docs/PROGRESS.md, docs/DECISIONS.md and docs/ASSETS.md (record any new map or
-  terrain assets and their licence).
-- Copy this prompt to docs/prompts/old/YYYY-MM-DD-phase-1.md, then rewrite
-  docs/prompts/NEXT_SESSION_PROMPT.md for Phase 2 (Roads, bridges, junctions) following the
-  Session hand-off rule in AGENTS.md. Keep the no-commit, screenshot and hover-preview rules
-  in the new prompt too.
-- Tell me: "The prompt for the next session is in docs/prompts/NEXT_SESSION_PROMPT.md."
+- Tests for every rule, variant row and lifecycle transition in the four specs (unit tests
+  and Playwright browser tests, including a real road drag, a bridge over the river, a
+  refused steep road and undo). Run lint, `tsc -b`, unit tests, browser tests and build;
+  run the game and fix every browser console error.
+- REFERENCE COMPARISON (owner rule): follow docs/standards/REFERENCE_COMPARISON.md, write
+  docs/reviews/phase-2-vs-reference.md with screenshots of OUR game in docs/reviews/img/,
+  fix every "below" row inside the approved specs, and list the rest as owner questions.
+- Mark the specs "tested (Phase 2 slice)" in docs/specs/README.md once their tests pass.
+- Update docs/PROGRESS.md, DECISIONS.md, ASSETS.md and docs/phases/phase-2.md.
+- Copy this prompt to docs/prompts/old/, then rewrite docs/prompts/NEXT_SESSION_PROMPT.md
+  for Phase 3 (or as "continue Phase 2" with exactly where you stopped). Keep the
+  reference-comparison step in the new prompt.
+- Finish with the "Phase 2 done" report from AGENTS.md, including a short summary of the
+  reference comparison, and tell me: "The prompt for the next session is in
+  docs/prompts/NEXT_SESSION_PROMPT.md."
 ```

@@ -66,6 +66,8 @@ Original hand-drawn-feeling icons and panels (our own design).
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. The Phase 0 shell (bars, panels, Esc order, hotkeys) is built and tested on 2026-11-14; camera and later-phase items remain.
 
+**Phase 1 slice built and tested 2026-11-14:** camera over real terrain (never under the ground, map + 200 m, zoom/tilt limits), Home, zoom to cursor, inertia, double-click fly-to, touch pan/pinch/rotate; HUD city name, year, money (∞ in Sandbox), population, approval. Tests: `tests/e2e/phase1.spec.ts` (Camera), `src/render/camera.test.ts`.
+
 ## 19. Variants
 One row per bottom-bar category listed in aspect 2, each with hotkey: T, `,`, L, Z, Y, U, O, J, C, K, V, N, (surfaces), `\`, B, (more), X, I.
 

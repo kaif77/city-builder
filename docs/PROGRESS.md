@@ -1,6 +1,35 @@
 # Progress
 
-Last updated: 2026-11-14
+Last updated: 2026-11-14 (Phase 1 built)
+
+## Phase 1 — World: terrain, maps, camera (built and tested 2026-11-14; waiting for "Approve phase 1")
+
+### Done
+- **New City wizard** from the title screen: 1 Map (big map card with ‹ › arrows, swipe, arrow keys, "1 of 4", tags with icons, start bonus; four thumbnail cards drawn from the real land), 2 Your city (name with our own default names, size per map, style pen with American Hometown first, Sandbox/Classic/Tough, Casual/Advanced, start year 1900–2000), 3 Start (summary with start money). Enter = next, Esc = back.
+- **Loading screen** with a map picture, three staged lines ("Shaping the land", "Placing water", "Getting ready") and rotating tips. Map building runs in a Web Worker (sync fallback); if it fails, the wizard returns to step 1 with a message.
+- **Four original maps** at 128/256/384 cells (Twin Lakes 128/256), 8 m per cell: Green Valley (river, fields), Tea Slopes (hills, woods, stream gorge, +20 % start money), Coral Bay (sea and beach, +10 %), Twin Lakes (two lakes, +10 %). Same map + size + seed always makes the same land. Original scenery buildings (not player-built) and edge connections.
+- **Land drawing:** 32 × 32-cell chunks (only touched chunks redraw), blended ground colours, rocky steep slopes, sun shadows, low-poly trees in woods (instanced), water with depth colour, shore foam and slow ripples, earth walls round the map edge, elevation view (Shift+`\`: height colours, lines every 5 m, bold every 25 m).
+- **Terrain panel** (key `\`): Raise, Lower, Level, Smooth, Slope, Flat lot, Pond, Lake, Canal (width 1/2), Fill water, Beach, Hill, Mountain, Erosion. Brush S/M/L/XL, strength 0–100 %, soft/hard. Keys `[ ]` size, Shift+`[ ]` strength, Shift/Alt+wheel, Shift = straight stroke, Ctrl = 1 m steps, Alt+click = height eyedropper for Level. Live label: "Raise +2.6 m · ≈ ◉ 962/s · L · 50%".
+- **Hover preview on every terrain tool** before any click: tile-snapped footprint draped on the ground, green when allowed, red with hatching and a reason (held by a building/road, would flood, canal across road, too high/deep, no money, nothing to fill, locked).
+- **Money rules:** Classic costs as listed, Tough ×1.5, Sandbox free; a stroke stops at 0; one stroke = one undo step with the exact refund; undo refused after something is built on the changed cells. Hill/Mountain locked below 500 residents except in Sandbox.
+- **HUD:** city name, year, day, population, money (∞ in Sandbox), approval, Home button. **Camera** over real land: never under the ground, map + 200 m, zoom 20–1,200 m, tilt 15–89°, Home, zoom to cursor, inertia, double-click fly-to, touch pan/pinch/rotate.
+- **Graphics level:** phones and computers without a graphics card get a lighter mode automatically (no shadows, redraw only on change); `?quality=high|low` overrides.
+- **Reference comparison** written: `docs/reviews/phase-1-vs-reference.md` (21 rows equal or above, 0 below).
+
+### Tests
+- 465 unit tests (world, every map × size, determinism, every tool's shape and cost, brush sizes/strength/edge, every blocked case, modes, lock, undo per tool, Ctrl steps, NaN guard, wizard validation and lifecycle, preview green/red for every tool, quality detection). The 259 building-model tests still pass unchanged.
+- 28 Playwright browser tests (10 Phase 0, 5 Phase 0.5, 13 Phase 1: wizard steps and validation, storage full, all maps in Sandbox, unsaved prompt, every terrain tool green and red, real Raise and Lower strokes with undo/redo, brush keys, elevation view, Home/zoom limits, camera above ground). Run with `E2E_PORT=4391 npx playwright test` when another server uses 4173.
+- Lint, `tsc -b`, production build: clean. No console errors.
+- Speed: 384 map with ~14,500 trees at 60 fps on the owner's Mac (GPU); a 384 map builds in about 1.1 s.
+
+### Known issues
+- Retaining-wall visuals and 3 terrain detail levels (spec aspect 16) are not built: there are no player buildings yet, and the speed target is met without them.
+- Brush ring colour per action (green raise / orange lower / blue water), dust and ripple particles and terrain sounds (spec aspect 6) are not built.
+- Save/Load is still Phase 14: "Save" in the unsaved-changes prompt only shows "Saved".
+- Bundle is ~840 KB (≈ 237 KB gzipped); code splitting stays a Phase 16 task.
+
+### Building models (separate work, not Phase 1)
+- The 40 American Hometown building models were built in a separate Claude session and committed (`c1597ed`, `6ccdb4b`). Phase 1 must not change them (`src/models/**`, `src/tools/model*`, `src/data/americanModels.json`, `model-preview.html`, `docs/specs/building-catalog.md`); hooking them into the game is later work (Phase 13).
 
 ## Owner change 2026-11-14 — American Hometown look
 - New original look **American Hometown** (clapboard houses with porches, gambrel roofs, red-brick shops/offices with cornices, barn-red workshop, water tower landmark) is now the **main look** and the New City default (`american-hometown`). Garden City, Lankan Fort Town and Tropical Coast stay as extras.
