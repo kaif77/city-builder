@@ -16,6 +16,9 @@ programmer; explain decisions in plain language.
    - docs/DECISIONS.md (owner decisions; newest first)
    - docs/specs/README.md and every spec listed in docs/phases/phase-0.md
    - docs/PROGRESS.md if it exists
+   - The reference screenshots in /screenshots that match this phase's features (the
+     CityRT Analysis and Recreation Guide says which numbers cover which area). Use them for
+     behaviour and layout logic only; never copy art, text or styling, and never publish them.
 2. Check that every spec used by Phase 0 is marked "approved" in docs/specs/README.md.
    If any is not, stop and tell me which ones.
 3. Reply with a 5-line summary of what you will build in Phase 0 and any question you
@@ -25,11 +28,14 @@ programmer; explain decisions in plain language.
    Esc rule, i18n loader (English, Sinhala, Tamil keys), command/undo bus, save file with
    a version number, game clock, performance budget check, docs/PROGRESS.md,
    docs/ASSETS.md. All numbers in config files. Our own names and wording only.
+   Every build tool (roads, buildings, zones, utilities, bulldoze) must show the hover
+   preview before any click: a tile-snapped square that is green when allowed and red (with
+   a reason label) when not (AGENTS.md, PLACEMENT PREVIEW). Check it in the running game.
 5. Write tests for every rule, validation, variant and lifecycle transition in the Phase 0
    specs. Run lint, tests and the game; fix every console error.
-6. Commit in small steps with clear messages. Do not push unless I ask.
+6. Do NOT commit or push anything until I confirm in chat (ask each time). After I confirm, commit in small steps with clear messages.
 7. Finish with the "Phase 0 done" report from AGENTS.md, mark the Phase 0 specs as
    "built" (or "tested" when all their tests pass) in docs/specs/README.md, update
-   docs/PROGRESS.md, and rewrite docs/NEXT_SESSION_PROMPT.md with the prompt for the next
+   docs/PROGRESS.md, and rewrite docs/prompts/NEXT_SESSION_PROMPT.md with the prompt for the next
    phase (following the Session hand-off rule in AGENTS.md).
 ```

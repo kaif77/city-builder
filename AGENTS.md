@@ -21,12 +21,14 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
+- PLACEMENT PREVIEW (all build tools: roads, buildings, zones, utilities, bulldoze, terrain): when a tool is armed and the pointer is over the map, BEFORE any click, a tile-snapped square/footprint follows the pointer and is green if the action is allowed here or red (with hatching and a reason label) if not. It updates on every pointer move. A tool is not done until this hover preview works and has a test for the green and red cases. Check it in the running game, not only in code.
+- Before building each feature, open the matching reference screenshots in /screenshots (named NN-topic.jpg; the CityRT Analysis and Recreation Guide lists which numbers cover which area) and compare them with the spec. Use them only to understand behaviour, flow and layout logic. Never copy art, UI styling, text or sounds from them, never ship or publish them, and note in the spec or /docs/DECISIONS.md anything you decide to do differently.
 
 WORKFLOW
 - Work in the phases given. Never start the next phase until the owner
   writes "Approve phase N".
 - At the start of each phase, write a short plan in /docs/phases/phase-N.md.
-- Commit to git in small steps with clear messages. Push to the repo.
+- NEVER run `git commit` or `git push` (or amend, merge, tag) until the owner has confirmed in chat. Make the changes, show a short summary of what changed, and wait. Each commit needs its own confirmation; an earlier "yes" does not carry over. Once confirmed, commit in small steps with clear messages.
 - Keep /docs/PROGRESS.md updated: what is done, what is next, known bugs.
 - Keep /docs/DECISIONS.md: every important technical choice and why.
 - Write automated tests for the simulation rules (economy, growth, services).
@@ -78,8 +80,8 @@ Before building any feature, its spec in /docs/specs must be complete (all 21 as
 
 The owner starts every phase in a **new session**. To make that possible:
 
-- **Starting prompt:** /docs/NEXT_SESSION_PROMPT.md always holds the exact text the owner pastes into a new session for the next piece of work. Read it at the start of every session; it says which phase is next.
-- **Rule: when a phase is completed, the agent must rewrite /docs/NEXT_SESSION_PROMPT.md** before ending the session. The new prompt must:
+- **Starting prompt:** /docs/prompts/NEXT_SESSION_PROMPT.md always holds the exact text the owner pastes into a new session for the next piece of work. Read it at the start of every session; it says which phase is next.
+- **Rule: when a phase is completed, the agent must rewrite /docs/prompts/NEXT_SESSION_PROMPT.md** before ending the session. The new prompt must:
   1. Name the next phase (number and title), the date written, and the phase just finished.
   2. List the files to read first: AGENTS.md, the Agent Build Spec, docs/DECISIONS.md, docs/PROGRESS.md, docs/specs/README.md and every spec in the next docs/phases/phase-N.md.
   3. Tell the new agent to stop if any of those specs is not "approved", and to name them.
@@ -88,5 +90,5 @@ The owner starts every phase in a **new session**. To make that possible:
   6. List open questions, known bugs and unfinished items carried over from the finished phase (also recorded in docs/PROGRESS.md).
   7. End with the same finishing steps: tests for every rule, variant and transition; small commits; the "Phase N done" report; status updates in docs/specs/README.md; and rewriting this file again for the phase after.
 - If a phase is **not** finished when a session ends, rewrite the file as a "continue Phase N" prompt that says exactly where work stopped and what is left.
-- Keep only the current prompt in the file; older prompts live in git history.
-- In the "Phase N done" report, tell the owner: "The prompt for the next session is in docs/NEXT_SESSION_PROMPT.md."
+- All prompts live in /docs/prompts/. The current one is /docs/prompts/NEXT_SESSION_PROMPT.md. Before rewriting it, copy the old text to /docs/prompts/old/YYYY-MM-DD-<target>.md (e.g. 2026-11-13-phase-0.md) so every earlier prompt stays readable there. Never delete files in /docs/prompts/old/.
+- In the "Phase N done" report, tell the owner: "The prompt for the next session is in docs/prompts/NEXT_SESSION_PROMPT.md."

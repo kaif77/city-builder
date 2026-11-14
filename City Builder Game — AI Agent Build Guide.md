@@ -4,7 +4,7 @@ Nov 12, 2026 · @Kaif
 
 > **Update (Nov 13, 2026):** after playing the reference game in depth, the detailed rules, data schemas, edge-case tests and an updated 17-phase plan live in *Agent Build Spec — Original City Builder.md*. **That spec supersedes the phase list below where they differ** (new Economy, Feed, Region/Deals, Disasters and Scenarios phases; budget and loans replace the old credit-rating design). Paste the spec together with the Master instructions at the start of every agent session.
 
-> **Starting a session (Nov 13, 2026):** open a new agent session and paste the prompt in `docs/NEXT_SESSION_PROMPT.md`. At the end of every phase the agent rewrites that file with the prompt for the next phase (rule in `AGENTS.md`, "Session hand-off").
+> **Starting a session (Nov 13, 2026):** open a new agent session and paste the prompt in `docs/prompts/NEXT_SESSION_PROMPT.md`. At the end of every phase the agent rewrites that file with the prompt for the next phase (rule in `AGENTS.md`, "Session hand-off").
 
 ## How to use this guide
 

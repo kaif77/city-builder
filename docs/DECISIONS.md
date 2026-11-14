@@ -2,9 +2,17 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-14 — Prompts folder, and no commits without the owner's OK
+
+**Decision:** (1) All session prompts live in `docs/prompts/`. The current one is `docs/prompts/NEXT_SESSION_PROMPT.md`; older ones are kept in `docs/prompts/old/`, named by date and target phase. (2) The agent never commits or pushes until the owner confirms in chat, each time. This replaces the earlier "commit in small steps" line in AGENTS.md (commits are still small once approved).
+
+**Why:** the owner wants to see changes before they enter git history and wants old prompts easy to find.
+
+**Also:** agents must check the matching reference screenshots in `/screenshots` before building each feature, for behaviour and layout logic only (originality rules still apply). Added to AGENTS.md and the starting prompt.
+
 ## 2026-11-13 — Every phase starts in a new session from a ready-made prompt
 
-**Decision:** `docs/NEXT_SESSION_PROMPT.md` holds the exact prompt the owner pastes into a new agent session. It currently targets Phase 0. **Rule (in AGENTS.md, "Session hand-off"):** when a phase is completed, the agent must rewrite that file with the prompt for the next phase, including files to read, an approval check, what to build, carried-over issues and the finishing steps. If a phase is unfinished, it writes a "continue Phase N" prompt instead.
+**Decision:** `docs/prompts/NEXT_SESSION_PROMPT.md` holds the exact prompt the owner pastes into a new agent session. It currently targets Phase 0. **Rule (in AGENTS.md, "Session hand-off"):** when a phase is completed, the agent must rewrite that file with the prompt for the next phase, including files to read, an approval check, what to build, carried-over issues and the finishing steps. If a phase is unfinished, it writes a "continue Phase N" prompt instead.
 
 **Why:** long sessions get confused and expensive. A fresh session per phase, started from one known prompt, keeps work consistent and lets the owner switch agents or tools safely.
 
