@@ -165,6 +165,7 @@
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
+      "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel."
     }
   },

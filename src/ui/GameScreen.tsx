@@ -116,6 +116,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const showToast = useCallback((text: string) => setToast(text), []);
 
+  /** A short note shown in the map pill itself (a click without a drag: "too short"), for about 2 seconds. */
+  const [pillNote, setPillNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pillNote) return;
+    const timer = window.setTimeout(() => setPillNote(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [pillNote]);
+
   /** Translate a blocker list like "scenery.stoneBarn, road" into player words. */
   const translateVars = useCallback(
     (vars?: Record<string, string | number>) => {
@@ -245,6 +253,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (tool && isRoadTool(tool)) {
         const hover = getPreview(tool, tile);
         roadDragRef.current = null;
+        setPillNote(null);
         if (!hover.allowed) {
           if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
           return false;
@@ -292,8 +301,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const start = roadDragRef.current;
       roadDragRef.current = null;
       if (!start || !tile) return;
-      // Pressed and released on the same tile: nothing was drawn, so nothing to report.
-      if (start.x === tile.x && start.z === tile.z) return;
+      // Pressed and released on the same tile: nothing is built, and the pill says why for a moment (C8).
+      if (start.x === tile.x && start.z === tile.z) {
+        setPillNote(String(t('msg.roads.tooShort')));
+        return;
+      }
       const plan = planRoad(world, roadTypeRef.current, start, tile, {
         money: world.treasury,
         mode: world.meta.mode,
@@ -427,6 +439,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
+        if (armedTool && isRoadTool(armedTool) && roadDragRef.current) {
+          roadDragRef.current = null;
+          setPillNote(null);
+          return;
+        }
         finishStroke();
         roadDragRef.current = null;
         const next = resolveEscape({ armedTool, openPanel, paused });
@@ -580,8 +598,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     pill.style.top = `${top}px`;
   });
 
+  const noteShown = Boolean(pillNote && preview?.result.road);
   const previewText = preview
-    ? preview.result.road
+    ? noteShown
+      ? String(pillNote)
+      : preview.result.road
       ? roadLabel(preview.result)
       : preview.result.terrain
       ? terrainLabel(preview.result)
@@ -733,12 +754,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         <div
           ref={pillRef}
           className={
-            preview.result.road?.noop ? 'preview-label neutral' : preview.result.allowed ? 'preview-label ok' : 'preview-label bad'
+            noteShown
+              ? 'preview-label bad'
+              : preview.result.road?.noop
+                ? 'preview-label neutral'
+                : preview.result.allowed
+                  ? 'preview-label ok'
+                  : 'preview-label bad'
           }
           data-testid="preview-label"
-          data-allowed={preview.result.allowed}
-          data-neutral={Boolean(preview.result.road?.noop)}
-          data-reason={preview.result.reasonKey ?? ''}
+          data-allowed={noteShown ? false : preview.result.allowed}
+          data-neutral={!noteShown && Boolean(preview.result.road?.noop)}
+          data-reason={noteShown ? 'msg.roads.tooShort' : (preview.result.reasonKey ?? '')}
+          data-tile-count={preview.result.tiles.length}
+          data-bad-count={preview.result.badTiles?.length ?? 0}
           style={{ left: preview.x + 18, top: preview.y + 18 }}
         >
           {previewText}

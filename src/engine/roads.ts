@@ -231,6 +231,12 @@ export interface RoadPlan {
   noop?: boolean;
   /** The better road already in place (for the "Already a ... here" label). */
   existingTypeId?: string;
+  /**
+   * When a drag is refused for a reason that sits in particular cells (a house, water, a road
+   * to cross, too steep), only these cells are drawn red; the rest of `tiles` stay neutral.
+   * Left out when the whole drag is at fault (money, off the map, too short).
+   */
+  badTiles?: TileCoord[];
 }
 
 function refuse(
@@ -265,29 +271,42 @@ export function cheapestRoadStart(type: RoadType, mode: ModeId): number {
   return wholeCoins(type.costPerTile * cheapest * modeCostMult(mode));
 }
 
+const ROAD_BLOCKER = 'map.blocker.road';
+
 function nameOfBlockers(world: TerrainWorld, cells: TileCoord[], allowedRoad: (cell: TileCoord, index: number) => boolean) {
   const names: string[] = [];
+  const bad: TileCoord[] = [];
   let protectedName: string | null = null;
   for (const cell of cells) {
     const occupant = world.occupantAt(cell.x, cell.z);
     if (occupant) {
       if (occupant.protected && !protectedName) protectedName = occupant.nameKey;
       if (!names.includes(occupant.nameKey)) names.push(occupant.nameKey);
+      bad.push(cell);
       continue;
     }
     const index = world.cellIndex(cell.x, cell.z);
-    if (world.roadCells.has(index) && !allowedRoad(cell, index) && !names.includes('map.blocker.road')) {
-      names.push('map.blocker.road');
+    if (world.roadCells.has(index) && !allowedRoad(cell, index)) {
+      if (!names.includes(ROAD_BLOCKER)) names.push(ROAD_BLOCKER);
+      bad.push(cell);
     }
   }
-  return { names, protectedName };
+  return { names, protectedName, bad };
 }
 
-function blockedPlan(typeId: string, tiles: TileCoord[], names: string[], protectedName: string | null): RoadPlan | null {
-  if (protectedName) return refuse(typeId, tiles, 'msg.place.protected', { name: protectedName });
+/**
+ * Why a drag is blocked, with the offending cells in `badTiles`. Crossing an existing road is
+ * not built yet (step 2.3), so a road in the way gets its own interim reason; if a building is
+ * in the way too, the building is the reason named.
+ */
+function blockedPlan(typeId: string, tiles: TileCoord[], names: string[], protectedName: string | null, bad: TileCoord[]): RoadPlan | null {
   if (names.length === 0) return null;
-  if (names.length === 1) return refuse(typeId, tiles, 'msg.place.blocked', { name: names[0] });
-  return refuse(typeId, tiles, 'msg.place.blockedMore', { name: names[0], n: names.length - 1 });
+  const extra = { badTiles: bad };
+  if (protectedName) return refuse(typeId, tiles, 'msg.place.protected', { name: protectedName }, extra);
+  const things = names.filter((name) => name !== ROAD_BLOCKER);
+  if (things.length === 0) return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, extra);
+  if (things.length === 1) return refuse(typeId, tiles, 'msg.place.blocked', { name: things[0] }, extra);
+  return refuse(typeId, tiles, 'msg.place.blockedMore', { name: things[0], n: things.length - 1 }, extra);
 }
 
 function buildEdge(
@@ -432,6 +451,8 @@ export function planRoad(
   else points.push(end);
 
   const spans: Span[] = [];
+  // A refused stretch does not stop the others being checked: every offending cell is collected.
+  const failures: RoadPlan[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
@@ -452,19 +473,34 @@ export function planRoad(
       const nearB = Math.hypot(centre.x - b.x, centre.z - b.z) <= reachMeters;
       return (nearA && owners.some((id) => a.reachEdges.includes(id))) || (nearB && owners.some((id) => b.reachEdges.includes(id)));
     };
-    const { names, protectedName } = nameOfBlockers(world, cells, allowedRoad);
-    const blocked = blockedPlan(typeId, cells, names, protectedName);
-    if (blocked) return { ...blocked, lengthMeters: length };
-    if (cells.some((cell) => world.isWater(cell.x, cell.z))) {
-      return refuse(typeId, cells, 'msg.place.water', undefined, { lengthMeters: length });
+    const { names, protectedName, bad } = nameOfBlockers(world, cells, allowedRoad);
+    const blocked = blockedPlan(typeId, shape.cells, names, protectedName, bad);
+    if (blocked) {
+      failures.push({ ...blocked, lengthMeters: length });
+      continue;
+    }
+    const wet = cells.filter((cell) => world.isWater(cell.x, cell.z));
+    if (wet.length > 0) {
+      failures.push(refuse(typeId, shape.cells, 'msg.place.water', undefined, { lengthMeters: length, badTiles: wet }));
+      continue;
     }
     const grade = gradeAlong(world, a.x, a.z, b.x, b.z);
     if (grade > type.maxGradePercent) {
-      return refuse(typeId, cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade });
+      failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
+      continue;
     }
     let raw = rawPrice(world, type, spanLength, grade, cells, options.mode);
     if (existing && existingType) raw = Math.max(0, raw - rawPrice(world, existingType, spanLength, grade, cells, options.mode));
     spans.push({ kind: existing ? 'upgrade' : 'build', cells, length: spanLength, grade, raw, pairs: [[a, b]], replace: existing });
+  }
+
+  if (failures.length > 0) {
+    // The first refusal gives the reason; the red cells are every stretch refused for that same reason.
+    const first = failures[0];
+    const same = failures.filter((plan) => plan.reasonKey === first.reasonKey);
+    const key = new Set<string>();
+    const badTiles = same.flatMap((plan) => plan.badTiles ?? []).filter((cell) => !key.has(`${cell.x},${cell.z}`) && key.add(`${cell.x},${cell.z}`));
+    return { ...first, badTiles };
   }
 
   const building = spans.filter((span): span is Extract<Span, { kind: 'build' | 'upgrade' }> => 'kind' in span && span.kind !== 'noop');
@@ -591,6 +627,7 @@ export function previewRoad(
     allowed: plan.allowed,
     reasonKey: plan.reasonKey,
     reasonVars: plan.reasonVars,
+    badTiles: plan.badTiles,
     road: {
       typeId,
       lengthMeters: plan.lengthMeters,

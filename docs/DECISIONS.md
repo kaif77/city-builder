@@ -2,6 +2,15 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-15 — Step C-2.2a: refused drags mark only the bad cells; two-step Esc; click message; local grid (Claude)
+
+- **Red cells only where the fault is.** `planRoad` now returns `badTiles` for refusals that sit in particular cells: a building or scenery, water, a road in the way, a stretch that is too steep. The whole drag stays on screen in neutral grey; only `badTiles` are red and hatched (a second footprint layer in `CityScene`). Refusals about the whole drag (not enough money, off the map, too short) keep the whole footprint red. Every stretch of a drag is now checked, so all offending cells show, not just the first one; the reason text comes from the first refusal and the red cells are all stretches refused for that same reason. The pill keeps length and price beside the reason (unchanged label code).
+- **Crossing a road (interim, until C-2.3):** the reason is `msg.roads.crossingLater` ("A road is in the way. Crossing roads arrives in the next update."), with the crossed cells red. If a building is also in the way, the building is named instead.
+- **Two-step Esc (C16):** with a road drag in progress, the first Esc drops only the drag; the next Esc (or a right-click with no drag, already working) puts the tool away. The hint "press Esc to put it away" stays true.
+- **Click without a drag (C8):** the pill shows `msg.roads.tooShort` in red for 2 seconds (`pillNote` in `GameScreen`); starting a new drag clears it. Pointer-up after a real but too-short drag still uses the toast as before.
+- **Faint local grid (C7):** 5 x 5 cells of thin white lines draped on the ground around the hover tile while a road tool is armed (`CityScene` `localGrid`). Fixed size, cheap (60 line segments, rebuilt only when the tile changes).
+- **Not changed:** steep refusals mark the whole stretch (grade is measured per stretch, not per cell); the terrain-panel chip hover bug stays for a HUD pass. `docs/specs/roads.md` aspect 19 now lists the new prices.
+
 ## 2026-11-15 — Step 2.2a: our own road prices, our own tab names (F-2.2a, built by Freebuff)
 
 Owner answer Q6 ([`reviews/phase-2-roads-vs-cityrt-live.md`](reviews/phase-2-roads-vs-cityrt-live.md) section 6). Our 12 prices used to be another game's list, and so did the four tab names. Both are now our own writing. Data and text only: no road rule, shape, check or save format changed.

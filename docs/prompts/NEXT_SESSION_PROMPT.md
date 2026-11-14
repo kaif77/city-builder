@@ -2,70 +2,77 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 2 — Roads · review F-2.2a (Freebuff) + build C-2.2a (Claude)** · Written: 2026-11-15 · Just finished: **live road play test vs the reference, owner answers, and the Option B work split** (Freebuff builds data/text, panel UI, art and tests; see AGENTS.md "PHASE 2 EXCEPTION" and the work-split table in `docs/phases/phase-2.md`). Step 2.1 is built; its commit is still waiting for the owner's confirmation.
+Current target: **Phase 2 — Roads · piece C-2.2 (Claude, Opus)** · Written: 2026-11-15 · Just finished: **F-2.2a (reviewed, committed 903a5d2) and C-2.2a (built, owner commit confirmation pending)**
 
-> **Owner notes — do these in order:**
-> 1. Confirm the step 2.1 commit (old session, or tell a new Claude session "commit step 2.1") so the next work starts from a clean tree.
-> 2. Open a **Freebuff** session and paste everything below the line in `docs/prompts/freebuff-phase-2-2.2a.md` (piece F-2.2a: own prices and tab names, price in the hover pill, toast amount, blank-tile fix, collapse button).
-> 3. When Freebuff is done, open a **Claude** session, pick **Sonnet**, and paste the box below. It first reviews Freebuff's changes, then builds the Claude-only part of 2.2a.
-> 4. After that, the prompt for C-2.2 (Opus) is kept at `docs/prompts/old/2026-11-15-phase-2-step-2.2.md`; the Claude session rewrites this file for it and adds the 2.2 items from the phase plan.
+> **Owner notes:**
+> 1. Confirm the C-2.2a commit (old session, or tell the new Claude session "commit C-2.2a") so 2.2 starts from a clean tree.
+> 2. Open a **Claude** session, pick **Opus**, and paste the box below.
+> 3. The road panel has an empty settings row (`data-testid="road-settings"`); Freebuff fills it with the shape buttons later (F-2.2), wired to the tool state you expose. Do not restyle tiles.
+> 4. After C-2.2, write the Freebuff prompt for F-2.2 using `docs/prompts/freebuff-phase-2-2.2a.md` as the template (allowed files by name, forbidden files, tests, "STOP and write needs-claude" rule).
 
 ```text
 CLAUDE-ONLY CHECK: Phase 2 (roads) is Claude-only (AGENTS.md, CLAUDE-ONLY PHASES).
 If you are not a Claude model, stop now and tell me; do not write any code.
 
-You are REVIEWING Freebuff's piece F-2.2a and then building piece C-2.2a ONLY of Phase 2 of
-our original browser city-builder
+You are building Phase 2, STEP 2.2 ONLY, of our original browser city-builder
 (Terra Nova; money is Coins ◉). I am the owner and not a programmer; explain in plain
 language. Save tokens: read only what this step needs, prefer text page reads over
 screenshots, and keep replies short.
 
-1. Read: AGENTS.md; docs/phases/phase-2.md (row 2.2a); the "2026-11-15 — Roads: owner
-   answers" entry in docs/DECISIONS.md; docs/reviews/phase-2-roads-vs-cityrt-live.md
-   sections 3 (rows C1, C7, C8, C12, C16-C19) and 5 (step 2.2a). Specs: docs/specs/roads.md
-   aspects 3, 4, 5 (the OWNER DECISION 2026-11-15 lines). Stop and tell me if roads.md is not
-   "approved".
-   Code to read: src/ui/RoadPanel.tsx, src/ui/GameScreen.tsx (road parts),
-   src/engine/roads.ts (planRoad, previewRoad), src/engine/preview.ts, src/data/roads.json,
-   src/i18n/locales/en.json (roads keys).
-   Our screenshots of the problems: docs/reviews/img/p2-R-*.jpg.
+1. Read: AGENTS.md; docs/phases/phase-2.md; the "Step 2.1 built" entry in docs/DECISIONS.md
+   and the 2.1 section of docs/PROGRESS.md; docs/reviews/phase-2-prep.md sections 1.1
+   (R-07, R-11, R-12), 2.1-2.2 (rows marked 2.2), 3.2-3.3 (drag and tool-specific hover cases)
+   and 4 (hooks). From docs/specs/roads.md read aspects 2, 3, 5, 6, 19 only.
+   Code to read: src/engine/roadGraph.ts, src/engine/roads.ts (planRoad, previewRoad,
+   segmentCells, gradeAlong), src/ui/GameScreen.tsx (road parts), src/render/roadMesh.ts.
+   Screenshots: /screenshots 10 and 31 (behaviour only, never copy art or text).
 
-2. REVIEW F-2.2a FIRST (Freebuff's uncommitted changes). Read
-   docs/prompts/freebuff-phase-2-2.2a.md (what it was allowed to do), then `git diff` and
-   `git status`. Check: only allowed files changed; no road rules, geometry, graph, preview,
-   input or save code touched; no price equals the old list (60, 50, 70, 90, 160, 150, 165,
-   140, 180, 240, 320) and the order rule holds; tab ids and test ids unchanged; English only,
-   own wording; lint, `tsc -b`, unit, browser tests and build pass; console clean. Read
-   docs/reviews/f-2.2a-needs-claude.md if it exists and add those items to your C-2.2a work.
-   Write the result in docs/reviews/f-2.2a-claude-review.md (pass / fix list). Fix small
-   problems yourself; tell me about big ones. Then ask me to confirm the commit of F-2.2a
-   (stage files by name).
+2. Reply with a 5-line plan for step 2.2 and wait for my "go".
 
-3. Reply with a 5-line plan for C-2.2a and wait for my "go".
+ADDED 2026-11-15 (owner answers, all recommended; see docs/phases/phase-2.md row 2.2):
+- Straight gets an L-shape mode: one drag = two grid legs joined by a rounded corner, with
+  per-leg length labels. Curve is a PENCIL tool (road follows the pointer trail, smoothed,
+  checked against minRadiusMeters). The approved 3-point curve becomes ARC (Esc / right-click
+  = one step back). Free = one straight line at any angle.
+- The pill shows tile count, turn angle, smallest radius and per-leg lengths; when level is
+  not 0 it shows a side-view profile (Freebuff draws the profile, F-2.2); clean diagonal
+  cell band for diagonal roads.
+- Already done in C-2.2a, reuse it: planRoad returns badTiles (only offending cells red),
+  two-step Esc in GameScreen, pillNote for short messages, local grid, msg.roads.crossingLater.
+  New refusals (tooSharp, invalidShape, tooSteep) should also fill badTiles where the fault
+  is in particular cells.
 
-C-2.2a MUST BUILD (Claude-only parts, inside the approved 2.1 scope):
-- A refused drag colours ONLY the offending cells red with hatching; the other cells stay
-  neutral; the pill keeps length and price next to the reason.
-- Esc during a drag cancels the drag only; a second Esc (or right-click with no drag) puts
-  the tool away.
-- Click without a drag shows msg.roads.tooShort in the pill for about 2 seconds.
-- Crossing an existing road: until C-2.3, replace "Blocked by road" with a clear interim
-  reason in our own words (crossings come in the next update).
-- A faint local grid (about 5 x 5 cells) around the hover marker while a road tool is armed.
-- Anything in docs/reviews/f-2.2a-needs-claude.md.
-- Tests: refused drag with only bad cells red (red case) and the green case unchanged, Esc
-  twice, tooShort on click, interim crossing reason. Playwright for the refused-cells case
-  and Esc twice.
+STEP 2.2 MUST BUILD (roads.md aspect 2, 3, 5):
+- Shapes: L-shape Straight, pencil Curve, Arc (3-point), Free angle, Shift = 15° angle snap (buttons go in the panel's settings row
+  in F-2.2; expose the tool state for them). Fill in RoadEdge.curve (already in the
+  save). Radius is a SHAPE rule: min radius per type (roads.json minRadiusMeters) refused
+  with msg.roads.tooSharp; self-crossing shapes with msg.roads.invalidShape. Cells claimed
+  come from the smooth curve (extend segmentCells; keep wide roads = 2 cells, owner Q1).
+- Height profile (key V): follow terrain / constant grade / level; level stepper
+  PgUp/PgDn in 5.4 m steps (Shift 1 m, Alt+Shift 0.5 m); steep override Shift+V (up to 15 %
+  at cost x2); side treatment M / Shift+M (auto / slope / retaining wall: data only, no
+  retaining-wall art yet). Fill RoadEdge.profile / levels / sideL / sideR.
+- Grade check along the whole curve; every blocked message live in the ghost label.
+  Zone cells under a road: zones do not exist yet, so only record the rule.
+- Ghost: the curved ghost follows the cells the curve claims; green/red with hatching and
+  reason label BEFORE the first click and while dragging, tests for green and red of every
+  new blocked case (too sharp, invalid shape, too steep with and without override, level
+  stepper out of range).
+- Tests for every row the prep checklist marks "2.2" (R-V01, R-V06, R-V16 to R-V20, R-V25
+  ...) and one Playwright test that draws a curve and one that shows the red "too sharp".
+- English strings only, own wording. All numbers in data files.
 
-NOT IN THIS STEP: L-shape, pencil curve, arc, levels (2.2); crossings, roundabouts (2.3);
-bridges (2.4); lamps, turning circles, far-zoom look (2.5); city link warning (2.6).
+NOT IN THIS STEP: junction splitting rules, angle < 20 and 16 m spacing (2.3); bridges and
+tunnels (2.4); bulldoze, upgrade and street furniture (2.5).
 
 CARRIED OVER (also in docs/PROGRESS.md):
-- Owner answers 2026-11-15 (all recommended): L-shape yes, pencil = Curve and 3-point = Arc,
-  click = message and a turning circle on every dead end, roundabout 2 sizes x 3 islands,
-  starting city link + "not linked" warning, own prices and tab names.
-- Tough multiplier: roads x1.25 vs terrain x1.5 — pick one shared number later.
-- Owner questions in docs/reviews/phase-1-vs-reference.md are still open. Remind me once.
+- Gaps to remember: a drag along an existing road is refused beyond joinReachMeters
+  (24 m) with the interim "crossing" reason (C-2.2a); junctions are not checked yet (2.3). Side snaps split the
+  old road into two halves (undoable). Wide road = centre-line cells plus one extra row
+  (segmentCells), PROPOSED shape.
+- Tough multiplier: roads x1.25 (roads.json) vs terrain x1.5 — pick one shared number later.
+- Owner questions in docs/reviews/phase-1-vs-reference.md are still open (more maps,
+  Flood tool, auto contours, map "block" edges). Don't act on them; remind me once.
 - Bug B-08 (top bar overflow under ~820 px) is Phase 0 HUD work; leave it.
 - Browser tests: E2E_PORT=4391 if 4173 is busy. ?quality=high for screenshots.
 - DO NOT TOUCH the American Hometown building models (src/models/**, src/tools/model*,
@@ -79,18 +86,18 @@ RULES THAT NEVER CHANGE:
 - Do NOT git commit or push until I confirm in chat. Ask each time. Stage files by name,
   never `git add -A` or `git add .`.
 
-FINISHING C-2.2a:
-- Run lint, `tsc -b`, unit tests, browser tests and build; fix every console error. Check
-  the hover green and red cases in the running game, not only in code.
-- Set F-2.2a and C-2.2a to "done" in the work-split table of docs/phases/phase-2.md;
-  update docs/PROGRESS.md and docs/DECISIONS.md.
-- Write the Freebuff prompt for the next F piece only when its Claude piece is done (F-2.2
-  comes after C-2.2). Use docs/prompts/freebuff-phase-2-2.2a.md as the template: allowed files
-  listed by name, forbidden files listed, tests, "STOP and write needs-claude" rule.
-- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-step-2.2a.md, then rewrite
-  docs/prompts/NEXT_SESSION_PROMPT.md for step 2.2 (Opus), starting from
-  docs/prompts/old/2026-11-15-phase-2-step-2.2.md and adding the 2.2 items marked
-  "ADDED 2026-11-15" in docs/phases/phase-2.md.
+FINISHING STEP 2.2:
+- Unit tests for every rule built; Playwright for the curve and the red too-sharp case.
+  Run lint, `tsc -b`, unit tests, browser tests and build; fix every console error.
+- Set step 2.2 to "done" in docs/phases/phase-2.md; update docs/PROGRESS.md and
+  docs/DECISIONS.md.
+- Write the Freebuff prompt for F-2.2 (template: docs/prompts/freebuff-phase-2-2.2a.md).
+- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.2.md, then rewrite
+  docs/prompts/NEXT_SESSION_PROMPT.md for the next piece (F-2.2 review by Claude, then
+  C-2.3 on Opus) in the same short shape.
 - Reply: what was built (short bullets), tests run, what is next, and "The prompt for the
   next session is in docs/prompts/NEXT_SESSION_PROMPT.md."
+- At step 2.6 only: reference comparison (docs/standards/REFERENCE_COMPARISON.md →
+  docs/reviews/phase-2-vs-reference.md), specs marked "tested (Phase 2 slice)", the full
+  "Phase 2 done" report, and a Phase 3 prompt.
 ```

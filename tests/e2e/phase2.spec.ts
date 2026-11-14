@@ -372,3 +372,97 @@ test.describe('Phase 2 step 2.2a: review screenshots', () => {
     await page.screenshot({ path: 'docs/reviews/img/f22a-panel-collapsed.png' });
   });
 });
+
+test.describe('Phase 2 step 2.2a (Claude): refused drag, two-step Esc, click without a drag, local grid', () => {
+  test('a refused drag marks only the cell in the way; a clear drag is green with none', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 8, row.z);
+    const label = page.getByTestId('preview-label');
+
+    // Green case first: nothing bad.
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toHaveAttribute('data-bad-count', '0');
+    await page.mouse.up();
+    await page.getByTestId('undo').click();
+
+    // Put a protected building in the middle of the row: red case, exactly one bad cell.
+    await page.evaluate(([x, z]) => {
+      const world = (window as unknown as { __terra: { world: { addBuildingCell: (x: number, z: number, a: string, b: string, c: boolean) => void } } }).__terra.world;
+      world.addBuildingCell(x, z, 'scenery.watchtower', 'tower', true);
+    }, [row.x + 4, row.z]);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-bad-count', '1');
+    const tiles = Number(await label.getAttribute('data-tile-count'));
+    expect(tiles).toBeGreaterThan(1);
+    await expect(label).toContainText('protected');
+    const before = await money(page);
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('Esc during a drag cancels only the drag; a second Esc puts the road tool away', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    const start = await cellPoint(page, row.x, row.z);
+    const end = await cellPoint(page, row.x + 6, row.z);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await expect(label).toContainText('m');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+
+    // The tool is still armed: the hover square comes back and the panel is open.
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.move(start.x + 2, start.y + 2);
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'roads');
+
+    // Second Esc: tool away, no hover square.
+    await page.keyboard.press('Escape');
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.move(start.x + 3, start.y + 1);
+    await expect(label).toHaveCount(0);
+  });
+
+  test('a click without a drag says "too short" in the pill for about 2 seconds', async ({ page }) => {
+    await startCity(page);
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    const spot = await cellPoint(page, row.x + 2, row.z);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(spot.x - 2, spot.y);
+    await page.mouse.move(spot.x, spot.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(label).toHaveAttribute('data-reason', 'msg.roads.tooShort');
+    await expect(label).toContainText('too short');
+    expect(await roadCount(page)).toBe(0);
+    await page.waitForTimeout(2400);
+    await page.mouse.move(spot.x + 1, spot.y + 1);
+    await expect(label).not.toHaveAttribute('data-reason', 'msg.roads.tooShort');
+  });
+});

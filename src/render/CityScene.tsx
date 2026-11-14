@@ -434,30 +434,92 @@ export function CityScene(props: Props) {
     previewHatch.renderOrder = 6;
     previewBase.visible = false;
     previewHatch.visible = false;
-    scene.add(previewBase, previewHatch);
+    // Second layer for a refused road drag: only the offending cells are red and hatched.
+    const badBaseMat = new THREE.MeshBasicMaterial({
+      color: RED,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const badBase = new THREE.Mesh(new THREE.BufferGeometry(), badBaseMat);
+    const badHatch = new THREE.Mesh(new THREE.BufferGeometry(), previewHatchMat);
+    badBase.renderOrder = 7;
+    badHatch.renderOrder = 8;
+    badBase.visible = false;
+    badHatch.visible = false;
+    // A faint 5 x 5 grid around the hover marker while a road tool is armed (row C7).
+    const GRID_CELLS = 5;
+    const gridGeometry = new THREE.BufferGeometry();
+    const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
+    const localGrid = new THREE.LineSegments(gridGeometry, gridMat);
+    localGrid.renderOrder = 4;
+    localGrid.visible = false;
+    scene.add(previewBase, previewHatch, badBase, badHatch, localGrid);
     let previewKey = '';
-    const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false) => {
-      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}`;
+    let gridKey = '';
+    const footprintGeometry = (tiles: TileCoord[]) => {
+      const data = buildFootprintMesh(world, tiles);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+      return geometry;
+    };
+    const showLocalGrid = (centre: TileCoord | null) => {
+      if (!centre) {
+        localGrid.visible = false;
+        return;
+      }
+      const reach = Math.floor(GRID_CELLS / 2);
+      const key = `${world.revision}:${centre.x},${centre.z}`;
+      if (key !== gridKey) {
+        gridKey = key;
+        const x0 = Math.max(0, centre.x - reach);
+        const x1 = Math.min(world.size, centre.x + reach + 1);
+        const z0 = Math.max(0, centre.z - reach);
+        const z1 = Math.min(world.size, centre.z + reach + 1);
+        const points: number[] = [];
+        const at = (cx: number, cz: number) => [cx * m - half, world.cornerHeight(cx, cz) + 0.25, cz * m - half];
+        for (let cx = x0; cx <= x1; cx += 1) {
+          for (let cz = z0; cz < z1; cz += 1) points.push(...at(cx, cz), ...at(cx, cz + 1));
+        }
+        for (let cz = z0; cz <= z1; cz += 1) {
+          for (let cx = x0; cx < x1; cx += 1) points.push(...at(cx, cz), ...at(cx + 1, cz));
+        }
+        gridGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
+        gridGeometry.computeBoundingSphere();
+      }
+      localGrid.visible = true;
+      needsDraw = true;
+    };
+    const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false, bad: TileCoord[] = []) => {
+      const partial = !allowed && !neutral && bad.length > 0;
+      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
       if (key !== previewKey) {
         previewKey = key;
-        const data = buildFootprintMesh(world, tiles);
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-        geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
-        geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+        const geometry = footprintGeometry(tiles);
         previewBase.geometry.dispose();
         previewBase.geometry = geometry;
         previewHatch.geometry = geometry;
+        badBase.geometry.dispose();
+        badBase.geometry = footprintGeometry(partial ? bad : []);
+        badHatch.geometry = badBase.geometry;
       }
-      previewBaseMat.color.setHex(neutral ? NEUTRAL : allowed ? GREEN : RED);
+      previewBaseMat.color.setHex(neutral || partial ? NEUTRAL : allowed ? GREEN : RED);
       needsDraw = true;
       previewBase.visible = tiles.length > 0;
-      previewHatch.visible = tiles.length > 0 && !allowed && !neutral;
+      previewHatch.visible = tiles.length > 0 && !allowed && !neutral && !partial;
+      badBase.visible = partial;
+      badHatch.visible = partial;
     };
     const hidePreview = () => {
       needsDraw = true;
       previewBase.visible = false;
       previewHatch.visible = false;
+      badBase.visible = false;
+      badHatch.visible = false;
+      localGrid.visible = false;
     };
 
     // ---- Camera rig (metres) ------------------------------------------------
@@ -582,7 +644,8 @@ export function CityScene(props: Props) {
         return;
       }
       const result = p.getPreview(tool, tile);
-      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop));
+      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop), result.badTiles);
+      showLocalGrid(isRoadTool(tool) ? tile : null);
       p.onPreview(result, pointer.x, pointer.y);
     };
 
@@ -968,6 +1031,10 @@ export function CityScene(props: Props) {
       cones.dispose();
       rounds.dispose();
       hatch.dispose();
+      badBase.geometry.dispose();
+      gridGeometry.dispose();
+      gridMat.dispose();
+      badBaseMat.dispose();
       renderer.dispose();
       if (canvas.parentElement === mount) mount.removeChild(canvas);
       const holder = window as unknown as { __terra?: unknown };

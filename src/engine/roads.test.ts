@@ -298,7 +298,8 @@ describe('snapping', () => {
     const plan = planRoad(world, 'street', { x: 10, z: 5 }, { x: 10, z: 12 }, OPTS);
     expect(plan.allowed).toBe(true);
     const through = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
-    expect(through).toMatchObject({ allowed: false, reasonKey: 'msg.place.blocked', reasonVars: { name: 'map.blocker.road' } });
+    expect(through).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
+    expect(through.badTiles?.length).toBeGreaterThan(0);
   });
 });
 
@@ -405,5 +406,59 @@ describe('road graph saving', () => {
     build(world, 'street', [2, 5], [10, 5]);
     const edge = saveRoads(world).edges[0];
     expect(edge).toMatchObject({ typeId: 'street', curve: null, profile: 'follow', levels: [], surface: 'asphalt', sideL: 'auto', sideR: 'auto', builtDay: 1 });
+  });
+});
+
+describe('C-2.2a: a refused drag marks only the bad cells', () => {
+  it('a house in the way: only its cell is bad, the whole drag stays on show, the reason names the house', () => {
+    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 6, 5)] });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
+    expect(plan.allowed).toBe(false);
+    expect(plan.badTiles).toEqual([{ x: 6, z: 5 }]);
+    expect(plan.tiles.length).toBeGreaterThan(plan.badTiles?.length ?? 0);
+    expect(plan.tiles).toContainEqual({ x: 2, z: 5 });
+    const result = previewForTool('road', { x: 10, z: 5 }, world, { roadType: 'street', money: 100000, mode: 'classic', residents: 0, dragStart: { x: 2, z: 5 } });
+    expect(result.badTiles).toEqual([{ x: 6, z: 5 }]);
+    expect(result.road?.dragging).toBe(true);
+  });
+
+  it('two houses: both cells are bad', () => {
+    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 5, 5), scenery('oldWell', 8, 5)] });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
+    expect(plan.badTiles).toEqual([{ x: 5, z: 5 }, { x: 8, z: 5 }]);
+  });
+
+  it('water: only the wet cells are bad', () => {
+    const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }, { x: 7, z: 5 }] });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
+    expect(plan.badTiles).toEqual([{ x: 6, z: 5 }, { x: 7, z: 5 }]);
+  });
+
+  it('green case unchanged: an allowed drag has no bad tiles', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
+    expect(plan.allowed).toBe(true);
+    expect(plan.badTiles).toBeUndefined();
+  });
+
+  it('not enough money is the whole drag, not single cells', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 20, z: 5 }, { ...OPTS, money: 10 });
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough' });
+    expect(plan.badTiles).toBeUndefined();
+  });
+
+  it('crossing an existing road gets the interim reason, with the crossed cells bad; a building beats it', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [20, 5]);
+    const plan = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
+    expect(plan.badTiles?.every((cell) => cell.z === 5)).toBe(true);
+    const mixed = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 10, 8)] });
+    build(mixed, 'street', [2, 5], [20, 5]);
+    expect(planRoad(mixed, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS)).toMatchObject({
+      reasonKey: 'msg.place.blocked', reasonVars: { name: 'scenery.stoneBarn' },
+    });
   });
 });

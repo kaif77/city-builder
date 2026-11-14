@@ -63,7 +63,7 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Open: Roads button or `T`. Panel tabs: Local, Kerbside, Main roads, Motorway, Traffic control, Surface.
 - Toolbar above panel: Straight / Curve / Arc / Free / Ramp / Roundabout; level −/+ stepper; surface dropdown; lane profile dropdown.
   - **OWNER DECISION 2026-11-15:** **Straight** gets an L-shape mode (one drag = two grid legs joined by a rounded corner; per-leg length labels). **Curve** is a pencil tool (road follows the pointer trail, smoothed, checked against `minRadiusMeters`). The approved 3-point curve becomes **Arc** (Esc / RMB = one step back). **Free** = one straight line at any angle. Step 2.2.
-  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). **Done in step 2.2a (2026-11-15):** the four tabs are now **Local** (`streets`), **Kerbside** (`curbside`), **Main roads** (`wide`), **Motorway** (`highway`) — ids and test ids unchanged; the English labels are in `src/i18n/locales/en.json` under `road.tab`. REVIEW (Freebuff, 2026-11-15): the price curve and the old → new table are in `docs/DECISIONS.md` (2026-11-15, "Step 2.2a"); aspect 19 still lists the old prices and needs its table updated by Claude when prices are reviewed, and the two later tabs (Traffic control, Surface) are still not built.
+  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). **Done in step 2.2a (2026-11-15):** the four tabs are now **Local** (`streets`), **Kerbside** (`curbside`), **Main roads** (`wide`), **Motorway** (`highway`) — ids and test ids unchanged; the English labels are in `src/i18n/locales/en.json` under `road.tab`. REVIEW (Freebuff, 2026-11-15): the price curve and the old → new table are in `docs/DECISIONS.md` (2026-11-15, "Step 2.2a"); aspect 19's price table was updated by Claude in C-2.2a, and the two later tabs (Traffic control, Surface) are still not built.
 - LMB drag to draw; release to build; RMB or Esc cancels; Ctrl+Z undo.
 - Touch: drag with one finger; a "Build" button confirms; two fingers move the camera.
 - Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.
@@ -150,23 +150,23 @@ Status **approved** by the owner on 2026-11-13. Not built yet.
 
 | Type | Lanes | One-way | Speed km/h | Capacity (veh/h) | Cost/tile | Upkeep/tile/day | Max grade | Min radius | Max bridge span | Noise | Unlock |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Street | 2 | no | 40 | 600 | 60 | 0.5 | 10 % | 12 m | 64 m | low | start |
-| One-way, 1 lane | 1 | yes | 40 | 400 | 50 | 0.4 | 10 % | 10 m | 64 m | low | start |
-| One-way, 2 lanes | 2 | yes | 50 | 900 | 70 | 0.6 | 10 % | 14 m | 64 m | low | 500 res |
-| Boulevard (tree median) | 4 | no | 50 | 1,400 | 140 | 1.2 | 8 % | 24 m | 96 m | med | 1,000 res |
-| Pedestrian street | 0 cars | — | walk | 2,000 ppl | 90 | 0.6 | 12 % | 8 m | 48 m | none | 500 res |
-| Curbside: street + parking | 2 | no | 40 | 550 | 160 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
-| Curbside: street + tree walks | 2 | no | 40 | 600 | 150 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
-| Main street (shops-friendly) | 2 | no | 30 | 500 | 165 | 1.1 | 8 % | 12 m | 64 m | low | 2,000 res |
-| Four-lane road | 4 | no | 60 | 2,000 | 180 | 1.4 | 8 % | 30 m | 128 m | med | 2,000 res |
-| Avenue (4 lanes + median) | 4 | no | 60 | 2,200 | 240 | 1.8 | 7 % | 36 m | 128 m | med | 4,000 res |
-| Highway | 4–6 | per side | 100 | 4,000 | 320 | 2.5 | 6 % | 120 m | 256 m | high | 10,000 res |
-| Highway ramp | 1 | yes | 60 | 1,200 | 200 | 1.5 | 8 % | 40 m | 128 m | med | with highway |
+| Street | 2 | no | 40 | 600 | 65 | 0.5 | 10 % | 12 m | 64 m | low | start |
+| One-way, 1 lane | 1 | yes | 40 | 400 | 45 | 0.4 | 10 % | 10 m | 64 m | low | start |
+| One-way, 2 lanes | 2 | yes | 50 | 900 | 80 | 0.6 | 10 % | 14 m | 64 m | low | 500 res |
+| Boulevard (tree median) | 4 | no | 50 | 1,400 | 125 | 1.2 | 8 % | 24 m | 96 m | med | 1,000 res |
+| Pedestrian street | 0 cars | — | walk | 2,000 ppl | 105 | 0.6 | 12 % | 8 m | 48 m | none | 500 res |
+| Curbside: street + parking | 2 | no | 40 | 550 | 170 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Curbside: street + tree walks | 2 | no | 40 | 600 | 155 | 1.0 | 10 % | 12 m | 64 m | low | 1,000 res |
+| Main street (shops-friendly) | 2 | no | 30 | 500 | 175 | 1.1 | 8 % | 12 m | 64 m | low | 2,000 res |
+| Four-lane road | 4 | no | 60 | 2,000 | 195 | 1.4 | 8 % | 30 m | 128 m | med | 2,000 res |
+| Avenue (4 lanes + median) | 4 | no | 60 | 2,200 | 235 | 1.8 | 7 % | 36 m | 128 m | med | 4,000 res |
+| Highway | 4–6 | per side | 100 | 4,000 | 295 | 2.5 | 6 % | 120 m | 256 m | high | 10,000 res |
+| Highway ramp | 1 | yes | 60 | 1,200 | 215 | 1.5 | 8 % | 40 m | 128 m | med | with highway |
 | Bridge | as base type | — | — | — | base × 3 | base × 2 | — | — | see type | — | see [road-structures](road-structures.md) |
 | Viaduct | as base type | — | — | — | base × 4 | base × 2.5 | — | — | — | — | see [road-structures](road-structures.md) |
 | Tunnel | as base type | — | — | — | base × 6 | base × 3 | — | — | — | — | see [road-structures](road-structures.md) |
 
-Values **approved by the owner as starting values on 2026-11-13**; stored in `roads.json` and tuned later by the 50-year balance test.
+Values **approved by the owner as starting values on 2026-11-13**; the Cost/tile column was replaced with our own price curve on 2026-11-15 (owner Q6, step 2.2a; rule and old → new table in `docs/DECISIONS.md`; upkeep unchanged); stored in `roads.json` and tuned later by the 50-year balance test.
 
 ## 20. Lifecycle
 

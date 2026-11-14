@@ -40,6 +40,8 @@ export interface PreviewResult {
   allowed: boolean;
   reasonKey: string | null;
   reasonVars?: Record<string, string | number>;
+  /** Road drags only: when set, just these tiles are red/hatched and the rest of `tiles` stay neutral. */
+  badTiles?: TileCoord[];
   targetNameKey?: string;
   warningKey?: string;
   warningVars?: Record<string, string | number>;
