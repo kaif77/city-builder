@@ -34,6 +34,8 @@ Open-weight models are now close to the paid leaders for everyday coding, but ra
 
 Free agents handle about two-thirds of the phases. Claude is kept for the four hardest phases and for reviews.
 
+> **Owner rule (2026-11-14):** the four **Hard** phases below are Claude-only, with no fallback to other models. The plan's numbers are the old ones; in the current phase list they are Phase 1 (terrain), Phase 2 (roads), Phase 11 (traffic) and the walk/drive modes in Phase 15. See AGENTS.md.
+
 | Phase | Difficulty | Main tool + model | Fallback |
 | --- | --- | --- | --- |
 | 0 — Project setup | Easy | Freebuff · DeepSeek V4 Flash | OpenCode free model |

@@ -1,5 +1,7 @@
 # Phase 11 — Traffic and transit
 
+> **CLAUDE-ONLY PHASE (owner rule, 2026-11-14):** only a Claude model may build or change this phase. Any other model must stop and tell the owner. See AGENTS.md, CLAUDE-ONLY PHASES.
+
 Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Vehicles, pathfinding, congestion, parking, bus/tram/metro, rail, harbour, airport, taxis, bikes.

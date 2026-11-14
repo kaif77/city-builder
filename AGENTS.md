@@ -21,6 +21,7 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
+- CLAUDE-ONLY PHASES (hard rule): these may be built, changed or fixed only by a Claude model (Claude Code, Opus or Sonnet): Phase 1 (terrain and terrain tools), Phase 2 (roads, junctions, bridges), Phase 11 (traffic and transit pathfinding), and the walk and drive modes in Phase 15. If you are not a Claude model, do NOT write or edit code for these phases, not even a small fix or "just the UI part". Stop, tell the owner this phase is Claude-only, and leave the work untouched. Other models may read the code and may build every other phase. If you are unsure which model you are, stop and ask the owner.
 - LANGUAGES: English is the only language until the MVP is built (end of Phase 16). Write, test and review English only. Do not add or translate Sinhala, Tamil or other languages before then; other languages come after the MVP.
 - PLACEMENT PREVIEW (all build tools: roads, buildings, zones, utilities, bulldoze, terrain): when a tool is armed and the pointer is over the map, BEFORE any click, a tile-snapped square/footprint follows the pointer and is green if the action is allowed here or red (with hatching and a reason label) if not. It updates on every pointer move. A tool is not done until this hover preview works and has a test for the green and red cases. Check it in the running game, not only in code.
 - Before building each feature, open the matching reference screenshots in /screenshots (named NN-topic.jpg; the CityRT Analysis and Recreation Guide lists which numbers cover which area) and compare them with the spec. Use them only to understand behaviour, flow and layout logic. Never copy art, UI styling, text or sounds from them, never ship or publish them, and note in the spec or /docs/DECISIONS.md anything you decide to do differently.
@@ -35,6 +36,12 @@ WORKFLOW
 - Write automated tests for the simulation rules (economy, growth, services).
 - Before saying a phase is done: run lint, run tests, run the game, and fix
   every error in the browser console.
+- REFERENCE COMPARISON (owner rule, 2026-11-14): after development and before the
+  "Phase N done" report, compare the build with the reference game (cityrt.com) to check
+  it is up to the same level, following /docs/standards/REFERENCE_COMPARISON.md. Always
+  required when a non-Claude agent (e.g. Freebuff) did the work. Write
+  /docs/reviews/phase-N-vs-reference.md and fix every "below" row inside the approved
+  specs. Compare level only; never copy their art, styling, text, sounds, code or data.
 
 DEFINITION OF DONE FOR EACH PHASE
 Reply with exactly these parts:

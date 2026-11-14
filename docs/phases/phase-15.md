@@ -1,5 +1,7 @@
 # Phase 15 — Polish and explore modes
 
+> **CLAUDE-ONLY PHASE (owner rule, 2026-11-14):** only a Claude model may build or change the walk and drive modes in this phase (the rest of Phase 15 may use other models). Any other model must stop and tell the owner. See AGENTS.md, CLAUDE-ONLY PHASES.
+
 Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Tutorial, audio, settings, English text polish (other languages are post-MVP), accessibility, graphics presets, photo mode, day/night visuals, seasons and weather, tourism, walk, drive. (Outbreak mode moved to after v1 on 2026-11-13.)
