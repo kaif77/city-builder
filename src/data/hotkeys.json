@@ -36,6 +36,12 @@
     "camera.rotateLeft": "q",
     "camera.rotateRight": "e",
     "camera.tiltUp": "r",
-    "camera.tiltDown": "f"
+    "camera.tiltDown": "f",
+    "camera.home": "home",
+    "terrain.elevation": "shift+\\",
+    "terrain.brushSmaller": "[",
+    "terrain.brushBigger": "]",
+    "terrain.strengthDown": "shift+[",
+    "terrain.strengthUp": "shift+]"
   }
 }

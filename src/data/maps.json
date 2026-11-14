@@ -1,0 +1,124 @@
+{
+  "maps": [
+    {
+      "id": "green-valley",
+      "version": 1,
+      "nameKey": "map.greenValley.name",
+      "descKey": "map.greenValley.desc",
+      "defaultNameKey": "map.greenValley.defaultName",
+      "tags": ["map.tag.river", "map.tag.flat", "map.tag.farmland"],
+      "sizes": [128, 256, 384],
+      "seed": 1101,
+      "startBonus": 0,
+      "heightmap": {
+        "kind": "valley",
+        "baseHeight": 7,
+        "hillHeight": 24,
+        "noiseScale": 0.035,
+        "riverWidth": 2.6,
+        "riverMeander": 0.1,
+        "soil": "farmland"
+      },
+      "waterBodies": [{ "kind": "river", "levelOffset": -0.5 }],
+      "edgeConnections": [
+        { "kind": "water", "x": 0.5, "z": 0, "labelKey": "map.edge.river" },
+        { "kind": "water", "x": 0.52, "z": 1, "labelKey": "map.edge.river" }
+      ],
+      "startHint": { "x": 0.4, "z": 0.58 },
+      "scenery": [
+        { "id": "fishing-shed", "nameKey": "scenery.fishingShed", "dx": -7, "dz": 4, "w": 2, "d": 2 },
+        { "id": "stone-barn", "nameKey": "scenery.stoneBarn", "dx": 6, "dz": -5, "w": 2, "d": 1 }
+      ]
+    },
+    {
+      "id": "tea-slopes",
+      "version": 1,
+      "nameKey": "map.teaSlopes.name",
+      "descKey": "map.teaSlopes.desc",
+      "defaultNameKey": "map.teaSlopes.defaultName",
+      "tags": ["map.tag.hills", "map.tag.forest"],
+      "sizes": [128, 256, 384],
+      "seed": 2202,
+      "startBonus": 0.2,
+      "heightmap": {
+        "kind": "hills",
+        "baseHeight": 14,
+        "hillHeight": 58,
+        "noiseScale": 0.022,
+        "streamWidth": 0.9,
+        "terraces": true,
+        "soil": "forest-floor"
+      },
+      "waterBodies": [{ "kind": "stream", "levelOffset": -0.3 }],
+      "edgeConnections": [
+        { "kind": "water", "x": 0.72, "z": 0, "labelKey": "map.edge.stream" }
+      ],
+      "startHint": { "x": 0.48, "z": 0.56 },
+      "scenery": [
+        { "id": "tea-hut", "nameKey": "scenery.teaHut", "dx": -5, "dz": 3, "w": 2, "d": 1 },
+        { "id": "watchtower", "nameKey": "scenery.watchtower", "dx": 7, "dz": -4, "w": 1, "d": 1 }
+      ]
+    },
+    {
+      "id": "coral-bay",
+      "version": 1,
+      "nameKey": "map.coralBay.name",
+      "descKey": "map.coralBay.desc",
+      "defaultNameKey": "map.coralBay.defaultName",
+      "tags": ["map.tag.coast", "map.tag.beach"],
+      "sizes": [128, 256, 384],
+      "seed": 3303,
+      "startBonus": 0.1,
+      "heightmap": {
+        "kind": "coast",
+        "baseHeight": 6,
+        "hillHeight": 26,
+        "noiseScale": 0.03,
+        "baySize": 0.36,
+        "seaEdge": "north",
+        "soil": "sand"
+      },
+      "waterBodies": [{ "kind": "sea", "levelOffset": 0 }],
+      "edgeConnections": [
+        { "kind": "water", "x": 0.2, "z": 0, "labelKey": "map.edge.sea" },
+        { "kind": "water", "x": 0.8, "z": 0, "labelKey": "map.edge.sea" }
+      ],
+      "startHint": { "x": 0.46, "z": 0.62 },
+      "scenery": [
+        { "id": "beach-hut", "nameKey": "scenery.beachHut", "dx": -6, "dz": 1, "w": 1, "d": 1 },
+        { "id": "coast-cottage", "nameKey": "scenery.coastCottage", "dx": 5, "dz": 3, "w": 2, "d": 2 }
+      ]
+    },
+    {
+      "id": "twin-lakes",
+      "version": 1,
+      "nameKey": "map.twinLakes.name",
+      "descKey": "map.twinLakes.desc",
+      "defaultNameKey": "map.twinLakes.defaultName",
+      "tags": ["map.tag.lakes", "map.tag.hills"],
+      "sizes": [128, 256],
+      "seed": 4404,
+      "startBonus": 0.1,
+      "heightmap": {
+        "kind": "twinLakes",
+        "baseHeight": 9,
+        "hillHeight": 30,
+        "noiseScale": 0.028,
+        "lakes": [
+          { "x": 0.3, "z": 0.42, "radius": 0.12 },
+          { "x": 0.7, "z": 0.6, "radius": 0.1 }
+        ],
+        "soil": "marsh"
+      },
+      "waterBodies": [{ "kind": "lake", "levelOffset": -0.4 }],
+      "edgeConnections": [
+        { "kind": "water", "x": 0.3, "z": 1, "labelKey": "map.edge.lake" }
+      ],
+      "startHint": { "x": 0.5, "z": 0.32 },
+      "scenery": [
+        { "id": "boathouse", "nameKey": "scenery.boathouse", "dx": -4, "dz": 4, "w": 2, "d": 1 },
+        { "id": "lakeside-cabin", "nameKey": "scenery.lakesideCabin", "dx": 6, "dz": -3, "w": 1, "d": 1 }
+      ]
+    }
+  ]
+}

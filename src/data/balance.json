@@ -14,7 +14,8 @@
     "speeds": { "pause": 0, "x1": 1, "x2": 2, "x4": 4 },
     "dawnMinute": 330,
     "duskMinute": 1110,
-    "pauseInMenus": true
+    "pauseInMenus": true,
+    "daysPerYear": 365
   },
   "undo": {
     "maxSteps": 100,
@@ -36,6 +37,69 @@
     "sandbox": null,
     "classic": 100000,
     "tough": 50000
+  },
+  "terrain": {
+    "cellMeters": 8,
+    "maxHeight": 400,
+    "minHeight": -60,
+    "seaLevel": 0,
+    "cost": {
+      "perCubicMetre": 1,
+      "smoothFactor": 0.5,
+      "waterFillPerSquareMetre": 1,
+      "canalPerMetre": 90,
+      "beachPerSquareMetre": 2,
+      "hillStamp": 6000,
+      "mountainStamp": 14000,
+      "erosionPerSecond": 30
+    },
+    "brush": {
+      "sizes": [
+        { "key": "S", "meters": 8, "cells": 1 },
+        { "key": "M", "meters": 16, "cells": 2 },
+        { "key": "L", "meters": 24, "cells": 3 },
+        { "key": "XL", "meters": 48, "cells": 6 }
+      ],
+      "defaultSize": "M",
+      "strengths": [25, 50, 75, 100],
+      "defaultStrength": 50,
+      "heightPerSecond": 2.6,
+      "softEdge": 0.5
+    },
+    "slope": {
+      "flatMaxPercent": 8,
+      "plinthMaxPercent": 20,
+      "lowerFloorMaxPercent": 35,
+      "plinthCostMult": 1.25,
+      "lowerFloorCostMult": 1.5
+    },
+    "unlock": {
+      "hillMountainResidents": 500
+    },
+    "forms": {
+      "hillCells": 12,
+      "mountainCells": 24,
+      "hillHeight": 20,
+      "mountainHeight": 60,
+      "stampNoise": 0.25
+    },
+    "waterTools": {
+      "pondDepth": 1.5,
+      "pondWaterOffset": 0.6,
+      "lakeDepth": 2,
+      "lakeWaterOffset": 0.5,
+      "canalDepth": 1.2,
+      "canalWaterOffset": 0.4,
+      "beachWidthCells": 2
+    },
+    "modes": {
+      "toughCostMult": 1.5
+    },
+    "canvas": {
+      "chunkCells": 32,
+      "contourStepMeters": 5,
+      "boldContourStepMeters": 25
+    }
   },
   "errorBoundary": {
     "toastMs": 4000

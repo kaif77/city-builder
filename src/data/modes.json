@@ -1,0 +1,26 @@
+{
+  "sandbox": {
+    "id": "sandbox",
+    "labelKey": "mode.sandbox",
+    "descKey": "mode.sandboxDesc",
+    "startMoney": null,
+    "terrainCostMult": 0,
+    "unlockAll": true
+  },
+  "classic": {
+    "id": "classic",
+    "labelKey": "mode.classic",
+    "descKey": "mode.classicDesc",
+    "startMoney": 100000,
+    "terrainCostMult": 1,
+    "unlockAll": false
+  },
+  "tough": {
+    "id": "tough",
+    "labelKey": "mode.tough",
+    "descKey": "mode.toughDesc",
+    "startMoney": 50000,
+    "terrainCostMult": 1.5,
+    "unlockAll": false
+  }
+}
