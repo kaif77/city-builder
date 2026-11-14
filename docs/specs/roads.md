@@ -60,10 +60,10 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Paused game: roads build instantly (construction time 0 in v1) but traffic starts when time runs.
 
 ## 5. Controls & UI
-- Open: Roads button or `T`. Panel tabs: Streets, Curbside, Wide, Highway, Traffic control, Surface.
+- Open: Roads button or `T`. Panel tabs: Local, Kerbside, Main roads, Motorway, Traffic control, Surface.
 - Toolbar above panel: Straight / Curve / Arc / Free / Ramp / Roundabout; level −/+ stepper; surface dropdown; lane profile dropdown.
   - **OWNER DECISION 2026-11-15:** **Straight** gets an L-shape mode (one drag = two grid legs joined by a rounded corner; per-leg length labels). **Curve** is a pencil tool (road follows the pointer trail, smoothed, checked against `minRadiusMeters`). The approved 3-point curve becomes **Arc** (Esc / RMB = one step back). **Free** = one straight line at any angle. Step 2.2.
-  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). New names and the price curve are written in `roads.json` in step 2.2a and listed here then; until then the tab names above stand. REVIEW: update this line with the new names when 2.2a is done.
+  - **OWNER DECISION 2026-11-15:** tab names and road prices are replaced with our own (they matched the reference). **Done in step 2.2a (2026-11-15):** the four tabs are now **Local** (`streets`), **Kerbside** (`curbside`), **Main roads** (`wide`), **Motorway** (`highway`) — ids and test ids unchanged; the English labels are in `src/i18n/locales/en.json` under `road.tab`. REVIEW (Freebuff, 2026-11-15): the price curve and the old → new table are in `docs/DECISIONS.md` (2026-11-15, "Step 2.2a"); aspect 19 still lists the old prices and needs its table updated by Claude when prices are reviewed, and the two later tabs (Traffic control, Surface) are still not built.
 - LMB drag to draw; release to build; RMB or Esc cancels; Ctrl+Z undo.
 - Touch: drag with one finger; a "Build" button confirms; two fingers move the camera.
 - Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.

@@ -307,10 +307,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         return;
       }
       busRef.current.execute(command);
-      showToast(t('toast.roadBuilt'));
+      // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
+      showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
       afterHistory();
     },
-    [afterHistory, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
   );
 
   /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
@@ -540,9 +541,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const info = result?.road;
     if (!result || !info) return '';
     if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
-    const name = t(roadType(info.typeId)?.nameKey ?? 'bar.roads');
+    const type = roadType(info.typeId);
+    const name = t(type?.nameKey ?? 'bar.roads');
     if (info.noop) return String(t('road.preview.already', { type: t(roadType(info.existingTypeId ?? info.typeId)?.nameKey ?? 'bar.roads') }));
-    if (!info.dragging) return String(t('road.preview.start', { type: name }));
+    // Row C1: the price per tile is on screen before the first click, read from the catalogue
+    // (the same number the panel tile shows; Sandbox still says free).
+    if (!info.dragging) {
+      return String(
+        t(world.treasury === null ? 'road.preview.startFree' : 'road.preview.start', {
+          type: name,
+          cost: formatMoney(type?.costPerTile ?? 0),
+        }),
+      );
+    }
     const length = Math.round(info.lengthMeters);
     let text = String(
       world.treasury === null

@@ -24,6 +24,10 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
   const types = ROAD_TYPES.filter((type) => type.tab === tab);
 
   const [hovered, setHovered] = useState<RoadType | null>(null);
+  /** Collapsed panel (this session only): the header, settings row and live line stay, the tiles go. */
+  const [collapsed, setCollapsed] = useState(false);
+  /** The armed tile was clicked again: say it is already in use instead of doing nothing. */
+  const [rePicked, setRePicked] = useState<string | null>(null);
   const groups = [...new Set(types.map((type) => type.group ?? ''))];
 
   const lanes = (type: RoadType) =>
@@ -50,33 +54,59 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
     ].join('\n');
   const armedType = armed ? selectedType : undefined;
   const shown = hovered ?? (armedType && !liveLabel ? armedType : null);
-  const liveText = shown ? `${t(shown.nameKey)} · ${numbers(shown)}` : armed ? liveLabel || t('road.panel.hint') : t('road.panel.pickHint');
-  const liveState = shown ? null : liveAllowed;
+  const hintText = armed && rePicked === selected ? String(t('road.panel.alreadyArmed')) : null;
+  let liveText: string;
+  let liveState: boolean | null = null;
+  if (armed && liveLabel) {
+    // What the map says about the tile under the pointer (or the road being drawn) wins.
+    liveText = liveLabel;
+    liveState = liveAllowed;
+  } else if (hintText) {
+    liveText = hintText;
+  } else if (shown) {
+    liveText = `${t(shown.nameKey)} · ${numbers(shown)}`;
+  } else {
+    liveText = armed ? t('road.panel.hint') : t('road.panel.pickHint');
+  }
 
   return (
     <section className="tool-panel terrain-panel road-panel" data-testid="tool-panel" data-panel="roads">
       <header className="panel-header">
         <h2>{t('bar.roads')}</h2>
-        <div className="road-tabs" role="tablist">
-          {ROAD_TABS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              className={tab === id ? 'chip active' : 'chip'}
-              aria-selected={tab === id}
-              data-testid={`road-tab-${id}`}
-              onClick={() => setTab(id)}
-            >
-              {t(`road.tab.${id}`)}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="road-collapse"
+          data-testid="road-collapse"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? t('road.panel.expand') : t('road.panel.collapse')}
+          title={collapsed ? t('road.panel.expand') : t('road.panel.collapse')}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? '▸' : '▾'}
+        </button>
+        {collapsed ? null : (
+          <div className="road-tabs" role="tablist">
+            {ROAD_TABS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                className={tab === id ? 'chip active' : 'chip'}
+                aria-selected={tab === id}
+                data-testid={`road-tab-${id}`}
+                onClick={() => setTab(id)}
+              >
+                {t(`road.tab.${id}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" onClick={onClose} data-testid="panel-close">
           {t('common.close')}
         </button>
       </header>
 
+      {collapsed ? null : (
       <div className="terrain-groups road-groups">
         {groups.map((group) => (
           <div className="terrain-group" key={group || 'all'} data-testid={group ? `road-group-${group}` : undefined}>
@@ -98,7 +128,14 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
                       data-testid={`road-card-${type.id}`}
                       data-locked={!unlocked}
                       title={tooltip(type, unlocked)}
-                      onClick={() => onPick(type)}
+                      onClick={() => {
+                        if (armed && selected === type.id) {
+                          setRePicked(type.id);
+                          return;
+                        }
+                        setRePicked(null);
+                        onPick(type);
+                      }}
                       onPointerEnter={() => setHovered(type)}
                       onPointerLeave={() => setHovered(null)}
                       onFocus={() => setHovered(type)}
@@ -116,6 +153,7 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
           </div>
         ))}
       </div>
+      )}
 
       {/* Settings row slot: shape buttons + level stepper (step 2.2), surface picker (step 2.5). Hidden while empty. */}
       <div className="terrain-brush road-settings" data-testid="road-settings" />

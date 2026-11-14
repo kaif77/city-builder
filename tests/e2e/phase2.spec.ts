@@ -186,6 +186,69 @@ test.describe('Phase 2 step 2.1: road panel layout', () => {
   });
 });
 
+test.describe('Phase 2 step 2.2a: price before the first click, own names, collapse', () => {
+  test('the pill shows the price per tile on free ground, and a red case is still red', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+
+    const point = await cellPoint(page, row.x, row.z);
+    await page.mouse.move(point.x - 3, point.y - 3);
+    await page.mouse.move(point.x, point.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('◉');
+    await expect(label).toContainText('/ tile');
+    await expect(label).toContainText('drag to draw');
+
+    // A refusal from 2.1 still shows red with its reason.
+    const spot = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const item = world.scenery.find((entry) => entry.w === 2 && entry.d === 2) ?? world.scenery[0];
+      return { x: item.x, z: item.z };
+    });
+    await centerOn(page, spot.x, spot.z);
+    const blocked = await cellPoint(page, spot.x, spot.z);
+    await page.mouse.move(blocked.x - 3, blocked.y - 3);
+    await page.mouse.move(blocked.x, blocked.y);
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toHaveAttribute('data-reason', 'msg.place.blocked');
+    expect(errors).toEqual([]);
+  });
+
+  test('tabs are our own names; collapse hides the tiles but keeps the live line; the armed tile stays dark', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('road-tab-streets')).toHaveText('Local');
+    await expect(page.getByTestId('road-tab-highway')).toHaveText('Motorway');
+    await expect(page.getByTestId('road-card-street')).toBeVisible();
+
+    // Clicking the armed tile again keeps its name and price, and the live line says why.
+    const card = page.getByTestId('road-card-street');
+    await card.click();
+    await card.click();
+    await expect(card).toContainText('Street');
+    await expect(card).toContainText('/ tile');
+    await expect(page.getByTestId('road-live')).toContainText('Already in use');
+    const background = await card.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background).toBe('rgb(35, 48, 58)');
+
+    await page.getByTestId('road-collapse').click();
+    await expect(page.getByTestId('road-card-street')).toHaveCount(0);
+    await expect(page.getByTestId('road-tab-streets')).toHaveCount(0);
+    await expect(page.getByTestId('road-live')).toBeVisible();
+
+    await page.getByTestId('road-collapse').click();
+    await expect(page.getByTestId('road-card-street')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('Phase 2 step 2.1: bug-hunt fixes', () => {
   async function ready(page: Page) {
     await startCity(page, { mode: 'classic' });
@@ -271,5 +334,41 @@ test.describe('Phase 2 step 2.1: bug-hunt fixes', () => {
     const box = await label.boundingBox();
     const width = await page.evaluate(() => window.innerWidth);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  });
+});
+
+test.describe('Phase 2 step 2.2a: review screenshots', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the F-2.2a review screenshots');
+
+  test('price pill, toast amount and collapsed panel', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z, 220, 0.35);
+    await page.keyboard.press('t');
+    const card = page.getByTestId('road-card-street');
+    await card.click();
+    await card.click();
+    await page.waitForTimeout(200);
+
+    const start = await cellPoint(page, row.x, row.z);
+    await page.mouse.move(start.x - 3, start.y - 3);
+    await page.mouse.move(start.x, start.y);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-hover-price.png' });
+
+    const end = await cellPoint(page, row.x + 6, row.z);
+    await page.mouse.down();
+    await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 6 });
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-toast-amount.png' });
+
+    await page.getByTestId('road-collapse').click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/f22a-panel-collapsed.png' });
   });
 });

@@ -1385,6 +1385,37 @@ button.primary:hover:not(:disabled) {
   color: var(--ink);
 }
 
+/* The armed tile keeps its dark fill while the pointer or the keyboard is on it, so its icon,
+   name and price never disappear (row C17: the global button:hover rule used to win here and
+   painted a near-white background under paper-coloured text). */
+.road-panel .road-card.armed,
+.road-panel .road-card.armed:hover:not(:disabled),
+.road-panel .road-card.armed:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* Same cause on the tabs: the open tab keeps its dark fill under the pointer. */
+.road-panel .road-tabs .chip.active,
+.road-panel .road-tabs .chip.active:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* Small collapse switch in the panel header (row C18). */
+.road-collapse {
+  padding: 0.15rem 0.4rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.1;
+}
+
+.road-collapse:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+
 .road-card .terrain-lock {
   font-size: 0.7rem;
 }

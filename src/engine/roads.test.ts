@@ -40,9 +40,9 @@ describe('road catalogue (data file)', () => {
       'boulevard', 'fourLane', 'avenue', 'highway', 'ramp',
     ]);
     const street = ROAD_TYPES[0];
-    expect(street).toMatchObject({ lanes: 2, costPerTile: 60, upkeepPerTile: 0.5, maxGradePercent: 10, minRadiusMeters: 12, widthCells: 1 });
+    expect(street).toMatchObject({ lanes: 2, costPerTile: 65, upkeepPerTile: 0.5, maxGradePercent: 10, minRadiusMeters: 12, widthCells: 1 });
     const highway = ROAD_TYPES.find((type) => type.id === 'highway');
-    expect(highway).toMatchObject({ costPerTile: 320, maxGradePercent: 6, minRadiusMeters: 120, unlockResidents: 10000, widthCells: 2 });
+    expect(highway).toMatchObject({ costPerTile: 295, maxGradePercent: 6, minRadiusMeters: 120, unlockResidents: 10000, widthCells: 2 });
     expect(ROAD_RULES.snap.endMeters).toBe(6);
     expect(ROAD_RULES.minLengthMeters).toBe(8);
   });
@@ -96,10 +96,10 @@ describe('drawing a straight road', () => {
     const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
     expect(plan.allowed).toBe(true);
     expect(plan.lengthMeters).toBe(64);
-    // 8 tiles of 60, flat ground, grass multiplier 1, classic mode.
-    expect(plan.cost).toBeCloseTo(480, 2);
+    // 8 tiles of 65, flat ground, grass multiplier 1, classic mode.
+    expect(plan.cost).toBeCloseTo(520, 2);
     const { bus } = build(world, 'street', [2, 5], [10, 5]);
-    expect(world.treasury).toBeCloseTo(before - 480, 2);
+    expect(world.treasury).toBeCloseTo(before - 520, 2);
     expect(world.roads.edges.size).toBe(1);
     expect(world.roads.nodes.size).toBe(2);
     for (const cell of plan.tiles) expect(world.roadCells.has(world.cellIndex(cell.x, cell.z))).toBe(true);
@@ -195,11 +195,11 @@ describe('drawing a straight road', () => {
 
   it('refuses when money is short and allows exactly enough (R-V11, R-V12)', () => {
     const world = flatWorld({ size: 32 });
-    const short = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, money: 479.99 });
-    expect(short).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: 480 } });
-    const exact = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, money: 480 });
+    const short = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, money: 519.99 });
+    expect(short).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: 520 } });
+    const exact = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, money: 520 });
     expect(exact.allowed).toBe(true);
-    world.treasury = 480;
+    world.treasury = 520;
     const command = roadCommand(world, exact);
     command?.do();
     expect(world.treasury).toBe(0);
@@ -209,7 +209,7 @@ describe('drawing a straight road', () => {
     const world = flatWorld({ size: 32, mode: 'sandbox' });
     expect(planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, mode: 'sandbox', money: null }).cost).toBe(0);
     const tough = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, { ...OPTS, mode: 'tough' });
-    expect(tough.cost).toBeCloseTo(600, 2);
+    expect(tough.cost).toBeCloseTo(650, 2);
   });
 
   it('refuses a locked type below its population, unlocks it in Sandbox (R-V13)', () => {
@@ -329,13 +329,13 @@ describe('hover preview (green and red, before any click)', () => {
   });
 
   it('H-09 / H-10 money below the least a street can cost is red, exactly enough is green (P2-B-07: one number everywhere)', () => {
-    // Least = 60 x cheapest ground (0.9) = 54, the same for every tile, in the pill and the toast.
-    expect(cheapestRoadStart(roadType('street') as RoadType, 'classic')).toBe(54);
+    // Least = 65 x cheapest ground (0.9) = 58.5 -> 59, the same for every tile, in the pill and the toast.
+    expect(cheapestRoadStart(roadType('street') as RoadType, 'classic')).toBe(59);
     for (const tile of [{ x: 2, z: 2 }, { x: 9, z: 3 }]) {
-      const red = previewForTool('road', tile, world, { ...opts, money: 53 });
-      expect(red).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: 54 } });
+      const red = previewForTool('road', tile, world, { ...opts, money: 58 });
+      expect(red).toMatchObject({ allowed: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: 59 } });
     }
-    expect(previewForTool('road', { x: 2, z: 2 }, world, { ...opts, money: 54 }).allowed).toBe(true);
+    expect(previewForTool('road', { x: 2, z: 2 }, world, { ...opts, money: 59 }).allowed).toBe(true);
   });
 
   it('H-11 locked type is red with the population needed', () => {
@@ -361,7 +361,7 @@ describe('hover preview (green and red, before any click)', () => {
     expect(ok.tiles).toHaveLength(7);
     expect(ok.road).toMatchObject({ dragging: true, lengthMeters: 48 });
     expect(Number.isInteger(ok.road?.cost)).toBe(true);
-    expect(ok.road?.cost).toBe(360);
+    expect(ok.road?.cost).toBe(390);
   });
 
   it('the whole ghost turns red when a house is in the way', () => {

@@ -440,7 +440,8 @@
     "undo": "Undone",
     "redo": "Redone",
     "terrainChanged": "Land changed",
-    "roadBuilt": "Road built"
+    "roadBuilt": "Road built",
+    "roadBuiltCost": "Road built · {cost}"
   },
   "cmd": {
     "terrain": "Terrain edit",
@@ -462,13 +463,16 @@
       "ramp": "Highway ramp"
     },
     "tab": {
-      "streets": "Streets",
-      "curbside": "Curbside",
-      "wide": "Wide",
-      "highway": "Highway"
+      "streets": "Local",
+      "curbside": "Kerbside",
+      "wide": "Main roads",
+      "highway": "Motorway"
     },
     "panel": {
       "hint": "Drag on the map to draw a straight road. Esc cancels.",
+      "alreadyArmed": "Already in use — press Esc to put it away",
+      "collapse": "Hide the road types",
+      "expand": "Show the road types",
       "pickHint": "Pick a road type to start drawing.",
       "locked": "Unlocks at {n} residents",
       "lanes_one": "{count} lane",
@@ -485,7 +489,8 @@
       "freeTip": "free in Sandbox"
     },
     "preview": {
-      "start": "{type}: drag to draw",
+      "start": "{type} · {cost} / tile · drag to draw",
+      "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
       "build": "{type} · {length} m · {cost}",
       "buildFree": "{type} · {length} m · Free in Sandbox",
       "grade": "grade {grade}%",

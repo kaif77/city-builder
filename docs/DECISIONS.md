@@ -2,6 +2,54 @@
 
 Important choices and why, newest first. Plain language.
 
+## 2026-11-15 — Step 2.2a: our own road prices, our own tab names (F-2.2a, built by Freebuff)
+
+Owner answer Q6 ([`reviews/phase-2-roads-vs-cityrt-live.md`](reviews/phase-2-roads-vs-cityrt-live.md) section 6). Our 12 prices used to be another game's list, and so did the four tab names. Both are now our own writing. Data and text only: no road rule, shape, check or save format changed.
+
+**The price rule in plain words.** A tile's price starts at a base of **45 Coins** for one plain lane on one cell of ground. Three things multiply it:
+
+1. **Lanes:** 1 lane ×1.00, 2 lanes ×1.45, 4 lanes ×2.55. A people-only street counts as 1 lane.
+2. **Width:** a 1-cell road ×1.00, a 2-cell (wide) road ×1.10 — a wide road pays for the extra strip of land and kerb.
+3. **Class mark-up:** what the road is for and how much finishing it carries — plain local street ×1.00, a one-way pair ×1.20, a paved people street ×2.30, a kerb-side street ×2.35–2.68 (trees, parking bays, sidewalks, a named main street), a motorway-class road ×1.55–2.35, and a motorway ramp ×4.75 (it is short but every tile of it carries merge lanes, barriers and signs).
+
+The result is rounded to the nearest multiple of **5 Coins**, so no price looks like a copied exact figure and every price is easy to read at a glance. Upkeep per tile was **not** changed: the money balance and the upkeep side of the economy stay exactly where the owner approved them.
+
+**The checks the rule had to pass** (all are automated tests in `src/ui/RoadPanel.test.tsx`):
+- no type keeps its old number, and no type takes any number from the old list;
+- every price stays within **±25 %** of its old price, so the game's money balance is unchanged in practice;
+- the **order** is kept — a walking street and the one-lane one-way stay the cheapest, the highway stays the dearest, and every step between them is in the same place as before;
+- every price is a whole multiple of 5.
+
+**Old → new price per tile (Coins):**
+
+| Type | Old | New | Change |
+| --- | --- | --- | --- |
+| One-way street (1 lane) | 50 | **45** | −10 % |
+| Street | 60 | **65** | +8 % |
+| Wide one-way street | 70 | **80** | +14 % |
+| Walking street | 90 | **105** | +17 % |
+| Boulevard | 140 | **125** | −11 % |
+| Tree-lined street | 150 | **155** | +3 % |
+| Street with parking | 160 | **170** | +6 % |
+| Main street | 165 | **175** | +6 % |
+| Four-lane road | 180 | **195** | +8 % |
+| Highway ramp | 200 | **215** | +8 % |
+| Avenue | 240 | **235** | −2 % |
+| Highway | 320 | **295** | −8 % |
+
+**Why these numbers and not a rounder set:** the old list itself rises in steps that a pure lane/width formula cannot follow (a ramp cost four one-way streets, and a boulevard cost less than a four-lane road). Since the owner asked to keep every price within ±25 % of today's, the class mark-up column is how the curve keeps its shape while the exact figures become ours. The mark-ups are our own choice and can be tuned later without touching any rule.
+
+**Tab names (English only; ids and test ids unchanged):**
+
+| id | Old label | New label |
+| --- | --- | --- |
+| `streets` | Streets | **Local** |
+| `curbside` | Curbside | **Kerbside** |
+| `wide` | Wide | **Main roads** |
+| `highway` | Highway | **Motorway** |
+
+The type names inside the tabs were already our own writing and did not change. `docs/specs/roads.md` aspect 5 now lists the new names.
+
 ## 2026-11-15 — Phase 2 work split: Freebuff builds the low-risk parts ("Option B")
 
 **Owner rule (chat, 2026-11-15):** to save Claude tokens, Freebuff may now build Phase 2's data and text (prices, names, English strings), panel UI with no road rules, art and looks (lamps, markings, kerbs, bridge decks, pillars, portals, roundabout islands, far-zoom colour), and tests, bug hunts and reference comparisons. Road shapes, the road graph, placement checks and refusal logic, structures placement, junction/roundabout placement, drag input, undo, saves and the city-link check stay Claude-only. **Why:** most remaining Phase 2 sessions are looks, panel and data work; the hard logic is a small set of files. **Safety:** each Freebuff piece names its allowed files, stops and writes a "needs-claude" note when it hits Claude-only code, and is reviewed by Claude (diff + tests) before the owner commits. Written into AGENTS.md ("PHASE 2 EXCEPTION") and the build guide's master instructions; the work-split table (F-/C- pieces) is in `docs/phases/phase-2.md`. The build guide was also missing the 2026-11-14 Claude-only rule; that bullet was added with this change.

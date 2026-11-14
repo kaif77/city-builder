@@ -40,7 +40,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 
 | Piece | What | Who | Model | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| F-2.2a | Own road prices + own tab names (`roads.json`, `en.json`); hover pill shows price per tile (`roadLabel` text only); "Road built · ◉ n" toast; fix blank selected tile on re-pick + "already in use" hint; collapse button on the road panel; tests for these. Prompt: `docs/prompts/freebuff-phase-2-2.2a.md` | Freebuff | — | 2.1 commit | not started |
+| F-2.2a | Own road prices + own tab names (`roads.json`, `en.json`); hover pill shows price per tile (`roadLabel` text only); "Road built · ◉ n" toast; fix blank selected tile on re-pick + "already in use" hint; collapse button on the road panel; tests for these. Prompt: `docs/prompts/freebuff-phase-2-2.2a.md` | Freebuff | — | 2.1 commit | **built, waiting for Claude review** (2026-11-15; notes in `docs/reviews/f-2.2a-needs-claude.md`) |
 | C-2.2a | Refused drags mark only the bad cells red (pill keeps length + price); Esc = cancel drag, second Esc = put tool away; click without drag shows `msg.roads.tooShort`; interim crossing reason; faint local grid around the hover marker | Claude | Sonnet | F-2.2a review | not started |
 | C-2.2 | L-shape Straight, pencil Curve, Arc (3-point, Esc one step back), Free angle, Shift 15°, min radius, height profile + level stepper, grade checks, pill numbers (tiles, turn, radius, per-leg lengths) | Claude | Opus | C-2.2a | not started |
 | F-2.2 | Panel settings-row buttons (Straight / Curve / Arc / Free, level − n +) wired to Claude's tool state; side-view profile drawing in the pill; i18n strings; Playwright tests for the shape tools | Freebuff | — | C-2.2 | not started |
