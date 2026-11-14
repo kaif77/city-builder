@@ -1161,6 +1161,7 @@ button.primary:hover:not(:disabled) {
 
 .terrain-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -1171,7 +1172,8 @@ button.primary:hover:not(:disabled) {
   align-content: center;
   gap: 0.1rem;
   overflow: hidden;
-  width: 50px;
+  /* Grow to fit the longest name ("Mountain") instead of clipping it. */
+  min-width: 50px;
   min-height: 46px;
   padding: 0.3rem 0.2rem;
   border-radius: 10px;

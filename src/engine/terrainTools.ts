@@ -241,6 +241,10 @@ export interface TerrainPreview {
   heightDelta: number;
   cost: number;
   costPerSecond: number;
+  /** Cells the action really covers (Fill water: the whole water body, not the pointer box). */
+  areaCells: number;
+  /** Level / Flat lot / Slope: the height the ground moves to. */
+  targetHeight?: number;
   brushKey: string;
   strength: number;
   locked: boolean;
@@ -292,6 +296,7 @@ export function previewTerrain(
     heightDelta: 0,
     cost: 0,
     costPerSecond: 0,
+    areaCells: 0,
     brushKey: options.brushKey,
     strength: options.strength,
     locked: !toolUnlocked(tool, options.mode, options.residents),
@@ -316,6 +321,8 @@ export function previewTerrain(
   let heightDelta = 0;
   let cost = 0;
   let costPerSecond = 0;
+  let areaCells = tiles.length;
+  let targetHeight: number | undefined;
   let reasonKey: string | null = null;
   let reasonVars: Record<string, string | number> | undefined;
   let warningKey: string | undefined;
@@ -329,10 +336,11 @@ export function previewTerrain(
     reasonVars = { list: world.blockerSummary(tiles) || 'map.blocker.building' };
   } else if (tool.id === 'canal' && tiles.some((cell) => world.roadCells.has(world.cellIndex(cell.x, cell.z)))) {
     reasonKey = 'msg.terrain.canalRoad';
+  } else if (isDigWaterTool(tool.id) && freeCells.every((cell) => world.isWater(cell.x, cell.z))) {
+    // Pond / Lake / Canal on water that is already there: nothing to do, nothing to pay.
+    reasonKey = 'msg.terrain.alreadyWater';
   } else if (tool.id === 'pond' || tool.id === 'lake') {
-    const level =
-      startHeight -
-      (tool.id === 'pond' ? TERRAIN.waterTools.pondWaterOffset : TERRAIN.waterTools.lakeWaterOffset);
+    const level = newWaterLevel(world, tool.id, freeCells, startHeight).level;
     const floodName = world.waterWouldReach(level, freeCells);
     if (floodName) {
       reasonKey = 'msg.terrain.wouldFlood';
@@ -353,29 +361,48 @@ export function previewTerrain(
     costPerSecond = cost;
   } else if (tool.costRule === 'fill') {
     const body = world.waterBodyCells(freeCells);
+    areaCells = body.length;
     cost = body.length * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre;
     if (!reasonKey && body.length === 0) reasonKey = 'msg.terrain.noWater';
+    // The sea and rivers that run off the map are fixed; one click must never erase them.
+    if (!reasonKey && world.touchesEdge(body)) reasonKey = 'msg.terrain.cantDrainSea';
   } else if (tool.costRule === 'canal') {
     heightDelta = -TERRAIN.waterTools.canalDepth;
     const newCells = freeCells.filter((cell) => !world.isWater(cell.x, cell.z));
     cost = newCells.length * CELL_METERS * TERRAIN.cost.canalPerMetre;
   } else if (tool.costRule === 'water') {
-    const offset = tool.id === 'pond' ? TERRAIN.waterTools.pondWaterOffset : TERRAIN.waterTools.lakeWaterOffset;
-    const depth = tool.id === 'pond' ? TERRAIN.waterTools.pondDepth : TERRAIN.waterTools.lakeDepth;
-    const bed = startHeight - offset - depth;
+    const { bed, depth } = newWaterLevel(world, tool.id, freeCells, startHeight);
     heightDelta = -depth;
     let digVolume = 0;
     let newWater = 0;
+    // Cells that are already water are left alone (no dig, no charge).
     for (const cell of freeCells) {
+      if (world.isWater(cell.x, cell.z)) continue;
       digVolume += Math.max(0, world.cellHeight(cell.x, cell.z) - bed) * CELL_AREA;
-      if (!world.isWater(cell.x, cell.z)) newWater += 1;
+      newWater += 1;
     }
     cost = digVolume * TERRAIN.cost.perCubicMetre + newWater * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre;
     costPerSecond = cost;
   } else if (tool.id === 'raise' || tool.id === 'lower' || tool.id === 'smooth') {
     const brushKey = brushKeyForTool(tool, options.brushKey);
+    // Price the corners the editor really moves: each corner takes the strongest
+    // weight of the cells around it (same rule as TerrainEditor.apply).
+    const cornerWeights = new Map<number, number>();
+    for (const cell of freeCells) {
+      const weight = brushWeight(cell, pointer, brushKey, options.soft);
+      for (const [x, z] of [
+        [cell.x, cell.z],
+        [cell.x + 1, cell.z],
+        [cell.x, cell.z + 1],
+        [cell.x + 1, cell.z + 1],
+      ]) {
+        if (world.cornerLocked(x, z)) continue;
+        const corner = world.cornerIndex(x, z);
+        cornerWeights.set(corner, Math.max(cornerWeights.get(corner) ?? 0, weight));
+      }
+    }
     let weighted = 0;
-    for (const cell of freeCells) weighted += brushWeight(cell, pointer, brushKey, options.soft);
+    for (const weight of cornerWeights.values()) weighted += weight;
     const rise = heightDeltaBase * (tool.id === 'smooth' ? 0.5 : 1);
     heightDelta = tool.id === 'lower' ? -heightDeltaBase : rise;
     costPerSecond = weighted * CELL_AREA * heightDeltaBase * TERRAIN.cost.perCubicMetre;
@@ -384,6 +411,7 @@ export function previewTerrain(
   } else {
     // Level, Slope and Flat lot move ground toward a target height.
     const target = options.targetHeight ?? startHeight;
+    targetHeight = target;
     const delta = averageDifference(world, freeCells, target);
     heightDelta = target - (freeCells.length ? world.cellHeight(pointer.x, pointer.z) : 0);
     cost = freeCells.length * CELL_AREA * delta * TERRAIN.cost.perCubicMetre * (tool.id === 'level' ? strength : 1);
@@ -413,6 +441,10 @@ export function previewTerrain(
     warningKey = 'msg.terrain.heldBy';
     warningVars = { list: world.blockerSummary(tiles) };
   }
+  // New water that links two bodies at different levels evens them out; the higher one drops.
+  if (!reasonKey && !warningKey && isDigWaterTool(tool.id) && newWaterLevel(world, tool.id, freeCells, startHeight).mixed) {
+    warningKey = 'msg.terrain.waterEvensOut';
+  }
 
   const allowed = !reasonKey;
   return {
@@ -428,10 +460,36 @@ export function previewTerrain(
     heightDelta: Math.round(heightDelta * 10) / 10,
     cost: Math.max(0, Math.round(cost)),
     costPerSecond: Math.max(0, Math.round(costPerSecond)),
+    areaCells,
+    targetHeight: targetHeight === undefined ? undefined : Math.round(targetHeight * 10) / 10,
     brushKey,
     strength: options.strength,
     locked,
   };
+}
+
+/** Pond, Lake and Canal dig ground and fill it with water. */
+export function isDigWaterTool(toolId: TerrainToolId): boolean {
+  return toolId === 'pond' || toolId === 'lake' || toolId === 'canal';
+}
+
+/**
+ * Water level and bed for a Pond / Lake / Canal on these cells. New water that
+ * touches existing water joins it at that body's level, so one body never has
+ * two levels; otherwise the level comes from the ground where the stroke began.
+ */
+export function newWaterLevel(
+  world: TerrainWorld,
+  toolId: TerrainToolId,
+  cells: TileCoord[],
+  startHeight: number,
+): { level: number; bed: number; depth: number; mixed: boolean } {
+  const water = TERRAIN.waterTools;
+  const offset = toolId === 'pond' ? water.pondWaterOffset : toolId === 'lake' ? water.lakeWaterOffset : water.canalWaterOffset;
+  const depth = toolId === 'pond' ? water.pondDepth : toolId === 'lake' ? water.lakeDepth : water.canalDepth;
+  const join = world.waterJoin(cells);
+  const level = join ? join.level : startHeight - offset;
+  return { level, bed: level - depth, depth, mixed: join?.mixed ?? false };
 }
 
 export function formatBrushMeters(key: string): number {

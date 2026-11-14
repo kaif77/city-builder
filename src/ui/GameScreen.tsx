@@ -421,24 +421,30 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const name = t(tool?.labelKey ?? 'bar.terrain');
     const free = world.treasury === null;
     const cost = free ? t('terrain.freeInSandbox') : formatMoney(terrain.cost);
+    // Brushes that keep working while held are priced per second; the rest per click.
+    const perSecond = free
+      ? t('terrain.freeInSandbox')
+      : t('terrain.preview.perSecond', { cost: formatMoney(terrain.costPerSecond) });
+    const brushVars = { tool: name, brush: terrain.brushKey, strength: terrain.strength };
     let text: string;
-    if (tool?.shape === 'brush') {
+    if (terrain.tool === 'level' && terrain.targetHeight !== undefined) {
+      text = String(t('terrain.preview.level', { ...brushVars, height: terrain.targetHeight.toFixed(1), cost: perSecond }));
+    } else if (terrain.tool === 'pond') {
+      text = String(t('terrain.preview.dig', { ...brushVars, delta: terrain.heightDelta.toFixed(1), cost }));
+    } else if (terrain.tool === 'beach') {
+      text = String(t('terrain.preview.paint', { ...brushVars, cost }));
+    } else if (tool?.shape === 'brush') {
       const delta = terrain.heightDelta;
       text = String(
-        t('terrain.preview.live', {
-          tool: name,
-          delta: `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`,
-          cost: free ? t('terrain.freeInSandbox') : formatMoney(terrain.costPerSecond),
-          brush: terrain.brushKey,
-          strength: terrain.strength,
-        }),
+        t('terrain.preview.live', { ...brushVars, delta: `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`, cost: perSecond }),
       );
     } else if (tool?.shape === 'stamp') {
       text = String(t('terrain.preview.stamp', { tool: name, cost }));
     } else {
-      text = String(t('terrain.preview.area', { tool: name, cells: terrain.tiles.length, cost }));
+      text = String(t('terrain.preview.area', { tool: name, count: terrain.areaCells, cost }));
     }
-    if (result.warningKey) text += ` · ${reasonText('terrain.preview.warning', result.warningVars)}`;
+    if (result.warningKey === 'msg.terrain.heldBy') text += ` · ${reasonText('terrain.preview.warning', result.warningVars)}`;
+    else if (result.warningKey) text += ` · ${reasonText(result.warningKey, result.warningVars)}`;
     return text;
   };
 

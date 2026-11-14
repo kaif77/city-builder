@@ -434,6 +434,58 @@ export class TerrainWorld {
     return out;
   }
 
+  /** True when any of these cells lies on the map edge (sea, or a river that flows off the map). */
+  touchesEdge(indices: number[]): boolean {
+    const last = this.size - 1;
+    for (const index of indices) {
+      const x = index % this.size;
+      const z = (index - x) / this.size;
+      if (x === 0 || z === 0 || x === last || z === last) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The level new water on these cells must take so one connected body keeps
+   * one level (terrain.md aspect 2 and 21). Water under or beside the cells
+   * decides it; when that water already has several levels, water that reaches
+   * the map edge (the sea, rivers) keeps its level, otherwise the lowest wins.
+   * `mixed` = the joined water does not share one level yet and must be evened out.
+   * Returns null when no water touches the cells.
+   */
+  waterJoin(cells: Array<{ x: number; z: number }>): { level: number; mixed: boolean } | null {
+    const levels = new Set<number>();
+    const starts: Array<{ x: number; z: number }> = [];
+    const look = (x: number, z: number) => {
+      if (!this.isWater(x, z)) return;
+      levels.add(this.waterLevelAt(x, z));
+      starts.push({ x, z });
+    };
+    for (const cell of cells) {
+      look(cell.x, cell.z);
+      look(cell.x - 1, cell.z);
+      look(cell.x + 1, cell.z);
+      look(cell.x, cell.z - 1);
+      look(cell.x, cell.z + 1);
+    }
+    if (levels.size === 0) return null;
+    // One level next to the cells: the body is already even, no need to walk it
+    // (keeps the hover cheap beside a big sea).
+    if (levels.size === 1) return { level: levels.values().next().value as number, mixed: false };
+    const body = this.waterBodyCells(starts);
+    let low = Infinity;
+    let edgeLow = Infinity;
+    const last = this.size - 1;
+    for (const index of body) {
+      const level = this.waterLevels[index];
+      low = Math.min(low, level);
+      const x = index % this.size;
+      const z = (index - x) / this.size;
+      if (x === 0 || z === 0 || x === last || z === last) edgeLow = Math.min(edgeLow, level);
+    }
+    return { level: Number.isFinite(edgeLow) ? edgeLow : low, mixed: true };
+  }
+
   /** Remove the connected water body under a cell, returning the cells that changed. */
   removeWaterBodyAt(x: number, z: number): Array<{ x: number; z: number }> {
     const cells = this.waterBodyCells([{ x, z }]).map((index) => this.cellFromIndex(index));

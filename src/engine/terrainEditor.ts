@@ -6,6 +6,7 @@ import {
   brushKeyForTool,
   brushWeight,
   costMultiplier,
+  newWaterLevel,
   previewTerrain,
   riseRate,
   stampDiameter,
@@ -93,7 +94,9 @@ export class TerrainEditor {
     this.resetStroke();
     this.options = { ...options };
     const check = this.preview(tile, toolId, options, null);
-    if (!check.allowed) {
+    // A Lake or Canal may start on water and drag out onto land; the shape is checked on release.
+    const startsOnWater = check.reasonKey === 'msg.terrain.alreadyWater' && isOneShot(toolDef(toolId));
+    if (!check.allowed && !startsOnWater) {
       return { ok: false, changed: false, spent: 0, reasonKey: check.reasonKey ?? undefined, reasonVars: check.reasonVars };
     }
     this.active = true;
@@ -228,6 +231,8 @@ export class TerrainEditor {
     if (!preview.allowed) {
       const reason = preview.reasonKey ?? 'msg.place.offMap';
       if (reason === 'msg.money.notEnough') return this.stop(reason, preview.reasonVars);
+      // A Pond brush held over the water it just made: nothing more to do, no message.
+      if (reason === 'msg.terrain.alreadyWater' && tool.shape === 'brush') return { ok: true, changed: false, spent: this.spent };
       // Max height, held cells etc.: the stroke stays open, the message shows once.
       if (reason === this.lastReason) return { ok: false, changed: false, spent: this.spent };
       this.lastReason = reason;
@@ -333,23 +338,17 @@ export class TerrainEditor {
         });
       }
     } else if (toolId === 'pond' || toolId === 'lake' || toolId === 'canal') {
-      const startHeight = this.startHeight;
-      const water = TERRAIN.waterTools;
-      const offset = toolId === 'pond' ? water.pondWaterOffset : toolId === 'lake' ? water.lakeWaterOffset : water.canalWaterOffset;
-      const depth = toolId === 'pond' ? water.pondDepth : toolId === 'lake' ? water.lakeDepth : water.canalDepth;
-      const level = startHeight - offset;
-      const bed = level - depth;
-      let newCells = 0;
-      for (const cell of cells) {
-        forCorners(cell, (x, z) => want(x, z, Math.min(world.cornerHeight(x, z), bed), 1));
-        if (!world.isWater(cell.x, cell.z)) newCells += 1;
-      }
+      // New water joins any water it touches at that body's level (one body, one level).
+      const { level, bed, mixed } = newWaterLevel(world, toolId, cells, this.startHeight);
+      // Cells that are already water are left alone: no deeper dig, no new charge.
+      const dry = cells.filter((cell) => !world.isWater(cell.x, cell.z));
+      for (const cell of dry) forCorners(cell, (x, z) => want(x, z, Math.min(world.cornerHeight(x, z), bed), 1));
       // Water levels are set after the ground is dug (below).
       cost +=
         toolId === 'canal'
-          ? newCells * CELL_METERS * TERRAIN.cost.canalPerMetre
-          : newCells * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre;
-      this.pendingWater = { cells, level };
+          ? dry.length * CELL_METERS * TERRAIN.cost.canalPerMetre
+          : dry.length * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre;
+      this.pendingWater = { cells: dry, level, mixed };
     } else if (toolId === 'beach') {
       let newSand = 0;
       for (const cell of cells) {
@@ -389,8 +388,17 @@ export class TerrainEditor {
     let volume = 0;
     for (const target of cornerTargets.values()) volume += this.setCorner(target.x, target.z, target.value);
 
+    // Ground raised above a water surface leaves no hidden water behind (B-05).
+    this.drainBuriedWater(cornerTargets.values());
+
     if (this.pendingWater) {
-      for (const cell of this.pendingWater.cells) world.setWaterLevel(cell.x, cell.z, this.pendingWater.level);
+      const { level, mixed } = this.pendingWater;
+      for (const cell of this.pendingWater.cells) {
+        this.recordCellIndex(world.cellIndex(cell.x, cell.z));
+        world.setWaterLevel(cell.x, cell.z, level);
+      }
+      // Two bodies with different levels just met: even the whole body out.
+      if (mixed) this.levelBody(this.pendingWater.cells, level);
       this.pendingWater = null;
     }
 
@@ -412,7 +420,43 @@ export class TerrainEditor {
     return { ok: true, changed: volume > 0 || cost > 0, spent: this.spent };
   }
 
-  private pendingWater: { cells: TileCoord[]; level: number } | null = null;
+  private pendingWater: { cells: TileCoord[]; level: number; mixed: boolean } | null = null;
+
+  /** Clear stored water from cells around moved corners whose ground is now at or above it. */
+  private drainBuriedWater(corners: Iterable<{ x: number; z: number }>): void {
+    const world = this.world;
+    const seen = new Set<number>();
+    const drained: TileCoord[] = [];
+    for (const corner of corners) {
+      for (let dz = -1; dz <= 0; dz += 1) {
+        for (let dx = -1; dx <= 0; dx += 1) {
+          const x = corner.x + dx;
+          const z = corner.z + dz;
+          if (!world.inBounds(x, z)) continue;
+          const index = world.cellIndex(x, z);
+          if (seen.has(index)) continue;
+          seen.add(index);
+          const level = world.waterLevels[index];
+          if (!Number.isFinite(level) || world.isWater(x, z)) continue;
+          this.recordCellIndex(index);
+          world.waterLevels[index] = -Infinity;
+          drained.push({ x, z });
+        }
+      }
+    }
+    if (drained.length > 0) world.markCellsDirty(drained);
+  }
+
+  /** Set every cell of the connected body to one level; cells left above it go dry. */
+  private levelBody(cells: TileCoord[], level: number): void {
+    const world = this.world;
+    const body = world.waterBodyCells(cells);
+    for (const index of body) {
+      this.recordCellIndex(index);
+      world.waterLevels[index] = level > world.cellHeightAtIndex(index) + 0.01 ? level : -Infinity;
+    }
+    world.markCellsDirty(body.map((index) => world.cellFromIndex(index)));
+  }
 
   private neighbourAverage(cx: number, cz: number): number {
     let total = 0;

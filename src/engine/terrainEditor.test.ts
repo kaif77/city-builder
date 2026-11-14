@@ -141,11 +141,11 @@ describe('brush sizes, strength and edge', () => {
     expect(hard.world.cornerHeight(19, 19)).toBeCloseTo(hard.world.cornerHeight(20, 20), 5);
   });
 
-  it('the live label numbers match the brush: +2.6 m, ≈666/s, M, 50 %', () => {
+  it('the live label numbers match the brush: +2.6 m, M (2×2 cells = 9 corners), 50 %', () => {
     const { world } = setup();
     const preview = previewTerrain(world, 'raise', { x: 10, z: 10 }, { ...HARD, money: world.treasury, mode: 'classic', residents: 0 });
     expect(preview.heightDelta).toBe(2.6);
-    expect(preview.costPerSecond).toBe(Math.round(4 * CELL_AREA * 2.6));
+    expect(preview.costPerSecond).toBe(Math.round(9 * CELL_AREA * 2.6));
     expect(preview.brushKey).toBe('M');
     expect(preview.strength).toBe(50);
     expect(preview.allowed).toBe(true);
@@ -558,5 +558,210 @@ describe('slope tiers for building (terrain.md aspect 2)', () => {
     expect(slopeTier(15)).toEqual({ tier: 'plinth', costMult: 1.25 });
     expect(slopeTier(30)).toEqual({ tier: 'lower-floor', costMult: 1.5 });
     expect(slopeTier(40)).toEqual({ tier: 'blocked', costMult: 0 });
+  });
+});
+
+/** Distinct water levels in the connected body under a cell. */
+function bodyLevels(world: TerrainWorld, x: number, z: number): number[] {
+  const levels = new Set(world.waterBodyCells([{ x, z }]).map((index) => world.waterLevels[index]));
+  return [...levels];
+}
+
+const sandboxOpts = (world: TerrainWorld) => ({ ...HARD, money: world.treasury, mode: world.meta.mode, residents: 0 });
+
+/** Sea along the west edge (x 0–3) at level 0, land at 10 m elsewhere. */
+function seaWorld(mode: ModeId = 'sandbox') {
+  const water = [];
+  for (let z = 0; z < 32; z += 1) for (let x = 0; x < 4; x += 1) water.push({ x, z });
+  const world = flatWorld({ size: 32, mode, water, waterLevel: 0 });
+  const bus = new CommandBus();
+  return { world, bus, editor: new TerrainEditor(world, bus) };
+}
+
+describe('water bodies keep one level (bug hunt B-01, B-02, B-06)', () => {
+  it('Pond on its own pond is refused as "already water": no dig, no charge, no undo step', () => {
+    const { world, bus, editor } = setup();
+    hold(editor, 'pond', { x: 20, z: 20 }, 0.5);
+    const before = snapshot(world);
+    const preview = editor.preview({ x: 20, z: 20 }, 'pond', HARD, null);
+    expect(preview.allowed).toBe(false);
+    expect(preview.reasonKey).toBe('msg.terrain.alreadyWater');
+    const result = editor.begin('pond', { x: 20, z: 20 }, HARD);
+    expect(result.ok).toBe(false);
+    expect(result.reasonKey).toBe('msg.terrain.alreadyWater');
+    editor.finish();
+    expect(snapshot(world)).toEqual(before);
+    expect(bus.undoCount).toBe(1);
+  });
+
+  it('Lake and Canal on existing water are refused the same way', () => {
+    const { world, editor } = setup();
+    drag(editor, 'lake', { x: 10, z: 10 }, { x: 14, z: 13 });
+    const before = snapshot(world);
+    expect(drag(editor, 'lake', { x: 11, z: 11 }, { x: 13, z: 12 }).reasonKey).toBe('msg.terrain.alreadyWater');
+    expect(drag(editor, 'canal', { x: 11, z: 11 }, { x: 13, z: 11 }).reasonKey).toBe('msg.terrain.alreadyWater');
+    expect(snapshot(world)).toEqual(before);
+  });
+
+  it('a Pond brush held still keeps working quietly (no message every frame)', () => {
+    const { editor } = setup();
+    const results = hold(editor, 'pond', { x: 20, z: 20 }, 1);
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.some((result) => result.reasonKey)).toBe(false);
+  });
+
+  it('a Lake over half of a pond joins it at the pond level and charges only the new cells', () => {
+    const { world, editor } = setup();
+    hold(editor, 'pond', { x: 20, z: 20 }, 0.5); // cells 19–20 × 19–20
+    const pondLevel = world.waterLevelAt(20, 20);
+    const pondBed = world.cornerHeight(20, 20);
+    const money = world.treasury as number;
+    drag(editor, 'lake', { x: 19, z: 19 }, { x: 22, z: 20 }); // 8 cells, 4 already water
+    expect(bodyLevels(world, 20, 20)).toEqual([pondLevel]);
+    expect(world.cornerHeight(20, 20), 'the pond is not dug deeper').toBeCloseTo(pondBed, 5);
+    expect(world.isWater(22, 20)).toBe(true);
+    const fill = 4 * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre;
+    const spent = money - (world.treasury as number);
+    expect(spent).toBeGreaterThan(fill);
+    // Only the 4 new cells were dug: at most their 3 × 3 corners lowered to the bed.
+    expect(spent).toBeLessThan(fill + 3 * 3 * (10 - (pondLevel - TERRAIN.waterTools.lakeDepth)) * CELL_AREA + 1);
+  });
+
+  it('every order of Pond / Lake / Canal on and beside one spot leaves one level per body', () => {
+    const orders: Array<Array<TerrainToolId>> = [
+      ['pond', 'lake', 'pond'],
+      ['lake', 'pond', 'canal'],
+      ['canal', 'pond', 'lake'],
+      ['pond', 'canal', 'lake', 'pond'],
+    ];
+    for (const order of orders) {
+      const { world, editor } = setup('sandbox');
+      order.forEach((tool, step) => {
+        const at = { x: 20 + step, z: 20 + (step % 2) };
+        if (tool === 'pond') hold(editor, tool, at, 0.5);
+        else drag(editor, tool, at, { x: at.x + 3, z: at.z + 1 });
+      });
+      expect(bodyLevels(world, 20, 20), order.join(' → ')).toHaveLength(1);
+    }
+  });
+
+  it('a pond that joins two ponds of different levels evens the whole body out (lowest level)', () => {
+    const world = flatWorld({ size: 32, mode: 'sandbox' });
+    // Two ponds at different heights, with one dry cell between them.
+    for (const [x, level] of [[10, 9], [12, 7]] as const) {
+      for (let dz = 0; dz <= 1; dz += 1) for (let dx = 0; dx <= 1; dx += 1) world.setCornerHeight(x + dx, 10 + dz, 5);
+      world.setWaterLevel(x, 10, level);
+    }
+    const bus = new CommandBus();
+    const editor = new TerrainEditor(world, bus);
+    const before = snapshot(world);
+    const warn = editor.preview({ x: 11, z: 10 }, 'pond', { ...HARD, brushKey: 'S' }, null);
+    expect(warn.allowed).toBe(true);
+    expect(warn.warningKey, 'the hover warns that the levels will even out').toBe('msg.terrain.waterEvensOut');
+    hold(editor, 'pond', { x: 11, z: 10 }, 0.25, { ...HARD, brushKey: 'S' });
+    expect(world.isWater(11, 10)).toBe(true);
+    expect(bodyLevels(world, 11, 10)).toEqual([7]);
+    bus.undo();
+    expect(snapshot(world), 'undo brings both old levels back').toEqual(before);
+  });
+
+  it('Pond on the sea is refused; a Pond on the shore joins the sea at sea level and leaves it at 0', () => {
+    const { world, editor } = seaWorld();
+    expect(editor.begin('pond', { x: 1, z: 10 }, HARD).reasonKey).toBe('msg.terrain.alreadyWater');
+    editor.finish();
+    hold(editor, 'pond', { x: 5, z: 10 }, 0.5); // cells 4–5: touches the sea at x 3
+    expect(world.isWater(4, 10)).toBe(true);
+    expect(world.waterLevelAt(4, 10)).toBe(TERRAIN.seaLevel);
+    expect(bodyLevels(world, 0, 0)).toEqual([TERRAIN.seaLevel]);
+  });
+
+  it('new water touching the sea and a lower pond at once evens them to sea level', () => {
+    const { world, bus, editor } = seaWorld();
+    // A pond at -1.5 m, one dry cell away from the sea (x 3).
+    for (let dz = 0; dz <= 1; dz += 1) for (let dx = 0; dx <= 1; dx += 1) world.setCornerHeight(5 + dx, 20 + dz, -3);
+    world.setWaterLevel(5, 20, -1.5);
+    const before = snapshot(world);
+    hold(editor, 'pond', { x: 4, z: 20 }, 0.25, { ...HARD, brushKey: 'S' });
+    expect(world.isWater(4, 20)).toBe(true);
+    expect(bodyLevels(world, 0, 0)).toEqual([TERRAIN.seaLevel]);
+    expect(world.waterLevelAt(5, 20)).toBe(TERRAIN.seaLevel);
+    bus.undo();
+    expect(snapshot(world)).toEqual(before);
+  });
+});
+
+describe('Fill water on big water (bug hunt B-03)', () => {
+  it('the sea (water on the map edge) cannot be drained, and nothing changes', () => {
+    const { world, bus, editor } = seaWorld('classic');
+    const preview = editor.preview({ x: 1, z: 10 }, 'fill-water', HARD, null);
+    expect(preview.allowed).toBe(false);
+    expect(preview.reasonKey).toBe('msg.terrain.cantDrainSea');
+    const before = snapshot(world);
+    expect(drag(editor, 'fill-water', { x: 1, z: 10 }, { x: 1, z: 10 }).ok).toBe(false);
+    expect(snapshot(world)).toEqual(before);
+    expect(bus.undoCount).toBe(0);
+  });
+
+  it('the label counts the whole body that will be drained, not the pointer box', () => {
+    const world = flatWorld({ size: 32, water: [{ x: 5, z: 5 }, { x: 6, z: 5 }, { x: 7, z: 5 }] });
+    const preview = previewTerrain(world, 'fill-water', { x: 5, z: 5 }, sandboxOpts(world));
+    expect(preview.tiles).toHaveLength(1);
+    expect(preview.areaCells).toBe(3);
+    expect(preview.cost).toBe(Math.round(3 * CELL_AREA * TERRAIN.cost.waterFillPerSquareMetre));
+  });
+});
+
+describe('the live cost label matches the real charge (bug hunt B-04)', () => {
+  for (const tool of ['raise', 'lower'] as const) {
+    for (const brushKey of ['S', 'M', 'L', 'XL']) {
+      for (const soft of [true, false]) {
+        it(`${tool} ${brushKey} ${soft ? 'soft' : 'hard'}: 1 s costs what the label says per second`, () => {
+          const { world, editor } = setup('classic', 64);
+          const options = { brushKey, strength: 50, soft };
+          const preview = previewTerrain(world, tool, { x: 30, z: 30 }, { ...options, money: world.treasury, mode: 'classic', residents: 0 });
+          hold(editor, tool, { x: 30, z: 30 }, 1, options);
+          const spent = 100000 - (world.treasury as number);
+          expect(Math.abs(spent - preview.costPerSecond)).toBeLessThanOrEqual(Math.max(1, preview.costPerSecond * 0.01));
+        });
+      }
+    }
+  }
+
+  it('next to a building, the label leaves out the corners that cannot move', () => {
+    const world = flatWorld({ size: 32, scenery: [scenery('shed', 10, 10, 2, 2)] });
+    const editor = new TerrainEditor(world, new CommandBus());
+    const preview = previewTerrain(world, 'raise', { x: 12, z: 11 }, { ...HARD, money: world.treasury, mode: 'classic', residents: 0 });
+    hold(editor, 'raise', { x: 12, z: 11 }, 1);
+    const spent = 100000 - (world.treasury as number);
+    expect(Math.abs(spent - preview.costPerSecond)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('ground raised over water (bug hunt B-05)', () => {
+  it('raising a pond above its water drains it fully (no hidden water), and undo brings it back', () => {
+    const { world, bus, editor } = setup('sandbox');
+    hold(editor, 'pond', { x: 20, z: 20 }, 0.5);
+    const before = snapshot(world);
+    hold(editor, 'raise', { x: 20, z: 20 }, 3, { ...HARD, strength: 100 });
+    for (let z = 19; z <= 20; z += 1) {
+      for (let x = 19; x <= 20; x += 1) {
+        expect(world.isWater(x, z)).toBe(false);
+        expect(world.waterLevelAt(x, z)).toBe(-Infinity);
+      }
+    }
+    // The cell can be made into a pond again, from scratch.
+    expect(editor.preview({ x: 20, z: 20 }, 'pond', HARD, null).allowed).toBe(true);
+    bus.undo();
+    expect(snapshot(world)).toEqual(before);
+  });
+
+  it('raising only part of a pond leaves the rest as water at the same level', () => {
+    const { world, editor } = setup('sandbox');
+    drag(editor, 'lake', { x: 10, z: 10 }, { x: 17, z: 10 });
+    const level = world.waterLevelAt(10, 10);
+    hold(editor, 'raise', { x: 10, z: 10 }, 3, { brushKey: 'S', strength: 100, soft: false });
+    expect(world.waterLevelAt(10, 10)).toBe(-Infinity);
+    expect(world.isWater(15, 10)).toBe(true);
+    expect(bodyLevels(world, 15, 10)).toEqual([level]);
   });
 });

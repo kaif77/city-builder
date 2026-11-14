@@ -67,6 +67,13 @@ describe('languages', () => {
     expect(instance.t('msg.lock.style', { n: 2000 })).toBe('This style unlocks at 2000 residents.');
   });
 
+  it('says "1 cell" and "5 cells" in the terrain area label', async () => {
+    const instance = createI18n();
+    await instance.init();
+    expect(instance.t('terrain.preview.area', { tool: 'Lake', count: 1, cost: 'X' })).toBe('Lake · 1 cell · X');
+    expect(instance.t('terrain.preview.area', { tool: 'Lake', count: 5, cost: 'X' })).toBe('Lake · 5 cells · X');
+  });
+
   it('has no empty translation values', () => {
     for (const [language, bundle] of Object.entries(languages)) {
       for (const [key, value] of Object.entries(flattenValues(bundle as Record<string, unknown>))) {
@@ -86,7 +93,8 @@ describe('languages', () => {
         used.add(match[1]);
       }
     }
-    const missing = [...used].filter((key) => !base.has(key));
+    // Plural keys live as key_one / key_other (i18next picks one from `count`).
+    const missing = [...used].filter((key) => !base.has(key) && !(base.has(`${key}_one`) && base.has(`${key}_other`)));
     expect(missing, `missing keys: ${missing.join(', ')}`).toEqual([]);
   });
 

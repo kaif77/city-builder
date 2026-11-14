@@ -16,6 +16,15 @@ type Terra = {
   };
 };
 
+type PondWorld = {
+  start: { x: number; z: number };
+  cellHeight: (x: number, z: number) => number;
+  setCornerHeight: (x: number, z: number, value: number) => void;
+  setWaterLevel: (x: number, z: number, level: number) => void;
+  markCellsDirty: (cells: Array<{ x: number; z: number }>) => void;
+  touch: () => number;
+};
+
 async function sceneryCell(page: Page) {
   return page.evaluate(() => {
     const world = (window as unknown as { __terra: Terra }).__terra.world;
@@ -159,7 +168,18 @@ test.describe('Terrain tools', () => {
     await startCity(page, { mode: 'sandbox', map: 'coral-bay' });
     await openTerrain(page);
     const start = await page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.start);
-    // A dry cell and a sea cell for Fill water.
+    // A small inland pond for Fill water (the sea itself cannot be drained).
+    const pond = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: { world: PondWorld } }).__terra.world;
+      const x = world.start.x - 12;
+      const z = world.start.z - 12;
+      const level = world.cellHeight(x, z) - 0.5;
+      for (let dz = 0; dz <= 1; dz += 1) for (let dx = 0; dx <= 1; dx += 1) world.setCornerHeight(x + dx, z + dz, level - 2);
+      world.setWaterLevel(x, z, level);
+      world.markCellsDirty([{ x, z }]);
+      world.touch();
+      return { x, z };
+    });
     const sea = await page.evaluate(() => {
       const world = (window as unknown as { __terra: Terra }).__terra.world;
       for (let z = 0; z < world.size; z += 1) {
@@ -171,7 +191,7 @@ test.describe('Terrain tools', () => {
     for (const tool of terrain.tools) {
       await page.getByTestId(`terrain-tool-${tool.id}`).click();
       await expect(page.getByTestId(`terrain-tool-${tool.id}`)).toHaveAttribute('aria-pressed', 'true');
-      const target = tool.id === 'fill-water' ? sea : { x: start.x + 10, z: start.z + 10 };
+      const target = tool.id === 'fill-water' ? pond : { x: start.x + 10, z: start.z + 10 };
       await centerOn(page, target.x, target.z);
       const label = await hoverCell(page, target.x, target.z);
       await expect(label, tool.id).toHaveAttribute('data-allowed', 'true');
@@ -180,6 +200,12 @@ test.describe('Terrain tools', () => {
       expect(text).not.toContain('{');
       expect(text).not.toContain('terrain.');
     }
+    // Fill water over the sea is red: the sea can't be drained (bug hunt B-03).
+    await page.getByTestId('terrain-tool-fill-water').click();
+    await centerOn(page, sea.x, sea.z);
+    const seaLabel = await hoverCell(page, sea.x, sea.z);
+    await expect(seaLabel).toHaveAttribute('data-allowed', 'false');
+    await expect(seaLabel).toContainText("can't be drained");
     expect(errors).toEqual([]);
   });
 
