@@ -65,7 +65,9 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Tooltip on cards: lanes, speed, capacity, cost per tile, upkeep.
 
 ## 6. Feedback
-- Ghost road in green (valid) or red (blocked) with the blocker label.
+- **Hover cursor (required, shows BEFORE the first click):** as soon as the Roads tool is armed and the pointer is over the map, a square (one tile, snapped to the grid) follows the pointer. Green = a road can start here; red (with hatching) = it cannot, with the reason label ("Can't build the road here: a house is in the way", water too wide, off the map, not enough money). The "Drag: a road at any angle…" hint sits under the pointer. See reference screenshots 115 and 31.
+- While dragging, the same tile marker stays on the end point, and the whole ghost road is green (valid) or red (blocked) with the blocker label. The marker updates on every pointer move, not only on click.
+- Touch: no hover exists, so the marker appears on first touch-down and the "Build" button stays disabled while it is red.
 - Live cost and length label; grade % shown when > 3 %.
 - On build: road "paints" along the curve (200 ms), lamps pop in, a soft brush sound.
 - Advisor post on first road.
@@ -123,6 +125,7 @@ Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces
 - Undo/redo per variant; undo blocked when a building depends on the road.
 - Lifecycle transitions in aspect 20 each have one test.
 - Snap tests: end snap within 6 m, side snap, 15° step with Shift.
+- Hover cursor: Given the Roads tool armed and the pointer over free ground (no click), Then the tile marker exists, is green and snapped to the grid. Given the pointer over a house, water wider than the max span, or the map edge, Then it is red with the matching message and a hatch pattern. Given money 1 below the cost of one tile, Then red with `msg.money.notEnough`. Given Esc or another tool, Then the marker is removed. A Playwright test hovers the map and checks both colours.
 
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. Not built yet.
@@ -161,6 +164,8 @@ Values **approved by the owner as starting values on 2026-11-13**; stored in `ro
 
 | From | To | Condition | Blocked by | People / money / vehicles |
 | --- | --- | --- | --- | --- |
+| none | Hover | Tool active, pointer over the map | — | None (marker green or red, no cost) |
+| Hover | Preview | Drag starts on a green tile | red tile: nothing starts | — |
 | none | Preview | Tool active, drag starts | — | — |
 | Preview | Built | Release, all validations pass | aspect 3 rules | Cost charged |
 | Preview | none | Esc, tool switch, invalid release | — | No cost |
