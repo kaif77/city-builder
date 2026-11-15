@@ -7,6 +7,7 @@ type Terra = {
     start: { x: number; z: number };
     size: number;
     treasury: number | null;
+    population: number;
     isWater: (x: number, z: number) => boolean;
     slopePercent: (x: number, z: number) => number;
     occupantAt: (x: number, z: number) => unknown;
@@ -1084,5 +1085,208 @@ test.describe('Phase 2 piece F-2.2 (Freebuff): the road settings row', () => {
     for (const id of ['road-shape-straight', 'road-profile-level', 'road-level-up', 'road-side']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
+  });
+});
+
+test.describe('Phase 2 piece C-2.5a (Freebuff): bulldozing a road tile', () => {
+  async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }) {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+  }
+
+  async function roadAt(page: Page, x: number, z: number) {
+    return page.evaluate(
+      ([cx, cz]) => {
+        const world = (window as unknown as {
+          __terra: { world: { cellIndex: (x: number, z: number) => number; roadCells: Set<number> } };
+        }).__terra.world;
+        return world.roadCells.has(world.cellIndex(cx, cz));
+      },
+      [x, z],
+    );
+  }
+
+  test('one click on a road tile takes that tile away, refunds it and undo puts it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    expect(await roadCount(page)).toBe(1);
+    const moneyAfterRoad = await money(page);
+
+    // Bulldoze the middle tile of the road: the road is cut in two there.
+    await page.keyboard.press('b');
+    const middle = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.move(middle.x, middle.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await roadAt(page, row.x + 4, row.z)).toBe(false);
+    expect(await roadCount(page)).toBe(2);
+    expect(await money(page)).toBeGreaterThan(moneyAfterRoad as number);
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    // One undo puts the whole road back and takes the refund back.
+    await page.getByTestId('undo').click();
+    expect(await roadAt(page, row.x + 4, row.z)).toBe(true);
+    expect(await roadCount(page)).toBe(1);
+    expect(await money(page)).toBe(moneyAfterRoad);
+    expect(errors).toEqual([]);
+  });
+});
+
+type RoadHook = {
+  junctions: () => Array<{ id: string; x: number; z: number; arms: number; roundabout: { size: string; island: string } | null }>;
+  planRoundabout: (nodeId: string, sizeId: string, islandId: string) => { allowed: boolean; reasonKey: string | null; cost: number };
+  commitRoundabout: (nodeId: string, sizeId: string, islandId: string) => boolean;
+};
+
+test.describe('Phase 2 piece C-2.3 (Freebuff): junctions and roundabouts', () => {
+  async function junctions(page: Page) {
+    return page.evaluate(() => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.junctions());
+  }
+
+  async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }) {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+  }
+
+  async function ready(page: Page) {
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    return row;
+  }
+
+  test('a drag onto the side of a road builds a three-arm T junction, and undo restores the road', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    expect(await roadCount(page)).toBe(1);
+    // A stub from the middle of the row: its start snaps to the road side and cuts it there.
+    await drag(page, await cellPoint(page, row.x + 4, row.z), await cellPoint(page, row.x + 4, row.z + 4));
+    const list = await junctions(page);
+    expect(list).toHaveLength(1);
+    expect(list[0].arms).toBe(3);
+    expect(Math.round(list[0].x / 8 - 0.5)).toBe(row.x + 4);
+    expect(Math.round(list[0].z / 8 - 0.5)).toBe(row.z);
+    expect(await roadCount(page)).toBe(3); // the row split in two, plus the stub
+    await page.getByTestId('undo').click();
+    expect((await junctions(page)).length).toBe(0);
+    expect(await roadCount(page)).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('a crossing builds a four-arm junction; the hover preview stays green over it', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    // Start two cells above the row and drag through it, so the crossing sits at row.x+4.
+    await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
+    const list = await junctions(page);
+    expect(list).toHaveLength(1);
+    expect(list[0].arms).toBe(4);
+    expect(await roadCount(page)).toBe(4); // the row split in two, plus two new stretches
+    // Hovering the crossing again: the drag over existing road is free (noop), never red.
+    const point = await cellPoint(page, row.x + 4, row.z + 2);
+    await page.mouse.move(point.x - 4, point.y - 4);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toBeVisible();
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    expect(errors).toEqual([]);
+  });
+
+  test('a junction too close to another junction is refused with a toast', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    await drag(page, await cellPoint(page, row.x + 4, row.z), await cellPoint(page, row.x + 4, row.z + 4));
+    expect((await junctions(page)).length).toBe(1);
+    // One cell over is within the 16 m spacing: refused, nothing built.
+    await drag(page, await cellPoint(page, row.x + 5, row.z), await cellPoint(page, row.x + 5, row.z + 4));
+    await expect(page.getByTestId('toast')).toBeVisible();
+    expect((await junctions(page)).length).toBe(1);
+    expect(await roadCount(page)).toBe(3);
+    expect(errors).toEqual([]);
+  });
+
+  test('a shallow-angle crossing is refused with a toast, and the row stays whole', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 10, row.z));
+    // Free shape draws one line at any angle: this one meets the row at well under 20°.
+    await page.getByTestId('road-shape-free').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z - 2), await cellPoint(page, row.x + 9, row.z));
+    await expect(page.getByTestId('toast')).toBeVisible();
+    expect((await junctions(page)).length).toBe(0);
+    expect(await roadCount(page)).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('the roundabout converts a crossing, is undone and redone, and removes again for a refund', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
+    const junction = (await junctions(page))[0];
+    expect(junction.roundabout).toBeNull();
+    const before = await money(page);
+    // A new city has no residents, so the small roundabout is still locked.
+    const locked = await page.evaluate(
+      ({ id }) => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.planRoundabout(id, 'small', 'grass'),
+      { id: junction.id },
+    );
+    expect(locked.allowed).toBe(false);
+    expect(locked.reasonKey).toBe('msg.lock.population');
+    // Grow past the unlock population; the HUD redraw picks the new number up.
+    await page.evaluate(() => {
+      (window as unknown as { __terra: Terra }).__terra.world.population = 5000;
+    });
+    await expect(page.getByTestId('population')).toContainText('5,000');
+    const plan = await page.evaluate(
+      ({ id }) => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.planRoundabout(id, 'small', 'grass'),
+      { id: junction.id },
+    );
+    expect(plan.allowed).toBe(true);
+    expect(plan.cost).toBeGreaterThan(0);
+    await page.evaluate(
+      ({ id }) => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.commitRoundabout(id, 'small', 'grass'),
+      { id: junction.id },
+    );
+    const built = (await junctions(page))[0];
+    expect(built.roundabout).toEqual({ size: 'small', island: 'grass' });
+    const spent = (before as number) - ((await money(page)) as number);
+    expect(spent).toBeCloseTo(plan.cost, 0);
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    // Undo puts the plain crossing back; redo rebuilds it.
+    await page.getByTestId('undo').click();
+    expect((await junctions(page))[0].roundabout).toBeNull();
+    expect(await money(page)).toBe(before);
+    await page.getByTestId('redo').click();
+    expect((await junctions(page))[0].roundabout).toEqual({ size: 'small', island: 'grass' });
+    expect(await money(page)).toBe(before! - plan.cost);
+
+    // Converting again removes it: the price comes back on the same day.
+    await page.evaluate(
+      ({ id }) => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.commitRoundabout(id, 'small', 'grass'),
+      { id: junction.id },
+    );
+    expect((await junctions(page))[0].roundabout).toBeNull();
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
   });
 });

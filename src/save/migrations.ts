@@ -85,6 +85,16 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     next.roads = { nodes: [...nodes.values()], edges, nextNode, nextEdge };
     return next;
   },
+  // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
+  2: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 3;
+    const roads = (next.roads ?? {}) as { junctions?: unknown };
+    if (!Array.isArray(roads.junctions)) {
+      next.roads = { ...(next.roads as object), junctions: [] };
+    }
+    return next;
+  },
 };
 
 export const OLDEST_SUPPORTED_VERSION = 0;

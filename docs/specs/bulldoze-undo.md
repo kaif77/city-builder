@@ -69,6 +69,14 @@ Crumble effect, dust.
 ## 18. Documentation & sign-off
 Status **approved** by the owner on 2026-11-13. The Phase 0 undo bus, refund rules and preview/validation are built and tested on 2026-11-14; the full bulldoze tool arrives in Phase 3.
 
+> **Roads built early (Phase 2 slice, 2026-11-15, Freebuff):** a click on a road tile now removes that
+tile's road — an end tile shortens the road, a middle tile splits it, a junction tile trims every arm.
+The refund is the roads rule (aspect 19's "Road" row): full price of the removed stretch the same game
+day, 50 % later, nothing in Sandbox. The hover label names the road and the refund. **Not yet:** the
+drag-box over roads (the confirm-over-10 rule), street furniture on the removed stretch, and refunding a
+roundabout's own price through the bulldozer (the roundabout tool's "click again" removes it).
+Notes: `docs/reviews/bulldoze-roads-for-claude-review.md`.
+
 ## 19. Variants
 
 | Target | Refund | Confirm |

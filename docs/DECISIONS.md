@@ -465,3 +465,67 @@ The Phase 0–2 specs were approved later the same day (see above).
 - **Clean diagonal band.** `segmentCells` no longer takes every cell within 6 m of the line (a 3-cell-thick band at 45°). It walks the centre line (`lineCells`): axis roads stay one cell wide; other angles are a thin edge-joined staircase (one cell per step), the same whichever way the road is drawn. Wide roads add their one extra row as before (PROPOSED).
 - **One Tough number (owner confirmed 1.25):** `modes.json` now has `buildCostMult` (Sandbox 0, Classic 1, Tough 1.25) used by roads AND terrain tools; the old `roads.json modes` and `balance.json terrain.modes.toughCostMult` are gone. Terrain Tough prices drop from x1.5 to x1.25; the terrain test was updated.
 - **Chip hover bug fixed once:** `button.chip.active` and `button.terrain-tool.armed` keep their dark fill under hover/focus in every panel (rule right after the global hover rule in `styles.css`; test `src/styleTest/chipHover.test.ts` plus a browser hover check).
+
+## 2026-11-15 — Piece C-2.3 built: junctions and roundabouts (Freebuff, unreviewed by Claude)
+
+- **Junctions are derived, never saved.** A junction is any road node with **three or more arms**; nothing
+  is written for it. Only **roundabout records** are saved (`SavedRoadNetwork.junctions`, one per node:
+  `{nodeId, kind:'roundabout', size, island, builtCost, builtDay, controls:{}}`). Why: a junction that is
+  stored can go stale the moment an undo or a bulldoze puts a road back in one piece, and the graph already
+  knows the truth. When a node is removed its roundabout record is pruned **into the undo change**, so
+  undoing the deletion restores the roundabout with it.
+- **Save version 2 → 3.** Migration key 2 adds `roads.junctions: []`. A version-2 save loads unchanged
+  (tested in `src/save/save.test.ts` and `src/engine/junctions.test.ts`).
+- **Crossing cuts register the arm that *leaves* the junction**, not the one that arrives: `unitDir(b, a)`
+  for a crossing, `unitDir(snap, other)` for a side snap. The 20° rule then measures the corner a driver
+  actually takes. Cuts are spliced into the old edge's chain of pieces, and the new span breaks at the same
+  points, so both roads share one node. A cut that lands on the span's own end reuses that endpoint (0.5 m
+  dedupe); without it the planner inserted a zero-length piece — found by the tests.
+- **J-03 — the 6 % junction-slope rule now applies to roundabouts only.** A plain junction inherits its
+  road's grade check (a street may legally climb 10 %, so a junction on it is legal; otherwise a legal road
+  could contain a junction the game refuses). Recorded in `docs/specs/junctions.md` aspect 3; the old
+  `msg.junctions.tooSteep` key is kept for the traffic and bridge pieces but is not used in Phase 2.
+- **Roundabouts: two sizes, three islands (owner decision 2026-11-15).** Small r 16 m, ◉ 4,000, 2,000
+  residents, no ramp arms; large r 28 m, ◉ 7,000, 4,000 residents, ramp arms allowed. Costs and unlocks are
+  **PROPOSED** (re-derived from the old approved medium/large rows); the old mini size is dropped and
+  aspect 19's table was rewritten in this piece (prep gap J-02). **J-07:** v1 gives both sizes 3–6 arms and
+  no separate `armsForSize` message — the 6-arm cap covers it.
+- **Removal = clicking the roundabout again** (owner rule), priced with the road refund rule:
+  100 % the same game day, 50 % later, using the stored `builtCost` / `builtDay`. **PROPOSED** until the
+  owner sees it in play.
+- **Snapping an empty cell.** On an empty cell only a neighbouring road **node**/end is a snap, never a
+  road *side*: otherwise a road drawn parallel, one cell away, would weld itself to its neighbour. A
+  perpendicular drag begun beside the middle of a road therefore stays 8 m away — recorded as a limit in
+  `docs/reviews/c-2.3-for-claude-review.md` §6.
+- **Pencil joints snap only within half a cell (4 m)** of a straight road line or node, while the trail's
+  own ends keep the strong end snap; this keeps a freehand trail that runs alongside a road from being
+  pulled onto it everywhere.
+- **Arc / curved edges are still cut-free.** Crossing a **curved** road, or cutting the same straight edge
+  twice in one drag, is refused with `msg.roads.crossingLater`. Splitting a curve needs the chain splice to
+  work on arc parameters — left for C-2.4 / C-2.5 rather than guessed at here.
+- **Test hook.** `window.__terraRoad` gained `junctions()`, `planRoundabout(nodeId, sizeId, islandId)` and
+  `commitRoundabout(...)`. They take a **node id** (not "the junction nearest the pointer") because
+  choosing one on the map is the F-2.3 panel's job; the panel UI itself is untouched by this piece.
+
+## 2026-11-15 — Bulldozing roads, one tile at a time (Freebuff)
+
+- **Bulldoze cuts the road, it does not delete an arm or a whole edge.** A click on a road tile removes
+  the stretch of every edge that claims that tile: an end tile shortens the road, a middle tile splits it
+  in two, a junction tile trims every arm and the junction node goes with it. Why: the owner asked for
+  single-tile removal, and a road is drawn along its centre line, so "the tile" is a stretch of that line.
+- **The clicked cell is projected onto each edge**, which handles axis roads, diagonals and wide roads
+  alike; the kept pieces are rebuilt from the same points with the type, curve, height profile, surface,
+  sides and build day carried over, so a level road stays level and a curved road stays curved.
+- **Kept pieces stop a hair (5 cm) inside the removed tile** and never re-claim that cell, so the tile is
+  really empty and a building or a new road can go there.
+- **Money: price of the stretch removed at the road type's per-metre price**, refunded with the road rule
+  (100 % same game day, 50 % later, nothing in Sandbox). One price per edge, summed for the click.
+- **One undo step per click**, restoring the exact graph and the money; undo is refused when something
+  now stands on the cells the road would take back (`msg.undo.blockedByLater`).
+- **Junction records prune themselves:** removing a node takes its roundabout record with it into the
+  undo change (the rule C-2.3 put in `RoadGraph.apply`), so undo brings the roundabout back.
+- **A road's end tile refunds about half a tile**, because a road's centre line stops at the tile centre:
+  an end tile is only half covered. Kept as it is (honest, and it matches what the road actually occupies)
+  and flagged to the owner; if the owner prefers a whole tile, change it here.
+- **Not in this piece:** a drag-box over several road tiles (belongs with C-2.5), refunding a
+  roundabout's own price through the bulldozer, and traffic/street furniture on the removed stretch.

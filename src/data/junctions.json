@@ -1,0 +1,45 @@
+{
+  "_note": "Junction and roundabout rules (spec junctions.md, owner-approved 2026-11-13; the two-size roundabout is the owner decision of 2026-11-15). minArmAngleDeg, minSpacingMeters, maxArms and the rank order are aspect 2 and 3. Roundabout sizes replace the old mini/medium/large rows (aspect 19 rewritten in this piece); their costs and unlock populations are PROPOSED, re-derived from the old approved medium/large rows (4,000 / 7,000 coins; 2,000 / 4,000 residents) until the owner sees them in play. roundaboutMaxSlopePercent is the spec's 6 % junction-slope rule applied to roundabouts only (J-03: a plain junction inherits its road's grade check). builtCost is stored with a roundabout so removal can refund it (J-09, PROPOSED: same rates as roads).",
+  "minArmAngleDeg": 20,
+  "minSpacingMeters": 16,
+  "maxArms": 6,
+  "splitSnapMeters": 2,
+  "rank": [
+    "highway",
+    "avenue",
+    "fourLane",
+    "boulevard",
+    "mainStreet",
+    "curbParking",
+    "curbTrees",
+    "street",
+    "oneWay2",
+    "oneWay1",
+    "ramp",
+    "pedestrian"
+  ],
+  "roundaboutMaxSlopePercent": 6,
+  "roundabouts": [
+    {
+      "id": "small",
+      "nameKey": "junction.size.small",
+      "radiusMeters": 16,
+      "cost": 4000,
+      "unlockResidents": 2000,
+      "rampArms": false
+    },
+    {
+      "id": "large",
+      "nameKey": "junction.size.large",
+      "radiusMeters": 28,
+      "cost": 7000,
+      "unlockResidents": 4000,
+      "rampArms": true
+    }
+  ],
+  "islands": [
+    "grass",
+    "tree",
+    "fountain"
+  ]
+}

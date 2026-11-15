@@ -14,6 +14,13 @@ import {
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
 import {
+  junctionList,
+  planRoundabout,
+  roundaboutCommand,
+  type JunctionList,
+  type JunctionPlan,
+} from '../engine/junctions';
+import {
   DEFAULT_ROAD_SHAPE,
   ROAD_PROFILES,
   ROAD_SHAPES,
@@ -23,6 +30,8 @@ import {
   planRoadShape,
   roadCommand,
   roadType,
+  bulldozeRoadCommand,
+  planRoadBulldoze,
   ROAD_RULES,
   type RoadProfile,
   type RoadShape,
@@ -173,6 +182,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     };
   }, [refreshPreviewNow]);
   // Test and panel hook for the shape tool state.
+  /** The roundabout work, filled in on every render where world and bus are current (C-2.3). */
+  const roundaboutApiRef = useRef<{
+    plan: (nodeId: string, sizeId: string, islandId: string) => JunctionPlan;
+    commit: (nodeId: string, sizeId: string, islandId: string) => boolean;
+    junctions: () => JunctionList;
+  } | null>(null);
   useEffect(() => {
     const holder = window as unknown as { __terraRoad?: unknown };
     const hook = {
@@ -203,6 +218,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       setProfile: (profile: RoadProfile) => chooseProfileRef.current(profile),
       setSide: (side: RoadSide) => chooseSideRef.current(side),
       setLevelOffset: (metres: number) => setLevelExactRef.current(metres),
+      // Roundabouts (C-2.3): plan and build on a junction node id; list every junction.
+      // The real work lives in roundaboutApiRef, filled in below where world and bus live.
+      junctions: () => roundaboutApiRef.current?.junctions() ?? [],
+      planRoundabout: (nodeId: string, sizeId: string, islandId: string): JunctionPlan | null =>
+        roundaboutApiRef.current?.plan(nodeId, sizeId, islandId) ?? null,
+      commitRoundabout: (nodeId: string, sizeId: string, islandId: string): boolean =>
+        roundaboutApiRef.current?.commit(nodeId, sizeId, islandId) ?? false,
     };
     holder.__terraRoad = hook;
     return () => {
@@ -450,7 +472,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           day: clockRef.current.day,
         });
       }
-      return previewForTool(tool, tile, world);
+      return previewForTool(tool, tile, world, {
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
     },
     [editorOptions, world],
   );
@@ -578,6 +605,40 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, clearTrail, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
   );
 
+  // The roundabout tool's engine work (C-2.3). The panel UI itself is step F-2.3; tests and the
+  // owner use it through window.__terraRoad until then. Converting again removes it (owner rule).
+  const junctionOptions = {
+    money: world.treasury,
+    mode: world.meta.mode,
+    residents: world.population,
+    day: clockRef.current.day,
+  };
+  roundaboutApiRef.current = {
+    plan: (nodeId, sizeId, islandId) => planRoundabout(world, nodeId, sizeId, islandId, junctionOptions),
+    commit: (nodeId, sizeId, islandId) => {
+      const plan = planRoundabout(world, nodeId, sizeId, islandId, junctionOptions);
+      const command = roundaboutCommand(world, plan);
+      if (!command) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return false;
+      }
+      busRef.current.execute(command);
+      if (world.treasury !== null) {
+        const spent = plan.removing ? -plan.cost : plan.cost; // positive: money leaves
+        showToast(
+          spent > 0
+            ? t('toast.roundaboutBuilt', { cost: formatMoney(spent) })
+            : t('toast.roundaboutRemoved', { cost: formatMoney(-spent) }),
+        );
+      } else {
+        showToast(t('toast.roundaboutBuilt', { cost: formatMoney(0) }));
+      }
+      afterHistory();
+      return true;
+    },
+    junctions: () => junctionList(world),
+  };
+
   /** Right-click, or letting go over a panel: the road drag is dropped, nothing is built or paid. */
   /** Esc or right-click while an arc is half drawn: one step back (the middle point, then the start). Returns true if it did. */
   const arcStepBack = useCallback((): boolean => {
@@ -619,13 +680,35 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
-      const result = previewForTool(tool, tile, world);
+      const result = previewForTool(tool, tile, world, {
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
       if (!result.allowed) {
         if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
         return;
       }
       if (tool !== 'bulldoze') {
         showToast(t('msg.toolNotReady'));
+        return;
+      }
+      // A road tile: cut the road back one tile, with the road refund rule and one undo step.
+      if (!world.occupantAt(tile.x, tile.z) && world.roadCells.has(world.cellIndex(tile.x, tile.z))) {
+        const plan = planRoadBulldoze(world, tile, { day: clockRef.current.day, mode: world.meta.mode });
+        const command = bulldozeRoadCommand(world, plan);
+        if (!command) {
+          if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+          return;
+        }
+        busRef.current.execute(command);
+        showToast(
+          plan.refund > 0
+            ? t('toast.roadRemoved', { cost: formatMoney(plan.refund) })
+            : t('toast.roadRemovedNoRefund'),
+        );
+        afterHistory();
         return;
       }
       const occupant = world.occupantAt(tile.x, tile.z);
@@ -649,7 +732,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       showToast(t('msg.bulldoze.noRefund'));
       afterHistory();
     },
-    [afterHistory, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
   );
 
   const chooseCategory = useCallback((id: string) => {
@@ -992,11 +1075,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   });
 
   const noteShown = Boolean(pillNote && preview?.result.road);
+  const bulldozeLabel = (result: PreviewResult): string => {
+    const info = result.bulldoze;
+    if (!info) return '';
+    const name = info.typeId ? t(roadType(info.typeId)?.nameKey ?? 'bar.roads') : '';
+    if (world.treasury === null) return name;
+    return `${name} · ${t('msg.bulldoze.refund', { amount: formatMoney(info.refund) })}`;
+  };
   const previewText = preview
     ? noteShown
       ? String(pillNote)
       : preview.result.road
       ? roadLabel(preview.result)
+      : preview.result.bulldoze
+      ? bulldozeLabel(preview.result)
       : preview.result.terrain
       ? terrainLabel(preview.result)
       : preview.result.allowed

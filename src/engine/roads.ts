@@ -1,7 +1,9 @@
 import roadsData from '../data/roads.json';
-import type { Command } from './commands';
+import type { Command, UndoCheck } from './commands';
+import { JUNCTION_RULES, angleBetween, armDirection, cellAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
 import type { PreviewResult } from './preview';
 import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
+import { refundAmount } from './refunds';
 import { MODES } from './wizard';
 import type { RoadChange, RoadEdge, RoadNode, RoadProfile, RoadSide, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 
@@ -365,6 +367,53 @@ function edgeBetween(world: TerrainWorld, a: string | undefined, b: string | und
   return undefined;
 }
 
+/** Stable key for a map point, so two descriptions of one junction share one node. */
+const pointKey = (point: Pt): string => `${Math.round(point.x * 10) / 10},${Math.round(point.z * 10) / 10}`;
+
+/**
+ * A place where this drag meets an existing straight road that is not one of its own ends: the old
+ * road is cut there and a junction node is built (step C-2.3). `snappedNode` is set when the cut
+ * lands on a node that is already there, so no second node is made a hair away.
+ */
+interface RoadCut {
+  edge: RoadEdge;
+  at: Pt;
+  /** How far along the cut edge the point sits (0..1), so its pieces keep their order. */
+  alongEdge: number;
+  snappedNode?: RoadNode;
+  /** The direction each new road arm leaves the junction in (for the arm-angle rule). */
+  directions: Pt[];
+}
+
+const unitDir = (a: Pt, b: Pt): Pt => {
+  const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+};
+
+/** Edge direction as a unit vector (straight edges only). */
+const edgeDirection = (_edge: RoadEdge, from: RoadNode, to: RoadNode): Pt => unitDir(from, to);
+
+/**
+ * Design heights for a piece cut out of an existing road: a road with a chosen profile keeps its
+ * height line across the cut (interpolated by distance along the original edge).
+ */
+function pieceDesign(
+  edge: RoadEdge,
+  from: RoadNode,
+  to: RoadNode,
+  anchors: RoadNode[],
+): { profile?: RoadProfile; levels?: number[]; side?: RoadSide } | undefined {
+  if (edge.profile === 'follow') return undefined;
+  const first = anchors[0];
+  const last = anchors[anchors.length - 1];
+  const span = Math.hypot(last.x - first.x, last.z - first.z) || 1;
+  const levelAt = (at: RoadNode): number => {
+    const t = Math.max(0, Math.min(1, Math.hypot(at.x - first.x, at.z - first.z) / span));
+    return edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
+  };
+  return { profile: edge.profile, levels: [levelAt(from), levelAt(to)], side: edge.sideL };
+}
+
 /** Trees standing in cells that are not road yet: they are cut for the new road. */
 function treesInCells(world: TerrainWorld, cells: TileCoord[]): TreeInstance[] {
   const fresh = new Set<number>();
@@ -557,6 +606,143 @@ export function planBetween(
   const spans: Span[] = [];
   // A refused stretch does not stop the others being checked: every offending cell is collected.
   const failures: RoadPlan[] = [];
+
+  // ---- Crossings become junctions (C-2.3). ------------------------------------
+  // Where a straight stretch crosses an existing straight road, the old road is cut there and one
+  // junction node is built, instead of refusing. Arc pieces (a three-point arc, a rounded corner)
+  // do not cut yet: their curve can cross where the chord does not, so those stay refused.
+  const cutsByPoint = new Map<string, RoadCut>();
+  const spanCutKeys: string[][] = [];
+  if (!mid) {
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      const found = new Map<string, { edge: RoadEdge; at: Pt; alongEdge: number; directions: Pt[] }>();
+      const addCut = (edge: RoadEdge, at: Pt, alongEdge: number, direction: Pt) => {
+        const key = pointKey(at);
+        const hit = found.get(key);
+        if (hit) hit.directions.push(direction);
+        else found.set(key, { edge, at, alongEdge, directions: [direction] });
+      };
+      const existingHere = edgeBetween(world, a.nodeId, b.nodeId);
+      for (const edge of net.edges.values()) {
+        if (edge.curve) continue;
+        if (existingHere && edge.id === existingHere.id) continue;
+        const ea = net.nodes.get(edge.from);
+        const eb = net.nodes.get(edge.to);
+        if (!ea || !eb) continue;
+        const cut = segmentCut(a, b, ea, eb);
+        if (cut) addCut(edge, cut.at, cut.alongEdge, unitDir(b, a));
+      }
+      // The drag's own side snaps cut their edge too: that is a T junction.
+      for (const [snap, other] of [[a, b], [b, a]] as const) {
+        if (snap.kind !== 'side' || !snap.edgeId) continue;
+        const edge = net.edges.get(snap.edgeId);
+        const ea = edge && net.nodes.get(edge.from);
+        const eb = edge && net.nodes.get(edge.to);
+        if (!edge || !ea || !eb || edge.curve) continue;
+        const length = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
+        addCut(edge, { x: snap.x, z: snap.z }, Math.hypot(snap.x - ea.x, snap.z - ea.z) / length, unitDir(snap, other));
+      }
+      spanCutKeys.push([...found.keys()]);
+      for (const cut of found.values()) {
+        const key = pointKey(cut.at);
+        const merged = cutsByPoint.get(key);
+        if (merged) {
+          for (const d of cut.directions) {
+            if (!merged.directions.some((o) => Math.abs(o.x - d.x) < 1e-6 && Math.abs(o.z - d.z) < 1e-6)) merged.directions.push(d);
+          }
+        } else {
+          cutsByPoint.set(key, { edge: cut.edge, at: cut.at, alongEdge: cut.alongEdge, directions: [...cut.directions] });
+        }
+      }
+    }
+    // A cut that lands on a node that is already there joins it instead of making a second node
+    // a hair away. Only nodes on the cut edge itself count (its ends, or an older cut point).
+    for (const cut of cutsByPoint.values()) {
+      const ea = net.nodes.get(cut.edge.from);
+      const eb = net.nodes.get(cut.edge.to);
+      if (!ea || !eb) continue;
+      let best: { node: RoadNode; distance: number } | null = null;
+      for (const node of net.nodes.values()) {
+        const onEdge = distanceToSegment(node.x, node.z, ea.x, ea.z, eb.x, eb.z).distance < 0.5;
+        if (!onEdge) continue;
+        const distance = Math.hypot(node.x - cut.at.x, node.z - cut.at.z);
+        if (distance <= JUNCTION_RULES.splitSnapMeters && (!best || distance < best.distance)) best = { node, distance };
+      }
+      if (best) cut.snappedNode = best.node;
+    }
+    // The junction rules for every cut: the arm angle, and how close junctions may sit.
+    for (const cut of cutsByPoint.values()) {
+      const cell = cellAt(world, cut.at);
+      const at = cut.snappedNode ? { x: cut.snappedNode.x, z: cut.snappedNode.z } : cut.at;
+      const edgeDir = edgeDirection(cut.edge, net.nodes.get(cut.edge.from) as RoadNode, net.nodes.get(cut.edge.to) as RoadNode);
+      if (cut.snappedNode) {
+        for (const direction of cut.directions) {
+          for (const arm of net.edgesAtNode(cut.snappedNode.id)) {
+            const armDir = armDirection(world, cut.snappedNode, arm, true);
+            if (armDir && angleBetween(direction, armDir) < JUNCTION_RULES.minArmAngleDeg) {
+              failures.push(refuse(typeId, shape.cells, 'msg.roads.angleTooTight', undefined, { lengthMeters: length, badTiles: [cell] }));
+              break;
+            }
+          }
+        }
+      } else {
+        for (const direction of cut.directions) {
+          const angle = angleBetween(direction, edgeDir);
+          if (angle < JUNCTION_RULES.minArmAngleDeg || angle > 180 - JUNCTION_RULES.minArmAngleDeg) {
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.angleTooTight', undefined, { lengthMeters: length, badTiles: [cell] }));
+            break;
+          }
+        }
+      }
+      // A junction this drag makes must sit at least `minSpacingMeters` from every other junction.
+      const makesJunction = !cut.snappedNode || !isJunctionNode(world, cut.snappedNode.id);
+      if (makesJunction) {
+        for (const other of junctionNodes(world)) {
+          if (cut.snappedNode && other.id === cut.snappedNode.id) continue;
+          if (Math.hypot(other.x - at.x, other.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            break;
+          }
+        }
+        for (const [otherKey, other] of cutsByPoint) {
+          if (otherKey === pointKey(cut.at)) continue;
+          const otherAt = other.snappedNode ? { x: other.snappedNode.x, z: other.snappedNode.z } : other.at;
+          if (Math.hypot(otherAt.x - at.x, otherAt.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            break;
+          }
+        }
+      }
+    }
+  }
+  // The chain gains the cut points, so the new road stops at each junction and resumes after it.
+  if (spanCutKeys.length > 0) {
+    const chained: RoadSnap[] = [];
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      chained.push(a);
+      for (const key of spanCutKeys[i]) {
+        const cut = cutsByPoint.get(key);
+        if (!cut) continue;
+        // A cut at this span's own end IS that end: the stretch starts (or ends) on the junction,
+        // so no extra chain point is added here.
+        if (Math.hypot(cut.at.x - a.x, cut.at.z - a.z) < 0.5 || Math.hypot(cut.at.x - b.x, cut.at.z - b.z) < 0.5) continue;
+        chained.push(cut.snappedNode ? nodeSnap(world, cut.snappedNode) : { kind: 'free', x: cut.at.x, z: cut.at.z, reachEdges: [] });
+      }
+    }
+    chained.push(points[points.length - 1]);
+    points.length = 0;
+    points.push(...chained);
+  }
+  // Edges that will be cut: their cells around the junction are road already, so they pass the
+  // blocker check; cells further along them still refuse.
+  const cutEdgeIds = new Set([...cutsByPoint.values()].filter((cut) => !cut.snappedNode).map((cut) => cut.edge.id));
+  // Arms this drag already plans to add at each node, so two stretches through one node count twice.
+  const armsAdded = new Map<string, number>();
+
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
@@ -575,7 +761,14 @@ export function planBetween(
       const centre = tileCentre(cell);
       const nearA = Math.hypot(centre.x - a.x, centre.z - a.z) <= reachMeters;
       const nearB = Math.hypot(centre.x - b.x, centre.z - b.z) <= reachMeters;
-      return (nearA && owners.some((id) => a.reachEdges.includes(id))) || (nearB && owners.some((id) => b.reachEdges.includes(id)));
+      if ((nearA && owners.some((id) => a.reachEdges.includes(id))) || (nearB && owners.some((id) => b.reachEdges.includes(id)))) return true;
+      // A cell of an edge this drag cuts is free to build on around the junction itself.
+      for (const id of owners) {
+        if (!cutEdgeIds.has(id)) continue;
+        const cut = [...cutsByPoint.values()].find((entry) => !entry.snappedNode && entry.edge.id === id);
+        if (cut && Math.hypot(centre.x - cut.at.x, centre.z - cut.at.z) <= CELL_METERS * 1.5) return true;
+      }
+      return false;
     };
     const { names, protectedName, bad } = nameOfBlockers(world, cells, allowedRoad);
     const blocked = blockedPlan(typeId, shape.cells, names, protectedName, bad);
@@ -604,6 +797,35 @@ export function planBetween(
       failures.push(refuse(typeId, shape.cells, 'msg.roads.belowGround', undefined, { lengthMeters: length, gradePercent: grade, badTiles: design.bad }));
       continue;
     }
+    // A new arm at a node this span starts or ends on (a join, or a cut that landed on a node):
+    // junctions.md aspect 3 caps the arm count and refuses arms that meet at less than 20°.
+    // An upgrade keeps the node's arms as they are, so it is not checked.
+    let armRefusal: RoadPlan | null = null;
+    if (!existing) {
+      for (const [snap, other] of [[a, b], [b, a]] as const) {
+        if (snap.kind !== 'node' || !snap.nodeId) continue;
+        const node = net.nodes.get(snap.nodeId);
+        if (!node) continue;
+        const arms = net.edgesAtNode(node.id).length + (armsAdded.get(node.id) ?? 0) + 1;
+        if (arms > JUNCTION_RULES.maxArms) {
+          armRefusal = refuse(typeId, shape.cells, 'msg.junctions.tooManyArms', undefined, { lengthMeters: length, badTiles: [cellAt(world, node)] });
+          break;
+        }
+        const direction = unitDir(snap, other);
+        for (const arm of net.edgesAtNode(node.id)) {
+          const armDir = armDirection(world, node, arm, true);
+          if (armDir && angleBetween(direction, armDir) < JUNCTION_RULES.minArmAngleDeg) {
+            armRefusal = refuse(typeId, shape.cells, 'msg.roads.angleTooTight', undefined, { lengthMeters: length, badTiles: [cellAt(world, node)] });
+            break;
+          }
+        }
+        if (armRefusal) break;
+      }
+    }
+    if (armRefusal) {
+      failures.push(armRefusal);
+      continue;
+    }
     let raw = rawPrice(world, type, spanLength, grade, cells, options.mode);
     // Only a road that is steeper than its own type's limit pays the override price.
     if (grade > type.maxGradePercent) raw *= roadsData.profile.steepOverrideCostMult;
@@ -619,6 +841,9 @@ export function planBetween(
       cut: design?.cut ?? 0,
       fill: design?.fill ?? 0,
     });
+    for (const snap of [a, b]) {
+      if (snap.kind === 'node' && snap.nodeId) armsAdded.set(snap.nodeId, (armsAdded.get(snap.nodeId) ?? 0) + 1);
+    }
   }
 
   if (failures.length > 0) {
@@ -652,13 +877,28 @@ export function planBetween(
     return refuse(typeId, allCells, 'msg.money.notEnough', { cost }, { lengthMeters: length, gradePercent: grade, cost, trees, curve: curveStats });
   }
 
-  // ---- The change: new nodes, new edges, and splits where it lands on a road side.
+  // ---- The change: new nodes, new edges, junctions where roads cross, and upgrades.
   const addNodes: RoadNode[] = [];
   const addEdges: RoadEdge[] = [];
   const removeEdges: RoadEdge[] = [];
+  // One node per junction: every stretch that meets there shares it.
+  const cutNodeByKey = new Map<string, RoadNode>();
+  for (const [key, cut] of cutsByPoint) {
+    if (cut.snappedNode) continue;
+    const node: RoadNode = {
+      id: net.newNodeId(),
+      x: cut.at.x,
+      y: world.heightAt(cut.at.x / CELL_METERS, cut.at.z / CELL_METERS),
+      z: cut.at.z,
+    };
+    cutNodeByKey.set(key, node);
+    addNodes.push(node);
+  }
   const made = new Map<RoadSnap, RoadNode>();
   const nodeFor = (snap: RoadSnap): RoadNode => {
     if (snap.kind === 'node' && snap.nodeId) return net.nodes.get(snap.nodeId) as RoadNode;
+    const byCut = cutNodeByKey.get(pointKey(snap));
+    if (byCut) return byCut;
     const cached = made.get(snap);
     if (cached) return cached;
     const node: RoadNode = {
@@ -671,33 +911,33 @@ export function planBetween(
     made.set(snap, node);
     return node;
   };
+  // Each cut edge is split at its cut points, in order along the road, into its pieces.
+  const cutsByEdge = new Map<string, Array<{ key: string; alongEdge: number; node: RoadNode }>>();
+  for (const [key, cut] of cutsByPoint) {
+    if (cut.snappedNode) continue;
+    let list = cutsByEdge.get(cut.edge.id);
+    if (!list) {
+      list = [];
+      cutsByEdge.set(cut.edge.id, list);
+    }
+    list.push({ key, alongEdge: cut.alongEdge, node: cutNodeByKey.get(key) as RoadNode });
+  }
+  for (const [edgeId, list] of cutsByEdge) {
+    const edge = net.edges.get(edgeId);
+    const oldType = edge && roadType(edge.typeId);
+    const oldA = edge && net.nodes.get(edge.from);
+    const oldB = edge && net.nodes.get(edge.to);
+    if (!edge || !oldType || !oldA || !oldB) continue;
+    removeEdges.push(edge);
+    const anchors = [oldA, ...list.sort((p, q) => p.alongEdge - q.alongEdge).map((cut) => cut.node), oldB];
+    for (let i = 0; i < anchors.length - 1; i += 1) {
+      addEdges.push(buildEdge(world, net.newEdgeId(), anchors[i], anchors[i + 1], oldType, options.day, edge, null, pieceDesign(edge, anchors[i], anchors[i + 1], anchors)));
+    }
+  }
   for (const span of building) {
     const [a, b] = span.pairs[0];
     const from = nodeFor(a);
     const to = nodeFor(b);
-    for (const [snap, node] of [[a, from], [b, to]] as const) {
-      if (snap.kind !== 'side' || !snap.edgeId) continue;
-      const old = net.edges.get(snap.edgeId);
-      const oldA = old && net.nodes.get(old.from);
-      const oldB = old && net.nodes.get(old.to);
-      const oldType = old && roadType(old.typeId);
-      if (!old || !oldA || !oldB || !oldType) continue;
-      removeEdges.push(old);
-      // A road with a chosen profile keeps its height where it is cut in two.
-      const levelsAt = (at: RoadNode): number => {
-        const low = old.levels[0];
-        const high = old.levels[old.levels.length - 1];
-        const span = Math.hypot(oldB.x - oldA.x, oldB.z - oldA.z) || 1;
-        const t = Math.max(0, Math.min(1, Math.hypot(at.x - oldA.x, at.z - oldA.z) / span));
-        return low + (high - low) * t;
-      };
-      const half = (startAt: RoadNode, endAt: RoadNode) =>
-        old.profile === 'follow'
-          ? undefined
-          : { profile: old.profile, levels: [levelsAt(startAt), levelsAt(endAt)], side: old.sideL };
-      addEdges.push(buildEdge(world, net.newEdgeId(), oldA, node, oldType, options.day, old, null, half(oldA, node)));
-      addEdges.push(buildEdge(world, net.newEdgeId(), node, oldB, oldType, options.day, old, null, half(node, oldB)));
-    }
     if (span.replace) removeEdges.push(span.replace);
     const chosenSide = shapeOptions.side && shapeOptions.side !== 'auto' ? shapeOptions.side : undefined;
     const design =
@@ -859,7 +1099,7 @@ export function cornerCut(type: RoadType, firstLeg: number, secondLeg: number): 
 }
 
 /** Add up what several pieces of one road cost. A tree standing where two pieces meet is priced once (F-08). */
-function combinePlans(typeId: string, plans: RoadPlan[], options: RoadPlanOptions, curve?: RoadPlan['curve'], legs?: number[]): RoadPlan {
+function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], options: RoadPlanOptions, curve?: RoadPlan['curve'], legs?: number[]): RoadPlan {
   const tiles = unionCells(plans.map((plan) => plan.tiles));
   const lengthMeters = plans.map((plan) => plan.lengthMeters).reduce((sum, value) => sum + value, 0);
   const gradePercent = Math.max(...plans.map((plan) => plan.gradePercent));
@@ -882,12 +1122,21 @@ function combinePlans(typeId: string, plans: RoadPlan[], options: RoadPlanOption
     return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve };
   }
   const changes = plans.map((plan) => plan.change).filter((change): change is RoadChange => change !== null);
-  // Two pieces must not both cut the same old road (a junction is step 2.3).
-  const cut = new Set<string>();
+  // Two pieces may both cut the same old road when they meet at one junction point (a T from two
+  // legs, or two pencil pieces): their junction nodes are twins and merge below. Two cuts at
+  // DIFFERENT points on one old road still refuse — a three-way split is a later step.
+  const cutAt = new Map<string, Pt>();
   for (const change of changes) {
     for (const edge of change.removeEdges) {
-      if (cut.has(edge.id)) return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, numbers);
-      cut.add(edge.id);
+      const from = world.roads.nodes.get(edge.from);
+      const to = world.roads.nodes.get(edge.to);
+      const junction = from && to ? change.addNodes.find((node) => distanceToSegment(node.x, node.z, from.x, from.z, to.x, to.z).distance < 0.5) : undefined;
+      if (!junction) continue;
+      const hit = cutAt.get(edge.id);
+      if (hit && Math.hypot(hit.x - junction.x, hit.z - junction.z) > 0.5) {
+        return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, numbers);
+      }
+      cutAt.set(edge.id, { x: junction.x, z: junction.z });
     }
   }
   // Nodes made at the same spot by two pieces are one node.
@@ -898,12 +1147,17 @@ function combinePlans(typeId: string, plans: RoadPlan[], options: RoadPlanOption
     if (twin) idMap.set(node.id, twin.id);
     else addNodes.push(node);
   }
-  const addEdges = changes.flatMap((change) => change.addEdges).map((edge) => ({
-    ...edge,
-    from: idMap.get(edge.from) ?? edge.from,
-    to: idMap.get(edge.to) ?? edge.to,
-  }));
-  const removeEdges = changes.flatMap((change) => change.removeEdges);
+  // Pieces both sides of a shared junction are the same road twice: keep one of each pair.
+  const addEdges: RoadEdge[] = [];
+  const pairs = new Set<string>();
+  for (const edge of changes.flatMap((change) => change.addEdges)) {
+    const mapped = { ...edge, from: idMap.get(edge.from) ?? edge.from, to: idMap.get(edge.to) ?? edge.to };
+    const key = [mapped.from, mapped.to].sort().join('|');
+    if (pairs.has(key)) continue;
+    pairs.add(key);
+    addEdges.push(mapped);
+  }
+  const removeEdges = [...new Map(changes.flatMap((change) => change.removeEdges).map((edge) => [edge.id, edge])).values()];
   return {
     allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths, curve,
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
@@ -914,6 +1168,11 @@ const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, z: a.z - b.z });
 const unit = (a: Pt): Pt => {
   const length = Math.hypot(a.x, a.z) || 1;
   return { x: a.x / length, z: a.z / length };
+};
+const legLength = (a: TileCoord, b: TileCoord): number => {
+  const pa = tileCentre(a);
+  const pb = tileCentre(b);
+  return Math.hypot(pa.x - pb.x, pa.z - pb.z);
 };
 
 /** Two straight legs joined by a rounded corner, planned as one road: one price, one undo step. */
@@ -930,18 +1189,17 @@ function planLegs(
   const type = roadType(typeId) as RoadType;
   const ends = [start, end];
   if (snapPoint(world, corner).kind === 'side') {
-    // The corner would land on the side of a road: that needs a junction (step 2.3).
-    const first = planRoad(world, typeId, start, corner, options);
-    const second = planRoad(world, typeId, corner, end, options);
-    const tiles = unionCells([first.tiles, second.tiles]);
-    return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, {
-      badTiles: [corner],
-      legLengths: [first.lengthMeters, second.lengthMeters],
-      lengthMeters: first.lengthMeters + second.lengthMeters,
-      cost: first.cost + second.cost,
-      gradePercent: Math.max(first.gradePercent, second.gradePercent),
-      trees: [...new Set([...first.trees, ...second.trees])],
-    });
+    // The corner lands on the side of a road: that is a junction, so the legs run straight to it
+    // (no rounding at the corner) and each leg cuts the road there (step C-2.3). Both legs cut at
+    // the same point; combinePlans merges the junction into one node.
+    const cornerSnap = snapAtPoint(world, corner, tileCentre(corner));
+    const startSnap = snapPoint(world, start);
+    const endSnap = snapPoint(world, end);
+    const plans: RoadPlan[] = [
+      planBetween(world, type, startSnap, cornerSnap, ends, options, betweenDesign(line, startSnap, cornerSnap, side)),
+      planBetween(world, type, cornerSnap, endSnap, ends, options, betweenDesign(line, cornerSnap, endSnap, side)),
+    ];
+    return withDesign(combinePlans(world, typeId, plans, options, undefined, [legLength(start, corner), legLength(corner, end)]), line, plans, side);
   }
   const S = tileCentre(start);
   const C = tileCentre(corner);
@@ -968,7 +1226,7 @@ function planLegs(
   if (stub1) plans.push(planBetween(world, type, startSnap, arcStart, ends, options, betweenDesign(line, startSnap, arcStart, side)));
   plans.push(planBetween(world, type, arcStart, arcEnd, ends, options, { mid, rounded: true, ...betweenDesign(line, arcStart, arcEnd, side) }));
   if (stub2) plans.push(planBetween(world, type, arcEnd, endSnap, ends, options, betweenDesign(line, arcEnd, endSnap, side)));
-  return withDesign(combinePlans(typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]), line, plans, side);
+    return withDesign(combinePlans(world, typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]), line, plans, side);
 }
 
 /**
@@ -1000,11 +1258,29 @@ export function planPencil(
   const free = (point: Pt): RoadSnap => ({ kind: 'free', x: point.x, z: point.z, reachEdges: [] });
   const firstTile = trail[0];
   const lastTile = trail[trail.length - 1];
+  // A joint cuts the road it crosses only when it really lies on the road line (within half a cell):
+  // a trail running beside a road stays free instead of picking up a junction at every joint.
+  const jointReach = roadsData.cellMeters / 2;
+  const jointSnap = (point: Pt): RoadSnap => {
+    const tile = { x: Math.floor(point.x / roadsData.cellMeters), z: Math.floor(point.z / roadsData.cellMeters) };
+    for (const id of world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z))) {
+      const edge = world.roads.edges.get(id);
+      const from = edge && world.roads.nodes.get(edge.from);
+      const to = edge && world.roads.nodes.get(edge.to);
+      if (!edge || !from || !to || edge.curve) continue;
+      for (const node of [from, to]) {
+        if (node && Math.hypot(node.x - point.x, node.z - point.z) <= jointReach) return nodeSnap(world, node);
+      }
+      const hit = distanceToSegment(point.x, point.z, from.x, from.z, to.x, to.z);
+      if (hit.distance <= jointReach) return { kind: 'side', x: hit.x, z: hit.z, edgeId: edge.id, reachEdges: [edge.id] };
+    }
+    return free(point);
+  };
   const plans: RoadPlan[] = fit.pieces.map((piece, index) => {
-    // The two ends of the trail join whatever road is under them; the joints inside the trail stay
-    // free, because a road is only cut by a junction (step 2.3).
-    const from = index === 0 ? snapAtPoint(world, firstTile, piece.from) : free(piece.from);
-    const to = index === fit.pieces.length - 1 ? snapAtPoint(world, lastTile, piece.to) : free(piece.to);
+    // The two ends of the trail join whatever road is under them; a joint that lies on a road cuts
+    // it and makes a junction there (step C-2.3), and the pieces that meet share the junction node.
+    const from = index === 0 ? snapAtPoint(world, firstTile, piece.from) : jointSnap(piece.from);
+    const to = index === fit.pieces.length - 1 ? snapAtPoint(world, lastTile, piece.to) : jointSnap(piece.to);
     const plan = planBetween(world, type, from, to, ends, options, {
       ...(piece.mid ? { mid: piece.mid } : {}),
       ...betweenDesign(line, from, to, side),
@@ -1044,7 +1320,7 @@ export function planPencil(
       curve: { turnDegrees: curve?.turnDegrees ?? 0, radius: bend.radius },
     });
   }
-  return withDesign(combinePlans(typeId, plans, options, curve, []), line, plans, side);
+  return withDesign(combinePlans(world, typeId, plans, options, curve, []), line, plans, side);
 }
 
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
@@ -1223,6 +1499,228 @@ export function roadCommand(world: TerrainWorld, plan: RoadPlan): Command | null
       if (world.treasury !== null && world.treasury < cost) return { ok: false, reasonKey: 'msg.money.notEnough' };
       return { ok: true };
     },
+  };
+}
+
+// ---- Bulldozing a road (one tile at a time) -----------------------------------
+
+/** Shortest stretch a bulldoze may leave behind; anything shorter goes with the removed tile. */
+const BULLDOZE_MIN_PIECE_METERS = 0.5;
+/** A cut sits a hair inside the kept part, so the removed tile is not claimed again by rounding. */
+const BULLDOZE_CUT_PAD_METERS = 0.05;
+
+export interface RoadBulldozeOptions {
+  day: number;
+  mode: ModeId;
+}
+
+export interface RoadBulldozePlan {
+  allowed: boolean;
+  reasonKey: string | null;
+  reasonVars?: Record<string, string | number>;
+  tiles: TileCoord[];
+  /** The road type on the clicked tile (the widest one when two roads share it). */
+  typeId: string | null;
+  /** Full price of the stretch removed, before the refund rate. */
+  value: number;
+  /** Coins given back (0 in Sandbox). */
+  refund: number;
+  change: RoadChange | null;
+}
+
+/** A point a fraction of the way along an edge, following its curve when it has one. */
+function edgePointAt(edge: RoadEdge, from: RoadNode, to: RoadNode, fraction: number): Pt {
+  if (!edge.curve) {
+    return { x: from.x + (to.x - from.x) * fraction, z: from.z + (to.z - from.z) * fraction };
+  }
+  const path = centrePath(from, to, { x: edge.curve.cx, z: edge.curve.cz }, 1);
+  if (path.length < 2) return { x: from.x, z: from.z };
+  let total = 0;
+  for (let i = 1; i < path.length; i += 1) total += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+  let wanted = total * Math.max(0, Math.min(1, fraction));
+  for (let i = 1; i < path.length; i += 1) {
+    const step = Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    if (wanted <= step) {
+      const t = step === 0 ? 0 : wanted / step;
+      return { x: path[i - 1].x + (path[i].x - path[i - 1].x) * t, z: path[i - 1].z + (path[i].z - path[i - 1].z) * t };
+    }
+    wanted -= step;
+  }
+  const last = path[path.length - 1];
+  return { x: last.x, z: last.z };
+}
+
+/**
+ * Bulldozing a road tile (owner request 2026-11-15): the road is cut back one tile. A tile at an
+ * end shortens the road, a tile in the middle splits it in two, and a tile where roads meet trims
+ * every arm that runs over it. Nothing is changed here — the change comes back in the plan.
+ */
+export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: RoadBulldozeOptions): RoadBulldozePlan {
+  const tiles: TileCoord[] = [{ x: tile.x, z: tile.z }];
+  const none = (reasonKey: string): RoadBulldozePlan => ({
+    allowed: false,
+    reasonKey,
+    tiles,
+    typeId: null,
+    value: 0,
+    refund: 0,
+    change: null,
+  });
+  if (!world.inBounds(tile.x, tile.z)) return none('msg.place.outOfBounds');
+  const index = world.cellIndex(tile.x, tile.z);
+  const edgeIds = world.roadCells.has(index) ? world.roads.edgesAtCell(index) : [];
+  if (edgeIds.length === 0) return none('msg.bulldoze.nothing');
+
+  const removeEdges: RoadEdge[] = [];
+  const addEdges: RoadEdge[] = [];
+  const addNodes: RoadNode[] = [];
+  const touched = new Set<string>();
+  let value = 0;
+  let refund = 0;
+  let typeId: string | null = null;
+  let bestCost = -1;
+  const x0 = tile.x * CELL_METERS;
+  const z0 = tile.z * CELL_METERS;
+  const corners = [
+    { x: x0, z: z0 },
+    { x: x0 + CELL_METERS, z: z0 },
+    { x: x0 + CELL_METERS, z: z0 + CELL_METERS },
+    { x: x0, z: z0 + CELL_METERS },
+  ];
+  const makeNode = (point: Pt): RoadNode => {
+    const node: RoadNode = {
+      id: world.roads.newNodeId(),
+      x: point.x,
+      y: world.heightAt(point.x / CELL_METERS, point.z / CELL_METERS),
+      z: point.z,
+    };
+    addNodes.push(node);
+    return node;
+  };
+
+  for (const id of edgeIds) {
+    const edge = world.roads.edges.get(id);
+    if (!edge) continue;
+    const from = world.roads.nodes.get(edge.from);
+    const to = world.roads.nodes.get(edge.to);
+    const type = roadType(edge.typeId);
+    if (!from || !to || !type) continue;
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    if (length < 0.01) continue;
+    const ux = (to.x - from.x) / length;
+    const uz = (to.z - from.z) / length;
+    let alongMin = Infinity;
+    let alongMax = -Infinity;
+    for (const corner of corners) {
+      const along = (corner.x - from.x) * ux + (corner.z - from.z) * uz;
+      alongMin = Math.min(alongMin, along);
+      alongMax = Math.max(alongMax, along);
+    }
+    const cutStart = Math.max(0, Math.min(length, alongMin));
+    const cutEnd = Math.max(0, Math.min(length, alongMax));
+    if (cutEnd - cutStart < 0.01) continue;
+
+    // Money: the stretch that goes, at this type's price, back at the road refund rate.
+    const removedMeters = cutEnd - cutStart;
+    const grade = gradeAlong(world, from.x, from.z, to.x, to.z);
+    const price = wholeCoins(rawPrice(world, type, removedMeters, grade, [tile], options.mode));
+    value += price;
+    refund += options.mode === 'sandbox' ? 0 : refundAmount(price, 'road', { sameDay: edge.builtDay === options.day });
+    if (type.costPerTile > bestCost) {
+      bestCost = type.costPerTile;
+      typeId = type.id;
+    }
+
+    removeEdges.push(edge);
+    touched.add(edge.from);
+    touched.add(edge.to);
+
+    const keep: Array<[number, number]> = [];
+    if (cutStart > BULLDOZE_MIN_PIECE_METERS) keep.push([0, (cutStart - BULLDOZE_CUT_PAD_METERS) / length]);
+    if (length - cutEnd > BULLDOZE_MIN_PIECE_METERS) keep.push([(cutEnd + BULLDOZE_CUT_PAD_METERS) / length, 1]);
+    for (const [fa, fb] of keep) {
+      const a = fa === 0 ? from : makeNode(edgePointAt(edge, from, to, fa));
+      const b = fb === 1 ? to : makeNode(edgePointAt(edge, from, to, fb));
+      const mid = edge.curve ? edgePointAt(edge, from, to, (fa + fb) / 2) : null;
+      const levels =
+        edge.levels.length >= 2
+          ? [
+              edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * fa,
+              edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * fb,
+            ]
+          : null;
+      const piece = buildEdge(world, world.roads.newEdgeId(), a, b, type, options.day, edge, mid, levels ? { levels } : undefined);
+      // A curve may bend back over the tile that is going; it must not claim it again.
+      piece.cells = piece.cells.filter((cell) => cell !== index);
+      addEdges.push(piece);
+    }
+  }
+
+  if (removeEdges.length === 0) return none('msg.bulldoze.nothing');
+
+  // Nodes left with no road at all go too (a junction record on one is pruned by the graph).
+  const gone = new Set(removeEdges.map((edge) => edge.id));
+  const used = new Set<string>();
+  for (const edge of world.roads.edges.values()) {
+    if (gone.has(edge.id)) continue;
+    used.add(edge.from);
+    used.add(edge.to);
+  }
+  for (const edge of addEdges) {
+    used.add(edge.from);
+    used.add(edge.to);
+  }
+  const removeNodes: RoadNode[] = [];
+  for (const nodeId of touched) {
+    if (used.has(nodeId)) continue;
+    const node = world.roads.nodes.get(nodeId);
+    if (node) removeNodes.push(node);
+  }
+
+  return {
+    allowed: true,
+    reasonKey: null,
+    tiles,
+    typeId,
+    value,
+    refund,
+    change: { addNodes, removeNodes, addEdges, removeEdges },
+  };
+}
+
+/** One undo step: the road tile that went, and the refund that came back. */
+export function bulldozeRoadCommand(world: TerrainWorld, plan: RoadBulldozePlan): Command | null {
+  const change = plan.change;
+  if (!plan.allowed || !change) return null;
+  const refund = plan.refund;
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury !== null) world.treasury = round2(world.treasury + sign * refund);
+  };
+  /** Undo puts the road back, so nothing may stand on those cells now. */
+  const clear = (): UndoCheck => {
+    for (const edge of change.removeEdges) {
+      for (const index of edge.cells) {
+        const { x, z } = world.cellFromIndex(index);
+        if (world.occupantAt(x, z)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
+      }
+    }
+    return { ok: true };
+  };
+  return {
+    labelKey: 'cmd.bulldozeRoad',
+    moneyDelta: refund,
+    do: () => {
+      world.roads.apply(change);
+      pay(1);
+      world.touch();
+    },
+    undo: () => {
+      world.roads.revert(change);
+      pay(-1);
+      world.touch();
+    },
+    canUndo: clear,
+    canRedo: clear,
   };
 }
 

@@ -165,11 +165,30 @@
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
-      "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
+      "crossingLater": "A road is in the way. Roads this shape can't cross another road yet — try a straight crossing.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
       "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",
-      "belowGround": "This road would run under the ground. Cutting and tunnels arrive in the next update."
+      "belowGround": "This road would run under the ground. Cutting and tunnels arrive in the next update.",
+      "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
+      "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them."
+    },
+    "junctions": {
+      "needJunction": "Pick a junction where three or more roads meet.",
+      "tooManyArms": "Too many roads meet here (6 at most).",
+      "roundaboutNoRoom": "There isn't room for a {size} roundabout here.",
+      "roundaboutSteep": "The ground is too steep for a roundabout here (6% at most).",
+      "roundaboutHighway": "A highway can't run through a roundabout. Use an interchange instead.",
+      "rampNeedsLarge": "A ramp arm needs the large roundabout.",
+      "size": {
+        "small": "Small Roundabout",
+        "large": "Large Roundabout"
+      },
+      "island": {
+        "grass": "Grass Island",
+        "tree": "Tree Island",
+        "fountain": "Fountain Island"
+      }
     }
   },
   "demo": {
@@ -445,11 +464,18 @@
     "redo": "Redone",
     "terrainChanged": "Land changed",
     "roadBuilt": "Road built",
-    "roadBuiltCost": "Road built · {cost}"
+    "roadBuiltCost": "Road built · {cost}",
+    "roundaboutBuilt": "Roundabout built · {cost}",
+    "roundaboutRemoved": "Roundabout removed · {cost} back",
+    "roadRemoved": "Road removed · {cost} back",
+    "roadRemovedNoRefund": "Road removed"
   },
   "cmd": {
     "terrain": "Terrain edit",
-    "road": "Road"
+    "road": "Road",
+    "roundabout": "Roundabout",
+    "roundaboutRemoved": "Roundabout removed",
+    "bulldozeRoad": "Bulldoze road"
   },
   "road": {
     "type": {

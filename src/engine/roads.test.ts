@@ -347,14 +347,15 @@ describe('snapping', () => {
     expect(snapPoint(world, { x: 4, z: 4 })).toMatchObject({ kind: 'free', x: 36, z: 36 });
   });
 
-  it('refuses to run along an existing road far from the join point', () => {
+  it('finishing the far half of a crossing completes the junction (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [2, 5], [20, 5]);
-    const plan = planRoad(world, 'street', { x: 10, z: 5 }, { x: 10, z: 12 }, OPTS);
-    expect(plan.allowed).toBe(true);
-    const through = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
-    expect(through).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
-    expect(through.badTiles?.length).toBeGreaterThan(0);
+    build(world, 'street', [10, 5], [10, 12]);
+    expect(world.roads.edges.size).toBe(3); // the road row split in two, plus the stub
+    build(world, 'street', [10, 2], [10, 5]);
+    expect(world.roads.edges.size).toBe(4); // the stub is finished: a full four-arm crossing
+    const crossing = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 4);
+    expect(crossing).toBeDefined();
   });
 });
 
@@ -504,12 +505,14 @@ describe('C-2.2a: a refused drag marks only the bad cells', () => {
     expect(plan.badTiles).toBeUndefined();
   });
 
-  it('crossing an existing road gets the interim reason, with the crossed cells bad; a building beats it', () => {
+  it('a crossing builds a junction: the crossed road is split and both halves kept (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [2, 5], [20, 5]);
-    const plan = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
-    expect(plan.badTiles?.every((cell) => cell.z === 5)).toBe(true);
+    build(world, 'street', [10, 2], [10, 12]);
+    // The road row is cut at the crossing: two halves, plus the two new stretches.
+    expect(world.roads.edges.size).toBe(4);
+    const crossing = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 4);
+    expect(crossing).toBeDefined();
     const mixed = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 10, 8)] });
     build(mixed, 'street', [2, 5], [20, 5]);
     expect(planRoad(mixed, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS)).toMatchObject({
@@ -667,11 +670,20 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.lengthMeters).toBeCloseTo(Math.hypot(80, 40), 5);
   });
 
-  it('an L whose corner lands on the side of a road is refused for now (junctions are step 2.3)', () => {
+  it('an L whose corner lands on the side of a road builds a T junction there (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [12, 2], [12, 14]);
     const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 12, z: 9 }, L);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
+    expect(plan.allowed).toBe(true);
+    const command = roadCommand(world, plan);
+    expect(command).not.toBeNull();
+    new CommandBus().execute(command as NonNullable<typeof command>);
+    // The first leg runs straight to the corner (no rounding) and cuts the road column there;
+    // the second leg runs along the column, which is already road, so it adds nothing.
+    expect(world.roads.edges.size).toBe(3); // the road column split in two, plus the first leg
+    const junction = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 3);
+    expect(junction).toBeDefined();
+    expect(junction && Math.abs(junction.x - 100) < 1 && Math.abs(junction.z - 44) < 1).toBe(true);
   });
 
   it('the hover preview carries the leg lengths and the same red cells while dragging', () => {

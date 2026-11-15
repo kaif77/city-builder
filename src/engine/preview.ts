@@ -1,5 +1,5 @@
 import type { TerrainPreview } from './terrainTools';
-import { isRoadTool, previewRoad, ROAD_RULES, type RoadProfile, type RoadShape, type RoadSide } from './roads';
+import { isRoadTool, planRoadBulldoze, previewRoad, roadType, ROAD_RULES, type RoadProfile, type RoadShape, type RoadSide } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -75,6 +75,8 @@ export interface PreviewResult {
   terrain?: TerrainPreview;
   /** Cost, length and grade when the road tool is armed. */
   road?: RoadPreviewInfo;
+  /** What a bulldoze click would remove and give back when the pointer is over a road. */
+  bulldoze?: { typeId: string | null; value: number; refund: number };
 }
 
 /**
@@ -142,6 +144,19 @@ export function previewForTool(
 
   if (tool === 'bulldoze') {
     if (!occupant) {
+      const index = world.cellIndex(tile.x, tile.z);
+      if (world.roadCells.has(index)) {
+        const plan = planRoadBulldoze(world, tile, { day: options.day ?? 0, mode: options.mode ?? 'classic' });
+        const type = plan.typeId ? roadType(plan.typeId) : undefined;
+        return {
+          tool,
+          tiles,
+          allowed: plan.allowed,
+          reasonKey: plan.reasonKey,
+          targetNameKey: type?.nameKey,
+          bulldoze: { typeId: plan.typeId, value: plan.value, refund: plan.refund },
+        };
+      }
       return { tool, tiles, allowed: false, reasonKey: 'msg.bulldoze.nothing' };
     }
     if (occupant.protected) {
