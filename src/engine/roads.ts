@@ -143,11 +143,43 @@ export function snapPoint(world: TerrainWorld, tile: TileCoord): RoadSnap {
   return snapAtPoint(world, tile, tileCentre(tile));
 }
 
+/**
+ * The road point on a cell that touches `tile` (one cell away, straight across), if any is within
+ * `limit`. Cell centres are 8 m apart while the end snap reach is 6 m, so without this a drag started
+ * on the empty cell beside a road end could never join it: the two would stay separate points and the
+ * one-cell gap could not be closed (owner report 2026-11-15).
+ */
+function touchingNode(world: TerrainWorld, centre: Pt, limit: number, excludeNodeId?: string): RoadNode | null {
+  let best: { node: RoadNode; distance: number } | null = null;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>) {
+    const tx = Math.floor(centre.x / roadsData.cellMeters) + dx;
+    const tz = Math.floor(centre.z / roadsData.cellMeters) + dz;
+    if (!world.inBounds(tx, tz)) continue;
+    for (const id of world.roads.edgesAtCell(world.cellIndex(tx, tz))) {
+      const edge = world.roads.edges.get(id);
+      if (!edge) continue;
+      for (const nodeId of [edge.from, edge.to]) {
+        const node = world.roads.nodes.get(nodeId);
+        if (!node || node.id === excludeNodeId) continue;
+        const distance = Math.hypot(node.x - centre.x, node.z - centre.z);
+        if (distance > limit) continue;
+        if (!best || distance < best.distance) best = { node, distance };
+      }
+    }
+  }
+  return best ? best.node : null;
+}
+
 /** Snap a point (not always a tile centre: the end of a rounded corner) to the roads on the cell under it. */
 export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): RoadSnap {
   const free: RoadSnap = { kind: 'free', x: centre.x, z: centre.z, reachEdges: [] };
+  const snapToNode = (node: RoadNode): RoadSnap => nodeSnap(world, node);
   const edgeIds = world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z));
-  if (edgeIds.length === 0) return free;
+  if (edgeIds.length === 0) {
+    // Empty ground: a road point right next door still joins, so a one-cell gap can be filled.
+    const touching = touchingNode(world, centre, roadsData.cellMeters + 0.5);
+    return touching ? snapToNode(touching) : free;
+  }
 
   let bestNode: { node: RoadNode; distance: number } | null = null;
   let bestSide: { edge: RoadEdge; x: number; z: number; distance: number } | null = null;
@@ -165,13 +197,6 @@ export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): R
     if (!bestSide || hit.distance < bestSide.distance) bestSide = { edge, x: hit.x, z: hit.z, distance: hit.distance };
   }
   const reach = roadsData.snap.endMeters;
-  const snapToNode = (node: RoadNode): RoadSnap => ({
-    kind: 'node',
-    x: node.x,
-    z: node.z,
-    nodeId: node.id,
-    reachEdges: world.roads.edgesAtNode(node.id).map((edge) => edge.id),
-  });
   if (bestNode && bestNode.distance <= reach) return snapToNode(bestNode.node);
   if (!bestSide) return free;
   // A point on a road side that is close to its end joins the end instead.
@@ -391,8 +416,15 @@ export function planRoad(
     return refuse(typeId, ends, 'msg.place.outOfBounds');
   }
 
-  const start = snapPoint(world, startTile);
+  let start = snapPoint(world, startTile);
   let end = snapPoint(world, endTile);
+  // A drag that starts on the empty cell between two road ends can grab the same end with both of
+  // its points, which would make it zero metres long. The start then takes the other road end it
+  // touches, so filling the gap joins both roads instead of refusing (owner report 2026-11-15).
+  if (start.kind === 'node' && end.kind === 'node' && start.nodeId === end.nodeId) {
+    const other = touchingNode(world, tileCentre(startTile), roadsData.cellMeters + 0.5, start.nodeId);
+    if (other) start = nodeSnap(world, other);
+  }
   // Both ends on the same road side: treat the second as a free point (no double split).
   if (start.kind === 'side' && end.kind === 'side' && start.edgeId === end.edgeId) {
     end = { ...end, kind: 'free', edgeId: undefined, reachEdges: [] };

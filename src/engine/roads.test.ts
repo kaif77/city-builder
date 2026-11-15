@@ -292,6 +292,56 @@ describe('snapping', () => {
     expect(world.roads.nodes.size).toBe(2);
   });
 
+  it('a road started on the empty cell beside a road end joins it (the 8 m cell beats the 6 m reach)', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);
+    // The next cell along is empty ground, and its centre is 8 m from the road end.
+    expect(world.roads.edgesAtCell(world.cellIndex(9, 5))).toHaveLength(0);
+    const snap = snapPoint(world, { x: 9, z: 5 });
+    expect(snap.kind).toBe('node');
+    expect(snap.x).toBe(68); // the centre of cell 8: (8 + 0.5) × 8 m
+  });
+
+  it('two cells away from a road end stays free ground', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);
+    expect(snapPoint(world, { x: 10, z: 5 }).kind).toBe('free');
+  });
+
+  it('filling a one-cell gap from the empty cell joins both roads into one chain', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);   // road A ends at the centre of cell 8
+    build(world, 'street', [10, 5], [16, 5]); // road B starts at the centre of cell 10
+    expect(world.roads.edgesAtCell(world.cellIndex(9, 5))).toHaveLength(0);
+    expect(world.roads.edges.size).toBe(2);
+
+    // Dragging from the empty cell onto road B fills the gap and joins A as well.
+    const { plan } = build(world, 'street', [9, 5], [10, 5]);
+    expect(Math.round(plan.lengthMeters)).toBe(16);
+    expect(world.roads.edges.size).toBe(3);
+    expect(world.roads.nodes.size).toBe(4);
+    expect(world.roadCells.has(world.cellIndex(9, 5))).toBe(true);
+
+    // Walk the graph: all three pieces (and so both roads) are reachable from one end.
+    const edges = [...world.roads.edges.values()];
+    const byNode = new Map<string, string[]>();
+    for (const edge of edges) {
+      byNode.set(edge.from, [...(byNode.get(edge.from) ?? []), edge.to]);
+      byNode.set(edge.to, [...(byNode.get(edge.to) ?? []), edge.from]);
+    }
+    const seen = new Set([edges[0].from]);
+    const queue = [edges[0].from];
+    while (queue.length > 0) {
+      const id = queue.shift() as string;
+      for (const next of byNode.get(id) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+    expect(seen.size).toBe(4);
+  });
+
   it('free ground is not snapped', () => {
     const world = flatWorld({ size: 32 });
     expect(snapPoint(world, { x: 4, z: 4 })).toMatchObject({ kind: 'free', x: 36, z: 36 });
