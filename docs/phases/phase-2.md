@@ -4,7 +4,7 @@
 >
 > **PHASE 2 EXCEPTION (owner rule, 2026-11-15, "Option B"):** Freebuff may build the pieces marked **Freebuff** in the work-split table below (data/text, panel UI, art/looks, tests, reviews). Everything marked **Claude** stays Claude-only. Claude reviews every Freebuff change before the owner commits it. Full wording: AGENTS.md, "PHASE 2 EXCEPTION".
 
-Status: in progress (steps 2.0 and 2.1 done; pieces F-2.2a, C-2.2a, C-2.2.1, C-2.2.2, C-2.2.3, C-2.2.4 done; F-2.2 done; C-2.3 built by Freebuff, unreviewed by Claude) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: in progress (steps 2.0 and 2.1 done; pieces F-2.2a, C-2.2a, C-2.2.1, C-2.2.2, C-2.2.3, C-2.2.4 done; F-2.2 done; C-2.3 built by Freebuff, unreviewed by Claude; F-2.3 done by Freebuff, unreviewed by Claude) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Road catalogue, drawing, snapping, slope/angle/water checks, junctions, roundabouts, bridges, viaducts, tunnels.
 
@@ -48,7 +48,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | C-2.2.4 | Height profile (follow / constant grade / level), level stepper PgUp/PgDn, steep override, side treatment data, grade check along the whole shape, pill numbers (tiles, turn, radius) | Claude | Sonnet | C-2.2.3 | done (2026-11-15, built by Freebuff under the hand-off rule, **unreviewed by Claude** — notes in `docs/reviews/c-2.2.4-for-claude-review.md`) |
 | F-2.2 | Panel settings-row buttons (Straight / Curve / Arc / Free, level − n +) wired to Claude's tool state; side-view profile drawing in the pill; i18n strings; Playwright tests for the shape tools | Freebuff | — | C-2.2.4 | done (2026-11-15, **unreviewed by Claude** — notes in `docs/reviews/f-2.2-for-claude-review.md`) |
 | C-2.3 | Crossings make 4-arm junctions, snap near ends/sides, angle and spacing refusals, roundabout placement (2 sizes) and removal | Claude | Sonnet | F-2.2 | done (2026-11-15, built by Freebuff under the hand-off rule, **unreviewed by Claude** — notes in `docs/reviews/c-2.3-for-claude-review.md`) |
-| F-2.3 | Roundabout popover (size + island choice), 3 island models (grass, tree, fountain), junction surface patch and crosswalk paint look, tests | Freebuff | — | C-2.3 | not started |
+| F-2.3 | Roundabout popover (size + island choice), 3 island models (grass, tree, fountain), junction surface patch and crosswalk paint look, tests | Freebuff | — | C-2.3 | done (2026-11-15, **unreviewed by Claude** — notes in `docs/reviews/f-2.3-for-claude-review.md`; the existing join patch was kept and arms now stop at the roundabout ring) |
 | C-2.4 | Automatic bridge over water, viaduct and tunnel placement, `tunnelWater` refusal, replace a bridge by dragging along it, bridge price on water hover | Claude | Sonnet | F-2.3 | not started |
 | F-2.4 | Bridge deck/railing models (beam, arch, cable by span), viaduct pillars, tunnel portals (own designs, ASSETS.md), structure names in the pill text, tests | Freebuff | — | C-2.4 | not started |
 | C-2.5 | Bulldoze roads with refunds, one-step undo records, turning-circle geometry at every dead end, Replace / Repaint logic. **Partly built early (2026-11-15, Freebuff, owner request): single-tile road bulldoze with refunds and undo** — left for this step: the drag-box over many tiles, street furniture on a removed stretch, and a roundabout's own price through the bulldozer (`docs/reviews/bulldoze-roads-for-claude-review.md`) | Claude | Sonnet | F-2.4 | not started |

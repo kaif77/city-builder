@@ -529,3 +529,67 @@ The Phase 0–2 specs were approved later the same day (see above).
   and flagged to the owner; if the owner prefers a whole tile, change it here.
 - **Not in this piece:** a drag-box over several road tiles (belongs with C-2.5), refunding a
   roundabout's own price through the bulldozer, and traffic/street furniture on the removed stretch.
+
+## 2026-11-15 — Piece F-2.3 built: the roundabout tool and its look (Freebuff, unreviewed by Claude)
+
+- **The popover replaces "size chosen in the bar".** `junctions.md` aspect 5 said the size is picked in the
+  toolbar; the owner's F-2.3 prompt asked for a popover opened from the junction itself, and the popover
+  is what was built. The reason: a size only makes sense together with one junction (its arms decide
+  whether a size is even allowed), so showing the price and the refusal beside that junction is clearer
+  than a toolbar setting the player must remember. Costs and unlocks stay in `junctions.json`.
+- **`roundaboutHover` is the only entry point for the preview.** It snaps the pointer to the nearest
+  junction (`nearestJunction`, `roundaboutPickReachMeters` 12 m) and then reports exactly what
+  `planRoundabout` says. The panel, the pill and the popover therefore cannot disagree with a click.
+- **Junction records now bump the render version.** `roundaboutCommand` changes the record map directly
+  (not through `RoadGraph.apply`), so `RoadGraph.markChanged()` was added; without it the ring and the
+  island were never drawn until some other road edit redrew the mesh — a real bug found by playing.
+- **Arms stop at the roundabout's outer edge.** The road band used to run through the junction to its node,
+  which painted four strips across the island. Each arm is now trimmed at `radiusMeters` when the node
+  holds a roundabout record, and the plain join patch is skipped there because the ring covers it.
+- **The ring is flat, in the best road's colour.** A raised carriageway is not part of Phase 2; the ring
+  sits at the road surface height and the island 6 cm above it so the two never fight for a pixel.
+- **Crosswalk paint is data.** `junctions.json` `crosswalk` gives the start past the junction's own square
+  (`halfWidth + startMeters`), the stripe width, the gap, the count and the colour; `roadMesh` draws flat
+  quads 3 cm above the road and follows a road's deck when it has a height profile.
+- **Island colours use the same linear conversion as road colours.** Passing raw sRGB values into vertex
+  colours washed the island out; the renderer now converts them the way the road palette is converted.
+- **The popover re-fits on resize** (ResizeObserver, then clamped to the viewport). Found by the 375 px
+  browser test: the card opened at desktop coordinates stayed off screen after the resize.
+- **Island art is deliberately simple** (a crown cone, a water disc and a jet) and is recorded in
+  ASSETS.md; replacing it later touches `roadMesh.ts` only, never the rules.
+- **A road may not start or end inside a roundabout island.** Found by playing: a drag from the island
+  centre built a stub across the ring. `islandAt()` in `junctions.ts` finds the island, `planBetween`
+  refuses with `msg.junctions.insideRoundabout` and marks the cell red. Roads may only meet a roundabout
+  at its ring.
+- **A wide road starts on its 2-tile block** (owner decision 2026-11-15). A two-cell road can only sit
+  on whole cells, so the cursor always lands on one corner of its green square. The block is now snapped
+  to the 2-tile grid (`roadBlockStart`), so the square stays put as the pointer moves inside it and two
+  wide roads meet neatly. The press starts the drag at that block too, so the road is built where the
+  green square was shown. Cost: a wide road can start up to one tile from the clicked cell.
+- **Art that sits at a junction follows the drawn road, not the graph line.** A two-cell road's band is
+  drawn half a cell (4 m) to one side of the node line, so crosswalks are shifted with their band and
+  roundabout arms are clipped onto the circle instead of being cut on the centre line. A roundabout's
+  carriageway is a solid disc raised to the highest ground under it (the island sits on top), so an arm
+  can never cross the island and the ground can never poke through it (owner's screenshot, 2026-11-15).
+- **A road surface follows the drawn ground exactly.** `TerrainWorld.surfaceHeightAt` returns the height
+  of the terrain triangle under a point (each cell splits along its flatter diagonal, as
+  `buildChunkMesh` does); road surfaces, paint and islands use it instead of the bilinear `heightAt`.
+  The road band is also a grid — 3 m steps along the road (straight edges used to be one quad end to
+  end) and a column every 4 m across its width — so a wide road drapes over a hill instead of staying
+  flat and letting the ground cut it open (owner's screenshot, 2026-11-15: the road vanished when
+  zoomed in).
+- **The crosswalk is a zebra whose bars run with the traffic**, spread across the arm's own asphalt,
+  starting just outside the junction square (the widest road meeting there). The first version laid bars
+  across the whole road from each arm's own half-width; on a wide crossing the stripes ended up outside
+  the asphalt and some went missing (owner's screenshot, 2026-11-15). Bars never leave the road they
+  belong to, so no stripe can hang over the grass again.
+- **A roundabout may not bury a different road.** `roundaboutBlockers` now counts road cells inside the
+  footprint as blockers unless they belong to an edge meeting at that junction (`roundaboutOverRoad`).
+  This closes the C-2.3 §6.3 limit: a large roundabout used to be allowed over a road passing just inside
+  its circle, and the island then covered it.
+- **The roundabout tool folds the road panel away on a narrow screen.** At 700 px and below the panel
+  would cover the map the junction has to be picked on, so arming the tool collapses the type list
+  (header, settings row and live line stay; the chevron opens it again). It also folds if the window is
+  narrowed while the tool is armed.
+- **Clicking empty ground closes an open roundabout card** rather than leaving it for the junction the
+  pointer has left.

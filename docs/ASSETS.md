@@ -21,6 +21,11 @@ without a licence that allows use in a commercial web game.
 | Map thumbnails | `src/ui/mapThumbnail.ts` | Ours (4BEX) | Drawn at runtime on a canvas from the generated land. |
 | Terrain tool and tag glyphs | `src/ui/TerrainPanel.tsx`, `src/ui/NewCityWizard.tsx` | Ours (4BEX) | Plain Unicode symbols (▲ ▼ ≈ ◉ …), no icon set copied. |
 
+| Roundabout carriageway ring, arm trimming | `src/render/roadMesh.ts` | Ours (4BEX) | Flat annulus generated in code, coloured by the roads that meet there; arms stop at the outer edge. |
+| Centre islands: grass, tree, fountain | `src/render/roadMesh.ts`, `src/data/junctions.json` | Ours (4BEX) | Our own low-poly shapes: a flat disc; a trunk cone with a faceted crown; a stone rim, a water disc and a small jet. Colours are our own; no textures. |
+| Crosswalk paint | `src/render/roadMesh.ts`, `src/data/junctions.json` | Ours (4BEX) | Flat stripes drawn from data (start, stripe width, gap, count, colour); no image files. |
+| Roundabout tool glyph | `src/ui/RoadPanel.tsx` | Ours (4BEX) | Plain shapes drawn in the SVG: a ring, an island dot and four arm stubs; no icon set. |
+
 No third-party art, sprites, UI kits, sounds or fonts are included yet.
 The research screenshots in `/screenshots` are **not shipped** and are git-ignored.
 
