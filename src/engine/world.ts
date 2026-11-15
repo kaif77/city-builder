@@ -224,6 +224,36 @@ export class TerrainWorld {
     return h00 * (1 - fx) * (1 - fz) + h10 * fx * (1 - fz) + h01 * (1 - fx) * fz + h11 * fx * fz;
   }
 
+  /**
+   * Ground height exactly as the drawn terrain has it, in cell units.
+   *
+   * The terrain mesh splits every cell along its flatter diagonal (`buildChunkMesh`), so this is not
+   * the same as the bilinear `heightAt`: on a saddle the two differ by up to a quarter of the height
+   * difference across the cell. Anything laid ON the ground — road surfaces, paint, islands — must
+   * use this, or bumpy ground pokes through it (owner report 2026-11-15: a boulevard vanished when
+   * zoomed in).
+   */
+  surfaceHeightAt(cx: number, cz: number): number {
+    const x = Math.min(this.size, Math.max(0, cx));
+    const z = Math.min(this.size, Math.max(0, cz));
+    const x0 = Math.min(this.size - 1, Math.floor(x));
+    const z0 = Math.min(this.size - 1, Math.floor(z));
+    const fx = x - x0;
+    const fz = z - z0;
+    const ha = this.cornerHeight(x0, z0);
+    const hb = this.cornerHeight(x0 + 1, z0);
+    const hc = this.cornerHeight(x0, z0 + 1);
+    const he = this.cornerHeight(x0 + 1, z0 + 1);
+    if (Math.abs(ha - he) <= Math.abs(hb - hc)) {
+      // Diagonal a–e: triangles (a, c, e) and (a, e, b).
+      return fz >= fx ? ha + (hc - ha) * fz + (he - hc) * fx : ha + (hb - ha) * fx + (he - hb) * fz;
+    }
+    // Diagonal c–b: triangles (a, c, b) and (b, c, e).
+    return fx + fz <= 1
+      ? ha + (hc - ha) * fz + (hb - ha) * fx
+      : he + (hc - he) * (1 - fx) + (hb - he) * (1 - fz);
+  }
+
   /** True when a corner touches a cell that holds a building, road or scenery. */
   cornerLocked(x: number, z: number): boolean {
     for (let dz = -1; dz <= 0; dz += 1) {

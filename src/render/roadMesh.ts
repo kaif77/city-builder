@@ -1,3 +1,4 @@
+import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
 import { edgePath } from '../engine/roadCurve';
 import { ROAD_TYPES, roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
@@ -17,6 +18,28 @@ const CAP_SIDES = 16;
  * not extended: the join patch there fills the corner.
  */
 const END_EXTENSION = 0.5;
+/** How many segments a roundabout ring and its island are drawn with. */
+const RING_SEGMENTS = 40;
+/** How far the crosswalk paint floats above the road, so the two never flicker. */
+const PAINT_LIFT = 0.03;
+/** Our own centre-island colours (grass, tree, fountain); the crown and rim are drawn above them. */
+/** A colour written the way a paint chart writes it, converted for the renderer. */
+const linearRgb = (hex: string): readonly [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16);
+  const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return [toLinear(((n >> 16) & 255) / 255), toLinear(((n >> 8) & 255) / 255), toLinear((n & 255) / 255)];
+};
+const ISLAND_COLORS: Record<string, readonly [number, number, number]> = {
+  grass: linearRgb('#8aa860'),
+  tree: linearRgb('#6f8f52'),
+  fountain: linearRgb('#c9c3b1'),
+};
+const WATER_COLOR: readonly [number, number, number] = linearRgb('#6fa6c4');
+const STONE_COLOR: readonly [number, number, number] = linearRgb('#a9a396');
+const TRUNK_COLOR: readonly [number, number, number] = linearRgb('#7a5a3e');
+const CROWN_COLOR: readonly [number, number, number] = linearRgb('#86b268');
+/** The island sits a hair above the junction patch, so the two never fight for the same pixel. */
+const ISLAND_LIFT = 0.06;
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const COLORS = new Map(
@@ -82,7 +105,9 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     const design: [number, number] | null =
       edge.profile !== 'follow' && edge.levels.length >= 2 ? [edge.levels[0], edge.levels[edge.levels.length - 1]] : null;
     const deckAt = (t: number) => (design ? design[0] + (design[1] - design[0]) * t : 0);
-    const heightAt = (t: number, x: number, z: number) => (design ? deckAt(t) : world.heightAt(x / m, z / m)) + LIFT;
+    // Follow the ground as the terrain triangles have it (see `surfaceHeightAt`), not the bilinear
+    // height, so a hill can never rise through the asphalt.
+    const heightAt = (t: number, x: number, z: number) => (design ? deckAt(t) : world.surfaceHeightAt(x / m, z / m)) + LIFT;
 
     // Extend a free end by half a cell so the band reaches the edge of its end tile.
     const head = path[0];
@@ -112,27 +137,79 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
       });
     }
 
-    // The two rails of the band.
-    const left: number[] = [];
-    const right: number[] = [];
+    // A straight road arrives as just its two ends (edgePath only samples curves). Drawn as one
+    // quad it stays flat while the ground rolls, so the ground cut it open and the road seemed to
+    // vanish when zoomed in (owner report 2026-11-15). Break every long step into STEP-metre ones.
+    const stations2: Array<{ x: number; z: number }> = [stations[0]];
+    for (let i = 1; i < stations.length; i += 1) {
+      const a = stations[i - 1];
+      const b = stations[i];
+      const distance = Math.hypot(b.x - a.x, b.z - a.z);
+      const pieces = Math.max(1, Math.ceil(distance / STEP));
+      for (let j = 1; j <= pieces; j += 1) {
+        stations2.push({ x: a.x + ((b.x - a.x) * j) / pieces, z: a.z + ((b.z - a.z) * j) / pieces });
+      }
+    }
+    stations.length = 0;
+    stations.push(...stations2);
+
+    // An arm reports at the circle, not at the point where its centre line crosses it: a two-cell
+    // road's band is drawn half a cell to the side, so a straight cut left a step and a corner of
+    // asphalt inside the ring (owner report 2026-11-15). Pull any corner still inside the circle
+    // out onto the circle itself, so the asphalt edge and the ring edge are the same curve.
+    const ringClamp = (x: number, z: number) => {
+      let outX = x;
+      let outZ = z;
+      for (const nodeId of [headNode, tailNode]) {
+        const record = world.roads.junctions.get(nodeId);
+        const centre = world.roads.nodes.get(nodeId);
+        const size = record ? roundaboutSize(record.size) : undefined;
+        if (!record || !centre || !size) continue;
+        const dx = outX - centre.x;
+        const dz = outZ - centre.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance >= size.radiusMeters || distance === 0) continue;
+        outX = centre.x + (dx / distance) * size.radiusMeters;
+        outZ = centre.z + (dz / distance) * size.radiusMeters;
+      }
+      return { x: outX, z: outZ };
+    };
+
+    // The band is a grid, not two rails: a 16 m boulevard drawn as one flat plane across its width
+    // was cut open by the ground on a slope (owner report 2026-11-15: the road disappeared when
+    // zoomed in). Each column follows the ground under itself.
+    const columns = Math.max(2, Math.ceil((halfWidth * 2) / 4));
+    const grid: number[][] = [];
     for (let i = 0; i < stations.length; i += 1) {
       const before = stations[Math.max(0, i - 1)];
       const after = stations[Math.min(stations.length - 1, i + 1)];
       const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
-      const nx = (-(after.z - before.z) / length) * halfWidth;
-      const nz = ((after.x - before.x) / length) * halfWidth;
+      // Unit normal across the road, so a column sits exactly at its offset from the centre line.
+      const nx = -(after.z - before.z) / length;
+      const nz = (after.x - before.x) / length;
       const t = stations.length === 1 ? 0 : i / (stations.length - 1);
-      for (const side of [-1, 1]) {
-        const px = stations[i].x + nx * side;
-        const pz = stations[i].z + nz * side;
-        const index = push(px, heightAt(t, px, pz), pz, 0, 1, 0, rgb);
-        if (side === -1) left.push(index);
-        else right.push(index);
+      const row: number[] = [];
+      for (let j = 0; j <= columns; j += 1) {
+        const offset = -halfWidth + (halfWidth * 2 * j) / columns;
+        const clamped = ringClamp(stations[i].x + nx * offset, stations[i].z + nz * offset);
+        const px = clamped.x;
+        const pz = clamped.z;
+        row.push(push(px, heightAt(t, px, pz), pz, 0, 1, 0, rgb));
+      }
+      grid.push(row);
+    }
+    for (let i = 0; i < grid.length - 1; i += 1) {
+      for (let j = 0; j < columns; j += 1) {
+        const a = grid[i][j];
+        const b = grid[i][j + 1];
+        const c = grid[i + 1][j];
+        const d = grid[i + 1][j + 1];
+        indices.push(a, b, c, b, d, c);
       }
     }
-    for (let i = 0; i < left.length - 1; i += 1) {
-      indices.push(left[i], right[i], left[i + 1], right[i], right[i + 1], left[i + 1]);
-    }
+    // The two outer rails, for the banks of a raised road below.
+    const left = grid.map((row) => row[0]);
+    const right = grid.map((row) => row[columns]);
 
     // A raised road gets a plain bank down to the ground on each side, so it does not float.
     // Walls and proper banks arrive with the side treatment art in a later update.
@@ -142,8 +219,8 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
       for (let i = 0; i < rail.length - 1; i += 1) {
         const a = { x: positions[rail[i] * 3] + half, z: positions[rail[i] * 3 + 2] + half, y: positions[rail[i] * 3 + 1] };
         const c = { x: positions[rail[i + 1] * 3] + half, z: positions[rail[i + 1] * 3 + 2] + half, y: positions[rail[i + 1] * 3 + 1] };
-        const groundA = world.heightAt(a.x / m, a.z / m) + LIFT;
-        const groundB = world.heightAt(c.x / m, c.z / m) + LIFT;
+        const groundA = world.surfaceHeightAt(a.x / m, a.z / m) + LIFT;
+        const groundB = world.surfaceHeightAt(c.x / m, c.z / m) + LIFT;
         if (a.y - groundA < 0.05 && c.y - groundB < 0.05) continue;
         const nx = c.z - a.z;
         const nz = -(c.x - a.x);
@@ -162,6 +239,8 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
   for (const node of world.roads.nodes.values()) {
     const edges = world.roads.edgesAtNode(node.id);
     if (edges.length < 2) continue;
+    // A roundabout draws its own ring and island, so the plain join patch is not needed there.
+    if (world.roads.junctions.has(node.id)) continue;
     const winner = bestAt(node.id);
     if (!winner) continue;
     const edge = world.roads.edges.get(winner);
@@ -175,18 +254,226 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     // Which end of the winning edge this point is: that is where its height line is read.
     const atStart = edge.from === node.id;
     const deck = design ? (atStart ? design[0] : design[1]) + LIFT + CAP_LIFT : null;
-    const centreY = (deck ?? world.heightAt(node.x / m, node.z / m) + LIFT) + CAP_LIFT;
+    const centreY = (deck ?? world.surfaceHeightAt(node.x / m, node.z / m) + LIFT) + CAP_LIFT;
     const centre = push(node.x, centreY, node.z, 0, 1, 0, rgb);
     const ring: number[] = [];
     for (let k = 0; k < CAP_SIDES; k += 1) {
       const angle = (k / CAP_SIDES) * Math.PI * 2;
       const px = node.x + Math.cos(angle) * radius;
       const pz = node.z + Math.sin(angle) * radius;
-      ring.push(push(px, deck ?? world.heightAt(px / m, pz / m) + LIFT + CAP_LIFT, pz, 0, 1, 0, rgb));
+      ring.push(push(px, deck ?? world.surfaceHeightAt(px / m, pz / m) + LIFT + CAP_LIFT, pz, 0, 1, 0, rgb));
     }
     // Wound to face up (the old winding faced down and showed as a black disc, F-04).
     for (let k = 0; k < CAP_SIDES; k += 1) {
       indices.push(centre, ring[(k + 1) % CAP_SIDES], ring[k]);
+    }
+  }
+
+  /** Paint a flat triangle that always faces up, whichever way its points were given. */
+  const flatTriangle = (a: number, b: number, c: number) => {
+    const ax = positions[a * 3];
+    const az = positions[a * 3 + 2];
+    const bx = positions[b * 3];
+    const bz = positions[b * 3 + 2];
+    const cx = positions[c * 3];
+    const cz = positions[c * 3 + 2];
+    const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    if (up > 0) indices.push(a, b, c);
+    else indices.push(a, c, b);
+  };
+
+  /** A flat disc at (x, z), y = height, in one colour. */
+  const disc = (x: number, z: number, radius: number, y: number, rgb: readonly [number, number, number]) => {
+    const centre = push(x, y, z, 0, 1, 0, rgb);
+    const ring: number[] = [];
+    for (let k = 0; k < RING_SEGMENTS; k += 1) {
+      const angle = (k / RING_SEGMENTS) * Math.PI * 2;
+      ring.push(push(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius, 0, 1, 0, rgb));
+    }
+    for (let k = 0; k < RING_SEGMENTS; k += 1) flatTriangle(centre, ring[k], ring[(k + 1) % RING_SEGMENTS]);
+  };
+
+  /** A flat ring (an annulus) between two radii, in one colour. */
+  const ringShape = (
+    x: number,
+    z: number,
+    inner: number,
+    outer: number,
+    y: number,
+    rgb: readonly [number, number, number],
+  ) => {
+    const innerRing: number[] = [];
+    const outerRing: number[] = [];
+    for (let k = 0; k < RING_SEGMENTS; k += 1) {
+      const angle = (k / RING_SEGMENTS) * Math.PI * 2;
+      innerRing.push(push(x + Math.cos(angle) * inner, y, z + Math.sin(angle) * inner, 0, 1, 0, rgb));
+      outerRing.push(push(x + Math.cos(angle) * outer, y, z + Math.sin(angle) * outer, 0, 1, 0, rgb));
+    }
+    for (let k = 0; k < RING_SEGMENTS; k += 1) {
+      const next = (k + 1) % RING_SEGMENTS;
+      flatTriangle(innerRing[k], outerRing[k], outerRing[next]);
+      flatTriangle(innerRing[k], outerRing[next], innerRing[next]);
+    }
+  };
+
+  /** A low-poly cone (the tree island's crown) or a short cylinder (a fountain's rim). */
+  const cone = (x: number, z: number, baseY: number, radius: number, height: number, rgb: readonly [number, number, number]) => {
+    const base: number[] = [];
+    for (let k = 0; k < 10; k += 1) {
+      const angle = (k / 10) * Math.PI * 2;
+      base.push(push(x + Math.cos(angle) * radius, baseY, z + Math.sin(angle) * radius, 0, 1, 0, rgb));
+    }
+    const tip = push(x, baseY + height, z, 0, 1, 0, rgb);
+    for (let k = 0; k < 10; k += 1) {
+      const next = (k + 1) % 10;
+      // Wound so the skin faces out, otherwise a cone reads as a black blob.
+      indices.push(base[k], tip, base[next]);
+      flatTriangle(base[k], base[next], push(x, baseY, z, 0, 1, 0, rgb));
+    }
+  };
+
+  // ---- Roundabouts: the carriageway ring and its centre island (F-2.3) ----
+  for (const record of world.roads.junctions.values()) {
+    if (record.kind !== 'roundabout') continue;
+    const node = world.roads.nodes.get(record.nodeId);
+    const size = roundaboutSize(record.size);
+    if (!node || !size) continue;
+    const winner = bestAt(node.id);
+    const entry = winner ? world.roads.edges.get(winner) : undefined;
+    const rgb = COLORS.get(entry?.typeId ?? '') ?? [0.4, 0.4, 0.4];
+    const deck = entry?.profile !== 'follow' && entry && entry.levels.length >= 2 ? entry.levels[0] : null;
+    // A roundabout reads as one solid surface, so it sits at the HIGHEST ground under it: on rolling
+    // ground a flat disc at the junction's own height let the ground poke through as wedges of grass
+    // (owner report 2026-11-15). Roads around it drape as usual and tuck under this surface.
+    let top = world.surfaceHeightAt(node.x / m, node.z / m);
+    for (let k = 0; k < 24; k += 1) {
+      const angle = (k / 24) * Math.PI * 2;
+      for (const r of [size.radiusMeters * 0.5, size.radiusMeters]) {
+        top = Math.max(top, world.surfaceHeightAt((node.x + Math.cos(angle) * r) / m, (node.z + Math.sin(angle) * r) / m));
+      }
+    }
+    const y = (deck ?? top) + LIFT + CAP_LIFT;
+    const islandY = y + ISLAND_LIFT;
+    const outer = size.radiusMeters;
+    const inner = Math.max(2, size.radiusMeters - size.ringMeters);
+    // The carriageway is filled all the way to the circle, and the island sits on top of it: an arm
+    // that arrives slightly off-centre (a two-cell road's band is half a cell to one side) then
+    // cannot leave a wedge of grass or a spike of asphalt inside the ring (owner report 2026-11-15).
+    // A little wider than the rule's radius: the arms are cut at exactly that radius, so their cut
+    // edge tucks under the asphalt instead of showing as a notch on the circle.
+    disc(node.x, node.z, outer + 0.4, y, rgb as readonly [number, number, number]);
+    // The centre island: our own three designs, all drawn from flat shapes and one small mesh.
+    const island = ISLAND_COLORS[record.island] ?? ISLAND_COLORS.grass;
+    disc(node.x, node.z, inner, islandY, island);
+    if (record.island === 'tree') {
+      // Our own low-poly tree: a short trunk and a faceted crown, sized to the island.
+      const trunkRadius = Math.max(0.4, inner * 0.09);
+      const crownBase = islandY + Math.max(2.5, inner * 0.32);
+      const crownTip = islandY + Math.max(7, inner * 0.95);
+      const crownRadius = Math.max(2.6, inner * 0.62);
+      cone(node.x, node.z, islandY, trunkRadius, crownBase - islandY, TRUNK_COLOR);
+      const sides = 9;
+      const lower: number[] = [];
+      for (let k = 0; k < sides; k += 1) {
+        const angle = (k / sides) * Math.PI * 2;
+        lower.push(push(node.x + Math.cos(angle) * crownRadius, crownBase, node.z + Math.sin(angle) * crownRadius, 0, 1, 0, CROWN_COLOR));
+      }
+      const tip = push(node.x, crownTip, node.z, 0, 1, 0, CROWN_COLOR);
+      const centre = push(node.x, crownBase, node.z, 0, 1, 0, CROWN_COLOR);
+      for (let k = 0; k < sides; k += 1) {
+        const next = (k + 1) % sides;
+        indices.push(lower[k], tip, lower[next]);
+        flatTriangle(lower[k], lower[next], centre);
+      }
+    } else if (record.island === 'fountain') {
+      const basin = Math.max(1.5, inner - 1.4);
+      ringShape(node.x, node.z, basin, inner, islandY + 0.02, STONE_COLOR);
+      disc(node.x, node.z, basin, islandY + 0.04, WATER_COLOR);
+      cone(node.x, node.z, islandY + 0.04, Math.max(0.6, basin * 0.22), 1.6, WATER_COLOR);
+    }
+  }
+
+  // ---- Crosswalk paint on every arm of a plain junction except a highway arm (F-2.3) ----
+  const paint = JUNCTION_RULES.crosswalk;
+  const paintRgb = (() => {
+    const n = parseInt(paint.color.slice(1), 16);
+    return [toLinear(((n >> 16) & 255) / 255), toLinear(((n >> 8) & 255) / 255), toLinear((n & 255) / 255)] as const;
+  })();
+  for (const node of world.roads.nodes.values()) {
+    if (world.roads.junctions.has(node.id)) continue;
+    const edges = world.roads.edgesAtNode(node.id);
+    if (edges.length < 3) continue;
+    // The junction's own square is as wide as the widest road meeting there: every crosswalk sits
+    // just outside it, not in the middle of the crossing road (owner report 2026-11-15: on a wide
+    // road the stripes lay outside the asphalt, because each arm measured only its own width).
+    let junctionHalf = 0;
+    for (const edge of edges) {
+      const type = roadType(edge.typeId);
+      if (type) junctionHalf = Math.max(junctionHalf, (type.widthCells * m) / 2);
+    }
+    for (const edge of edges) {
+      if (edge.typeId === 'highway') continue;
+      const other = edge.from === node.id ? world.roads.nodes.get(edge.to) : world.roads.nodes.get(edge.from);
+      const type = roadType(edge.typeId);
+      if (!other || !type) continue;
+      const length = Math.hypot(other.x - node.x, other.z - node.z) || 1;
+      const dx = (other.x - node.x) / length;
+      const dz = (other.z - node.z) / length;
+      const halfWidth = (type.widthCells * m) / 2;
+      // A two-cell road's band is drawn half a cell to one side of the node line (`edgePath`
+      // offsets it so it covers exactly its cells). The walk must move with it, or its bars hang
+      // off the asphalt (owner report 2026-11-15). Same order and same normal as edgePath.
+      const flip = other.x < node.x || (other.x === node.x && other.z < node.z);
+      const alongX = flip ? -dx : dx;
+      const alongZ = flip ? -dz : dz;
+      const shift = ((type.widthCells - 1) * m) / 2;
+      const shiftX = -alongZ * shift;
+      const shiftZ = alongX * shift;
+      const centreX = node.x + shiftX;
+      const centreZ = node.z + shiftZ;
+      const bandStart = junctionHalf + paint.startMeters;
+      const bandEnd = bandStart + paint.depthMeters;
+      if (bandEnd > length - 0.5) continue;
+      const design =
+        edge.profile !== 'follow' && edge.levels.length >= 2
+          ? [edge.levels[0], edge.levels[edge.levels.length - 1]]
+          : null;
+      /** The height the paint sits on: the road's deck when it has one, else the ground. */
+      const deckAt = (distance: number, x: number, z: number) => {
+        if (!design) return world.surfaceHeightAt(x / m, z / m) + LIFT + PAINT_LIFT;
+        const along = edge.from === node.id ? distance / length : 1 - distance / length;
+        return design[0] + (design[1] - design[0]) * along + LIFT + PAINT_LIFT;
+      };
+      // A zebra: bars run WITH the traffic (along the arm) and are spread across the road, so every
+      // bar stays inside the asphalt of its own arm.
+      const step = paint.barMeters + paint.barGapMeters;
+      const bars = Math.max(1, Math.floor((halfWidth * 2 - paint.barGapMeters) / step));
+      const used = bars * paint.barMeters + (bars - 1) * paint.barGapMeters;
+      const firstOffset = -used / 2 + paint.barMeters / 2;
+      for (let bar = 0; bar < bars; bar += 1) {
+        const offset = firstOffset + bar * step;
+        const inner = offset - paint.barMeters / 2;
+        const outer = offset + paint.barMeters / 2;
+        const corners = [
+          { x: centreX + dx * bandStart - dz * inner, z: centreZ + dz * bandStart + dx * inner },
+          { x: centreX + dx * bandStart - dz * outer, z: centreZ + dz * bandStart + dx * outer },
+          { x: centreX + dx * bandEnd - dz * outer, z: centreZ + dz * bandEnd + dx * outer },
+          { x: centreX + dx * bandEnd - dz * inner, z: centreZ + dz * bandEnd + dx * inner },
+        ];
+        const points = corners.map((corner, index) =>
+          push(
+            corner.x,
+            deckAt(index < 2 ? bandStart : bandEnd, corner.x, corner.z),
+            corner.z,
+            0,
+            1,
+            0,
+            paintRgb,
+          ),
+        );
+        flatTriangle(points[0], points[1], points[2]);
+        flatTriangle(points[0], points[2], points[3]);
+      }
     }
   }
 
