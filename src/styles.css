@@ -1435,6 +1435,44 @@ button.primary:hover:not(:disabled) {
   display: none;
 }
 
+/* Settings row groups wrap inside the panel instead of pushing it wide. */
+.road-settings .brush-row {
+  flex-wrap: wrap;
+}
+
+.road-settings .brush-row .chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* The side view drawn in the live pill (F-2.2): white line art on the pill's own colour. */
+.road-sketch {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+.road-sketch-tick {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.45;
+}
+
+.road-sketch-ground {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.75;
+}
+
+.road-sketch-road {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
 @media (max-width: 480px) {
   .road-panel .panel-header {
     flex-wrap: wrap;

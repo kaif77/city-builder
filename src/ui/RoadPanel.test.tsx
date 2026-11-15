@@ -55,6 +55,10 @@ describe('road panel', () => {
 
   function panel(overrides: Partial<Parameters<typeof RoadPanel>[0]> = {}) {
     const onPick = vi.fn();
+    const onShapeSelect = vi.fn();
+    const onProfile = vi.fn();
+    const onLevelStep = vi.fn();
+    const onSide = vi.fn();
     const view = render(
       <RoadPanel
         selected="street"
@@ -64,14 +68,20 @@ describe('road panel', () => {
         liveLabel=""
         liveAllowed={null}
         shape="straight"
-        onShape={() => undefined}
+        onShapeSelect={onShapeSelect}
+        profile="follow"
+        onProfile={onProfile}
+        levelOffset={0}
+        onLevelStep={onLevelStep}
+        side="auto"
+        onSide={onSide}
         formatMoney={(value) => `◉ ${Math.round(value)}`}
         onPick={onPick}
         onClose={() => undefined}
         {...overrides}
       />,
     );
-    return { onPick, ...view };
+    return { onPick, onShapeSelect, onProfile, onLevelStep, onSide, ...view };
   }
 
   it('the armed tile keeps its name and price when it is clicked again, and the live line explains why nothing happened', () => {
@@ -128,6 +138,63 @@ describe('road panel', () => {
     expect(screen.getByTestId('road-tab-curbside')).toHaveTextContent('Kerbside');
     expect(screen.getByTestId('road-tab-wide')).toHaveTextContent('Main roads');
     expect(screen.getByTestId('road-tab-highway')).toHaveTextContent('Motorway');
+  });
+
+  it('the settings row offers the four shapes and marks the one in use as pressed', () => {
+    const { onShapeSelect } = panel({ shape: 'arc' });
+    const row = screen.getByTestId('road-shape');
+    expect(row).toHaveTextContent('Straight');
+    expect(row).toHaveTextContent('Free angle');
+    expect(row).toHaveTextContent('Arc');
+    expect(row).toHaveTextContent('Pencil curve');
+    expect(screen.getByTestId('road-shape-arc')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('road-shape-straight')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByTestId('road-shape-curve'));
+    expect(onShapeSelect).toHaveBeenCalledWith('curve');
+  });
+
+  it('the height buttons pick the profile and the level steps stay shut until Level is on', () => {
+    const { onProfile, unmount } = panel();
+    expect(screen.getByTestId('road-profile-follow')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('road-profile-level'));
+    expect(onProfile).toHaveBeenCalledWith('level');
+
+    // Not in Level profile: both buttons are disabled and the tooltip says why.
+    for (const id of ['road-level-down', 'road-level-up']) {
+      const button = screen.getByTestId(id);
+      expect(button).toBeDisabled();
+      expect(button.getAttribute('title')).toMatch(/Level/);
+    }
+    expect(screen.getByTestId('road-level-value')).toHaveTextContent('0.0 m');
+    unmount();
+
+    // In Level profile the buttons work; plain 5.4 m, Shift 1 m, Alt+Shift 0.5 m.
+    const level = panel({ profile: 'level', levelOffset: 5.4 });
+    expect(screen.getByTestId('road-level-value')).toHaveTextContent('+5.4 m');
+    const up = screen.getByTestId('road-level-up');
+    expect(up).toBeEnabled();
+    fireEvent.click(up);
+    fireEvent.click(up, { shiftKey: true });
+    fireEvent.click(up, { shiftKey: true, altKey: true });
+    fireEvent.click(screen.getByTestId('road-level-down'));
+    expect(level.onLevelStep.mock.calls).toEqual([
+      [1, 5.4],
+      [1, 1],
+      [1, 0.5],
+      [-1, 5.4],
+    ]);
+  });
+
+  it('the side button shows the chosen side and asks for the next one', () => {
+    const { onSide, unmount } = panel();
+    expect(screen.getByTestId('road-side')).toHaveTextContent('Auto');
+    fireEvent.click(screen.getByTestId('road-side'));
+    expect(onSide).toHaveBeenCalledTimes(1);
+    unmount();
+
+    panel({ side: 'wall' });
+    expect(screen.getByTestId('road-side')).toHaveTextContent('Retaining wall');
   });
 
   it('the before-you-click pill text names the type and its price per tile', () => {

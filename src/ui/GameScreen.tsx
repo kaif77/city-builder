@@ -42,6 +42,8 @@ import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
 import { RoadPanel } from './RoadPanel';
+import { RoadProfileSketch } from './RoadProfileSketch';
+import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ToolPanel } from './ToolPanel';
@@ -129,6 +131,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const roadSideRef = useRef(roadSide);
   roadSideRef.current = roadSide;
   const changeShapeRef = useRef<(shape: RoadShape) => void>(() => undefined);
+  const chooseProfileRef = useRef<(profile: RoadProfile) => void>(() => undefined);
+  const chooseSideRef = useRef<(side: RoadSide) => void>(() => undefined);
+  const setLevelExactRef = useRef<(metres: number) => void>(() => undefined);
   /** Arc shape: the point already picked on the curve. The drag start lives in roadDragRef. */
   const arcMidRef = useRef<TileCoord | null>(null);
   /** 0 = nothing picked, 1 = start picked, 2 = start and middle point picked (the next click is the end). */
@@ -194,6 +199,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       get steepOverride() {
         return steepOverrideRef.current;
       },
+      // The panel's settings row writes the same state the keys do (C-2.2.4 built the getters).
+      setProfile: (profile: RoadProfile) => chooseProfileRef.current(profile),
+      setSide: (side: RoadSide) => chooseSideRef.current(side),
+      setLevelOffset: (metres: number) => setLevelExactRef.current(metres),
     };
     holder.__terraRoad = hook;
     return () => {
@@ -247,6 +256,37 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setRoadSide((current) => ROAD_SIDES[(ROAD_SIDES.indexOf(current) + 1) % ROAD_SIDES.length]);
     refreshPreviewNow();
   }, [refreshPreviewNow]);
+  /** The panel's three height buttons (V cycles the same three). A half-drawn road is dropped. */
+  const chooseRoadProfile = useCallback(
+    (profile: RoadProfile) => {
+      roadDragRef.current = null;
+      trailRef.current = null;
+      resetArc();
+      setRoadProfile(profile);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, resetArc],
+  );
+  chooseProfileRef.current = chooseRoadProfile;
+  /** The panel's side button writes the chosen side (M / Shift+M cycle the same three). */
+  const chooseRoadSide = useCallback(
+    (side: RoadSide) => {
+      setRoadSide(side);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+  chooseSideRef.current = chooseRoadSide;
+  /** The panel's stepper and the test hook set an exact level offset; the keys go through stepLevel. */
+  const setLevelExact = useCallback(
+    (metres: number) => {
+      const limit = ROAD_RULES.profile.levelStepMeters * ROAD_RULES.profile.maxLevelSteps;
+      setLevelOffset(Math.max(-limit, Math.min(limit, Math.round(metres * 10) / 10)));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+  setLevelExactRef.current = setLevelExact;
   /** PgUp / PgDn (Shift for 1 m, Alt+Shift for 0.5 m): the level height, in level profile only. */
   const stepLevel = useCallback(
     (direction: 1 | -1, step: number) => {
@@ -972,6 +1012,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   ];
   const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
   const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
+  /** The pill's small side view: shown once the plan reports a cut, a fill or a real grade. */
+  const roadInfo = preview?.result.road;
+  const roadSketch = roadInfo && showRoadSketch(roadInfo) ? roadInfo : null;
 
   return (
     <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
@@ -1075,7 +1118,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           liveLabel={preview?.result.road ? previewText : ''}
           liveAllowed={preview?.result.road ? preview.result.allowed : null}
           shape={roadShape}
-          onShape={cycleRoadShape}
+          onShapeSelect={changeRoadShape}
+          profile={roadProfile}
+          onProfile={chooseRoadProfile}
+          levelOffset={levelOffset}
+          onLevelStep={stepLevel}
+          side={roadSide}
+          onSide={cycleRoadSide}
           formatMoney={formatMoney}
           onPick={pickRoadType}
           onClose={() => setOpenPanel(null)}
@@ -1127,6 +1176,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           style={{ left: preview.x + 18, top: preview.y + 18 }}
         >
           {previewText}
+          {roadSketch ? (
+            <RoadProfileSketch
+              profile={roadSketch.profile ?? 'follow'}
+              cutMeters={roadSketch.cutMeters}
+              fillMeters={roadSketch.fillMeters}
+              gradePercent={roadSketch.gradePercent}
+            />
+          ) : null}
         </div>
       ) : null}
 

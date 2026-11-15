@@ -967,3 +967,122 @@ test.describe('Phase 2 step 2.2.2: review screenshots', () => {
     await page.screenshot({ path: 'docs/reviews/img/c222-arc-built.png' });
   });
 });
+
+test.describe('Phase 2 piece F-2.2 (Freebuff): the road settings row', () => {
+  const settings = (page: Page) =>
+    page.evaluate(() => {
+      const hook = (window as unknown as { __terraRoad: { shape: string; profile: string; levelOffset: number; side: string } }).__terraRoad;
+      return { shape: hook.shape, profile: hook.profile, levelOffset: hook.levelOffset, side: hook.side };
+    });
+
+  async function ready(page: Page) {
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 9);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2);
+    await page.keyboard.press('t');
+    return row;
+  }
+
+  test('the four shape buttons switch the tool, and G keeps the pressed one in step', async ({ page }) => {
+    const errors = collectErrors(page);
+    await ready(page);
+    await expect(page.getByTestId('road-settings')).toBeVisible();
+    await expect(page.getByTestId('road-shape-straight')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByTestId('road-shape-arc').click();
+    await expect(page.getByTestId('road-shape-arc')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('road-shape-straight')).toHaveAttribute('aria-pressed', 'false');
+    expect((await settings(page)).shape).toBe('arc');
+
+    await page.keyboard.press('g');
+    expect((await settings(page)).shape).toBe('curve');
+    await expect(page.getByTestId('road-shape-curve')).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+  });
+
+  test('the height buttons unlock the level stepper, which steps 5.4, Shift 1 and Alt+Shift 0.5 m', async ({ page }) => {
+    const errors = collectErrors(page);
+    await ready(page);
+    // Follow ground: the stepper is shut and its tooltip says why.
+    await expect(page.getByTestId('road-level-up')).toBeDisabled();
+    await expect(page.getByTestId('road-level-up')).toHaveAttribute('title', /Level/);
+    await expect(page.getByTestId('road-level-value')).toHaveText('0.0 m');
+
+    await page.getByTestId('road-profile-level').click();
+    expect((await settings(page)).profile).toBe('level');
+    await expect(page.getByTestId('road-level-up')).toBeEnabled();
+
+    await page.getByTestId('road-level-up').click();
+    expect((await settings(page)).levelOffset).toBeCloseTo(5.4, 2);
+    await expect(page.getByTestId('road-level-value')).toHaveText('+5.4 m');
+
+    await page.keyboard.down('Shift');
+    await page.getByTestId('road-level-up').click();
+    await page.keyboard.up('Shift');
+    expect((await settings(page)).levelOffset).toBeCloseTo(6.4, 2);
+
+    await page.keyboard.down('Alt');
+    await page.keyboard.down('Shift');
+    await page.getByTestId('road-level-up').click();
+    await page.keyboard.up('Shift');
+    await page.keyboard.up('Alt');
+    expect((await settings(page)).levelOffset).toBeCloseTo(6.9, 2);
+
+    await page.getByTestId('road-level-down').click();
+    expect((await settings(page)).levelOffset).toBeCloseTo(1.5, 2);
+    expect(errors).toEqual([]);
+  });
+
+  test('the side button cycles auto, slope and wall; a level road gets its side view in the pill', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    const side = page.getByTestId('road-side');
+    await expect(side).toHaveText('Auto');
+    await side.click();
+    await expect(side).toHaveText('Slope');
+    expect((await settings(page)).side).toBe('slope');
+    await side.click();
+    await expect(side).toHaveText('Retaining wall');
+    expect((await settings(page)).side).toBe('wall');
+
+    // A road that follows the ground has no side view.
+    const point = await cellPoint(page, row.x + 2, row.z);
+    await page.mouse.move(point.x - 3, point.y - 3);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toBeVisible();
+    await expect(page.getByTestId('road-profile-sketch')).toHaveCount(0);
+
+    // Level, one step up: a bare hover over flat ground still has nothing to draw (no cut, no fill).
+    await page.getByTestId('road-profile-level').click();
+    await page.getByTestId('road-level-up').click();
+    await page.mouse.move(point.x + 2, point.y + 2);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('road-profile-sketch')).toHaveCount(0);
+
+    // While a level road is dragged the pill draws the road line against the ground line.
+    const end = await cellPoint(page, row.x + 6, row.z);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    const sketch = page.getByTestId('road-profile-sketch');
+    await expect(sketch).toBeVisible();
+    await expect(sketch).toHaveAttribute('data-profile', 'level');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(errors).toEqual([]);
+  });
+
+  test('the settings row fits a 375 px phone without pushing the panel off screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 720 });
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    const row = page.getByTestId('road-settings');
+    await expect(row).toBeVisible();
+    const box = await row.boundingBox();
+    expect(box?.x ?? 0).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+    for (const id of ['road-shape-straight', 'road-profile-level', 'road-level-up', 'road-side']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+  });
+});

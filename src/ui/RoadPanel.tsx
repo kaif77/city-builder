@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
-import { ROAD_TABS, ROAD_TYPES, roadUnlocked, type RoadShape, type RoadType } from '../engine/roads';
+import {
+  ROAD_PROFILES,
+  ROAD_RULES,
+  ROAD_SHAPES,
+  ROAD_TABS,
+  ROAD_TYPES,
+  roadUnlocked,
+  type RoadProfile,
+  type RoadShape,
+  type RoadSide,
+  type RoadType,
+} from '../engine/roads';
 import type { ModeId } from '../engine/world';
 import { RoadGlyph } from './RoadGlyph';
 
@@ -12,15 +23,39 @@ interface Props {
   residents: number;
   liveLabel: string;
   liveAllowed: boolean | null;
-  /** The drawing shape in use, and a way to step to the next one (the G key does the same). */
+  /** Settings row: the drawing shape, the height profile, the level stepper and the sides. */
   shape: RoadShape;
-  onShape: () => void;
+  onShapeSelect: (shape: RoadShape) => void;
+  profile: RoadProfile;
+  onProfile: (profile: RoadProfile) => void;
+  levelOffset: number;
+  onLevelStep: (direction: 1 | -1, step: number) => void;
+  side: RoadSide;
+  onSide: () => void;
   formatMoney: (value: number) => string;
   onPick: (type: RoadType) => void;
   onClose: () => void;
 }
 
-export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAllowed, shape, onShape, formatMoney, onPick, onClose }: Props) {
+export function RoadPanel({
+  selected,
+  armed,
+  mode,
+  residents,
+  liveLabel,
+  liveAllowed,
+  shape,
+  onShapeSelect,
+  profile,
+  onProfile,
+  levelOffset,
+  onLevelStep,
+  side,
+  onSide,
+  formatMoney,
+  onPick,
+  onClose,
+}: Props) {
   const { t } = useTranslation();
   const selectedType = ROAD_TYPES.find((type) => type.id === selected);
   const [tab, setTab] = useState<string>(selectedType?.tab ?? ROAD_TABS[0]);
@@ -36,6 +71,13 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
     if (liveLabel || !armed) setRePicked(null);
   }, [liveLabel, armed]);
   const groups = [...new Set(types.map((type) => type.group ?? ''))];
+  /** A click on the stepper: 5.4 m, Shift 1 m, Alt+Shift 0.5 m — the same steps the keys use. */
+  const levelStep = (event: { shiftKey: boolean; altKey: boolean }) =>
+    event.altKey && event.shiftKey
+      ? ROAD_RULES.profile.superFineStepMeters
+      : event.shiftKey
+        ? ROAD_RULES.profile.fineStepMeters
+        : ROAD_RULES.profile.levelStepMeters;
 
   const lanes = (type: RoadType) =>
     type.lanes === 0
@@ -162,11 +204,74 @@ export function RoadPanel({ selected, armed, mode, residents, liveLabel, liveAll
       </div>
       )}
 
-      {/* Settings row slot: shape buttons + level stepper (step 2.2), surface picker (step 2.5). Hidden while empty. */}
+      {/* Settings row: the drawing shape, the height profile, the level stepper and the sides.
+          The surface picker joins them in step 2.5. */}
       <div className="terrain-brush road-settings" data-testid="road-settings">
-        <button type="button" className="chip" data-testid="road-shape" onClick={onShape} title={String(t('road.panel.shapeKey'))}>
-          {t('road.panel.shapeLabel')}: {t(`road.shape.${shape}`)} · G
-        </button>
+        <div className="brush-row" data-testid="road-shape" title={String(t('road.panel.shapeKey'))}>
+          <span className="brush-label">{t('road.panel.shapeLabel')}</span>
+          {ROAD_SHAPES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={id === shape ? 'chip active' : 'chip'}
+              aria-pressed={id === shape}
+              data-testid={`road-shape-${id}`}
+              onClick={() => onShapeSelect(id)}
+            >
+              {t(`road.shape.${id}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="brush-row" data-testid="road-profile" title={String(t('road.panel.profileKey'))}>
+          <span className="brush-label">{t('road.panel.profileLabel')}</span>
+          {ROAD_PROFILES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={id === profile ? 'chip active' : 'chip'}
+              aria-pressed={id === profile}
+              data-testid={`road-profile-${id}`}
+              onClick={() => onProfile(id)}
+            >
+              {t(`road.profile.${id}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="brush-row" data-testid="road-level">
+          <span className="brush-label">{t('road.panel.levelLabel')}</span>
+          <button
+            type="button"
+            className="chip"
+            data-testid="road-level-down"
+            disabled={profile !== 'level'}
+            title={String(profile === 'level' ? t('road.panel.levelDown') : t('road.panel.levelLocked'))}
+            onClick={(event) => onLevelStep(-1, levelStep(event))}
+          >
+            −
+          </button>
+          <span className="brush-value" data-testid="road-level-value">
+            {t('road.panel.levelValue', { height: `${levelOffset > 0 ? '+' : ''}${levelOffset.toFixed(1)}` })}
+          </span>
+          <button
+            type="button"
+            className="chip"
+            data-testid="road-level-up"
+            disabled={profile !== 'level'}
+            title={String(profile === 'level' ? t('road.panel.levelUp') : t('road.panel.levelLocked'))}
+            onClick={(event) => onLevelStep(1, levelStep(event))}
+          >
+            +
+          </button>
+        </div>
+
+        <div className="brush-row" data-testid="road-sides">
+          <span className="brush-label">{t('road.panel.sideLabel')}</span>
+          <button type="button" className="chip" data-testid="road-side" title={String(t('road.panel.sideButton'))} onClick={onSide}>
+            {t(`road.side.${side}`)}
+          </button>
+        </div>
       </div>
 
       <p

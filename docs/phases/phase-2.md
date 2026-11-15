@@ -46,7 +46,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | C-2.2.2 | **First the C-2.2.1 fixes F-01 to F-04 and F-06 to F-08, F-11, then:** Arc (3-point, Esc / right-click one step back), min radius per type, `tooSharp` and `invalidShape` refusals (bad cells red), RoadEdge.curve filled, rounded L corner. Fix list: `docs/reviews/c-2.2.1-test-report.md` | Claude | Sonnet | C-2.2.1 | done (2026-11-15, uncommitted) |
 | C-2.2.3 | Pencil Curve (pointer trail, smoothing, radius check) — hardest part; Opus for this one session only if affordable, else Sonnet with extra tests | Claude | Sonnet (Opus optional) | C-2.2.2 | done (2026-11-15, built by Freebuff under the hand-off rule, **reviewed by Claude: pass with F1 fixed** — `docs/reviews/c-2.2.3-claude-verdict.md`, notes in `docs/reviews/c-2.2.3-for-claude-review.md`) |
 | C-2.2.4 | Height profile (follow / constant grade / level), level stepper PgUp/PgDn, steep override, side treatment data, grade check along the whole shape, pill numbers (tiles, turn, radius) | Claude | Sonnet | C-2.2.3 | done (2026-11-15, built by Freebuff under the hand-off rule, **unreviewed by Claude** — notes in `docs/reviews/c-2.2.4-for-claude-review.md`) |
-| F-2.2 | Panel settings-row buttons (Straight / Curve / Arc / Free, level − n +) wired to Claude's tool state; side-view profile drawing in the pill; i18n strings; Playwright tests for the shape tools | Freebuff | — | C-2.2.4 | not started |
+| F-2.2 | Panel settings-row buttons (Straight / Curve / Arc / Free, level − n +) wired to Claude's tool state; side-view profile drawing in the pill; i18n strings; Playwright tests for the shape tools | Freebuff | — | C-2.2.4 | done (2026-11-15, **unreviewed by Claude** — notes in `docs/reviews/f-2.2-for-claude-review.md`) |
 | C-2.3 | Crossings make 4-arm junctions, snap near ends/sides, angle and spacing refusals, roundabout placement (2 sizes) and removal | Claude | Sonnet | F-2.2 | not started |
 | F-2.3 | Roundabout popover (size + island choice), 3 island models (grass, tree, fountain), junction surface patch and crosswalk paint look, tests | Freebuff | — | C-2.3 | not started |
 | C-2.4 | Automatic bridge over water, viaduct and tunnel placement, `tunnelWater` refusal, replace a bridge by dragging along it, bridge price on water hover | Claude | Sonnet | F-2.3 | not started |
@@ -57,7 +57,7 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | F-2.6 | Bug hunt, live comparison re-run vs the reference (update `docs/reviews/phase-2-roads-vs-cityrt-live.md`), missing Playwright tests from the 2.0 checklist | Freebuff | — | C-2.6 | not started |
 | C-2.6b | Fix what F-2.6 found in Claude-only code, lint/tsc/build, console clean, spec status, "Phase 2 done" report | Claude | Sonnet | F-2.6 | not started |
 
-Claude sessions left: **8** (a short review of C-2.2.4 first, then C-2.3, C-2.4, C-2.5, C-2.6, C-2.6b; C-2.6 and C-2.6b are short), plus a short review after each F row. Freebuff sessions: **6**.
+Claude sessions left: **8** (a short review of C-2.2.4 and F-2.2 first, then C-2.3, C-2.4, C-2.5, C-2.6, C-2.6b; C-2.6 and C-2.6b are short), plus a short review after each F row. Freebuff sessions: **6**.
 
 ## Done when
 
