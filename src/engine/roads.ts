@@ -1,6 +1,6 @@
 import roadsData from '../data/roads.json';
 import type { Command, UndoCheck } from './commands';
-import { JUNCTION_RULES, angleBetween, armDirection, cellAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
+import { JUNCTION_RULES, angleBetween, armDirection, cellAt, islandAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
 import type { PreviewResult } from './preview';
 import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
 import { refundAmount } from './refunds';
@@ -547,6 +547,15 @@ export function planBetween(
 
   const shape = shapeCells(world.size, start, end, mid, type.widthCells);
   if (shape.outside) return refuse(typeId, shape.cells.length ? shape.cells : ends, 'msg.place.outOfBounds');
+  // A road may not start or end in a roundabout's centre island: it would cut the island in two.
+  for (const snap of [start, end]) {
+    if (islandAt(world, snap)) {
+      return refuse(typeId, shape.cells, 'msg.junctions.insideRoundabout', undefined, {
+        lengthMeters: length,
+        badTiles: [cellAt(world, snap)],
+      });
+    }
+  }
   const curveStats = arc ? { turnDegrees: arc.turnDegrees, radius: arc.radius } : undefined;
   if (arc && !shapeOptions.rounded) {
     if (arc.turnDegrees > MAX_TURN_DEGREES) {
@@ -1357,15 +1366,28 @@ export function planRoadShape(
 }
 
 /** Hover before any click: can a road start on this tile? */
+/**
+ * Where a wide road's block starts. A road two cells wide can only sit on whole cells, so the cursor
+ * is always on one corner of its square; snapping the block to the 2-tile grid keeps the green square
+ * steady under the pointer and lets two wide roads meet neatly (owner decision 2026-11-15). A
+ * one-cell road is returned unchanged.
+ */
+export function roadBlockStart(tile: TileCoord, widthCells: number): TileCoord {
+  if (widthCells < 2) return tile;
+  return { x: tile.x - (tile.x % widthCells), z: tile.z - (tile.z % widthCells) };
+}
+
 export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoord, options: RoadPlanOptions): RoadPlan {
   const type = roadType(typeId);
   // A wide road claims more than one cell: the square shows the room it needs (P2-B-02). The
-  // direction is not known before the drag, so the block reaches one cell east and south.
+  // direction is not known before the drag, so it is the block containing the pointer, snapped to
+  // the 2-tile grid.
   const tiles: TileCoord[] = [];
   const span = type?.widthCells ?? 1;
+  const start = roadBlockStart(tile, span);
   for (let dz = 0; dz < span; dz += 1) {
     for (let dx = 0; dx < span; dx += 1) {
-      if (world.inBounds(tile.x + dx, tile.z + dz)) tiles.push({ x: tile.x + dx, z: tile.z + dz });
+      if (world.inBounds(start.x + dx, start.z + dz)) tiles.push({ x: start.x + dx, z: start.z + dz });
     }
   }
   if (!type) return refuse(typeId, tiles, 'preview.blocked');

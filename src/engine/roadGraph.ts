@@ -198,6 +198,14 @@ export class RoadNetwork {
     this.versionCounter += 1;
   }
 
+  /**
+   * Junction records changed outside a full graph change (a roundabout conversion or removal).
+   * The renderer watches `version`, so the ring and the island are redrawn.
+   */
+  markChanged(): void {
+    this.versionCounter += 1;
+  }
+
   revert(change: RoadChange): void {
     for (const edit of [...(change.setJunctions ?? [])].reverse()) this.setJunction(edit.nodeId, edit.from);
     for (const edge of change.addEdges) this.removeEdgeRaw(edge);

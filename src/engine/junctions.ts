@@ -18,10 +18,19 @@ export const JUNCTION_RULES = junctionsData;
 export const ROUNDABOUT_SIZES = junctionsData.roundabouts;
 export const ISLANDS = junctionsData.islands as string[];
 
+export const ROUNDABOUT_TOOL = 'roundabout';
+
+/** The roundabout tool (F-2.3): click a junction to choose a size and an island. */
+export function isRoundaboutTool(tool: string | null | undefined): boolean {
+  return tool === ROUNDABOUT_TOOL;
+}
+
 export interface RoundaboutSize {
   id: string;
   nameKey: string;
   radiusMeters: number;
+  /** Width of the carriageway ring; what is left inside it is the centre island. */
+  ringMeters: number;
   cost: number;
   unlockResidents: number;
   rampArms: boolean;
@@ -180,6 +189,19 @@ export function roundaboutBlockers(
     if (world.occupantAt(cell.x, cell.z) || world.isWater(cell.x, cell.z)) bad.push(cell);
   }
   if (bad.length > 0) return { reasonKey: 'msg.junctions.roundaboutNoRoom', bad };
+  // A different road inside the circle would be buried by the ring and the island (found by playing
+  // F-2.3). Only the arms that meet at THIS junction may stand inside the footprint.
+  const own = new Set<number>();
+  for (const edge of world.roads.edgesAtNode(node.id)) {
+    for (const cell of edge.cells) own.add(cell);
+  }
+  const overRoad: Array<{ x: number; z: number }> = [];
+  for (const cell of cells) {
+    const index = world.cellIndex(cell.x, cell.z);
+    if (!world.roadCells.has(index) || own.has(index)) continue;
+    overRoad.push(cell);
+  }
+  if (overRoad.length > 0) return { reasonKey: 'msg.junctions.roundaboutOverRoad', bad: overRoad };
   const slope = roundaboutSlope(world, node, radiusMeters);
   if (slope > junctionsData.roundaboutMaxSlopePercent) {
     return { reasonKey: 'msg.junctions.roundaboutSteep', bad: [], };
@@ -277,6 +299,94 @@ export function planRoundaboutRemoval(world: TerrainWorld, nodeId: string, optio
   return { allowed: true, reasonKey: null, nodeId, cost: refund, record: null, removing: true };
 }
 
+/** What the map and the popover need to know about the junction under the pointer. */
+export interface RoundaboutHoverInfo {
+  nodeId: string;
+  sizeId: string;
+  islandId: string;
+  arms: number;
+  allowed: boolean;
+  /** Coins charged (a build) or refunded (a removal) when the plan is allowed. */
+  cost: number;
+  /** The chosen size's price, or the refund an existing roundabout would give back. */
+  price: number;
+  removing: boolean;
+}
+
+export interface RoundaboutHover {
+  /** The cells the roundabout would cover (or does cover, when it would be removed). */
+  tiles: Array<{ x: number; z: number }>;
+  allowed: boolean;
+  reasonKey: string | null;
+  reasonVars?: Record<string, string | number>;
+  /** Cells that block the plan (a building, scenery or water), for the red footprint. */
+  badTiles?: Array<{ x: number; z: number }>;
+  info: RoundaboutHoverInfo | null;
+}
+
+/**
+ * The roundabout whose centre island holds this point, if any. Roads may meet a roundabout at its
+ * ring, never in the middle of it (found by playing F-2.3: a drag from the island centre built a
+ * stub straight across the island).
+ */
+export function islandAt(world: TerrainWorld, point: Pt): RoadJunction | null {
+  for (const record of world.roads.junctions.values()) {
+    const node = world.roads.nodes.get(record.nodeId);
+    const size = roundaboutSize(record.size);
+    if (!node || !size) continue;
+    const inner = Math.max(2, size.radiusMeters - size.ringMeters);
+    if (Math.hypot(point.x - node.x, point.z - node.z) < inner) return record;
+  }
+  return null;
+}
+
+/**
+ * The roundabout tool's hover rule (owner PLACEMENT PREVIEW rule): find the junction under the
+ * tile and ask the same planner a click uses, so the panel, the pill and the map never disagree.
+ * Pure: nothing is changed.
+ */
+export function roundaboutHover(
+  world: TerrainWorld,
+  tile: { x: number; z: number },
+  sizeId: string,
+  islandId: string,
+  options: JunctionPlanOptions,
+): RoundaboutHover {
+  const point = { x: (tile.x + 0.5) * CELL_METERS, z: (tile.z + 0.5) * CELL_METERS };
+  const node = nearestJunction(world, point, junctionsData.roundaboutPickReachMeters);
+  if (!node) {
+    return {
+      tiles: [{ x: tile.x, z: tile.z }],
+      allowed: false,
+      reasonKey: 'msg.junctions.noJunctionHere',
+      info: null,
+    };
+  }
+  const plan = planRoundabout(world, node.id, sizeId, islandId, options);
+  const existing = world.roads.junctions.get(node.id);
+  // A removal uses the roundabout that is there, not the size the panel happens to hold.
+  const size = roundaboutSize(existing ? existing.size : sizeId) ?? roundaboutSize(sizeId);
+  const radius = size?.radiusMeters ?? 16;
+  const price = existing ? plan.cost : (size?.cost ?? 0);
+  return {
+    tiles: roundaboutFootprint(world, node, radius),
+    allowed: plan.allowed,
+    reasonKey: plan.reasonKey,
+    reasonVars: plan.reasonVars,
+    badTiles: plan.badTiles,
+    info: {
+      nodeId: node.id,
+      sizeId,
+      islandId,
+      arms: world.roads.edgesAtNode(node.id).length,
+      allowed: plan.allowed,
+      cost: plan.cost,
+      price,
+      removing: Boolean(plan.removing),
+    },
+  };
+}
+
 /** One undo step for a roundabout conversion or removal. */
 export function roundaboutCommand(world: TerrainWorld, plan: JunctionPlan): Command | null {
   if (!plan.allowed) return null;
@@ -293,12 +403,15 @@ export function roundaboutCommand(world: TerrainWorld, plan: JunctionPlan): Comm
       if (plan.record) world.roads.junctions.set(plan.nodeId, plan.record);
       else world.roads.junctions.delete(plan.nodeId);
       pay(1);
+      // The ring, the island and the crosswalk paint follow the records, so the mesh must rebuild.
+      world.roads.markChanged();
       world.touch();
     },
     undo: () => {
       if (previous) world.roads.junctions.set(plan.nodeId, previous);
       else world.roads.junctions.delete(plan.nodeId);
       pay(-1);
+      world.roads.markChanged();
       world.touch();
     },
     canRedo: () => {

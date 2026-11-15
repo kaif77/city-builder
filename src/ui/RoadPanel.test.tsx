@@ -59,6 +59,7 @@ describe('road panel', () => {
     const onProfile = vi.fn();
     const onLevelStep = vi.fn();
     const onSide = vi.fn();
+    const onPickRoundabout = vi.fn();
     const view = render(
       <RoadPanel
         selected="street"
@@ -67,6 +68,10 @@ describe('road panel', () => {
         residents={0}
         liveLabel=""
         liveAllowed={null}
+        roundaboutArmed={false}
+        roundaboutCost={4000}
+        roundaboutLockedAt={null}
+        onPickRoundabout={onPickRoundabout}
         shape="straight"
         onShapeSelect={onShapeSelect}
         profile="follow"
@@ -81,7 +86,7 @@ describe('road panel', () => {
         {...overrides}
       />,
     );
-    return { onPick, onShapeSelect, onProfile, onLevelStep, onSide, ...view };
+    return { onPick, onPickRoundabout, onShapeSelect, onProfile, onLevelStep, onSide, ...view };
   }
 
   it('the armed tile keeps its name and price when it is clicked again, and the live line explains why nothing happened', () => {

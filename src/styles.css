@@ -1473,6 +1473,95 @@ button.primary:hover:not(:disabled) {
   stroke-linecap: round;
 }
 
+/* The roundabout popover (F-2.3): a small card beside the junction that was clicked. */
+.junction-popover {
+  position: fixed;
+  z-index: 40;
+  width: 17rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.55rem 0.65rem 0.6rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 22px rgba(20, 16, 10, 0.28);
+  font-size: 0.85rem;
+}
+
+.junction-popover-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.junction-popover h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.junction-arms {
+  margin: 0.1rem 0 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.junction-close {
+  padding: 0 0.3rem;
+  border-radius: 6px;
+  line-height: 1.2;
+}
+
+.junction-popover .brush-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.junction-popover .brush-row .chip {
+  font-size: 0.78rem;
+}
+
+.junction-popover .chip.active,
+.junction-popover .chip.active:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.junction-popover .chip[data-locked='true'] {
+  opacity: 0.45;
+}
+
+.junction-current {
+  margin: 0.1rem 0 0.45rem;
+}
+
+.junction-confirm {
+  width: 100%;
+  margin-top: 0.15rem;
+  padding: 0.3rem 0.4rem;
+}
+
+.junction-note,
+.junction-reason {
+  margin: 0.4rem 0 0;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.junction-reason {
+  color: #8a2f22;
+}
+
+@media (max-width: 480px) {
+  .junction-popover {
+    width: calc(100vw - 1rem);
+  }
+}
+
 @media (max-width: 480px) {
   .road-panel .panel-header {
     flex-wrap: wrap;

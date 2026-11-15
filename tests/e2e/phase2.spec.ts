@@ -969,6 +969,67 @@ test.describe('Phase 2 step 2.2.2: review screenshots', () => {
   });
 });
 
+test.describe('Phase 2 piece F-2.3: review screenshots', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the F-2.3 review screenshots');
+
+  test('roundabout islands and crosswalk paint', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 6, row.z + 5, 210, 0.3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const pt = async (x: number, z: number) => cellPoint(page, row.x + x, row.z + z);
+    const drag = async (a: [number, number], b: [number, number]) => {
+      const start = await pt(a[0], a[1]);
+      const end = await pt(b[0], b[1]);
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 10 });
+      await page.mouse.up();
+    };
+    // A plain crossing first: crosswalk paint on its arms.
+    await drag([0, 5], [12, 5]);
+    await drag([6, 0], [6, 10]);
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/f23-crosswalks.png' });
+    // Close up, so the paint on each arm can be judged.
+    await centerOn(page, row.x + 6, row.z + 5, 70, 0.25);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/f23-crosswalks-close.png' });
+
+    // Convert it to a roundabout, one picture per centre island.
+    await page.getByTestId('road-card-roundabout').click();
+    const cross = await pt(6, 5);
+    await page.mouse.move(cross.x, cross.y);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/f23-hover-green.png' });
+    for (const island of ['grass', 'tree', 'fountain']) {
+      await page.mouse.move(cross.x, cross.y);
+      await page.waitForTimeout(200);
+      if (!(await page.getByTestId('roundabout-popover').isVisible())) {
+        await page.mouse.click(cross.x, cross.y);
+      } else if (island !== 'grass') {
+        await page.mouse.click(cross.x, cross.y);
+      }
+      await page.getByTestId(`roundabout-island-${island}`).click();
+      await page.screenshot({ path: `docs/reviews/img/f23-popover-${island}.png` });
+      await page.getByTestId('roundabout-confirm').click();
+      await page.mouse.move(5, 400);
+      await page.waitForTimeout(400);
+      await centerOn(page, row.x + 6, row.z + 5, 80, 0.25);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `docs/reviews/img/f23-island-${island}.png` });
+      // Remove it again so the next island starts from the plain crossing.
+      await page.mouse.click(cross.x, cross.y);
+      await page.getByTestId('roundabout-remove').click();
+    }
+  });
+});
+
 test.describe('Phase 2 piece F-2.2 (Freebuff): the road settings row', () => {
   const settings = (page: Page) =>
     page.evaluate(() => {
@@ -1287,6 +1348,194 @@ test.describe('Phase 2 piece C-2.3 (Freebuff): junctions and roundabouts', () =>
     );
     expect((await junctions(page))[0].roundabout).toBeNull();
     expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popover', () => {
+  async function junctions(page: Page) {
+    return page.evaluate(() => (window as unknown as { __terraRoad: RoadHook }).__terraRoad.junctions());
+  }
+
+  async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }) {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+  }
+
+  async function grow(page: Page, residents: number) {
+    await page.evaluate((count) => {
+      (window as unknown as { __terra: Terra }).__terra.world.population = count;
+    }, residents);
+    await expect(page.getByTestId('population')).toContainText(residents.toLocaleString('en-US'));
+  }
+
+  /** A road panel with a crossing on it and the roundabout tool armed. */
+  async function ready(page: Page, residents = 5000) {
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
+    expect((await junctions(page)).length).toBe(1);
+    await grow(page, residents);
+    await page.getByTestId('road-card-roundabout').click();
+    return row;
+  }
+
+  test('the hover preview is red off a junction and green on one, with a reason for each', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    // Empty ground well away from the crossing: red, and the pill says what to do.
+    const nowhere = await cellPoint(page, row.x + 8, row.z + 6);
+    await page.mouse.move(nowhere.x, nowhere.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'false');
+    await expect(page.getByTestId('preview-label')).toContainText('Point at a junction');
+    // Over the crossing: green, with the cheapest size and its price.
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.move(cross.x, cross.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('preview-label')).toContainText('Small Roundabout');
+    await expect(page.getByTestId('preview-label')).toContainText('◉ 4,000');
+    expect(errors).toEqual([]);
+  });
+
+  test('clicking a junction opens the popover; a size and an island build it, and undo takes it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    const before = await money(page);
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    const popover = page.getByTestId('roundabout-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('roundabout-arms')).toContainText('4 roads meet here');
+
+    // The large size is unlocked at 4,000 residents; pick it and the fountain island.
+    await page.getByTestId('roundabout-size-large').click();
+    await page.getByTestId('roundabout-island-fountain').click();
+    await expect(page.getByTestId('roundabout-confirm')).toContainText('Large Roundabout');
+    await page.getByTestId('roundabout-confirm').click();
+    await expect(popover).toHaveCount(0);
+    const built = (await junctions(page))[0];
+    expect(built.roundabout).toEqual({ size: 'large', island: 'fountain' });
+    expect((before as number) - ((await money(page)) as number)).toBe(7000);
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    await page.getByTestId('undo').click();
+    expect((await junctions(page))[0].roundabout).toBeNull();
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('a locked size cannot be picked and says the residents it needs', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page, 0);
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    await expect(page.getByTestId('roundabout-popover')).toBeVisible();
+    await expect(page.getByTestId('roundabout-size-small')).toHaveAttribute('data-locked', 'true');
+    await expect(page.getByTestId('roundabout-size-small')).toHaveAttribute('title', 'Needs 2000 residents');
+    await expect(page.getByTestId('roundabout-reason')).toContainText('2000 residents');
+    // A locked chip is aria-disabled, so drive the click straight at it: nothing may happen.
+    await page.getByTestId('roundabout-size-small').dispatchEvent('click');
+    await expect(page.getByTestId('roundabout-size-small')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('roundabout-confirm')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('roundabout-popover')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('clicking an existing roundabout offers removal and gives the price back', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    const before = await money(page);
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    await page.getByTestId('roundabout-confirm').click();
+    expect((await junctions(page))[0].roundabout).toEqual({ size: 'small', island: 'grass' });
+    await expect(page.getByTestId('toast')).toBeVisible();
+
+    // Clicking it again (owner rule) opens the removal, with the refund on the button.
+    await page.mouse.click(cross.x, cross.y);
+    const popover = page.getByTestId('roundabout-popover');
+    await expect(popover).toHaveAttribute('data-removing', 'true');
+    await expect(page.getByTestId('roundabout-current')).toContainText('Small Roundabout');
+    await expect(page.getByTestId('roundabout-remove')).toContainText('◉ 4,000 back');
+    await page.getByTestId('roundabout-remove').click();
+    expect((await junctions(page))[0].roundabout).toBeNull();
+    expect(await money(page)).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('clicking empty ground closes an open card', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    await expect(page.getByTestId('roundabout-popover')).toBeVisible();
+    const empty = await cellPoint(page, row.x + 8, row.z + 6);
+    await page.mouse.click(empty.x, empty.y);
+    await expect(page.getByTestId('roundabout-popover')).toHaveCount(0);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'false');
+    expect(errors).toEqual([]);
+  });
+
+  test('at phone width arming the tool folds the panel away so the junction can be reached', async ({ page }) => {
+    const errors = collectErrors(page);
+    // Build the crossing at desktop width with the street tool, where the map is not under the panel.
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
+    await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
+    expect((await junctions(page)).length).toBe(1);
+    await grow(page, 5000);
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('road-card-roundabout')).toBeVisible();
+    await page.getByTestId('road-card-roundabout').click();
+    // The types fold away, so the map under the panel is reachable again.
+    await expect(page.getByTestId('road-card-street')).toHaveCount(0);
+    await expect(page.getByTestId('road-settings')).toBeVisible();
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    await expect(page.getByTestId('roundabout-popover')).toBeVisible();
+    await page.getByTestId('roundabout-confirm').click();
+    expect((await junctions(page))[0].roundabout).toEqual({ size: 'small', island: 'grass' });
+    expect(errors).toEqual([]);
+  });
+
+  test('the popover fits a 375 px phone width instead of running off the screen', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await ready(page);
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    const popover = page.getByTestId('roundabout-popover');
+    await expect(popover).toBeVisible();
+    // A phone is narrow and often a different shape: the open card must re-fit, not run off.
+    await page.setViewportSize({ width: 375, height: 700 });
+    await expect(popover).toBeVisible();
+    // The card re-fits on the next layout, so give the browser that frame before measuring.
+    await expect
+      .poll(async () => {
+        const current = await popover.boundingBox();
+        return current ? Math.round(current.x + current.width) : -1;
+      })
+      .toBeLessThanOrEqual(375);
+    const box = await popover.boundingBox();
+    if (!box) throw new Error('no box');
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(box.y + box.height).toBeLessThanOrEqual(700);
     expect(errors).toEqual([]);
   });
 });

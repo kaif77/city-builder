@@ -23,6 +23,11 @@ interface Props {
   residents: number;
   liveLabel: string;
   liveAllowed: boolean | null;
+  /** The roundabout tool (F-2.3): armed state, cheapest price and the cheapest size's lock. */
+  roundaboutArmed: boolean;
+  roundaboutCost: number;
+  roundaboutLockedAt: number | null;
+  onPickRoundabout: () => void;
   /** Settings row: the drawing shape, the height profile, the level stepper and the sides. */
   shape: RoadShape;
   onShapeSelect: (shape: RoadShape) => void;
@@ -37,6 +42,30 @@ interface Props {
   onClose: () => void;
 }
 
+/**
+ * The roundabout's tile icon: a ring with an island, and one road on each side.
+ * Our own drawing, made from plain shapes — no lettering and no real-world sign.
+ */
+function RoundaboutGlyph() {
+  return (
+    <svg
+      className="road-glyph"
+      viewBox="0 0 24 16"
+      width="28"
+      height="16"
+      aria-hidden="true"
+      data-testid="roundabout-glyph"
+    >
+      <line x1="0.5" y1="8" x2="4.5" y2="8" stroke="currentColor" strokeWidth="2.2" />
+      <line x1="19.5" y1="8" x2="23.5" y2="8" stroke="currentColor" strokeWidth="2.2" />
+      <line x1="12" y1="0.5" x2="12" y2="3" stroke="currentColor" strokeWidth="2.2" />
+      <line x1="12" y1="13" x2="12" y2="15.5" stroke="currentColor" strokeWidth="2.2" />
+      <circle cx="12" cy="8" r="4.8" fill="none" stroke="currentColor" strokeWidth="3" />
+      <circle cx="12" cy="8" r="1.5" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function RoadPanel({
   selected,
   armed,
@@ -44,6 +73,10 @@ export function RoadPanel({
   residents,
   liveLabel,
   liveAllowed,
+  roundaboutArmed,
+  roundaboutCost,
+  roundaboutLockedAt,
+  onPickRoundabout,
   shape,
   onShapeSelect,
   profile,
@@ -70,6 +103,24 @@ export function RoadPanel({
   useEffect(() => {
     if (liveLabel || !armed) setRePicked(null);
   }, [liveLabel, armed]);
+  // A narrow screen: this panel would cover the whole map, and the roundabout is picked ON the map
+  // (found by playing F-2.3 at 375 px). Fold the types away as soon as the tool is armed; the
+  // header, settings row and live line stay, and the chevron opens it again.
+  useEffect(() => {
+    if (!roundaboutArmed) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const narrow = window.matchMedia('(max-width: 700px)');
+    if (narrow.matches) {
+      setCollapsed(true);
+      return;
+    }
+    // A window narrowed while the tool is already armed (or a phone turned upright) folds it too.
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setCollapsed(true);
+    };
+    narrow.addEventListener('change', onChange);
+    return () => narrow.removeEventListener('change', onChange);
+  }, [roundaboutArmed]);
   const groups = [...new Set(types.map((type) => type.group ?? ''))];
   /** A click on the stepper: 5.4 m, Shift 1 m, Alt+Shift 0.5 m — the same steps the keys use. */
   const levelStep = (event: { shiftKey: boolean; altKey: boolean }) =>
@@ -156,6 +207,7 @@ export function RoadPanel({
       </header>
 
       {collapsed ? null : (
+      <>
       <div className="terrain-groups road-groups">
         {groups.map((group) => (
           <div className="terrain-group" key={group || 'all'} data-testid={group ? `road-group-${group}` : undefined}>
@@ -202,6 +254,34 @@ export function RoadPanel({
           </div>
         ))}
       </div>
+
+      {/* The roundabout is a tool, not a road type: it owns a junction instead of drawing a line. */}
+      <div className="terrain-groups road-groups" data-testid="road-group-roundabout">
+        <div className="terrain-group">
+          <h3>{t('road.panel.roundaboutGroup')}</h3>
+          <div className="terrain-tools road-cards">
+            <button
+              type="button"
+              className={roundaboutArmed ? 'terrain-tool road-card armed' : 'terrain-tool road-card'}
+              aria-pressed={roundaboutArmed}
+              data-testid="road-card-roundabout"
+              title={String(t('road.panel.roundaboutHint'))}
+              onClick={onPickRoundabout}
+            >
+              <RoundaboutGlyph />
+              <span className="terrain-name">{t('road.panel.roundabout')}</span>
+              <span className="road-tile-price">
+                {t('road.panel.roundaboutFrom', { cost: money(roundaboutCost) })}
+              </span>
+              {mode === 'sandbox' ? <span className="road-free-tag">{t('road.panel.freeShort')}</span> : null}
+              {roundaboutLockedAt !== null ? (
+                <span className="terrain-lock">{t('road.panel.lockedShort', { n: roundaboutLockedAt })}</span>
+              ) : null}
+            </button>
+          </div>
+        </div>
+      </div>
+      </>
       )}
 
       {/* Settings row: the drawing shape, the height profile, the level stepper and the sides.

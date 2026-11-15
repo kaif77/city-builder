@@ -175,8 +175,11 @@
     },
     "junctions": {
       "needJunction": "Pick a junction where three or more roads meet.",
+      "noJunctionHere": "Point at a junction where three or more roads meet.",
+      "insideRoundabout": "A road can't start inside a roundabout island. Start it at the ring instead.",
       "tooManyArms": "Too many roads meet here (6 at most).",
       "roundaboutNoRoom": "There isn't room for a {size} roundabout here.",
+      "roundaboutOverRoad": "Another road runs through this space. Move it out of the roundabout first.",
       "roundaboutSteep": "The ground is too steep for a roundabout here (6% at most).",
       "roundaboutHighway": "A highway can't run through a roundabout. Use an interchange instead.",
       "rampNeedsLarge": "A ramp arm needs the large roundabout.",
@@ -470,6 +473,21 @@
     "roadRemoved": "Road removed · {cost} back",
     "roadRemovedNoRefund": "Road removed"
   },
+  "junction": {
+    "popover": {
+      "title": "Roundabout",
+      "arms_one": "{count} road meets here",
+      "arms_other": "{count} roads meet here",
+      "size": "Size",
+      "island": "Centre island",
+      "radius": "{radius} m across",
+      "build": "Build {size} · {cost}",
+      "remove": "Remove roundabout · {refund} back",
+      "needs": "Needs {n} residents",
+      "blocked": "This one can't go here",
+      "hint": "Pick a size, then a centre island."
+    }
+  },
   "cmd": {
     "terrain": "Terrain edit",
     "road": "Road",
@@ -531,6 +549,10 @@
       "collapse": "Hide the road types",
       "expand": "Show the road types",
       "pickHint": "Pick a road type to start drawing.",
+      "roundaboutGroup": "Junctions",
+      "roundabout": "Roundabout",
+      "roundaboutFrom": "from {cost}",
+      "roundaboutHint": "Click a junction on the map, then pick a size and a centre island. Click a roundabout again to remove it.",
       "locked": "Unlocks at {n} residents",
       "lanes_one": "{count} lane",
       "lanes_other": "{count} lanes",
@@ -546,6 +568,8 @@
       "freeTip": "free in Sandbox"
     },
     "preview": {
+      "roundaboutBuild": "{size} · {cost} · click to choose",
+      "roundaboutRemove": "Remove roundabout · {refund} back · click to choose",
       "start": "{type} · {cost} / tile · drag to draw",
       "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
       "build": "{type} · {length} · {cost}",

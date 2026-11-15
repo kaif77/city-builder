@@ -14,6 +14,10 @@ import {
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
 import {
+  ISLANDS,
+  ROUNDABOUT_SIZES,
+  ROUNDABOUT_TOOL,
+  isRoundaboutTool,
   junctionList,
   planRoundabout,
   roundaboutCommand,
@@ -29,6 +33,7 @@ import {
   isRoadTool,
   planRoadShape,
   roadCommand,
+  roadBlockStart,
   roadType,
   bulldozeRoadCommand,
   planRoadBulldoze,
@@ -51,6 +56,7 @@ import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
 import { RoadPanel } from './RoadPanel';
+import { RoundaboutPopover } from './RoundaboutPopover';
 import { RoadProfileSketch } from './RoadProfileSketch';
 import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
@@ -105,6 +111,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     width: 1,
   });
   const [roadTypeId, setRoadTypeId] = useState<string>(ROAD_RULES.defaultType);
+  /** Roundabout tool (F-2.3): the size and island the popover and the hover footprint use. */
+  const [roundaboutPick, setRoundaboutPick] = useState<{ sizeId: string; islandId: string }>({
+    sizeId: ROUNDABOUT_SIZES[0].id,
+    islandId: ISLANDS[0],
+  });
+  const roundaboutPickRef = useRef(roundaboutPick);
+  roundaboutPickRef.current = roundaboutPick;
+  /** The open roundabout popover: which junction, and where it was clicked (screen pixels). */
+  const [junctionOpen, setJunctionOpen] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const [targetHeight, setTargetHeight] = useState<number | null>(null);
   const [elevation, setElevation] = useState(false);
   const [homeSignal, setHomeSignal] = useState(0);
@@ -338,6 +353,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const showToast = useCallback((text: string) => setToast(text), []);
 
+  /** The numbers every junction plan needs, read fresh from the world (C-2.3 / F-2.3). */
+  const junctionOptions = useCallback(
+    () => ({
+      money: world.treasury,
+      mode: world.meta.mode,
+      residents: world.population,
+      day: clockRef.current.day,
+    }),
+    [world],
+  );
+
   /** A short note shown in the map pill itself (a click without a drag: "too short"), for about 2 seconds. */
   const [pillNote, setPillNote] = useState<string | null>(null);
   useEffect(() => {
@@ -454,6 +480,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           terrain,
         };
       }
+      if (isRoundaboutTool(tool)) {
+        return previewForTool(tool, tile, world, {
+          ...junctionOptions(),
+          roundaboutSize: roundaboutPickRef.current.sizeId,
+          roundaboutIsland: roundaboutPickRef.current.islandId,
+        });
+      }
       if (isRoadTool(tool)) {
         return previewForTool(tool, tile, world, {
           roadType: roadTypeRef.current,
@@ -479,7 +512,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         day: clockRef.current.day,
       });
     },
-    [editorOptions, world],
+    [editorOptions, junctionOptions, world],
   );
 
   const onStrokeStart = useCallback(
@@ -495,9 +528,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
           return false;
         }
-        roadDragRef.current = tile;
+        // A wide road starts on its 2-tile block, the same block the green square shows (owner
+        // decision 2026-11-15), so the press lands where the preview promised.
+        const width = roadType(roadTypeRef.current)?.widthCells ?? 1;
+        const start = roadBlockStart(tile, width);
+        roadDragRef.current = start;
         // The pencil starts its trail here; the other shapes ignore it.
-        trailRef.current = [{ x: tile.x, z: tile.z }];
+        trailRef.current = [{ x: start.x, z: start.z }];
         return true;
       }
       if (!tool || !isTerrainTool(tool)) return false;
@@ -605,37 +642,41 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, clearTrail, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
   );
 
-  // The roundabout tool's engine work (C-2.3). The panel UI itself is step F-2.3; tests and the
-  // owner use it through window.__terraRoad until then. Converting again removes it (owner rule).
-  const junctionOptions = {
-    money: world.treasury,
-    mode: world.meta.mode,
-    residents: world.population,
-    day: clockRef.current.day,
-  };
-  roundaboutApiRef.current = {
-    plan: (nodeId, sizeId, islandId) => planRoundabout(world, nodeId, sizeId, islandId, junctionOptions),
-    commit: (nodeId, sizeId, islandId) => {
-      const plan = planRoundabout(world, nodeId, sizeId, islandId, junctionOptions);
+  /** Build or remove a roundabout: one undo step and one toast, exactly what the popover says. */
+  const commitRoundabout = useCallback(
+    (nodeId: string, sizeId: string, islandId: string) => {
+      const plan = planRoundabout(world, nodeId, sizeId, islandId, junctionOptions());
       const command = roundaboutCommand(world, plan);
       if (!command) {
         if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
         return false;
       }
       busRef.current.execute(command);
-      if (world.treasury !== null) {
+      if (world.treasury === null) {
+        showToast(
+          t(plan.removing ? 'toast.roundaboutRemoved' : 'toast.roundaboutBuilt', {
+            cost: t('road.panel.freeShort'),
+          }),
+        );
+      } else {
         const spent = plan.removing ? -plan.cost : plan.cost; // positive: money leaves
         showToast(
           spent > 0
             ? t('toast.roundaboutBuilt', { cost: formatMoney(spent) })
             : t('toast.roundaboutRemoved', { cost: formatMoney(-spent) }),
         );
-      } else {
-        showToast(t('toast.roundaboutBuilt', { cost: formatMoney(0) }));
       }
       afterHistory();
       return true;
     },
+    [afterHistory, formatMoney, junctionOptions, reasonText, showToast, t, world],
+  );
+
+  // The popover and the test hook share the same engine calls; a second click on a roundabout
+  // removes it (owner rule, C-2.3).
+  roundaboutApiRef.current = {
+    plan: (nodeId, sizeId, islandId) => planRoundabout(world, nodeId, sizeId, islandId, junctionOptions()),
+    commit: commitRoundabout,
     junctions: () => junctionList(world),
   };
 
@@ -662,6 +703,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
   const handleCancel = useCallback(() => {
+    setJunctionOpen(null);
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
     resetArc();
     trailRef.current = null;
@@ -680,6 +722,32 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      // The roundabout tool: a click picks the junction under the pointer and opens its popover.
+      if (isRoundaboutTool(tool)) {
+        const hover = previewForTool(tool, tile, world, {
+          ...junctionOptions(),
+          roundaboutSize: roundaboutPickRef.current.sizeId,
+          roundaboutIsland: roundaboutPickRef.current.islandId,
+        });
+        if (!hover.junction) {
+          // Clicking empty ground closes the card that was open, so it never lingers for the
+          // junction the player has moved away from (found by playing F-2.3).
+          setJunctionOpen(null);
+          if (hover.reasonKey) showToast(reasonText(hover.reasonKey, hover.reasonVars));
+          return;
+        }
+        const record = world.roads.junctions.get(hover.junction.nodeId);
+        setRoundaboutPick({
+          sizeId: record?.size ?? roundaboutPickRef.current.sizeId,
+          islandId: record?.island ?? roundaboutPickRef.current.islandId,
+        });
+        setJunctionOpen({
+          nodeId: hover.junction.nodeId,
+          x: preview?.x ?? window.innerWidth / 2,
+          y: preview?.y ?? window.innerHeight / 2,
+        });
+        return;
+      }
       const result = previewForTool(tool, tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
@@ -732,10 +800,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       showToast(t('msg.bulldoze.noRefund'));
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, junctionOptions, preview, reasonText, showToast, t, world],
   );
 
   const chooseCategory = useCallback((id: string) => {
+    setJunctionOpen(null);
     setOpenPanel((previous) => (previous === id ? null : id));
     if (id === 'bulldoze') setArmedTool('bulldoze');
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
@@ -754,9 +823,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [showToast, t, world],
   );
 
-  // Closing the Roads panel (or opening another) puts the road tool away.
+  /** The roundabout tool: arming it puts a road type away, and the panel tile toggles it off. */
+  const pickRoundabout = useCallback(() => {
+    setArmedTool((current) => (current === ROUNDABOUT_TOOL ? null : ROUNDABOUT_TOOL));
+    setJunctionOpen(null);
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  // Closing the Roads panel (or opening another) puts the road and roundabout tools away.
   useEffect(() => {
-    if (openPanel !== 'roads' && armedTool === ROAD_TOOL) setArmedTool(null);
+    if (openPanel !== 'roads' && (armedTool === ROAD_TOOL || armedTool === ROUNDABOUT_TOOL)) {
+      setArmedTool(null);
+      setJunctionOpen(null);
+    }
   }, [openPanel, armedTool]);
 
   const armTerrainTool = useCallback(
@@ -837,6 +916,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        // The roundabout popover closes first, then the tool goes away (one Esc each).
+        if (junctionOpen) {
+          setJunctionOpen(null);
+          return;
+        }
         // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
         if (armedTool && isRoadTool(armedTool) && roadDragRef.current) {
           // An arc goes back one point at a time; anything else drops the whole drag.
@@ -919,6 +1003,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     armedTool,
     openPanel,
     paused,
+    junctionOpen,
     unsavedPrompt,
     handleUndo,
     handleRedo,
@@ -1082,6 +1167,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (world.treasury === null) return name;
     return `${name} · ${t('msg.bulldoze.refund', { amount: formatMoney(info.refund) })}`;
   };
+  /** The roundabout tool's pill: the same plan the popover shows, in one line. */
+  const roundaboutLabel = (result: PreviewResult): string => {
+    const info = result.junction;
+    if (!info || !result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    if (info.removing) return String(t('road.preview.roundaboutRemove', { refund: formatMoney(info.cost) }));
+    const size = ROUNDABOUT_SIZES.find((entry) => entry.id === info.sizeId) ?? ROUNDABOUT_SIZES[0];
+    return String(
+      t('road.preview.roundaboutBuild', {
+        size: t(size.nameKey),
+        cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(info.price),
+      }),
+    );
+  };
   const previewText = preview
     ? noteShown
       ? String(pillNote)
@@ -1089,6 +1187,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? roadLabel(preview.result)
       : preview.result.bulldoze
       ? bulldozeLabel(preview.result)
+      : preview.result.junction
+      ? roundaboutLabel(preview.result)
       : preview.result.terrain
       ? terrainLabel(preview.result)
       : preview.result.allowed
@@ -1107,6 +1207,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** The pill's small side view: shown once the plan reports a cut, a fill or a real grade. */
   const roadInfo = preview?.result.road;
   const roadSketch = roadInfo && showRoadSketch(roadInfo) ? roadInfo : null;
+  /** The popover's junction and plan, so the card reads the engine and nothing else. */
+  const popoverJunction = junctionOpen
+    ? junctionList(world).find((item) => item.id === junctionOpen.nodeId)
+    : undefined;
+  const popoverPlan =
+    junctionOpen && popoverJunction
+      ? planRoundabout(world, junctionOpen.nodeId, roundaboutPick.sizeId, roundaboutPick.islandId, junctionOptions())
+      : null;
 
   return (
     <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
@@ -1207,8 +1315,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           armed={armedTool === ROAD_TOOL}
           mode={world.meta.mode}
           residents={world.population}
-          liveLabel={preview?.result.road ? previewText : ''}
-          liveAllowed={preview?.result.road ? preview.result.allowed : null}
+          liveLabel={preview && (preview.result.road || preview.result.junction) ? previewText : ''}
+          liveAllowed={preview && (preview.result.road || preview.result.junction) ? preview.result.allowed : null}
+          roundaboutArmed={armedTool === ROUNDABOUT_TOOL}
+          roundaboutCost={ROUNDABOUT_SIZES[0].cost}
+          roundaboutLockedAt={
+            world.meta.mode !== 'sandbox' && world.population < ROUNDABOUT_SIZES[0].unlockResidents
+              ? ROUNDABOUT_SIZES[0].unlockResidents
+              : null
+          }
+          onPickRoundabout={pickRoundabout}
           shape={roadShape}
           onShapeSelect={changeRoadShape}
           profile={roadProfile}
@@ -1244,6 +1360,38 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onArm={() => setArmedTool(openPanel)}
           onClose={() => setOpenPanel(null)}
           onOpenPanel={(id) => setOpenPanel(id)}
+        />
+      ) : null}
+
+      {junctionOpen && popoverJunction && popoverPlan ? (
+        <RoundaboutPopover
+          junction={{
+            nodeId: popoverJunction.id,
+            arms: popoverJunction.arms,
+            roundabout: popoverJunction.roundabout,
+          }}
+          plan={popoverPlan}
+          sizeId={roundaboutPick.sizeId}
+          islandId={roundaboutPick.islandId}
+          mode={world.meta.mode}
+          residents={world.population}
+          formatMoney={formatMoney}
+          x={junctionOpen.x}
+          y={junctionOpen.y}
+          onSize={(sizeId) => {
+            setRoundaboutPick((current) => ({ ...current, sizeId }));
+            refreshPreviewNow();
+          }}
+          onIsland={(islandId) => {
+            setRoundaboutPick((current) => ({ ...current, islandId }));
+            refreshPreviewNow();
+          }}
+          onConfirm={() => {
+            if (commitRoundabout(junctionOpen.nodeId, roundaboutPick.sizeId, roundaboutPick.islandId)) {
+              setJunctionOpen(null);
+            }
+          }}
+          onClose={() => setJunctionOpen(null)}
         />
       ) : null}
 

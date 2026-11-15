@@ -1,3 +1,4 @@
+import { isRoundaboutTool, roundaboutHover, type RoundaboutHoverInfo } from './junctions';
 import type { TerrainPreview } from './terrainTools';
 import { isRoadTool, planRoadBulldoze, previewRoad, roadType, ROAD_RULES, type RoadProfile, type RoadShape, type RoadSide } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
@@ -24,6 +25,9 @@ export interface PreviewOptions {
   arcMid?: TileCoord | null;
   /** Curve (pencil) shape: the trail of tiles under the pointer since the press. */
   trail?: TileCoord[] | null;
+  /** The roundabout tool: the chosen size and island (F-2.3). */
+  roundaboutSize?: string;
+  roundaboutIsland?: string;
   /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
   profile?: RoadProfile;
   levelOffset?: number;
@@ -77,6 +81,8 @@ export interface PreviewResult {
   road?: RoadPreviewInfo;
   /** What a bulldoze click would remove and give back when the pointer is over a road. */
   bulldoze?: { typeId: string | null; value: number; refund: number };
+  /** The junction under the roundabout tool, and what the plan there would do. */
+  junction?: RoundaboutHoverInfo;
 }
 
 /**
@@ -129,6 +135,26 @@ export function previewForTool(
       steepOverride: options.steepOverride,
       side: options.side,
     });
+  }
+
+  if (isRoundaboutTool(tool)) {
+    const tiles = tile ? [{ x: tile.x, z: tile.z }] : [];
+    if (!tile) return { tool, tiles, allowed: false, reasonKey: 'msg.place.offMap' };
+    const hover = roundaboutHover(world, tile, options.roundaboutSize ?? 'small', options.roundaboutIsland ?? 'grass', {
+      money: options.money ?? world.treasury,
+      mode: options.mode ?? world.meta.mode,
+      residents: options.residents ?? world.population,
+      day: options.day ?? 1,
+    });
+    return {
+      tool,
+      tiles: hover.tiles,
+      allowed: hover.allowed,
+      reasonKey: hover.reasonKey,
+      reasonVars: hover.reasonVars,
+      badTiles: hover.badTiles,
+      junction: hover.info ?? undefined,
+    };
   }
 
   const tiles = tile ? [{ x: tile.x, z: tile.z }] : [];

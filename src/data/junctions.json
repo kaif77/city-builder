@@ -4,6 +4,15 @@
   "minSpacingMeters": 16,
   "maxArms": 6,
   "splitSnapMeters": 2,
+  "roundaboutPickReachMeters": 12,
+  "junctionPatchExtraMeters": 1.5,
+  "crosswalk": {
+    "startMeters": 0.6,
+    "depthMeters": 2.4,
+    "barMeters": 0.5,
+    "barGapMeters": 0.55,
+    "color": "#e9e2d0"
+  },
   "rank": [
     "highway",
     "avenue",
@@ -22,16 +31,18 @@
   "roundabouts": [
     {
       "id": "small",
-      "nameKey": "junction.size.small",
+      "nameKey": "msg.junctions.size.small",
       "radiusMeters": 16,
+      "ringMeters": 8,
       "cost": 4000,
       "unlockResidents": 2000,
       "rampArms": false
     },
     {
       "id": "large",
-      "nameKey": "junction.size.large",
+      "nameKey": "msg.junctions.size.large",
       "radiusMeters": 28,
+      "ringMeters": 8,
       "cost": 7000,
       "unlockResidents": 4000,
       "rampArms": true
