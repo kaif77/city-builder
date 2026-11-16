@@ -49,10 +49,8 @@
     ]
   },
   "turning": {
-    "_note": "PROPOSED until the owner sees it in play: the head every dead end gets, measured past the road's own half width (C-2.5 geometry; F-2.5 draws it). `headLengthMeters` is how far back along the road the head flares out before it is the road's normal width again; `noseMeters` is how far the square end reaches past the road's last point (owner asked for square corners, 2026-11-16).",
-    "extraRadiusMeters": 2.5,
-    "headLengthMeters": 6,
-    "noseMeters": 4.5
+    "_note": "PROPOSED: the radius the C-2.5 geometry gives a dead end past the road's own half width (the room a U-turn needs). The road is no longer DRAWN wider at an end — the owner asked for the side pads to go on 2026-11-16 and an end is now closed by a kerb across the road's own width.",
+    "extraRadiusMeters": 2.5
   },
   "surfaces": [
     { "id": "asphalt", "nameKey": "road.surface.asphalt", "color": "#6f7378", "mix": 0 },
@@ -100,12 +98,8 @@
       "edgeLineColor": "#33383b"
     },
     "turningLook": {
-      "_note": "PROPOSED (the owner judges it in play): the dead-end head is a kerbed pad that flares out from the road to `extraRadiusMeters` past its half width. Inside the kerb (`rimMeters`) sits a `pavingWidthMeters` apron of stone paving (`pavingColor`, pulled over the road's own colour by `pavingMix`), then the asphalt and its dark edge line.",
-      "rimMeters": 0.4,
-      "edgeLineMeters": 0.2,
-      "pavingWidthMeters": 1.5,
-      "pavingColor": "#b8b1a0",
-      "pavingMix": 0.6
+      "_note": "PROPOSED: `edgeLineMeters` is the width of the dark line just inside the kerb that closes a free road end.",
+      "edgeLineMeters": 0.2
     }
   },
   "treeClearCost": 25,

@@ -2,6 +2,33 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — A road end is the road's own width (owner decision; built by Freebuff, unreviewed)
+
+- **No pads at the sides of a road end.** The owner first asked for a paved end and then, seeing it in play,
+  asked for the side pads to go ("it makes the road seem unusual"). A free end is now closed by a kerb strip
+  across the road, exactly its own width: kerb top, a face down to the grass, and nothing wider.
+- **The turning head and its data are deleted**, not hidden: `turningHeadOutline` in `roadLook.ts`, the head
+  loop in `roadMesh.ts`, and `turning.headLengthMeters / noseMeters`, `look.turningLook` from `roads.json`.
+  Dead look data is a trap for the next session.
+- **The C-2.5 turning-circle rule stays.** `turningCircles` still gives every dead end its radius (a U-turn
+  needs the room); nothing visual uses it any more, and the unit tests keep it honest.
+- **No dark line across an end.** It read as a black bar in play; the kerb alone closes the end.
+
+## 2026-11-16 — Every flat or walled strip is wound to the way it should face (owner report; built by Freebuff, unreviewed)
+
+- **A face's winding, not its normal, decides its light.** The road is one merged mesh drawn with
+  `THREE.DoubleSide`, and three.js turns a back-facing triangle's normal over in the shader. A strip pushed
+  with one fixed index order therefore gets lit as if it faced **down** on one side of the road: that is why
+  the kerb was cream on one edge and black on the other (owner report 2026-11-16).
+- **`facingTriangle(a, b, c, nx, ny, nz)` is the rule now** for anything built by hand: it winds the triangle
+  so its face points along the normal the data wants (up for a kerb top, the inward normal for a kerb wall),
+  whichever way the points came in. Kerbs, kerb walls and the pad's kerb ring use it. Zero-area triangles are
+  dropped rather than pushed with a meaningless winding.
+- **A dead-end pad is built on the asphalt as drawn, not on the graph line.** A two-cell road's band sits
+  half a cell (4 m) to one side of its node line (`edgePath`), so a pad on the line left a wedge of apron on
+  one side and none on the other. The pad now takes its centre and direction from `edgePath`, the same line
+  the band uses, so the two can never disagree. One-cell roads are unaffected.
+
 ## 2026-11-16 — A dead end is a kerbed head with a paved apron (owner report; built by Freebuff, unreviewed)
 
 - **The owner asked for the reference picture's road end**: a wide, kerbed, stone-paved pad instead of a road

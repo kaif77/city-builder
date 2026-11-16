@@ -1,7 +1,7 @@
 import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
 import { edgePath, endDirection, pathLength } from '../engine/roadCurve';
 import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRunAlong } from '../engine/structures';
-import { roadType, turningCircles } from '../engine/roads';
+import { roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 import {
@@ -12,9 +12,6 @@ import {
   markingLines,
   roadColor,
   ROAD_LOOK,
-  TURNING_HEAD_BACK_METERS,
-  TURNING_HEAD_NOSE_METERS,
-  turningHeadOutline,
 } from './roadLook';
 
 /** How far the surface floats above the ground, so it never sinks into a hill. */
@@ -132,6 +129,30 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
     y: positions[index * 3 + 1],
     z: positions[index * 3 + 2] + half,
   });
+
+  /**
+   * Push a triangle wound so its face points along (nx, ny, nz), whatever way its points came in.
+   * The road material draws both sides, and the shader turns a back-facing triangle's normal over,
+   * so a strip built with one fixed winding is lit as if it faced DOWN from one side: that is why
+   * the kerb was cream on one edge of a road and black on the other (owner report 2026-11-16).
+   */
+  const facingTriangle = (a: number, b: number, c: number, nx: number, ny: number, nz: number) => {
+    const ax = positions[a * 3];
+    const ay = positions[a * 3 + 1];
+    const az = positions[a * 3 + 2];
+    const ux = positions[b * 3] - ax;
+    const uy = positions[b * 3 + 1] - ay;
+    const uz = positions[b * 3 + 2] - az;
+    const vx = positions[c * 3] - ax;
+    const vy = positions[c * 3 + 1] - ay;
+    const vz = positions[c * 3 + 2] - az;
+    const dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
+    // A triangle with no area has no face to turn either way (the rings of a pad meet at the back
+    // of its flare, for instance), so it is simply not drawn.
+    if (Math.abs(dot) < 1e-9) return;
+    if (dot > 0) indices.push(a, b, c);
+    else indices.push(a, c, b);
+  };
 
   /** A low-poly column (a pier or a portal pillar): four side faces, no top or bottom. */
   const column = (
@@ -481,15 +502,72 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
           const cOuterTop = push(c.at.x, cTopY, c.at.z, 0, 1, 0, KERB_COLOR);
           const aInnerTop = push(aInner.x, aInnerTopY, aInner.z, 0, 1, 0, KERB_COLOR);
           const cInnerTop = push(cInner.x, cInnerTopY, cInner.z, 0, 1, 0, KERB_COLOR);
-          indices.push(aOuterTop, cOuterTop, aInnerTop, aInnerTop, cOuterTop, cInnerTop);
+          // Both kerbs face UP whichever side of the road they stand on: one fixed winding left the
+          // far-side kerb turned over, so the shader lit it as a downward face and it read as black
+          // (owner report 2026-11-16: "one side is cream and other end is black").
+          facingTriangle(aOuterTop, cOuterTop, aInnerTop, 0, 1, 0);
+          facingTriangle(aInnerTop, cOuterTop, cInnerTop, 0, 1, 0);
           if (detail === 'high') {
             // The little wall the kerb shows to the road (Low skips it, as the spec asks).
             const aWallTop = push(aInner.x, aInnerTopY, aInner.z, -a.x, 0, -a.z, KERB_COLOR);
             const cWallTop = push(cInner.x, cInnerTopY, cInner.z, -c.x, 0, -c.z, KERB_COLOR);
             const aWallLow = push(aInner.x, aInnerBase, aInner.z, -a.x, 0, -a.z, KERB_COLOR);
             const cWallLow = push(cInner.x, cInnerBase, cInner.z, -c.x, 0, -c.z, KERB_COLOR);
-            indices.push(aWallTop, cWallTop, aWallLow, aWallLow, cWallTop, cWallLow);
+            facingTriangle(aWallTop, cWallTop, aWallLow, -a.x, 0, -a.z);
+            facingTriangle(aWallLow, cWallTop, cWallLow, -a.x, 0, -a.z);
           }
+        }
+      }
+    }
+
+    // A free end is closed with a kerb across the road, never wider than the road itself (owner
+    // request 2026-11-16: the flared pad stuck out at the sides of an end and looked odd). The cap
+    // is a kerb strip with a face down to the grass, so an end reads as a neat stop.
+    if (edge.structure !== 'tunnel') {
+      const capKerb = Math.min(ROAD_LOOK.kerb.widthMeters, halfWidth * 0.4);
+      const capRise = ROAD_LOOK.kerb.heightMeters;
+      const capFace = [r * 0.6, g * 0.6, b * 0.6] as readonly [number, number, number];
+      for (const free of [startFree ? 0 : -1, endFree ? 1 : -1]) {
+        if (free < 0) continue;
+        const last = free === 0 ? 0 : grid.length - 1;
+        const before = free === 0 ? Math.min(1, grid.length - 1) : Math.max(0, grid.length - 2);
+        const across = grid[last].map((index, j) => {
+          const at = vertexAt(index);
+          const behind = vertexAt(grid[before][j]);
+          const dx = at.x - behind.x;
+          const dz = at.z - behind.z;
+          const length = Math.hypot(dx, dz) || 1;
+          // Out of the road, past its end (the rows run from the end inwards).
+          const outX = dx / length;
+          const outZ = dz / length;
+          const inboard = (distance: number) => ({ x: at.x - outX * distance, z: at.z - outZ * distance });
+          const groundAt = (point: { x: number; z: number }) => world.surfaceHeightAt(point.x / m, point.z / m) + LIFT;
+          const inner = inboard(capKerb);
+          return {
+            at,
+            outX,
+            outZ,
+            base: Math.max(at.y, groundAt(at)),
+            // The face stops 2 cm above the GRASS, not above the lifted band.
+            lowY: world.surfaceHeightAt(at.x / m, at.z / m) + 0.02,
+            inner,
+            innerBase: Math.max(at.y, groundAt(inner)),
+          };
+        });
+        const tops: number[] = [];
+        const inners: number[] = [];
+        const lows: number[] = [];
+        for (const point of across) {
+          tops.push(push(point.at.x, point.base + capRise, point.at.z, 0, 1, 0, KERB_COLOR));
+          inners.push(push(point.inner.x, point.innerBase + capRise, point.inner.z, 0, 1, 0, KERB_COLOR));
+          lows.push(push(point.at.x, point.lowY, point.at.z, point.outX, 0, point.outZ, capFace));
+        }
+        for (let j = 0; j < across.length - 1; j += 1) {
+          // The kerb's top faces up; its face looks out of the road, down to the grass.
+          facingTriangle(tops[j], tops[j + 1], inners[j], 0, 1, 0);
+          facingTriangle(inners[j], tops[j + 1], inners[j + 1], 0, 1, 0);
+          facingTriangle(tops[j], lows[j], tops[j + 1], across[j].outX, 0, across[j].outZ);
+          facingTriangle(tops[j + 1], lows[j], lows[j + 1], across[j].outX, 0, across[j].outZ);
         }
       }
     }
@@ -863,6 +941,9 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
     const cx = positions[c * 3];
     const cz = positions[c * 3 + 2];
     const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    // A triangle with no area draws nothing (the rings of a pad share their points at the back of
+    // its flare), so it is dropped rather than pushed with a meaningless winding.
+    if (Math.abs(up) < 1e-9) return;
     if (up > 0) indices.push(a, b, c);
     else indices.push(a, c, b);
   };
@@ -1007,112 +1088,6 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
       ringShape(node.x, node.z, basin, inner, islandY + 0.02, STONE_COLOR);
       disc(node.x, node.z, basin, islandY + 0.04, WATER_COLOR);
       cone(node.x, node.z, islandY + 0.04, Math.max(0.6, basin * 0.22), 1.6, WATER_COLOR);
-    }
-  }
-
-  // ---- The turning head at every dead end (F-2.5; reshaped for the owner's 2026-11-16 report) ----
-  // A dead end does not just stop: it opens into a kerbed pad that flares out from the road's own
-  // width and rounds off past its last point, with a stone-paving apron inside the kerb — the paved
-  // end of the reference picture the owner asked for. It is drawn from the live graph, so it appears
-  // with a new dead end and goes away with it: there is nothing stored that could be left floating.
-  /** Fill the band between two closed outlines of the same length, facing up. */
-  const bandBetween = (inner: number[], outer: number[]) => {
-    for (let k = 0; k < inner.length; k += 1) {
-      const next = (k + 1) % inner.length;
-      flatTriangle(inner[k], outer[k], outer[next]);
-      flatTriangle(inner[k], outer[next], inner[next]);
-    }
-  };
-
-  for (const circle of turningCircles(world)) {
-    const edge = world.roads.edgesAtNode(circle.nodeId)[0];
-    const type = edge ? roadType(edge.typeId) : undefined;
-    const from = edge ? world.roads.nodes.get(edge.from) : undefined;
-    const to = edge ? world.roads.nodes.get(edge.to) : undefined;
-    if (!edge || !type || !from || !to) continue;
-    const mid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
-    // `endDirection` points from the dead end along the road; the head grows the other way.
-    const into = endDirection(from, to, mid, edge.from === circle.nodeId);
-    const dirX = -into.x;
-    const dirZ = -into.z;
-    const look = ROAD_LOOK.turningLook;
-    const halfWidth = (type.widthCells * m) / 2;
-    const radius = Math.max(halfWidth + look.rimMeters + 0.6, circle.radiusMeters);
-    const rim = Math.min(look.rimMeters, radius * 0.4);
-    const pavingOuter = Math.max(halfWidth + 0.15, radius - rim);
-    // The paving apron only takes what is left inside the kerb, never the road itself.
-    const pavingWidth = Math.min(look.pavingWidthMeters, Math.max(0, pavingOuter - halfWidth - 0.2));
-    const asphaltRadius = Math.max(halfWidth + 0.15, pavingOuter - pavingWidth);
-    const lineInner = Math.max(halfWidth * 0.4, asphaltRadius - look.edgeLineMeters);
-    // The head flares out over the last stretch of the road and no further, so two heads on a very
-    // short road can never reach each other.
-    const back = Math.min(
-      TURNING_HEAD_BACK_METERS,
-      Math.max(0, pathLength(edgePath(from, to, mid, type.widthCells, STEP)) - radius),
-    );
-    const rgb = roadColor(type.color, edge.surface);
-    const pavingBase = hexToLinear(look.pavingColor);
-    const pavingMix = Math.max(0, Math.min(1, look.pavingMix));
-    const pavingRgb: readonly [number, number, number] = [
-      rgb[0] + (pavingBase[0] - rgb[0]) * pavingMix,
-      rgb[1] + (pavingBase[1] - rgb[1]) * pavingMix,
-      rgb[2] + (pavingBase[2] - rgb[2]) * pavingMix,
-    ];
-    const bankRgb = [rgb[0] * 0.6, rgb[1] * 0.6, rgb[2] * 0.6] as const;
-    const kerbRise = ROAD_LOOK.kerb.heightMeters;
-    // A road held at its own height (level or constant grade) carries a flat head at that height,
-    // exactly like its deck. A road following the ground gets a head that follows the ground under
-    // each of its own points, the way the band does, so it can never float above a hillside.
-    const deckHeight =
-      edge.profile !== 'follow' && edge.levels.length >= 2
-        ? edge.from === circle.nodeId
-          ? edge.levels[0]
-          : edge.levels[edge.levels.length - 1]
-        : null;
-    const baseAt = (x: number, z: number) => (deckHeight ?? world.surfaceHeightAt(x / m, z / m)) + LIFT;
-    const ring = (r: number) =>
-      turningHeadOutline(circle.x, circle.z, dirX, dirZ, halfWidth, r, back, TURNING_HEAD_NOSE_METERS);
-    /** One ring of the head as vertices, `lift` above the ground under each of its own points. */
-    const ringVertices = (r: number, lift: number, colour: readonly [number, number, number]) =>
-      ring(r).map((p) => push(p.x, baseAt(p.x, p.z) + lift, p.z, 0, 1, 0, colour));
-
-    const centre = push(circle.x, baseAt(circle.x, circle.z) + CAP_LIFT, circle.z, 0, 1, 0, rgb);
-    const asphalt = ringVertices(asphaltRadius, CAP_LIFT, rgb);
-    for (let k = 0; k < asphalt.length; k += 1) flatTriangle(centre, asphalt[k], asphalt[(k + 1) % asphalt.length]);
-
-    // The stone-paving apron inside the kerb, then the dark edge line where it meets the asphalt.
-    const paving = ringVertices(pavingOuter, CAP_LIFT + 0.004, pavingRgb);
-    bandBetween(asphalt, paving);
-    const lineInnerRing = ringVertices(lineInner, LANE_LIFT, FAR_EDGE_COLOR);
-    const lineOuterRing = ringVertices(asphaltRadius, LANE_LIFT, FAR_EDGE_COLOR);
-    bandBetween(lineInnerRing, lineOuterRing);
-
-    // The kerb: a raised band round the pad, a face down to the grass and (High) a small wall to
-    // the paving, so it reads as a kerb and not as a floating ring.
-    const kerbInnerTop = ringVertices(pavingOuter, kerbRise, KERB_COLOR);
-    const kerbOuterTop = ringVertices(radius, kerbRise, KERB_COLOR);
-    bandBetween(kerbInnerTop, kerbOuterTop);
-    const kerbOuterLow = ring(radius).map((p) => {
-      const dx = p.x - circle.x;
-      const dz = p.z - circle.z;
-      const length = Math.hypot(dx, dz) || 1;
-      return push(p.x, world.surfaceHeightAt(p.x / m, p.z / m) + 0.02, p.z, dx / length, 0, dz / length, bankRgb);
-    });
-    for (let k = 0; k < kerbOuterLow.length; k += 1) {
-      const next = (k + 1) % kerbOuterLow.length;
-      indices.push(kerbOuterTop[k], kerbOuterLow[k], kerbOuterTop[next], kerbOuterTop[next], kerbOuterLow[k], kerbOuterLow[next]);
-    }
-    if (detail === 'high') {
-      const wallLow = ring(pavingOuter).map((p) => {
-        const dx = p.x - circle.x;
-        const dz = p.z - circle.z;
-        const length = Math.hypot(dx, dz) || 1;
-        return push(p.x, baseAt(p.x, p.z) + CAP_LIFT, p.z, -dx / length, 0, -dz / length, KERB_COLOR);
-      });
-      for (let k = 0; k < wallLow.length; k += 1) {
-        const next = (k + 1) % wallLow.length;
-        indices.push(kerbInnerTop[k], wallLow[k], kerbInnerTop[next], kerbInnerTop[next], wallLow[k], wallLow[next]);
-      }
     }
   }
 

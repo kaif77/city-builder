@@ -35,16 +35,6 @@ export interface LampSpot {
   dirZ: number;
 }
 
-/** How far back along a road its dead-end head flares out before it is the road's own width. */
-export const TURNING_HEAD_BACK_METERS = roadsData.turning.headLengthMeters;
-/** How far the square end of the head reaches past the road's last point. */
-export const TURNING_HEAD_NOSE_METERS = roadsData.turning.noseMeters;
-
-/** How many steps the flared sides of a dead-end head are drawn with. */
-export const HEAD_FLARE_STEPS = 5;
-/** How many steps the flat front of a dead-end head is drawn across, so it follows the ground. */
-export const HEAD_FRONT_STEPS = 8;
-
 export const ROAD_LOOK = roadsData.look;
 export const SURFACES = roadsData.surfaces as SurfaceDef[];
 export const DEFAULT_SURFACE = SURFACES[0].id;
@@ -141,61 +131,6 @@ function alongStations(
     walked += length;
   }
   return null;
-}
-
-/** A point of a dead-end head's outline, in map metres. */
-export interface HeadOutlinePoint {
-  x: number;
-  z: number;
-}
-
-/**
- * The outline of one ring of a dead end's turning head, drawn at `radius` from the road's line.
- *
- * A dead end opens into a kerbed pad: it flares out from the road's own half width at `backMeters`
- * behind the end to `radius` at the end itself, then runs straight on for `noseMeters` and closes
- * with a square front (owner asked for square corners, 2026-11-16). The outline only ever goes round
- * the outside of the road, never across it, so it can never close a road off from the network behind
- * it.
- *
- * `dirX`/`dirZ` is the direction the road runs as it leaves the dead end (a unit vector), so the
- * head grows out past the end. Every ring of the head (kerb, paving, asphalt, edge line) uses the
- * same function at its own radius, which keeps the bands exactly as wide as their data says.
- */
-export function turningHeadOutline(
-  x: number,
-  z: number,
-  dirX: number,
-  dirZ: number,
-  halfWidthMeters: number,
-  radius: number,
-  backMeters: number,
-  noseMeters: number,
-): HeadOutlinePoint[] {
-  // Across the road: the left-hand normal of the direction it leaves on.
-  const nx = -dirZ;
-  const nz = dirX;
-  const back = Math.max(0, backMeters);
-  const nose = Math.max(0, noseMeters);
-  const widen = (t: number) => halfWidthMeters + (radius - halfWidthMeters) * t;
-  const at = (s: number, w: number) => ({ x: x + dirX * s + nx * w, z: z + dirZ * s + nz * w });
-  const points: HeadOutlinePoint[] = [];
-  // One side: from the road's own edge, back where the flare starts, up to the end point.
-  for (let i = 0; i <= HEAD_FLARE_STEPS; i += 1) {
-    const t = i / HEAD_FLARE_STEPS;
-    points.push(at(-back * (1 - t), widen(t)));
-  }
-  // The square front: straight across the pad `noseMeters` past the end point. It is broken into
-  // steps so the pad can follow rolling ground instead of cutting through a rise.
-  for (let i = 0; i <= HEAD_FRONT_STEPS; i += 1) {
-    points.push(at(nose, radius - (2 * radius * i) / HEAD_FRONT_STEPS));
-  }
-  // The other side, back to the road's edge.
-  for (let i = HEAD_FLARE_STEPS; i >= 0; i -= 1) {
-    const t = i / HEAD_FLARE_STEPS;
-    points.push(at(-back * (1 - t), -widen(t)));
-  }
-  return points;
 }
 
 /**

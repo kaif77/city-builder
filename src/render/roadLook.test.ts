@@ -12,9 +12,6 @@ import {
   roadColor,
   SURFACES,
   surfaceById,
-  TURNING_HEAD_BACK_METERS,
-  TURNING_HEAD_NOSE_METERS,
-  turningHeadOutline,
 } from './roadLook';
 
 const OPTS = { money: 100000, mode: 'classic' as const, residents: 20000, day: 1 };
@@ -160,32 +157,6 @@ describe('street lamps stand every 24 m on both sides of the drawn band', () => 
     const area = crossed.size * crossed.cellMeters;
     expect(lampSpotAllowed(crossed, -4, 100, 9)).toBe(false);
     expect(lampSpotAllowed(crossed, area + 10, 100, 9)).toBe(false);
-  });
-
-  it('opens a dead end into a kerbed head that flares out from the road (owner report 2026-11-16)', () => {
-    // A street running east that ends at (100, 100): the head grows east, past the last point.
-    const outline = turningHeadOutline(100, 100, 1, 0, 4, 6.5, TURNING_HEAD_BACK_METERS, TURNING_HEAD_NOSE_METERS);
-    const xs = outline.map((point) => point.x);
-    const zs = outline.map((point) => point.z);
-    // It reaches straight on past the end point and closes with a square front.
-    expect(Math.max(...xs)).toBeCloseTo(100 + TURNING_HEAD_NOSE_METERS, 6);
-    // Its widest part is the head's radius either side of the road, not the road's own 4 m.
-    expect(Math.max(...zs) - 100).toBeCloseTo(6.5, 6);
-    expect(Math.min(...zs) - 100).toBeCloseTo(-6.5, 6);
-    // It reaches back over the last stretch of road and no further, so it can never cut a short
-    // road in two, and at the back it is exactly the road's own width.
-    expect(Math.min(...xs)).toBeCloseTo(100 - TURNING_HEAD_BACK_METERS, 6);
-    for (const point of outline.filter((item) => item.x <= 100 - TURNING_HEAD_BACK_METERS + 1e-9)) {
-      expect(Math.abs(point.z - 100)).toBeLessThanOrEqual(4 + 1e-9);
-    }
-    // The front is square: its two corners sit at the head's widest, at the same reach.
-    const front = outline.filter((point) => Math.abs(point.x - (100 + TURNING_HEAD_NOSE_METERS)) < 1e-9);
-    expect(front.length).toBeGreaterThan(2);
-    expect(Math.max(...front.map((point) => Math.abs(point.z - 100)))).toBeCloseTo(6.5, 6);
-    // The same shape follows whatever way the road runs: a road heading north puts the head north.
-    const north = turningHeadOutline(100, 100, 0, -1, 4, 6.5, TURNING_HEAD_BACK_METERS, TURNING_HEAD_NOSE_METERS);
-    expect(Math.min(...north.map((point) => point.z))).toBeCloseTo(100 - TURNING_HEAD_NOSE_METERS, 6);
-    expect(Math.max(...north.map((point) => Math.abs(point.x - 100)))).toBeCloseTo(6.5, 6);
   });
 
   it('gives a new dead end its turning circle and takes it away with the end', () => {

@@ -1,5 +1,9 @@
 # Owner report 2026-11-16 — "I need something similar to this where road ends have end like in the image"
 
+> **SUPERSEDED the same day.** After playing it, the owner asked for the side pads to be removed
+> (`docs/reviews/owner-report-2026-11-16-plain-road-ends.md`): a road end is now the road's own width, closed
+> by a kerb across it. This note is kept as the record of what was built and why it changed.
+
 ## What the owner sent
 A picture of a reference game's street: the road runs into a **wide, kerbed, stone-paved end** — a pad wider
 than the road itself, edged with a raised kerb and filled with light paving, so the end reads as a deliberate

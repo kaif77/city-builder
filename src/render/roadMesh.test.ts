@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CommandBus } from '../engine/commands';
-import { bulldozeRoadCommand, planRoad, planRoadBulldozeBox, roadCommand, roadType, turningCircles } from '../engine/roads';
+import { planRoad, roadCommand, roadType } from '../engine/roads';
 import { flatWorld } from '../test/worlds';
 import { buildRoadMesh } from './roadMesh';
 import { hexToLinear, roadColor, ROAD_LOOK } from './roadLook';
@@ -222,87 +222,45 @@ describe('the road’s own furniture (F-2.5)', () => {
     expect(inColor(mesh, brick).length).toBeGreaterThan(4);
   });
 
-  it('opens a dead end into a kerbed head with a stone apron (owner report 2026-11-16)', () => {
+  it('closes a free road end with a kerb across the road itself (owner report 2026-11-16)', () => {
+    // The flared pad stuck out at the sides of an end and looked odd, so it is gone: an end is the
+    // road's OWN width, closed by a kerb strip with a face down to the grass.
     const world = flatWorld({ size: 32 });
     build(world, { x: 2, z: 5 }, { x: 8, z: 5 });
     const mesh = buildRoadMesh(world);
     const center = half(32);
     const onMap = (point: { x: number; y: number; z: number }) => ({ x: point.x + center, y: point.y, z: point.z + center });
-    const circle = turningCircles(world).find((item) => Math.floor(item.x / world.cellMeters) === 8);
-    expect(circle).toBeTruthy();
-    const here = circle!;
-
-    // The asphalt itself widens past the road's own 4 m half width at the end: the pad is a head,
-    // not a plain continuation of the band.
-    const asphalt = inColor(mesh, roadColor(roadType('street')!.color, 'asphalt'))
-      .map(onMap)
-      .filter((point) => point.x - here.x > -1 && Math.abs(point.z - here.z) > 4.05);
-    expect(asphalt.length).toBeGreaterThan(0);
-
-    // A stone-paving apron sits between that asphalt and the kerb.
-    const base = roadColor(roadType('street')!.color, 'asphalt');
-    const stone = hexToLinear(ROAD_LOOK.turningLook.pavingColor);
-    const mix = ROAD_LOOK.turningLook.pavingMix;
-    const pavingRgb = [
-      base[0] + (stone[0] - base[0]) * mix,
-      base[1] + (stone[1] - base[1]) * mix,
-      base[2] + (stone[2] - base[2]) * mix,
-    ] as const;
-    expect(inColor(mesh, pavingRgb).length).toBeGreaterThan(8);
-
-    // The kerb wraps round the nose, past the road's last point...
     const kerb = inColor(mesh, hexToLinear(ROAD_LOOK.kerb.color)).map(onMap);
-    expect(kerb.filter((point) => point.x - here.x > 4 && Math.abs(point.z - here.z) < 1).length).toBeGreaterThan(0);
-    // ...and none of it crosses the road behind the end, which would cut the city off from the end.
-    expect(kerb.filter((point) => point.x - here.x < -0.5 && point.x - here.x > -8 && Math.abs(point.z - here.z) < 2)).toHaveLength(0);
+    const midZ = 5 * world.cellMeters + world.cellMeters / 2;
+    const halfWidth = world.cellMeters / 2;
+    // The band runs half a cell past each end point, so the caps stand on those tile edges.
+    for (const capX of [2 * world.cellMeters, 9 * world.cellMeters]) {
+      const atEnd = kerb.filter((point) => Math.abs(point.x - capX) < 0.3);
+      expect(atEnd.length).toBeGreaterThan(2);
+      // The cap spans the road from edge to edge...
+      expect(Math.max(...atEnd.map((point) => Math.abs(point.z - midZ)))).toBeCloseTo(halfWidth, 1);
+    }
+    // ...and nothing of an end is wider than the road: no pad at its sides any more.
+    const nearEnds = kerb.filter((point) => point.x < 2 * world.cellMeters + 1 || point.x > 9 * world.cellMeters - 1);
+    for (const point of nearEnds) expect(Math.abs(point.z - midZ)).toBeLessThanOrEqual(halfWidth + 0.06);
   });
 
-  it('draws a turning head past the end of a dead-end road, and takes it away with the road', () => {
-    const world = flatWorld({ size: 32 });
-    build(world, { x: 2, z: 5 }, { x: 8, z: 5 });
-    const circle = turningCircles(world)[0];
-    expect(circle).toBeTruthy();
-    const before = buildRoadMesh(world);
-    const bulbY = ground + 0.01; // the bulb sits a hair above the band (CAP_LIFT)
-    const beyond = Array.from({ length: before.positions.length / 3 }, (_, i) => ({
-      x: before.positions[i * 3] + half(32),
-      y: before.positions[i * 3 + 1],
-      z: before.positions[i * 3 + 2] + half(32),
-    })).filter(
-      (point) => Math.abs(point.y - bulbY) < 1e-6 && Math.hypot(point.x - circle.x, point.z - circle.z) <= circle.radiusMeters + 0.01,
-    );
-    expect(beyond.length).toBeGreaterThan(2);
-    // The band alone stops 4 m past the end; the head reaches further, which is the point of it.
-    expect(Math.max(...beyond.map((point) => Math.hypot(point.x - circle.x, point.z - circle.z)))).toBeGreaterThan(4.2);
-
-    // Take the whole road away: the bulb goes with it, and nothing is left to float.
-    const plan = planRoadBulldozeBox(world, { minX: 1, maxX: 9, minZ: 4, maxZ: 6 }, { day: 1, mode: 'classic' });
-    expect(plan.allowed, plan.reasonKey ?? '').toBe(true);
-    new CommandBus().execute(bulldozeRoadCommand(world, plan)!);
-    const after = buildRoadMesh(world);
-    expect(after.positions.length).toBe(0);
-    expect(turningCircles(world)).toEqual([]);
-  });
-
-  it('lays the head on a hillside instead of floating it above the ground', () => {
-    // A dead end on a steady slope. The bulb used to be one flat disc at the highest ground under
-    // it, so its downhill half hung in the air (owner report 2026-11-16: "circles at start and end
-    // of the road"). It now follows the ground under each of its own points, like the band.
+  it('reaches the ground on a slope, so no part of an end hangs in the air', () => {
+    // The old disc sat on the highest ground under it, so its downhill half floated (owner report
+    // 2026-11-16). The cap's face follows the ground under each of its own points.
     const world = flatWorld({ size: 32, bumps: (x, z) => (x + z) * 0.6 });
     build(world, { x: 4, z: 5 }, { x: 8, z: 5 });
     const mesh = buildRoadMesh(world);
-    const halfSize = half(world.size);
-    const asphaltColor = roadColor(roadType('street')!.color, 'asphalt');
-    for (const circle of turningCircles(world)) {
-      const asphalt = inColor(mesh, asphaltColor)
-        .map((point) => ({ x: point.x + halfSize, y: point.y, z: point.z + halfSize }))
-        .filter((point) => Math.hypot(point.x - circle.x, point.z - circle.z) <= circle.radiusMeters);
-      expect(asphalt.length).toBeGreaterThan(2);
-      for (const point of asphalt) {
-        const ground = world.surfaceHeightAt(point.x / world.cellMeters, point.z / world.cellMeters);
-        // Never floating: no asphalt point may stand more than the cap lift above the ground below it.
-        expect(point.y - ground).toBeLessThanOrEqual(0.131);
-      }
+    const center = half(world.size);
+    const road = roadColor(roadType('street')!.color, 'asphalt');
+    const face = inColor(mesh, [road[0] * 0.6, road[1] * 0.6, road[2] * 0.6]);
+    expect(face.length).toBeGreaterThan(2);
+    for (const point of face) {
+      const x = point.x + center;
+      const z = point.z + center;
+      const ground = world.surfaceHeightAt(x / world.cellMeters, z / world.cellMeters);
+      // A face stops 2 cm above the drawn ground: never a gap, never cutting into the terrain.
+      expect(Math.abs(point.y - (ground + 0.02))).toBeLessThan(0.03);
     }
   });
 
@@ -336,5 +294,47 @@ describe('lane paint stays out of the junction box (F-2.5)', () => {
       // Half of the widest arm (8 m for a four-lane) plus the data's inset: never inside the box.
       expect(distance).toBeGreaterThan(11);
     }
+  });
+});
+
+describe('the kerb faces up on both sides of a road (owner report 2026-11-16)', () => {
+  it('winds every kerb top face upward, so one edge is not lit as a downward face', () => {
+    // The road material draws both sides and the shader turns a back-facing triangle's normal over,
+    // so a kerb strip built with one fixed winding is cream on one edge and nearly black on the
+    // other (the owner's picture). Every kerb top triangle must face up in the mesh's own winding.
+    const world = flatWorld({ size: 32 });
+    build(world, { x: 2, z: 5 }, { x: 8, z: 5 });
+    const mesh = buildRoadMesh(world);
+    const kerb = hexToLinear(ROAD_LOOK.kerb.color);
+    const topY = 10 + 0.12 + ROAD_LOOK.kerb.heightMeters; // ground + LIFT + the kerb's rise
+    const half = (world.size * world.cellMeters) / 2;
+    const roadMidZ = (5 * world.cellMeters + world.cellMeters / 2) - half;
+    const isKerb = (i: number) =>
+      Math.abs(mesh.colors[i * 3] - kerb[0]) < 1e-4 &&
+      Math.abs(mesh.colors[i * 3 + 1] - kerb[1]) < 1e-4 &&
+      Math.abs(mesh.colors[i * 3 + 2] - kerb[2]) < 1e-4;
+    const isTop = (i: number) => Math.abs(mesh.positions[i * 3 + 1] - topY) < 1e-6;
+    let below = 0;
+    let above = 0;
+    for (let t = 0; t < mesh.indices.length; t += 3) {
+      const a = mesh.indices[t];
+      const b = mesh.indices[t + 1];
+      const c = mesh.indices[t + 2];
+      if (!isKerb(a) || !isKerb(b) || !isKerb(c) || !isTop(a) || !isTop(b) || !isTop(c)) continue;
+      const ax = mesh.positions[a * 3];
+      const az = mesh.positions[a * 3 + 2];
+      const bx = mesh.positions[b * 3];
+      const bz = mesh.positions[b * 3 + 2];
+      const cx = mesh.positions[c * 3];
+      const cz = mesh.positions[c * 3 + 2];
+      // The same "does this face up" test the mesh uses for every flat patch.
+      expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeGreaterThan(0);
+      const z = (az + bz + cz) / 3;
+      if (z > roadMidZ) above += 1;
+      else below += 1;
+    }
+    // Both kerbs are drawn, and both of them are made of up-facing faces.
+    expect(below).toBeGreaterThan(0);
+    expect(above).toBeGreaterThan(0);
   });
 });
