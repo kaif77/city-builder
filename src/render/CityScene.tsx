@@ -699,7 +699,11 @@ export function CityScene(props: Props) {
       pointer.inside = true;
       readMods(event);
       // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
-      if (dragging === 'stroke' && isRoadTool(propsRef.current.armedTool) && (event.buttons & 2) !== 0) {
+      if (
+        dragging === 'stroke' &&
+        (isRoadTool(propsRef.current.armedTool) || propsRef.current.armedTool === 'bulldoze') &&
+        (event.buttons & 2) !== 0
+      ) {
         propsRef.current.onStrokeAbort();
         dragging = 'none';
         strokeTile = null;
@@ -761,7 +765,7 @@ export function CityScene(props: Props) {
         rmbMoved = 0;
       } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
         dragging = 'pan';
-      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool))) {
+      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze')) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
           dragging = 'stroke';
@@ -782,8 +786,11 @@ export function CityScene(props: Props) {
         renderer.domElement.releasePointerCapture(event.pointerId);
       }
       if (dragging === 'stroke') {
-        // Letting go over a panel drops a road drag instead of building behind it (P2-B-09).
-        if (isRoadTool(propsRef.current.armedTool) && overUi(event.clientX, event.clientY)) {
+        // Letting go over a panel drops a road or bulldoze drag instead of acting behind it (P2-B-09).
+        if (
+          (isRoadTool(propsRef.current.armedTool) || propsRef.current.armedTool === 'bulldoze') &&
+          overUi(event.clientX, event.clientY)
+        ) {
           propsRef.current.onStrokeAbort();
         } else {
           propsRef.current.onStrokeEnd(strokeTile);
@@ -802,7 +809,8 @@ export function CityScene(props: Props) {
 
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      // A bulldoze drag ends through the stroke path, so the click that follows must not act again.
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze') return;
       const tile = tileAt(event.clientX, event.clientY);
       if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };

@@ -110,7 +110,13 @@
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
       "refund": "Refund {amount}",
-      "noRefund": "No refund"
+      "noRefund": "No refund",
+      "boxTiles": "{count} road tiles",
+      "confirmTitle": "Remove roads",
+      "confirm": "Remove {count} road tiles?",
+      "confirmRefund": "{amount} comes back",
+      "confirmButton": "Remove",
+      "roundabout": "Roundabout"
     },
     "undo": {
       "nothing": "Nothing to undo",
@@ -484,7 +490,9 @@
     "roundaboutBuilt": "Roundabout built · {cost}",
     "roundaboutRemoved": "Roundabout removed · {cost} back",
     "roadRemoved": "Road removed · {cost} back",
-    "roadRemovedNoRefund": "Road removed"
+    "roadRemovedNoRefund": "Road removed",
+    "roadsRemoved": "{count} road tiles removed · {cost} back",
+    "roadsRemovedNoRefund": "{count} road tiles removed"
   },
   "junction": {
     "popover": {
@@ -606,9 +614,9 @@
       "tiles_other": "{count} tiles",
       "profile": "{profile}",
       "levelHeight": "level {height} m",
-      "startBridge": "{structure} \u00b7 {cost} \u00b7 drag to draw",
+      "startBridge": "{structure} · {cost} · drag to draw",
       "span": "{span} m of water",
-      "structureTiles": "{structure} \u00b7 {count} tiles",
+      "structureTiles": "{structure} · {count} tiles",
       "cutFill": "cut {cut} m · fill {fill} m",
       "cutOnly": "cut {cut} m",
       "fillOnly": "fill {fill} m",

@@ -37,11 +37,14 @@ import {
   roadType,
   bulldozeRoadCommand,
   planRoadBulldoze,
+  planRoadBulldozeBox,
   ROAD_RULES,
+  type RoadBulldozePlan,
   type RoadProfile,
   type RoadShape,
   type RoadSide,
   type RoadType,
+  type TileBox,
 } from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
@@ -84,6 +87,8 @@ const SPEED_BY_ACTION: Record<string, Speed> = {
 };
 
 const SIZE_KEYS: string[] = BRUSH_SIZES.map((size) => size.key);
+/** A bulldoze box over more road tiles than this asks once before it goes (bulldoze spec, aspect 2). */
+const BULLDOZE_CONFIRM_TILES = 10;
 
 /** Keep the brush on a straight line from where the stroke started (Shift+drag). */
 function straighten(start: TileCoord, tile: TileCoord): TileCoord {
@@ -263,6 +268,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     trailRef.current = null;
   }, []);
   const strokeStartRef = useRef<TileCoord | null>(null);
+  /** Where a bulldoze drag box began (null when no box is being dragged). */
+  const bulldozeBoxRef = useRef<TileCoord | null>(null);
+  /** A box over more than 10 road tiles, waiting for the player's Remove. */
+  const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
+  // Putting the bulldoze tool away always drops a pending box.
+  useEffect(() => {
+    if (armedTool !== 'bulldoze') {
+      bulldozeBoxRef.current = null;
+      setConfirmBox(null);
+    }
+  }, [armedTool]);
   /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
   const changeRoadShape = useCallback(
     (shape: RoadShape) => {
@@ -510,6 +526,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         mode: world.meta.mode,
         residents: world.population,
         day: clockRef.current.day,
+        // A bulldoze drag previews the whole box; a plain hover has no start and stays one tile.
+        dragStart: bulldozeBoxRef.current,
       });
     },
     [editorOptions, junctionOptions, world],
@@ -518,6 +536,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const onStrokeStart = useCallback(
     (tile: TileCoord, mods: StrokeModifiers): boolean => {
       const tool = armedRef.current;
+      // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
+      if (tool === 'bulldoze') {
+        setConfirmBox(null);
+        bulldozeBoxRef.current = tile;
+        return true;
+      }
       if (tool && isRoadTool(tool)) {
         setPillNote(null);
         // Arc: with the start (and maybe the middle point) already picked, this press picks the next point.
@@ -695,7 +719,143 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     return true;
   }, [refreshPreviewNow]);
 
+  /** The single-item bulldoze (a click that never becomes a box): a road tile or a scenery item. */
+  const bulldozeSingle = useCallback(
+    (tile: TileCoord) => {
+      const result = previewForTool('bulldoze', tile, world, {
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
+      if (!result.allowed) {
+        if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+        return;
+      }
+      const occupant = world.occupantAt(tile.x, tile.z);
+      if (occupant) {
+        const item = occupant.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
+        if (!item) return;
+        const command: Command = {
+          labelKey: 'cmd.bulldoze',
+          moneyDelta: 0,
+          do: () => world.removeScenery(item),
+          undo: () => world.restoreScenery(item),
+          canUndo: () => {
+            for (let dx = 0; dx < item.w; dx += 1) {
+              for (let dz = 0; dz < item.d; dz += 1) {
+                if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
+              }
+            }
+            return { ok: true };
+          },
+        };
+        busRef.current.execute(command);
+        showToast(t('msg.bulldoze.noRefund'));
+        afterHistory();
+        return;
+      }
+      // A road tile: cut the road back one tile, with the road refund rule and one undo step.
+      const plan = planRoadBulldoze(world, tile, { day: clockRef.current.day, mode: world.meta.mode });
+      const command = bulldozeRoadCommand(world, plan);
+      if (!command) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      busRef.current.execute(command);
+      if (plan.roundaboutRemoved) {
+        showToast(
+          t('toast.roundaboutRemoved', {
+            cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(plan.refund),
+          }),
+        );
+      } else {
+        showToast(
+          plan.refund > 0
+            ? t('toast.roadRemoved', { cost: formatMoney(plan.refund) })
+            : t('toast.roadRemovedNoRefund'),
+        );
+      }
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
+  );
+
+  /** Run a road-bulldoze plan: one undo step, one toast, the same numbers the pill showed. */
+  const applyBulldozePlan = useCallback(
+    (plan: RoadBulldozePlan) => {
+      const command = bulldozeRoadCommand(world, plan);
+      if (!command) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      busRef.current.execute(command);
+      if (plan.roundaboutRemoved) {
+        showToast(
+          t('toast.roundaboutRemoved', {
+            cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(plan.refund),
+          }),
+        );
+      } else if (plan.tileCount > 1) {
+        showToast(
+          world.treasury === null
+            ? t('toast.roadsRemovedNoRefund', { count: plan.tileCount })
+            : t('toast.roadsRemoved', { count: plan.tileCount, cost: formatMoney(plan.refund) }),
+        );
+      } else {
+        showToast(
+          plan.refund > 0
+            ? t('toast.roadRemoved', { cost: formatMoney(plan.refund) })
+            : t('toast.roadRemovedNoRefund'),
+        );
+      }
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
+  );
+
+  /** Let go of the bulldoze pointer: one tile is the usual click, more is a box (C-2.5). */
+  const commitBulldoze = useCallback(
+    (tile: TileCoord | null) => {
+      const start = bulldozeBoxRef.current;
+      bulldozeBoxRef.current = null;
+      if (!start) return;
+      const end = tile ?? start;
+      if (start.x === end.x && start.z === end.z) {
+        bulldozeSingle(start);
+        return;
+      }
+      const box: TileBox = { minX: start.x, maxX: end.x, minZ: start.z, maxZ: end.z };
+      const plan = planRoadBulldozeBox(world, box, { day: clockRef.current.day, mode: world.meta.mode });
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      // More than 10 road tiles asks once; 10 or fewer go straight away.
+      if (plan.tileCount > BULLDOZE_CONFIRM_TILES) {
+        setConfirmBox({ box, count: plan.tileCount, refund: plan.refund });
+        return;
+      }
+      applyBulldozePlan(plan);
+    },
+    [applyBulldozePlan, bulldozeSingle, reasonText, showToast, world],
+  );
+
+  /** The pending box is confirmed: plan it again from the world as it is now, then run it. */
+  const confirmBulldoze = useCallback(() => {
+    const pending = confirmBox;
+    setConfirmBox(null);
+    if (!pending) return;
+    const plan = planRoadBulldozeBox(world, pending.box, { day: clockRef.current.day, mode: world.meta.mode });
+    if (!plan.allowed) {
+      if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+      return;
+    }
+    applyBulldozePlan(plan);
+  }, [applyBulldozePlan, confirmBox, reasonText, showToast, world]);
+
   const onStrokeAbort = useCallback(() => {
+    bulldozeBoxRef.current = null;
     if (arcStepBack()) return;
     roadDragRef.current = null;
     trailRef.current = null;
@@ -704,18 +864,28 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
   const handleCancel = useCallback(() => {
     setJunctionOpen(null);
+    // A pending bulldoze box is cancelled by its own Remove/Cancel or one right-click.
+    if (confirmBox) {
+      setConfirmBox(null);
+      return;
+    }
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
+    bulldozeBoxRef.current = null;
     resetArc();
     trailRef.current = null;
     setArmedTool(null);
-  }, [arcStepBack, resetArc]);
+  }, [arcStepBack, confirmBox, resetArc]);
 
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
+      if (armedRef.current === 'bulldoze') {
+        commitBulldoze(tile);
+        return;
+      }
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitRoad, finishStroke],
+    [commitBulldoze, commitRoad, finishStroke],
   );
 
   const handleTileClick = useCallback(
@@ -762,45 +932,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         showToast(t('msg.toolNotReady'));
         return;
       }
-      // A road tile: cut the road back one tile, with the road refund rule and one undo step.
-      if (!world.occupantAt(tile.x, tile.z) && world.roadCells.has(world.cellIndex(tile.x, tile.z))) {
-        const plan = planRoadBulldoze(world, tile, { day: clockRef.current.day, mode: world.meta.mode });
-        const command = bulldozeRoadCommand(world, plan);
-        if (!command) {
-          if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
-          return;
-        }
-        busRef.current.execute(command);
-        showToast(
-          plan.refund > 0
-            ? t('toast.roadRemoved', { cost: formatMoney(plan.refund) })
-            : t('toast.roadRemovedNoRefund'),
-        );
-        afterHistory();
-        return;
-      }
-      const occupant = world.occupantAt(tile.x, tile.z);
-      const item = occupant?.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
-      if (!item) return;
-      const command: Command = {
-        labelKey: 'cmd.bulldoze',
-        moneyDelta: 0,
-        do: () => world.removeScenery(item),
-        undo: () => world.restoreScenery(item),
-        canUndo: () => {
-          for (let dx = 0; dx < item.w; dx += 1) {
-            for (let dz = 0; dz < item.d; dz += 1) {
-              if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
-            }
-          }
-          return { ok: true };
-        },
-      };
-      busRef.current.execute(command);
-      showToast(t('msg.bulldoze.noRefund'));
-      afterHistory();
+      // A bulldoze pointer now goes through the stroke path (so it can become a box); this keeps
+      // the plain click reachable if a tool ever calls it directly.
+      bulldozeSingle(tile);
     },
-    [afterHistory, formatMoney, junctionOptions, preview, reasonText, showToast, t, world],
+    [bulldozeSingle, junctionOptions, preview, reasonText, showToast, t, world],
   );
 
   const chooseCategory = useCallback((id: string) => {
@@ -921,6 +1057,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           setJunctionOpen(null);
           return;
         }
+        if (confirmBox) {
+          setConfirmBox(null);
+          return;
+        }
+        if (armedTool === 'bulldoze' && bulldozeBoxRef.current) {
+          bulldozeBoxRef.current = null;
+          refreshPreviewNow();
+          return;
+        }
         // First Esc while a road is being dragged: drop the drag only. The next Esc puts the tool away (C16).
         if (armedTool && isRoadTool(armedTool) && roadDragRef.current) {
           // An arc goes back one point at a time; anything else drops the whole drag.
@@ -1004,6 +1149,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     openPanel,
     paused,
     junctionOpen,
+    confirmBox,
     unsavedPrompt,
     handleUndo,
     handleRedo,
@@ -1186,7 +1332,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const bulldozeLabel = (result: PreviewResult): string => {
     const info = result.bulldoze;
     if (!info) return '';
-    const name = info.typeId ? t(roadType(info.typeId)?.nameKey ?? 'bar.roads') : '';
+    if (info.tileCount > 1) {
+      const parts = [String(t('msg.bulldoze.boxTiles', { count: info.tileCount }))];
+      if (world.treasury !== null) parts.push(t('msg.bulldoze.refund', { amount: formatMoney(info.refund) }));
+      return parts.join(' · ');
+    }
+    const name = info.roundaboutRemoved
+      ? String(t('msg.bulldoze.roundabout'))
+      : info.typeId
+        ? t(roadType(info.typeId)?.nameKey ?? 'bar.roads')
+        : '';
     if (world.treasury === null) return name;
     return `${name} · ${t('msg.bulldoze.refund', { amount: formatMoney(info.refund) })}`;
   };
@@ -1453,6 +1608,23 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       {elevation ? (
         <div className="elevation-badge" data-testid="elevation-badge">
           {t('terrain.elevationOn')}
+        </div>
+      ) : null}
+
+      {confirmBox ? (
+        <div className="confirm-bar" role="dialog" aria-label={t('msg.bulldoze.confirmTitle')} data-testid="bulldoze-confirm-bar">
+          <span>
+            {t('msg.bulldoze.confirm', { count: confirmBox.count })}
+            {world.treasury !== null && confirmBox.refund > 0
+              ? ` · ${t('msg.bulldoze.confirmRefund', { amount: formatMoney(confirmBox.refund) })}`
+              : ''}
+          </span>
+          <button type="button" className="primary" data-testid="bulldoze-confirm" onClick={confirmBulldoze}>
+            {t('msg.bulldoze.confirmButton')}
+          </button>
+          <button type="button" data-testid="bulldoze-cancel" onClick={() => setConfirmBox(null)}>
+            {t('common.cancel')}
+          </button>
         </div>
       ) : null}
 

@@ -1,6 +1,16 @@
 import { isRoundaboutTool, roundaboutHover, type RoundaboutHoverInfo } from './junctions';
 import type { TerrainPreview } from './terrainTools';
-import { isRoadTool, planRoadBulldoze, previewRoad, roadType, ROAD_RULES, type RoadProfile, type RoadShape, type RoadSide } from './roads';
+import {
+  isRoadTool,
+  planRoadBulldoze,
+  planRoadBulldozeBox,
+  previewRoad,
+  roadType,
+  ROAD_RULES,
+  type RoadProfile,
+  type RoadShape,
+  type RoadSide,
+} from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -84,8 +94,18 @@ export interface PreviewResult {
   terrain?: TerrainPreview;
   /** Cost, length and grade when the road tool is armed. */
   road?: RoadPreviewInfo;
-  /** What a bulldoze click would remove and give back when the pointer is over a road. */
-  bulldoze?: { typeId: string | null; value: number; refund: number };
+  /** What a bulldoze click or box would remove and give back when the pointer is over a road. */
+  bulldoze?: {
+    typeId: string | null;
+    value: number;
+    refund: number;
+    /** Road tiles in the box that will lose their road (1 for a click). */
+    tileCount: number;
+    /** A roundabout's own price, part of `refund` (C-2.5). */
+    roundaboutRefund: number;
+    /** True when this bulldoze takes a roundabout away, not only road tiles. */
+    roundaboutRemoved: boolean;
+  };
   /** The junction under the roundabout tool, and what the plan there would do. */
   junction?: RoundaboutHoverInfo;
 }
@@ -174,6 +194,35 @@ export function previewForTool(
   const occupant = world.occupantAt(tile.x, tile.z);
 
   if (tool === 'bulldoze') {
+    // During a drag the rule is the box, not the tile: one plan, one price, one undo (C-2.5).
+    if (options.dragStart) {
+      const start = options.dragStart;
+      const plan = planRoadBulldozeBox(
+        world,
+        { minX: start.x, maxX: tile.x, minZ: start.z, maxZ: tile.z },
+        { day: options.day ?? 0, mode: options.mode ?? 'classic' },
+      );
+      const type = plan.typeId ? roadType(plan.typeId) : undefined;
+      return {
+        tool,
+        tiles: plan.tiles,
+        allowed: plan.allowed,
+        reasonKey: plan.reasonKey,
+        reasonVars: plan.reasonVars,
+        targetNameKey: type?.nameKey,
+        // A refused box shows its reason, not a total: nothing would be removed.
+        bulldoze: plan.allowed
+          ? {
+              typeId: plan.typeId,
+              value: plan.value,
+              refund: plan.refund,
+              tileCount: plan.tileCount,
+              roundaboutRefund: plan.roundaboutRefund,
+              roundaboutRemoved: plan.roundaboutRemoved,
+            }
+          : undefined,
+      };
+    }
     if (!occupant) {
       const index = world.cellIndex(tile.x, tile.z);
       if (world.roadCells.has(index)) {
@@ -185,7 +234,14 @@ export function previewForTool(
           allowed: plan.allowed,
           reasonKey: plan.reasonKey,
           targetNameKey: type?.nameKey,
-          bulldoze: { typeId: plan.typeId, value: plan.value, refund: plan.refund },
+          bulldoze: {
+            typeId: plan.typeId,
+            value: plan.value,
+            refund: plan.refund,
+            tileCount: plan.tileCount,
+            roundaboutRefund: plan.roundaboutRefund,
+            roundaboutRemoved: plan.roundaboutRemoved,
+          },
         };
       }
       return { tool, tiles, allowed: false, reasonKey: 'msg.bulldoze.nothing' };

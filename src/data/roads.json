@@ -48,6 +48,10 @@
       "wall"
     ]
   },
+  "turning": {
+    "_note": "PROPOSED until the owner sees it in play: the bulb every dead end gets, measured past the road's own half width (C-2.5 geometry; F-2.5 draws it).",
+    "extraRadiusMeters": 2.5
+  },
   "treeClearCost": 25,
   "refund": {
     "sameDayPercent": 100,

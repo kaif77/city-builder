@@ -20,7 +20,7 @@ import {
   type WaterRun,
 } from './structures';
 import { MODES } from './wizard';
-import type { RoadChange, RoadEdge, RoadNode, RoadProfile, RoadSide, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
+import type { RoadChange, RoadEdge, RoadJunction, RoadNode, RoadProfile, RoadSide, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 
 export type { RoadProfile, RoadSide };
 import { CELL_METERS, TERRAIN_TYPES, terrainTypeAt, type ModeId, type TerrainWorld, type TileCoord, type TreeInstance } from './world';
@@ -1980,17 +1980,32 @@ export interface RoadBulldozeOptions {
   mode: ModeId;
 }
 
+/** A rectangular box of tiles, both ends included. */
+export interface TileBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export interface RoadBulldozePlan {
   allowed: boolean;
   reasonKey: string | null;
   reasonVars?: Record<string, string | number>;
+  /** The tiles the drag covered (one tile for a click). */
   tiles: TileCoord[];
-  /** The road type on the clicked tile (the widest one when two roads share it). */
+  /** The road type on the removed stretch (the widest one when two roads share it). */
   typeId: string | null;
-  /** Full price of the stretch removed, before the refund rate. */
+  /** Full price of the road stretch removed, before the refund rate. */
   value: number;
-  /** Coins given back (0 in Sandbox). */
+  /** Coins given back: the road stretch plus any roundabout price (0 in Sandbox). */
   refund: number;
+  /** How many of `tiles` carry road that will go. */
+  tileCount: number;
+  /** The roundabout's own price when its centre is in the plan (part of `refund`). */
+  roundaboutRefund: number;
+  /** True when the plan takes a roundabout's record away (its centre was in the box). */
+  roundaboutRemoved: boolean;
   change: RoadChange | null;
 }
 
@@ -2016,26 +2031,78 @@ function edgePointAt(edge: RoadEdge, from: RoadNode, to: RoadNode, fraction: num
   return { x: last.x, z: last.z };
 }
 
+/** Where a cell sits along an edge's straight direction, in metres (both ends clamped to the edge). */
+function cellSpanAlong(from: RoadNode, ux: number, uz: number, length: number, cell: TileCoord): [number, number] {
+  const x0 = cell.x * CELL_METERS;
+  const z0 = cell.z * CELL_METERS;
+  let low = Infinity;
+  let high = -Infinity;
+  for (const corner of [
+    { x: x0, z: z0 },
+    { x: x0 + CELL_METERS, z: z0 },
+    { x: x0 + CELL_METERS, z: z0 + CELL_METERS },
+    { x: x0, z: z0 + CELL_METERS },
+  ]) {
+    const along = (corner.x - from.x) * ux + (corner.z - from.z) * uz;
+    low = Math.min(low, along);
+    high = Math.max(high, along);
+  }
+  return [Math.max(0, Math.min(length, low)), Math.max(0, Math.min(length, high))];
+}
+
 /**
- * Bulldozing a road tile (owner request 2026-11-15): the road is cut back one tile. A tile at an
- * end shortens the road, a tile in the middle splits it in two, and a tile where roads meet trims
- * every arm that runs over it. Nothing is changed here — the change comes back in the plan.
+ * The one rule behind both bulldozes (C-2.5): every road that crosses one of `removeCells` is cut
+ * back off those cells, the kept pieces are rebuilt, the stretch that went is priced and refunded,
+ * and a roundabout whose centre is in the removal loses its record and its own price comes back
+ * too. Pure: nothing is changed here; the whole edit comes back in the plan.
  */
-export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: RoadBulldozeOptions): RoadBulldozePlan {
-  const tiles: TileCoord[] = [{ x: tile.x, z: tile.z }];
-  const none = (reasonKey: string): RoadBulldozePlan => ({
+function planRoadRemoval(
+  world: TerrainWorld,
+  removeCells: Set<number>,
+  tiles: TileCoord[],
+  options: RoadBulldozeOptions,
+): RoadBulldozePlan {
+  const none = (reasonKey: string, reasonVars?: Record<string, string | number>): RoadBulldozePlan => ({
     allowed: false,
     reasonKey,
+    reasonVars,
     tiles,
     typeId: null,
     value: 0,
     refund: 0,
+    tileCount: 0,
+    roundaboutRefund: 0,
+    roundaboutRemoved: false,
     change: null,
   });
-  if (!world.inBounds(tile.x, tile.z)) return none('msg.place.outOfBounds');
-  const index = world.cellIndex(tile.x, tile.z);
-  const edgeIds = world.roadCells.has(index) ? world.roads.edgesAtCell(index) : [];
-  if (edgeIds.length === 0) return none('msg.bulldoze.nothing');
+
+  // A roundabout is a junction record, not road cells: its centre tile may hold no edge at all, so
+  // a box over the middle must still remove it — and refund its own price (C-2.5). The roads that
+  // meet there pass over the centre, so that cell is NOT cut: only the roundabout goes, and the arms
+  // stay joined at a plain junction exactly as the roundabout tool's Remove leaves them.
+  const roundabouts: Array<{ nodeId: string; record: RoadJunction }> = [];
+  const roundaboutCells = new Set<number>();
+  for (const [nodeId, record] of world.roads.junctions) {
+    const node = world.roads.nodes.get(nodeId);
+    if (!node) continue;
+    const x = Math.floor(node.x / CELL_METERS);
+    const z = Math.floor(node.z / CELL_METERS);
+    if (!world.inBounds(x, z)) continue;
+    const index = world.cellIndex(x, z);
+    if (!removeCells.has(index)) continue;
+    roundabouts.push({ nodeId, record });
+    roundaboutCells.add(index);
+  }
+
+  const edgeIds = new Set<string>();
+  let tileCount = 0;
+  for (const index of removeCells) {
+    const owners = world.roads.edgesAtCell(index);
+    if (owners.length > 0 && !roundaboutCells.has(index)) tileCount += 1;
+    for (const id of owners) edgeIds.add(id);
+  }
+
+  if (edgeIds.size === 0 && roundabouts.length === 0) return none('msg.bulldoze.nothing');
 
   const removeEdges: RoadEdge[] = [];
   const addEdges: RoadEdge[] = [];
@@ -2045,14 +2112,6 @@ export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: 
   let refund = 0;
   let typeId: string | null = null;
   let bestCost = -1;
-  const x0 = tile.x * CELL_METERS;
-  const z0 = tile.z * CELL_METERS;
-  const corners = [
-    { x: x0, z: z0 },
-    { x: x0 + CELL_METERS, z: z0 },
-    { x: x0 + CELL_METERS, z: z0 + CELL_METERS },
-    { x: x0, z: z0 + CELL_METERS },
-  ];
   const makeNode = (point: Pt): RoadNode => {
     const node: RoadNode = {
       id: world.roads.newNodeId(),
@@ -2075,21 +2134,29 @@ export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: 
     if (length < 0.01) continue;
     const ux = (to.x - from.x) / length;
     const uz = (to.z - from.z) / length;
-    let alongMin = Infinity;
-    let alongMax = -Infinity;
-    for (const corner of corners) {
-      const along = (corner.x - from.x) * ux + (corner.z - from.z) * uz;
-      alongMin = Math.min(alongMin, along);
-      alongMax = Math.max(alongMax, along);
-    }
-    const cutStart = Math.max(0, Math.min(length, alongMin));
-    const cutEnd = Math.max(0, Math.min(length, alongMax));
-    if (cutEnd - cutStart < 0.01) continue;
 
-    // Money: the stretch that goes, at this type's price, back at the road refund rate.
-    const removedMeters = cutEnd - cutStart;
+    // Every cell this edge claims that is going, as a span along the edge. One tile is one span; a
+    // box may cover several, and two roads sharing a cell each get their own cut.
+    const spans: Array<[number, number]> = [];
+    for (const index of edge.cells) {
+      if (!removeCells.has(index) || roundaboutCells.has(index)) continue;
+      const cell = world.cellFromIndex(index);
+      const [low, high] = cellSpanAlong(from, ux, uz, length, cell);
+      if (high - low > 0.01) spans.push([low, high]);
+    }
+    if (spans.length === 0) continue;
+    spans.sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [];
+    for (const span of spans) {
+      const last = merged[merged.length - 1];
+      if (last && span[0] <= last[1] + 0.01) last[1] = Math.max(last[1], span[1]);
+      else merged.push([span[0], span[1]]);
+    }
+
+    // Money: the stretches that go, at this type's price, back at the road refund rate.
+    const removedMeters = merged.reduce((sum, span) => sum + (span[1] - span[0]), 0);
     const grade = gradeAlong(world, from.x, from.z, to.x, to.z);
-    const price = wholeCoins(rawPrice(world, type, removedMeters, grade, [tile], options.mode));
+    const price = wholeCoins(rawPrice(world, type, removedMeters, grade, [tiles[0]], options.mode));
     value += price;
     refund += options.mode === 'sandbox' ? 0 : refundAmount(price, 'road', { sameDay: edge.builtDay === options.day });
     if (type.costPerTile > bestCost) {
@@ -2101,10 +2168,16 @@ export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: 
     touched.add(edge.from);
     touched.add(edge.to);
 
+    // What is left of the edge: the gaps between the removed spans.
     const keep: Array<[number, number]> = [];
-    if (cutStart > BULLDOZE_MIN_PIECE_METERS) keep.push([0, (cutStart - BULLDOZE_CUT_PAD_METERS) / length]);
-    if (length - cutEnd > BULLDOZE_MIN_PIECE_METERS) keep.push([(cutEnd + BULLDOZE_CUT_PAD_METERS) / length, 1]);
+    let cursor = 0;
+    for (const [low, high] of merged) {
+      if (low - cursor > BULLDOZE_MIN_PIECE_METERS) keep.push([cursor, (low - BULLDOZE_CUT_PAD_METERS) / length]);
+      cursor = Math.max(cursor, high);
+    }
+    if (length - cursor > BULLDOZE_MIN_PIECE_METERS) keep.push([(cursor + BULLDOZE_CUT_PAD_METERS) / length, 1]);
     for (const [fa, fb] of keep) {
+      if (fb <= fa) continue;
       const a = fa === 0 ? from : makeNode(edgePointAt(edge, from, to, fa));
       const b = fb === 1 ? to : makeNode(edgePointAt(edge, from, to, fb));
       const mid = edge.curve ? edgePointAt(edge, from, to, (fa + fb) / 2) : null;
@@ -2116,13 +2189,11 @@ export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: 
             ]
           : null;
       const piece = buildEdge(world, world.roads.newEdgeId(), a, b, type, options.day, edge, mid, levels ? { levels } : undefined);
-      // A curve may bend back over the tile that is going; it must not claim it again.
-      piece.cells = piece.cells.filter((cell) => cell !== index);
+      // A curve may bend back over a tile that is going; it must not claim it again.
+      piece.cells = piece.cells.filter((cell) => !removeCells.has(cell));
       addEdges.push(piece);
     }
   }
-
-  if (removeEdges.length === 0) return none('msg.bulldoze.nothing');
 
   // Nodes left with no road at all go too (a junction record on one is pruned by the graph).
   const gone = new Set(removeEdges.map((edge) => edge.id));
@@ -2143,15 +2214,93 @@ export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: 
     if (node) removeNodes.push(node);
   }
 
+  // A roundabout's own price comes back with the bulldozer (C-2.5). A node whose last road went is
+  // pruned by the graph; a surviving node keeps its arms, so its record is deleted explicitly and
+  // undo puts it back.
+  let roundaboutRefund = 0;
+  const setJunctions: NonNullable<RoadChange['setJunctions']> = [];
+  for (const { nodeId, record } of roundabouts) {
+    roundaboutRefund += options.mode === 'sandbox'
+      ? 0
+      : refundAmount(record.builtCost, 'road', { sameDay: record.builtDay === options.day });
+    if (!removeNodes.some((node) => node.id === nodeId)) setJunctions.push({ nodeId, from: record, to: null });
+    if (!typeId) {
+      const arm = world.roads.edgesAtNode(nodeId)[0];
+      typeId = arm?.typeId ?? typeId;
+    }
+  }
+
+  const change: RoadChange = { addNodes, removeNodes, addEdges, removeEdges };
+  if (setJunctions.length > 0) change.setJunctions = setJunctions;
+
   return {
     allowed: true,
     reasonKey: null,
     tiles,
     typeId,
     value,
-    refund,
-    change: { addNodes, removeNodes, addEdges, removeEdges },
+    refund: refund + roundaboutRefund,
+    tileCount,
+    roundaboutRefund,
+    roundaboutRemoved: roundabouts.length > 0,
+    change,
   };
+}
+
+/**
+ * Bulldozing a road tile (owner request 2026-11-15): the road is cut back one tile. A tile at an
+ * end shortens the road, a tile in the middle splits it in two, and a tile where roads meet trims
+ * every arm that runs over it. The same removal rule serves the C-2.5 drag box.
+ */
+export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: RoadBulldozeOptions): RoadBulldozePlan {
+  if (!world.inBounds(tile.x, tile.z)) {
+    return {
+      allowed: false,
+      reasonKey: 'msg.place.outOfBounds',
+      tiles: [{ x: tile.x, z: tile.z }],
+      typeId: null,
+      value: 0,
+      refund: 0,
+      tileCount: 0,
+      roundaboutRefund: 0,
+      roundaboutRemoved: false,
+      change: null,
+    };
+  }
+  return planRoadRemoval(world, new Set([world.cellIndex(tile.x, tile.z)]), [{ x: tile.x, z: tile.z }], options);
+}
+
+/**
+ * Bulldozing a drag box over many tiles (C-2.5): every road tile in the box goes in ONE edit, one
+ * refund and one undo step. A building or piece of scenery in the box refuses the whole box, so a
+ * road bulldozer can never quietly take something else away or leave it standing in the hole.
+ */
+export function planRoadBulldozeBox(world: TerrainWorld, box: TileBox, options: RoadBulldozeOptions): RoadBulldozePlan {
+  const minX = Math.min(box.minX, box.maxX);
+  const maxX = Math.max(box.minX, box.maxX);
+  const minZ = Math.min(box.minZ, box.maxZ);
+  const maxZ = Math.max(box.minZ, box.maxZ);
+  const tiles: TileCoord[] = [];
+  for (let z = minZ; z <= maxZ; z += 1) for (let x = minX; x <= maxX; x += 1) tiles.push({ x, z });
+  const none = (reasonKey: string, reasonVars?: Record<string, string | number>): RoadBulldozePlan => ({
+    allowed: false,
+    reasonKey,
+    reasonVars,
+    tiles,
+    typeId: null,
+    value: 0,
+    refund: 0,
+    tileCount: 0,
+    roundaboutRefund: 0,
+    roundaboutRemoved: false,
+    change: null,
+  });
+  if (minX < 0 || minZ < 0 || maxX >= world.size || maxZ >= world.size) return none('msg.place.outOfBounds');
+  for (const tile of tiles) {
+    const occupant = world.occupantAt(tile.x, tile.z);
+    if (occupant) return none('msg.place.blocked', { name: occupant.nameKey });
+  }
+  return planRoadRemoval(world, new Set(tiles.map((tile) => world.cellIndex(tile.x, tile.z))), tiles, options);
 }
 
 /** One undo step: the road tile that went, and the refund that came back. */
@@ -2188,6 +2337,42 @@ export function bulldozeRoadCommand(world: TerrainWorld, plan: RoadBulldozePlan)
     canUndo: clear,
     canRedo: clear,
   };
+}
+
+// ---- Dead ends and their turning circles (C-2.5 geometry) --------------------
+
+/** A dead end and the turning bulb its road needs there. */
+export interface TurningCircle {
+  nodeId: string;
+  x: number;
+  z: number;
+  /** Bulb radius: the road's own half width plus the data's extra radius (PROPOSED). */
+  radiusMeters: number;
+  typeId: string;
+}
+
+/**
+ * Every dead end in the road network and the bulb it needs. Derived from the graph, never stored,
+ * so a bulldoze that shortens a road or cuts a spur off leaves no floating circle and gives the new
+ * end one straight away (C-2.5 geometry; F-2.5 draws it).
+ */
+export function turningCircles(world: TerrainWorld): TurningCircle[] {
+  const extra = roadsData.turning.extraRadiusMeters;
+  const circles: TurningCircle[] = [];
+  for (const node of world.roads.nodes.values()) {
+    const edges = world.roads.edgesAtNode(node.id);
+    if (edges.length !== 1) continue;
+    const type = roadType(edges[0].typeId);
+    if (!type) continue;
+    circles.push({
+      nodeId: node.id,
+      x: node.x,
+      z: node.z,
+      radiusMeters: (type.widthCells * CELL_METERS) / 2 + extra,
+      typeId: type.id,
+    });
+  }
+  return circles;
 }
 
 // ---- Saving -----------------------------------------------------------------

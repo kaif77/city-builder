@@ -1194,7 +1194,8 @@ test.describe('Phase 2 piece C-2.5a (Freebuff): bulldozing a road tile', () => {
     await page.mouse.down();
     await page.mouse.up();
     expect(await roadAt(page, row.x + 4, row.z)).toBe(false);
-    expect(await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { structure?: string }> } } } }).__terra.world.roads.edges.values()].filter((e) => e.structure === 'bridge').length)).toBe(2);
+    // The row was cut in two there: two plain street pieces, no structure.
+    expect(await roadCount(page)).toBe(2);
     expect(await money(page)).toBeGreaterThan(moneyAfterRoad as number);
     await expect(page.getByTestId('toast')).toBeVisible();
 
@@ -1971,5 +1972,161 @@ test.describe('Wide road hover frame (owner report 2026-11-16)', () => {
     await page.mouse.move(wide.x, wide.y);
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'docs/reviews/img/hover-2x2.png' });
+  });
+});
+
+test.describe('Phase 2 piece C-2.5 (Freebuff): bulldoze drag box over road tiles', () => {
+  async function readyRoad(page: Page, tiles = 10) {
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, tiles + 4);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + Math.floor(tiles / 2), row.z + 3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const a = await cellPoint(page, row.x, row.z);
+    const b = await cellPoint(page, row.x + tiles, row.z);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    return row;
+  }
+
+  async function dragBox(page: Page, a: [number, number], b: [number, number], row: { x: number; z: number }) {
+    const start = await cellPoint(page, row.x + a[0], row.z + a[1]);
+    const end = await cellPoint(page, row.x + b[0], row.z + b[1]);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2, { steps: 6 });
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+  }
+
+  async function roadAt(page: Page, x: number, z: number) {
+    return page.evaluate(
+      ([cx, cz]) => {
+        const world = (window as unknown as {
+          __terra: { world: { cellIndex: (x: number, z: number) => number; roadCells: Set<number> } };
+        }).__terra.world;
+        return world.roadCells.has(world.cellIndex(cx, cz));
+      },
+      [x, z],
+    );
+  }
+
+  const junctions = (page: Page) =>
+    page.evaluate(() =>
+      (window as unknown as { __terraRoad: { junctions: () => Array<{ roundabout: { size: string } | null }> } }).__terraRoad.junctions(),
+    );
+
+  test('a box over four road tiles takes them all in one step, and one undo restores them', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await readyRoad(page);
+    const moneyAfterRoad = await money(page);
+    await page.keyboard.press('b');
+    await dragBox(page, [3, 0], [6, 0], row);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('4 road tiles');
+    await expect(label).toContainText('◉');
+    await page.mouse.up();
+
+    for (let i = 3; i <= 6; i += 1) expect(await roadAt(page, row.x + i, row.z)).toBe(false);
+    expect(await roadAt(page, row.x + 2, row.z)).toBe(true);
+    expect(await roadAt(page, row.x + 7, row.z)).toBe(true);
+    expect(await roadCount(page)).toBe(2);
+    expect(await money(page)).toBeGreaterThan(moneyAfterRoad as number);
+    await expect(page.getByTestId('toast')).toContainText('4 road tiles removed');
+
+    // One undo: the whole stretch and the whole refund come back together.
+    await page.getByTestId('undo').click();
+    for (let i = 3; i <= 6; i += 1) expect(await roadAt(page, row.x + i, row.z)).toBe(true);
+    expect(await roadCount(page)).toBe(1);
+    expect(await money(page)).toBe(moneyAfterRoad);
+    expect(errors).toEqual([]);
+  });
+
+  test('a box over more than 10 road tiles asks first, and Cancel leaves the road alone', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await readyRoad(page, 13);
+    await page.keyboard.press('b');
+    await dragBox(page, [0, 0], [11, 0], row);
+    await page.mouse.up();
+    const bar = page.getByTestId('bulldoze-confirm-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText('12 road tiles');
+    await page.getByTestId('bulldoze-cancel').click();
+    await expect(bar).toHaveCount(0);
+    expect(await roadCount(page)).toBe(1);
+    expect(await roadAt(page, row.x + 2, row.z)).toBe(true);
+
+    // The same box, confirmed: 12 tiles go at once.
+    await dragBox(page, [0, 0], [11, 0], row);
+    await page.mouse.up();
+    await expect(bar).toBeVisible();
+    await page.getByTestId('bulldoze-confirm').click();
+    await expect(bar).toHaveCount(0);
+    expect(await roadAt(page, row.x + 2, row.z)).toBe(false);
+    expect(await roadAt(page, row.x + 12, row.z)).toBe(true);
+    expect(await roadCount(page)).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('a box over empty ground is red with the reason, and releasing changes nothing', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await readyRoad(page);
+    await page.keyboard.press('b');
+    await dragBox(page, [0, 3], [3, 5], row);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText('Nothing to bulldoze here');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect(await roadAt(page, row.x + 1, row.z)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('bulldozing a roundabout says so, and gives its price back with one undo', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await readyRoad(page);
+    await dragBox(page, [4, -2], [4, 4], row);
+    await page.mouse.up();
+    expect((await junctions(page)).length).toBe(1);
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { population: number } } }).__terra.world.population = 5000));
+    const cash = await money(page);
+    await page.getByTestId('road-card-roundabout').click();
+    const cross = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.click(cross.x, cross.y);
+    await page.getByTestId('roundabout-confirm').click();
+    expect((await junctions(page))[0].roundabout).not.toBeNull();
+    const built = await money(page);
+
+    await page.keyboard.press('b');
+    await page.mouse.move(cross.x, cross.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('preview-label')).toContainText('Roundabout');
+    await page.mouse.down();
+    await page.mouse.up();
+    // Only the roundabout goes: the four arms still meet at a plain junction.
+    expect((await junctions(page)).length).toBe(1);
+    expect((await junctions(page))[0].roundabout).toBeNull();
+    await expect(page.getByTestId('toast')).toContainText('Roundabout removed');
+    await page.getByTestId('undo').click();
+    expect((await junctions(page))[0].roundabout).not.toBeNull();
+    expect(await money(page)).toBe(built);
+    expect(built).toBeLessThan(cash as number);
+    expect(errors).toEqual([]);
+  });
+
+  test('Esc during a box drops it without removing anything', async ({ page }) => {
+    const errors = collectErrors(page);
+    const row = await readyRoad(page);
+    await page.keyboard.press('b');
+    await dragBox(page, [2, 0], [5, 0], row);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect(await roadAt(page, row.x + 3, row.z)).toBe(true);
+    expect(errors).toEqual([]);
   });
 });
