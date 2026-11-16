@@ -1,9 +1,21 @@
 import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
 import { edgePath, endDirection, pathLength } from '../engine/roadCurve';
 import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRunAlong } from '../engine/structures';
-import { ROAD_TYPES, roadType } from '../engine/roads';
+import { roadType, turningCircles } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import {
+  hasBays,
+  hexToLinear,
+  lampSpotAllowed,
+  lampSpots,
+  markingLines,
+  roadColor,
+  ROAD_LOOK,
+  TURNING_HEAD_BACK_METERS,
+  TURNING_HEAD_NOSE_METERS,
+  turningHeadOutline,
+} from './roadLook';
 
 /** How far the surface floats above the ground, so it never sinks into a hill. */
 const LIFT = 0.12;
@@ -21,6 +33,8 @@ const END_EXTENSION = 0.5;
 const RING_SEGMENTS = 40;
 /** How far the crosswalk paint floats above the road, so the two never flicker. */
 const PAINT_LIFT = 0.03;
+/** Lane paint sits a hair under the crosswalk, so a crosswalk always wins where they overlap. */
+const LANE_LIFT = PAINT_LIFT - 0.01;
 /** Our own centre-island colours (grass, tree, fountain); the crown and rim are drawn above them. */
 /** A colour written the way a paint chart writes it, converted for the renderer. */
 const linearRgb = (hex: string): readonly [number, number, number] => {
@@ -48,12 +62,18 @@ const CROWN_COLOR: readonly [number, number, number] = linearRgb('#86b268');
 const ISLAND_LIFT = 0.06;
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const COLORS = new Map(
-  ROAD_TYPES.map((type) => {
-    const n = parseInt(type.color.slice(1), 16);
-    return [type.id, [toLinear(((n >> 16) & 255) / 255), toLinear(((n >> 8) & 255) / 255), toLinear((n & 255) / 255)] as const];
-  }),
-);
+
+// ---- The road's own furniture (F-2.5), all of it read from `roads.json` `look`. ----
+const KERB_COLOR = hexToLinear(ROAD_LOOK.kerb.color);
+const PAINT_COLOR = hexToLinear(ROAD_LOOK.markings.color);
+const WALK_COLOR = hexToLinear(ROAD_LOOK.markings.walkColor);
+/** The dark edge line that keeps a road network readable when the map is zoomed right out. */
+const FAR_EDGE_COLOR = hexToLinear(ROAD_LOOK.farZoom.edgeLineColor);
+const LAMP_COLOR = hexToLinear(ROAD_LOOK.lamp.color);
+const LAMP_HEAD_COLOR = hexToLinear(ROAD_LOOK.lamp.headColor);
+
+/** How much detail to draw: phones and software renderers get plain lamp posts and no bay ticks. */
+export type RoadDetail = 'high' | 'low';
 
 /**
  * The outline of a set of flat points, counter-clockwise and without the ones inside (Andrew's
@@ -89,9 +109,9 @@ function convexHull<T extends { x: number; z: number }>(points: T[]): T[] {
  * tile to tile. Where two roads meet, the better road draws a round patch over the join cell so no
  * wedge of ground shows through (this replaces the old cap that showed as a black disc, RT-09).
  *
- * Lamps, kerbs and markings still come with step 2.5.
+ * Kerbs, lane markings, street lamps and the turning-circle bulb come from `roadLook.ts` (F-2.5).
  */
-export function buildRoadMesh(world: TerrainWorld): MeshData {
+export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'): MeshData {
   const m = world.cellMeters;
   const half = world.areaMeters / 2;
   const positions: number[] = [];
@@ -231,8 +251,9 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     const halfWidth = (type.widthCells * m) / 2;
     const mid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
     const path = edgePath(from, to, mid, type.widthCells, STEP);
-    const [r, g, b] = COLORS.get(edge.typeId) ?? [0.4, 0.4, 0.4];
-    const rgb = [r, g, b] as const;
+    // The road's own colour, pulled towards the chosen surface (a cosmetic choice, F-2.5).
+    const rgb = roadColor(type.color, edge.surface);
+    const [r, g, b] = rgb;
     // A road with a chosen height profile (C-2.2.4) runs at its design height instead of on the ground.
     const design: [number, number] | null =
       edge.profile !== 'follow' && edge.levels.length >= 2 ? [edge.levels[0], edge.levels[edge.levels.length - 1]] : null;
@@ -411,6 +432,209 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
         const bottomC = push(c.x, groundB, c.z, nx / length, 0, nz / length, [r * 0.6, g * 0.6, b * 0.6]);
         if (side === -1) indices.push(top, topC, bottom, bottom, topC, bottomC);
         else indices.push(top, bottom, topC, bottom, bottomC, topC);
+      }
+    }
+
+    // ---- The road's own furniture (F-2.5): kerbs, lane paint, parking-bay ticks and street lamps.
+    // Everything is added to this one merged mesh, so there is no per-frame work and no draw call
+    // per lamp. A tunnel mouth is inside the ground, so paint and kerbs are left off there.
+    const paintHeight = (i: number, across: number) => {
+      const before = stations[Math.max(0, i - 1)];
+      const after = stations[Math.min(stations.length - 1, i + 1)];
+      const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+      const nx = -(after.z - before.z) / length;
+      const nz = (after.x - before.x) / length;
+      return stationHeight(i, stations[i].x + nx * across, stations[i].z + nz * across) + LANE_LIFT;
+    };
+
+    // Kerbs: a low band along each drawn edge with a small wall facing the road.
+    if (edge.structure !== 'tunnel') {
+      const kerbWidth = Math.min(ROAD_LOOK.kerb.widthMeters, halfWidth * 0.4);
+      const kerbRise = ROAD_LOOK.kerb.heightMeters;
+      for (const side of [-1, 1]) {
+        const rail = side === -1 ? left : right;
+        const inwardAt = (i: number) => {
+          const at = vertexAt(rail[i]);
+          const dx = stations[i].x - at.x;
+          const dz = stations[i].z - at.z;
+          const length = Math.hypot(dx, dz) || 1;
+          return { x: dx / length, z: dz / length, y: at.y, at };
+        };
+        for (let i = 0; i < rail.length - 1; i += 1) {
+          const a = inwardAt(i);
+          const c = inwardAt(i + 1);
+          const aInner = { x: a.at.x + a.x * kerbWidth, z: a.at.z + a.z * kerbWidth };
+          const cInner = { x: c.at.x + c.x * kerbWidth, z: c.at.z + c.z * kerbWidth };
+          // Sit on the higher of the drawn band and the ground under this corner, so a kerb never
+          // sinks into a hill it is standing on (the same rule the band's own columns use).
+          const kerbBase = (point: { x: number; z: number }, bandY: number) =>
+            Math.max(bandY, world.surfaceHeightAt(point.x / m, point.z / m) + LIFT);
+          const aBase = kerbBase(a.at, a.y);
+          const cBase = kerbBase(c.at, c.y);
+          const aInnerBase = kerbBase(aInner, a.y);
+          const cInnerBase = kerbBase(cInner, c.y);
+          const aTopY = aBase + kerbRise;
+          const cTopY = cBase + kerbRise;
+          const aInnerTopY = aInnerBase + kerbRise;
+          const cInnerTopY = cInnerBase + kerbRise;
+          const aOuterTop = push(a.at.x, aTopY, a.at.z, 0, 1, 0, KERB_COLOR);
+          const cOuterTop = push(c.at.x, cTopY, c.at.z, 0, 1, 0, KERB_COLOR);
+          const aInnerTop = push(aInner.x, aInnerTopY, aInner.z, 0, 1, 0, KERB_COLOR);
+          const cInnerTop = push(cInner.x, cInnerTopY, cInner.z, 0, 1, 0, KERB_COLOR);
+          indices.push(aOuterTop, cOuterTop, aInnerTop, aInnerTop, cOuterTop, cInnerTop);
+          if (detail === 'high') {
+            // The little wall the kerb shows to the road (Low skips it, as the spec asks).
+            const aWallTop = push(aInner.x, aInnerTopY, aInner.z, -a.x, 0, -a.z, KERB_COLOR);
+            const cWallTop = push(cInner.x, cInnerTopY, cInner.z, -c.x, 0, -c.z, KERB_COLOR);
+            const aWallLow = push(aInner.x, aInnerBase, aInner.z, -a.x, 0, -a.z, KERB_COLOR);
+            const cWallLow = push(cInner.x, cInnerBase, cInner.z, -c.x, 0, -c.z, KERB_COLOR);
+            indices.push(aWallTop, cWallTop, aWallLow, aWallLow, cWallTop, cWallLow);
+          }
+        }
+      }
+    }
+
+    // Lane paint: the edge line (dark, so the network reads at far zoom), one line per pair of
+    // lanes and a footpath band where the type's own marks ask for one.
+    if (edge.structure !== 'tunnel') {
+      const dash = ROAD_LOOK.markings.dashMeters;
+      const gap = ROAD_LOOK.markings.dashGapMeters;
+      /** No paint stands in a junction box, so a lane line never runs through a crossing. */
+      const paintInset = (nodeId: string) => {
+        const arms = world.roads.edgesAtNode(nodeId);
+        const junction = world.roads.junctions.has(nodeId) || arms.length >= 3;
+        if (!junction) return 0;
+        let widest = 0;
+        for (const arm of arms) {
+          const armType = roadType(arm.typeId);
+          if (armType) widest = Math.max(widest, (armType.widthCells * m) / 2);
+        }
+        return widest + ROAD_LOOK.markings.junctionInsetMeters;
+      };
+      let roadLength = 0;
+      for (let i = 1; i < stations.length; i += 1) roadLength += Math.hypot(stations[i].x - stations[i - 1].x, stations[i].z - stations[i - 1].z);
+      const paintFrom = paintInset(headNode);
+      const paintTo = roadLength - paintInset(tailNode);
+      for (const line of markingLines(type, halfWidth)) {
+        const colour = line.kind === 'walk' ? WALK_COLOR : line.kind === 'edge' ? FAR_EDGE_COLOR : PAINT_COLOR;
+        let walked = 0;
+        for (let i = 1; i < stations.length; i += 1) {
+          const a = stations[i - 1];
+          const c = stations[i];
+          const step = Math.hypot(c.x - a.x, c.z - a.z);
+          if (step === 0) continue;
+          const nx = -(c.z - a.z) / step;
+          const nz = (c.x - a.x) / step;
+          const on = line.kind !== 'dash' || walked % (dash + gap) < dash;
+          const start = walked;
+          walked += step;
+          if (!on) continue;
+          if (start < paintFrom || walked > paintTo) continue;
+          const low = line.offsetMeters - line.widthMeters / 2;
+          const high = line.offsetMeters + line.widthMeters / 2;
+          const aLow = push(a.x + nx * low, paintHeight(i - 1, low), a.z + nz * low, 0, 1, 0, colour);
+          const aHigh = push(a.x + nx * high, paintHeight(i - 1, high), a.z + nz * high, 0, 1, 0, colour);
+          const cLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, colour);
+          const cHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, colour);
+          indices.push(aLow, aHigh, cLow, cLow, aHigh, cHigh);
+        }
+      }
+    }
+
+    // Parking bays: a short tick across the kerb band of each bay (high detail only).
+    if (edge.structure !== 'tunnel' && detail === 'high' && hasBays(type)) {
+      const spacing = ROAD_LOOK.markings.baySpacingMeters;
+      const tick = ROAD_LOOK.markings.bayTickMeters;
+      const outer = halfWidth - ROAD_LOOK.markings.edgeInsetMeters;
+      let walked = 0;
+      for (let i = 1; i < stations.length; i += 1) {
+        const a = stations[i - 1];
+        const c = stations[i];
+        const step = Math.hypot(c.x - a.x, c.z - a.z);
+        walked += step;
+        if (walked < spacing) continue;
+        walked = 0;
+        const nx = -(c.z - a.z) / (step || 1);
+        const nz = (c.x - a.x) / (step || 1);
+        for (const side of [-1, 1]) {
+          const from = outer * side;
+          const to = Math.max(0, outer - tick) * side;
+          const low = from < to ? from : to;
+          const high = from < to ? to : from;
+          const aLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, PAINT_COLOR);
+          const aHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, PAINT_COLOR);
+          const forwardLow = push(
+            c.x + nx * low + (c.x - a.x) * 0.02,
+            paintHeight(i, low),
+            c.z + nz * low + (c.z - a.z) * 0.02,
+            0,
+            1,
+            0,
+            PAINT_COLOR,
+          );
+          const forwardHigh = push(
+            c.x + nx * high + (c.x - a.x) * 0.02,
+            paintHeight(i, high),
+            c.z + nz * high + (c.z - a.z) * 0.02,
+            0,
+            1,
+            0,
+            PAINT_COLOR,
+          );
+          indices.push(aLow, aHigh, forwardLow, forwardLow, aHigh, forwardHigh);
+        }
+      }
+    }
+
+    // Street lamps: every 24 m along the drawn band (not the graph line), on both sides, standing
+    // on the kerb. Never in a junction, on a roundabout, over water or on a structure (a bridge and
+    // a viaduct already carry their own railing, and the spec asks for lamps on roads, not decks).
+    if (!edge.structure) {
+      const lamp = ROAD_LOOK.lamp;
+      const spots = lampSpots(stations, {
+        spacingMeters: lamp.spacingMeters,
+        offsetMeters: Math.max(0, halfWidth - lamp.offsetMeters),
+        sides: lamp.sides as 'both' | 'left' | 'right',
+      });
+      /** The road's drawn height at the station nearest this point, so a lamp stands on its own deck. */
+      const deckHeightNear = (x: number, z: number) => {
+        let best = 0;
+        let near = Infinity;
+        for (let i = 0; i < stations.length; i += 1) {
+          const distance = Math.hypot(stations[i].x - x, stations[i].z - z);
+          if (distance < near) {
+            near = distance;
+            best = i;
+          }
+        }
+        // The highest point of the band at that station, so a lamp on a cross-slope stands on the
+        // drawn road instead of sinking into the high side of it.
+        return Math.max(...grid[best].map((index) => vertexAt(index).y));
+      };
+      for (const spot of spots) {
+        if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters)) continue;
+        const baseY = deckHeightNear(spot.x, spot.z);
+        const topY = baseY + lamp.heightMeters;
+        const angle = Math.atan2(spot.dirZ, spot.dirX);
+        column(spot.x, spot.z, angle, baseY, topY, lamp.postMeters, lamp.postMeters, LAMP_COLOR);
+        if (detail === 'high') {
+          // The arm reaches over the asphalt and a small head hangs under its end.
+          const inwardX = -spot.dirZ * spot.side;
+          const inwardZ = spot.dirX * spot.side;
+          const headX = spot.x + inwardX * lamp.armMeters;
+          const headZ = spot.z + inwardZ * lamp.armMeters;
+          beam(spot.x, topY, spot.z, headX, topY, headZ, lamp.postMeters * 0.7, lamp.postMeters * 0.7, LAMP_COLOR);
+          column(
+            headX,
+            headZ,
+            angle,
+            topY - lamp.headThicknessMeters,
+            topY - 0.02,
+            lamp.headMeters,
+            lamp.headMeters * 0.55,
+            LAMP_HEAD_COLOR,
+          );
+        }
       }
     }
 
@@ -659,8 +883,7 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     const edge = world.roads.edges.get(winner);
     const type = edge && roadType(edge.typeId);
     if (!edge || !type) continue;
-    const [r, g, b] = COLORS.get(edge.typeId) ?? [0.4, 0.4, 0.4];
-    const rgb = [r, g, b] as const;
+    const rgb = roadColor(type.color, edge.surface);
     const outline = corners.map((index) => {
       const at = vertexAt(index);
       return { x: at.x, z: at.z, y: at.y + CAP_LIFT };
@@ -733,7 +956,8 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     if (!node || !size) continue;
     const winner = bestAt(node.id);
     const entry = winner ? world.roads.edges.get(winner) : undefined;
-    const rgb = COLORS.get(entry?.typeId ?? '') ?? [0.4, 0.4, 0.4];
+    const entryType = entry ? roadType(entry.typeId) : undefined;
+    const rgb = entry && entryType ? roadColor(entryType.color, entry.surface) : ([0.4, 0.4, 0.4] as const);
     const deck = entry?.profile !== 'follow' && entry && entry.levels.length >= 2 ? entry.levels[0] : null;
     // A roundabout reads as one solid surface, so it sits at the HIGHEST ground under it: on rolling
     // ground a flat disc at the junction's own height let the ground poke through as wedges of grass
@@ -783,6 +1007,112 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
       ringShape(node.x, node.z, basin, inner, islandY + 0.02, STONE_COLOR);
       disc(node.x, node.z, basin, islandY + 0.04, WATER_COLOR);
       cone(node.x, node.z, islandY + 0.04, Math.max(0.6, basin * 0.22), 1.6, WATER_COLOR);
+    }
+  }
+
+  // ---- The turning head at every dead end (F-2.5; reshaped for the owner's 2026-11-16 report) ----
+  // A dead end does not just stop: it opens into a kerbed pad that flares out from the road's own
+  // width and rounds off past its last point, with a stone-paving apron inside the kerb — the paved
+  // end of the reference picture the owner asked for. It is drawn from the live graph, so it appears
+  // with a new dead end and goes away with it: there is nothing stored that could be left floating.
+  /** Fill the band between two closed outlines of the same length, facing up. */
+  const bandBetween = (inner: number[], outer: number[]) => {
+    for (let k = 0; k < inner.length; k += 1) {
+      const next = (k + 1) % inner.length;
+      flatTriangle(inner[k], outer[k], outer[next]);
+      flatTriangle(inner[k], outer[next], inner[next]);
+    }
+  };
+
+  for (const circle of turningCircles(world)) {
+    const edge = world.roads.edgesAtNode(circle.nodeId)[0];
+    const type = edge ? roadType(edge.typeId) : undefined;
+    const from = edge ? world.roads.nodes.get(edge.from) : undefined;
+    const to = edge ? world.roads.nodes.get(edge.to) : undefined;
+    if (!edge || !type || !from || !to) continue;
+    const mid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
+    // `endDirection` points from the dead end along the road; the head grows the other way.
+    const into = endDirection(from, to, mid, edge.from === circle.nodeId);
+    const dirX = -into.x;
+    const dirZ = -into.z;
+    const look = ROAD_LOOK.turningLook;
+    const halfWidth = (type.widthCells * m) / 2;
+    const radius = Math.max(halfWidth + look.rimMeters + 0.6, circle.radiusMeters);
+    const rim = Math.min(look.rimMeters, radius * 0.4);
+    const pavingOuter = Math.max(halfWidth + 0.15, radius - rim);
+    // The paving apron only takes what is left inside the kerb, never the road itself.
+    const pavingWidth = Math.min(look.pavingWidthMeters, Math.max(0, pavingOuter - halfWidth - 0.2));
+    const asphaltRadius = Math.max(halfWidth + 0.15, pavingOuter - pavingWidth);
+    const lineInner = Math.max(halfWidth * 0.4, asphaltRadius - look.edgeLineMeters);
+    // The head flares out over the last stretch of the road and no further, so two heads on a very
+    // short road can never reach each other.
+    const back = Math.min(
+      TURNING_HEAD_BACK_METERS,
+      Math.max(0, pathLength(edgePath(from, to, mid, type.widthCells, STEP)) - radius),
+    );
+    const rgb = roadColor(type.color, edge.surface);
+    const pavingBase = hexToLinear(look.pavingColor);
+    const pavingMix = Math.max(0, Math.min(1, look.pavingMix));
+    const pavingRgb: readonly [number, number, number] = [
+      rgb[0] + (pavingBase[0] - rgb[0]) * pavingMix,
+      rgb[1] + (pavingBase[1] - rgb[1]) * pavingMix,
+      rgb[2] + (pavingBase[2] - rgb[2]) * pavingMix,
+    ];
+    const bankRgb = [rgb[0] * 0.6, rgb[1] * 0.6, rgb[2] * 0.6] as const;
+    const kerbRise = ROAD_LOOK.kerb.heightMeters;
+    // A road held at its own height (level or constant grade) carries a flat head at that height,
+    // exactly like its deck. A road following the ground gets a head that follows the ground under
+    // each of its own points, the way the band does, so it can never float above a hillside.
+    const deckHeight =
+      edge.profile !== 'follow' && edge.levels.length >= 2
+        ? edge.from === circle.nodeId
+          ? edge.levels[0]
+          : edge.levels[edge.levels.length - 1]
+        : null;
+    const baseAt = (x: number, z: number) => (deckHeight ?? world.surfaceHeightAt(x / m, z / m)) + LIFT;
+    const ring = (r: number) =>
+      turningHeadOutline(circle.x, circle.z, dirX, dirZ, halfWidth, r, back, TURNING_HEAD_NOSE_METERS);
+    /** One ring of the head as vertices, `lift` above the ground under each of its own points. */
+    const ringVertices = (r: number, lift: number, colour: readonly [number, number, number]) =>
+      ring(r).map((p) => push(p.x, baseAt(p.x, p.z) + lift, p.z, 0, 1, 0, colour));
+
+    const centre = push(circle.x, baseAt(circle.x, circle.z) + CAP_LIFT, circle.z, 0, 1, 0, rgb);
+    const asphalt = ringVertices(asphaltRadius, CAP_LIFT, rgb);
+    for (let k = 0; k < asphalt.length; k += 1) flatTriangle(centre, asphalt[k], asphalt[(k + 1) % asphalt.length]);
+
+    // The stone-paving apron inside the kerb, then the dark edge line where it meets the asphalt.
+    const paving = ringVertices(pavingOuter, CAP_LIFT + 0.004, pavingRgb);
+    bandBetween(asphalt, paving);
+    const lineInnerRing = ringVertices(lineInner, LANE_LIFT, FAR_EDGE_COLOR);
+    const lineOuterRing = ringVertices(asphaltRadius, LANE_LIFT, FAR_EDGE_COLOR);
+    bandBetween(lineInnerRing, lineOuterRing);
+
+    // The kerb: a raised band round the pad, a face down to the grass and (High) a small wall to
+    // the paving, so it reads as a kerb and not as a floating ring.
+    const kerbInnerTop = ringVertices(pavingOuter, kerbRise, KERB_COLOR);
+    const kerbOuterTop = ringVertices(radius, kerbRise, KERB_COLOR);
+    bandBetween(kerbInnerTop, kerbOuterTop);
+    const kerbOuterLow = ring(radius).map((p) => {
+      const dx = p.x - circle.x;
+      const dz = p.z - circle.z;
+      const length = Math.hypot(dx, dz) || 1;
+      return push(p.x, world.surfaceHeightAt(p.x / m, p.z / m) + 0.02, p.z, dx / length, 0, dz / length, bankRgb);
+    });
+    for (let k = 0; k < kerbOuterLow.length; k += 1) {
+      const next = (k + 1) % kerbOuterLow.length;
+      indices.push(kerbOuterTop[k], kerbOuterLow[k], kerbOuterTop[next], kerbOuterTop[next], kerbOuterLow[k], kerbOuterLow[next]);
+    }
+    if (detail === 'high') {
+      const wallLow = ring(pavingOuter).map((p) => {
+        const dx = p.x - circle.x;
+        const dz = p.z - circle.z;
+        const length = Math.hypot(dx, dz) || 1;
+        return push(p.x, baseAt(p.x, p.z) + CAP_LIFT, p.z, -dx / length, 0, -dz / length, KERB_COLOR);
+      });
+      for (let k = 0; k < wallLow.length; k += 1) {
+        const next = (k + 1) % wallLow.length;
+        indices.push(kerbInnerTop[k], wallLow[k], kerbInnerTop[next], kerbInnerTop[next], wallLow[k], wallLow[next]);
+      }
     }
   }
 

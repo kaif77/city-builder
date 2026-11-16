@@ -2,6 +2,51 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — A dead end is a kerbed head with a paved apron (owner report; built by Freebuff, unreviewed)
+
+- **The owner asked for the reference picture's road end**: a wide, kerbed, stone-paved pad instead of a road
+  that just stops. The plain asphalt disc (F-2.5 bulb) became a **head**: it flares out from the road's own
+  half width over `turning.headLengthMeters` (6 m, **PROPOSED**) and rounds off past the end point.
+- **The outline is anchored to the road, never across it.** The flare starts at exactly the road's half width
+  and widens forward, so the head can never cut a road in two, and its length is clamped to the road's own
+  length minus the radius, so two heads on a very short road cannot reach each other.
+- **The end is square** (owner decision, 2026-11-16, after seeing the first round nose). The pad flares out
+  and then runs straight on for `turning.noseMeters` (4.5 m, **PROPOSED**) and closes with a square front; it
+  is still as wide as the turning circle, so a U-turn still fits at the widest part.
+- **A stone apron sits inside the kerb** (`look.turningLook.pavingWidthMeters` 1.5 m, `pavingColor`,
+  `pavingMix` 0.6), with a dark edge line where it meets the asphalt: that is what makes the end read as a
+  paved place. All of these are **PROPOSED** look numbers; nothing about price, graph or saves changed.
+- **Still derived from the live graph, still laid on the ground.** The head comes from `turningCircles` like
+  before (no stored state), and its asphalt and kerb follow the ground under each of their own points, so the
+  F-2.5 hillside fix holds. It is merged into the one road mesh: no new draw call, no per-frame work.
+
+## 2026-11-16 — The road's own look (F-2.5), and the turning-circle bulb on a hillside (owner report; built by Freebuff, unreviewed)
+
+- **All look numbers live in `roads.json` `look`.** Lamp spacing (24 m, the spec's number), lamp sizes and
+  colours, kerb width and height, paint widths and colours, the bay ticks and the far-zoom edge colour are
+  data. The lamp, kerb and paint sizes are **PROPOSED** look values; only the 24 m spacing comes from the spec.
+- **The furniture is merged into the one road mesh.** No instanced meshes, no second draw call and no
+  per-frame work: a lamp is a handful of quads in the same buffer as the asphalt. `?quality=low` drops the
+  lamp arms and heads, the kerb walls and the bay ticks, because the spec asks for a cheaper low quality.
+- **A surface only tints its road's own colour.** Asphalt leaves the type colour untouched; the other five
+  pull it towards their own colour by a data `mix`, so two types of the same surface still differ. Cosmetics
+  only, no price — the roads spec calls the surface a cosmetic option. **Repaint of an existing road is not
+  built**: the spec says "with Repaint for existing roads" but gives no rule for an edge the upgrade and
+  bulldoze paths also touch, so it was not guessed (question in `docs/reviews/f-2.5-for-claude-review.md` §6).
+- **Lamps stay off structures and out of water and junctions.** A bridge and a viaduct already carry a
+  railing; a lamp on one raised geometry above the deck and broke the F-2.4 look tests. The spec's rule is
+  that a lamp must not float over water, so the check is `lampSpotAllowed` with a 9 m junction clearance.
+- **"Undone: Road" is our wording** (`toast.undone` = `Undone: {name}`, the name from the command's own
+  label key). The phase row wrote "Undone: road"; the command label is capitalised, so the toast is too.
+- **The turning-circle bulb follows the ground, not the highest point under it (owner report 2026-11-16).**
+  The first version drew one flat disc at the highest ground under the whole bulb, so on a hillside the
+  downhill half hung in the air; its rim was also flat paint raised by the kerb height with no wall. The
+  bulb now uses the same rule as the road band — each of its own points takes the ground under it — and sits
+  at the deck height on a level or constant-grade road. It has a kerb ring, an inner kerb wall on High and
+  an outer face down to the grass, so it reads as a paved road end rather than a floating ring. This is a
+  **look** change only: the C-2.5 geometry (radius, which nodes get one) is untouched. The 2.5 m extra
+  radius is still **PROPOSED**.
+
 ## 2026-11-16 — Bulldozing with a box, and what a roundabout's centre means (C-2.5; built by Freebuff, unreviewed)
 
 - **One removal core for a click and a box.** `planRoadRemoval` in `src/engine/roads.ts` takes the set of
