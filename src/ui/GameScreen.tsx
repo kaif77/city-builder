@@ -59,6 +59,7 @@ import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
 import { RoadPanel } from './RoadPanel';
+import { DEFAULT_SURFACE } from '../render/roadLook';
 import { RoundaboutPopover } from './RoundaboutPopover';
 import { RoadProfileSketch } from './RoadProfileSketch';
 import { showRoadSketch } from './roadSketch';
@@ -151,6 +152,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [levelOffset, setLevelOffset] = useState(0);
   const [steepOverride, setSteepOverride] = useState(false);
   const [roadSide, setRoadSide] = useState<RoadSide>('auto');
+  /** The surface new roads are drawn in (F-2.5). Cosmetic only, so it never changes a price. */
+  const [roadSurface, setRoadSurface] = useState<string>(DEFAULT_SURFACE);
+  const roadSurfaceRef = useRef(roadSurface);
+  roadSurfaceRef.current = roadSurface;
   const roadProfileRef = useRef(roadProfile);
   roadProfileRef.current = roadProfile;
   const levelOffsetRef = useRef(levelOffset);
@@ -464,9 +469,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const handleUndo = useCallback(() => {
     finishStroke();
+    // Name what went back, in our own words: "Undone: Road" (F-2.5).
+    const target = busRef.current.undoCommand;
     const result = busRef.current.undo();
     afterHistory();
-    showToast(result.ok ? t('toast.undo') : reasonText(result.reasonKey));
+    const name = target ? t(target.labelKey) : '';
+    showToast(result.ok ? (name ? t('toast.undone', { name }) : t('toast.undo')) : reasonText(result.reasonKey));
   }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const handleRedo = useCallback(() => {
@@ -647,6 +655,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         steepOverride: steepOverrideRef.current,
         side: roadSideRef.current,
         snapAngle: shiftHeldRef.current,
+        surface: roadSurfaceRef.current,
         money: world.treasury,
         mode: world.meta.mode,
         residents: world.population,
@@ -1511,6 +1520,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onLevelStep={stepLevel}
           side={roadSide}
           onSide={cycleRoadSide}
+          surface={roadSurface}
+          onSurface={(id: string) => {
+            setRoadSurface(id);
+            refreshPreviewNow();
+          }}
           formatMoney={formatMoney}
           onPick={pickRoadType}
           onClose={() => setOpenPanel(null)}

@@ -78,8 +78,12 @@ describe('road drapes over bumpy ground (F-2.3 follow-up)', () => {
       surface += 1;
       const x = mesh.positions[i * 3] + half;
       const z = mesh.positions[i * 3 + 2] + half;
-      // Each piece of asphalt sits LIFT above the drawn ground under it (within float precision).
-      expect(mesh.positions[i * 3 + 1] - world.surfaceHeightAt(x / m, z / m)).toBeCloseTo(LIFT, 3);
+      // Every piece of asphalt is above the drawn ground under it, never below: the band sits LIFT
+      // over it, and a turning-circle bulb (F-2.5) sits on the highest ground under its whole circle,
+      // so at a dead end on bumpy ground it can stand a little higher than the ground under itself.
+      const clearance = mesh.positions[i * 3 + 1] - world.surfaceHeightAt(x / m, z / m);
+      expect(clearance).toBeGreaterThanOrEqual(LIFT - 0.001);
+      expect(clearance).toBeLessThanOrEqual(LIFT + 1.5);
     }
     expect(surface).toBeGreaterThan(100);
 

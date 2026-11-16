@@ -14,6 +14,7 @@ import {
   type RoadType,
 } from '../engine/roads';
 import type { ModeId } from '../engine/world';
+import { SURFACES } from '../render/roadLook';
 import { RoadGlyph } from './RoadGlyph';
 
 interface Props {
@@ -37,6 +38,9 @@ interface Props {
   onLevelStep: (direction: 1 | -1, step: number) => void;
   side: RoadSide;
   onSide: () => void;
+  /** The cosmetic surface new roads are drawn in (F-2.5): asphalt, setts, brick, cobbles, gravel, dirt. */
+  surface: string;
+  onSurface: (id: string) => void;
   formatMoney: (value: number) => string;
   onPick: (type: RoadType) => void;
   onClose: () => void;
@@ -85,6 +89,8 @@ export function RoadPanel({
   onLevelStep,
   side,
   onSide,
+  surface,
+  onSurface,
   formatMoney,
   onPick,
   onClose,
@@ -351,6 +357,24 @@ export function RoadPanel({
           <button type="button" className="chip" data-testid="road-side" title={String(t('road.panel.sideButton'))} onClick={onSide}>
             {t(`road.side.${side}`)}
           </button>
+        </div>
+
+        {/* The surface picker (F-2.5): which material a NEW road is drawn in. Cosmetic only —
+            the roads spec calls surfaces a look choice, so picking one changes no price. */}
+        <div className="brush-row" data-testid="road-surface" title={String(t('road.panel.surfaceTip'))}>
+          <span className="brush-label">{t('road.panel.surfaceLabel')}</span>
+          {SURFACES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={item.id === surface ? 'chip active' : 'chip'}
+              aria-pressed={item.id === surface}
+              data-testid={`road-surface-${item.id}`}
+              onClick={() => onSurface(item.id)}
+            >
+              {t(item.nameKey)}
+            </button>
+          ))}
         </div>
       </div>
 

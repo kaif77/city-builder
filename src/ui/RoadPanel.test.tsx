@@ -59,6 +59,7 @@ describe('road panel', () => {
     const onProfile = vi.fn();
     const onLevelStep = vi.fn();
     const onSide = vi.fn();
+    const onSurface = vi.fn();
     const onPickRoundabout = vi.fn();
     const view = render(
       <RoadPanel
@@ -80,13 +81,15 @@ describe('road panel', () => {
         onLevelStep={onLevelStep}
         side="auto"
         onSide={onSide}
+        surface="asphalt"
+        onSurface={onSurface}
         formatMoney={(value) => `◉ ${Math.round(value)}`}
         onPick={onPick}
         onClose={() => undefined}
         {...overrides}
       />,
     );
-    return { onPick, onPickRoundabout, onShapeSelect, onProfile, onLevelStep, onSide, ...view };
+    return { onPick, onPickRoundabout, onShapeSelect, onProfile, onLevelStep, onSide, onSurface, ...view };
   }
 
   it('the armed tile keeps its name and price when it is clicked again, and the live line explains why nothing happened', () => {
@@ -200,6 +203,23 @@ describe('road panel', () => {
 
     panel({ side: 'wall' });
     expect(screen.getByTestId('road-side')).toHaveTextContent('Retaining wall');
+  });
+
+  it('the surface picker offers the six surfaces and marks the one in use', () => {
+    const { onSurface, unmount } = panel({ surface: 'brick' });
+    const row = screen.getByTestId('road-surface');
+    for (const label of ['Asphalt', 'Setts', 'Brick', 'Cobbles', 'Gravel', 'Dirt']) {
+      expect(row).toHaveTextContent(label);
+    }
+    expect(screen.getByTestId('road-surface-brick')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('road-surface-asphalt')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('road-surface-gravel'));
+    expect(onSurface).toHaveBeenCalledWith('gravel');
+    unmount();
+
+    // Cancelling is clicking the surface already in use: nothing else to do, and the pick stays.
+    panel({ surface: 'dirt' });
+    expect(screen.getByTestId('road-surface-dirt')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('the before-you-click pill text names the type and its price per tile', () => {

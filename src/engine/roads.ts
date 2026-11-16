@@ -233,6 +233,8 @@ export interface RoadPlanOptions {
   mode: ModeId;
   residents: number;
   day: number;
+  /** Cosmetic surface id from `roads.json` `surfaces` (F-2.5); the new road is drawn in it. */
+  surface?: string;
 }
 
 export interface RoadPlan {
@@ -774,6 +776,7 @@ function planStructureReplacement(
     side: shapeOptions.side && shapeOptions.side !== 'auto' ? shapeOptions.side : undefined,
     structure,
   });
+  if (options.surface) next.surface = options.surface;
   const difference = wholeCoins(newRaw - oldRaw);
   if (options.money !== null && difference > options.money) {
     return refuse(oldType.id, cells, 'msg.money.notEnough', { cost: difference }, { lengthMeters: length, cost: difference });
@@ -1331,7 +1334,11 @@ export function planBetween(
             structure: span.structure ?? null,
           }
         : undefined;
-    addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid, design));
+    const fresh = buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid, design);
+    // A chosen surface is cosmetic (roads spec aspect 2): it only changes how the road is drawn. A
+    // stretch that replaces an existing road keeps that road's own surface unless one is chosen.
+    if (options.surface) fresh.surface = options.surface;
+    addEdges.push(fresh);
   }
 
   return {

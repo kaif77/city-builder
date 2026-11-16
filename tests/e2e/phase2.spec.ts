@@ -2130,3 +2130,73 @@ test.describe('Phase 2 piece C-2.5 (Freebuff): bulldoze drag box over road tiles
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('Phase 2 piece F-2.5 (Freebuff): road look, surface picker and the undo wording', () => {
+  const surfaces = (page: Page) =>
+    page.evaluate(() =>
+      [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { surface: string }> } } } }).__terra.world.roads.edges.values()].map(
+        (edge) => edge.surface,
+      ),
+    );
+
+  test('the surface picker draws the next road in the chosen surface, and undo names the road', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z + 2);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-surface-brick').click();
+    await expect(page.getByTestId('road-surface-brick')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('road-surface-asphalt')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('road-card-street').click();
+    const a = await cellPoint(page, row.x, row.z);
+    const b = await cellPoint(page, row.x + 5, row.z);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect(await surfaces(page)).toEqual(['brick']);
+
+    // The undo toast says what went back, in our own words.
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('toast')).toContainText('Undone: Road');
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('choosing asphalt again leaves the next road plain', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 3, row.z + 2);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-surface-gravel').click();
+    await page.getByTestId('road-surface-asphalt').click();
+    await page.getByTestId('road-card-street').click();
+    const a = await cellPoint(page, row.x, row.z);
+    const b = await cellPoint(page, row.x + 5, row.z);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect(await surfaces(page)).toEqual(['asphalt']);
+    expect(errors).toEqual([]);
+  });
+
+  test('the surface picker sits in the settings row and wraps at 375 px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 720 });
+    await startCity(page, { mode: 'classic' });
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('road-surface')).toBeVisible();
+    for (const id of ['asphalt', 'setts', 'brick', 'cobbles', 'gravel', 'dirt']) {
+      await expect(page.getByTestId(`road-surface-${id}`)).toBeVisible();
+    }
+    // No inner horizontal scroll on a phone: the panel's row wraps instead.
+    const overflow = await page.getByTestId('road-settings').evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});

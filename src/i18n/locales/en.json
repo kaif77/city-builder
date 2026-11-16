@@ -483,6 +483,7 @@
   },
   "toast": {
     "undo": "Undone",
+    "undone": "Undone: {name}",
     "redo": "Redone",
     "terrainChanged": "Land changed",
     "roadBuilt": "Road built",
@@ -553,8 +554,18 @@
       "wide": "Main roads",
       "highway": "Motorway"
     },
+    "surface": {
+      "asphalt": "Asphalt",
+      "setts": "Setts",
+      "brick": "Brick",
+      "cobbles": "Cobbles",
+      "gravel": "Gravel",
+      "dirt": "Dirt"
+    },
     "panel": {
       "hint": "Drag on the map to draw a road. Esc cancels. Press G to change the shape.",
+      "surfaceLabel": "Surface",
+      "surfaceTip": "The material new roads are drawn in. It is a look choice only: it changes no price.",
       "shapeLabel": "Shape",
       "shapeKey": "press G to change",
       "profileLabel": "Height",

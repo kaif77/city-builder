@@ -280,7 +280,8 @@ export function CityScene(props: Props) {
       roadVersion = world.roads.version;
       treesDirty = true;
       roadMesh.geometry.dispose();
-      roadMesh.geometry = toGeometry(buildRoadMesh(world));
+      // Low quality keeps the plain lamp posts and drops the kerb walls and bay ticks (F-2.5).
+      roadMesh.geometry = toGeometry(buildRoadMesh(world, quality === 'low' ? 'low' : 'high'));
       needsDraw = true;
     };
 

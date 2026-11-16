@@ -91,6 +91,21 @@ describe('command/undo bus', () => {
     expect(bus.undoCount).toBe(1);
   });
 
+  it('names the command that Ctrl+Z would take back, so the toast can say "Undone: Road" (F-2.5)', () => {
+    const log: string[] = [];
+    const bus = new CommandBus(100);
+    expect(bus.undoCommand).toBeUndefined();
+    bus.execute(makeCommand(log, 'a'));
+    bus.execute(makeCommand(log, 'b'));
+    expect(bus.undoCommand?.labelKey).toMatch(/cmd\./);
+    const top = bus.undoCommand;
+    bus.undo();
+    // After the undo the next one down is the one it would take back next.
+    expect(bus.undoCommand).not.toBe(top);
+    bus.undo();
+    expect(bus.undoCommand).toBeUndefined();
+  });
+
   it('clears the log on load', () => {
     const log: string[] = [];
     const bus = new CommandBus(100);
