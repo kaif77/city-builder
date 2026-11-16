@@ -2,6 +2,49 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Two decks must clear each other by 6 m (owner report: bridges colliding)
+
+- **What the owner saw:** two bridges built across the same water crossed in one spot, with both decks and
+  their railings cutting through each other (a jumble of torn triangles at the crossing).
+- **Cause:** the C-2.4 check refused two structures only when their decks were within **1 m** of each other.
+  A second bridge held **between 1 m and 6 m** above the first was therefore allowed, and the upper deck,
+  its fascia and its railing ran straight through the lower one. The check also only looked where the two
+  straight centre lines crossed, so an **L corner** landing on another bridge (and the arc piece of an L,
+  which skips the check) went unnoticed.
+- **The rule now:** any deck may cross another only when the surfaces are at least **6 m** apart — the bridge
+  clearance in `structures.json`, the larger of the two structure clearances. Between 0.5 m and 6 m the drag
+  is refused with the new `msg.structures.bridgeClearance` ("Two decks need {metres} m between them to
+  cross. Raise one of them, or leave a gap."); within 0.5 m it is the old `msg.structures.sameLevel`.
+  A **join** at another structure's end node is not a collision, so a bridge can still grow from a bridge's
+  end, and dragging along a bridge (the replacement path) now runs the same check.
+- **Where it is checked:** on the **cells the road claims**, not on the two centre lines, so every shape
+  (straight, L, arc, pencil) and every gesture (a corner landing on a deck) is covered by one rule.
+- **Not changed:** prices, the save format and the renderer. An **existing** city that already has two decks
+  cutting through each other keeps them; bulldozing one tile of either bridge and redrawing it is the way out,
+  because drawing at two nearly the same heights is now refused.
+
+## 2026-11-16 — A corner tighter than the road is wide is a square corner (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** wide roads ended in a circle. The cause was not art: a "Straight (L)" drag that ends one cell off its line rounded its corner with a radius shrunk to fit the 8 m leg, so a 16 m road curled through an 8 m arc and closed on itself.
+- **Rule:** the corner is rounded only when the radius is at least the road's own width. Below that the two legs run straight into the corner and meet there (the same path a corner that lands on another road already takes). Data-driven: no new number, it uses `widthCells × cell size`.
+- **Rejected: refusing short-legged Ls.** A drag that ends a cell off is normal play; it should build, and a square corner is honest about what the two legs are.
+- **The join patch is now the outline of the roads' own end corners** (convex hull) instead of a disc of the road's half width, which stuck out past a bend. No rule depends on it.
+
+## 2026-11-16 — The road hover outline follows the footprint, not the cursor (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** a wide road's green square looked off-centre, and a two-cell road can never be centred on the cursor — it claims whole cells, so the cursor always sits on one corner of its 2 x 2 block.
+- **The fix is the outline, not the rules.** The faint grid is now the marker grown by one cell on every side: 3 x 3 around a one-cell road, 4 x 4 around a two-cell one. Drawn that way the marker is always in the middle of it, and the owner's earlier rule (wide roads sit on a 2-tile block, `roadBlockStart`) is untouched.
+- **Rejected: moving wide roads to follow the cursor.** It would let a 4-lane road sit between the tiles of 1 x 1 roads, and it would have to change what the press builds, not just what is drawn.
+
+## 2026-11-16 — Piece F-2.4: the look of a bridge, a pier and a portal (built by Freebuff, unreviewed)
+
+- **The renderer reads the style, it never chooses it.** `roadMesh` calls `waterRunAlong` and `bridgeStyleForSpan` from `src/engine/structures.ts` — the same two calls the planner makes — so a beam, arch or cable bridge can never disagree with what the pill says.
+- **An arch is drawn as an arch under the deck.** Two ribs spring from the water at the banks, rise to 0.9 m below the deck at midspan and carry it on posts every 16 m. Trying to show an arch *above* the deck would be a different bridge type; from the game's 3/4 camera the ribs read as a low arc, which is honest.
+- **Cable-stayed spans get two pylons at a third and two thirds**, 18 m tall, with cables every 12 m within 72 m of each tower. Both numbers are art data in `structures.json`, not rules.
+- **A portal is a frame plus a dark mouth and two wing walls.** Nothing is cut into the terrain, so the mouth is a shaded face; that keeps the tunnel rule (deck below ground) untouched while still reading as an entrance.
+- **A pier is a shaft with a wider cap and footing.** Simple boxes; no chamfer at this art budget.
+- **A two-cell road's drawn band is half a cell off its line** — so the renderer now tests water across the road's whole width, not just under the line. This fixed a real C-2.4 bug: a boulevard bridge was drawn following the ground, with no level deck. Rules, prices and saves are unchanged.
+
 ## 2026-11-16 — Piece C-2.4: bridges, viaducts and tunnels (built by Freebuff, unreviewed)
 
 - **A structure is a property of the road edge, not a separate object.** `RoadEdge.structure` holds `bridge`, `viaduct` or `tunnel` (null for a plain road); the deck height lives in the existing `levels` array as `profile: 'level'` with both ends equal. One command builds it, one undo removes it, and the save only gains that one field (version 3 → 4, migration fills null).

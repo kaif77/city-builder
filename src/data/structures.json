@@ -53,10 +53,25 @@
   },
   "art": {
     "railingHeightMeters": 0.9,
+    "deckFasciaMeters": 0.8,
     "pierWidthMeters": 1.8,
     "pierDepthMeters": 1.2,
+    "pierCapMeters": 1.2,
+    "pierFootingMeters": 0.9,
+    "archRibMeters": 0.9,
+    "archCrownBelowDeckMeters": 0.9,
+    "archSpringAboveWaterMeters": 0.5,
+    "archSpandrelSpacingMeters": 16,
+    "pylonHeightMeters": 18,
+    "pylonWidthMeters": 2.2,
+    "pylonDepthMeters": 2.6,
+    "cableThicknessMeters": 0.25,
+    "cableSpacingMeters": 12,
+    "cableReachMeters": 72,
     "portalHeightMeters": 5.2,
     "portalWidthExtraMeters": 1.2,
-    "portalDepthMeters": 1.6
+    "portalDepthMeters": 1.6,
+    "portalWingMeters": 5,
+    "portalWingHeightMeters": 2.4
   }
 }

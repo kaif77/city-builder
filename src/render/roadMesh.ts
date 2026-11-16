@@ -1,6 +1,6 @@
 import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
 import { edgePath } from '../engine/roadCurve';
-import { pierPoints, STRUCTURE_ART, STRUCTURE_RULES } from '../engine/structures';
+import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRunAlong } from '../engine/structures';
 import { ROAD_TYPES, roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
@@ -11,8 +11,6 @@ const LIFT = 0.12;
 const STEP = 3;
 /** The join patch sits a hair above the band so the two never flicker against each other. */
 const CAP_LIFT = 0.01;
-/** Sides of a join patch (a disc), so an angled join leaves no bare wedge (P2-B-14). */
-const CAP_SIDES = 16;
 /**
  * A free road end is drawn half a cell past its last point, so the surface reaches the far edge of
  * its end tile instead of stopping in the middle of it (owner report 2026-11-15). A joined end is
@@ -41,6 +39,9 @@ const STONE_COLOR: readonly [number, number, number] = linearRgb('#a9a396');
 const CONCRETE_COLOR: readonly [number, number, number] = linearRgb('#b6b1a4');
 const PIER_COLOR: readonly [number, number, number] = linearRgb('#a49f92');
 const PORTAL_COLOR: readonly [number, number, number] = linearRgb('#8f8a7e');
+/** The dark inside of a tunnel mouth and the cables of a cable-stayed bridge. */
+const MOUTH_COLOR: readonly [number, number, number] = linearRgb('#3b3833');
+const CABLE_COLOR: readonly [number, number, number] = linearRgb('#5f5c56');
 const TRUNK_COLOR: readonly [number, number, number] = linearRgb('#7a5a3e');
 const CROWN_COLOR: readonly [number, number, number] = linearRgb('#86b268');
 /** The island sits a hair above the junction patch, so the two never fight for the same pixel. */
@@ -53,6 +54,30 @@ const COLORS = new Map(
     return [type.id, [toLinear(((n >> 16) & 255) / 255), toLinear(((n >> 8) & 255) / 255), toLinear((n & 255) / 255)] as const];
   }),
 );
+
+/**
+ * The outline of a set of flat points, counter-clockwise and without the ones inside (Andrew's
+ * monotone chain). Used to fill a join from the road ends' own corners.
+ */
+function convexHull<T extends { x: number; z: number }>(points: T[]): T[] {
+  if (points.length < 3) return points;
+  const sorted = [...points].sort((a, b) => (a.x === b.x ? a.z - b.z : a.x - b.x));
+  const cross = (o: T, a: T, b: T) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const lower: T[] = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper: T[] = [];
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const point = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
 
 /**
  * A draped band for every road edge, following the ground.
@@ -122,10 +147,71 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     }
   };
 
+  /**
+   * A rectangular beam between two points in space (an arch rib, a cable, a wing wall): four sides
+   * and two ends, so it reads on every side. The road material draws both faces, so the winding
+   * only has to keep the normals sensible.
+   */
+  const beam = (
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    width: number,
+    height: number,
+    rgb: readonly [number, number, number],
+  ) => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const run = Math.hypot(dx, dz) || 1;
+    const sx = (-dz / run) * (width / 2);
+    const sz = (dx / run) * (width / 2);
+    const hy = height / 2;
+    const ring = (x: number, y: number, z: number): Array<[number, number, number]> => [
+      [x - sx, y - hy, z - sz],
+      [x + sx, y - hy, z + sz],
+      [x + sx, y + hy, z + sz],
+      [x - sx, y + hy, z - sz],
+    ];
+    const a = ring(ax, ay, az);
+    const b = ring(bx, by, bz);
+    const face = (p: [number, number, number], q: [number, number, number], r: [number, number, number], s: [number, number, number]) => {
+      const ux = q[0] - p[0];
+      const uy = q[1] - p[1];
+      const uz = q[2] - p[2];
+      const vx = r[0] - p[0];
+      const vy = r[1] - p[1];
+      const vz = r[2] - p[2];
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const n = Math.hypot(nx, ny, nz) || 1;
+      nx /= n;
+      ny /= n;
+      nz /= n;
+      const i0 = push(p[0], p[1], p[2], nx, ny, nz, rgb);
+      const i1 = push(q[0], q[1], q[2], nx, ny, nz, rgb);
+      const i2 = push(r[0], r[1], r[2], nx, ny, nz, rgb);
+      const i3 = push(s[0], s[1], s[2], nx, ny, nz, rgb);
+      indices.push(i0, i1, i2, i0, i2, i3);
+    };
+    for (let i = 0; i < 4; i += 1) face(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]);
+    face(a[0], a[1], a[2], a[3]);
+    face(b[0], b[1], b[2], b[3]);
+  };
+
   /** How busy a point is: 0 = a free road end, otherwise how many roads meet there. */
   const meeting = (nodeId: string) => world.roads.edgesAtNode(nodeId).length;
 
   /** The best road at a point draws the join patch there, so two types never stack two greys. */
+  /**
+   * The two corners of each road's drawn end at a point where roads meet: the outline the join patch
+   * is filled in from. A free end has no entry.
+   */
+  const nodeEnds = new Map<string, number[]>();
+
   const bestAt = (nodeId: string) => {
     let best: { id: string; rank: number } | null = null;
     for (const other of world.roads.edgesAtNode(nodeId)) {
@@ -224,8 +310,19 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     let waterFrom = -1;
     let waterTo = -1;
     if (bridge) {
+      // A two-cell road's band is drawn half a cell to the side of its line, so the line alone can
+      // miss the water it spans: look across the whole width (F-2.4; this also keeps a boulevard's
+      // deck level over the river, which the line-only test did not).
       for (let i = 0; i < stations.length; i += 1) {
-        if (world.isWater(Math.floor(stations[i].x / m), Math.floor(stations[i].z / m))) {
+        const before = stations[Math.max(0, i - 1)];
+        const after = stations[Math.min(stations.length - 1, i + 1)];
+        const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+        const nx = -(after.z - before.z) / length;
+        const nz = (after.x - before.x) / length;
+        const wet = [-halfWidth * 0.98, 0, halfWidth * 0.98].some((offset) =>
+          world.isWater(Math.floor((stations[i].x + nx * offset) / m), Math.floor((stations[i].z + nz * offset) / m)),
+        );
+        if (wet) {
           if (waterFrom < 0) waterFrom = i;
           waterTo = i;
         }
@@ -286,6 +383,10 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
         indices.push(a, b, c, b, d, c);
       }
     }
+    // A joined end leaves its two drawn corners for the join patch below.
+    if (!startFree) nodeEnds.set(headNode, [grid[0][0], grid[0][columns]]);
+    if (!endFree) nodeEnds.set(tailNode, [grid[grid.length - 1][0], grid[grid.length - 1][columns]]);
+
     // The two outer rails, for the banks of a raised road below.
     const left = grid.map((row) => row[0]);
     const right = grid.map((row) => row[columns]);
@@ -315,8 +416,10 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
 
     // ---- Structure art (C-2.4). Our own low-poly shapes: railings, piers and tunnel portals.
     if (edge.structure === 'bridge' || edge.structure === 'viaduct') {
-      // A low railing wall on both sides of the deck.
+      // A low railing wall on both sides of the deck, and a fascia beam under each edge so the deck
+      // reads as a slab rather than a floating ribbon (F-2.4).
       const railHeight = STRUCTURE_ART.railingHeightMeters;
+      const fascia = STRUCTURE_ART.deckFasciaMeters;
       for (const side of [-1, 1]) {
         const railIndex = side === -1 ? left : right;
         for (let i = 0; i < railIndex.length - 1; i += 1) {
@@ -332,6 +435,98 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
           const topC = push(c.x, c.y + railHeight, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
           if (side === -1) indices.push(baseA, baseC, topA, baseA, topA, topC);
           else indices.push(baseA, topA, baseC, baseA, topC, topA);
+        }
+        for (let i = 0; i < railIndex.length - 1; i += 1) {
+          const a = vertexAt(railIndex[i]);
+          const c = vertexAt(railIndex[i + 1]);
+          const nx = c.z - a.z;
+          const nz = -(c.x - a.x);
+          const length = Math.hypot(nx, nz) || 1;
+          const normal = [nx / length, 0, nz / length] as const;
+          const topA = push(a.x, a.y, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
+          const lowA = push(a.x, a.y - fascia, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
+          const topC = push(c.x, c.y, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
+          const lowC = push(c.x, c.y - fascia, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
+          if (side === -1) indices.push(topA, topC, lowA, topA, lowA, lowC);
+          else indices.push(topA, lowA, topC, topA, lowC, topC);
+        }
+      }
+
+      // The bridge's own shape follows the span the planner measured, so the art and the pill always
+      // agree: beam under 64 m, arch under 128 m, cable-stayed above it (F-2.4).
+      if (bridge && waterFrom >= 0 && waterTo > waterFrom) {
+        const run = waterRunAlong(world, from, to, mid);
+        const style = bridgeStyleForSpan(run?.meters ?? 0)?.id ?? 'beam';
+        const span = waterTo - waterFrom;
+        const deckAt = (i: number) => vertexAt(grid[i][0]).y;
+        const across = (i: number, offset: number) => {
+          const before = stations[Math.max(0, i - 1)];
+          const after = stations[Math.min(stations.length - 1, i + 1)];
+          const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+          const nx = -(after.z - before.z) / length;
+          const nz = (after.x - before.x) / length;
+          return { x: stations[i].x + nx * offset, z: stations[i].z + nz * offset };
+        };
+        const angleAt = (i: number) => {
+          const before = stations[Math.max(0, i - 1)];
+          const after = stations[Math.min(stations.length - 1, i + 1)];
+          return Math.atan2(after.z - before.z, after.x - before.x);
+        };
+        if (style === 'arch') {
+          // Two ribs spring from the water at the banks, rise to just under the deck at midspan and
+          // carry the deck on posts (an arch under the deck, not a sag below it).
+          const gap = halfWidth + STRUCTURE_ART.archRibMeters / 2;
+          const crownBelow = STRUCTURE_ART.archCrownBelowDeckMeters;
+          const springAbove = STRUCTURE_ART.archSpringAboveWaterMeters;
+          const clearance = STRUCTURE_RULES.bridge.clearanceMeters;
+          const every = Math.max(1, Math.round(STRUCTURE_ART.archSpandrelSpacingMeters / STEP));
+          for (const offset of [-gap, gap]) {
+            let previous: { x: number; y: number; z: number } | null = null;
+            const ribY: number[] = [];
+            for (let i = waterFrom; i <= waterTo; i += 1) {
+              const t = (i - waterFrom) / span;
+              const spring = deckAt(i) - clearance + springAbove;
+              const crown = deckAt(i) - crownBelow;
+              const y = spring + (crown - spring) * Math.sin(Math.PI * t);
+              ribY[i] = y;
+              const at = across(i, offset);
+              if (previous) {
+                beam(previous.x, previous.y, previous.z, at.x, y, at.z, STRUCTURE_ART.archRibMeters, STRUCTURE_ART.archRibMeters, CONCRETE_COLOR);
+              }
+              previous = { x: at.x, y, z: at.z };
+            }
+            for (let i = waterFrom; i <= waterTo; i += every) {
+              const deck = deckAt(i);
+              const y = ribY[i] ?? deck - crownBelow;
+              if (deck - y < 0.6) continue;
+              const at = across(i, offset);
+              column(at.x, at.z, angleAt(i), y, deck, 0.5, 0.5, CONCRETE_COLOR);
+            }
+          }
+        }
+        if (style === 'cable') {
+          // Two pylons on the deck with cables fanning to it on both sides.
+          const tops: Array<{ i: number; x: number; y: number; z: number }> = [];
+          for (const i of [waterFrom + Math.round(span / 3), waterTo - Math.round(span / 3)]) {
+            const at = across(i, 0);
+            const deck = deckAt(i);
+            const top = deck + STRUCTURE_ART.pylonHeightMeters;
+            column(at.x, at.z, angleAt(i), deck, top, STRUCTURE_ART.pylonWidthMeters, STRUCTURE_ART.pylonDepthMeters, PIER_COLOR);
+            column(at.x, at.z, angleAt(i), top, top + 1.1, STRUCTURE_ART.pylonWidthMeters + 0.8, STRUCTURE_ART.pylonDepthMeters + 0.8, CONCRETE_COLOR);
+            tops.push({ i, x: at.x, y: top + 0.4, z: at.z });
+          }
+          const step = Math.max(1, Math.round(STRUCTURE_ART.cableSpacingMeters / STEP));
+          const reach = Math.max(1, Math.round(STRUCTURE_ART.cableReachMeters / STEP));
+          for (const tower of tops) {
+            for (const direction of [-1, 1]) {
+              for (let n = step; n <= reach; n += step) {
+                const i = tower.i + direction * n;
+                if (i < waterFrom || i > waterTo) continue;
+                const at = across(i, 0);
+                beam(tower.x, tower.y - 0.5, tower.z, at.x, deckAt(i) + 0.2, at.z, STRUCTURE_ART.cableThicknessMeters, STRUCTURE_ART.cableThicknessMeters, CABLE_COLOR);
+              }
+            }
+          }
         }
       }
       // Piers every `pierSpacingMeters`, from the ground up to the deck (derived, never saved).
@@ -351,7 +546,28 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
         const before = stations[Math.max(0, nearest - 1)];
         const after = stations[Math.min(stations.length - 1, nearest + 1)];
         const angle = Math.atan2(after.z - before.z, after.x - before.x);
+        // Shaft, a cap just under the deck and a footing at the ground, so a pillar reads as a pillar.
         column(point.x, point.z, angle, groundY - 0.4, deckY, STRUCTURE_ART.pierWidthMeters, STRUCTURE_ART.pierDepthMeters, PIER_COLOR);
+        column(
+          point.x,
+          point.z,
+          angle,
+          deckY - STRUCTURE_ART.pierCapMeters,
+          deckY - 0.05,
+          STRUCTURE_ART.pierWidthMeters + 1.6,
+          STRUCTURE_ART.pierDepthMeters + 1.2,
+          CONCRETE_COLOR,
+        );
+        column(
+          point.x,
+          point.z,
+          angle,
+          groundY - 0.6,
+          groundY - 0.6 + STRUCTURE_ART.pierFootingMeters,
+          STRUCTURE_ART.pierWidthMeters + 2.2,
+          STRUCTURE_ART.pierDepthMeters + 1.8,
+          PIER_COLOR,
+        );
       }
     }
     if (edge.structure === 'tunnel' && design) {
@@ -375,41 +591,42 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
           column(px, pz, angle, groundY - 0.6, topY, STRUCTURE_ART.portalDepthMeters, 0.9, PORTAL_COLOR);
         }
         column(end.at.x, end.at.z, angle, topY, topY + 1.1, STRUCTURE_ART.portalDepthMeters, portalHalf * 2, PORTAL_COLOR);
+        // A dark mouth inside the frame and two wing walls, so the entrance reads as a way into the
+        // ground instead of a free-standing gate on the grass (F-2.4).
+        const sideAt = (offset: number) => ({
+          x: end.at.x + Math.cos(angle + Math.PI / 2) * offset,
+          z: end.at.z + Math.sin(angle + Math.PI / 2) * offset,
+        });
+        const mouthA = sideAt(portalHalf - 0.3);
+        const mouthB = sideAt(-(portalHalf - 0.3));
+        const normalX = Math.cos(angle);
+        const normalZ = Math.sin(angle);
+        const low = groundY + 0.05;
+        const high = topY - 1.3;
+        const mouth = [
+          push(mouthA.x, low, mouthA.z, normalX, 0, normalZ, MOUTH_COLOR),
+          push(mouthB.x, low, mouthB.z, normalX, 0, normalZ, MOUTH_COLOR),
+          push(mouthB.x, high, mouthB.z, normalX, 0, normalZ, MOUTH_COLOR),
+          push(mouthA.x, high, mouthA.z, normalX, 0, normalZ, MOUTH_COLOR),
+        ];
+        indices.push(mouth[0], mouth[1], mouth[2], mouth[0], mouth[2], mouth[3]);
+        for (const side of [-1, 1]) {
+          const fromPoint = sideAt(side * portalHalf);
+          const outX = Math.cos(angle + Math.PI / 2) * side;
+          const outZ = Math.sin(angle + Math.PI / 2) * side;
+          beam(
+            fromPoint.x + normalX * 0.4,
+            groundY + STRUCTURE_ART.portalWingHeightMeters,
+            fromPoint.z + normalZ * 0.4,
+            fromPoint.x + outX * STRUCTURE_ART.portalWingMeters + normalX * 0.4,
+            groundY + 0.05,
+            fromPoint.z + outZ * STRUCTURE_ART.portalWingMeters + normalZ * 0.4,
+            1,
+            1.2,
+            PORTAL_COLOR,
+          );
+        }
       }
-    }
-  }
-
-  // The join patches: a round patch at every point where roads meet, drawn by the best road there.
-  for (const node of world.roads.nodes.values()) {
-    const edges = world.roads.edgesAtNode(node.id);
-    if (edges.length < 2) continue;
-    // A roundabout draws its own ring and island, so the plain join patch is not needed there.
-    if (world.roads.junctions.has(node.id)) continue;
-    const winner = bestAt(node.id);
-    if (!winner) continue;
-    const edge = world.roads.edges.get(winner);
-    const type = edge && roadType(edge.typeId);
-    if (!edge || !type) continue;
-    const radius = (type.widthCells * m) / 2;
-    const [r, g, b] = COLORS.get(edge.typeId) ?? [0.4, 0.4, 0.4];
-    const rgb = [r, g, b] as const;
-    const design: [number, number] | null =
-      edge.profile !== 'follow' && edge.levels.length >= 2 ? [edge.levels[0], edge.levels[edge.levels.length - 1]] : null;
-    // Which end of the winning edge this point is: that is where its height line is read.
-    const atStart = edge.from === node.id;
-    const deck = design ? (atStart ? design[0] : design[1]) + LIFT + CAP_LIFT : null;
-    const centreY = (deck ?? world.surfaceHeightAt(node.x / m, node.z / m) + LIFT) + CAP_LIFT;
-    const centre = push(node.x, centreY, node.z, 0, 1, 0, rgb);
-    const ring: number[] = [];
-    for (let k = 0; k < CAP_SIDES; k += 1) {
-      const angle = (k / CAP_SIDES) * Math.PI * 2;
-      const px = node.x + Math.cos(angle) * radius;
-      const pz = node.z + Math.sin(angle) * radius;
-      ring.push(push(px, deck ?? world.surfaceHeightAt(px / m, pz / m) + LIFT + CAP_LIFT, pz, 0, 1, 0, rgb));
-    }
-    // Wound to face up (the old winding faced down and showed as a black disc, F-04).
-    for (let k = 0; k < CAP_SIDES; k += 1) {
-      indices.push(centre, ring[(k + 1) % CAP_SIDES], ring[k]);
     }
   }
 
@@ -425,6 +642,38 @@ export function buildRoadMesh(world: TerrainWorld): MeshData {
     if (up > 0) indices.push(a, b, c);
     else indices.push(a, c, b);
   };
+
+  // The join patches: the wedge between the band ends where roads meet, filled by the best road
+  // there. It used to be a disc of the road's half width, which stuck out past a bend and read as a
+  // blob at the end of a road (owner report 2026-11-16: "why there is a circle at the end"). Filling
+  // only the outline of the bands' own end corners keeps the patch inside the asphalt.
+  for (const node of world.roads.nodes.values()) {
+    const edges = world.roads.edgesAtNode(node.id);
+    if (edges.length < 2) continue;
+    // A roundabout draws its own ring and island, so the plain join patch is not needed there.
+    if (world.roads.junctions.has(node.id)) continue;
+    const corners = nodeEnds.get(node.id);
+    if (!corners || corners.length < 4) continue;
+    const winner = bestAt(node.id);
+    if (!winner) continue;
+    const edge = world.roads.edges.get(winner);
+    const type = edge && roadType(edge.typeId);
+    if (!edge || !type) continue;
+    const [r, g, b] = COLORS.get(edge.typeId) ?? [0.4, 0.4, 0.4];
+    const rgb = [r, g, b] as const;
+    const outline = corners.map((index) => {
+      const at = vertexAt(index);
+      return { x: at.x, z: at.z, y: at.y + CAP_LIFT };
+    });
+    const hull = convexHull(outline);
+    if (hull.length < 3) continue;
+    const midX = hull.reduce((sum, p) => sum + p.x, 0) / hull.length;
+    const midZ = hull.reduce((sum, p) => sum + p.z, 0) / hull.length;
+    const midY = hull.reduce((sum, p) => sum + p.y, 0) / hull.length;
+    const centre = push(midX, midY, midZ, 0, 1, 0, rgb);
+    const ring = hull.map((p) => push(p.x, p.y, p.z, 0, 1, 0, rgb));
+    for (let k = 0; k < ring.length; k += 1) flatTriangle(centre, ring[k], ring[(k + 1) % ring.length]);
+  }
 
   /** A flat disc at (x, z), y = height, in one colour. */
   const disc = (x: number, z: number, radius: number, y: number, rgb: readonly [number, number, number]) => {

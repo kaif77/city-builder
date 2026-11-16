@@ -610,6 +610,31 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.change?.addEdges).toHaveLength(1);
   });
 
+  it('a corner tighter than the road is wide runs straight into it, instead of curling', () => {
+    const world = flatWorld({ size: 32 });
+    // A four-lane drag that ends one cell off its line: the second leg is 8 m, less than the road is
+    // wide, so it cannot be rounded. It used to curl round an 8 m arc and read as a circle at the
+    // end of the road (owner report 2026-11-16).
+    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 12, z: 11 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.curve).toBeUndefined();
+    expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(0);
+    const command = roadCommand(world, plan);
+    expect(command).not.toBeNull();
+    if (command) new CommandBus().execute(command);
+    expect(world.roads.edges.size).toBe(2);
+    expect([...world.roads.edges.values()].some((edge) => edge.curve)).toBe(false);
+  });
+
+  it('still rounds a corner that has room for the road width', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 12, z: 16 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.curve?.turnDegrees).toBe(90);
+    expect(plan.curve?.radius ?? 0).toBeGreaterThanOrEqual(roadType('fourLane')?.widthCells ?? 2);
+    expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(1);
+  });
+
   it('a diagonal drag is two legs with a rounded corner, priced and undone as one road', () => {
     const world = flatWorld({ size: 32 });
     const before = world.treasury as number;

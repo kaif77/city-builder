@@ -28,6 +28,8 @@ without a licence that allows use in a commercial web game.
 
 | Bridge deck, railings, piers | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A level deck with 24 m ramps to both banks, a low railing wall on each edge and a pier every 24 m under a viaduct; flat-shaded boxes and quads generated in code. Sizes from the `art` block; no textures. |
 | Tunnel portals and mouths | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A frame of two pillars and a lintel at each tunnel end, with the deck rising to the surface over its last 24 m so the entrance is visible. Our own shapes and colours; no textures. |
+| Deck fascia, arch ribs, pylons and cables (F-2.4) | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A fascia beam under each deck edge; two arch ribs springing from the water with spandrel posts; two pylons with fanning cables on the longest spans. Plain beams and quads generated in code; sizes from the `art` block; no textures. |
+| Pier caps and footings, portal mouth and wing walls (F-2.4) | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A wider cap under the deck and a footing at the ground on every pier; a dark mouth face inside each portal frame and two wing walls splaying to the ground. Our own colours and shapes; no textures. |
 
 No third-party art, sprites, UI kits, sounds or fonts are included yet.
 The research screenshots in `/screenshots` are **not shipped** and are git-ignored.

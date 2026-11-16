@@ -28,6 +28,7 @@ Let roads cross water, valleys and hills, and pass over or under other roads. Th
 | Tunnel deeper than 40 m or longer than 1 km | `msg.structures.tunnelLimit` → "That tunnel is too deep or too long." |
 | Tunnel portal on a slope steeper than 35 % | `msg.structures.portalSteep` → "The tunnel entrance needs flatter ground." |
 | Two structures crossing at the same level | `msg.structures.sameLevel` → "Roads at the same height must meet at a junction." |
+| Two structures crossing under one structure's clearance (0.5 m to 6 m apart, so the decks cut through each other) | `msg.structures.bridgeClearance` → "Two decks need {metres} m between them to cross. Raise one of them, or leave a gap." |
 | Ramp would not fit before a junction | `msg.structures.rampTooShort` → "Not enough room to ramp down before the junction." |
 | Not enough money / locked | standard money and unlock messages |
 

@@ -7,6 +7,7 @@ import { isRoadTool } from '../engine/roads';
 import { isTerrainTool } from '../engine/terrainTools';
 import type { TerrainWorld } from '../engine/world';
 import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
+import { previewFrame } from './previewFrame';
 import { detectQuality } from './quality';
 import { buildRoadMesh } from './roadMesh';
 import {
@@ -452,8 +453,10 @@ export function CityScene(props: Props) {
     badHatch.renderOrder = 8;
     badBase.visible = false;
     badHatch.visible = false;
-    // A faint 5 x 5 grid around the hover marker while a road tool is armed (row C7).
-    const GRID_CELLS = 5;
+    // A faint grid around the hover marker while a road tool is armed (row C7). It is the footprint
+    // grown by one cell on every side, so the marker sits in the middle of it whatever its width
+    // (owner report 2026-11-16: a wide road's green square looked off-centre).
+
     const gridGeometry = new THREE.BufferGeometry();
     const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
     const localGrid = new THREE.LineSegments(gridGeometry, gridMat);
@@ -470,19 +473,17 @@ export function CityScene(props: Props) {
       geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
       return geometry;
     };
-    const showLocalGrid = (centre: TileCoord | null) => {
-      if (!centre) {
+    const showLocalGrid = (tiles: TileCoord[] | null) => {
+      const frame = tiles ? previewFrame(tiles, world.size) : null;
+      if (!frame) {
         localGrid.visible = false;
+        gridKey = '';
         return;
       }
-      const reach = Math.floor(GRID_CELLS / 2);
-      const key = `${world.revision}:${centre.x},${centre.z}`;
+      const { x0, x1, z0, z1 } = frame;
+      const key = `${world.revision}:${x0},${z0},${x1},${z1}`;
       if (key !== gridKey) {
         gridKey = key;
-        const x0 = Math.max(0, centre.x - reach);
-        const x1 = Math.min(world.size, centre.x + reach + 1);
-        const z0 = Math.max(0, centre.z - reach);
-        const z1 = Math.min(world.size, centre.z + reach + 1);
         const points: number[] = [];
         const at = (cx: number, cz: number) => [cx * m - half, world.cornerHeight(cx, cz) + 0.25, cz * m - half];
         for (let cx = x0; cx <= x1; cx += 1) {
@@ -648,8 +649,9 @@ export function CityScene(props: Props) {
         return;
       }
       const result = p.getPreview(tool, tile);
-      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop), result.badTiles);
-      showLocalGrid(isRoadTool(tool) ? tile : null);
+      const footprint = result.tiles.length ? result.tiles : [tile];
+      showFootprint(footprint, result.allowed, Boolean(result.road?.noop), result.badTiles);
+      showLocalGrid(isRoadTool(tool) ? footprint : null);
       p.onPreview(result, pointer.x, pointer.y);
     };
 

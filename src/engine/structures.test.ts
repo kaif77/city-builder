@@ -244,6 +244,71 @@ describe('two structures at one level', () => {
   });
 });
 
+describe('two decks may not cut through each other (owner report 2026-11-16)', () => {
+  /** A small lake from x 10..16, z 10..16: a street (64 m span) can bridge it both ways. */
+  function lakeWorld() {
+    const water: Array<{ x: number; z: number }> = [];
+    for (let x = 10; x <= 16; x += 1) for (let z = 10; z <= 16; z += 1) water.push({ x, z });
+    return flatWorld({ size: 32, water });
+  }
+
+  it('refuses a bridge drawn a little above another bridge (msg.structures.bridgeClearance)', () => {
+    const world = lakeWorld();
+    const first = planRoad(world, 'street', { x: 4, z: 13 }, { x: 22, z: 13 }, OPTS);
+    expect(first).toMatchObject({ allowed: true, structure: 'bridge' });
+    build(world, first);
+    // 17 m over a 15.5 m deck: 1.5 m apart, so the upper deck would slice through the railings.
+    const second = planRoadShape(world, 'street', { x: 13, z: 4 }, { x: 13, z: 22 }, level(7));
+    expect(second.reasonKey ?? 'allowed').toBe('msg.structures.bridgeClearance');
+    expect(second.badTiles?.length).toBe(1);
+  });
+
+  it('allows a deck that really clears the one below', () => {
+    const world = lakeWorld();
+    build(world, planRoad(world, 'street', { x: 4, z: 13 }, { x: 22, z: 13 }, OPTS));
+    // 24 m over the 15.5 m deck: 8.5 m of space, well over the 6 m clearance.
+    const second = planRoadShape(world, 'street', { x: 13, z: 4 }, { x: 13, z: 22 }, level(14));
+    expect(second.reasonKey ?? 'allowed').toBe('allowed');
+    expect(second.structure).toBe('bridge');
+    expect(second.deckMeters).toBeCloseTo(24, 1);
+  });
+
+  it('refuses an L corner that lands on another bridge', () => {
+    // The hole the old check had: the corner sat exactly on the other bridge's line, so the two
+    // straight centre lines never crossed and nothing was refused.
+    const water: Array<{ x: number; z: number }> = [];
+    for (let x = 8; x <= 24; x += 1) for (let z = 6; z <= 26; z += 1) water.push({ x, z });
+    const world = flatWorld({ size: 40, water });
+    build(world, planRoad(world, 'highway', { x: 2, z: 16 }, { x: 30, z: 16 }, OPTS));
+    const l = planRoadShape(world, 'highway', { x: 12, z: 4 }, { x: 20, z: 24 }, {
+      ...OPTS,
+      shape: 'straight',
+      snapAngle: false,
+    });
+    expect(l.allowed).toBe(false);
+  });
+
+  it('still lets a bridge grow from another bridge\'s end', () => {
+    const world = lakeWorld();
+    build(world, planRoad(world, 'street', { x: 4, z: 13 }, { x: 13, z: 13 }, OPTS));
+    const more = planRoad(world, 'street', { x: 13, z: 13 }, { x: 22, z: 13 }, OPTS);
+    expect(more.reasonKey ?? 'allowed').toBe('allowed');
+    build(world, more);
+    expect(edges(world)).toHaveLength(2);
+  });
+
+  it('refuses raising a bridge into the bridge above it', () => {
+    const world = lakeWorld();
+    build(world, planRoad(world, 'street', { x: 4, z: 13 }, { x: 22, z: 13 }, OPTS));
+    const above = planRoadShape(world, 'street', { x: 13, z: 4 }, { x: 13, z: 22 }, level(14));
+    expect(above.reasonKey ?? 'allowed').toBe('allowed');
+    build(world, above);
+    // Dragging along the lower bridge to lift it 4 m under the upper one is refused.
+    const raise = planRoadShape(world, 'street', { x: 4, z: 13 }, { x: 22, z: 13 }, level(18));
+    expect(raise.reasonKey ?? 'allowed').toBe('msg.structures.bridgeClearance');
+  });
+});
+
 describe('replacing a bridge by dragging along it', () => {
   it('keeps the road type, raises the deck and undoes in one step', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }] });

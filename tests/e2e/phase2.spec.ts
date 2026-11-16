@@ -1194,7 +1194,7 @@ test.describe('Phase 2 piece C-2.5a (Freebuff): bulldozing a road tile', () => {
     await page.mouse.down();
     await page.mouse.up();
     expect(await roadAt(page, row.x + 4, row.z)).toBe(false);
-    expect(await roadCount(page)).toBe(2);
+    expect(await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { structure?: string }> } } } }).__terra.world.roads.edges.values()].filter((e) => e.structure === 'bridge').length)).toBe(2);
     expect(await money(page)).toBeGreaterThan(moneyAfterRoad as number);
     await expect(page.getByTestId('toast')).toBeVisible();
 
@@ -1695,6 +1695,7 @@ test.describe('Phase 2 piece C-2.4 review pictures', () => {
               setCornerHeight: (x: number, z: number, value: number) => void;
               setWaterLevel: (x: number, z: number, level: number) => void;
               touch: () => void;
+              scenery: Array<{ x: number; z: number; w: number; d: number; removed?: boolean }>;
             };
           };
         }).__terra.world;
@@ -1759,5 +1760,216 @@ test.describe('Phase 2 piece C-2.4 review pictures', () => {
     await centerOn(page, row.x + 5, row.z + 2, 75, 0.42);
     await page.waitForTimeout(500);
     await page.screenshot({ path: 'docs/reviews/img/c24-tunnel.png' });
+  });
+});
+
+
+/** The middle of the newest road edge (of one structure kind), in cells, for a picture. */
+async function newestRoadMid(page: Page, structure?: string): Promise<{ x: number; z: number }> {
+  const spot = await page.evaluate((wanted: string | undefined) => {
+    const w = (window as unknown as {
+      __terra: {
+        world: {
+          cellMeters: number;
+          roads: {
+            edges: Map<string, { from: string; to: string; structure?: string }>;
+            nodes: Map<string, { x: number; z: number }>;
+          };
+        };
+      };
+    }).__terra.world;
+    let last: { from: string; to: string } | null = null;
+    for (const edge of w.roads.edges.values()) {
+      if (wanted && edge.structure !== wanted) continue;
+      last = edge;
+    }
+    const a = last ? w.roads.nodes.get(last.from) : null;
+    const b = last ? w.roads.nodes.get(last.to) : null;
+    if (!a || !b) return null;
+    return { x: (a.x + b.x) / 2 / w.cellMeters, z: (a.z + b.z) / 2 / w.cellMeters };
+  }, structure);
+  if (!spot) throw new Error('no road built');
+  return spot;
+}
+
+/** The middle of the water a bridge spans, in cells: the deck, ribs or pylons are always around it. */
+async function bridgeWaterMid(page: Page): Promise<{ x: number; z: number }> {
+  const spot = await page.evaluate(() => {
+    const w = (window as unknown as {
+      __terra: {
+        world: {
+          isWater: (x: number, z: number) => boolean;
+          cellFromIndex: (index: number) => { x: number; z: number };
+          roads: { edges: Map<string, { structure?: string; cells: number[] }> };
+        };
+      };
+    }).__terra.world;
+    let wet: Array<{ x: number; z: number }> = [];
+    for (const edge of w.roads.edges.values()) {
+      if (edge.structure !== 'bridge') continue;
+      const cells = edge.cells.map((index) => w.cellFromIndex(index)).filter((cell) => w.isWater(cell.x, cell.z));
+      if (cells.length > wet.length) wet = cells;
+    }
+    if (!wet.length) return null;
+    return {
+      x: wet.reduce((sum, cell) => sum + cell.x, 0) / wet.length,
+      z: wet.reduce((sum, cell) => sum + cell.z, 0) / wet.length,
+    };
+  });
+  if (!spot) throw new Error('no water under a bridge');
+  return spot;
+}
+
+test.describe('Phase 2 piece F-2.4 review pictures', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the F-2.4 review screenshots');
+
+  test('arch bridge, cable bridge, a pillar and a portal', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    const made = await page.evaluate(
+      ({ x, z }) => {
+        const world = (window as unknown as {
+          __terra: {
+            world: {
+              cellHeight: (x: number, z: number) => number;
+              setCornerHeight: (x: number, z: number, value: number) => void;
+              setWaterLevel: (x: number, z: number, level: number) => void;
+              touch: () => void;
+              scenery: Array<{ x: number; z: number; w: number; d: number; removed?: boolean }>;
+            };
+          };
+        }).__terra.world;
+        const dig = (cx: number, half: number, cz: number) => {
+          const level = world.cellHeight(cx, cz) - 1.2;
+          for (let dx = -half; dx <= half; dx += 1) {
+            for (let dz = -4; dz <= 4; dz += 1) {
+              for (let cdz = 0; cdz <= 1; cdz += 1) world.setCornerHeight(cx + dx, cz + dz + cdz, level - 3);
+              world.setWaterLevel(cx + dx, cz + dz, level);
+            }
+          }
+        };
+        const clear = (cx: number, half: number, cz: number) => {
+          for (const item of world.scenery) {
+            if (item.removed) continue;
+            if (item.x + item.w > cx - half - 1 && item.x < cx + half + 2 && item.z + item.d > cz - 5 && item.z < cz + 6) return false;
+          }
+          return true;
+        };
+        const arch = { x: x + 6, z: z - 6 };
+        let cable = { x: x + 30, z: z - 6 };
+        for (let step = 0; step < 12 && !clear(cable.x, 8, cable.z); step += 1) cable = { x: cable.x + 10, z: cable.z };
+        dig(arch.x, 4, arch.z);
+        dig(cable.x, 8, cable.z);
+        world.touch();
+        return { arch, cable };
+      },
+      { x: row.x, z: row.z },
+    );
+
+    /** Arm a road type, then fold the panel to its header so the whole map is free for the drag. */
+    const arm = async (tab: string, card: string) => {
+      if ((await page.getByTestId('tool-panel').count()) === 0) await page.keyboard.press('t');
+      if ((await page.getByTestId('road-collapse').getAttribute('aria-expanded')) === 'false') {
+        await page.getByTestId('road-collapse').click();
+      }
+      await page.getByTestId(`road-tab-${tab}`).click();
+      await page.getByTestId(`road-card-${card}`).click();
+      await page.getByTestId('road-collapse').click();
+    };
+    const drag = async (from: { x: number; z: number }, to: { x: number; z: number }) => {
+      const a = await cellPoint(page, from.x, from.z);
+      const b = await cellPoint(page, to.x, to.z);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 12 });
+      await page.mouse.up();
+    };
+
+    await centerOn(page, made.arch.x, made.arch.z, 150, 0.3);
+    await arm('wide', 'boulevard');
+    await drag({ x: made.arch.x - 7, z: made.arch.z }, { x: made.arch.x + 7, z: made.arch.z });
+    const archMid = await bridgeWaterMid(page);
+    await page.mouse.move(5, 400);
+    if ((await page.getByTestId('tool-panel').count()) > 0) await page.keyboard.press('t');
+    await centerOn(page, archMid.x, archMid.z, 130, 0.22);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: 'docs/reviews/img/f24-arch-bridge.png' });
+
+    await page.keyboard.press('t');
+    await centerOn(page, made.cable.x, made.cable.z, 260, 0.3);
+    await arm('highway', 'highway');
+    await drag({ x: made.cable.x - 11, z: made.cable.z }, { x: made.cable.x + 11, z: made.cable.z });
+    expect(
+      await page.evaluate(
+        () =>
+          [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { structure?: string }> } } } }).__terra.world.roads.edges.values()].filter(
+            (e) => e.structure === 'bridge',
+          ).length,
+      ),
+    ).toBe(2);
+    // A viaduct pillar and a tunnel portal on the free row.
+    await page.keyboard.press('t');
+    await centerOn(page, row.x + 5, row.z + 1, 150, 0.3);
+    await arm('streets', 'street');
+    await page.evaluate(() => {
+      const api = (window as unknown as { __terraRoad: { setProfile: (p: string) => void; setLevelOffset: (m: number) => void } }).__terraRoad;
+      api.setProfile('level');
+      api.setLevelOffset(5.4);
+    });
+    await drag({ x: row.x, z: row.z }, { x: row.x + 10, z: row.z });
+    const pillarMid = await newestRoadMid(page, 'viaduct');
+    await page.mouse.move(5, 400);
+    await centerOn(page, pillarMid.x, pillarMid.z, 80, 0.34);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'docs/reviews/img/f24-pillar.png' });
+
+    await page.keyboard.press('t');
+    await centerOn(page, row.x + 5, row.z + 2, 130, 0.3);
+    await arm('streets', 'street');
+    await page.evaluate(() => {
+      (window as unknown as { __terraRoad: { setProfile: (p: string) => void; setLevelOffset: (m: number) => void } }).__terraRoad.setProfile('level');
+      (window as unknown as { __terraRoad: { setLevelOffset: (m: number) => void } }).__terraRoad.setLevelOffset(-5.4);
+    });
+    await drag({ x: row.x, z: row.z + 2 }, { x: row.x + 10, z: row.z + 2 });
+    const portalMid = await newestRoadMid(page, 'tunnel');
+    await page.mouse.move(5, 400);
+    await centerOn(page, portalMid.x - 4, portalMid.z, 55, 0.36);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'docs/reviews/img/f24-portal.png' });
+  });
+});
+
+test.describe('Wide road hover frame (owner report 2026-11-16)', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the hover-frame pictures');
+
+  test('the grid frame is symmetric about the green marker', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 6, 90, 0.3);
+    const arm = async (tab: string, card: string) => {
+      if ((await page.getByTestId('tool-panel').count()) === 0) await page.keyboard.press('t');
+      if ((await page.getByTestId('road-collapse').getAttribute('aria-expanded')) === 'false') {
+        await page.getByTestId('road-collapse').click();
+      }
+      await page.getByTestId(`road-tab-${tab}`).click();
+      await page.getByTestId(`road-card-${card}`).click();
+      await page.getByTestId('road-collapse').click();
+    };
+    await arm('streets', 'street');
+    const narrow = await cellPoint(page, row.x + 4, row.z + 6);
+    await page.mouse.move(narrow.x, narrow.y);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/hover-1x1.png' });
+
+    await arm('wide', 'fourLane');
+    const wide = await cellPoint(page, row.x + 4, row.z + 6);
+    await page.mouse.move(wide.x, wide.y);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/hover-2x2.png' });
   });
 });

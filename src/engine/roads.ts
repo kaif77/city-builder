@@ -12,6 +12,7 @@ import {
   pierPoints,
   rampMetersFor,
   structureCostMult,
+  STRUCTURE_RULES,
   TUNNEL_RULES,
   VIADUCT_RULES,
   waterRunAlong,
@@ -593,6 +594,65 @@ interface StructureConflict {
 }
 
 /**
+ * How much space two decks need between them before they may cross (owner report 2026-11-16: a bridge
+ * drawn a little above another one put its deck and railings straight through the lower bridge).
+ * One deck may pass over another only when it clears it by the structure clearance in data.
+ */
+const STRUCTURE_DECK_CLEARANCE = Math.max(VIADUCT_RULES.clearanceMeters, STRUCTURE_RULES.bridge.clearanceMeters);
+
+/** The height of an edge's deck at the point nearest `at`: a bridge is level, a viaduct may slope. */
+function edgeDeckHeight(world: TerrainWorld, edge: RoadEdge, from: RoadNode, to: RoadNode, at: Pt): number {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const lengthSq = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((at.x - from.x) * dx + (at.z - from.z) * dz) / lengthSq));
+  return edgeHeightAt(world, edge, from, to, t);
+}
+
+/**
+ * Two structures may not cut through each other. A deck may cross another only when the two surfaces
+ * clear each other by `STRUCTURE_DECK_CLEARANCE`; the cells both structures claim are where to look,
+ * which also catches a corner or an arc landing on the other deck (the old check only looked where
+ * the two straight centre lines crossed, and skipped arcs entirely).
+ */
+function deckConflict(
+  world: TerrainWorld,
+  cells: TileCoord[],
+  heightAt: (point: Pt) => number,
+  skipEdgeId: string | null,
+  /** Ends where this road deliberately meets another (a bridge extended from a bridge's end). */
+  joins: Pt[] = [],
+): StructureConflict | null {
+  const net = world.roads;
+  for (const cell of cells) {
+    if (!world.inBounds(cell.x, cell.z)) continue;
+    for (const id of net.edgesAtCell(world.cellIndex(cell.x, cell.z))) {
+      if (id === skipEdgeId) continue;
+      const edge = net.edges.get(id);
+      if (!edge || !edge.structure) continue;
+      const from = net.nodes.get(edge.from);
+      const to = net.nodes.get(edge.to);
+      if (!from || !to) continue;
+      // Meeting an end node of the other structure is a join, not a collision.
+      if (joins.some((end) => Math.hypot(end.x - from.x, end.z - from.z) < 0.6 || Math.hypot(end.x - to.x, end.z - to.z) < 0.6)) continue;
+      const centre = tileCentre(cell);
+      const gap = heightAt(centre) - edgeDeckHeight(world, edge, from, to, centre);
+      // Nearly the same height: they belong in one junction, which structures do not make.
+      if (Math.abs(gap) < 0.5) return { reasonKey: 'msg.structures.sameLevel', badTiles: [cell] };
+      // Close but not equal: one deck would cut through the other's railings and fascia.
+      if (Math.abs(gap) < STRUCTURE_DECK_CLEARANCE) {
+        return {
+          reasonKey: 'msg.structures.bridgeClearance',
+          reasonVars: { metres: STRUCTURE_DECK_CLEARANCE },
+          badTiles: [cell],
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * What a structure may not do (spec road-structures.md aspect 3): two structures crossing at one
  * level, too little room under a viaduct, a pier on a building, a pier in deep water, or a ramp
  * that does not fit before a junction.
@@ -618,9 +678,8 @@ function structureConflict(
       const otherHeight = edgeHeightAt(world, edge, ea, eb, cut.alongEdge);
       const ours = heightAt(cut.at);
       const cell = cellAt(world, cut.at);
-      if (edge.structure && Math.abs(ours - otherHeight) < 1) {
-        return { reasonKey: 'msg.structures.sameLevel', badTiles: [cell] };
-      }
+      // Two structures cutting through each other is `deckConflict`'s job, so it also catches the
+      // shapes whose two centre lines do not cross.
       if (structure === 'viaduct' && !edge.structure && ours - otherHeight < VIADUCT_RULES.clearanceMeters) {
         return { reasonKey: 'msg.structures.clearance', badTiles: [cell] };
       }
@@ -692,6 +751,23 @@ function planStructureReplacement(
       : shapeOptions.heights
         ? [shapeOptions.heights.from, shapeOptions.heights.to]
         : undefined;
+  // Raising or lowering a deck may not drive it through another structure's deck either.
+  const deckAt = (point: Pt): number => {
+    if (!levels || levels.length < 2) return world.heightAt(point.x / CELL_METERS, point.z / CELL_METERS);
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const lengthSq = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.z - from.z) * dz) / lengthSq));
+    return levels[0] + (levels[levels.length - 1] - levels[0]) * t;
+  };
+  const deckHit = deckConflict(world, cells, deckAt, edge.id);
+  if (deckHit) {
+    return refuse(oldType.id, cells, deckHit.reasonKey, deckHit.reasonVars, {
+      lengthMeters: length,
+      badTiles: deckHit.badTiles,
+      structure,
+    });
+  }
   const next = buildEdge(world, net.newEdgeId(), from, to, oldType, options.day, edge, mid, {
     profile: structure === 'bridge' ? 'level' : shapeOptions.profile ?? 'level',
     levels,
@@ -825,7 +901,9 @@ export function planBetween(
   }
   if (structure) {
     const ourHeight = structure === 'bridge' ? () => deckMeters ?? 0 : heightAtPoint;
-    const conflict = structureConflict(world, type, start, end, mid, structure, ourHeight, length);
+    const conflict =
+      structureConflict(world, type, start, end, mid, structure, ourHeight, length) ??
+      deckConflict(world, shape.cells, ourHeight, null, [start, end]);
     if (conflict) {
       return refuse(typeId, shape.cells, conflict.reasonKey, conflict.reasonVars, {
         lengthMeters: length,
@@ -1526,6 +1604,26 @@ function planLegs(
   const leg1 = Math.hypot(S.x - C.x, S.z - C.z);
   const leg2 = Math.hypot(E.x - C.x, E.z - C.z);
   const d = cornerCut(type, leg1, leg2);
+  // A corner whose radius is smaller than the road is wide cannot be a bend: on a wide road it drew
+  // an 8 m hook that curled round and read as a circle at the end of the road (owner report
+  // 2026-11-16: "why there is a circle at the end"). Those two legs run straight into the corner
+  // instead, and the join patch fills the corner square, the way it already does when the corner
+  // lands on a road.
+  if (d < type.widthCells * CELL_METERS) {
+    const tightCorner = snapAtPoint(world, corner, tileCentre(corner));
+    const tightStart = snapPoint(world, start);
+    const tightEnd = snapPoint(world, end);
+    const tightPlans: RoadPlan[] = [
+      planBetween(world, type, tightStart, tightCorner, ends, options, betweenDesign(line, tightStart, tightCorner, side)),
+      planBetween(world, type, tightCorner, tightEnd, ends, options, betweenDesign(line, tightCorner, tightEnd, side)),
+    ];
+    return withDesign(
+      combinePlans(world, typeId, tightPlans, options, undefined, [legLength(start, corner), legLength(corner, end)]),
+      line,
+      tightPlans,
+      side,
+    );
+  }
   const u1 = unit(sub(S, C));
   const u2 = unit(sub(E, C));
   const t1: Pt = { x: C.x + u1.x * d, z: C.z + u1.z * d };

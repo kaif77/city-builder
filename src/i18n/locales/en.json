@@ -183,6 +183,7 @@
       "tunnelLimit": "That tunnel is too deep or too long. Keep it within 40 m deep and 1 km long.",
       "portalSteep": "The tunnel mouth needs flatter ground.",
       "sameLevel": "Two roads at the same height have to meet at a junction instead.",
+      "bridgeClearance": "Two decks need {metres} m between them to cross. Raise one of them, or leave a gap.",
       "rampTooShort": "There is no room to ramp down before the junction."
     },
     "junctions": {

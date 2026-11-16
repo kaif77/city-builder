@@ -56,6 +56,17 @@ describe('bridge art (C-2.4)', () => {
     expect(piers.length).toBeGreaterThanOrEqual(8);
   });
 
+  it('holds a two-cell road deck level over the water', () => {
+    // A boulevard's drawn band sits half a cell to the side of its line, so the old water test
+    // missed the river and let the deck follow the ground (found by F-2.4).
+    const world = flatWorld({ size: 48, water: Array.from({ length: 9 }, (_, i) => ({ x: 8 + i, z: 12 })) });
+    build(world, planRoad(world, 'boulevard', { x: 2, z: 12 }, { x: 22, z: 12 }, OPTS));
+    const all = vertices(buildRoadMesh(world), world);
+    const deck = 15.62;
+    const overWater = all.filter((v) => v.x > 76 && v.x < 124);
+    expect(overWater.filter((v) => Math.abs(v.y - deck) < 0.25).length).toBeGreaterThan(3);
+  });
+
   it('a bridge crossing dry ground after the lake drains still draws its deck', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }] });
     build(world, planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS));
@@ -107,5 +118,88 @@ describe('tunnel art (C-2.4)', () => {
     expect(surface.some((v) => v.x < 60)).toBe(true);
     expect(surface.some((v) => v.x > 170)).toBe(true);
     expect(all.filter((v) => v.x > 120 && v.x < 140).every((v) => v.y < ground - 3)).toBe(true);
+  });
+});
+
+describe('bridge shape by span (F-2.4)', () => {
+  it('hangs a fascia under the deck edge of a short beam bridge', () => {
+    const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }] });
+    build(world, planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS));
+    const all = vertices(buildRoadMesh(world), world);
+    const deck = 15.5;
+    const fascia = all.filter((v) => Math.abs(v.y - (deck - STRUCTURE_ART.deckFasciaMeters)) < 0.2);
+    expect(fascia.length).toBeGreaterThan(4);
+    // A beam bridge has no ribs or pylons: nothing but the railing rises above the deck.
+    expect(all.every((v) => v.y < deck + STRUCTURE_ART.railingHeightMeters + 0.3)).toBe(true);
+  });
+
+  it('hangs arch ribs below a span over 64 m and above the water', () => {
+    const world = flatWorld({ size: 48, water: Array.from({ length: 9 }, (_, i) => ({ x: 8 + i, z: 12 })) });
+    build(world, planRoad(world, 'boulevard', { x: 2, z: 12 }, { x: 22, z: 12 }, OPTS));
+    const all = vertices(buildRoadMesh(world), world);
+    const deck = 15.5;
+    const water = 7.5;
+    const crown = deck - STRUCTURE_ART.archCrownBelowDeckMeters;
+    // The middle of the water run has nothing else low: the band there is the deck, and the ramps
+    // are 24 m beyond the banks.
+    const middle = all.filter((v) => v.x > 84 && v.x < 140 && Math.abs(v.y - crown) < 0.9);
+    expect(middle.length).toBeGreaterThan(2);
+    expect(middle.every((v) => v.y > water)).toBe(true);
+    // The ribs alone reach that low; nothing shoots up like a pylon.
+    expect(all.every((v) => v.y < deck + STRUCTURE_ART.railingHeightMeters + 0.3)).toBe(true);
+  });
+
+  it('raises two pylons with cables to the deck on a span over 128 m', () => {
+    const world = flatWorld({ size: 64, water: Array.from({ length: 20 }, (_, i) => ({ x: 10 + i, z: 20 })) });
+    build(world, planRoad(world, 'highway', { x: 2, z: 20 }, { x: 38, z: 20 }, { ...OPTS, mode: 'sandbox' }));
+    const all = vertices(buildRoadMesh(world), world);
+    const deck = 15.5;
+    const high = all.filter((v) => v.y > deck + 10);
+    expect(high.length).toBeGreaterThan(8);
+    // Two towers, far apart along the bridge.
+    const xs = [...new Set(high.map((v) => Math.round(v.x)))].sort((a, b) => a - b);
+    const clusters: number[][] = [];
+    for (const x of xs) {
+      const last = clusters[clusters.length - 1];
+      if (last && x - last[last.length - 1] <= 6) last.push(x);
+      else clusters.push([x]);
+    }
+    expect(clusters.length).toBe(2);
+    // The cables come down to the deck itself, just above it, spread along the span.
+    const ends = all.filter((v) => v.y > deck + 0.1 && v.y < deck + 0.35);
+    expect(new Set(ends.map((v) => Math.round(v.x / 8))).size).toBeGreaterThan(3);
+  });
+});
+
+describe('viaduct pillar details (F-2.4)', () => {
+  it('gives every pier a cap and a footing wider than its shaft', () => {
+    const world = flatWorld();
+    build(world, planRoadShape(world, 'street', { x: 4, z: 10 }, { x: 28, z: 10 }, level(5.4)));
+    const all = vertices(buildRoadMesh(world), world);
+    const deck = 15.4;
+    const caps = all.filter((v) => Math.abs(v.y - (deck - STRUCTURE_ART.pierCapMeters)) < 0.15);
+    const feet = all.filter((v) => Math.abs(v.y - (10 - 0.6 + STRUCTURE_ART.pierFootingMeters)) < 0.15);
+    expect(caps.length).toBeGreaterThan(3);
+    expect(feet.length).toBeGreaterThan(3);
+    // A cap reaches wider across the road than the shaft does.
+    const shaftHalf = STRUCTURE_ART.pierDepthMeters / 2;
+    expect(Math.max(...caps.map((v) => Math.abs(v.z - 84)))).toBeGreaterThan(shaftHalf + 0.3);
+    expect(Math.max(...feet.map((v) => Math.abs(v.z - 84)))).toBeGreaterThan(shaftHalf + 0.5);
+  });
+});
+
+describe('tunnel portal hood (F-2.4)', () => {
+  it('draws a dark mouth inside the frame and wing walls either side', () => {
+    const world = flatWorld();
+    build(world, planRoadShape(world, 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, level(-5.4)));
+    const all = vertices(buildRoadMesh(world), world);
+    const ground = 10;
+    const zCentre = 10 * 8 + 4;
+    // The mouth face fills the opening under the lintel at each end of the tunnel.
+    const mouth = all.filter((v) => v.y > ground + 2.5 && v.y < ground + STRUCTURE_ART.portalHeightMeters - 0.8);
+    expect(mouth.length).toBeGreaterThan(3);
+    // Wing walls splay out past the portal frame, down near the ground.
+    const wings = all.filter((v) => v.y < ground + 0.4 && Math.abs(v.z - zCentre) > 6.5);
+    expect(wings.length).toBeGreaterThan(3);
   });
 });
