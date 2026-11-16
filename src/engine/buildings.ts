@@ -1,6 +1,6 @@
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
-import { type ZoneLot, lotsOf } from './lots';
+import { type LotEdge, type ZoneLot, lotsOf } from './lots';
 import { zoneValue } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -52,6 +52,18 @@ export interface BuildingRecord {
   capacity: number;
   residents: number;
   jobs: number;
+  /** Growth put it here on its own; the player placed it from a card (P-3.5). */
+  placedBy: 'growth' | 'player';
+  /** The card a placed building came from (null when it grew). */
+  cardId: string | null;
+  /** Which look of the card it uses (0 when it grew). */
+  variant: number;
+  /** The side its front faces; a grown lot faces its road. */
+  front: LotEdge | null;
+  /** What the player paid for it, for the refund rule; 0 when it grew. */
+  paid: number;
+  /** The day it was placed; 0 when it grew. */
+  placedDay: number;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
@@ -76,7 +88,12 @@ export function buildingDef(typeId: string, densityId: string): BuildingForm | n
 
 /** Construction days from the size of the lot and the floors the form needs (0.5 to 2 days). */
 export function constructionDaysFor(def: BuildingForm, cells: number): number {
-  const raw = def.floors * BUILDING_RULES.daysPerFloor + cells * BUILDING_RULES.daysPerCell;
+  return constructionDaysForSize(cells, def.floors);
+}
+
+/** Construction time for any footprint: a placed building picks its own floors (P-3.5). */
+export function constructionDaysForSize(cells: number, floors: number): number {
+  const raw = floors * BUILDING_RULES.daysPerFloor + cells * BUILDING_RULES.daysPerCell;
   const clamped = Math.min(BUILDING_RULES.maxDays, Math.max(BUILDING_RULES.minDays, raw));
   return Math.round(clamped * 100) / 100;
 }
@@ -118,7 +135,7 @@ export function lotReadyToGrow(world: TerrainWorld, lot: ZoneLot, demand: Demand
 }
 
 /** Trees under a new building are cut, the same as under a road (P-3.4, found while playing). */
-function cutTrees(world: TerrainWorld, cells: TileCoord[]): void {
+export function cutTreesAt(world: TerrainWorld, cells: TileCoord[]): void {
   const keys = new Set(cells.map((cell) => `${cell.x},${cell.z}`));
   const kept = world.trees.filter((tree) => !keys.has(`${Math.floor(tree.x)},${Math.floor(tree.z)}`));
   if (kept.length === world.trees.length) return;
@@ -156,10 +173,16 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
     capacity: isHome ? def.residents : def.jobs,
     residents: 0,
     jobs: 0,
+    placedBy: 'growth',
+    cardId: null,
+    variant: 0,
+    front: lot.frontage?.edge ?? null,
+    paid: 0,
+    placedDay: 0,
   };
   world.buildings.push(building);
   for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);
-  cutTrees(world, cells);
+  cutTreesAt(world, cells);
   world.touchBuildings();
   return building;
 }
@@ -237,6 +260,8 @@ export function buildingById(world: TerrainWorld, id: string): BuildingRecord | 
 
 /** True when the zone under a building is no longer the zone it was grown for (zoning §21). */
 export function buildingWrongZone(world: TerrainWorld, building: BuildingRecord): boolean {
+  // A building the player placed belongs to no zone, so no zone can be wrong under it.
+  if (building.placedBy === 'player') return false;
   for (const cell of building.cells) {
     if (world.zoneValueAt(cell.x, cell.z) !== building.zoneValue) return true;
   }
@@ -355,6 +380,13 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       capacity,
       residents: Number.isFinite(Number(item.residents)) ? Number(item.residents) : 0,
       jobs: Number.isFinite(Number(item.jobs)) ? Number(item.jobs) : 0,
+      // Older saves only ever held grown buildings (save version 5 and below).
+      placedBy: item.placedBy === 'player' ? 'player' : 'growth',
+      cardId: typeof item.cardId === 'string' && item.cardId ? item.cardId : null,
+      variant: Number.isFinite(Number(item.variant)) ? Number(item.variant) : 0,
+      front: item.front === 'N' || item.front === 'S' || item.front === 'E' || item.front === 'W' ? item.front : null,
+      paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
+      placedDay: Number.isFinite(Number(item.placedDay)) ? Number(item.placedDay) : 0,
     };
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);

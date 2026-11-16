@@ -13,6 +13,16 @@ import {
   type RoadSide,
 } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
+import { buildingById } from './buildings';
+import {
+  PLACE_TOOL,
+  placeCardOf,
+  planPlacement,
+  planStretch,
+  type PlacementPlan,
+  type StretchPlan,
+} from './placed';
+import type { LotEdge } from './lots';
 import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -40,6 +50,15 @@ export interface PreviewOptions {
   /** The roundabout tool: the chosen size and island (F-2.3). */
   roundaboutSize?: string;
   roundaboutIsland?: string;
+  /** The place tool: the card being placed, where the drag began, and the floors picked (P-3.5). */
+  cardId?: string;
+  placeStart?: TileCoord | null;
+  /** The look picked on the panel, and the front the player turned (P-3.5 step 3). */
+  variant?: number;
+  front?: LotEdge | null;
+  /** Set while the press began on one of the player's placed buildings: that building is stretched. */
+  stretchBuildingId?: string | null;
+  floors?: number;
   /** The zone brush: the byte the picked type and density store (P-3.1). */
   zoneValue?: number;
   /** Which zone brush is active (P-3.2): rectangle, whole block, or freehand line. */
@@ -121,6 +140,26 @@ export interface PreviewResult {
   };
   /** The junction under the roundabout tool, and what the plan there would do. */
   junction?: RoundaboutHoverInfo;
+  /** Place tool: the building the outline would put down, its size, price and people. */
+  place?: {
+    cardId: string;
+    nameKey: string;
+    w: number;
+    d: number;
+    floors: number;
+    variant: number;
+    /** The side the door will face (a stretched building keeps its own). */
+    front: LotEdge;
+    capacity: number;
+    measure: 'residents' | 'jobs';
+    price: number;
+    /** Stretching an existing placed building: the money difference (positive = to pay). */
+    stretching?: boolean;
+    delta?: number;
+    atLimit: boolean;
+    /** The plan itself, so the screen commits exactly what the pill promised. */
+    plan: PlacementPlan | StretchPlan;
+  };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
     deleting: boolean;
@@ -212,6 +251,73 @@ export function previewForTool(
       reasonVars: hover.reasonVars,
       badTiles: hover.badTiles,
       junction: hover.info ?? undefined,
+    };
+  }
+
+  if (tool === PLACE_TOOL) {
+    const card = placeCardOf(options.cardId);
+    if (!card) return { tool, tiles: tile ? [{ x: tile.x, z: tile.z }] : [], allowed: false, reasonKey: 'msg.place.noCard' };
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const placeOptions = {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+      residents: options.residents ?? world.population,
+      variant: options.variant,
+      front: options.front,
+    };
+    // A press that began on one of the player's placed buildings stretches it (P-3.5 step 3).
+    if (options.stretchBuildingId) {
+      const building = buildingById(world, options.stretchBuildingId);
+      const stretch = building ? planStretch(world, building, options.placeStart ?? tile, tile, placeOptions) : null;
+      if (building && stretch) {
+        return {
+          tool,
+          tiles: stretch.tiles,
+          allowed: stretch.allowed,
+          reasonKey: stretch.reasonKey,
+          reasonVars: stretch.reasonVars,
+          warningKey: stretch.warningKey,
+          place: {
+            cardId: stretch.card.id,
+            nameKey: stretch.card.nameKey,
+            w: stretch.w,
+            d: stretch.d,
+            floors: stretch.floors,
+            variant: building.variant,
+            front: building.front ?? 'S',
+            capacity: stretch.capacity,
+            measure: card.typeId === 'homes' ? 'residents' : 'jobs',
+            price: stretch.price,
+            stretching: true,
+            delta: stretch.delta,
+            atLimit: stretch.atLimit,
+            plan: stretch,
+          },
+        };
+      }
+    }
+    const plan = planPlacement(world, card, options.placeStart ?? tile, tile, options.floors ?? card.floors.default, placeOptions);
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      warningKey: plan.warningKey,
+      place: {
+        cardId: card.id,
+        nameKey: card.nameKey,
+        w: plan.w,
+        d: plan.d,
+        floors: plan.floors,
+        variant: plan.variant,
+        front: plan.front,
+        capacity: plan.capacity,
+        measure: card.typeId === 'homes' ? 'residents' : 'jobs',
+        price: plan.price,
+        atLimit: plan.atLimit,
+        plan,
+      },
     };
   }
 

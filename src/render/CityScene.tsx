@@ -14,6 +14,7 @@ import { buildZoneMesh } from './zoneMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh } from './buildingMesh';
 import { lotsOf } from '../engine/lots';
+import { PLACE_TOOL } from '../engine/placed';
 import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
@@ -837,7 +838,11 @@ export function CityScene(props: Props) {
         rmbMoved = 0;
       } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
         dragging = 'pan';
-      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === 'bulldoze')) {
+      } else if (
+        event.button === 0 &&
+        tool &&
+        (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === 'bulldoze' || tool === PLACE_TOOL)
+      ) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
           dragging = 'stroke';
@@ -862,6 +867,7 @@ export function CityScene(props: Props) {
         if (
           (isRoadTool(propsRef.current.armedTool) ||
             propsRef.current.armedTool === 'bulldoze' ||
+            propsRef.current.armedTool === PLACE_TOOL ||
             isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {

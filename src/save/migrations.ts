@@ -110,6 +110,28 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (!Array.isArray(next.buildings)) next.buildings = [];
     return next;
   },
+  // 5 -> 6: placed buildings (step P-3.5). Every building now says who put it there; a version 5
+  // save only ever held grown buildings, so `placedBy: 'growth'` is the honest default and the
+  // card fields stay empty until a player places something.
+  5: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 6;
+    if (Array.isArray(next.buildings)) {
+      next.buildings = (next.buildings as Array<Record<string, unknown>>).map((building) => {
+        if (!building || typeof building !== 'object') return building;
+        return {
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: null,
+          paid: 0,
+          placedDay: 0,
+          ...building,
+        };
+      });
+    }
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

@@ -67,7 +67,18 @@ import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
-import { ageLots, lotDecayCommand, lotsSummary, type LotAges } from '../engine/lots';
+import { PlacePanel } from './PlacePanel';
+import {
+  PLACE_TOOL,
+  placeCommand,
+  planPlacement,
+  planStretch,
+  rotateFront,
+  stretchCommand,
+  stretchTarget,
+} from '../engine/placed';
+import { PLACED_CARDS, cardsInCategory, placedCard, type PlacedCard } from '../engine/placedBuildings';
+import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
 import { bulldozeBuildingCommand, buildingsSummary, growCity } from '../engine/buildings';
 import {
   DEZONE_TOOL,
@@ -314,6 +325,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
   const zonePickRef = useRef(zonePick);
   zonePickRef.current = zonePick;
+  /**
+   * The card being placed, its floors, its look and the front the player turned (P-3.5); a click
+   * places the card's own size and `front: null` means "face the nearest street".
+   */
+  const [placePick, setPlacePick] = useState({
+    cardId: PLACED_CARDS[0].id,
+    floors: PLACED_CARDS[0].floors.default,
+    variant: 0,
+    front: null as LotEdge | null,
+  });
+  const placePickRef = useRef(placePick);
+  placePickRef.current = placePick;
+  /** Where a placement drag began, so the outline grows from the anchor. */
+  const placeDragRef = useRef<TileCoord | null>(null);
+  /** The placed building a press began on: letting go stretches it instead of placing a new one. */
+  const stretchRef = useRef<string | null>(null);
+  /** The front the last preview showed, so R turns it from what is on screen. */
+  const lastPlaceFrontRef = useRef<LotEdge | null>(null);
   /** A box over more than 10 road tiles, waiting for the player's Remove. */
   const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
   // Putting the bulldoze tool away always drops a pending box.
@@ -588,6 +617,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     roadDragRef.current = null;
   }, [armedTool, finishStroke]);
 
+  // A placement outline is dropped when the tool changes, and only then: this effect must not
+  // depend on anything that re-renders during a drag, or the anchor is lost before the release.
+  useEffect(() => {
+    placeDragRef.current = null;
+    stretchRef.current = null;
+  }, [armedTool]);
+
   const handleUndo = useCallback(() => {
     finishStroke();
     // Name what went back, in our own words: "Undone: Road" (F-2.5).
@@ -661,6 +697,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         zoneValue: zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId),
         zoneBrush: zoneBrushRef.current,
         zoneTiles: zoneTrailRef.current ?? undefined,
+        cardId: placePickRef.current.cardId,
+        placeStart: placeDragRef.current,
+        floors: placePickRef.current.floors,
+        variant: placePickRef.current.variant,
+        front: placePickRef.current.front,
+        stretchBuildingId: stretchRef.current,
       });
     },
     [editorOptions, junctionOptions, world],
@@ -674,6 +716,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (tool && isZoneTool(tool)) {
         zoneDragRef.current = tile;
         if (zoneBrushRef.current === 'paint') zoneTrailRef.current = [tile];
+        return true;
+      }
+      // A building card: the press is the anchor of the footprint, released to place (P-3.5).
+      // Pressing one of your own placed buildings stretches it instead (step 3).
+      if (tool === PLACE_TOOL) {
+        placeDragRef.current = tile;
+        stretchRef.current = stretchTarget(world, tile)?.id ?? null;
         return true;
       }
       // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
@@ -733,6 +782,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       // A zone rectangle does its work on release; the pointer moves only redraw the preview.
       if (zoneDragRef.current) return;
+      // A placement outline grows on release too: the pointer only moves the green footprint.
+      if (placeDragRef.current) return;
       // The pencil Curve: remember every tile the pointer is over, so the trail becomes the road.
       if (roadDragRef.current && roadShapeRef.current === 'curve') {
         const trail = trailRef.current ?? [roadDragRef.current];
@@ -1084,10 +1135,78 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, reasonText, showToast, t, world],
   );
 
+  /** Let go of a footprint: one building, one charge, one undo step (P-3.5). */
+  const commitPlacement = useCallback(
+    (tile: TileCoord | null) => {
+      const start = placeDragRef.current;
+      const stretchId = stretchRef.current;
+      placeDragRef.current = null;
+      stretchRef.current = null;
+      if (!start) return;
+      // Pressing one of your own placed buildings: resize it where it stands (P-3.5 step 3).
+      if (stretchId) {
+        const building = world.buildingById(stretchId);
+        const plan = building
+          ? planStretch(world, building, start, tile ?? start, {
+              mode: world.meta.mode,
+              money: world.treasury,
+              residents: world.population,
+            })
+          : null;
+        if (!building || !plan) return;
+        if (!plan.allowed) {
+          if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+          return;
+        }
+        const command = stretchCommand(world, plan);
+        if (!command) return;
+        busRef.current.execute(command);
+        const name = String(t(plan.card.nameKey));
+        showToast(
+          plan.delta > 0
+            ? t('toast.buildingStretched', { name, cost: formatMoney(plan.delta) })
+            : plan.delta < 0
+              ? t('toast.buildingStretchedBack', { name, amount: formatMoney(-plan.delta) })
+              : t('toast.buildingStretchedFree', { name }),
+        );
+        afterHistory();
+        refreshPreviewNow();
+        return;
+      }
+      const card = placedCard(placePickRef.current.cardId);
+      if (!card) return;
+      const plan = planPlacement(world, card, start, tile ?? start, placePickRef.current.floors, {
+        mode: world.meta.mode,
+        money: world.treasury,
+        residents: world.population,
+      });
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = placeCommand(world, plan, { day: clockRef.current.day, mode: world.meta.mode });
+      if (!command) return;
+      busRef.current.execute(command);
+      const name = String(t(card.nameKey));
+      showToast(
+        plan.price > 0
+          ? t('toast.buildingPlaced', { name, cost: formatMoney(plan.price) })
+          : t('toast.buildingPlacedFree', { name }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
       if (zoneDragRef.current) {
         commitZone(tile);
+        return;
+      }
+      if (placeDragRef.current) {
+        commitPlacement(tile);
         return;
       }
       if (armedRef.current === 'bulldoze') {
@@ -1097,13 +1216,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitBulldoze, commitRoad, commitZone, finishStroke],
+    [commitBulldoze, commitPlacement, commitRoad, commitZone, finishStroke],
   );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool)) return;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
       // The roundabout tool: a click picks the junction under the pointer and opens its popover.
       if (isRoundaboutTool(tool)) {
         const hover = previewForTool(tool, tile, world, {
@@ -1158,8 +1277,64 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
     if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
     // The zone brush is ready with its panel too, so the green square shows at once (P-3.1).
-    if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
-  }, []);
+          if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
+    // A building category opens its cards and arms the first one, so the outline shows at once.
+    const cards = cardsInCategory(id);
+    if (cards.length > 0) {
+      setPlacePick({ cardId: cards[0].id, floors: cards[0].floors.default, variant: 0, front: null });
+      setArmedTool(PLACE_TOOL);
+      refreshPreviewNow();
+    }
+  }, [refreshPreviewNow]);
+
+  /** A building card: pick it, arm the tool and reset floors, look and front to the card's own (P-3.5). */
+  const pickPlaceCard = useCallback(
+    (card: PlacedCard) => {
+      setPlacePick({ cardId: card.id, floors: card.floors.default, variant: 0, front: null });
+      setArmedTool(PLACE_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** `[` / `]` while a card is armed: one floor at a time, stopping at the card's limit with a reason. */
+  const stepPlaceFloors = useCallback(
+    (direction: 1 | -1) => {
+      const card = placedCard(placePickRef.current.cardId);
+      if (!card) return;
+      const next = placePickRef.current.floors + direction;
+      if (next < card.floors.min || next > card.floors.max) {
+        showToast(t('msg.place.floorLimit', { min: card.floors.min, max: card.floors.max }));
+        return;
+      }
+      setPlacePick((current) => ({ ...current, floors: next }));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, showToast, t],
+  );
+
+  /** Tab (or the panel's arrows): the next look the card offers (P-3.5 step 3). */
+  const cyclePlaceVariant = useCallback(
+    (direction: 1 | -1) => {
+      const card = placedCard(placePickRef.current.cardId);
+      if (!card || card.variants <= 1) return;
+      setPlacePick((current) => ({
+        ...current,
+        variant: (((current.variant + direction) % card.variants) + card.variants) % card.variants,
+      }));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** R: turn the front (the door's side), starting from the side the preview is showing. */
+  const rotatePlaceFront = useCallback(() => {
+    setPlacePick((current) => ({
+      ...current,
+      front: rotateFront(current.front ?? lastPlaceFrontRef.current ?? 'S'),
+    }));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
 
   /** A zone card: the lock is read from the data, so the toast and the tile agree. */
   const pickZoneType = useCallback(
@@ -1288,6 +1463,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (unsavedPrompt) return;
+      // A building card's own keys (P-3.5 step 3): [ ] floors, Tab look, R front. Handled before
+      // the hotkey table because Tab is unbound and [ ] / R belong to other tools otherwise.
+      if (armedTool === PLACE_TOOL) {
+        const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+        if (plain && (event.key === '[' || event.key === ']')) {
+          event.preventDefault();
+          stepPlaceFloors(event.key === ']' ? 1 : -1);
+          return;
+        }
+        if (plain && !event.shiftKey && event.key.toLowerCase() === 'r') {
+          event.preventDefault();
+          rotatePlaceFront();
+          return;
+        }
+        if (plain && event.key === 'Tab') {
+          event.preventDefault();
+          cyclePlaceVariant(event.shiftKey ? -1 : 1);
+          return;
+        }
+      }
       const action = actionForEvent(event);
       if (!action) return;
 
@@ -1450,6 +1645,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     cycleRoadProfile,
     cycleRoadSide,
     stepLevel,
+    stepPlaceFloors,
+    cyclePlaceVariant,
+    rotatePlaceFront,
   ]);
 
   const requestNewCity = useCallback(() => {
@@ -1462,6 +1660,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   }, [finishStroke, onNewCity]);
 
   const handlePreview = useCallback((result: PreviewResult | null, x: number, y: number) => {
+    // Remember the front on screen, so R turns from it rather than from a fixed side.
+    if (result?.place) lastPlaceFrontRef.current = result.place.front;
     setPreview(result ? { result, x, y } : null);
   }, []);
 
@@ -1648,6 +1848,45 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }),
     );
   };
+  /** The place tool's pill: the card, its size, its floors, its people and its price. */
+  const placeLabel = (result: PreviewResult): string => {
+    const info = result.place;
+    if (!info) return '';
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const name = String(t(info.nameKey));
+    if (info.stretching) {
+      const delta = info.delta ?? 0;
+      const price =
+        delta > 0
+          ? t('place.toPay', { cost: formatMoney(delta) })
+          : delta < 0
+            ? t('place.back', { amount: formatMoney(-delta) })
+            : t('place.noChange');
+      const text = String(
+        t('place.stretchLive', { name, size: t('place.size', { w: info.w, d: info.d }), price }),
+      );
+      if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+      if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
+      return text;
+    }
+    const people = String(
+      t(info.measure === 'residents' ? 'place.people' : 'place.jobs', { n: info.capacity }),
+    );
+    const price = info.price === 0 ? String(t('place.free')) : formatMoney(info.price);
+    const text = String(
+      t('place.live', {
+        name,
+        size: t('place.size', { w: info.w, d: info.d }),
+        floors: t('place.floors', { n: info.floors }),
+        people,
+        price,
+      }),
+    );
+    if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+    if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
+    return text;
+  };
+
   /** The zone brush's pill: what one drag would paint or clear, and anything left alone. */
   const zoneLabel = (result: PreviewResult): string => {
     const info = result.zone;
@@ -1664,6 +1903,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const previewText = preview
     ? noteShown
       ? String(pillNote)
+      : preview.result.place
+      ? placeLabel(preview.result)
       : preview.result.zone
       ? zoneLabel(preview.result)
       : preview.result.road
@@ -1856,6 +2097,27 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onPickDensity={pickZoneDensity}
           onPickBrush={pickZoneBrush}
           onPickDezone={pickDezone}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel && cardsInCategory(openPanel).length > 0 ? (
+        <PlacePanel
+          categoryId={openPanel}
+          pickedCardId={placePick.cardId}
+          floors={placePick.floors}
+          variant={placePick.variant}
+          front={placePick.front}
+          onFloors={stepPlaceFloors}
+          onVariant={cyclePlaceVariant}
+          onRotateFront={rotatePlaceFront}
+          armed={armedTool === PLACE_TOOL && placedCard(placePick.cardId)?.categoryId === openPanel}
+          mode={world.meta.mode}
+          residents={world.population}
+          money={world.treasury}
+          liveLabel={preview?.result.place ? placeLabel(preview.result) : ''}
+          liveAllowed={preview?.result.place ? preview.result.allowed : null}
+          formatMoney={formatMoney}
+          onPickCategory={chooseCategory}
+          onPickCard={pickPlaceCard}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel ? (

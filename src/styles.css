@@ -1651,3 +1651,73 @@ button.primary:hover:not(:disabled) {
 .zone-panel .brush-row {
   flex-wrap: wrap;
 }
+
+/* ---- Buildings panel (P-3.5) ---- */
+.place-panel .brush-row {
+  flex-wrap: wrap;
+}
+.place-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.place-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 6.4rem;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border: 1px solid var(--line, #cfc7b6);
+  border-radius: 0.5rem;
+  background: var(--paper, #fbf7ee);
+  cursor: pointer;
+}
+.place-card.armed {
+  border-color: var(--accent, #2f6f4f);
+  box-shadow: inset 0 0 0 2px var(--accent, #2f6f4f);
+}
+.place-card.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.place-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.place-price {
+  font-size: 0.78rem;
+  color: #2f6f4f;
+}
+.place-detail {
+  font-size: 0.68rem;
+  color: #7a6a4d;
+}
+
+/* Floors, look and front (P-3.5 step 3): a compact row that wraps on a phone. */
+.place-shape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.45rem 0 0.1rem;
+}
+.place-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.place-step-label {
+  font-size: 0.72rem;
+  color: #7a6a4d;
+}
+.place-step-value {
+  min-width: 2.1rem;
+  text-align: center;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.place-step button {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.78rem;
+}

@@ -204,7 +204,7 @@ describe('grown buildings (P-3.4)', () => {
     const save = { ...createSave(), saveVersion: 4, buildings: buildingsToSave(world) };
     expect(buildingsToSave(world).some((item) => item.state === 'constructing')).toBe(true);
     const loaded = parseSave(serializeSave(save as never));
-    expect(loaded.saveVersion).toBe(5);
+    expect(loaded.saveVersion).toBe(6);
 
     const fresh = streetWorld();
     applySavedBuildings(fresh, loaded.buildings as never);
@@ -213,6 +213,10 @@ describe('grown buildings (P-3.4)', () => {
     expect(reloaded.residents).toBe(finished.residents);
     expect(reloaded.level).toBe(finished.level);
     expect(reloaded.typeId).toBe(finished.typeId);
+    // Version 6: a grown building says so, and a grown lot faces its road.
+    expect(reloaded.placedBy).toBe('growth');
+    expect(reloaded.cardId).toBeNull();
+    expect(reloaded.front).toBe(finished.front);
     expect(reloaded.densityId).toBe(finished.densityId);
     expect(reloaded.x0).toBe(finished.x0);
     expect(fresh.occupantAt(reloaded.cells[0].x, reloaded.cells[0].z)?.id).toBe(reloaded.id);

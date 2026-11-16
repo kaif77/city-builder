@@ -791,3 +791,195 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     await page.screenshot({ path: 'docs/reviews/img/p34-phone.png' });
   });
 });
+
+test.describe('Phase 3 piece P-3.5: the Buildings panel and placed buildings', () => {
+  test('Y opens the Housing cards, a dragged footprint places a house, and one undo takes it back', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+
+    await page.keyboard.press('y');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'housing');
+    await expect(page.getByTestId('place-card-cottage')).toBeVisible();
+    // The price on the tile is the price the click charges (900 = 6 residents at 150).
+    expect(await page.getByTestId('place-card-cottage').getAttribute('data-price')).toBe('900');
+    await page.getByTestId('place-card-cottage').click();
+
+    // The footprint follows the pointer, green and priced, before any click.
+    const hover = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(hover.x, hover.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('preview-label')).toContainText('6 residents');
+    await expect(page.getByTestId('preview-label')).toContainText('900');
+
+    const before = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    await expect(page.getByTestId('toast')).toContainText('placed');
+
+    const placed = await page.evaluate(() =>
+      (window as unknown as {
+        __terra: { world: { buildings: Array<{ placedBy: string; cardId: string | null; paid: number; x0: number; x1: number; state: string }> } };
+      }).__terra.world.buildings.map((item) => ({
+        placedBy: item.placedBy,
+        cardId: item.cardId,
+        paid: item.paid,
+        width: item.x1 - item.x0 + 1,
+        state: item.state,
+      })),
+    );
+    expect(placed).toHaveLength(1);
+    expect(placed[0]).toMatchObject({ placedBy: 'player', cardId: 'cottage', paid: 900, width: 2, state: 'constructing' });
+    const after = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    expect(before - after).toBe(900);
+
+    await page.getByTestId('undo').click();
+    expect(
+      await page.evaluate(() => (window as unknown as { __terra: { world: { buildings: unknown[] } } }).__terra.world.buildings.length),
+    ).toBe(0);
+    const refunded = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    expect(refunded).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('a footprint over the street is refused with its reason and places nothing', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+
+    await page.keyboard.press('y');
+    await page.getByTestId('place-card-cottage').click();
+    // Right on the street: red, with the reason in the pill.
+    const onRoad = await cellPoint(page, row.x + 4, row.z);
+    await page.mouse.move(onRoad.x, onRoad.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'false');
+    expect(await page.getByTestId('preview-label').getAttribute('data-reason')).toMatch(/^msg\.place\.blocked/);
+
+    await page.mouse.click(onRoad.x, onRoad.y);
+    await expect(page.getByTestId('toast')).toContainText('Blocked');
+    expect(
+      await page.evaluate(() => (window as unknown as { __terra: { world: { buildings: unknown[] } } }).__terra.world.buildings.length),
+    ).toBe(0);
+  });
+
+  test('P-3.5 step 3: floors, look, front and stretching a placed house', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+
+    await page.keyboard.press('y');
+    await page.getByTestId('place-card-cottage').click();
+
+    // [ and ] set the floors, and the pill prices them before the click.
+    await page.keyboard.press(']');
+    await page.keyboard.press(']');
+    await expect(page.getByTestId('place-floors-value')).toHaveText('3');
+    const hover = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(hover.x, hover.y);
+    await expect(page.getByTestId('preview-label')).toContainText('3 floors');
+    await expect(page.getByTestId('preview-label')).toContainText('1,350');
+
+    // Tab cycles the card's looks; R turns the front away from "Auto".
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('place-variant-value')).toHaveText('2/3');
+    await expect(page.getByTestId('place-front')).toContainText('Auto');
+    await page.keyboard.press('r');
+    await expect(page.getByTestId('place-front')).not.toContainText('Auto');
+
+    // Place it, then read the record: the plan's floors, look and front were written down.
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    await expect(page.getByTestId('toast')).toContainText('placed');
+    const built = await page.evaluate(() =>
+      (window as unknown as {
+        __terra: {
+          world: {
+            buildings: Array<{ variant: number; front: string | null; floors: number; x0: number; x1: number; capacity: number }>;
+          };
+        };
+      }).__terra.world.buildings.map((item) => ({
+        variant: item.variant,
+        front: item.front,
+        floors: item.floors,
+        x0: item.x0,
+        x1: item.x1,
+        capacity: item.capacity,
+      })),
+    );
+    expect(built).toHaveLength(1);
+    expect(built[0].variant).toBe(1);
+    expect(['N', 'S', 'E', 'W']).toContain(built[0].front);
+    expect(built[0].floors).toBe(3);
+    expect(built[0].capacity).toBe(9);
+    expect(built[0].x1 - built[0].x0 + 1).toBe(2);
+
+    // The card is still in hand: pressing the house drags its corner out one cell.
+    const spare = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 1, row.z + 1));
+    await expect(page.getByTestId('toast')).toContainText('stretched');
+    const stretched = await page.evaluate(() =>
+      (window as unknown as {
+        __terra: { world: { treasury: number; buildings: Array<{ x0: number; x1: number; capacity: number }> } };
+      }).__terra.world.buildings.map((item) => ({
+        width: item.x1 - item.x0 + 1,
+        capacity: item.capacity,
+      })),
+    );
+    expect(stretched[0].width).toBe(3);
+    expect(stretched[0].capacity).toBeGreaterThan(built[0].capacity);
+    const charged = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    expect(spare - charged).toBeGreaterThan(0);
+
+    // One undo puts the house, its cells and the money back.
+    await page.getByTestId('undo').click();
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as { __terra: { world: { buildings: Array<{ x1: number; x0: number }> } } }).__terra.world.buildings.map(
+          (item) => item.x1 - item.x0 + 1,
+        ),
+      ),
+    ).toEqual([2]);
+    expect(errors).toEqual([]);
+  });
+
+  test('a card the city has not earned is locked and says what unlocks it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    await page.keyboard.press('o');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'offices');
+    // A brand new city has not reached the office block's population.
+    expect(await page.getByTestId('place-card-officeBlock').getAttribute('data-locked')).toBe('true');
+    await expect(page.getByTestId('place-card-officeBlock')).toContainText('Unlocks at');
+  });
+});
+
+test('P-3.5: the Buildings panel fits a 375 px phone and places from there', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 375, height: 780 });
+  await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  await page.locator('[data-category="industry"]').click();
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'industry');
+  await expect(page.getByTestId('place-card-workshop')).toBeVisible();
+  // The panel must not push the page sideways on a phone.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('place-live')).toBeVisible();
+});

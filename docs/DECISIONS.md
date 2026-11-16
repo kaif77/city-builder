@@ -2,6 +2,71 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Models move into the game in two steps, not one (owner request, P-3.7)
+
+**Owner:** "when will the actual implementation happen using models what i made for buildings" and then "record the
+model hookup slice as P-3.7 (one approved model per card at its default size) with the reasoning".
+
+**The models exist; the game does not use them.** All 40 American Hometown models are built, owner-approved and
+reviewed on `/model-preview.html` (`src/models/american/**`, list in `src/data/americanModels.json`). Phase 3 draws
+its own parametric house / shop / office / workshop (`src/render/buildingMesh.ts`) because that module is one merged
+vertex buffer for the whole city: positions, normals, colours and indices, **one draw call**, no materials, no
+textures.
+
+**Why they cannot simply drop in today (the risks the owner asked about):**
+
+1. **Different rendering shape.** `americanModels` returns `THREE.Group`s of meshes with their own
+   `MeshStandardMaterial`s and canvas textures. One group per building means thousands of draw calls and material
+   switches; the approved `performance.md` bar is 60 FPS at 3,000 buildings. (Not yet measured in the city renderer —
+   this is a design risk, not a benchmark.)
+2. **Footprints do not match.** Models have fixed sizes (2×2, 2×1, 1×1); a Phase 3 card stretches 1×1 → 4×4 and
+   sets 1–16 floors. A fixed mesh cannot stretch without distorting, so a card needs a model ladder by size/floors —
+   a catalogue decision, not an art swap.
+3. **No hooks for the game's states.** Construction scaffolds, the red wrong-zone band, ground-snapping and night
+   lights have no place on a model; the merged mesh has no day/night switch.
+4. **Spec gate.** `docs/specs/building-catalog.md` is still **draft** (only the 40-name MVP list is approved), so the
+   full catalogue cannot be built under `AGENTS.md`'s "spec approved before building" rule.
+5. **Review blast radius.** Mixing a renderer rewrite into the middle of a rules phase makes failures ambiguous and
+   lands more unreviewed work in the Claude queue.
+
+**Decision:** split it. **P-3.7** (owner request; runs after P-3.5 and before the P-3.6 phase finish) hooks **one approved model per card, at the card's
+**default** size and floors**, for hand-placed buildings only; stretched outlines, other floors and grown lots keep the
+parametric form until Phase 13. **Phase 13** keeps the full catalogue: model ladders by size and floors, LOD switching
+by distance (`lodDistances` 0/140/320 m), colour variants, thumbnails, upgrades, instancing and merged chunks.
+**Phase 16** measures the 3,000-building target. The adapter bakes LOD0 into vertex colours and the same merged
+buffer, so P-3.7 adds no draw calls and no materials; it must not edit anything under `src/models/**`.
+
+## 2026-11-16 — Placed buildings: front, variant, floors and stretch rules (P-3.5 step 3, unreviewed)
+
+- **The front defaults to the nearest street and R turns it.** A placed building stores `front` as `N/E/S/W`
+  (`LotEdge`, the same type a grown lot uses). `planPlacement` works the default out from the nearest road within
+  4 cells (N, S, W, E in that order on a tie), the player's R (or the panel's Front button) overrides it for the
+  next placement, and the renderer puts the door and step on that face. This is the reference's "front turns to face
+  the street, R rotates", done with our own numbers. R is free because camera tilt is already switched off whenever
+  a tool is armed (`CityScene`: `noTool ? tilt : 0`).
+- **Variant is a colour look per card, from data.** `placedBuildings.json` gains a `looks` list per card (2–3 wall /
+  roof / accent colours, our own). Tab (or ◀ ▶ in the panel) cycles it, the chosen index is saved on the building
+  (`variant`, already in save version 5) and `buildingMesh` reads `looks[variant % looks.length]`.
+- **Floors: `[` and `]`, clamped, and the box says why.** `[`/`]` are also the terrain brush keys, so the place tool
+  intercepts them only while it is armed; beyond the card's min/max the toast is `msg.place.floorLimit` and nothing
+  changes. Price and people recompute from the same `placedPrice` / `placedCapacity` the pill uses.
+- **Stretching an existing placed building: press it and drag.** With a card armed, pressing one of **your own placed**
+  buildings starts a stretch instead of a placement (you could not place there anyway). The corner nearest the press
+  stays put and the opposite corner follows the pointer, clamped to the card's min/max; the green/red preview shows
+  the new footprint and the price **difference**. Water, slope, a blocker or money refuse exactly as they do for a
+  placement, but only the **added** cells are checked (the existing ones already hold this building). One release is
+  one charge/refund and **one undo step**, which restores the old rectangle, capacity and paid amount.
+- **Stretch is size-only money, so it cannot be farmed.** The difference is `placedPrice(new) − paid`, paid
+  immediately, with no same-day rule: shrinking then growing nets to zero, so there is no refund loop (the bulldoze
+  same-day rule exists because a building goes away; here it does not).
+- **Stretch stops once people have moved in.** Spec aspect 21 allows stretching while empty or under construction and
+  prices a **Move** after move-in at 25 %; it says nothing about stretching a full building, and shrinking a
+  landlord's house under its tenants would need an eviction rule. So `msg.place.stretchMoved` says
+  "People have moved in. Bulldoze it and place a new one to change its size." (REVIEW: if the owner wants a paid
+  stretch after move-in, that belongs with the Phase 7 occupancy work.)
+- **No save change.** `cardId`, `variant`, `front` and `paid` were already saved in version 5; P-3.5 only starts
+  writing real values into them.
+
 ## 2026-11-16 — The calendar is tuned so a house appears while you watch (owner pacing report, P-3.4)
 
 - **The problem was the calendar, not the building.** A game day was **24 real minutes at x1** (`time.minutesPerDay` 24,

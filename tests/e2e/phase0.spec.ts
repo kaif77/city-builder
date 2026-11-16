@@ -86,7 +86,10 @@ test('hover preview shows green and red tiles with a reason before any click', a
   });
   await startCity(page);
   await page.locator('[data-category="housing"]').click();
-  await page.getByTestId('arm-tool').click();
+  // Since P-3.5 the Housing panel is the Buildings panel and arms its first card on opening, so the
+  // hover footprint is live straight away.
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'housing');
+  await expect(page.getByTestId('place-card-cottage')).toHaveAttribute('aria-pressed', 'true');
 
   // Phase 1 world: hover a known open cell, a river cell and a scenery building.
   const label = page.getByTestId('preview-label');
@@ -101,6 +104,7 @@ test('hover preview shows green and red tiles with a reason before any click', a
           start: { x: number; z: number };
           scenery: Array<{ x: number; z: number }>;
           isWater: (x: number, z: number) => boolean;
+          occupantAt: (x: number, z: number) => unknown;
         };
       };
     }).__terra.world;
@@ -111,7 +115,28 @@ test('hover preview shows green and red tiles with a reason before any click', a
         break;
       }
     }
-    return [{ x: world.start.x, z: world.start.z }, water, world.scenery[0]];
+    // The place tool's default footprint is 2×2, so the "green" cell must have clear ground around it.
+    const clear = (x: number, z: number) => {
+      for (let dz = 0; dz < 2; dz += 1) {
+        for (let dx = 0; dx < 2; dx += 1) {
+          const cx = x + dx;
+          const cz = z + dz;
+          if (cx >= world.size || cz >= world.size) return false;
+          if (world.isWater(cx, cz) || world.occupantAt(cx, cz)) return false;
+        }
+      }
+      return true;
+    };
+    let free = { x: world.start.x, z: world.start.z };
+    for (let z = 2; z < world.size - 2 && !clear(free.x, free.z); z += 1) {
+      for (let x = 2; x < world.size - 2; x += 1) {
+        if (clear(x, z)) {
+          free = { x, z };
+          break;
+        }
+      }
+    }
+    return [free, water, world.scenery[0]];
   });
   for (const cell of cells) {
     await centerOn(page, cell.x, cell.z);

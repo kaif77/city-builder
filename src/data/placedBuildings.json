@@ -1,0 +1,501 @@
+{
+  "priceRounding": 10,
+  "maxSlopePercent": 35,
+  "categories": [
+    {
+      "id": "housing",
+      "nameKey": "zone.type.homes",
+      "hotkey": "Y"
+    },
+    {
+      "id": "shops",
+      "nameKey": "zone.type.shops",
+      "hotkey": "U"
+    },
+    {
+      "id": "offices",
+      "nameKey": "zone.type.offices",
+      "hotkey": "O"
+    },
+    {
+      "id": "industry",
+      "nameKey": "zone.type.industry",
+      "hotkey": "J"
+    }
+  ],
+  "cards": [
+    {
+      "id": "cottage",
+      "categoryId": "housing",
+      "typeId": "homes",
+      "densityId": "low",
+      "nameKey": "building.name.house",
+      "form": "house",
+      "variants": 3,
+      "size": {
+        "minW": 1,
+        "minD": 1,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 3,
+        "default": 2
+      },
+      "perCellFloor": 0.75,
+      "pricePerPerson": 150,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#d3b48d",
+          "roof": "#8a5a45",
+          "accent": "#b4715a"
+        },
+        {
+          "wall": "#c9d3d8",
+          "roof": "#4b5a66",
+          "accent": "#7f9bb5"
+        },
+        {
+          "wall": "#cbd0b6",
+          "roof": "#56603f",
+          "accent": "#8a9a6a"
+        }
+      ]
+    },
+    {
+      "id": "townhouse",
+      "categoryId": "housing",
+      "typeId": "homes",
+      "densityId": "medium",
+      "nameKey": "building.name.townhouses",
+      "form": "row",
+      "variants": 2,
+      "size": {
+        "minW": 1,
+        "minD": 1,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 2,
+        "max": 4,
+        "default": 3
+      },
+      "perCellFloor": 1.25,
+      "pricePerPerson": 135,
+      "unlockResidents": 500,
+      "looks": [
+        {
+          "wall": "#c9b192",
+          "roof": "#8a5a45",
+          "accent": "#a4715a"
+        },
+        {
+          "wall": "#b8bfc7",
+          "roof": "#5c6572",
+          "accent": "#7d8b9c"
+        }
+      ]
+    },
+    {
+      "id": "apartments",
+      "categoryId": "housing",
+      "typeId": "homes",
+      "densityId": "high",
+      "nameKey": "building.name.apartments",
+      "form": "block",
+      "variants": 2,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": {
+        "min": 4,
+        "max": 10,
+        "default": 6
+      },
+      "perCellFloor": 0.75,
+      "pricePerPerson": 110,
+      "unlockResidents": 4000,
+      "looks": [
+        {
+          "wall": "#d5d2cb",
+          "roof": "#6d6a63",
+          "accent": "#9a8f7e"
+        },
+        {
+          "wall": "#c4cbd4",
+          "roof": "#5a6472",
+          "accent": "#8899ad"
+        }
+      ]
+    },
+    {
+      "id": "cornerShop",
+      "categoryId": "shops",
+      "typeId": "shops",
+      "densityId": "low",
+      "nameKey": "building.name.cornerShop",
+      "form": "shop",
+      "variants": 3,
+      "size": {
+        "minW": 1,
+        "minD": 1,
+        "maxW": 2,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 2,
+        "default": 1
+      },
+      "perCellFloor": 2,
+      "pricePerPerson": 110,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#e0d6c4",
+          "roof": "#7c6a55",
+          "accent": "#c4553f"
+        },
+        {
+          "wall": "#cfd9dd",
+          "roof": "#5d6b73",
+          "accent": "#3f7f9e"
+        },
+        {
+          "wall": "#e3d9b8",
+          "roof": "#7a6a45",
+          "accent": "#c48f2f"
+        }
+      ]
+    },
+    {
+      "id": "shoppingRow",
+      "categoryId": "shops",
+      "typeId": "shops",
+      "densityId": "medium",
+      "nameKey": "building.name.shops",
+      "form": "shop",
+      "variants": 2,
+      "size": {
+        "minW": 2,
+        "minD": 1,
+        "maxW": 4,
+        "maxD": 2
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 2,
+        "max": 3,
+        "default": 2
+      },
+      "perCellFloor": 2.5,
+      "pricePerPerson": 95,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#cfd9dd",
+          "roof": "#5d6b73",
+          "accent": "#4b7fbf"
+        },
+        {
+          "wall": "#e2d5c6",
+          "roof": "#7a6450",
+          "accent": "#b4715a"
+        }
+      ]
+    },
+    {
+      "id": "departmentStore",
+      "categoryId": "shops",
+      "typeId": "shops",
+      "densityId": "high",
+      "nameKey": "building.name.mall",
+      "form": "shop",
+      "variants": 2,
+      "size": {
+        "minW": 3,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": {
+        "min": 3,
+        "max": 5,
+        "default": 3
+      },
+      "perCellFloor": 2.5,
+      "pricePerPerson": 80,
+      "unlockResidents": 4000,
+      "looks": [
+        {
+          "wall": "#d8dde2",
+          "roof": "#5e6875",
+          "accent": "#6f7f9a"
+        },
+        {
+          "wall": "#e6ddcf",
+          "roof": "#7b6a55",
+          "accent": "#b58a55"
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "categoryId": "offices",
+      "typeId": "offices",
+      "densityId": "low",
+      "nameKey": "building.name.studio",
+      "form": "office",
+      "variants": 2,
+      "size": {
+        "minW": 1,
+        "minD": 1,
+        "maxW": 2,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 2,
+        "max": 4,
+        "default": 3
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 100,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#d5d7db",
+          "roof": "#6f7480",
+          "accent": "#7a6fb5"
+        },
+        {
+          "wall": "#ded6c9",
+          "roof": "#7a6a58",
+          "accent": "#a9835f"
+        }
+      ]
+    },
+    {
+      "id": "officeBlock",
+      "categoryId": "offices",
+      "typeId": "offices",
+      "densityId": "medium",
+      "nameKey": "building.name.officeBlock",
+      "form": "office",
+      "variants": 2,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 4,
+        "max": 8,
+        "default": 6
+      },
+      "perCellFloor": 2.8,
+      "pricePerPerson": 90,
+      "unlockResidents": 4000,
+      "looks": [
+        {
+          "wall": "#d5d7db",
+          "roof": "#6f7480",
+          "accent": "#7a6fb5"
+        },
+        {
+          "wall": "#cdd7d9",
+          "roof": "#5c6a6d",
+          "accent": "#5f8f8a"
+        }
+      ]
+    },
+    {
+      "id": "officeTower",
+      "categoryId": "offices",
+      "typeId": "offices",
+      "densityId": "high",
+      "nameKey": "building.name.officeTower",
+      "form": "office",
+      "variants": 2,
+      "size": {
+        "minW": 3,
+        "minD": 3,
+        "maxW": 4,
+        "maxD": 4
+      },
+      "default": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": {
+        "min": 8,
+        "max": 16,
+        "default": 12
+      },
+      "perCellFloor": 2,
+      "pricePerPerson": 75,
+      "unlockResidents": 10000,
+      "looks": [
+        {
+          "wall": "#d5d7db",
+          "roof": "#6f7480",
+          "accent": "#7a6fb5"
+        },
+        {
+          "wall": "#c9d2dd",
+          "roof": "#59636f",
+          "accent": "#89a2bd"
+        }
+      ]
+    },
+    {
+      "id": "workshop",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "low",
+      "nameKey": "building.name.workshop",
+      "form": "workshop",
+      "variants": 2,
+      "size": {
+        "minW": 1,
+        "minD": 1,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 3,
+        "default": 2
+      },
+      "perCellFloor": 1,
+      "pricePerPerson": 90,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#c0ae93",
+          "roof": "#7d6a55",
+          "accent": "#8a6a4a"
+        },
+        {
+          "wall": "#b9beb4",
+          "roof": "#5f665c",
+          "accent": "#7a8a6a"
+        }
+      ]
+    },
+    {
+      "id": "factory",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "building.name.factory",
+      "form": "workshop",
+      "variants": 2,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 2,
+        "max": 4,
+        "default": 3
+      },
+      "perCellFloor": 2,
+      "pricePerPerson": 80,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#c0ae93",
+          "roof": "#7d6a55",
+          "accent": "#8a6a4a"
+        },
+        {
+          "wall": "#c6c2b6",
+          "roof": "#66625a",
+          "accent": "#9a8a6a"
+        }
+      ]
+    },
+    {
+      "id": "plant",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "high",
+      "nameKey": "building.name.plant",
+      "form": "workshop",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 3,
+        "maxW": 4,
+        "maxD": 4
+      },
+      "default": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": {
+        "min": 3,
+        "max": 6,
+        "default": 4
+      },
+      "perCellFloor": 2,
+      "pricePerPerson": 70,
+      "unlockResidents": 4000,
+      "looks": [
+        {
+          "wall": "#c0ae93",
+          "roof": "#7d6a55",
+          "accent": "#8a6a4a"
+        }
+      ]
+    }
+  ]
+}

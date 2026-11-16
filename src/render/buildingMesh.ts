@@ -1,4 +1,5 @@
-import { buildingWrongZone } from '../engine/buildings';
+import { buildingWrongZone, type BuildingRecord } from '../engine/buildings';
+import { placedCard } from '../engine/placedBuildings';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 
@@ -36,6 +37,19 @@ const LOOK: Record<string, { wall: string; roof: string; accent: string }> = {
 const SCAFFOLD = rgbOf('#d8c9a8');
 const SCAFFOLD_DARK = rgbOf('#b8a684');
 const WRONG_ZONE = rgbOf('#c75a4a');
+/** The door on the front face, and the step under it: ours, darker than every wall colour. */
+const DOOR = rgbOf('#5a4636');
+const DOOR_STEP = rgbOf('#b9ad9a');
+
+/** A placed building's own look (its card and variant), or the zone's colour when it grew. */
+function lookFor(building: BuildingRecord): { wall: string; roof: string; accent: string } {
+  if (building.cardId) {
+    const card = placedCard(building.cardId);
+    const looks = card?.looks;
+    if (looks && looks.length > 0) return looks[building.variant % looks.length];
+  }
+  return LOOK[building.typeId] ?? LOOK.homes;
+}
 
 interface Buffers {
   positions: number[];
@@ -127,6 +141,33 @@ function pushGable(
   pushTriangle(buffers, p(-hx, y, -hz), p(-hx, y, hz), p(-hx, ridge, 0), rgb);
 }
 
+/**
+ * The front door and its step, on the side the building faces (P-3.5 step 3). The front is saved
+ * as N/E/S/W the same way a grown lot's is, so the door follows the street it was placed against.
+ */
+function pushDoor(
+  buffers: Buffers,
+  cx: number,
+  base: number,
+  cz: number,
+  width: number,
+  depth: number,
+  front: string,
+) {
+  const doorWidth = Math.min(1.4, Math.max(0.9, width * 0.3));
+  const doorHeight = Math.min(2.4, Math.max(2, FLOOR_HEIGHT * 0.72));
+  const out = 0.12;
+  if (front === 'N' || front === 'S') {
+    const z = cz + (front === 'S' ? depth / 2 + out / 2 : -depth / 2 - out / 2);
+    pushBox(buffers, cx, base, z, doorWidth, doorHeight, out, DOOR);
+    pushBox(buffers, cx, base - 0.12, z + (front === 'S' ? 0.45 : -0.45), doorWidth + 0.5, 0.18, 0.9, DOOR_STEP);
+    return;
+  }
+  const x = cx + (front === 'E' ? width / 2 + out / 2 : -width / 2 - out / 2);
+  pushBox(buffers, x, base, cz, out, doorHeight, doorWidth, DOOR);
+  pushBox(buffers, x + (front === 'E' ? 0.45 : -0.45), base - 0.12, cz, 0.9, 0.18, doorWidth + 0.5, DOOR_STEP);
+}
+
 /** A scaffold: four corner posts and two rings, which is what a building site looks like. */
 function pushScaffold(
   buffers: Buffers,
@@ -158,7 +199,7 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
   const half = (world.size * world.cellMeters) / 2;
 
   for (const building of world.buildings) {
-    const look = LOOK[building.typeId] ?? LOOK.homes;
+    const look = lookFor(building);
     const wall = rgbOf(look.wall);
     const roof = rgbOf(look.roof);
     const accent = rgbOf(look.accent);
@@ -220,6 +261,9 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
     } else {
       pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
     }
+
+    // The door faces the front: the nearest street for a placed building, R to turn it.
+    if (building.front) pushDoor(buffers, cx, base, cz, width, depth, building.front);
 
     // "Wrong zone": a red band under the roof, so the mark reads from the normal camera.
     if (buildingWrongZone(world, building)) {

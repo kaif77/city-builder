@@ -105,7 +105,14 @@
       "water": "There is water here",
       "blocked": "Blocked by {name}",
       "protected": "{name} is protected.",
-      "blockedMore": "Blocked by {name} and {n} more."
+      "blockedMore": "Blocked by {name} and {n} more.",
+      "outside": "That is outside the map.",
+      "tooSteep": "Too steep to build here.",
+      "noAccess": "No road yet. Construction waits until you build a street to it.",
+      "noCard": "Pick a building card first.",
+      "sizeLimit": "This building can be {min}–{max} tiles.",
+      "floorLimit": "{min}–{max} floors for this building.",
+      "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -508,7 +515,12 @@
     "zoneCleared": "Zone cleared · {count} tiles",
     "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles).",
     "buildingReadyHomes": "{name} is finished · {n} residents moved in",
-    "buildingReadyJobs": "{name} is finished · {n} jobs"
+    "buildingReadyJobs": "{name} is finished · {n} jobs",
+    "buildingPlaced": "{name} placed · {cost}",
+    "buildingPlacedFree": "{name} placed",
+    "buildingStretched": "{name} stretched · {cost}",
+    "buildingStretchedBack": "{name} is smaller · {amount} back",
+    "buildingStretchedFree": "{name} stretched"
   },
   "junction": {
     "popover": {
@@ -533,7 +545,9 @@
     "bulldozeRoad": "Bulldoze road",
     "zone": "Zone",
     "dezone": "Zone cleared",
-    "zoneDecay": "Idle lot cleared"
+    "zoneDecay": "Idle lot cleared",
+    "place": "Building",
+    "stretch": "Stretch"
   },
   "road": {
     "type": {
@@ -717,6 +731,40 @@
       "blocked": "no road: {blocked}",
       "built": "with a building: {built}"
     }
+  },
+  "place": {
+    "pick": "Pick a card, then drag on the map to draw its footprint.",
+    "howTo": "Drag on the map to draw the footprint. A click places the card's own size.",
+    "free": "Free",
+    "size": "{w}×{d} tiles",
+    "floors": "{n} floors",
+    "people": "{n} residents",
+    "jobs": "{n} jobs",
+    "live": "{name} · {size} · {floors} · {people} · {price}",
+    "armed": "Placing {name}. Drag on the map, or press Esc to stop.",
+    "category": "Category",
+    "limitSize": "That is the biggest this card allows.",
+    "panelHint": "The price is charged once when you let go. [ and ] set the floors, Tab changes the look, R turns the front. Drag one of your own buildings to stretch it.",
+    "shape": "Shape",
+    "floorsRow": "Floors",
+    "floorsDown": "One floor fewer",
+    "floorsUp": "One floor more",
+    "variantRow": "Look",
+    "variantPrev": "Previous look",
+    "variantNext": "Next look",
+    "frontValue": "Front: {side}",
+    "frontAuto": "Auto",
+    "side": {
+      "N": "North",
+      "E": "East",
+      "S": "South",
+      "W": "West"
+    },
+    "stretchLive": "{name} · {size} · {price}",
+    "stretchHint": "Drag to stretch {name}. One corner stays where it is.",
+    "toPay": "{cost} to pay",
+    "back": "{amount} back",
+    "noChange": "Same price"
   },
   "building": {
     "name": {
