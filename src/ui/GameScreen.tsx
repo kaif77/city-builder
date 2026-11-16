@@ -67,6 +67,7 @@ import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges } from '../engine/lots';
+import { bulldozeBuildingCommand, buildingsSummary, growCity } from '../engine/buildings';
 import {
   DEZONE_TOOL,
   ZONE_DENSITIES,
@@ -502,22 +503,52 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, showToast, t, world],
   );
 
+  /**
+   * One game day of growth (buildings §2 and §20): finish construction, move people in, and start
+   * building on every waiting lot that has road access and demand. Only the clock can cause this,
+   * so construction pauses when time does. Growth is simulation, not a player action: no undo step.
+   */
+  const advanceBuildingDays = useCallback(
+    (days: number) => {
+      const events = growCity(world, days, { day: clockRef.current.day, mode: world.meta.mode });
+      if (events.completed.length > 0) {
+        const last = events.completed[events.completed.length - 1];
+        showToast(
+          t(last.typeId === 'homes' ? 'toast.buildingReadyHomes' : 'toast.buildingReadyJobs', {
+            name: t(last.nameKey),
+            n: last.capacity,
+          }),
+        );
+      }
+      if (events.started.length > 0 || events.movedIn.length > 0) afterHistory();
+      return events;
+    },
+    [afterHistory, showToast, t, world],
+  );
+
   useEffect(() => {
     const days = clock.day - lotDayRef.current;
     if (days <= 0) return;
     lotDayRef.current = clock.day;
     advanceLotDays(days);
-  }, [advanceLotDays, clock.day]);
+    advanceBuildingDays(days);
+  }, [advanceBuildingDays, advanceLotDays, clock.day]);
 
   // Test hook for the idle decay, like __terraRoad: it runs the real command, toast and undo.
   useEffect(() => {
     const holder = window as unknown as { __terraLots?: unknown };
-    const hook = { age: (days: number) => advanceLotDays(days), summary: () => lotsSummary(world) };
+    const hook = {
+      age: (days: number) => advanceLotDays(days),
+      summary: () => lotsSummary(world),
+      /** Run real growth for these days (construction, move-in and new starts). */
+      grow: (days: number) => advanceBuildingDays(days),
+      buildings: () => buildingsSummary(world),
+    };
     holder.__terraLots = hook;
     return () => {
       if (holder.__terraLots === hook) delete holder.__terraLots;
     };
-  }, [advanceLotDays, world]);
+  }, [advanceBuildingDays, advanceLotDays, world]);
 
   // A new city starts with no idle lots.
   useEffect(() => {
@@ -842,6 +873,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         return;
       }
       const occupant = world.occupantAt(tile.x, tile.z);
+      if (occupant?.kind === 'building') {
+        // A grown building: no refund (it was never paid for, buildings §8), zone kept, one undo.
+        const building = world.buildingById(occupant.id);
+        if (!building) return;
+        busRef.current.execute(bulldozeBuildingCommand(world, building));
+        showToast(t('msg.bulldoze.noRefund'));
+        afterHistory();
+        return;
+      }
       if (occupant) {
         const item = occupant.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
         if (!item) return;

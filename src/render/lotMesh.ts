@@ -1,4 +1,4 @@
-import { lotsOf } from '../engine/lots';
+import { lotHasBuilding, lotsOf } from '../engine/lots';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 
@@ -39,6 +39,8 @@ export function buildLotMesh(world: TerrainWorld): MeshData {
   };
 
   for (const lot of lotsOf(world)) {
+    // A lot with a building on it has nothing to wait for (P-3.4).
+    if (lotHasBuilding(world, lot)) continue;
     const cx = (lot.x0 + lot.x1 + 1) / 2;
     const cz = (lot.z0 + lot.z1 + 1) / 2;
     const base = world.surfaceHeightAt(Math.floor(cx), Math.floor(cz)) + MARKER_LIFT;

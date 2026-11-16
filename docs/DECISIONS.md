@@ -2,6 +2,39 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Buildings are saved as a rectangle and a state, and grow only on the clock (P-3.4, unreviewed)
+
+- **A building is a record in `world.buildings`, saved by rectangle.** The cells it occupies and the zone
+  it belongs to are worked out again on load (`buildingsToSave` / `applySavedBuildings`). Save version 4 → 5,
+  one migration that fills an empty list for older saves.
+- **Growth runs on game days, not real seconds.** The clock is the only thing that can pass a day, so a
+  paused game cannot finish a building; the same day tick also drives the 60-day lot decay. Growth is
+  simulation, so it writes **no undo record** — but a bulldoze of a grown building is one.
+- **A grown building pays nothing to build and refunds nothing to bulldoze.** The approved buildings spec
+  says grown buildings give no refund; the price of a grown building is zero, so the bulldoze refund is zero
+  too and the empty lot keeps its zone.
+- **Demand is a named stand-in until Phase 7.** `demandFor(world, mode)` is the single seam: Sandbox returns
+  100 for every type, Classic uses one small rule per type from `buildings.json`. Phase 7 replaces that one
+  function and nothing that reads it changes.
+- **Density is a size ladder in Phase 3.** The approved variants table lists buildings by level; with only L1
+  built, a zone's density picks the form (low = house, medium = townhouse row, high = apartment block) and its
+  residents or jobs. The numbers are the spec's own L1–L3 values, PROPOSED as a starting balance.
+- **"Wrong zone" is read from the zone bytes, never stored.** `buildingWrongZone` compares each cell's zone
+  with the zone the building was grown for, so painting, undo and loading can never leave a stale mark. The
+  building keeps running; the 7-day abandonment belongs with the Phase 7 decline rules.
+- **Every zone brush paints the cells under a building — one rule, both spec sections (settled 2026-11-16).**
+  `zoning.md` §3 said those cells are skipped silently, while §21 (and this piece's brief) needs painting over a
+  building to make the wrong-zone mark; those two cannot both hold, and the mark is the reason the brush exists.
+  Rectangle, fill and paint now all write a building's cells, so a Fill over a block marks every building in it;
+  roads, scenery and water still stop a brush and roads and scenery are still counted as skipped. The fill
+  refusal text no longer mentions buildings. §3, §4, §17 and §21 of `zoning.md` were updated to this rule, and
+  `zones.test.ts` holds one case per brush plus a road-is-never-painted case.
+- **Small buildings keep a yard.** A 4-cell lot drew wall to wall and read as a barn, so houses and rows draw
+  at most 2 cells each way and shops at most 3; taller forms fill the lot. Look only — the footprint the
+  game uses for placement, occupancy and saving is unchanged.
+- **Growth cuts the trees on its lot.** Roads already do this; a building on a tree looked broken. Growth has
+  no undo record, so those trees are gone for good (noted in the review file).
+
 ## 2026-11-16 — Lots are worked out from the zones, not saved (P-3.3, unreviewed)
 
 - **No new save field.** A lot is a pure function of the zone bytes and the city seed, so

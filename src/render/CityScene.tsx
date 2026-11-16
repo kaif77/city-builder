@@ -12,6 +12,7 @@ import { detectQuality } from './quality';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildLotMesh } from './lotMesh';
+import { buildBuildingMesh } from './buildingMesh';
 import { lotsOf } from '../engine/lots';
 import { isZoneTool } from '../engine/zones';
 import {
@@ -325,6 +326,22 @@ export function CityScene(props: Props) {
       lotVersion = revision;
       lotMarkers.geometry.dispose();
       lotMarkers.geometry = toGeometry(buildLotMesh(world));
+      needsDraw = true;
+    };
+
+    // Grown buildings (P-3.4): one merged mesh, one draw call, rebuilt only when one changes.
+    const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
+    buildingMesh.castShadow = true;
+    buildingMesh.receiveShadow = true;
+    buildingMesh.frustumCulled = false;
+    scene.add(buildingMesh);
+    let buildingVersion = -1;
+    const syncBuildings = () => {
+      if (buildingVersion === world.buildingRevision) return;
+      buildingVersion = world.buildingRevision;
+      buildingMesh.geometry.dispose();
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world));
       needsDraw = true;
     };
 
@@ -1015,6 +1032,7 @@ export function CityScene(props: Props) {
       syncRoads();
       syncZones();
       syncLots();
+      syncBuildings();
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -1109,6 +1127,10 @@ export function CityScene(props: Props) {
       gridGeometry.dispose();
       zoneOverlay.geometry.dispose();
       zoneMaterial.dispose();
+      lotMarkers.geometry.dispose();
+      lotMaterial.dispose();
+      buildingMesh.geometry.dispose();
+      buildingMaterial.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
       renderer.dispose();

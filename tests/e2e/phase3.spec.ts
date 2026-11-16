@@ -539,3 +539,206 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     await page.screenshot({ path: 'docs/reviews/img/p33-phone.png' });
   });
 });
+
+type BuildingInfo = {
+  id: string;
+  typeId: string;
+  densityId: string;
+  state: string;
+  daysLeft: number;
+  moveInLeft: number;
+  residents: number;
+  capacity: number;
+  level: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  zoneValue: number;
+  cells: Array<{ x: number; z: number }>;
+};
+
+/** The grown buildings the game has right now. */
+const buildingsNow = (page: Page) =>
+  page.evaluate(() => {
+    const world = (window as unknown as { __terra: { world: { buildings: BuildingInfo[] } } }).__terra.world;
+    return world.buildings.map((building) => ({
+      id: building.id,
+      typeId: building.typeId,
+      densityId: building.densityId,
+      state: building.state,
+      daysLeft: building.daysLeft,
+      residents: building.residents,
+      capacity: building.capacity,
+      level: building.level,
+      x0: building.x0,
+      z0: building.z0,
+      x1: building.x1,
+      z1: building.z1,
+      zoneValue: building.zoneValue,
+      cells: building.cells,
+    }));
+  });
+
+/** Run real growth for these game days (the same path the clock takes). */
+const growDays = (page: Page, days: number) =>
+  page.evaluate(
+    (count) =>
+      (window as unknown as { __terraLots: { grow: (d: number) => { started: unknown[]; completed: unknown[] } } }).__terraLots.grow(count),
+    days,
+  );
+
+/** True when every cell under each building still carries the zone it grew for. */
+const wrongZoneCount = (page: Page) =>
+  page.evaluate(() => {
+    const world = (window as unknown as {
+      __terra: { world: { buildings: BuildingInfo[]; zoneValueAt: (x: number, z: number) => number } };
+    }).__terra.world;
+    return world.buildings.filter((building) =>
+      building.cells.some((cell) => world.zoneValueAt(cell.x, cell.z) !== building.zoneValue),
+    ).length;
+  });
+
+test.describe('Phase 3 piece P-3.4: grown buildings, construction and population', () => {
+  test('a waiting lot starts construction, finishes, and its residents move in', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
+    expect(await zoneCount(page)).toBe(12);
+    expect((await buildingsNow(page)).length).toBe(0);
+
+    // One day: every waiting lot starts building, with days still to run.
+    await growDays(page, 1);
+    const started = await buildingsNow(page);
+    expect(started.length).toBeGreaterThan(0);
+    for (const building of started) {
+      expect(building.state).toBe('constructing');
+      expect(building.daysLeft).toBeGreaterThan(0);
+      expect(building.typeId).toBe('homes');
+      expect(building.level).toBe(1);
+    }
+
+    // Enough days: they are finished, and nothing has moved in yet.
+    await growDays(page, 4);
+    const finished = await buildingsNow(page);
+    expect(finished.every((building) => building.state === 'built')).toBe(true);
+    await expect(page.getByTestId('toast')).toContainText('is finished');
+
+    // One more day: residents move in and the HUD counts them.
+    await growDays(page, 1);
+    const movedIn = await buildingsNow(page);
+    const residents = movedIn.reduce((sum, building) => sum + building.residents, 0);
+    expect(residents).toBeGreaterThan(0);
+    await expect(page.getByTestId('population')).not.toContainText('0');
+    expect(errors).toEqual([]);
+  });
+
+  test('painting another zone over a house marks it wrong-zone, and its own zone clears it', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 2, row.z + 2));
+    await growDays(page, 1);
+    await growDays(page, 4);
+    const building = (await buildingsNow(page))[0];
+    expect(building.state).toBe('built');
+    expect(await wrongZoneCount(page)).toBe(0);
+
+    // Shops over the building's cells: it is marked, and it keeps running.
+    await page.getByTestId('zone-card-shops').click();
+    await drag(
+      page,
+      await cellPoint(page, building.x0, building.z0),
+      await cellPoint(page, building.x1, building.z1),
+    );
+    expect(await wrongZoneCount(page)).toBe(1);
+    expect((await buildingsNow(page))[0].state).toBe('built');
+
+    // Homes again: the mark goes.
+    await page.getByTestId('zone-card-homes').click();
+    await drag(
+      page,
+      await cellPoint(page, building.x0, building.z0),
+      await cellPoint(page, building.x1, building.z1),
+    );
+    expect(await wrongZoneCount(page)).toBe(0);
+  });
+
+  test('bulldozing a grown building pays nothing and leaves the zone behind', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 2, row.z + 2));
+    await growDays(page, 1);
+    await growDays(page, 4);
+    await growDays(page, 1);
+    const before = await buildingsNow(page);
+    expect(before.length).toBeGreaterThan(0);
+    const moneyBefore = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('b');
+    const point = await cellPoint(page, before[0].x0, before[0].z0);
+    await page.mouse.click(point.x, point.y);
+    const after = await buildingsNow(page);
+    expect(after.length).toBe(before.length - 1);
+    const moneyAfter = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
+    expect(moneyAfter).toBe(moneyBefore);
+    // Undo puts the building (and its people) back.
+    await page.getByTestId('undo').click();
+    expect((await buildingsNow(page)).length).toBe(before.length);
+  });
+
+  test('review pictures of grown buildings', async ({ page }) => {
+    test.skip(!process.env.REVIEW_SHOTS, 'only when making the P-3.4 review screenshots');
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3, 210, 0.34);
+    await layStreet(page, row, 12);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 5, row.z + 3));
+    await page.getByTestId('zone-card-shops').click();
+    await drag(page, await cellPoint(page, row.x + 7, row.z + 1), await cellPoint(page, row.x + 9, row.z + 2));
+    await page.getByTestId('zone-card-industry').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 5), await cellPoint(page, row.x + 3, row.z + 6));
+    // A day of building sites.
+    await growDays(page, 1);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p34-sites.png' });
+
+    // Finish them and let the people move in.
+    for (let i = 0; i < 4; i += 1) await growDays(page, 1);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'docs/reviews/img/p34-built.png' });
+
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'docs/reviews/img/p34-phone.png' });
+  });
+});

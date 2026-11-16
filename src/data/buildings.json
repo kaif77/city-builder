@@ -1,0 +1,42 @@
+{
+  "requiresUtilities": false,
+  "construction": {
+    "minDays": 0.5,
+    "maxDays": 2,
+    "daysPerFloor": 0.1,
+    "daysPerCell": 0.03,
+    "moveInDays": 1
+  },
+  "demand": {
+    "max": 100,
+    "sandbox": { "homes": 100, "shops": 100, "offices": 100, "industry": 100 },
+    "classic": {
+      "homes": { "min": 10, "base": 55, "openJobWeight": 6 },
+      "shops": { "min": 0, "base": 15, "residentWeight": 0.08 },
+      "offices": { "min": 0, "base": 10, "residentWeight": 0.04 },
+      "industry": { "min": 0, "base": 45, "residentWeight": 0.02 }
+    }
+  },
+  "types": {
+    "homes": {
+      "low": { "nameKey": "building.name.house", "form": "house", "floors": 2, "residents": 5, "jobs": 0 },
+      "medium": { "nameKey": "building.name.townhouses", "form": "row", "floors": 3, "residents": 15, "jobs": 0 },
+      "high": { "nameKey": "building.name.apartments", "form": "block", "floors": 6, "residents": 40, "jobs": 0 }
+    },
+    "shops": {
+      "low": { "nameKey": "building.name.cornerShop", "form": "shop", "floors": 1, "residents": 0, "jobs": 7 },
+      "medium": { "nameKey": "building.name.shops", "form": "shop", "floors": 2, "residents": 0, "jobs": 20 },
+      "high": { "nameKey": "building.name.mall", "form": "shop", "floors": 3, "residents": 0, "jobs": 70 }
+    },
+    "offices": {
+      "low": { "nameKey": "building.name.studio", "form": "office", "floors": 3, "residents": 0, "jobs": 22 },
+      "medium": { "nameKey": "building.name.officeBlock", "form": "office", "floors": 5, "residents": 0, "jobs": 90 },
+      "high": { "nameKey": "building.name.officeTower", "form": "office", "floors": 10, "residents": 0, "jobs": 200 }
+    },
+    "industry": {
+      "low": { "nameKey": "building.name.workshop", "form": "workshop", "floors": 2, "residents": 0, "jobs": 8 },
+      "medium": { "nameKey": "building.name.factory", "form": "workshop", "floors": 3, "residents": 0, "jobs": 40 },
+      "high": { "nameKey": "building.name.plant", "form": "workshop", "floors": 3, "residents": 0, "jobs": 130 }
+    }
+  }
+}

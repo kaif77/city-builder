@@ -30,6 +30,12 @@ export interface SavedZones {
   tiles: number[];
 }
 
+/**
+ * Save version 5: grown buildings. A building is its rectangle plus its state — the cells it
+ * occupies and the zone it belongs to are worked out again on load.
+ */
+export type SavedBuildings = unknown[];
+
 export interface SaveData {
   saveVersion: number;
   gameVersion: string;
@@ -37,7 +43,7 @@ export interface SaveData {
   world: SavedWorld;
   roads: SavedRoads;
   zones: SavedZones;
-  buildings: unknown[];
+  buildings: SavedBuildings;
   budget: { treasury: number };
   loans: unknown[];
   time: ClockState;

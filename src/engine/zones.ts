@@ -103,10 +103,21 @@ export function hasFrontage(world: TerrainWorld, x: number, z: number): boolean 
   return frontageDistance(world, x, z) <= ZONE_RULES.maxDepthCells;
 }
 
-/** Cells a zone brush leaves alone because something already stands there (spec §3). */
+/**
+ * Cells a zone brush will not paint because they are not open land (spec §3).
+ *
+ * **A building is not one of them.** Every brush paints the cells under a building: that is how a
+ * building becomes "wrong zone" (§21, owner decision 2026-11-16), and a brush that silently kept
+ * the cells the player dragged over would be lying about what it did. Roads, scenery and water
+ * still stop a brush; roads and scenery are counted as skipped.
+ */
 export function zoneOccupied(world: TerrainWorld, x: number, z: number): boolean {
   const index = world.cellIndex(x, z);
-  return world.roadCells.has(index) || Boolean(world.occupantAt(x, z));
+  if (world.roadCells.has(index)) return true;
+  const occupant = world.occupantAt(x, z);
+  if (!occupant) return false;
+  // A building's own cells are paintable (wrong zone); scenery is not.
+  return occupant.kind !== 'building';
 }
 
 export interface ZonePlanOptions {

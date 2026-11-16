@@ -147,6 +147,37 @@ describe('zone rules (P-3.1)', () => {
     expect(['msg.zoning.water', 'msg.zoning.fillOpen']).toContain(wet.reasonKey);
   });
 
+  it("paints a building's cells with every brush, which is how \"wrong zone\" is made (P-3.4)", () => {
+    const world = flatWorld({ size: 32 });
+    // A road ring around a 3 x 3 block, so Fill has a closed block, and a house in the middle.
+    for (let x = 8; x <= 12; x += 1) {
+      world.addRoadCell(x, 8);
+      world.addRoadCell(x, 12);
+    }
+    for (let z = 8; z <= 12; z += 1) {
+      world.addRoadCell(8, z);
+      world.addRoadCell(12, z);
+    }
+    world.addBuildingCell(10, 10, 'building.name.house', 'b1');
+
+    // A rectangle paints the building's own cell (nothing is skipped).
+    const stroke = planZoneStroke(world, 'zone', { x: 10, z: 10 }, { x: 10, z: 10 }, HOMES_LOW, OPTIONS);
+    expect(stroke.allowed).toBe(true);
+    expect(stroke.cells).toEqual([{ x: 10, z: 10 }]);
+    expect(stroke.skipped).toBe(0);
+
+    // Fill zones the whole block: a built lot is part of the block, not a wall in it.
+    const fill = planZoneFill(world, 'zone', { x: 9, z: 9 }, HOMES_LOW, OPTIONS);
+    expect(fill.allowed).toBe(true);
+    expect(fill.cells).toHaveLength(9);
+    expect(fill.cells).toContainEqual({ x: 10, z: 10 });
+
+    // A road is still never painted.
+    const across = planZoneStroke(world, 'zone', { x: 8, z: 10 }, { x: 8, z: 10 }, HOMES_LOW, OPTIONS);
+    expect(across.cells).toHaveLength(0);
+    expect(across.skipped).toBe(1);
+  });
+
   it('paint follows the pointer cell by cell, writes each cell once, and undoes as one step', () => {
     const world = worldWithRoad();
     // A zig-zag trail beside the street, with one cell the pointer passed twice.

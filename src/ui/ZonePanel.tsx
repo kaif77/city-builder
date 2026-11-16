@@ -14,7 +14,7 @@ import type { ModeId } from '../engine/world';
 interface Props {
   picked: { typeId: string; densityId: string };
   brush: ZoneBrush;
-  lots: { total: number; waiting: number; noAccess: number };
+  lots: { total: number; waiting: number; noAccess: number; built: number };
   zoneArmed: boolean;
   dezoneArmed: boolean;
   mode: ModeId;
@@ -60,6 +60,18 @@ export function ZonePanel({
   const { t } = useTranslation();
   const sandbox = mode === 'sandbox';
   const unlocked = (typeId: string, densityId: string) => sandbox || residents >= zoneUnlock(typeId, densityId);
+  // Lots that are waiting, lots that lost their road, and lots with a finished building on them
+  // (P-3.4). A lot with a building is not waiting for anything, so it is counted on its own.
+  const lotText =
+    lots.total === 0 && lots.built === 0
+      ? t('zone.lots.none')
+      : [
+          lots.total > 0 ? t('zone.lots.waiting', { lots: lots.waiting }) : null,
+          lots.noAccess > 0 ? t('zone.lots.blocked', { blocked: lots.noAccess }) : null,
+          lots.built > 0 ? t('zone.lots.built', { built: lots.built }) : null,
+        ]
+          .filter((part): part is string => Boolean(part))
+          .join(' · ');
 
   return (
     <section className="tool-panel zone-panel" data-testid="tool-panel" data-panel="zones">
@@ -168,11 +180,7 @@ export function ZonePanel({
           : liveLabel || t(brush === 'fill' ? 'zone.howFill' : brush === 'paint' ? 'zone.howPaint' : 'zone.howTo')}
       </p>
       <p className="zone-note" data-testid="zone-lots">
-        {lots.total === 0
-          ? t('zone.lots.none')
-          : lots.noAccess > 0
-            ? `${t('zone.lots.waiting', { lots: lots.waiting })} · ${t('zone.lots.blocked', { blocked: lots.noAccess })}`
-            : t('zone.lots.waiting', { lots: lots.waiting })}
+        {lotText}
       </p>
       {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
     </section>

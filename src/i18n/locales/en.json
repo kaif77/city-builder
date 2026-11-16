@@ -219,7 +219,7 @@
       "tooSteep": "Too steep to build here.",
       "nothing": "Nothing to zone here.",
       "fillOpen": "This block is open to the map edge — close it off with roads first.",
-      "fillBlocked": "Fill starts on open ground, not on a road, a building or water."
+      "fillBlocked": "Fill starts on open ground, not on a road, scenery or water."
     }
   },
   "demo": {
@@ -506,7 +506,9 @@
     "roadsRemovedNoRefund": "{count} road tiles removed",
     "zonePainted": "Zone: {count} tiles · {type}",
     "zoneCleared": "Zone cleared · {count} tiles",
-    "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles)."
+    "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles).",
+    "buildingReadyHomes": "{name} is finished · {n} residents moved in",
+    "buildingReadyJobs": "{name} is finished · {n} jobs"
   },
   "junction": {
     "popover": {
@@ -712,7 +714,25 @@
     "lots": {
       "none": "No lots yet — paint a zone beside a road.",
       "waiting": "Waiting lots: {lots}",
-      "blocked": "no road: {blocked}"
+      "blocked": "no road: {blocked}",
+      "built": "with a building: {built}"
     }
+  },
+  "building": {
+    "name": {
+      "house": "Detached house",
+      "townhouses": "Townhouse row",
+      "apartments": "Apartment block",
+      "cornerShop": "Corner shop",
+      "shops": "Shopping parade",
+      "mall": "Department store",
+      "studio": "Studio office",
+      "officeBlock": "Office block",
+      "officeTower": "Office tower",
+      "workshop": "Workshop",
+      "factory": "Factory",
+      "plant": "Large plant"
+    },
+    "wrongZone": "Wrong zone"
   }
 }

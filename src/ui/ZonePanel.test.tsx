@@ -8,7 +8,7 @@ const i18n = createI18n();
 const baseProps = {
   picked: { typeId: 'homes', densityId: 'low' },
   brush: 'rect' as const,
-  lots: { total: 0, waiting: 0, noAccess: 0 },
+  lots: { total: 0, waiting: 0, noAccess: 0, built: 0 },
   zoneArmed: true,
   dezoneArmed: false,
   mode: 'classic' as const,
@@ -81,11 +81,20 @@ describe('Zones panel (P-3.1)', () => {
   it('counts the lots, and names the ones that lost their road (P-3.3)', () => {
     const { rerender } = render(<ZonePanel {...baseProps} />);
     expect(screen.getByTestId('zone-lots').textContent).toContain('No lots yet');
-    rerender(<ZonePanel {...baseProps} lots={{ total: 3, waiting: 3, noAccess: 0 }} />);
+    rerender(<ZonePanel {...baseProps} lots={{ total: 3, waiting: 3, noAccess: 0, built: 0 }} />);
     expect(screen.getByTestId('zone-lots').textContent).toContain('Waiting lots: 3');
-    rerender(<ZonePanel {...baseProps} lots={{ total: 3, waiting: 1, noAccess: 2 }} />);
+    rerender(<ZonePanel {...baseProps} lots={{ total: 3, waiting: 1, noAccess: 2, built: 0 }} />);
     expect(screen.getByTestId('zone-lots').textContent).toContain('Waiting lots: 1');
     expect(screen.getByTestId('zone-lots').textContent).toContain('no road: 2');
+  });
+
+  it('counts the lots that already have a building, apart from the waiting ones (P-3.4)', () => {
+    const { rerender } = render(<ZonePanel {...baseProps} lots={{ total: 2, waiting: 2, noAccess: 0, built: 0 }} />);
+    expect(screen.getByTestId('zone-lots').textContent).toBe('Waiting lots: 2');
+    rerender(<ZonePanel {...baseProps} lots={{ total: 2, waiting: 2, noAccess: 0, built: 4 }} />);
+    expect(screen.getByTestId('zone-lots').textContent).toContain('with a building: 4');
+    rerender(<ZonePanel {...baseProps} lots={{ total: 0, waiting: 0, noAccess: 0, built: 4 }} />);
+    expect(screen.getByTestId('zone-lots').textContent).toBe('with a building: 4');
   });
 
   it('says the brush needs a pick before painting', () => {

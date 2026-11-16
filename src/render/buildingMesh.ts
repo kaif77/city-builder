@@ -1,0 +1,236 @@
+import { buildingWrongZone } from '../engine/buildings';
+import { CELL_METERS, type TerrainWorld } from '../engine/world';
+import type { MeshData } from './terrainMesh';
+
+/**
+ * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
+ *
+ * A grown building is a handful of boxes and one gable roof, sized to its lot and scaled by its
+ * floors — no borrowed art and no catalogue models (`src/models/**` belongs to Phase 13). A
+ * building under construction shows a pale scaffold instead of walls. Everything is merged into
+ * one buffer, so a city of thousands of buildings is still one draw call.
+ */
+
+const FLOOR_HEIGHT = 3.2;
+const WALL_INSET = 0.7;
+const SCAFFOLD_POST = 0.32;
+
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const rgbOf = (hex: string): [number, number, number] => {
+  const value = parseInt(hex.slice(1), 16);
+  return [
+    toLinear(((value >> 16) & 255) / 255),
+    toLinear(((value >> 8) & 255) / 255),
+    toLinear((value & 255) / 255),
+  ];
+};
+
+/** Wall, roof/trim and accent colour per zone type. Ours, not copied from anywhere. */
+const LOOK: Record<string, { wall: string; roof: string; accent: string }> = {
+  homes: { wall: '#d3b48d', roof: '#8a5a45', accent: '#b4715a' },
+  shops: { wall: '#c3cfd9', roof: '#7f8b96', accent: '#4b7fbf' },
+  offices: { wall: '#d5d7db', roof: '#6f7480', accent: '#7a6fb5' },
+  industry: { wall: '#c0ae93', roof: '#7d6a55', accent: '#8a6a4a' },
+};
+
+const SCAFFOLD = rgbOf('#d8c9a8');
+const SCAFFOLD_DARK = rgbOf('#b8a684');
+const WRONG_ZONE = rgbOf('#c75a4a');
+
+interface Buffers {
+  positions: number[];
+  normals: number[];
+  colors: number[];
+  indices: number[];
+}
+
+function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], rgb: readonly [number, number, number]) {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const nx = ab[1] * ac[2] - ab[2] * ac[1];
+  const ny = ab[2] * ac[0] - ab[0] * ac[2];
+  const nz = ab[0] * ac[1] - ab[1] * ac[0];
+  const length = Math.hypot(nx, ny, nz);
+  if (length < 1e-6) return;
+  const normal = [nx / length, ny / length, nz / length];
+  for (const point of [a, b, c]) {
+    buffers.positions.push(point[0], point[1], point[2]);
+    buffers.normals.push(normal[0], normal[1], normal[2]);
+    buffers.colors.push(rgb[0], rgb[1], rgb[2]);
+  }
+  const base = buffers.positions.length / 3 - 3;
+  buffers.indices.push(base, base + 1, base + 2);
+}
+
+/** A quad given counter-clockwise seen from outside, split into two triangles. */
+function pushQuad(
+  buffers: Buffers,
+  a: number[],
+  b: number[],
+  c: number[],
+  d: number[],
+  rgb: readonly [number, number, number],
+) {
+  pushTriangle(buffers, a, b, c, rgb);
+  pushTriangle(buffers, a, c, d, rgb);
+}
+
+/** An axis-aligned box standing on `base` at (cx, cz). */
+function pushBox(
+  buffers: Buffers,
+  cx: number,
+  base: number,
+  cz: number,
+  width: number,
+  height: number,
+  depth: number,
+  rgb: readonly [number, number, number],
+) {
+  const hx = width / 2;
+  const hz = depth / 2;
+  const y0 = base;
+  const y1 = base + height;
+  const p = (x: number, y: number, z: number) => [cx + x, y, cz + z];
+  // +X, -X
+  pushQuad(buffers, p(hx, y0, -hz), p(hx, y1, -hz), p(hx, y1, hz), p(hx, y0, hz), rgb);
+  pushQuad(buffers, p(-hx, y0, hz), p(-hx, y1, hz), p(-hx, y1, -hz), p(-hx, y0, -hz), rgb);
+  // +Y, -Y
+  pushQuad(buffers, p(-hx, y1, hz), p(hx, y1, hz), p(hx, y1, -hz), p(-hx, y1, -hz), rgb);
+  pushQuad(buffers, p(-hx, y0, -hz), p(hx, y0, -hz), p(hx, y0, hz), p(-hx, y0, hz), rgb);
+  // +Z, -Z
+  pushQuad(buffers, p(-hx, y0, hz), p(hx, y0, hz), p(hx, y1, hz), p(-hx, y1, hz), rgb);
+  pushQuad(buffers, p(hx, y0, -hz), p(-hx, y0, -hz), p(-hx, y1, -hz), p(hx, y1, -hz), rgb);
+}
+
+/** A gable roof along X: two slopes and two triangular ends, sitting on top of the walls. */
+function pushGable(
+  buffers: Buffers,
+  cx: number,
+  top: number,
+  cz: number,
+  width: number,
+  depth: number,
+  height: number,
+  rgb: readonly [number, number, number],
+) {
+  const hx = width / 2;
+  const hz = depth / 2;
+  const y = top;
+  const ridge = top + height;
+  const p = (x: number, py: number, z: number) => [cx + x, py, cz + z];
+  // +Z slope
+  pushQuad(buffers, p(-hx, y, hz), p(hx, y, hz), p(hx, ridge, 0), p(-hx, ridge, 0), rgb);
+  // -Z slope
+  pushQuad(buffers, p(hx, y, -hz), p(-hx, y, -hz), p(-hx, ridge, 0), p(hx, ridge, 0), rgb);
+  // Ends
+  pushTriangle(buffers, p(hx, y, hz), p(hx, y, -hz), p(hx, ridge, 0), rgb);
+  pushTriangle(buffers, p(-hx, y, -hz), p(-hx, y, hz), p(-hx, ridge, 0), rgb);
+}
+
+/** A scaffold: four corner posts and two rings, which is what a building site looks like. */
+function pushScaffold(
+  buffers: Buffers,
+  cx: number,
+  base: number,
+  cz: number,
+  width: number,
+  height: number,
+  depth: number,
+) {
+  const hx = width / 2 - SCAFFOLD_POST / 2;
+  const hz = depth / 2 - SCAFFOLD_POST / 2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      pushBox(buffers, cx + sx * hx, base, cz + sz * hz, SCAFFOLD_POST, height, SCAFFOLD_POST, SCAFFOLD_DARK);
+    }
+  }
+  for (const level of [0.45, 0.85]) {
+    const y = base + height * level;
+    pushBox(buffers, cx, y, cz - hz, width, SCAFFOLD_POST * 0.8, SCAFFOLD_POST * 0.8, SCAFFOLD);
+    pushBox(buffers, cx, y, cz + hz, width, SCAFFOLD_POST * 0.8, SCAFFOLD_POST * 0.8, SCAFFOLD);
+    pushBox(buffers, cx - hx, y, cz, SCAFFOLD_POST * 0.8, SCAFFOLD_POST * 0.8, depth, SCAFFOLD);
+    pushBox(buffers, cx + hx, y, cz, SCAFFOLD_POST * 0.8, SCAFFOLD_POST * 0.8, depth, SCAFFOLD);
+  }
+}
+
+export function buildBuildingMesh(world: TerrainWorld): MeshData {
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
+  const half = (world.size * world.cellMeters) / 2;
+
+  for (const building of world.buildings) {
+    const look = LOOK[building.typeId] ?? LOOK.homes;
+    const wall = rgbOf(look.wall);
+    const roof = rgbOf(look.roof);
+    const accent = rgbOf(look.accent);
+
+    // A small building on a big lot keeps a yard around it: only the tall forms fill the lot.
+    // (A 4-cell-wide "detached house" drawn wall to wall read as a barn while playing.)
+    const spanX = building.x1 - building.x0 + 1;
+    const spanZ = building.z1 - building.z0 + 1;
+    const cappedCells =
+      building.form === 'house' ? 2 : building.form === 'row' ? 2 : building.form === 'shop' ? 3 : Infinity;
+    const width = Math.min(spanX, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    const depth = Math.min(spanZ, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    const cx = ((building.x0 + building.x1 + 1) / 2) * CELL_METERS - half;
+    const cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
+    // Sit on the highest ground under the footprint, so nothing floats on a slope.
+    let base = -Infinity;
+    for (let dx = 0; dx <= building.x1 - building.x0 + 1; dx += 1) {
+      for (let dz = 0; dz <= building.z1 - building.z0 + 1; dz += 1) {
+        base = Math.max(base, world.cornerHeight(building.x0 + dx, building.z0 + dz));
+      }
+    }
+    const height = Math.max(FLOOR_HEIGHT, building.floors * FLOOR_HEIGHT);
+
+    if (building.state === 'constructing') {
+      pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
+      pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, height * 0.75, depth + 0.6);
+      continue;
+    }
+
+    pushBox(buffers, cx, base, cz, width, height, depth, wall);
+
+    if (building.form === 'house') {
+      pushGable(buffers, cx, base + height, cz, width + 0.6, depth + 0.6, Math.min(3.2, height * 0.45), roof);
+    } else if (building.form === 'shop') {
+      // Ground-floor awning in the zone's accent colour.
+      pushBox(buffers, cx, base + 0.4, cz, width + 0.5, FLOOR_HEIGHT * 0.32, depth + 0.35, accent);
+      pushBox(buffers, cx, base + height, cz, width + 0.4, 0.45, depth + 0.4, roof);
+    } else if (building.form === 'office') {
+      pushBox(buffers, cx, base + height, cz, width + 0.35, 0.5, depth + 0.35, roof);
+      // A lighter band every few floors, so a tall block does not read as one grey lump.
+      const bands = Math.max(1, Math.floor(building.floors / 3));
+      for (let index = 1; index <= bands; index += 1) {
+        const y = base + (height * index) / (bands + 1);
+        pushBox(buffers, cx, y, cz, width + 0.22, 0.3, depth + 0.22, accent);
+      }
+    } else if (building.form === 'workshop') {
+      pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
+      // A chimney at one corner.
+      pushBox(
+        buffers,
+        cx + width * 0.3,
+        base + height,
+        cz - depth * 0.25,
+        1.4,
+        Math.max(3, height * 0.35),
+        1.4,
+        accent,
+      );
+    } else {
+      pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
+    }
+
+    // "Wrong zone": a red band under the roof, so the mark reads from the normal camera.
+    if (buildingWrongZone(world, building)) {
+      pushBox(buffers, cx, base + height - 0.7, cz, width + 0.5, 0.35, depth + 0.5, WRONG_ZONE);
+    }
+  }
+
+  return {
+    positions: new Float32Array(buffers.positions),
+    normals: new Float32Array(buffers.normals),
+    colors: new Float32Array(buffers.colors),
+    indices: new Uint32Array(buffers.indices),
+  };
+}

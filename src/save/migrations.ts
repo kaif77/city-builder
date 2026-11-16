@@ -101,6 +101,15 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 4 -> 5: grown buildings (step P-3.4). The `buildings` list already existed in the shape but
+  // was always empty; this migration makes sure a save without it loads as a city with no
+  // buildings instead of failing the shape check.
+  4: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 5;
+    if (!Array.isArray(next.buildings)) next.buildings = [];
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

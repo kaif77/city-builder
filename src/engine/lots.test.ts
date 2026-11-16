@@ -69,7 +69,7 @@ describe('lots (P-3.3)', () => {
     const world = streetWorld();
     paintRect(world, 11, 10, 14, 12, zoneValue('homes', 'low'));
     const lots = lotsOf(world);
-    expect(lotsSummary(world)).toEqual({ total: lots.length, waiting: lots.length, noAccess: 0 });
+    expect(lotsSummary(world)).toEqual({ total: lots.length, waiting: lots.length, noAccess: 0, built: 0 });
     for (const lot of lots) {
       expect(lot.frontage).not.toBeNull();
       const front = lot.frontage!;

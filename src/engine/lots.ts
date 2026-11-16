@@ -183,11 +183,34 @@ export function lotsOf(world: TerrainWorld): ZoneLot[] {
   return lots;
 }
 
-export function lotsSummary(world: TerrainWorld): { total: number; waiting: number; noAccess: number } {
+export function lotsSummary(world: TerrainWorld): {
+  total: number;
+  waiting: number;
+  noAccess: number;
+  built: number;
+} {
   const lots = lotsOf(world);
   let noAccess = 0;
-  for (const lot of lots) if (lot.state === 'noAccess') noAccess += 1;
-  return { total: lots.length, waiting: lots.length - noAccess, noAccess };
+  let built = 0;
+  let total = 0;
+  for (const lot of lots) {
+    // A lot with a building on it is no longer waiting for anything (P-3.4).
+    if (lotHasBuilding(world, lot)) {
+      built += 1;
+      continue;
+    }
+    total += 1;
+    if (lot.state === 'noAccess') noAccess += 1;
+  }
+  return { total, waiting: total - noAccess, noAccess, built };
+}
+
+/** True when a grown building stands on this lot (its cells are occupied by one). */
+export function lotHasBuilding(world: TerrainWorld, lot: ZoneLot): boolean {
+  for (const cell of lot.cells) {
+    if (world.occupantAt(cell.x, cell.z)?.kind === 'building') return true;
+  }
+  return false;
 }
 
 /**
@@ -204,6 +227,8 @@ export function ageLots(world: TerrainWorld, ages: LotAges, days: number): TileC
   const decayed: TileCoord[] = [];
   for (const lot of lots) {
     if (lot.state !== 'waiting') continue;
+    // A lot with a building on it is not idle: it never decays (P-3.4).
+    if (lotHasBuilding(world, lot)) continue;
     const next = (ages[lot.id] ?? 0) + days;
     if (next >= LOT_RULES.decayDays) {
       delete ages[lot.id];

@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
+import type { BuildingRecord } from './buildings';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -137,9 +138,13 @@ export class TerrainWorld {
   /** Lots worked out from the zone bytes (lots.ts). Rebuilt only when something they read changes. */
   lots: ZoneLot[] = [];
   lotsDirty = true;
+  /** Growth buildings (buildings.ts). Saved, unlike the lots, which are worked out again. */
+  buildings: BuildingRecord[] = [];
+  nextBuildingId = 1;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
+  private buildingRevisionCounter = 0;
 
   constructor(init: WorldInit) {
     this.size = init.meta.size;
@@ -313,6 +318,20 @@ export class TerrainWorld {
     this.lots = lots;
     this.lotsDirty = false;
     this.lotRevisionCounter += 1;
+  }
+
+  get buildingRevision(): number {
+    return this.buildingRevisionCounter;
+  }
+
+  /** A building was added, finished, occupied more cells or was bulldozed. */
+  touchBuildings(): void {
+    this.buildingRevisionCounter += 1;
+    this.touch();
+  }
+
+  buildingById(id: string): BuildingRecord | undefined {
+    return this.buildings.find((building) => building.id === id);
   }
 
   inBounds(x: number, z: number): boolean {
