@@ -284,11 +284,11 @@ describe('Arc: three points', () => {
     expect(plan.badTiles).toEqual([{ x: 12, z: 12 }]);
   });
 
-  it('water under the arc is red on the wet cells', () => {
+  it('water under the arc is bridged, not refused (C-2.4)', () => {
     const world = flatWorld({ size: 48, water: [{ x: 12, z: 12 }] });
     const plan = planRoadShape(world, 'street', start, end, ARC(mid));
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual([{ x: 12, z: 12 }]);
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
   });
 
   it('a refused arc still shows its length and price', () => {

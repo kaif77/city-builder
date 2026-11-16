@@ -85,6 +85,22 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     next.roads = { nodes: [...nodes.values()], edges, nextNode, nextEdge };
     return next;
   },
+  // 3 -> 4: structures (step C-2.4). Every edge gains `structure: null`; piers and portals are
+  // derived from the shape, so nothing else is stored.
+  3: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 4;
+    const roads = (next.roads ?? {}) as { edges?: unknown };
+    if (Array.isArray(roads.edges)) {
+      next.roads = {
+        ...(next.roads as object),
+        edges: (roads.edges as Array<Record<string, unknown>>).map((edge) =>
+          edge && typeof edge === 'object' && edge.structure === undefined ? { ...edge, structure: null } : edge,
+        ),
+      };
+    }
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

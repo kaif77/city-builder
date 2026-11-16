@@ -20,6 +20,9 @@ export type RoadProfile = 'follow' | 'grade' | 'level';
 /** What happens to the ground beside the road (art comes later; the choice is saved now). */
 export type RoadSide = 'auto' | 'slope' | 'wall';
 
+/** A structure on an edge (step C-2.4). Piers and portals are derived, never saved. */
+export type RoadStructure = 'bridge' | 'viaduct' | 'tunnel';
+
 export interface RoadEdge {
   id: string;
   from: string;
@@ -35,6 +38,8 @@ export interface RoadEdge {
    * Bridges, viaducts and tunnels (step 2.4) may add more points.
    */
   levels: number[];
+  /** Bridge, viaduct or tunnel (step C-2.4); null = a road on the ground. Older saves have no field. */
+  structure?: RoadStructure | null;
   surface: string;
   sideL: RoadSide;
   sideR: RoadSide;

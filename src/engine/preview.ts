@@ -62,6 +62,11 @@ export interface RoadPreviewInfo {
   fillMeters?: number;
   /** Level profile: the flat height the road is pinned to (metres above sea level). */
   levelMeters?: number;
+  /** The structure this drag builds (C-2.4), with a bridge's deck and water span. */
+  structure?: 'bridge' | 'viaduct' | 'tunnel';
+  deckMeters?: number;
+  structureSpanMeters?: number;
+  bridgeStyle?: string;
 }
 
 export interface PreviewResult {

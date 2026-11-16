@@ -111,11 +111,12 @@ describe('road band sits in with its tiles (owner report, 2026-11-15)', () => {
   });
 
   it('draws a level road at its own height with a bank down to the ground', () => {
+    // A 2.5 m fill is below the 4 m viaduct threshold (C-2.4), so it is an ordinary banked road.
     const world = flatWorld({ size: 32, height: 10 });
-    build(world, { x: 2, z: 5 }, { x: 6, z: 5 }, { heights: { from: 20, to: 20 }, profile: 'level' as const });
+    build(world, { x: 2, z: 5 }, { x: 6, z: 5 }, { heights: { from: 12.5, to: 12.5 }, profile: 'level' as const });
     const mesh = buildRoadMesh(world);
     const points = vertices(mesh);
-    const tops = points.filter((point) => Math.abs(point.y - 20.12) < 1e-6);
+    const tops = points.filter((point) => Math.abs(point.y - 12.62) < 1e-6);
     const bottoms = points.filter((point) => Math.abs(point.y - 10.12) < 1e-6);
     expect(tops.length).toBeGreaterThan(2);
     expect(bottoms.length).toBeGreaterThan(0);

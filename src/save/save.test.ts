@@ -12,7 +12,7 @@ import {
 describe('saves and versioning', () => {
   it('writes a version number into every new save', () => {
     const save = createSave({ now: '2026-11-14T00:00:00.000Z' });
-    expect(save.saveVersion).toBe(3);
+    expect(save.saveVersion).toBe(4);
     expect(save.gameVersion).toBe('0.1.0');
     expect(isCurrentVersion(save)).toBe(true);
   });
@@ -36,7 +36,7 @@ describe('saves and versioning', () => {
       loans: [],
     };
     const loaded = loadSave(JSON.stringify(old));
-    expect(loaded.saveVersion).toBe(3);
+    expect(loaded.saveVersion).toBe(4);
     expect(loaded.time.day).toBe(1);
     expect(loaded.preferences.language).toBe('en');
     expect(loaded.meta.name).toBe('Old Town');
@@ -97,7 +97,7 @@ describe('road graph save (version 2)', () => {
   it('migrates a version 1 save with no roads to an empty road graph', () => {
     const v1 = { ...createSave(), saveVersion: 1, roads: { tiles: [] } };
     const loaded = loadSave(JSON.stringify(v1));
-    expect(loaded.saveVersion).toBe(3);
+    expect(loaded.saveVersion).toBe(4);
     expect(loaded.roads.nodes).toEqual([]);
     expect(loaded.roads.edges).toEqual([]);
     expect(loaded.roads.junctions).toEqual([]);
@@ -119,9 +119,9 @@ describe('road graph save (version 2)', () => {
     expect(loadSave(serializeSave(save))).toEqual(save);
   });
 
-  it('chains 0 -> 1 -> 2 -> 3 for the oldest fixture', () => {
+  it('chains 0 -> 1 -> 2 -> 3 -> 4 for the oldest fixture', () => {
     const loaded = loadSave(JSON.stringify({ saveVersion: 0, buildings: [], loans: [] }));
-    expect(loaded.saveVersion).toBe(3);
+    expect(loaded.saveVersion).toBe(4);
     expect(loaded.roads).toEqual({ nodes: [], edges: [], junctions: [], nextNode: 1, nextEdge: 1 });
   });
 
@@ -132,9 +132,20 @@ describe('road graph save (version 2)', () => {
     const v2 = { ...graph, saveVersion: 2 } as Record<string, unknown>;
     delete (v2.roads as { junctions?: unknown }).junctions;
     const loaded = loadSave(JSON.stringify(v2));
-    expect(loaded.saveVersion).toBe(3);
+    expect(loaded.saveVersion).toBe(4);
     expect(loaded.roads.edges).toHaveLength(1);
     expect(loaded.roads.nodes).toHaveLength(2);
     expect(loaded.roads.junctions).toEqual([]);
+  });
+
+  it('a version 3 edge gains structure: null (C-2.4)', () => {
+    const size = 128;
+    const v1 = { ...createSave({ mapSize: size }), saveVersion: 1, roads: { tiles: [5 * size + 3] } };
+    const graph = loadSave(JSON.stringify(v1));
+    const v3 = { ...graph, saveVersion: 3 } as Record<string, unknown>;
+    for (const edge of (v3.roads as { edges: Array<Record<string, unknown>> }).edges) delete edge.structure;
+    const loaded = loadSave(JSON.stringify(v3));
+    expect(loaded.saveVersion).toBe(4);
+    expect(loaded.roads.edges[0].structure).toBeNull();
   });
 });

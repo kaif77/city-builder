@@ -1083,7 +1083,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** Height profile, level height, cut / fill, override and sides, for the pill (C-2.2.4). */
   const roadProfileText = (info: NonNullable<PreviewResult['road']>): string[] => {
     const parts: string[] = [];
-    if (info.profile && info.profile !== 'follow') {
+    // A bridge's deck is stored as a level height, so the profile line would only confuse; the
+    // structure's own name is shown instead (C-2.4).
+    if (!info.structure && info.profile && info.profile !== 'follow') {
       parts.push(t(`road.profile.${info.profile}`));
       const cut = info.cutMeters ?? 0;
       const fill = info.fillMeters ?? 0;
@@ -1094,6 +1096,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (info.levelMeters !== undefined) parts.push(t('road.preview.levelHeight', { height: info.levelMeters.toFixed(1) }));
     if (steepOverride) parts.push(t('road.preview.steepOverride'));
     if (info.side && info.side !== 'auto') parts.push(t('road.preview.side', { side: t(`road.side.${info.side}`) }));
+    return parts;
+  };
+
+  /** The structure on this drag and its water span (C-2.4): "Arch bridge · 96 m of water". */
+  const roadStructureText = (info: NonNullable<PreviewResult['road']>): string[] => {
+    if (!info.structure) return [];
+    const parts: string[] = [String(t(`road.structure.${info.bridgeStyle ?? info.structure}`))];
+    if (info.structure === 'bridge' && info.structureSpanMeters) {
+      parts.push(String(t('road.preview.span', { span: Math.round(info.structureSpanMeters) })));
+    }
     return parts;
   };
 
@@ -1109,6 +1121,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (world.treasury !== null && info.cost > 0 && result.reasonKey !== 'msg.money.notEnough') parts.push(formatMoney(info.cost));
       const curve = roadCurveText(info);
       if (curve) parts.push(curve);
+      parts.push(...roadStructureText(info));
       return parts.join(' · ');
     }
     const type = roadType(info.typeId);
@@ -1117,12 +1130,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     // Row C1: the price per tile is on screen before the first click, read from the catalogue
     // (the same number the panel tile shows; Sandbox still says free).
     if (!info.dragging) {
-      const hover = String(
-        t(world.treasury === null ? (shapeIsArc ? 'road.preview.arcStartFree' : 'road.preview.startFree') : shapeIsArc ? 'road.preview.arcStart' : 'road.preview.start', {
-          type: name,
-          cost: formatMoney(type?.costPerTile ?? 0),
-        }),
-      );
+      // Over water the pointer already knows it is a bridge: name it and show the bridge price
+      // the engine worked out for these tiles, never a re-priced number (C-2.4).
+      const hover = info.structure === 'bridge'
+        ? String(
+            t('road.preview.startBridge', {
+              structure: t(`road.structure.${info.bridgeStyle ?? 'bridge'}`),
+              cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(info.cost),
+            }),
+          )
+        : String(
+            t(world.treasury === null ? (shapeIsArc ? 'road.preview.arcStartFree' : 'road.preview.startFree') : shapeIsArc ? 'road.preview.arcStart' : 'road.preview.start', {
+              type: name,
+              cost: formatMoney(type?.costPerTile ?? 0),
+            }),
+          );
       // The chosen profile, sides and override are on screen before the first click too.
       const extras = roadProfileText(info);
       return extras.length ? `${hover} · ${extras.join(' · ')}` : hover;
@@ -1138,7 +1160,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (curve) text += ` · ${curve}`;
     if (info.treesCleared > 0) text += ` · ${t('road.preview.clears', { count: info.treesCleared })}`;
     if (info.gradePercent > 3) text += ` · ${t('road.preview.grade', { grade: info.gradePercent.toFixed(1) })}`;
-    // Height profile and side treatment (C-2.2.4), always read from the plan.
+    // The structure, its water span, then the tile count (C-2.4).
+    for (const part of roadStructureText(info)) text += ` · ${part}`;
     if (info.tileCount) text += ` · ${t('road.preview.tiles', { count: info.tileCount })}`;
     for (const part of roadProfileText(info)) text += ` · ${part}`;
     return text;

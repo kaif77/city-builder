@@ -2,6 +2,16 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Piece C-2.4: bridges, viaducts and tunnels (built by Freebuff, unreviewed)
+
+- **A structure is a property of the road edge, not a separate object.** `RoadEdge.structure` holds `bridge`, `viaduct` or `tunnel` (null for a plain road); the deck height lives in the existing `levels` array as `profile: 'level'` with both ends equal. One command builds it, one undo removes it, and the save only gains that one field (version 3 → 4, migration fills null).
+- **Choice order is fixed and lives in `planBetween`:** below ground and level ⇒ tunnel (and water below ground is still `tunnelWater`, never a bridge); water ⇒ bridge; a level fill of 4 m or more ⇒ viaduct. That order is why a tunnel under a river is refused instead of silently becoming a bridge, and why a level road over water is a raised bridge rather than a viaduct.
+- **Bridge style follows the span, not the road type.** Beam up to 64 m, arch up to 128 m (1,000 residents), cable-stayed up to 256 m (10,000 residents); the longest run of water under the drag is measured every 2 m and compared with the road type's own maximum, which still refuses with `msg.roads.spanTooLong`. Art for arch and cable shapes is F-2.4.
+- **Prices:** a structure pays the normal price, then × 3 (bridge, `structures.json`) on its water tiles only, or × 4 (viaduct) and × 6 (tunnel) on every tile. Grade counts as 0 for a structure, because a deck is level by definition — so a bridge is never charged for climbing.
+- **Structures do not make junctions.** Roads passing over or under each other skip the junction pass entirely; two structures meeting at the same height are refused with `msg.structures.sameLevel`, and a road may build through cells that only a structure claims (it passes underneath).
+- **Clearance 6 m, navigable 12 m unused.** The spec's 12 m navigable clearance is in data with no reader yet, because the game has no navigable channels; the harbour step will read it.
+- **Replacing a bridge is one drag, one command, one undo.** Dragging along an existing bridge keeps the road type, replaces the span, and charges only the difference (nothing when the span is unchanged).
+
 ## 2026-11-15 — The road surface: a full-width band, joined at the point (supersedes the cell version below)
 
 - **Why it changed twice in one day:** the owner first asked for the road to fill the tiles it occupies (it was a narrow ribbon half a cell off the grid), then asked for bends and diagonals to stop looking like stairs. Those two cannot both be true — a surface that fills whole tiles *is* a staircase on a diagonal — so the build keeps the band and makes it line up with the tiles instead.

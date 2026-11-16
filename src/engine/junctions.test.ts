@@ -103,19 +103,20 @@ describe('crossings become junctions (J-01, J-02)', () => {
   });
 
   it('cut pieces of a level road keep its height line', () => {
+    // 2.5 m up: a level road with a fill, below the 4 m viaduct threshold, so a crossing still cuts it.
     const world = flatWorld({ size: 32, height: 10 });
     const row = planRoad(world, 'street', { x: 2, z: 5 }, { x: 20, z: 5 }, OPTS, null, {
-      heights: { from: 16, to: 16 },
+      heights: { from: 12.5, to: 12.5 },
       profile: 'level',
     });
     new CommandBus().execute(roadCommand(world, row) as NonNullable<ReturnType<typeof roadCommand>>);
     const cut = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
     new CommandBus().execute(roadCommand(world, cut) as NonNullable<ReturnType<typeof roadCommand>>);
-    // Both pieces of the road row keep level 16 at their cut ends.
+    // Both pieces of the road row keep level 12.5 at their cut ends.
     const pieces = [...world.roads.edges.values()].filter((edge) => edge.profile === 'level');
     expect(pieces.length).toBeGreaterThanOrEqual(2);
     for (const piece of pieces) {
-      expect(piece.levels.every((level) => Math.abs(level - 16) < 0.01)).toBe(true);
+      expect(piece.levels.every((level) => Math.abs(level - 12.5) < 0.01)).toBe(true);
     }
   });
 });

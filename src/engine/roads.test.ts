@@ -176,10 +176,15 @@ describe('drawing a straight road', () => {
     expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.protected' });
   });
 
-  it('refuses water (bridges come in step 2.4)', () => {
+  it('builds a bridge over water instead of refusing (C-2.4)', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }] });
     const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
+    // Water level 9.5 m plus the 6 m clearance from structures.json.
+    expect(plan.deckMeters).toBeCloseTo(15.5, 1);
+    // 8 tiles at 65 Coins, plus two more tile-prices on the one water tile (bridge multiplier 3).
+    expect(plan.cost).toBe(650);
   });
 
   it('refuses a wide road whose second row hits a building', () => {
@@ -381,8 +386,11 @@ describe('hover preview (green and red, before any click)', () => {
     expect(previewForTool('road', { x: 6, z: 9 }, world, opts).reasonKey).toBe('msg.place.protected');
   });
 
-  it('red over water', () => {
-    expect(previewForTool('road', { x: 17, z: 3 }, world, opts).reasonKey).toBe('msg.place.water');
+  it('green over water, with the bridge price (C-2.4)', () => {
+    const result = previewForTool('road', { x: 17, z: 3 }, world, opts);
+    expect(result.allowed).toBe(true);
+    expect(result.road?.structure).toBe('bridge');
+    expect(result.road?.cost).toBe(195);
   });
 
   it('H-09 / H-10 money below the least a street can cost is red, exactly enough is green (P2-B-07: one number everywhere)', () => {
@@ -484,11 +492,14 @@ describe('C-2.2a: a refused drag marks only the bad cells', () => {
     expect(plan.badTiles).toEqual([{ x: 5, z: 5 }, { x: 8, z: 5 }]);
   });
 
-  it('water: only the wet cells are bad', () => {
-    const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }, { x: 7, z: 5 }] });
-    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual([{ x: 6, z: 5 }, { x: 7, z: 5 }]);
+  it('water: a span longer than the type allows marks the wet cells bad', () => {
+    const water = Array.from({ length: 15 }, (_, i) => ({ x: 6 + i, z: 5 }));
+    const world = flatWorld({ size: 32, water });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 26, z: 5 }, OPTS);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.spanTooLong' });
+    expect(new Set(plan.badTiles?.map((cell) => `${cell.x},${cell.z}`))).toEqual(
+      new Set(water.map((cell) => `${cell.x},${cell.z}`)),
+    );
   });
 
   it('green case unchanged: an allowed drag has no bad tiles', () => {
@@ -644,12 +655,11 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.tiles.length).toBeGreaterThan(10);
   });
 
-  it('water on either leg is red on the wet cells only', () => {
+  it('water on either leg is bridged, not refused (C-2.4)', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 3 }, { x: 12, z: 7 }] });
     const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual(expect.arrayContaining([{ x: 6, z: 3 }, { x: 12, z: 7 }]));
-    expect(plan.badTiles).toHaveLength(2);
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
   });
 
   it('money is checked on the whole L, not leg by leg', () => {

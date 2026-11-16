@@ -169,9 +169,21 @@
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
       "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",
-      "belowGround": "This road would run under the ground. Cutting and tunnels arrive in the next update.",
+      "belowGround": "This road would run under the ground. Lower it a step to make a tunnel instead.",
       "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
-      "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them."
+      "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them.",
+      "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road."
+    },
+    "structures": {
+      "clearance": "There's not enough room under this road for the road it crosses.",
+      "tooHigh": "That is too high for a viaduct. 40 m is the limit.",
+      "pierBlocked": "A pier would land on {name}.",
+      "waterTooDeep": "The water is too deep for a pier here.",
+      "tunnelWater": "This version cannot put a tunnel under water.",
+      "tunnelLimit": "That tunnel is too deep or too long. Keep it within 40 m deep and 1 km long.",
+      "portalSteep": "The tunnel mouth needs flatter ground.",
+      "sameLevel": "Two roads at the same height have to meet at a junction instead.",
+      "rampTooShort": "There is no room to ramp down before the junction."
     },
     "junctions": {
       "needJunction": "Pick a junction where three or more roads meet.",
@@ -567,6 +579,14 @@
       "lockedShort": "{n} people",
       "freeTip": "free in Sandbox"
     },
+    "structure": {
+      "bridge": "Bridge",
+      "viaduct": "Viaduct",
+      "tunnel": "Tunnel",
+      "beam": "Beam bridge",
+      "arch": "Arch bridge",
+      "cable": "Cable-stayed bridge"
+    },
     "preview": {
       "roundaboutBuild": "{size} · {cost} · click to choose",
       "roundaboutRemove": "Remove roundabout · {refund} back · click to choose",
@@ -585,6 +605,9 @@
       "tiles_other": "{count} tiles",
       "profile": "{profile}",
       "levelHeight": "level {height} m",
+      "startBridge": "{structure} \u00b7 {cost} \u00b7 drag to draw",
+      "span": "{span} m of water",
+      "structureTiles": "{structure} \u00b7 {count} tiles",
       "cutFill": "cut {cut} m · fill {fill} m",
       "cutOnly": "cut {cut} m",
       "fillOnly": "fill {fill} m",

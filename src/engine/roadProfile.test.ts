@@ -95,23 +95,27 @@ describe('level profile', () => {
     }
   });
 
-  it('a level road costs the same as one that follows flat ground', () => {
+  it('a small fill costs the same as one that follows flat ground; one step up is a viaduct (C-2.4)', () => {
     const follow = planRoadShape(flatWorld(), 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, drag('follow'));
-    const level = planRoadShape(flatWorld(), 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, drag('level', { levelOffset: 5.4 }));
-    expect(follow.allowed && level.allowed).toBe(true);
-    expect(level.cost).toBe(follow.cost);
+    const fill = planRoadShape(flatWorld(), 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, drag('level', { levelOffset: 0.5 }));
+    expect(follow.allowed && fill.allowed).toBe(true);
+    expect(fill.cost).toBe(follow.cost);
+    // One 5.4 m step is above the 4 m viaduct threshold: it is a viaduct and pays 4 times a road.
+    const step = planRoadShape(flatWorld(), 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, drag('level', { levelOffset: 5.4 }));
+    expect(step.allowed).toBe(true);
+    expect(step.structure).toBe('viaduct');
+    expect(step.cost).toBe(follow.cost * 4);
   });
 
-  it('fills down a hillside, and refuses a level that would run under rising ground', () => {
+  it('fills down a hillside, and a level that would run under rising ground becomes a tunnel (C-2.4)', () => {
     const downhill = planRoadShape(rampWorld(8), 'street', { x: 24, z: 10 }, { x: 4, z: 10 }, drag('level'));
     expect(downhill.allowed).toBe(true);
     expect(downhill.fillMeters ?? 0).toBeGreaterThan(4);
     expect(downhill.cutMeters ?? 0).toBeLessThan(0.05);
 
     const uphill = planRoadShape(rampWorld(8), 'street', { x: 4, z: 10 }, { x: 24, z: 10 }, drag('level'));
-    expect(uphill.allowed).toBe(false);
-    expect(uphill.reasonKey).toBe('msg.roads.belowGround');
-    expect(uphill.badTiles?.length ?? 0).toBeGreaterThan(0);
+    expect(uphill.allowed).toBe(true);
+    expect(uphill.structure).toBe('tunnel');
   });
 
   it('gives the whole pencil one level, and pieces meet at the same height', () => {
@@ -216,7 +220,7 @@ describe('preview', () => {
       roadType: 'street',
       money: 100000,
       mode: 'classic',
-      residents: 0,
+      residents: 20000,
       dragStart: { x: 8, z: 30 },
       roadShape: 'straight',
       profile: 'level',
@@ -225,6 +229,7 @@ describe('preview', () => {
     });
     expect(preview.allowed).toBe(true);
     expect(preview.road?.profile).toBe('level');
+    expect(preview.road?.structure).toBe('viaduct');
     expect(preview.road?.levelMeters).toBeCloseTo(15.4, 1);
     expect(preview.road?.side).toBe('wall');
     expect(preview.road?.tileCount ?? 0).toBeGreaterThan(8);

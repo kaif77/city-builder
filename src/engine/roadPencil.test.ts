@@ -242,14 +242,13 @@ describe('pencil Curve: every rule along the trail', () => {
     expect(plan.badTiles).toEqual([{ x: cell.x, z: cell.z }]);
   });
 
-  it('water in the trail is refused and the wet cells are red', () => {
+  it('water in the trail is bridged, not refused (C-2.4)', () => {
     const trail = arcTrail(10, 180, 270, 30, 30);
-    // The test world digs its ponds into a pit, so the wet cell sits first: water is judged before grade.
     const cell = trail[0];
     const world = flatWorld({ size: 64, water: [{ x: cell.x, z: cell.z }] });
     const plan = planPencil(world, 'street', trail, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual([{ x: cell.x, z: cell.z }]);
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
   });
 
   it('ground steeper than the type allows is refused with msg.roads.tooSteep', () => {

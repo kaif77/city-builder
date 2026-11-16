@@ -833,6 +833,8 @@ test.describe('Phase 2 step 2.2.4 (Freebuff): height profile and side treatment'
   test('V cycles the height profile and PageUp builds a level road above the ground', async ({ page }) => {
     const errors = collectErrors(page);
     await startCity(page);
+    // A road held one step up is a viaduct (C-2.4), which unlocks at 1,000 residents.
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { population: number } } }).__terra.world.population = 5000));
     const box = await freeBox(page, 8);
     if (!box) throw new Error('no free box');
     await centerOn(page, box.x + 4, box.z + 4, 300, 0.32);
@@ -1099,6 +1101,8 @@ test.describe('Phase 2 piece F-2.2 (Freebuff): the road settings row', () => {
   test('the side button cycles auto, slope and wall; a level road gets its side view in the pill', async ({ page }) => {
     const errors = collectErrors(page);
     const row = await ready(page);
+    // One step up is a viaduct (C-2.4), unlocked at 1,000 residents.
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { population: number } } }).__terra.world.population = 5000));
     const side = page.getByTestId('road-side');
     await expect(side).toHaveText('Auto');
     await side.click();
@@ -1537,5 +1541,223 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
     expect(box.x + box.width).toBeLessThanOrEqual(375);
     expect(box.y + box.height).toBeLessThanOrEqual(700);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Phase 2 piece C-2.4: bridges, viaducts and tunnels', () => {
+  /** Turn one cell column beside `row` into a river; returns the row's water cell. */
+  async function digRiver(page: Page, row: { x: number; z: number }, rows = 8) {
+    return page.evaluate(
+      ({ x, z, count }) => {
+        const world = (window as unknown as {
+          __terra: {
+            world: {
+              cellHeight: (x: number, z: number) => number;
+              setCornerHeight: (x: number, z: number, value: number) => void;
+              setWaterLevel: (x: number, z: number, level: number) => void;
+            };
+          };
+        }).__terra.world;
+        const level = world.cellHeight(x, z) - 1;
+        for (let dz = 0; dz < count; dz += 1) {
+          const cz = z + dz;
+          for (let cdz = 0; cdz <= 1; cdz += 1) {
+            for (let cdx = -1; cdx <= 1; cdx += 1) world.setCornerHeight(x + cdx, cz + cdz, level - 2);
+          }
+          world.setWaterLevel(x, cz, level);
+        }
+        return { x, z, level };
+      },
+      { x: row.x + 4, z: row.z - 3, count: rows },
+    );
+  }
+
+  const structures = (page: Page) =>
+    page.evaluate(() =>
+      [...(window as unknown as {
+        __terra: { world: { roads: { edges: Map<string, { structure?: string | null; typeId: string; levels: number[] }> } } };
+      }).__terra.world.roads.edges.values()].map((edge) => ({ structure: edge.structure, typeId: edge.typeId, levels: edge.levels })),
+    );
+
+  test('hovering water names the bridge and its price; a drag across builds it and undo takes it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    expect(row).not.toBeNull();
+    if (!row) return;
+    const river = await digRiver(page, row);
+    await centerOn(page, row.x + 4, row.z + 1);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+
+    // Green preview over water, naming the structure and showing a price the engine worked out.
+    const overWater = await cellPoint(page, river.x, row.z);
+    await page.mouse.move(overWater.x - 3, overWater.y - 3);
+    await page.mouse.move(overWater.x, overWater.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('Beam bridge');
+    await expect(label).toContainText('◉');
+
+    // Drag across the river: it builds instead of refusing.
+    const from = await cellPoint(page, river.x - 3, row.z);
+    const to = await cellPoint(page, river.x + 3, row.z);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    expect(await roadCount(page)).toBe(1);
+    expect((await structures(page))[0].structure).toBe('bridge');
+
+    await page.keyboard.press('Control+z');
+    expect(await roadCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('red over water when the bridge is unaffordable', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) return;
+    const river = await digRiver(page, row);
+    await centerOn(page, row.x + 4, row.z + 1);
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { treasury: number | null } } }).__terra.world.treasury = 10));
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const overWater = await cellPoint(page, river.x, row.z);
+    await page.mouse.move(overWater.x - 3, overWater.y - 3);
+    await page.mouse.move(overWater.x, overWater.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    expect(errors).toEqual([]);
+  });
+
+  test('one step up builds a viaduct, one step down a tunnel, and both undo', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page);
+    const row = await freeRow(page, 9);
+    if (!row) return;
+    await centerOn(page, row.x + 4, row.z + 1);
+    // Enough people to unlock the viaduct and the tunnel.
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { population: number } } }).__terra.world.population = 5000));
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await page.evaluate(() => {
+      const api = (window as unknown as { __terraRoad: { setProfile: (p: string) => void; setLevelOffset: (m: number) => void } }).__terraRoad;
+      api.setProfile('level');
+      api.setLevelOffset(5.4);
+    });
+
+    const from = await cellPoint(page, row.x, row.z);
+    const to = await cellPoint(page, row.x + 6, row.z);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect((await structures(page))[0].structure).toBe('viaduct');
+    await page.keyboard.press('Control+z');
+    expect(await roadCount(page)).toBe(0);
+
+    await page.evaluate(() => {
+      (window as unknown as { __terraRoad: { setLevelOffset: (m: number) => void } }).__terraRoad.setLevelOffset(-5.4);
+    });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect((await structures(page))[0].structure).toBe('tunnel');
+    expect(errors).toEqual([]);
+  });
+});
+
+
+test.describe('Phase 2 piece C-2.4 review pictures', () => {
+  test.skip(!process.env.REVIEW_SHOTS, 'only when making the C-2.4 review screenshots');
+
+  test('a bridge over a river, then a viaduct and a tunnel', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await page.evaluate(() => ((window as unknown as { __terra: { world: { population: number } } }).__terra.world.population = 5000));
+    const river = await page.evaluate(
+      ({ x, z }) => {
+        const world = (window as unknown as {
+          __terra: {
+            world: {
+              cellHeight: (x: number, z: number) => number;
+              setCornerHeight: (x: number, z: number, value: number) => void;
+              setWaterLevel: (x: number, z: number, level: number) => void;
+              touch: () => void;
+            };
+          };
+        }).__terra.world;
+        const level = world.cellHeight(x, z) - 1.2;
+        for (let dz = -2; dz < 3; dz += 1) {
+          for (let cdz = 0; cdz <= 1; cdz += 1) {
+            for (let cdx = -2; cdx <= 2; cdx += 1) world.setCornerHeight(x + cdx, z + dz + cdz, level - 3);
+          }
+          world.setWaterLevel(x, z + dz, level);
+        }
+        // Redraw the land: the edits above changed the ground, so the terrain mesh must rebuild.
+        world.touch();
+        return { x, z, level };
+      },
+      { x: row.x + 5, z: row.z - 5 },
+    );
+    // Frame the river first: a cell point is read from the current camera.
+    await centerOn(page, river.x, river.z, 100, 0.22);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const from = await cellPoint(page, river.x - 4, river.z);
+    const to = await cellPoint(page, river.x + 4, river.z);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(1);
+    expect((await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { structure?: string }> } } } }).__terra.world.roads.edges.values()].map((e) => e.structure)))).toEqual(['bridge']);
+    await page.keyboard.press('t');
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: 'docs/reviews/img/c24-bridge.png' });
+
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await page.evaluate(() => {
+      const api = (window as unknown as { __terraRoad: { setProfile: (p: string) => void; setLevelOffset: (m: number) => void } }).__terraRoad;
+      api.setProfile('level');
+      api.setLevelOffset(5.4);
+    });
+    await centerOn(page, row.x + 6, row.z + 1, 145, 0.3);
+    const a = await cellPoint(page, row.x + 1, row.z);
+    const b = await cellPoint(page, row.x + 11, row.z);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await page.mouse.up();
+    await page.evaluate(() => {
+      (window as unknown as { __terraRoad: { setLevelOffset: (m: number) => void } }).__terraRoad.setLevelOffset(-5.4);
+    });
+    const c = await cellPoint(page, row.x + 1, row.z + 2);
+    const d = await cellPoint(page, row.x + 11, row.z + 2);
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    await page.mouse.move(d.x, d.y, { steps: 10 });
+    await page.mouse.up();
+    expect((await page.evaluate(() => [...(window as unknown as { __terra: { world: { roads: { edges: Map<string, { structure?: string }> } } } }).__terra.world.roads.edges.values()].map((e) => e.structure)))).toEqual(['bridge', 'viaduct', 'tunnel']);
+    await page.keyboard.press('t');
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: 'docs/reviews/img/c24-viaduct.png' });
+    await centerOn(page, row.x + 5, row.z + 2, 75, 0.42);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'docs/reviews/img/c24-tunnel.png' });
   });
 });

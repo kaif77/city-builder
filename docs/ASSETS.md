@@ -26,6 +26,9 @@ without a licence that allows use in a commercial web game.
 | Crosswalk paint | `src/render/roadMesh.ts`, `src/data/junctions.json` | Ours (4BEX) | Flat stripes drawn from data (start, stripe width, gap, count, colour); no image files. |
 | Roundabout tool glyph | `src/ui/RoadPanel.tsx` | Ours (4BEX) | Plain shapes drawn in the SVG: a ring, an island dot and four arm stubs; no icon set. |
 
+| Bridge deck, railings, piers | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A level deck with 24 m ramps to both banks, a low railing wall on each edge and a pier every 24 m under a viaduct; flat-shaded boxes and quads generated in code. Sizes from the `art` block; no textures. |
+| Tunnel portals and mouths | `src/render/roadMesh.ts`, `src/data/structures.json` | Ours (4BEX) | A frame of two pillars and a lintel at each tunnel end, with the deck rising to the surface over its last 24 m so the entrance is visible. Our own shapes and colours; no textures. |
+
 No third-party art, sprites, UI kits, sounds or fonts are included yet.
 The research screenshots in `/screenshots` are **not shipped** and are git-ignored.
 

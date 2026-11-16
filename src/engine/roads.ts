@@ -4,6 +4,20 @@ import { JUNCTION_RULES, angleBetween, armDirection, cellAt, islandAt, isJunctio
 import type { PreviewResult } from './preview';
 import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
 import { refundAmount } from './refunds';
+import {
+  BRIDGE_VARIANTS,
+  bridgeStyleForSpan,
+  bridgeVariantFor,
+  deckHeightFor,
+  pierPoints,
+  rampMetersFor,
+  structureCostMult,
+  TUNNEL_RULES,
+  VIADUCT_RULES,
+  waterRunAlong,
+  type StructureKind,
+  type WaterRun,
+} from './structures';
 import { MODES } from './wizard';
 import type { RoadChange, RoadEdge, RoadNode, RoadProfile, RoadSide, SavedRoadEdge, SavedRoadNetwork } from './roadGraph';
 
@@ -195,6 +209,7 @@ export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): R
       if (!bestNode || distance < bestNode.distance) bestNode = { node, distance };
     }
     if (edge.curve) continue; // A curved road is joined at its ends only until junctions arrive (step 2.3).
+    if (edge.structure) continue; // A bridge, viaduct or tunnel is joined at its ends, never on its side.
     const hit = distanceToSegment(centre.x, centre.z, from.x, from.z, to.x, to.z);
     if (!bestSide || hit.distance < bestSide.distance) bestSide = { edge, x: hit.x, z: hit.z, distance: hit.distance };
   }
@@ -254,6 +269,13 @@ export interface RoadPlan {
   fillMeters?: number;
   /** Level profile: the flat height the road is pinned to (metres above sea level), for the pill. */
   levelMeters?: number;
+  /** The structure this drag builds (C-2.4): a bridge, a viaduct or a tunnel. */
+  structure?: StructureKind | null;
+  /** A bridge's deck height (metres above sea level) and the water span it crosses. */
+  deckMeters?: number;
+  structureSpanMeters?: number;
+  /** Bridge style chosen by its span: beam / arch / cable. */
+  bridgeStyle?: string;
 }
 
 function refuse(
@@ -335,7 +357,7 @@ function buildEdge(
   day: number,
   template?: RoadEdge,
   mid: Pt | null = null,
-  design?: { profile?: RoadProfile; levels?: number[]; side?: RoadSide },
+  design?: { profile?: RoadProfile; levels?: number[]; side?: RoadSide; structure?: StructureKind | null },
 ): RoadEdge {
   const cells = shapeCells(world.size, from, to, mid, type.widthCells).cells.map((cell) => world.cellIndex(cell.x, cell.z));
   return {
@@ -346,6 +368,7 @@ function buildEdge(
     curve: mid ? { cx: mid.x, cz: mid.z } : null,
     profile: design?.profile ?? template?.profile ?? 'follow',
     levels: design?.levels ? [...design.levels] : [...(template?.levels ?? [])],
+    structure: design?.structure ?? template?.structure ?? null,
     surface: template?.surface ?? 'asphalt',
     sideL: design?.side ?? template?.sideL ?? 'auto',
     sideR: design?.side ?? template?.sideR ?? 'auto',
@@ -402,7 +425,7 @@ function pieceDesign(
   from: RoadNode,
   to: RoadNode,
   anchors: RoadNode[],
-): { profile?: RoadProfile; levels?: number[]; side?: RoadSide } | undefined {
+): { profile?: RoadProfile; levels?: number[]; side?: RoadSide; structure?: StructureKind | null } | undefined {
   if (edge.profile === 'follow') return undefined;
   const first = anchors[0];
   const last = anchors[anchors.length - 1];
@@ -411,7 +434,7 @@ function pieceDesign(
     const t = Math.max(0, Math.min(1, Math.hypot(at.x - first.x, at.z - first.z) / span));
     return edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
   };
-  return { profile: edge.profile, levels: [levelAt(from), levelAt(to)], side: edge.sideL };
+  return { profile: edge.profile, levels: [levelAt(from), levelAt(to)], side: edge.sideL, structure: edge.structure ?? null };
 }
 
 /** Trees standing in cells that are not road yet: they are cut for the new road. */
@@ -443,6 +466,9 @@ type Span =
       /** Chosen height profile only: deepest cut and highest fill against the ground (metres). */
       cut?: number;
       fill?: number;
+      /** Structure built on this stretch (C-2.4), and a bridge's deck height. */
+      structure?: StructureKind | null;
+      deck?: number;
     };
 
 /** Rules for a straight road from one tile to another. Pure: nothing is changed. */
@@ -526,6 +552,173 @@ function designAgainstGround(world: TerrainWorld, a: Pt, b: Pt, mid: Pt | null, 
   return { cut: Math.max(0, cut), fill: Math.max(0, fill), below, bad };
 }
 
+// ---- Structures (C-2.4): bridges, viaducts, tunnels ---------------------------
+
+/** A road edge's own height a fraction of the way along it, or the ground there when it follows it. */
+function edgeHeightAt(world: TerrainWorld, edge: RoadEdge, from: RoadNode, to: RoadNode, t: number): number {
+  if (edge.profile !== 'follow' && edge.levels.length >= 2) {
+    return edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
+  }
+  return world.heightAt((from.x + (to.x - from.x) * t) / CELL_METERS, (from.z + (to.z - from.z) * t) / CELL_METERS);
+}
+
+/**
+ * Price of a stretch with its structure multiplier. A bridge pays the extra multiplier only on the
+ * water tiles it spans (spec road-structures.md aspect 19); a viaduct or a tunnel pays it on every
+ * tile of the structure.
+ */
+function structureRaw(
+  world: TerrainWorld,
+  type: RoadType,
+  cells: TileCoord[],
+  lengthMeters: number,
+  structure: StructureKind | null | undefined,
+  spanMeters: number | null | undefined,
+  mode: ModeId,
+): number {
+  const base = rawPrice(world, type, lengthMeters, 0, cells, mode);
+  if (!structure) return base;
+  if (structure === 'bridge') {
+    const variant = (spanMeters ? bridgeStyleForSpan(spanMeters) : null) ?? BRIDGE_VARIANTS[0];
+    const wet = cells.filter((cell) => world.isWater(cell.x, cell.z));
+    return base + (variant.costMult - 1) * rawPrice(world, type, wet.length * CELL_METERS, 0, wet, mode);
+  }
+  return base * structureCostMult(structure);
+}
+
+interface StructureConflict {
+  reasonKey: string;
+  reasonVars?: Record<string, string | number>;
+  badTiles: TileCoord[];
+}
+
+/**
+ * What a structure may not do (spec road-structures.md aspect 3): two structures crossing at one
+ * level, too little room under a viaduct, a pier on a building, a pier in deep water, or a ramp
+ * that does not fit before a junction.
+ */
+function structureConflict(
+  world: TerrainWorld,
+  type: RoadType,
+  start: RoadSnap,
+  end: RoadSnap,
+  mid: Pt | null,
+  structure: StructureKind,
+  heightAt: (point: Pt) => number,
+  lengthMeters: number,
+): StructureConflict | null {
+  const net = world.roads;
+  if (!mid) {
+    for (const edge of net.edges.values()) {
+      const ea = net.nodes.get(edge.from);
+      const eb = net.nodes.get(edge.to);
+      if (!ea || !eb) continue;
+      const cut = segmentCut(start, end, ea, eb);
+      if (!cut) continue;
+      const otherHeight = edgeHeightAt(world, edge, ea, eb, cut.alongEdge);
+      const ours = heightAt(cut.at);
+      const cell = cellAt(world, cut.at);
+      if (edge.structure && Math.abs(ours - otherHeight) < 1) {
+        return { reasonKey: 'msg.structures.sameLevel', badTiles: [cell] };
+      }
+      if (structure === 'viaduct' && !edge.structure && ours - otherHeight < VIADUCT_RULES.clearanceMeters) {
+        return { reasonKey: 'msg.structures.clearance', badTiles: [cell] };
+      }
+    }
+  }
+  // Piers stand every `pierSpacingMeters` along a viaduct or a bridge; they may not hit a building
+  // and may not stand in very deep water.
+  if (structure === 'viaduct' || structure === 'bridge') {
+    for (const point of pierPoints(start, end, mid, VIADUCT_RULES.pierSpacingMeters)) {
+      const cell = cellAt(world, point);
+      if (!world.inBounds(cell.x, cell.z)) continue;
+      const occupant = world.occupantAt(cell.x, cell.z);
+      if (occupant) {
+        return { reasonKey: 'msg.structures.pierBlocked', reasonVars: { name: occupant.nameKey }, badTiles: [cell] };
+      }
+      if (structure === 'bridge' && world.isWater(cell.x, cell.z)) {
+        const depth = world.waterLevelAt(cell.x, cell.z) - world.cellHeight(cell.x, cell.z);
+        if (depth > 20) return { reasonKey: 'msg.structures.waterTooDeep', badTiles: [cell] };
+      }
+    }
+  }
+  // A viaduct that ends at a junction needs room to ramp down before the junction.
+  if (structure === 'viaduct') {
+    for (const snap of [start, end]) {
+      if (snap.kind !== 'node' || !snap.nodeId) continue;
+      const node = net.nodes.get(snap.nodeId);
+      if (!node) continue;
+      if (net.edgesAtNode(node.id).length < 2) continue;
+      const ground = world.heightAt(node.x / CELL_METERS, node.z / CELL_METERS);
+      const rise = heightAt(snap) - ground;
+      if (rise <= 0.2) continue;
+      if (lengthMeters < rampMetersFor(rise, type.maxGradePercent)) {
+        return { reasonKey: 'msg.structures.rampTooShort', badTiles: [cellAt(world, snap)] };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Dragging along a bridge, viaduct or tunnel replaces it: the road type is kept, the new deck is
+ * built in one undo step, and only the difference is charged (C-2.4).
+ */
+function planStructureReplacement(
+  world: TerrainWorld,
+  edge: RoadEdge,
+  mid: Pt | null,
+  options: RoadPlanOptions,
+  shapeOptions: BetweenOptions,
+  structure: StructureKind,
+  deckMeters: number | undefined,
+): RoadPlan | null {
+  const net = world.roads;
+  const from = net.nodes.get(edge.from);
+  const to = net.nodes.get(edge.to);
+  const oldType = roadType(edge.typeId);
+  if (!from || !to || !oldType) return null;
+  const cells = edge.cells.map((index) => world.cellFromIndex(index));
+  const length = Math.hypot(to.x - from.x, to.z - from.z);
+  const oldMid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
+  const oldRun = edge.structure === 'bridge' ? waterRunAlong(world, from, to, oldMid) : null;
+  const newRun = structure === 'bridge' ? waterRunAlong(world, from, to, mid) : null;
+  const oldRaw = structureRaw(world, oldType, cells, length, edge.structure ?? null, oldRun?.meters, options.mode);
+  const newRaw = structureRaw(world, oldType, cells, length, structure, newRun?.meters, options.mode);
+  const deck = structure === 'bridge' ? deckMeters ?? newRun?.deckMeters ?? 0 : undefined;
+  const levels =
+    structure === 'bridge' && deck !== undefined
+      ? [deck, deck]
+      : shapeOptions.heights
+        ? [shapeOptions.heights.from, shapeOptions.heights.to]
+        : undefined;
+  const next = buildEdge(world, net.newEdgeId(), from, to, oldType, options.day, edge, mid, {
+    profile: structure === 'bridge' ? 'level' : shapeOptions.profile ?? 'level',
+    levels,
+    side: shapeOptions.side && shapeOptions.side !== 'auto' ? shapeOptions.side : undefined,
+    structure,
+  });
+  const difference = wholeCoins(newRaw - oldRaw);
+  if (options.money !== null && difference > options.money) {
+    return refuse(oldType.id, cells, 'msg.money.notEnough', { cost: difference }, { lengthMeters: length, cost: difference });
+  }
+  return {
+    allowed: true,
+    reasonKey: null,
+    tiles: cells,
+    typeId: oldType.id,
+    lengthMeters: length,
+    gradePercent: 0,
+    cost: difference,
+    change: { addNodes: [], removeNodes: [], addEdges: [next], removeEdges: [edge] },
+    trees: [],
+    structure,
+    deckMeters: deck,
+    structureSpanMeters: newRun?.meters,
+    bridgeStyle: structure === 'bridge' && newRun ? bridgeStyleForSpan(newRun.meters)?.id : undefined,
+  };
+}
+
 /** Rules for one road (a line or an arc) between two snapped points. Pure: nothing is changed. */
 export function planBetween(
   world: TerrainWorld,
@@ -573,6 +766,75 @@ export function planBetween(
   }
   const net = world.roads;
 
+  // ---- Structures (C-2.4): a bridge over water, a viaduct above the ground, a tunnel below it.
+  const heights = shapeOptions.heights;
+  const levelProfile = shapeOptions.profile === 'level';
+  const groundDesign = heights ? designAgainstGround(world, start, end, mid, heights) : null;
+  const wetCells = shape.cells.filter((cell) => world.isWater(cell.x, cell.z));
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const chordSq = Math.max(dx * dx + dz * dz, 1e-6);
+  const heightAtPoint = (point: Pt): number => {
+    if (!heights) return world.heightAt(point.x / CELL_METERS, point.z / CELL_METERS);
+    const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.z - start.z) * dz) / chordSq));
+    return heights.from + (heights.to - heights.from) * t;
+  };
+  let structure: StructureKind | null = null;
+  let waterRun: WaterRun | null = null;
+  let deckMeters: number | undefined;
+  const unlocked = (residents: number) => options.mode === 'sandbox' || options.residents >= residents;
+  if (heights && levelProfile && groundDesign?.below) {
+    // Below the ground: a tunnel. Tunnels may not go under water in this version (spec, PROPOSED).
+    structure = 'tunnel';
+    if (wetCells.length > 0) {
+      return refuse(typeId, shape.cells, 'msg.structures.tunnelWater', undefined, { lengthMeters: length, badTiles: wetCells });
+    }
+    if (!unlocked(TUNNEL_RULES.unlockResidents)) {
+      return refuse(typeId, shape.cells, 'msg.lock.population', { n: TUNNEL_RULES.unlockResidents }, { lengthMeters: length });
+    }
+    if ((groundDesign?.cut ?? 0) > TUNNEL_RULES.maxDepthMeters || length > TUNNEL_RULES.maxLengthMeters) {
+      return refuse(typeId, shape.cells, 'msg.structures.tunnelLimit', undefined, { lengthMeters: length });
+    }
+    for (const snap of [start, end]) {
+      const cell = cellAt(world, snap);
+      if (world.inBounds(cell.x, cell.z) && world.slopePercent(cell.x, cell.z) > TUNNEL_RULES.portalMaxSlopePercent) {
+        return refuse(typeId, shape.cells, 'msg.structures.portalSteep', undefined, { lengthMeters: length, badTiles: [cell] });
+      }
+    }
+  } else if (wetCells.length > 0) {
+    // Water: a bridge, instead of refusing the crossing.
+    waterRun = waterRunAlong(world, start, end, mid);
+    const variant = waterRun ? bridgeVariantFor(waterRun.meters, type.maxSpanMeters) : null;
+    if (!waterRun || !variant) {
+      return refuse(typeId, shape.cells, 'msg.roads.spanTooLong', undefined, { lengthMeters: length, badTiles: wetCells });
+    }
+    if (!unlocked(variant.unlockResidents)) {
+      return refuse(typeId, shape.cells, 'msg.lock.population', { n: variant.unlockResidents }, { lengthMeters: length });
+    }
+    structure = 'bridge';
+    deckMeters = Math.max(waterRun.deckMeters, heights ? Math.max(heights.from, heights.to) : 0);
+  } else if (heights && levelProfile && groundDesign && groundDesign.fill >= VIADUCT_RULES.minHeightMeters) {
+    // Held above the ground: a viaduct on piers.
+    if (!unlocked(VIADUCT_RULES.unlockResidents)) {
+      return refuse(typeId, shape.cells, 'msg.lock.population', { n: VIADUCT_RULES.unlockResidents }, { lengthMeters: length });
+    }
+    if (groundDesign.fill > VIADUCT_RULES.maxHeightMeters) {
+      return refuse(typeId, shape.cells, 'msg.structures.tooHigh', undefined, { lengthMeters: length });
+    }
+    structure = 'viaduct';
+  }
+  if (structure) {
+    const ourHeight = structure === 'bridge' ? () => deckMeters ?? 0 : heightAtPoint;
+    const conflict = structureConflict(world, type, start, end, mid, structure, ourHeight, length);
+    if (conflict) {
+      return refuse(typeId, shape.cells, conflict.reasonKey, conflict.reasonVars, {
+        lengthMeters: length,
+        badTiles: conflict.badTiles,
+        structure,
+      });
+    }
+  }
+
   // Drawing along a road that is already there (same type or better): nothing to build, free (P2-B-04).
   const coverage = shape.cells.map((cell) => net.edgesAtCell(world.cellIndex(cell.x, cell.z)));
   if (shape.cells.length > 0 && coverage.every((ids) => ids.length > 0)) {
@@ -588,6 +850,15 @@ export function planBetween(
       if (cellBest && (!best || cellBest.upgradeRank > best.upgradeRank)) best = cellBest;
     }
     if (allCovered && best) {
+      // Dragging along a bridge (or a viaduct / tunnel) replaces it: same road type, one undo step,
+      // and only the difference is charged (owner piece C-2.4).
+      const covered = [...net.edges.values()].filter(
+        (edge) => edge.structure && shape.cells.every((cell) => net.edgesAtCell(world.cellIndex(cell.x, cell.z)).includes(edge.id)),
+      );
+      if (covered.length === 1 && structure) {
+        const replacement = planStructureReplacement(world, covered[0], mid, options, shapeOptions, structure, deckMeters);
+        if (replacement) return replacement;
+      }
       return {
         allowed: true, reasonKey: null, tiles: shape.cells, typeId, lengthMeters: length, gradePercent: 0, cost: 0,
         change: null, trees: [], noop: true, existingTypeId: best.id,
@@ -636,6 +907,8 @@ export function planBetween(
       const existingHere = edgeBetween(world, a.nodeId, b.nodeId);
       for (const edge of net.edges.values()) {
         if (edge.curve) continue;
+        // Roads that only pass over or under each other make no junction (C-2.4).
+        if (edge.structure) continue;
         if (existingHere && edge.id === existingHere.id) continue;
         const ea = net.nodes.get(edge.from);
         const eb = net.nodes.get(edge.to);
@@ -767,6 +1040,8 @@ export function planBetween(
     const allowedRoad = (cell: TileCoord, index: number): boolean => {
       const owners = world.roads.edgesAtCell(index);
       if (existing && owners.includes(existing.id)) return true;
+      // A cell that only a structure claims is free: this road passes underneath it (no junction).
+      if (owners.length > 0 && owners.every((id) => world.roads.edges.get(id)?.structure)) return true;
       const centre = tileCentre(cell);
       const nearA = Math.hypot(centre.x - a.x, centre.z - a.z) <= reachMeters;
       const nearB = Math.hypot(centre.x - b.x, centre.z - b.z) <= reachMeters;
@@ -786,31 +1061,35 @@ export function planBetween(
       continue;
     }
     const wet = cells.filter((cell) => world.isWater(cell.x, cell.z));
-    if (wet.length > 0) {
+    if (wet.length > 0 && !structure) {
       failures.push(refuse(typeId, shape.cells, 'msg.place.water', undefined, { lengthMeters: length, badTiles: wet }));
       continue;
     }
-    // A chosen height profile replaces the ground's grade with the road's own (C-2.2.4).
+    // A chosen height profile replaces the ground's grade with the road's own (C-2.2.4). A structure
+    // has its own deck, which is level, so the ground's grade does not apply to it.
     const heights = shapeOptions.heights;
-    const grade = heights
-      ? (Math.abs(heights.to - heights.from) / Math.max(spanLength, 1e-6)) * 100
-      : gradeAlongShape(world, a, b, mid);
+    const grade = structure
+      ? 0
+      : heights
+        ? (Math.abs(heights.to - heights.from) / Math.max(spanLength, 1e-6)) * 100
+        : gradeAlongShape(world, a, b, mid);
     // Steep override (Shift+V) raises the limit for any road; the cost multiplier is applied below.
     const limit = shapeOptions.steepOverride ? roadsData.profile.steepOverridePercent : type.maxGradePercent;
-    if (grade > limit) {
+    if (!structure && grade > limit) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
       continue;
     }
     const design = heights ? designAgainstGround(world, a, b, mid, heights) : null;
-    if (design?.below) {
+    if (!structure && design?.below) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.belowGround', undefined, { lengthMeters: length, gradePercent: grade, badTiles: design.bad }));
       continue;
     }
     // A new arm at a node this span starts or ends on (a join, or a cut that landed on a node):
     // junctions.md aspect 3 caps the arm count and refuses arms that meet at less than 20°.
-    // An upgrade keeps the node's arms as they are, so it is not checked.
+    // An upgrade keeps the node's arms as they are, so it is not checked. A structure never makes a
+    // junction at all (roads passing over or under each other must not join).
     let armRefusal: RoadPlan | null = null;
-    if (!existing) {
+    if (!existing && !structure) {
       for (const [snap, other] of [[a, b], [b, a]] as const) {
         if (snap.kind !== 'node' || !snap.nodeId) continue;
         const node = net.nodes.get(snap.nodeId);
@@ -835,9 +1114,11 @@ export function planBetween(
       failures.push(armRefusal);
       continue;
     }
-    let raw = rawPrice(world, type, spanLength, grade, cells, options.mode);
+    let raw = structure
+      ? structureRaw(world, type, cells, spanLength, structure, waterRun?.meters ?? spanLength, options.mode)
+      : rawPrice(world, type, spanLength, grade, cells, options.mode);
     // Only a road that is steeper than its own type's limit pays the override price.
-    if (grade > type.maxGradePercent) raw *= roadsData.profile.steepOverrideCostMult;
+    if (!structure && grade > type.maxGradePercent) raw *= roadsData.profile.steepOverrideCostMult;
     if (existing && existingType) raw = Math.max(0, raw - rawPrice(world, existingType, spanLength, grade, cells, options.mode));
     spans.push({
       kind: existing ? 'upgrade' : 'build',
@@ -849,6 +1130,8 @@ export function planBetween(
       replace: existing,
       cut: design?.cut ?? 0,
       fill: design?.fill ?? 0,
+      structure,
+      deck: deckMeters,
     });
     for (const snap of [a, b]) {
       if (snap.kind === 'node' && snap.nodeId) armsAdded.set(snap.nodeId, (armsAdded.get(snap.nodeId) ?? 0) + 1);
@@ -949,12 +1232,25 @@ export function planBetween(
     const to = nodeFor(b);
     if (span.replace) removeEdges.push(span.replace);
     const chosenSide = shapeOptions.side && shapeOptions.side !== 'auto' ? shapeOptions.side : undefined;
+    // A bridge's deck is one level height over the water; a viaduct or tunnel keeps the chosen line.
+    const structureLevels =
+      span.structure === 'bridge' && span.deck !== undefined
+        ? [span.deck, span.deck]
+        : shapeOptions.heights
+          ? [shapeOptions.heights.from, shapeOptions.heights.to]
+          : undefined;
     const design =
-      shapeOptions.heights || chosenSide
+      structureLevels || chosenSide || span.structure
         ? {
-            profile: shapeOptions.heights ? (shapeOptions.profile ?? 'grade') : undefined,
-            levels: shapeOptions.heights ? [shapeOptions.heights.from, shapeOptions.heights.to] : undefined,
+            profile:
+              span.structure === 'bridge'
+                ? 'level'
+                : shapeOptions.heights
+                  ? (shapeOptions.profile ?? 'grade')
+                  : undefined,
+            levels: structureLevels,
             side: chosenSide,
+            structure: span.structure ?? null,
           }
         : undefined;
     addEdges.push(buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid, design));
@@ -973,6 +1269,10 @@ export function planBetween(
     curve: curveStats,
     cutMeters: Math.max(0, ...building.map((span) => span.cut ?? 0)),
     fillMeters: Math.max(0, ...building.map((span) => span.fill ?? 0)),
+    structure,
+    deckMeters,
+    structureSpanMeters: waterRun?.meters,
+    bridgeStyle: structure === 'bridge' && waterRun ? bridgeStyleForSpan(waterRun.meters)?.id : undefined,
   };
 }
 
@@ -1116,7 +1416,16 @@ function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], op
   const trees = [...new Set(plans.flatMap((plan) => plan.trees))];
   const treeSum = plans.reduce((sum, plan) => sum + plan.trees.length, 0);
   const cost = plans.reduce((sum, plan) => sum + plan.cost, 0) - (treeSum - trees.length) * roadsData.treeClearCost;
-  const numbers = { lengthMeters, gradePercent, cost, trees, legLengths, curve };
+  const structured = plans.find((plan) => plan.structure);
+  const structureExtras = structured
+    ? {
+        structure: structured.structure,
+        deckMeters: structured.deckMeters,
+        structureSpanMeters: structured.structureSpanMeters,
+        bridgeStyle: structured.bridgeStyle,
+      }
+    : {};
+  const numbers = { lengthMeters, gradePercent, cost, trees, legLengths, curve, ...structureExtras };
   const moneyOnly = (plan: RoadPlan) => !plan.allowed && plan.reasonKey === 'msg.money.notEnough';
   const hard = plans.filter((plan) => !plan.allowed && !moneyOnly(plan));
   if (hard.length > 0) {
@@ -1128,7 +1437,7 @@ function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], op
     return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, numbers);
   }
   if (plans.every((plan) => plan.noop)) {
-    return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve };
+    return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve, ...structureExtras };
   }
   const changes = plans.map((plan) => plan.change).filter((change): change is RoadChange => change !== null);
   // Two pieces may both cut the same old road when they meet at one junction point (a T from two
@@ -1169,6 +1478,7 @@ function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], op
   const removeEdges = [...new Map(changes.flatMap((change) => change.removeEdges).map((edge) => [edge.id, edge])).values()];
   return {
     allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths, curve,
+    ...structureExtras,
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
   };
 }
@@ -1400,7 +1710,39 @@ export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoo
     if (occupant?.protected) return refuse(typeId, tiles, 'msg.place.protected', { name: occupant.nameKey });
     if (occupant) return refuse(typeId, tiles, 'msg.place.blocked', { name: occupant.nameKey });
   }
-  if (tiles.some((cell) => world.isWater(cell.x, cell.z))) return refuse(typeId, tiles, 'msg.place.water');
+  // Water under the pointer: a bridge can start here, so the hover is green and the pill shows the
+  // bridge price for these tiles (owner piece C-2.4; the engine prices it, the UI only reads it).
+  const wet = tiles.filter((cell) => world.isWater(cell.x, cell.z));
+  if (wet.length > 0) {
+    const variant = bridgeStyleForSpan(wet.length * CELL_METERS);
+    if (!variant) {
+      return refuse(typeId, tiles, 'msg.roads.spanTooLong', undefined, { badTiles: wet });
+    }
+    if (options.mode !== 'sandbox' && options.residents < variant.unlockResidents) {
+      return refuse(typeId, tiles, 'msg.lock.population', { n: variant.unlockResidents }, { badTiles: wet });
+    }
+    const cost = wholeCoins(
+      structureRaw(world, type, tiles, span * CELL_METERS, 'bridge', wet.length * CELL_METERS, options.mode),
+    );
+    if (options.money !== null && cost > options.money) {
+      return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, { cost, structure: 'bridge' });
+    }
+    return {
+      allowed: true,
+      reasonKey: null,
+      tiles,
+      typeId,
+      lengthMeters: 0,
+      gradePercent: 0,
+      cost,
+      change: null,
+      trees: [],
+      structure: 'bridge',
+      deckMeters: deckHeightFor(world, wet),
+      structureSpanMeters: wet.length * CELL_METERS,
+      bridgeStyle: variant.id,
+    };
+  }
   // One number for the pill and the toast: the least this type can cost anywhere (P2-B-07).
   const least = cheapestRoadStart(type, options.mode);
   if (options.money !== null && least > options.money) {
@@ -1473,6 +1815,10 @@ export function previewRoad(
       cutMeters: plan.cutMeters,
       fillMeters: plan.fillMeters,
       levelMeters: plan.levelMeters ?? hoverLevel,
+      structure: plan.structure ?? undefined,
+      deckMeters: plan.deckMeters,
+      structureSpanMeters: plan.structureSpanMeters,
+      bridgeStyle: plan.bridgeStyle,
     },
   };
 }
