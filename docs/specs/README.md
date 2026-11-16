@@ -9,16 +9,16 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
 | HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 + Phase 1 slice: camera, HUD) | 21/21 |
-| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 3 | tested (Phase 0 slice) | 21/21 |
+| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 2, 3 | tested (Phase 0 + Phase 2 slice: roads, boxes, refunds, undo) | 21/21 |
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
 | Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
 | City styles | [city-styles.md](city-styles.md) | 0.5, 13 | tested (Phase 0.5 look slice; main look American Hometown (2026-11-14); content/unlocks Phase 13) | 21/21 |
 | Terrain & editing | [terrain.md](terrain.md) | 1 | tested (Phase 1 slice) | 21/21 |
 | Maps & New City wizard | [maps-new-city.md](maps-new-city.md) | 1 | tested (Phase 1 slice) | 21/21 |
-| Roads | [roads.md](roads.md) | 2 | approved | 21/21 |
-| Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | approved | 21/21 |
-| Junctions & roundabouts | [junctions.md](junctions.md) | 2 | approved | 21/21 |
+| Roads | [roads.md](roads.md) | 2 | tested (Phase 2 slice) | 21/21 |
+| Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | tested (Phase 2 slice) | 21/21 |
+| Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
 | Zoning | [zoning.md](zoning.md) | 3 | draft | 21/21 |
 | Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | draft | 21/21 |
 | Power | [power.md](power.md) | 4 | draft | 21/21 |
@@ -67,6 +67,8 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
+
+**Phase 2 note (2026-11-16):** the four Phase 2 specs are **tested (Phase 2 slice)**. Every rule, variant row and transition the phase owns has a passing unit or browser test. Rows owned by a later phase are listed so nothing is silently missing: road **wear** (decided 2026-11-13: not in v1), **Wrecked** roads and bridges plus the repair tool (Phase 10), toll roads / player-set speed limits / per-lane painting (not in v1), **Replace / Repaint** (owner question, the specs are silent), **traffic control** — signals, stop and give-way signs, no-left-turn (Phase 11), raised crossings on pedestrian arms (Phase 11 look), and grown-building refunds / service-landmark confirms in `bulldoze-undo` (Phase 3 / Phase 6). Junction-on-a-bridge (`msg.junctions.onBridge`) is listed in the junctions spec but **nothing enforces it**; it is marked REVIEW and belongs with Phase 11 traffic. Details: `docs/reviews/f-2.6b-for-claude-review.md` §5.
 
 **Phase 0.5 note (2026-11-14):** `city-styles` is **tested for the look slice only**: the three approved styles exist in `src/data/styles.json` with the spec's data shape, the style test screen shows the same block in each, missing models fall back to neutral and log, and unit/browser tests cover the three variants plus the fallback and message keys. District painting, the unlock ladder, Ctrl+1…9 pens, conversion and the full 14-style content stay for Phase 13.
 

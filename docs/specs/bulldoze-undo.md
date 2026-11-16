@@ -1,6 +1,6 @@
 # Bulldoze & Undo
 
-Status: approved · Phase: 0 (undo bus), 3 (bulldoze) · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [buildings](buildings.md), [hud-toolbar](hud-toolbar.md)
+Status: tested (Phase 2 slice: roads, drag boxes, roundabout refunds, undo) · Phase: 0 (undo bus), 2 (roads), 3 (buildings) · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [buildings](buildings.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 Remove things and take back mistakes safely, with clear refund rules.

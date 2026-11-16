@@ -1113,7 +1113,12 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
   };
 
   for (const node of world.roads.nodes.values()) {
-    if (world.roads.junctions.has(node.id)) continue;
+    const record = world.roads.junctions.get(node.id);
+    // A roundabout keeps its arms' crosswalks (junctions.md: "every arm except highways"); the
+    // plain crosswalk loop is skipped only for a junction record of another kind (none today).
+    if (record && record.kind !== 'roundabout') continue;
+    // A zebra never sits on a roundabout's ring: its band must start past the circle (C-2.6b).
+    const ringRadius = record ? (roundaboutSize(record.size)?.radiusMeters ?? 0) : 0;
     const edges = world.roads.edgesAtNode(node.id);
     if (edges.length < 3) continue;
     // Every arm as it is DRAWN: the tangent it leaves the node on (a curved arm must not be read as
@@ -1166,6 +1171,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
           for (const offset of samples) {
             const x = node.x + arm.shiftX + arm.dirX * depth + arm.normalX * offset;
             const z = node.z + arm.shiftZ + arm.dirZ * depth + arm.normalZ * offset;
+            if (ringRadius > 0 && Math.hypot(x - node.x, z - node.z) <= ringRadius + 0.5) return false;
             if (others.some((otherArm) => distanceToRoad(x, z, otherArm.path) <= otherArm.halfWidth + 0.05)) return false;
           }
         }

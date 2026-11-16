@@ -1,6 +1,6 @@
 # Road Structures: Bridges, Viaducts, Tunnels
 
-Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
+Status: tested (Phase 2 slice; Wrecked spans are Phase 10) · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
 
 > **Reference check (2026-11-13, research guide section 3g):** approved spec unchanged. Reference observations: level +1 builds an overpass on pillars and level −1 builds a tunnel **even on flat ground** (matches our level-stepper rule); the reference picks the **bridge look by road type and style** (pedestrian bridge for pedestrian streets, rural bridge for dirt roads), while our approved rule picks it by **span**. No span-limit message appeared for a long water-side stretch.
 > **Owner decision (2026-11-13): keep our stricter rules.** The reference differences below are kept for information only; the rules in this spec stay as approved.

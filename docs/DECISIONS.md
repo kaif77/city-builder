@@ -2,6 +2,30 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Roundabout arms get their crosswalks, and the wide-road junction offset stays a road-shape question (C-2.6b, unreviewed)
+
+- **The spec wins over the old paint rule.** `junctions.md` says "crosswalks on every arm except
+  highways", and a roundabout is still a junction; the earlier C-2.3 test that asserted *no* paint on a
+  roundabout was removed with its reason. Every non-highway arm of a roundabout now gets a zebra that
+  starts outside the ring (radius + 0.5 m), shifted with the arm's drawn band exactly as a plain
+  junction's is. A large roundabout on short arms can show none: there is no room outside the circle.
+- **The junction asphalt offset for a two-cell road is not a paint bug, and is left alone.** A
+  two-cell road covers exactly the two cells it claims, which sit on one side of the graph line, so
+  `edgePath` draws its band half a cell (4 m) off the node line; two wide roads therefore cross at the
+  corner of their bands. The only honest fix is to recentre the drawn band on the graph line, which
+  would move every two-cell road off the cells it claims and put asphalt over blocked cells — a
+  road-shape decision with a save-format cost, not a paint fix. Recorded with pictures in
+  `docs/reviews/f-2.6b-for-claude-review.md` §2 for the owner to decide in a later phase.
+- **"Tested (Phase 2 slice)" means the phase's own rules, with the rest named.** The four Phase 2 specs
+  are marked tested; rows that belong to a later phase (wear, Wrecked, traffic control, grown-building
+  refunds) are listed in `docs/specs/README.md` so nothing is silently missing. One rule is not
+  enforced at all and is marked REVIEW in the spec: `msg.junctions.onBridge` — a junction on a bridge
+  deck builds like any other; it belongs with Phase 11 traffic.
+- **The 60 fps bar is measured on hardware, not in the hidden preview pane.** When the app's preview
+  tab is not in front, the browser reports the page hidden and pauses `requestAnimationFrame`, so a
+  sample never finishes there. A headed Chromium on the same machine and GPU is a real hardware
+  render and is used instead (Apple M4, 384 map, high quality: 60 fps, the vsync cap).
+
 ## 2026-11-16 — A drag's own options carry the steep override, and a roundabout clears lamps by its radius (F-2.6 fixes, unreviewed)
 
 - **The steep override belongs to the drag, not only to a height design.** Shift+V is a choice about the whole

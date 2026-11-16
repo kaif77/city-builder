@@ -1,12 +1,16 @@
 # Junctions, Roundabouts & Traffic Control
 
-Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [road-structures](road-structures.md), [traffic](traffic.md)
+Status: tested (Phase 2 slice; traffic control and signals are Phase 11) · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [road-structures](road-structures.md), [traffic](traffic.md)
 
 > **Built in piece C-2.3 (2026-11-15, Freebuff):** auto junctions (T, Y, cross, up to 6 arms), the 20° angle rule,
 the 16 m spacing rule, splitting a road where a new one crosses or ends on its side, and roundabouts in two sizes
 with three islands (convert on click, click again to remove). Written up in `docs/reviews/c-2.3-for-claude-review.md`.
-**Not built here:** traffic control (signals, signs, no-left-turn — aspect 5), crosswalk paint, the island and
+**Not built here:** traffic control (signals, signs, no-left-turn — aspect 5, Phase 11), the island and
 junction-surface art (F-2.3), and junction-on-a-bridge (C-2.4).
+**Crosswalk paint is built** (F-2.3 + C-2.6b): every non-highway arm of a plain junction and of a
+roundabout gets a zebra, placed outside the other arms' asphalt and outside a roundabout's ring.
+**Not enforced (REVIEW):** `msg.junctions.onBridge` — crossing roads on a bridge deck builds a
+junction like any other; the rule is left to Phase 11 traffic.
 
 > **Reference check (2026-11-13):** approved spec unchanged. In the reference the roundabout is a **toggle**: click a junction to make it a roundabout and click it again to turn it back (one size seen, no size picker). Shallow-angle roads were accepted (see [roads](roads.md) REVIEW). Roundabout placement itself could not be completed in the test.
 > **Owner decision (2026-11-13): keep our stricter rules.** The reference differences below are kept for information only; the rules in this spec stay as approved.

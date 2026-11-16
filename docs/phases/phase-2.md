@@ -4,7 +4,7 @@
 >
 > **PHASE 2 EXCEPTION (owner rule, 2026-11-15, "Option B"):** Freebuff may build the pieces marked **Freebuff** in the work-split table below (data/text, panel UI, art/looks, tests, reviews). Everything marked **Claude** stays Claude-only. Claude reviews every Freebuff change before the owner commits it. Full wording: AGENTS.md, "PHASE 2 EXCEPTION".
 
-Status: in progress (steps 2.0 and 2.1 done; pieces F-2.2a, C-2.2a, C-2.2.1, C-2.2.2, C-2.2.3, C-2.2.4 done; F-2.2 done; C-2.3 built by Freebuff, unreviewed by Claude; F-2.3 done by Freebuff, unreviewed by Claude) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **built — all pieces done (C-2.6b finished 2026-11-16)**; every spec below is **tested (Phase 2 slice)**; waiting on the owner's play-through and the Claude test queue · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Road catalogue, drawing, snapping, slope/angle/water checks, junctions, roundabouts, bridges, viaducts, tunnels.
 
@@ -14,10 +14,10 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [roads](../specs/roads.md) | approved |
-| [road-structures](../specs/road-structures.md) | approved |
-| [junctions](../specs/junctions.md) | approved |
-| [bulldoze-undo](../specs/bulldoze-undo.md) | approved |
+| [roads](../specs/roads.md) | tested (Phase 2 slice) |
+| [road-structures](../specs/road-structures.md) | tested (Phase 2 slice) |
+| [junctions](../specs/junctions.md) | tested (Phase 2 slice; signals are Phase 11) |
+| [bulldoze-undo](../specs/bulldoze-undo.md) | tested (Phase 0 + Phase 2 slice) |
 
 ## Steps (one Claude session each, owner rule 2026-11-14 to save tokens)
 
@@ -55,9 +55,9 @@ The "Who" column above is replaced by this table. One row = one session. Order m
 | F-2.5 | Street lamps placed along roads (look + spacing from data), kerbs, lane markings, far-zoom road colour and edge line, turning-circle look, "Undone: road" wording, surface picker UI, tests | Freebuff | — | C-2.5 | done (2026-11-16, **unreviewed by Claude** — lamps, kerbs, lane paint, far-zoom edge line, the bulb, the Surface row and "Undone: Road"; Repaint not built (spec silent). The owner's 2026-11-16 "circles at start and end" report was fixed on the same day: the bulb now follows the ground instead of floating on a hillside. Notes in `docs/reviews/f-2.5-for-claude-review.md` and `docs/reviews/owner-report-2026-11-16-turning-circle-bulbs.md`, pictures `docs/reviews/img/f25-*.png`) |
 | C-2.6 | Starting road from `edgeConnections`, "linked to the city" check and warning key | Claude | Sonnet | F-2.5 | done (2026-11-16, built by Freebuff under the hand-off rule, **unreviewed by Claude** — one road entrance per map (owner answer), the starting street from it to the start cell, a live link check and `msg.roads.notLinked` in the pill; notes in `docs/reviews/c-2.6-for-claude-review.md`, pictures `docs/reviews/img/c26-*.png`) |
 | F-2.6 | Bug hunt, live comparison re-run vs the reference (update `docs/reviews/phase-2-roads-vs-cityrt-live.md`), missing Playwright tests from the 2.0 checklist | Freebuff | — | C-2.6 | done (2026-11-16, **unreviewed by Claude** — found and fixed four bugs: the steep override did nothing on the default "follow ground" profile (logic, `roads.ts`), lamps stood on a large roundabout's ring, the Bulldoze panel text still said "building" only, and the toast + confirm bar covered the tool panel; added the missing refused-steep-road browser case; the live reference re-run was blocked by the reference's account gate, recorded in the file. Notes: `docs/reviews/f-2.6-bug-hunt.md`, pictures `docs/reviews/img/f26-*.png`) |
-| C-2.6b | Fix what F-2.6 found in Claude-only code, lint/tsc/build, console clean, spec status, "Phase 2 done" report | Claude | Sonnet | F-2.6 | not started |
+| C-2.6b | Fix what F-2.6 found in Claude-only code, lint/tsc/build, console clean, spec status, "Phase 2 done" report | Claude | Sonnet | F-2.6 | done (2026-11-16, built by Freebuff under the hand-off rule, **unreviewed by Claude** — roundabout arms now get their crosswalks outside the ring (test replaced, picture `docs/reviews/img/f26b-roundabout-crosswalks.png`); the two-cell junction offset is **recorded not changed** (it is the drawn band's half-cell placement, a road-shape decision — pictures `f26b-wide-crossing.png`, `f26b-wide-street-crossing.png`); the four Phase 2 specs marked tested with their deferred rows listed; **60 fps** measured on an Apple M4 (384 map, high quality, panning and still); `docs/reviews/phase-2-vs-reference.md` written with the reference column marked "not re-tested" (account gate); notes `docs/reviews/f-2.6b-for-claude-review.md`) |
 
-Claude sessions left: **8** (a short review of C-2.2.4 and F-2.2 first, then C-2.3, C-2.4, C-2.5, C-2.6, C-2.6b; C-2.6 and C-2.6b are short), plus a short review after each F row. Freebuff sessions: **6**.
+Claude sessions left in Phase 2: **0 built pieces** — the phase is built; what remains is the **Claude test queue** (`docs/reviews/CLAUDE_TEST_QUEUE.md`, one batch at the end of the week) and the owner's own play-through. Freebuff sessions: **6** used.
 
 ## Done when
 

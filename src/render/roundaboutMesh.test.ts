@@ -300,12 +300,31 @@ describe('roundabout and junction looks (F-2.3)', () => {
     }
   });
 
-  it('leaves no crosswalk paint on a roundabout', () => {
+  it('paints a crosswalk on each roundabout arm, outside the ring', () => {
     const world = flatWorld({ size: 32 });
     const node = crossing(world);
     convert(world, node.id, 'grass');
-    const points = vertices(buildRoadMesh(world));
-    expect(points.filter(isPaint)).toHaveLength(0);
+    const size = ROUNDABOUT_SIZES.find((item) => item.id === 'small')!;
+    const half = (world.size * world.cellMeters) / 2;
+    const paint = vertices(buildRoadMesh(world)).filter(isPaint);
+    // junctions.md: crosswalks on every arm except highways — a roundabout is still a junction.
+    expect(paint.length).toBeGreaterThan(0);
+    // No bar may sit on the ring: every paint vertex is at or outside its radius.
+    for (const point of paint) {
+      const distance = Math.hypot(point.x + half - node.x, point.z + half - node.z);
+      expect(distance, 'paint inside the ring').toBeGreaterThanOrEqual(size.radiusMeters - 1e-3);
+    }
+    // Each of the four arms carries its own band.
+    const arms = drawnArms(world, node.id);
+    const painted = new Set<string>();
+    for (const point of paint) {
+      const at = { x: point.x + half, z: point.z + half };
+      const arm = arms.find(
+        (item) => alongOf(item, at, node) > size.radiusMeters && acrossOf(item, at, node) <= item.halfWidth + 1e-6,
+      );
+      if (arm) painted.add(arm.id);
+    }
+    expect(painted.size).toBe(4);
   });
 
   it('draws the roundabout ring and a flat grass island inside it', () => {

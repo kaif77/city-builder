@@ -1,6 +1,6 @@
 # Roads
 
-Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
+Status: tested (Phase 2 slice) · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [road-structures](road-structures.md) (bridges, viaducts, tunnels), [junctions](junctions.md) (junctions, roundabouts, traffic control), [terrain](terrain.md), [zoning](zoning.md), [traffic](traffic.md), [bulldoze-undo](bulldoze-undo.md)
 
 > **Reference check (2026-11-13, research guide section 3g):** this spec is approved, and nothing below was changed. In hands-on tests the reference game differed from these rules:
 > 1. **Junction angle < 20° (`msg.roads.angleTooTight`)**: the reference accepted an almost-parallel road over an existing one and only added the non-overlapping part.
