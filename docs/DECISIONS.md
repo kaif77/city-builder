@@ -2,6 +2,33 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Bulldozing with a box, and what a roundabout's centre means (C-2.5; built by Freebuff, unreviewed)
+
+- **One removal core for a click and a box.** `planRoadRemoval` in `src/engine/roads.ts` takes the set of
+  cells to clear, cuts every road that crosses them, rebuilds the kept pieces (structure and levels kept),
+  prices the removed stretch, applies the road refund rule (100 % same day, 50 % later, none in Sandbox),
+  and returns the whole edit as one plan. The single click and the C-2.5 drag box both go through it, so
+  the two can never disagree, and one box is one undo record.
+- **A box that contains a building or scenery is refused as a whole** (`msg.place.blocked`), not skipped
+  over. The spec does not say what a box over a house should do; leaving a house standing in a hole that
+  the player asked to clear felt worse than refusing, and a bulldozer that quietly spares things is how
+  players lose trust in it. Open for the owner to change.
+- **More than 10 road tiles asks once.** The spec's "confirm for drag-box over > 10 items" is applied to
+  the road tiles the box will actually remove (`BULLDOZE_CONFIRM_TILES`), shown with the total refund.
+- **A roundabout's centre cell is not cut when the bulldozer takes the roundabout.** The record is what a
+  roundabout *is*; the arms meeting there run over the centre cell. Removing the record must leave the
+  arms joined at a plain junction (exactly what the roundabout tool's own Remove does), so that cell is
+  skipped by the cut and the refund is the roundabout's own `builtCost` plus nothing for road tiles.
+  Found while playing: the first build cut all four arms and left the picture looking fine with a broken
+  graph underneath.
+- **Turning circles are derived from the live graph, never stored.** `turningCircles(world)` lists every
+  node with exactly one edge and its radius (half the road's width + `roads.json` `turning.extraRadiusMeters`).
+  A removal therefore can never leave a floating circle, and a new dead end always gets one. The radius
+  **2.5 m is PROPOSED**; F-2.5 draws the bulb and the owner can judge the size then.
+- **Replace / Repaint is not built, on purpose.** The approved `bulldoze-undo.md` has no rule for a box
+  that covers only part of another road type, so nothing was guessed; the question is in
+  `docs/reviews/c-2.5-for-claude-review.md` §6 for the owner.
+
 ## 2026-11-16 — A crosswalk starts at the asphalt, not at "half the widest road" (owner report; built by Freebuff, unreviewed)
 
 - **The complaint:** white stripes inside the crossing, stripes floating off it, and a tilted band where a
