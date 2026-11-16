@@ -120,6 +120,21 @@ describe('grown buildings (P-3.4)', () => {
     expect(world.population - residentsBefore).toBeGreaterThanOrEqual(capacity);
   });
 
+  it('moves people in during the move-in day, not all at the end', () => {
+    const world = grownWorld();
+    const building = world.buildings[0];
+    growCity(world, 5, { day: 6, mode: 'sandbox', demand: NO_DEMAND });
+    expect(building.state).toBe('built');
+    // Half of the move-in day: about half the people, counted in the city as they arrive.
+    growCity(world, BUILDING_RULES.moveInDays / 2, { day: 7, mode: 'sandbox', demand: NO_DEMAND });
+    expect(building.residents).toBeGreaterThan(0);
+    expect(building.residents).toBeLessThan(building.capacity);
+    expect(world.population).toBeGreaterThan(0);
+    // The rest of the day: everyone is in.
+    growCity(world, BUILDING_RULES.moveInDays, { day: 8, mode: 'sandbox', demand: NO_DEMAND });
+    expect(building.residents).toBe(building.capacity);
+  });
+
   it('occupies its cells so nothing else can be put there, and a built lot never decays', () => {
     const world = grownWorld();
     const building = world.buildings[0];

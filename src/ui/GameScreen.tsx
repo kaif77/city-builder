@@ -4,6 +4,7 @@ import balance from '../data/balance.json';
 import categories from '../data/categories.json';
 import { CommandBus, MAX_UNDO_STEPS, type Command } from '../engine/commands';
 import {
+  MINUTES_PER_DAY,
   advanceClock,
   createClock,
   formatClock,
@@ -308,6 +309,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** Idle days per lot, and the last day the lots were counted (P-3.3 decay). */
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
+  /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
+  const growthDayRef = useRef(clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY);
   const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
   const zonePickRef = useRef(zonePick);
   zonePickRef.current = zonePick;
@@ -531,8 +534,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (days <= 0) return;
     lotDayRef.current = clock.day;
     advanceLotDays(days);
-    advanceBuildingDays(days);
-  }, [advanceBuildingDays, advanceLotDays, clock.day]);
+  }, [advanceLotDays, clock.day]);
+
+  // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
+  // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
+  useEffect(() => {
+    const progress = clock.day + clock.minute / MINUTES_PER_DAY;
+    const elapsed = progress - growthDayRef.current;
+    if (elapsed <= 0) return;
+    growthDayRef.current = progress;
+    advanceBuildingDays(elapsed);
+  }, [advanceBuildingDays, clock.day, clock.minute]);
 
   // Test hook for the idle decay, like __terraRoad: it runs the real command, toast and undo.
   useEffect(() => {
@@ -554,6 +566,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   useEffect(() => {
     lotAgesRef.current = {};
     lotDayRef.current = clockRef.current.day;
+    growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
   }, [world]);
 
   const finishStroke = useCallback(

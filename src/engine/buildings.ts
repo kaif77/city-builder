@@ -188,7 +188,9 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
 
   for (const building of world.buildings) {
     if (building.state === 'constructing') {
-      building.daysLeft = Math.max(0, Math.round((building.daysLeft - days) * 100) / 100);
+      // Never round the remainder: the clock ticks many times a day, and rounding a small step
+      // back to two decimals froze construction completely (found while measuring the pacing).
+      building.daysLeft = Math.max(0, building.daysLeft - days);
       if (building.daysLeft > 0) continue;
       building.state = 'built';
       building.builtDay = options.day;
@@ -198,15 +200,25 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       continue;
     }
     if (building.moveInLeft > 0) {
+      // People and jobs arrive **during** the move-in day, not in one jump at the end, so a
+      // finished house fills up while the player watches (owner pacing report, 2026-11-16).
       building.moveInLeft = Math.max(0, building.moveInLeft - days);
-      if (building.moveInLeft > 0) continue;
-      if (building.typeId === 'homes') {
-        building.residents = building.capacity;
-        world.population += building.residents;
-      } else {
-        building.jobs = building.capacity;
+      const done = building.moveInLeft === 0;
+      const target = done
+        ? building.capacity
+        : Math.round(
+            building.capacity * (1 - building.moveInLeft / BUILDING_RULES.moveInDays),
+          );
+      const arrived = target - (building.typeId === 'homes' ? building.residents : building.jobs);
+      if (arrived > 0) {
+        if (building.typeId === 'homes') {
+          building.residents += arrived;
+          world.population += arrived;
+        } else {
+          building.jobs += arrived;
+        }
       }
-      events.movedIn.push(building);
+      if (done) events.movedIn.push(building);
     }
   }
 

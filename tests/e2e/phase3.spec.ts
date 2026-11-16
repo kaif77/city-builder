@@ -79,6 +79,9 @@ test.describe('Phase 3 piece P-3.1: zone data, rules and the rectangle brush', (
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 8);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
@@ -108,6 +111,9 @@ test.describe('Phase 3 piece P-3.1: zone data, rules and the rectangle brush', (
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     await page.keyboard.press('z');
     await page.getByTestId('zone-card-homes').click();
     const far = await page.evaluate(() => {
@@ -146,6 +152,7 @@ test.describe('Phase 3 piece P-3.1: zone data, rules and the rectangle brush', (
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 8);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
@@ -171,6 +178,9 @@ test.describe('Phase 3 piece P-3.1: zone data, rules and the rectangle brush', (
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 12);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 5, row.z + 3, 200, 0.34);
@@ -250,6 +260,9 @@ test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const area = await freeArea(page, 7, 5);
     if (!area) throw new Error('no free area');
     await centerOn(page, area.x + 3, area.z + 2, 240, 0.36);
@@ -280,6 +293,9 @@ test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const area = await freeArea(page, 6, 6);
     if (!area) throw new Error('no free area');
     await centerOn(page, area.x + 3, area.z + 3, 240, 0.4);
@@ -299,6 +315,9 @@ test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 240, 0.36);
@@ -335,6 +354,9 @@ test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const area = await freeArea(page, 9, 7);
     if (!area) throw new Error('no free area');
     await centerOn(page, area.x + 4, area.z + 3, 220, 0.36);
@@ -389,6 +411,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -415,6 +440,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -449,6 +477,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -482,6 +513,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -511,6 +545,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 14);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 5, row.z + 3, 210, 0.34);
@@ -605,6 +642,9 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -646,6 +686,9 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -683,6 +726,9 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 10);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
@@ -715,6 +761,9 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
+    // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
+    await page.getByTestId('speed-pause').click();
     const row = await freeRow(page, 14);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + 5, row.z + 3, 210, 0.34);

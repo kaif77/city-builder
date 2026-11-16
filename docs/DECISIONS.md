@@ -2,6 +2,27 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — The calendar is tuned so a house appears while you watch (owner pacing report, P-3.4)
+
+- **The problem was the calendar, not the building.** A game day was **24 real minutes at x1** (`time.minutesPerDay` 24,
+  slider 6–60), and growth only ran when a day rolled over, so a new lot waited up to 24 minutes for its site and
+  the first residents took well over an hour.
+- **A game day is now 2 real minutes at x1** (`minutesPerDay` 2, clamped to 1–10; the day-length control the day-night spec
+describes is not in the Settings modal yet, so today this is a data value). Every day-based rule rides the same
+  dial: the 60-day idle decay is now an hour of play, a 7-day decline a few minutes, a 365-day year about 12 hours.
+  `day-night.md` §2 records the new default and the reason.
+- **Growth follows the clock, not the roll of a day.** The `clock.day` effect used to drive it; now the fraction of
+  the day that has passed does, so a site appears as soon as a lot has road and demand and a half-day build really
+  takes half a day.
+- **People and jobs arrive during the move-in day** instead of in one jump at the end: a finished house fills up
+  from empty to full over its `moveInDays`, and each arrival is added to the population as it happens.
+- **A rounding bug froze construction, found while measuring.** The remaining days were rounded to two decimals on
+  every tick; the clock ticks many times a day, so each tiny step rounded straight back and `daysLeft` never moved
+  (the site sat at 0.5 for ever). The remainder is no longer rounded.
+- **Measured on a real (foreground) browser, 3 lots, Sandbox:** at **x1** the site appears 0.5 s after zoning, the
+  house is finished at **60.4 s** and the first residents arrive at **72.4 s**; at **x4** those are 0.9 s, **15.9 s**
+  and **18.9 s**. Before the tune the same first house was 24+ minutes at x1.
+
 ## 2026-11-16 — Buildings are saved as a rectangle and a state, and grow only on the clock (P-3.4, unreviewed)
 
 - **A building is a record in `world.buildings`, saved by rectangle.** The cells it occupies and the zone
