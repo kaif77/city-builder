@@ -19,7 +19,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Roads | [roads.md](roads.md) | 2 | tested (Phase 2 slice) | 21/21 |
 | Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | tested (Phase 2 slice) | 21/21 |
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
-| Zoning | [zoning.md](zoning.md) | 3 | built (2026-11-16, pieces P-3.1 + P-3.2; unreviewed by Claude — lots are P-3.3; utilities behind a data flag until Phase 4) | 21/21 |
+| Zoning | [zoning.md](zoning.md) | 3 | built (2026-11-16, pieces P-3.1 to P-3.3; unreviewed by Claude — utilities behind a data flag until Phase 4) | 21/21 |
 | Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | approved (2026-11-16; levels and decline are Phase 7) | 21/21 |
 | Power | [power.md](power.md) | 4 | draft | 21/21 |
 | Water | [water.md](water.md) † | 4 | draft | 21/21 |

@@ -14,6 +14,7 @@ import type { ModeId } from '../engine/world';
 interface Props {
   picked: { typeId: string; densityId: string };
   brush: ZoneBrush;
+  lots: { total: number; waiting: number; noAccess: number };
   zoneArmed: boolean;
   dezoneArmed: boolean;
   mode: ModeId;
@@ -43,6 +44,7 @@ const GLYPH: Record<string, string> = {
 export function ZonePanel({
   picked,
   brush,
+  lots,
   zoneArmed,
   dezoneArmed,
   mode,
@@ -164,6 +166,13 @@ export function ZonePanel({
         {!zoneArmed && !dezoneArmed
           ? t('zone.pick')
           : liveLabel || t(brush === 'fill' ? 'zone.howFill' : brush === 'paint' ? 'zone.howPaint' : 'zone.howTo')}
+      </p>
+      <p className="zone-note" data-testid="zone-lots">
+        {lots.total === 0
+          ? t('zone.lots.none')
+          : lots.noAccess > 0
+            ? `${t('zone.lots.waiting', { lots: lots.waiting })} · ${t('zone.lots.blocked', { blocked: lots.noAccess })}`
+            : t('zone.lots.waiting', { lots: lots.waiting })}
       </p>
       {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
     </section>

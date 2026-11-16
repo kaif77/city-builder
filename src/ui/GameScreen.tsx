@@ -66,6 +66,7 @@ import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
+import { ageLots, lotDecayCommand, lotsSummary, type LotAges } from '../engine/lots';
 import {
   DEZONE_TOOL,
   ZONE_DENSITIES,
@@ -303,6 +304,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [zoneBrush, setZoneBrush] = useState<ZoneBrush>('rect');
   const zoneBrushRef = useRef(zoneBrush);
   zoneBrushRef.current = zoneBrush;
+  /** Idle days per lot, and the last day the lots were counted (P-3.3 decay). */
+  const lotAgesRef = useRef<LotAges>({});
+  const lotDayRef = useRef(clockRef.current.day);
   const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
   const zonePickRef = useRef(zonePick);
   zonePickRef.current = zonePick;
@@ -477,6 +481,48 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setHistory((value) => value + 1);
     setRevision((value) => value + 1);
     setStats({ money: world.treasury, population: world.population });
+  }, [world]);
+
+  /**
+   * 60-day idle decay (zoning.md §8): a waiting lot that sees no growth goes back to unzoned,
+   * counting only while the clock runs. Every lot that passes the limit on the same day is one
+   * undo step, and the undo restores exactly those cells.
+   */
+  const advanceLotDays = useCallback(
+    (days: number) => {
+      const cells = ageLots(world, lotAgesRef.current, days);
+      if (cells.length === 0) return 0;
+      const command = lotDecayCommand(world, cells);
+      if (!command) return 0;
+      busRef.current.execute(command);
+      showToast(t('toast.zoneDecayed', { tiles: cells.length }));
+      afterHistory();
+      return cells.length;
+    },
+    [afterHistory, showToast, t, world],
+  );
+
+  useEffect(() => {
+    const days = clock.day - lotDayRef.current;
+    if (days <= 0) return;
+    lotDayRef.current = clock.day;
+    advanceLotDays(days);
+  }, [advanceLotDays, clock.day]);
+
+  // Test hook for the idle decay, like __terraRoad: it runs the real command, toast and undo.
+  useEffect(() => {
+    const holder = window as unknown as { __terraLots?: unknown };
+    const hook = { age: (days: number) => advanceLotDays(days), summary: () => lotsSummary(world) };
+    holder.__terraLots = hook;
+    return () => {
+      if (holder.__terraLots === hook) delete holder.__terraLots;
+    };
+  }, [advanceLotDays, world]);
+
+  // A new city starts with no idle lots.
+  useEffect(() => {
+    lotAgesRef.current = {};
+    lotDayRef.current = clockRef.current.day;
   }, [world]);
 
   const finishStroke = useCallback(
@@ -1746,6 +1792,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         <ZonePanel
           picked={zonePick}
           brush={zoneBrush}
+          lots={lotsSummary(world)}
           zoneArmed={armedTool === ZONE_TOOL}
           dezoneArmed={armedTool === DEZONE_TOOL}
           mode={world.meta.mode}

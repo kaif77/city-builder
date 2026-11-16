@@ -505,7 +505,8 @@
     "roadsRemoved": "{count} road tiles removed · {cost} back",
     "roadsRemovedNoRefund": "{count} road tiles removed",
     "zonePainted": "Zone: {count} tiles · {type}",
-    "zoneCleared": "Zone cleared · {count} tiles"
+    "zoneCleared": "Zone cleared · {count} tiles",
+    "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles)."
   },
   "junction": {
     "popover": {
@@ -529,7 +530,8 @@
     "roundaboutRemoved": "Roundabout removed",
     "bulldozeRoad": "Bulldoze road",
     "zone": "Zone",
-    "dezone": "Zone cleared"
+    "dezone": "Zone cleared",
+    "zoneDecay": "Idle lot cleared"
   },
   "road": {
     "type": {
@@ -706,6 +708,11 @@
       "paint": "Paint"
     },
     "howFill": "Click inside a block closed off by roads, buildings or water to zone all of it.",
-    "howPaint": "Drag along a road to paint a strip, cell by cell."
+    "howPaint": "Drag along a road to paint a strip, cell by cell.",
+    "lots": {
+      "none": "No lots yet — paint a zone beside a road.",
+      "waiting": "Waiting lots: {lots}",
+      "blocked": "no road: {blocked}"
+    }
   }
 }

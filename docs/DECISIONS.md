@@ -2,6 +2,25 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Lots are worked out from the zones, not saved (P-3.3, unreviewed)
+
+- **No new save field.** A lot is a pure function of the zone bytes and the city seed, so
+  `lots.ts` rebuilds them on load and the save version stays as it is — the same reasoning that let
+  P-3.1 reuse the existing `zones` field. Nothing can go stale or disagree with the zones.
+- **Shapes come from the city seed.** Each lot's width and height are hashed from the seed, the cell
+  and the zone byte, then cut short where the zone changes, so the same city always groups the same
+  way and a re-group is deterministic (needed for undo to restore the same lots).
+- **A lot remembers the road cell it faces and the side it is on.** The frontage is found by walking
+  out from the lot to the 4-cell reach; `N`/`S`/`E`/`W` is what P-3.4 will use to face a building.
+- **A lot that loses its road keeps its zone.** It becomes `noAccess` (red marker, not buildable) and
+  is restored by a new road. Only *waiting* lots count idle days, so a bulldozed street does not
+  quietly delete the player's zoning.
+- **Idle decay is one undo step for all lots that pass 60 days on the same day.** Ages are keyed by
+  the lot's rectangle, so a re-grouped lot starts again; the undo restores the cells and the lots
+  come back with them.
+- **Lot markers are two crossed standing panels, merged into one mesh.** A flat diamond on the
+  ground was unreadable at the normal zoom.
+
 ## 2026-11-16 — Zone brushes: what a block is, one cell wide paint, Shift for brush keys (P-3.2, unreviewed)
 
 - **A block ends at roads, buildings, scenery and water — not at the map edge.** Land that also

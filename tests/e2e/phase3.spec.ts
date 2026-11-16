@@ -1,11 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
 
+type LotInfo = {
+  id: string;
+  state: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  cells: Array<{ x: number; z: number }>;
+  frontage: { x: number; z: number; edge: string } | null;
+};
+
 type Terra = {
   world: {
     start: { x: number; z: number };
     size: number;
     zones: Uint8Array;
+    lots: LotInfo[];
     zoneValueAt: (x: number, z: number) => number;
     roadCells: Set<number>;
     isWater: (x: number, z: number) => boolean;
@@ -352,5 +364,178 @@ test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
     await page.setViewportSize({ width: 375, height: 780 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'docs/reviews/img/p32-phone.png' });
+  });
+});
+
+/** The lots the game has worked out right now. */
+const lotsNow = (page: Page) =>
+  page.evaluate(() => {
+    const world = (window as unknown as { __terra: Terra }).__terra.world;
+    return world.lots.map((lot) => ({
+      id: lot.id,
+      state: lot.state,
+      x0: lot.x0,
+      z0: lot.z0,
+      x1: lot.x1,
+      z1: lot.z1,
+      cells: lot.cells.length,
+      frontage: lot.frontage,
+    }));
+  });
+
+test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
+  test('painted cells group into lots, the panel counts them and each faces a road', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
+    expect(await zoneCount(page)).toBe(12);
+
+    const lots = await lotsNow(page);
+    expect(lots.length).toBeGreaterThan(0);
+    for (const lot of lots) {
+      expect(lot.state).toBe('waiting');
+      expect(lot.x1 - lot.x0 + 1).toBeLessThanOrEqual(4);
+      expect(lot.z1 - lot.z0 + 1).toBeLessThanOrEqual(4);
+      expect(lot.frontage).not.toBeNull();
+    }
+    await expect(page.getByTestId('zone-lots')).toContainText(`Waiting lots: ${lots.length}`);
+    expect(errors).toEqual([]);
+  });
+
+  test('bulldozing the street warns every lot, and a new street brings the access back', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    const waiting = (await lotsNow(page)).length;
+    expect(waiting).toBeGreaterThan(0);
+
+    // Bulldoze the whole street: the zones stay, the lots lose their road.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('b');
+    for (let i = 0; i < 10; i += 1) {
+      const point = await cellPoint(page, row.x + i, row.z);
+      await page.mouse.click(point.x, point.y);
+    }
+    await page.keyboard.press('Escape');
+    const blocked = await lotsNow(page);
+    expect(blocked.every((lot) => lot.state === 'noAccess' && lot.frontage === null)).toBe(true);
+    await page.keyboard.press('z');
+    await expect(page.getByTestId('zone-lots')).toContainText(`no road: ${blocked.length}`);
+
+    // A street back beside them: waiting again.
+    await page.keyboard.press('Escape');
+    await layStreet(page, row, 10);
+    const restored = await lotsNow(page);
+    expect(restored.every((lot) => lot.state === 'waiting')).toBe(true);
+  });
+
+  test('re-zoning one cell splits the lots there, and one undo puts the grouping back', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
+    const before = (await lotsNow(page)).map((lot) => lot.id);
+
+    // Paint one cell as shops: lots may not span two zones, so the grouping changes there.
+    await page.getByTestId('zone-card-shops').click();
+    await page.mouse.click(
+      (await cellPoint(page, row.x + 2, row.z + 2)).x,
+      (await cellPoint(page, row.x + 2, row.z + 2)).y,
+    );
+    const after = await lotsNow(page);
+    const values = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      return world.lots.map((lot) => new Set(lot.cells.map((cell) => world.zoneValueAt(cell.x, cell.z))).size);
+    });
+    expect(values.every((size) => size === 1)).toBe(true);
+    expect(after.map((lot) => lot.id)).not.toEqual(before);
+
+    await page.getByTestId('undo').click();
+    expect((await lotsNow(page)).map((lot) => lot.id)).toEqual(before);
+  });
+
+  test('a waiting lot goes back to unzoned after 60 idle days, and one undo restores it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await layStreet(page, row, 10);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    expect(await zoneCount(page)).toBe(6);
+
+    // 59 days: still waiting. One more: every waiting lot goes back to unzoned, as one step.
+    const early = await page.evaluate(() => (window as unknown as { __terraLots: { age: (d: number) => number } }).__terraLots.age(59));
+    expect(early).toBe(0);
+    expect(await zoneCount(page)).toBe(6);
+    const decayed = await page.evaluate(() => (window as unknown as { __terraLots: { age: (d: number) => number } }).__terraLots.age(1));
+    expect(decayed).toBe(6);
+    await expect(page.getByTestId('toast')).toContainText('went back to unzoned');
+    expect(await zoneCount(page)).toBe(0);
+    expect((await lotsNow(page)).length).toBe(0);
+
+    await page.getByTestId('undo').click();
+    expect(await zoneCount(page)).toBe(6);
+    expect(errors).toEqual([]);
+  });
+
+  test('review pictures of lots and road loss', async ({ page }) => {
+    test.skip(!process.env.REVIEW_SHOTS, 'only when making the P-3.3 review screenshots');
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3, 210, 0.34);
+    await layStreet(page, row, 12);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 5, row.z + 3));
+    await page.getByTestId('zone-card-shops').click();
+    await drag(page, await cellPoint(page, row.x + 7, row.z + 1), await cellPoint(page, row.x + 10, row.z + 2));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p33-lots.png' });
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('b');
+    for (let i = 0; i < 12; i += 1) {
+      const point = await cellPoint(page, row.x + i, row.z);
+      await page.mouse.click(point.x, point.y);
+    }
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('z');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p33-noroad.png' });
+
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p33-phone.png' });
   });
 });

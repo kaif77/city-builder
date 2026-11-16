@@ -11,6 +11,8 @@ import { previewFrame } from './previewFrame';
 import { detectQuality } from './quality';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
+import { buildLotMesh } from './lotMesh';
+import { lotsOf } from '../engine/lots';
 import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
@@ -297,7 +299,32 @@ export function CityScene(props: Props) {
       if (zoneVersion === world.zoneRevision) return;
       zoneVersion = world.zoneRevision;
       zoneOverlay.geometry.dispose();
+      lotMarkers.geometry.dispose();
       zoneOverlay.geometry = toGeometry(buildZoneMesh(world));
+      needsDraw = true;
+    };
+
+    // Lot markers (P-3.3): one amber diamond per waiting lot, red when its road is gone.
+    const lotMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const lotMarkers = new THREE.Mesh(new THREE.BufferGeometry(), lotMaterial);
+    lotMarkers.renderOrder = 4;
+    lotMarkers.frustumCulled = false;
+    scene.add(lotMarkers);
+    let lotVersion = -1;
+    const syncLots = () => {
+      // Reading the lots works them out when they are dirty, which is what moves the revision.
+      lotsOf(world);
+      const revision = world.lotRevision;
+      if (lotVersion === revision) return;
+      lotVersion = revision;
+      lotMarkers.geometry.dispose();
+      lotMarkers.geometry = toGeometry(buildLotMesh(world));
       needsDraw = true;
     };
 
@@ -987,6 +1014,7 @@ export function CityScene(props: Props) {
 
       syncRoads();
       syncZones();
+      syncLots();
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {

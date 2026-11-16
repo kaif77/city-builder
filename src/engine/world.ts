@@ -1,6 +1,7 @@
 import balance from '../data/balance.json';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
+import type { ZoneLot } from './lots';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -123,16 +124,22 @@ export class TerrainWorld {
   readonly roads = new RoadNetwork({
     claim: (index) => {
       this.roadCells.add(index);
+      this.invalidateLots();
     },
     release: (index) => {
       this.roadCells.delete(index);
+      this.invalidateLots();
     },
   });
   readonly buildingCells = new Map<number, Occupant>();
   /** Zone bytes: 0 = unzoned, otherwise `(typeIndex + 1) << 4 | densityIndex` (zones.ts). */
   readonly zones: Uint8Array;
+  /** Lots worked out from the zone bytes (lots.ts). Rebuilt only when something they read changes. */
+  lots: ZoneLot[] = [];
+  lotsDirty = true;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
+  private lotRevisionCounter = 0;
 
   constructor(init: WorldInit) {
     this.size = init.meta.size;
@@ -290,6 +297,22 @@ export class TerrainWorld {
   /** Bumped when zones are replaced wholesale (a save load or a test), never by other edits. */
   touchZoneRevision(): void {
     this.zoneRevisionCounter += 1;
+    this.invalidateLots();
+  }
+
+  /** The lots changed (or might have): the next read works them out again. */
+  invalidateLots(): void {
+    this.lotsDirty = true;
+  }
+
+  get lotRevision(): number {
+    return this.lotRevisionCounter;
+  }
+
+  commitLots(lots: ZoneLot[]): void {
+    this.lots = lots;
+    this.lotsDirty = false;
+    this.lotRevisionCounter += 1;
   }
 
   inBounds(x: number, z: number): boolean {
@@ -408,6 +431,7 @@ export class TerrainWorld {
   addRoadCell(x: number, z: number): void {
     if (this.inBounds(x, z)) {
       this.roadCells.add(this.cellIndex(x, z));
+      this.invalidateLots();
       this.touch();
     }
   }
@@ -415,6 +439,7 @@ export class TerrainWorld {
   removeRoadCell(x: number, z: number): void {
     if (this.inBounds(x, z)) {
       this.roadCells.delete(this.cellIndex(x, z));
+      this.invalidateLots();
       this.touch();
     }
   }
@@ -444,6 +469,7 @@ export class TerrainWorld {
     if (this.zones[index] === next) return;
     this.zones[index] = next;
     this.zoneRevisionCounter += 1;
+    this.invalidateLots();
   }
 
   removeScenery(item: SceneryInstance): void {
