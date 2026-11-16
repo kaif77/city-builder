@@ -2,6 +2,21 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — A crosswalk starts at the asphalt, not at "half the widest road" (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** white stripes inside the crossing, stripes floating off it, and a tilted band where a
+  curved road joined another (owner screenshot of three junctions).
+- **Cause:** the walk began at half the widest road's width from the **node line**. A two-cell road is drawn
+  half a cell to one side of that line, so its asphalt reaches 4 m further on one side than the other; and a
+  curved arm's band used the straight line to its far end instead of its tangent.
+- **Rule now:** each arm's walk begins past the **drawn band of every other arm** (sampled across the arm's
+  full width) plus `crosswalk.startMeters`, and follows the **tangent** at the node. Paint only — no junction,
+  price or save rule moved.
+- **Consequence accepted:** the junction's asphalt is itself offset when a two-cell road meets it (the F-2.2
+  half-cell band shift), so the four walks frame an offset rectangle. Fixing that means moving the asphalt,
+  not the paint, so it is left for the owner to judge in play (`REVIEW:` in
+  `docs/reviews/crosswalk-placement-fix.md`).
+
 ## 2026-11-16 — Two decks must clear each other by 6 m (owner report: bridges colliding)
 
 - **What the owner saw:** two bridges built across the same water crossed in one spot, with both decks and
