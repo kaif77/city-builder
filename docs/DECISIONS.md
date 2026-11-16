@@ -2,6 +2,52 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — A drag's own options carry the steep override, and a roundabout clears lamps by its radius (F-2.6 fixes, unreviewed)
+
+- **The steep override belongs to the drag, not only to a height design.** Shift+V is a choice about the whole
+  stretch being drawn, so it now lives on `RoadPlanOptions`; the grade check accepts it from the drag's options
+  **or** from the height design. Before this, the default "follow ground" profile produced no design line at all,
+  so the override silently did nothing and a legal-to-override road was refused as too steep. The override limit
+  (15 %, ×2 price) and every refusal text are unchanged.
+- **A roundabout's clear space is its own radius.** Street lamps were kept 9 m from a junction centre, which is
+  fine for a plain crossing and far too small for a 28 m roundabout; lamps stood on its carriageway and island.
+  A node with a roundabout record now refuses lamps within that size's radius (plain junctions keep 9 m).
+- **Player feedback never covers the panel it belongs to.** The undo/build toast and the > 10-tile bulldoze
+  confirm bar were drawn over the open tool panel (the toast covered the confirm buttons). Both now sit at the
+  top centre, under the HUD: toast 4.6 rem, confirm bar 8.4 rem. This is a layout rule, not a per-screen fix.
+- **The Bulldoze panel describes the tool it has.** Its hint and armed line now name roads and the drag box as
+  well as buildings; the English text changed, Sinhala and Tamil stay as they are until the MVP.
+- **The browser suite must not test an old build.** `playwright.config.ts` builds and serves `vite preview` with
+  `reuseExistingServer: true`; a server left by an earlier session keeps serving the previous build and turns
+  correct code into red tests. Stop the port's server before the final gate. Left as a note for C-2.6b (changing
+  the config is a review decision, not part of this piece).
+
+## 2026-11-16 — Link to the city (Q5 follow-up): one road entrance per map, and a warning that never refuses (owner answer in chat, 2026-11-16; built by Freebuff, unreviewed)
+
+- **Owner's answer to the question the spec left open.** The 2026-11-15 decision says "new cities start with a
+  road built from the map's `edgeConnections`", but every map's connections were **water only**, so there was
+  no road to start from. Asked with three options, the owner chose: **add one road entrance per map** — placed
+  on the map edge nearest `startHint`, with our own label (`map.edge.countryRoad`, "country road"), and build
+  the starting street from it to the start cell.
+- **The entrance says WHICH edge; the road leaves on the start cell's row.** A straight run along the grid is
+  what a new city should look like, so the starting road leaves the named edge on the start's own row (or
+  column) rather than at the entrance's exact fraction.
+- **If that edge cannot reach the start, the nearest edge that can is used.** Checked in play, three of the
+  four maps have a *cliff* (tea-slopes) or a *lake/sea wide enough that no bridge fits* (twin-lakes,
+  coral-bay) between their named entrance and the start. A city that started unlinked would be stuck with the
+  warning for ever, so the road comes in on the nearest edge it can; the named entrance is always tried
+  first. The chosen edge is not stored — the road's own nodes show where it comes in.
+- **"Linked" is read from the live graph, never stored.** A road is linked when it can be walked through the
+  graph to a road with a node on the map's outer ring; junctions and roundabouts carry the walk (every arm
+  meets at the node). Bulldozing the only link unlinks the rest on the next look, and a loaded save answers
+  exactly as the city it was saved from did (the road is an ordinary edge, so **no save version change**).
+- **The warning is a warning.** `msg.roads.notLinked` ("Not linked to the city yet") sits in the pill beside
+  the length and price, while hovering and while dragging; the road still builds and pays as usual, and the
+  text goes as soon as the road touches the linked network. An empty city has nothing to link to, so it never
+  warns.
+- **The starting road is the map's, not the player's action:** one ordinary edge of `roads.json`'s
+  `startingRoad.typeId` (street), free, not an undo step, and it cuts the trees under it like any road.
+
 ## 2026-11-16 — A road end is the road's own width (owner decision; built by Freebuff, unreviewed)
 
 - **No pads at the sides of a road end.** The owner first asked for a paved end and then, seeing it in play,

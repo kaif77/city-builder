@@ -8,6 +8,10 @@
   "minLengthMeters": 8,
   "joinReachMeters": 24,
   "defaultType": "street",
+  "startingRoad": {
+    "_note": "The road a new city already has: one ordinary edge from the map's road entrance to the start cell. It costs nothing and is part of the city, so undo does not take it back.",
+    "typeId": "street"
+  },
   "gradeSampleMeters": 8,
   "pencil": {
     "pointSpacingMeters": 8,

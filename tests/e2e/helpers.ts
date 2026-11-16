@@ -7,6 +7,11 @@ export interface CityOptions {
   size?: number;
   /** Start URL, e.g. '/?quality=high' for review screenshots. */
   path?: string;
+  /**
+   * Leave the road a new city starts with (C-2.6) on the map. Cases written before that piece expect an
+   * empty city, so by default `startCity` takes the starting road away again.
+   */
+  keepStartingRoad?: boolean;
 }
 
 /** Title → New City wizard (3 steps) → loading → game. */
@@ -27,6 +32,41 @@ export async function startCity(page: Page, options: CityOptions = {}) {
   await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
   // Let the first frames draw the chunks.
   await page.waitForFunction(() => Boolean((window as unknown as { __terra?: unknown }).__terra));
+  // Record the city's own roads (C-2.6: a new city starts with one from the map's entrance), so a
+  // test can count the roads IT drew without knowing how many the map brought.
+  await page.evaluate(() => {
+    const hook = window as unknown as { __terra: { world: { roads: { edges: Map<string, unknown> } }; testBaselineEdges?: string[] } };
+    hook.testBaselineEdges = [...hook.__terra.world.roads.edges.keys()];
+  });
+  // Older cases were written against an empty map, so take the starting road away unless asked to keep
+  // it: one graph edit, the same kind a bulldoze makes, with no undo record and no money moved.
+  if (!options.keepStartingRoad) {
+    await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            roads: {
+              edges: Map<string, unknown>;
+              nodes: Map<string, unknown>;
+              apply: (change: { addNodes: unknown[]; removeNodes: unknown[]; addEdges: unknown[]; removeEdges: unknown[] }) => void;
+            };
+          };
+        };
+        testBaselineEdges?: string[];
+      };
+      const roads = hook.__terra.world.roads;
+      if (roads.edges.size > 0) {
+        roads.apply({
+          addNodes: [],
+          removeNodes: [...roads.nodes.values()],
+          addEdges: [],
+          removeEdges: [...roads.edges.values()],
+        });
+      }
+      hook.testBaselineEdges = [];
+    });
+    await page.waitForTimeout(120);
+  }
 }
 
 /** Screen position of the centre of a map cell (uses the scene's debug hook). */

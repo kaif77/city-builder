@@ -153,6 +153,19 @@ describe('street lamps stand every 24 m on both sides of the drawn band', () => 
     expect(node).toBeTruthy();
     expect(lampSpotAllowed(crossed, node.x + 2, node.z, 9)).toBe(false);
     expect(lampSpotAllowed(crossed, node.x + 20, node.z, 9)).toBe(true);
+    // A roundabout keeps lamps off its whole ring, not just 9 m from its centre (F-2.6 bug):
+    // before the fix a lamp stood on the carriageway and the island of a large roundabout.
+    crossed.roads.junctions.set(node.id, {
+      nodeId: node.id,
+      kind: 'roundabout',
+      size: 'large',
+      island: 'fountain',
+      builtCost: 7000,
+      builtDay: 1,
+      controls: {},
+    });
+    expect(lampSpotAllowed(crossed, node.x + 20, node.z, 9)).toBe(false);
+    expect(lampSpotAllowed(crossed, node.x + 40, node.z, 9)).toBe(true);
     // Off the map is never allowed.
     const area = crossed.size * crossed.cellMeters;
     expect(lampSpotAllowed(crossed, -4, 100, 9)).toBe(false);

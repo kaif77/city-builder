@@ -12,7 +12,7 @@ type Terra = {
     slopePercent: (x: number, z: number) => number;
     occupantAt: (x: number, z: number) => unknown;
     roadCells: Set<number>;
-    roads: { edges: Map<string, { typeId: string; from: string; to: string }>; nodes: Map<string, unknown> };
+    roads: { edges: Map<string, { typeId: string; from: string; to: string }>; nodes: Map<string, { x: number; z: number }> };
   };
 };
 
@@ -43,7 +43,17 @@ async function money(page: Page): Promise<number | null> {
   return page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.treasury);
 }
 
+/** Roads the player has drawn (the city's own starting road is not counted; C-2.6). */
 async function roadCount(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const hook = window as unknown as { __terra: Terra; testBaselineEdges?: string[] };
+    const own = new Set(hook.testBaselineEdges ?? []);
+    return [...hook.__terra.world.roads.edges.keys()].filter((id) => !own.has(id)).length;
+  });
+}
+
+/** Every edge in the graph, the city's starting road included. */
+async function allRoadCount(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.roads.edges.size);
 }
 
@@ -2198,5 +2208,162 @@ test.describe('Phase 2 piece F-2.5 (Freebuff): road look, surface picker and the
     // No inner horizontal scroll on a phone: the panel's row wraps instead.
     const overflow = await page.getByTestId('road-settings').evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
+/** A clear, flat, dry row of `length` cells at least `away` cells from any road already built. */
+async function freeRowAway(page: Page, length = 6, away = 10) {
+  return page.evaluate(
+    ([len, gap]) => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const roadCells = [...world.roadCells];
+      const nearRoad = (x: number, z: number) => {
+        const cell = z * world.size + x;
+        return roadCells.some((index) => Math.abs(index - cell) < (gap as number) * ((gap as number) + world.size));
+      };
+      for (let dz = 0; dz < 30; dz += 1) {
+        for (let dx = -30; dx < 30; dx += 1) {
+          const z = world.start.z + dz - 12;
+          const x = world.start.x + dx;
+          let ok = true;
+          for (let i = 0; i < (len as number) && ok; i += 1) {
+            for (const row of [z, z + 1]) {
+              if (x + i < 0 || x + i >= world.size || row < 0 || row >= world.size) ok = false;
+              else if (world.isWater(x + i, row) || world.occupantAt(x + i, row) || world.slopePercent(x + i, row) > 4) ok = false;
+              else if (world.roadCells.has(row * world.size + x + i)) ok = false; // a new city starts with a road (C-2.6)
+              else if (nearRoad(x + i, row)) ok = false;
+            }
+          }
+          if (ok) return { x, z };
+        }
+      }
+      return null;
+    },
+    [length, away],
+  );
+}
+
+test.describe('Phase 2 piece C-2.6 (Freebuff): the starting road and the city link', () => {
+  test('a new city opens with a road from the map edge to the start cell', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { keepStartingRoad: true });
+    const info = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const cellOf = (point: { x: number; z: number }) => ({ x: Math.floor(point.x / 8), z: Math.floor(point.z / 8) });
+      const onEdge = (point: { x: number; z: number }) => {
+        const cell = cellOf(point);
+        return cell.x === 0 || cell.z === 0 || cell.x === world.size - 1 || cell.z === world.size - 1;
+      };
+      let border = 0;
+      let atStart = 0;
+      for (const edge of world.roads.edges.values()) {
+        const from = world.roads.nodes.get(edge.from)!;
+        const to = world.roads.nodes.get(edge.to)!;
+        if (onEdge(from) || onEdge(to)) border += 1;
+        if (cellOf(from).x === world.start.x && cellOf(from).z === world.start.z) atStart += 1;
+        if (cellOf(to).x === world.start.x && cellOf(to).z === world.start.z) atStart += 1;
+      }
+      return { edges: world.roads.edges.size, border, atStart };
+    });
+    expect(info.edges).toBeGreaterThan(0);
+    expect(info.border).toBeGreaterThan(0);
+    expect(info.atStart).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a road far from the network warns in the pill and still builds', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', keepStartingRoad: true });
+    const row = await freeRowAway(page);
+    expect(row).not.toBeNull();
+    if (!row) return;
+    await centerOn(page, row.x + 3, row.z);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const a = await cellPoint(page, row.x, row.z);
+    const b = await cellPoint(page, row.x + 5, row.z);
+    await page.mouse.move(a.x, a.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).toContainText('Not linked to the city yet');
+    const before = await allRoadCount(page);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await expect(label).toContainText('Not linked to the city yet');
+    await page.mouse.up();
+    // The warning is a warning: the road is built.
+    expect(await allRoadCount(page)).toBeGreaterThan(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('a road joined to the starting road does not warn', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { keepStartingRoad: true });
+    const start = await page.evaluate(() => (window as unknown as { __terra: Terra }).__terra.world.start);
+    await centerOn(page, start.x + 2, start.z + 1);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const a = await cellPoint(page, start.x, start.z);
+    await page.mouse.move(a.x - 3, a.y - 3);
+    await page.mouse.move(a.x, a.y);
+    const label = page.getByTestId('preview-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await expect(label).not.toContainText('Not linked to the city yet');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Phase 2 piece F-2.6 (Freebuff): a hill too steep for the road, and the steep override', () => {
+  test('a 15 % slope is refused with the reason and builds nothing; Shift+V builds it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    // Raise the ground along the row by 1.1 m per cell (13.75 %): past the street's 10 % limit and
+    // under the steep override's 15 % cap, so the same drag can be built with Shift+V.
+    await page.evaluate(
+      ({ x, z }) => {
+        const world = (window as unknown as {
+          __terra: { world: { cornerHeight: (x: number, z: number) => number; setCornerHeight: (x: number, z: number, value: number) => void } };
+        }).__terra.world;
+        const base = world.cornerHeight(x, z);
+        for (let i = 0; i <= 9; i += 1) {
+          for (const dz of [0, 1]) world.setCornerHeight(x + i, z + dz, base + i * 1.1);
+        }
+      },
+      { x: row.x, z: row.z },
+    );
+    await centerOn(page, row.x + 5, row.z + 3, 300, 0.3);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    const moneyBefore = await money(page);
+    const from = await cellPoint(page, row.x + 1, row.z);
+    const to = await cellPoint(page, row.x + 7, row.z);
+    const label = page.getByTestId('preview-label');
+    await page.mouse.move(from.x - 3, from.y - 3);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'false');
+    await expect(label).toContainText('Too steep');
+    await page.mouse.up();
+    expect(await roadCount(page)).toBe(0);
+    expect(await money(page)).toBe(moneyBefore);
+
+    // The steep override allows the same drag, at the doubled price.
+    await page.keyboard.press('Shift+V');
+    await page.mouse.move(from.x - 3, from.y - 3);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await expect(label).toHaveAttribute('data-allowed', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    expect(await roadCount(page)).toBe(1);
+    expect((await money(page)) as number).toBeLessThan(moneyBefore as number);
+    expect(errors).toEqual([]);
   });
 });

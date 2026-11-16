@@ -6,6 +6,7 @@
  * `roadMesh.ts` turns these answers into triangles.
  */
 import roadsData from '../data/roads.json';
+import { roundaboutSize } from '../engine/junctions';
 import type { RoadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 
@@ -182,9 +183,14 @@ export function lampSpotAllowed(
   if (!world.inBounds(cellX, cellZ)) return false;
   if (world.isWater(cellX, cellZ)) return false;
   for (const node of world.roads.nodes.values()) {
-    const junction = world.roads.junctions.has(node.id) || world.roads.edgesAtNode(node.id).length >= 3;
+    const record = world.roads.junctions.get(node.id);
+    const junction = record !== undefined || world.roads.edgesAtNode(node.id).length >= 3;
     if (!junction) continue;
-    if (Math.hypot(node.x - x, node.z - z) < junctionClearMeters) return false;
+    // A roundabout's ring is much wider than a plain junction's clear space, so measure from its
+    // own radius: the fixed 9 m left lamps standing on the carriageway and the island (F-2.6).
+    const size = record ? roundaboutSize(record.size) : undefined;
+    const clear = size ? Math.max(junctionClearMeters, size.radiusMeters) : junctionClearMeters;
+    if (Math.hypot(node.x - x, node.z - z) < clear) return false;
   }
   return true;
 }

@@ -1,4 +1,5 @@
 import { isRoundaboutTool, roundaboutHover, type RoundaboutHoverInfo } from './junctions';
+import { roadTilesLinkToCity } from './cityLink';
 import type { TerrainPreview } from './terrainTools';
 import {
   isRoadTool,
@@ -77,6 +78,11 @@ export interface RoadPreviewInfo {
   deckMeters?: number;
   structureSpanMeters?: number;
   bridgeStyle?: string;
+  /**
+   * True when this road would not join the city's linked network (C-2.6): a warning only, the road
+   * still builds, and the pill clears as soon as the road joins.
+   */
+  notLinked?: boolean;
 }
 
 export interface PreviewResult {
@@ -145,7 +151,7 @@ export function previewForTool(
   }
 
   if (isRoadTool(tool)) {
-    return previewRoad(world, options.roadType ?? ROAD_RULES.defaultType, tile, {
+    const result = previewRoad(world, options.roadType ?? ROAD_RULES.defaultType, tile, {
       money: options.money ?? world.treasury,
       mode: options.mode ?? world.meta.mode,
       residents: options.residents ?? world.population,
@@ -160,6 +166,14 @@ export function previewForTool(
       steepOverride: options.steepOverride,
       side: options.side,
     });
+    // C-2.6: a road that would not join the city's linked network says so in the pill, and still
+    // builds. Read from the live graph each time, so joining it makes the warning go. Before the
+    // drag starts the shape is unknown, so a linked road within one cell counts: a road started
+    // there snaps into it as soon as it is drawn (owner play-test, 2026-11-16).
+    if (result.allowed && result.road) {
+      result.road.notLinked = !roadTilesLinkToCity(world, result.tiles, result.road.dragging ? 0 : 1);
+    }
+    return result;
   }
 
   if (isRoundaboutTool(tool)) {

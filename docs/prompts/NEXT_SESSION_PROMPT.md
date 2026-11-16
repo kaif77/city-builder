@@ -2,119 +2,98 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 2 — Roads · piece C-2.6 (a starting road built from the map's `edgeConnections`, and the "not linked to the city" warning in the pill)** · Written: 2026-11-16 · Just finished: **F-2.5 (the road look: lamps, kerbs, lane paint, the far-zoom edge line, the turning-circle bulb, the Surface picker and "Undone: Road") plus the owner's 2026-11-16 turning-circle report — built by Freebuff, UNREVIEWED by Claude: `docs/reviews/f-2.5-for-claude-review.md`, `docs/reviews/owner-report-2026-11-16-turning-circle-bulbs.md`**.
+Current target: **Phase 2 — Roads · piece C-2.6b (fix what F-2.6 found in the Claude-only road rules, mark the four Phase 2 specs "tested (Phase 2 slice)", write the reference-comparison report, and give the "Phase 2 done" report)** · Written: 2026-11-16 · Just finished: **F-2.6 (bug hunt, four bug fixes, the missing refused-steep-road browser case — built by Freebuff, UNREVIEWED by Claude: `docs/reviews/f-2.6-bug-hunt.md`, pictures `docs/reviews/img/f26-*.png`)**.
 
 > **Owner notes:**
-> 1. Several pieces are **not committed yet** (C-2.4, F-2.4, C-2.5, F-2.5 and their fixes). Ask me before every commit, and stage files by name (never `git add -A` / `git add .`).
-> 2. **Replace / Repaint is still an open question** (the approved bulldoze spec is silent). Do not build it until I answer; the question is in `docs/reviews/c-2.5-for-claude-review.md` §6 and `docs/reviews/f-2.5-for-claude-review.md` §6.
-> 3. **C-2.6 has one gap in its spec** (see "Ask me first" below): every map's edge connections are **water only** today, so there is nowhere for a road to start until we decide how a road edge connection is defined. Ask before coding.
-> 4. A road end is now just the **road's own width, closed by a kerb across it** — the wide pad was removed at the owner's request on 2026-11-16 (`docs/reviews/owner-report-2026-11-16-plain-road-ends.md`). `turning.extraRadiusMeters` (2.5 m, PROPOSED) is still the U-turn geometry the graph reports, but nothing visual uses it; the cap's size and colour come from `look.kerb`.
-> 5. The C-2.6 row says Claude; under the FREEBUFF HAND-OFF RULE you (Freebuff) build most pieces first. Mark it "unreviewed by Claude" in `docs/PROGRESS.md` and add a row to `docs/reviews/CLAUDE_TEST_QUEUE.md`.
-> 6. Play it in the running game before reporting it done (the PLAY-TEST-FIX LOOP in AGENTS.md), and record any new art in `docs/ASSETS.md`.
+> 1. Nothing since the C-2.2.3 baseline is committed (check `git status`). Ask me before every commit, and stage files by name (never `git add -A` / `git add .`).
+> 2. **Replace / Repaint is still an open question** (the approved specs are silent). Do not build it until I answer; the questions are in `docs/reviews/c-2.5-for-claude-review.md` §6 and `docs/reviews/f-2.5-for-claude-review.md` §6.
+> 3. **The live side-by-side against cityrt.com was not re-run in F-2.6** — the reference now sits behind an account / anti-bot gate. If I give you my account in chat, run it; otherwise write the report from our own build and say plainly that the reference could not be opened.
+> 4. The 60 fps bar was **not** verified (headless Chromium renders WebGL in software). If you can, measure on my laptop in a real browser.
+> 5. **Run the browser suite only after stopping any stale `vite preview` on the port** (`lsof -ti tcp:4391`), because Playwright reuses it and will happily test an old build.
+> 6. This piece ends Phase 2: read `AGENTS.md` "DEFINITION OF DONE FOR EACH PHASE" and reply with exactly its four parts.
 
 ```text
 CLAUDE TEST QUEUE: when you finish this piece (or any fix), add a row for it to docs/reviews/CLAUDE_TEST_QUEUE.md (rule in AGENTS.md). The owner has a Claude model test the whole queue at the end of the week.
 
-You are the builder (Freebuff) for Phase 2 (Roads) PIECE C-2.6 of our original browser city-builder
-(Terra Nova; money is Coins ◉). I am the owner and not a programmer; explain in plain language, keep
-replies short. Work under AGENTS.md's FREEBUFF HAND-OFF RULE: you may build it, mark it "unreviewed by
-Claude" in docs/PROGRESS.md, and a Claude session reviews it afterwards.
+You are the builder for Phase 2 (Roads) PIECE C-2.6b of our original browser city-builder (Terra Nova;
+money is Coins ◉). I am the owner and not a programmer; explain in plain language, keep replies short.
+Work under AGENTS.md's FREEBUFF HAND-OFF RULE: you may build it and mark it "unreviewed by Claude" in
+docs/PROGRESS.md. This is the last piece of Phase 2.
 
-1. READ FIRST: AGENTS.md (the whole file: ORIGINALITY RULES, PLACEMENT PREVIEW, FREEBUFF HAND-OFF RULE,
-   PLAY-TEST-FIX LOOP); "Agent Build Spec — Original City Builder.md"; docs/DECISIONS.md (top entries,
-   especially "The road's own look (F-2.5)", "Turning circles are derived from the live graph", "Link to
-   the city (Q5)"); docs/PROGRESS.md (top entry); docs/specs/README.md; docs/specs/roads.md (aspects 1, 4
-   and 19); docs/specs/maps-new-city.md (edge connections); docs/phases/phase-2.md (row C-2.6); the four
-   edgeConnections blocks in src/data/maps.json; docs/reviews/f-2.5-for-claude-review.md;
-   docs/reviews/owner-report-2026-11-16-turning-circle-bulbs.md. STOP if docs/specs/roads.md or
-   docs/specs/maps-new-city.md is not marked "approved", and name it.
+1. READ FIRST: AGENTS.md (ORIGINALITY RULES, PLACEMENT PREVIEW, FREEBUFF HAND-OFF RULE,
+   PLAY-TEST-FIX LOOP, DEFINITION OF DONE FOR EACH PHASE, the session hand-off rules); "Agent Build Spec
+   — Original City Builder.md"; docs/DECISIONS.md (top entries, especially the 2026-11-16 ones);
+   docs/PROGRESS.md (top entry); docs/specs/README.md; docs/specs/roads.md, road-structures.md,
+   junctions.md and bulldoze-undo.md; docs/phases/phase-2.md (rows C-2.6b and the 2.6 row);
+   docs/reviews/f-2.6-bug-hunt.md; docs/reviews/phase-2-roads-vs-cityrt-live.md (its 2026-11-16
+   re-check); docs/reviews/phase-2-prep.md (the 2.0 checklist); docs/reviews/c-2.6-for-claude-review.md
+   and the other "for-claude-review" files for Phase 2.
+   STOP if any Phase 2 spec is not marked "approved" (or past it, "tested"), and name it.
 
 2. Reply with a 5-line plan and wait for my "go" before coding.
 
-ASK ME FIRST (the one rule the approved spec leaves open):
-- The owner decision (2026-11-15, Q5) says "new cities start with a road built from the map's
-  edgeConnections", but today every map's edgeConnections are **water** (river/coast) only:
-  green-valley [water, water], tea-slopes [water], coral-bay [water, water], twin-lakes [water].
-  There is no road entrance to build from. My recommendation: add ONE road edge connection per map in
-  src/data/maps.json (kind "road", at the map edge nearest `startHint`, own labelKey under map.edge.*),
-  and build the starting street from that edge to the start cell. Ask me to confirm that (or a different
-  rule) BEFORE coding; write the answer in docs/DECISIONS.md.
+WHAT F-2.6 SETTLED (do not re-open):
+- Four bugs are fixed and tested: the steep override now works on the default "follow ground" profile;
+  lamps stay off a roundabout's ring and island; the Bulldoze panel names roads and drag boxes; the
+  toast and the > 10-tile confirm bar sit at the top centre, never over the tool panel.
+- The browser suite has a new case: a 13.75 % street is refused, then builds after Shift+V.
+- A stale `vite preview` on the test port can serve an old build; stop it before a final run.
 
-WHAT ALREADY WORKS (do not rebuild; read it and build on it):
-- Roads, junctions, roundabouts, bridges, viaducts, tunnels, bulldoze (click and drag box) and the whole
-  road look are built. Placement checks and the pill text come from src/engine/preview.ts and
-  src/engine/roads.ts; the panel only shows what the engine returns.
-- A road edge is {typeId, from, to, curve, profile, levels, sideL, sideR, surface, structure, builtDay};
-  the graph lives in src/engine/roadGraph.ts and a change is one undo step.
-- New cities are generated by src/engine/mapGen.ts (`edgeConnections` are rounded to map cells there) and
-  the world is built in src/engine/mapBuilder.ts / TerrainWorld. There is no starting road today.
-- The hovering/dragging pill already shows length, price, profile and the sound/water notes; a warning
-  that "still builds" belongs beside them (read how the existing notes are added, never re-derive numbers
-  in the panel).
+BUILD (C-2.6b) — in plain words:
+- Fix what F-2.6 left in the Claude-only road rules, at least: (a) **the junction's own asphalt is
+  offset where a two-cell road (four-lane, avenue) meets it**, so the four crosswalks frame an offset
+  rectangle — decide and fix inside the approved specs, or record why it stays; (b) the **junctions
+  spec says crosswalks on every non-highway arm, but roundabout arms carry none** — either draw them
+  or write the exception into the spec (mark it REVIEW if it needs my sign-off).
+- Make the **60 fps / 384 map** check on a real GPU if the owner can provide one; report the number or
+  say plainly it was not measured.
+- Re-run the **reference comparison** (docs/standards/REFERENCE_COMPARISON.md) if the owner gives
+  access to the reference; write `docs/reviews/phase-2-vs-reference.md` with level rows only, and fix
+  every "below" row inside the approved specs.
+- Mark the four Phase 2 specs **"tested (Phase 2 slice)"** in docs/specs/README.md (and each spec's
+  status line) once their rules, variants and transitions have passing tests; list any row that is
+  deliberately not in Phase 2 (wear, wrecked, signals behaviour) so it is not silently missing.
+- Give the **"Phase 2 done" report** in the exact four parts AGENTS.md asks for, with how to play it and
+  the known issues.
 
-BUILD (C-2.6) — in plain words, from docs/specs/roads.md aspect 4 and the Q5 decision:
-- STARTING ROAD: a new city (every map × every size 128/256/384) begins with one road already built from
-  the chosen road edge connection to the start cell, so the city is linked from day one. It must cost the
-  player nothing, be one normal road edge in the graph (so undo, bulldoze, save and the "already there"
-  rule treat it like any road), and be visible before the first click. Rule and numbers in data
-  (src/data/roads.json / maps.json), not hard-coded.
-- "NOT LINKED TO THE CITY": while a road is being hovered or dragged, if the road it would build (or the
-  road it starts from) does not join the city's linked network — directly or through other roads — show a
-  warning in the pill in our own words as a new i18n key (e.g. msg.roads.notLinked). The road STILL
-  builds; this is a warning, not a refusal. It disappears as soon as the road joins the network.
-- Define "linked" carefully and test it: a road joins the network when it touches any node or side of a
-  linked road (junctions count), including through a roundabout. A road built off on its own is unlinked
-  until it is joined. Bulldozing the only link makes the rest unlinked again (the rule must be computed
-  from the live graph every time, never stored).
-- Save/reload must keep the answer consistent: a loaded city with a starting road treats it as linked.
-  If a save format change is needed, bump the save version and write the migration (AGENTS.md rule).
-
-NOT NOW: traffic, signals or pathfinding (Phase 11); Replace / Repaint (open question — do not build);
-the American Hometown building models; other languages; trade/rail/port edge connections (later phases).
-
-CARRIED OVER — open questions and limits (read the review files, do not fix these unless I ask):
-- Replace / Repaint: undefined in the spec, deliberately unbuilt.
-- The turning-circle radius 2.5 m is PROPOSED (the owner may still want it smaller).
-- Surfaces are cosmetic and only apply to roads drawn after the pick (no Repaint).
-- A box over a raised bridge deck hides the green bulldoze paint; a toast can sit behind the panel.
-- The junction's own asphalt is offset where a two-cell road meets it (DECISIONS 2026-11-16).
-- Crosswalk-adjacent and bridge pieces are unreviewed by Claude; no in-game picture exists yet of the
-  cable-stayed bridge.
-- Crossing a CURVED road, or cutting the same straight edge twice in one drag, says
-  msg.roads.crossingLater.
-- Owner questions still open (remind me once, do not build): the Phase 1 reference questions in
-  docs/reviews/phase-1-vs-reference.md; bug B-08 top-bar overflow under ~820 px (Phase 0 HUD).
-- DO NOT TOUCH the American Hometown building models (src/models/**, src/tools/model*,
-  src/data/americanModels.json, model-preview.html, docs/specs/building-catalog.md,
-  docs/specs/city-styles.md and the "Building models" parts of PROGRESS/ASSETS/DECISIONS).
+NOT NOW: traffic, signals or pathfinding (Phase 11); Replace / Repaint (open question); the American
+Hometown building models (do not touch src/models/**, src/tools/model*, src/data/americanModels.json,
+model-preview.html, docs/specs/building-catalog.md or docs/specs/city-styles.md); other languages;
+trade/rail/port edge connections; Phase 3 zoning.
 
 RULES THAT NEVER CHANGE:
 - English only until the MVP; leave the kept Sinhala/Tamil files alone.
 - Never copy any existing game's name, logo, art, sprites, UI layout, text, sounds, code or data.
 - Do NOT git commit or push until I confirm in chat. Ask each time. Stage files by name.
-- Browser tests: E2E_PORT=4391 if 4173 is busy; REVIEW_SHOTS=1 makes the review pictures.
+- Browser tests: E2E_PORT=4391 if 4173 is busy; stop any stale preview server on that port first;
+  REVIEW_SHOTS=1 makes the review pictures.
 
-FINISHING PIECE C-2.6:
-- A test for every rule: a starting road on each map and each size; it is linked, costs nothing and
-  survives save/reload; an isolated drag shows the warning in the pill and still builds; joining it makes
-  the warning go; bulldozing the only link makes a new road unlinked again; a roundabout keeps the link;
-  the warning key exists in en.json and no other language. Use the unit style in src/engine/*.test.ts and
-  the browser suite for the pill.
-- Play it in the running game first (desktop and 375 px): the starting road at a new city, a road drawn
-  far away (warning, still builds), joining it (warning goes), a bulldoze that cuts the link. Write every
-  problem found in docs/reviews/, fix each with a test, then play and test again. Run npm run lint,
-  npx tsc -b, npx vitest run, E2E_PORT=4391 npx playwright test and npm run build, and keep the console
-  error-free.
-- Write docs/reviews/c-2.6-for-claude-review.md (what was built, files, rules, tests, doubts, with
-  pictures in docs/reviews/img/c26-*.png) and update docs/PROGRESS.md (mark "unreviewed by Claude"),
-  docs/DECISIONS.md (the edge-connection answer from me), the C-2.6 row in docs/phases/phase-2.md and a
-  row in docs/reviews/CLAUDE_TEST_QUEUE.md.
-- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.6.md, then rewrite
-  docs/prompts/NEXT_SESSION_PROMPT.md for F-2.6 (bug hunt, live reference comparison re-run, missing
-  Playwright tests) — read its row in docs/phases/phase-2.md before writing.
-- Reply: what was built (short bullets), tests run, what is next, and "The prompt for the next session is
-  in docs/prompts/NEXT_SESSION_PROMPT.md."
-- At step 2.6b only: the full "Phase 2 done" report, specs marked "tested (Phase 2 slice)" in
-  docs/specs/README.md, the reference comparison (docs/standards/REFERENCE_COMPARISON.md →
-  docs/reviews/phase-2-vs-reference.md) and a Phase 3 prompt.
+CARRIED OVER — open questions and known limits:
+- Replace / Repaint: undefined in the approved specs, deliberately unbuilt.
+- The turning-circle radius 2.5 m is PROPOSED; nothing visual uses it (dead ends are the road's width,
+  closed by a kerb — owner decision 2026-11-16).
+- Roundabout costs/unlocks are PROPOSED (small ◉ 4,000 / 2,000 residents, large ◉ 7,000 / 4,000).
+- Crossing a CURVED road, or cutting the same straight edge twice in one drag, says
+  msg.roads.crossingLater.
+- Three of the four maps cannot use their named road entrance and fall back to the nearest edge
+  (docs/reviews/c-2.6-for-claude-review.md).
+- Bug B-08 top-bar overflow under ~820 px (Phase 0 HUD); the panel covers much of the map at 375 px.
+
+FINISHING PIECE C-2.6b:
+- Every fix gets a test that fails before it, and the browser suite stays green (run it after stopping
+  any stale preview server).
+- Play it in the running game (desktop and 375 px), console error-free.
+- Run npm run lint, npx tsc -b, npx vitest run, E2E_PORT=4391 npx playwright test and npm run build.
+- Write docs/reviews/f-2.6b-for-claude-review.md (what was fixed, tests, doubts, pictures
+  docs/reviews/img/f26b-*.png), the reference report if it could be made, update docs/PROGRESS.md
+  ("unreviewed by Claude"), the C-2.6b row in docs/phases/phase-2.md, docs/DECISIONS.md,
+  docs/specs/README.md and docs/reviews/CLAUDE_TEST_QUEUE.md.
+- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.6b.md, then rewrite
+  docs/prompts/NEXT_SESSION_PROMPT.md as the **Phase 3** starting prompt (the owner starts every phase
+  in a new session; the prompt must name Phase 3, the files to read, the "stop if a spec is not
+  approved" rule, the 5-line plan + "go" step, what Phase 3 builds in plain words from
+  docs/phases/phase-3.md and docs/specs/zoning.md + buildings.md, carried-over open questions, and the
+  same finishing steps).
+- Reply: the "Phase 2 done" report in the four parts, the tests run, and "The prompt for the next
+  session is in docs/prompts/NEXT_SESSION_PROMPT.md."
 ```

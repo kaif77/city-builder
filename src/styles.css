@@ -421,7 +421,8 @@ button.primary:hover:not(:disabled) {
   position: fixed;
   z-index: 30;
   left: 50%;
-  bottom: 6.6rem;
+  /* Below the top bar, clear of the tool panel and the toolbar (F-2.6: it used to cover both). */
+  top: 4.6rem;
   transform: translateX(-50%);
   padding: 0.55rem 0.9rem;
   border-radius: 10px;
@@ -1579,7 +1580,8 @@ button.primary:hover:not(:disabled) {
   position: fixed;
   z-index: 31;
   left: 50%;
-  bottom: 9.6rem;
+  /* Under the toast, above everything else; never over the panel it belongs to. */
+  top: 8.4rem;
   transform: translateX(-50%);
   display: flex;
   align-items: center;

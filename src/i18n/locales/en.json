@@ -50,8 +50,8 @@
   "panel": {
     "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
-    "bulldozeHint": "Point at a building. Green means it can go; red explains why not.",
-    "bulldozeArmed": "Bulldoze is armed. Click a building, or press Esc to cancel.",
+    "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
+    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
     "moreTitle": "More",
     "openDistricts": "Districts",
     "openLayers": "Layers"
@@ -178,7 +178,8 @@
       "belowGround": "This road would run under the ground. Lower it a step to make a tunnel instead.",
       "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
       "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them.",
-      "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road."
+      "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road.",
+      "notLinked": "Not linked to the city yet"
     },
     "structures": {
       "clearance": "There's not enough room under this road for the road it crosses.",
@@ -363,7 +364,8 @@
       "river": "river",
       "stream": "stream",
       "sea": "sea",
-      "lake": "lake"
+      "lake": "lake",
+      "countryRoad": "country road"
     }
   },
   "scenery": {

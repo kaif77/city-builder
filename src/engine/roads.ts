@@ -59,6 +59,8 @@ export const ROAD_RULES = roadsData;
 export const ROAD_PENCIL = roadsData.pencil as PencilConstants;
 export const ROAD_TYPES = roadsData.types as RoadType[];
 export const ROAD_TABS = roadsData.tabs as string[];
+/** The road a new city already has, from the map's entrance to the start cell (C-2.6). */
+export const STARTING_ROAD = roadsData.startingRoad as { typeId: string };
 const BY_ID = new Map(ROAD_TYPES.map((type) => [type.id, type]));
 
 export function roadType(id: string): RoadType | undefined {
@@ -235,6 +237,11 @@ export interface RoadPlanOptions {
   day: number;
   /** Cosmetic surface id from `roads.json` `surfaces` (F-2.5); the new road is drawn in it. */
   surface?: string;
+  /**
+   * Shift+V: allow any type up to the override grade, at the override price. It rides on the drag's
+   * own options because the default "follow ground" profile has no height design to carry it.
+   */
+  steepOverride?: boolean;
 }
 
 export interface RoadPlan {
@@ -1155,7 +1162,11 @@ export function planBetween(
         ? (Math.abs(heights.to - heights.from) / Math.max(spanLength, 1e-6)) * 100
         : gradeAlongShape(world, a, b, mid);
     // Steep override (Shift+V) raises the limit for any road; the cost multiplier is applied below.
-    const limit = shapeOptions.steepOverride ? roadsData.profile.steepOverridePercent : type.maxGradePercent;
+    // The flag rides on the drag's own options as well as the height design: with the default
+    // "follow ground" profile there is no design line, so only `options` carries it (F-2.6 bug:
+    // the override did nothing unless a constant-grade or level profile was chosen).
+    const steepOverride = Boolean(shapeOptions.steepOverride || options.steepOverride);
+    const limit = steepOverride ? roadsData.profile.steepOverridePercent : type.maxGradePercent;
     if (!structure && grade > limit) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
       continue;

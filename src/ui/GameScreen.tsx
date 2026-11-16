@@ -1302,7 +1302,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           );
       // The chosen profile, sides and override are on screen before the first click too.
       const extras = roadProfileText(info);
-      return extras.length ? `${hover} · ${extras.join(' · ')}` : hover;
+      const text = extras.length ? `${hover} · ${extras.join(' · ')}` : hover;
+      return info.notLinked ? `${text} · ${t('msg.roads.notLinked')}` : text;
     }
     // Arc, start picked but not the middle point yet: the line is only a guide.
     if (shapeIsArc && arcStage < 2) return String(t('road.preview.arcMid', { length: Math.round(info.lengthMeters) }));
@@ -1319,6 +1320,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     for (const part of roadStructureText(info)) text += ` · ${part}`;
     if (info.tileCount) text += ` · ${t('road.preview.tiles', { count: info.tileCount })}`;
     for (const part of roadProfileText(info)) text += ` · ${part}`;
+    // C-2.6: a road that would not join the city's network still builds; the pill says so.
+    if (info.notLinked) text += ` · ${t('msg.roads.notLinked')}`;
     return text;
   };
 
