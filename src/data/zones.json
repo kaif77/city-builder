@@ -1,0 +1,41 @@
+{
+  "maxDepthCells": 4,
+  "maxSlopePercent": 35,
+  "costPerCell": 0,
+  "requiresUtilities": false,
+  "types": [
+    {
+      "id": "homes",
+      "nameKey": "zone.type.homes",
+      "color": "#5f9e63",
+      "pattern": "dots",
+      "unlocks": { "low": 0, "medium": 500, "high": 4000 }
+    },
+    {
+      "id": "shops",
+      "nameKey": "zone.type.shops",
+      "color": "#4b7fbf",
+      "pattern": "grid",
+      "unlocks": { "low": 0, "medium": 1000, "high": 4000 }
+    },
+    {
+      "id": "offices",
+      "nameKey": "zone.type.offices",
+      "color": "#7a6fb5",
+      "pattern": "diag",
+      "unlocks": { "low": 1000, "medium": 4000, "high": 10000 }
+    },
+    {
+      "id": "industry",
+      "nameKey": "zone.type.industry",
+      "color": "#b58a4b",
+      "pattern": "cross",
+      "unlocks": { "low": 0, "medium": 1000, "high": 4000 }
+    }
+  ],
+  "densities": [
+    { "id": "low", "nameKey": "zone.density.low" },
+    { "id": "medium", "nameKey": "zone.density.medium" },
+    { "id": "high", "nameKey": "zone.density.high" }
+  ]
+}

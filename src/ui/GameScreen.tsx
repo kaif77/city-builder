@@ -65,6 +65,27 @@ import { RoadProfileSketch } from './RoadProfileSketch';
 import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
+import { ZonePanel } from './ZonePanel';
+import {
+  DEZONE_TOOL,
+  ZONE_DENSITIES,
+  ZONE_TOOL,
+  ZONE_TYPES,
+  isZoneBrush,
+  isZoneTool,
+  planZoneFill,
+  planZoneStroke,
+  planZoneTrail,
+  zoneAtValue,
+  zoneCommand,
+  zoneDensity,
+  zoneType,
+  zoneUnlock,
+  zoneValue,
+  type ZoneBrush,
+  type ZoneDensityDef,
+  type ZoneTypeDef,
+} from '../engine/zones';
 import { ToolPanel } from './ToolPanel';
 import type { Language } from '../i18n';
 
@@ -275,6 +296,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const strokeStartRef = useRef<TileCoord | null>(null);
   /** Where a bulldoze drag box began (null when no box is being dragged). */
   const bulldozeBoxRef = useRef<TileCoord | null>(null);
+  /** Where a zone rectangle began, and the type/density it paints (P-3.1). */
+  const zoneDragRef = useRef<TileCoord | null>(null);
+  /** The freehand brush's trail, in the order the pointer met the cells (P-3.2). */
+  const zoneTrailRef = useRef<TileCoord[] | null>(null);
+  const [zoneBrush, setZoneBrush] = useState<ZoneBrush>('rect');
+  const zoneBrushRef = useRef(zoneBrush);
+  zoneBrushRef.current = zoneBrush;
+  const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
+  const zonePickRef = useRef(zonePick);
+  zonePickRef.current = zonePick;
   /** A box over more than 10 road tiles, waiting for the player's Remove. */
   const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
   // Putting the bulldoze tool away always drops a pending box.
@@ -534,8 +565,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         mode: world.meta.mode,
         residents: world.population,
         day: clockRef.current.day,
-        // A bulldoze drag previews the whole box; a plain hover has no start and stays one tile.
-        dragStart: bulldozeBoxRef.current,
+        // A bulldoze box or a zone rectangle previews the whole footprint; a plain hover
+        // has no start and stays one tile.
+        dragStart: zoneDragRef.current ?? bulldozeBoxRef.current,
+        zoneValue: zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId),
+        zoneBrush: zoneBrushRef.current,
+        zoneTiles: zoneTrailRef.current ?? undefined,
       });
     },
     [editorOptions, junctionOptions, world],
@@ -544,6 +579,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const onStrokeStart = useCallback(
     (tile: TileCoord, mods: StrokeModifiers): boolean => {
       const tool = armedRef.current;
+      // A zone brush works out its cells while dragging and writes them on release, as one
+      // undo step: a rectangle, a whole block (one click) or a freehand trail (P-3.1, P-3.2).
+      if (tool && isZoneTool(tool)) {
+        zoneDragRef.current = tile;
+        if (zoneBrushRef.current === 'paint') zoneTrailRef.current = [tile];
+        return true;
+      }
       // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
       if (tool === 'bulldoze') {
         setConfirmBox(null);
@@ -589,6 +631,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const onStrokeTick = useCallback(
     (tile: TileCoord, dt: number, mods: StrokeModifiers) => {
+      // The freehand brush grows its trail as the pointer moves; the cells are written on release.
+      if (zoneTrailRef.current) {
+        const trail = zoneTrailRef.current;
+        const last = trail[trail.length - 1];
+        if (last.x !== tile.x || last.z !== tile.z) {
+          trail.push({ x: tile.x, z: tile.z });
+          refreshPreviewNow();
+        }
+        return;
+      }
+      // A zone rectangle does its work on release; the pointer moves only redraw the preview.
+      if (zoneDragRef.current) return;
       // The pencil Curve: remember every tile the pointer is over, so the trail becomes the road.
       if (roadDragRef.current && roadShapeRef.current === 'curve') {
         const trail = trailRef.current ?? [roadDragRef.current];
@@ -610,7 +664,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         afterHistory();
       }
     },
-    [afterHistory, reasonText, showToast],
+    [afterHistory, refreshPreviewNow, reasonText, showToast],
   );
 
   /** Let go of a road drag: build it if every rule passes, otherwise say why not. */
@@ -865,6 +919,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const onStrokeAbort = useCallback(() => {
     bulldozeBoxRef.current = null;
+    zoneDragRef.current = null;
+    zoneTrailRef.current = null;
     if (arcStepBack()) return;
     roadDragRef.current = null;
     trailRef.current = null;
@@ -880,13 +936,61 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     }
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
     bulldozeBoxRef.current = null;
+    zoneDragRef.current = null;
+    zoneTrailRef.current = null;
     resetArc();
     trailRef.current = null;
     setArmedTool(null);
   }, [arcStepBack, confirmBox, resetArc]);
 
+  /** Let go of a zone drag: one stroke, one undo step, one toast (P-3.1). */
+  const commitZone = useCallback(
+    (tile: TileCoord | null) => {
+      const start = zoneDragRef.current;
+      const trail = zoneTrailRef.current;
+      zoneDragRef.current = null;
+      zoneTrailRef.current = null;
+      if (!start) return;
+      const end = tile ?? (trail?.[trail.length - 1] ?? start);
+      const tool = armedRef.current === DEZONE_TOOL ? 'dezone' : 'zone';
+      const value = tool === 'dezone' ? 0 : zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId);
+      const rules = { mode: world.meta.mode, residents: world.population };
+      const brush = zoneBrushRef.current;
+      const plan =
+        brush === 'fill'
+          ? planZoneFill(world, tool, end, value, rules)
+          : brush === 'paint'
+            ? planZoneTrail(world, tool, trail ?? [start], value, rules)
+            : planZoneStroke(world, tool, start, end, value, rules);
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = zoneCommand(world, plan);
+      if (!command) return;
+      busRef.current.execute(command);
+      const picked = zoneAtValue(value);
+      if (picked) {
+        showToast(
+          t('toast.zonePainted', {
+            count: plan.cells.length,
+            type: t(zoneType(picked.typeId)?.nameKey ?? 'bar.zones'),
+          }),
+        );
+      } else {
+        showToast(t('toast.zoneCleared', { count: plan.cells.length }));
+      }
+      afterHistory();
+    },
+    [afterHistory, reasonText, showToast, t, world],
+  );
+
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
+      if (zoneDragRef.current) {
+        commitZone(tile);
+        return;
+      }
       if (armedRef.current === 'bulldoze') {
         commitBulldoze(tile);
         return;
@@ -894,13 +998,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitBulldoze, commitRoad, finishStroke],
+    [commitBulldoze, commitRoad, commitZone, finishStroke],
   );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool)) return;
       // The roundabout tool: a click picks the junction under the pointer and opens its popover.
       if (isRoundaboutTool(tool)) {
         const hover = previewForTool(tool, tile, world, {
@@ -954,7 +1058,75 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (id === 'bulldoze') setArmedTool('bulldoze');
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
     if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
+    // The zone brush is ready with its panel too, so the green square shows at once (P-3.1).
+    if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
   }, []);
+
+  /** A zone card: the lock is read from the data, so the toast and the tile agree. */
+  const pickZoneType = useCallback(
+    (type: ZoneTypeDef) => {
+      const unlock = zoneUnlock(type.id, zonePickRef.current.densityId);
+      if (world.meta.mode !== 'sandbox' && world.population < unlock) {
+        showToast(t('msg.lock.population', { n: unlock }));
+        return;
+      }
+      setZonePick((current) => ({ ...current, typeId: type.id }));
+      setArmedTool(ZONE_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, showToast, t, world],
+  );
+
+  const pickZoneDensity = useCallback(
+    (density: ZoneDensityDef) => {
+      const unlock = zoneUnlock(zonePickRef.current.typeId, density.id);
+      if (world.meta.mode !== 'sandbox' && world.population < unlock) {
+        showToast(t('msg.lock.population', { n: unlock }));
+        return;
+      }
+      setZonePick((current) => ({ ...current, densityId: density.id }));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, showToast, t, world],
+  );
+
+  /** A brush button: rectangle, fill or paint (P-3.2). */
+  const pickZoneBrush = useCallback(
+    (brush: ZoneBrush) => {
+      if (!isZoneBrush(brush)) return;
+      zoneBrushRef.current = brush;
+      setZoneBrush(brush);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** De-zone: the same brushes, writing zero (spec §5). */
+  const pickDezone = useCallback(() => {
+    setArmedTool((current) => (current === DEZONE_TOOL ? null : DEZONE_TOOL));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  // Closing the Zones panel puts the zone brush away, like every other panel's tool.
+  useEffect(() => {
+    if (openPanel !== 'zones' && isZoneTool(armedTool)) setArmedTool(null);
+  }, [openPanel, armedTool]);
+
+  // The spec asks for R / F brush shortcuts, but plain R and F tilt the camera, so the brushes
+  // take Shift+R, Shift+F and Shift+P while the Zones panel is open (DECISIONS 2026-11-16).
+  useEffect(() => {
+    if (openPanel !== 'zones') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const brush: ZoneBrush | null = key === 'r' ? 'rect' : key === 'f' ? 'fill' : key === 'p' ? 'paint' : null;
+      if (!brush) return;
+      event.preventDefault();
+      pickZoneBrush(brush);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openPanel, pickZoneBrush]);
 
   const pickRoadType = useCallback(
     (type: RoadType) => {
@@ -1072,6 +1244,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         }
         if (armedTool === 'bulldoze' && bulldozeBoxRef.current) {
           bulldozeBoxRef.current = null;
+          refreshPreviewNow();
+          return;
+        }
+        // A zone rectangle is dropped by the first Esc; the next one puts the brush away.
+        if (isZoneTool(armedTool) && (zoneDragRef.current || zoneTrailRef.current)) {
+          zoneDragRef.current = null;
+          zoneTrailRef.current = null;
           refreshPreviewNow();
           return;
         }
@@ -1370,9 +1549,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }),
     );
   };
+  /** The zone brush's pill: what one drag would paint or clear, and anything left alone. */
+  const zoneLabel = (result: PreviewResult): string => {
+    const info = result.zone;
+    if (!info) return '';
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    if (info.already) return String(t('zone.already'));
+    if (info.deleting) return String(t('zone.liveDezone', { count: info.cells }));
+    const picked = zoneAtValue(info.value);
+    const typeName = t(zoneType(picked?.typeId ?? '')?.nameKey ?? 'bar.zones');
+    const densityName = t(zoneDensity(picked?.densityId ?? '')?.nameKey ?? 'zone.density.low');
+    const text = String(t('zone.live', { count: info.cells, type: typeName, density: densityName }));
+    return info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text;
+  };
   const previewText = preview
     ? noteShown
       ? String(pillNote)
+      : preview.result.zone
+      ? zoneLabel(preview.result)
       : preview.result.road
       ? roadLabel(preview.result)
       : preview.result.bulldoze
@@ -1546,6 +1740,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onBrush={changeBrush}
           onToggleElevation={() => setElevation((value) => !value)}
           onClearTarget={() => setTargetHeight(null)}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'zones' ? (
+        <ZonePanel
+          picked={zonePick}
+          brush={zoneBrush}
+          zoneArmed={armedTool === ZONE_TOOL}
+          dezoneArmed={armedTool === DEZONE_TOOL}
+          mode={world.meta.mode}
+          residents={world.population}
+          liveLabel={preview?.result.zone ? previewText : ''}
+          liveAllowed={preview?.result.zone ? preview.result.allowed : null}
+          onPickType={pickZoneType}
+          onPickDensity={pickZoneDensity}
+          onPickBrush={pickZoneBrush}
+          onPickDezone={pickDezone}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel ? (

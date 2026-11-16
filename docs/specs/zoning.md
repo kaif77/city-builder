@@ -1,6 +1,6 @@
 # Zoning
 
-Status: draft · Phase: 3 · Owner sign-off: ☐ · Related: [buildings](buildings.md), [roads](roads.md), [districts](districts.md), [population-demand](population-demand.md), [power](power.md), [water](water.md)
+Status: approved · Phase: 3 · Owner sign-off: ☑ 2026-11-16 · Related: [buildings](buildings.md), [roads](roads.md), [districts](districts.md), [population-demand](population-demand.md), [power](power.md), [water](water.md)
 
 ## 1. Purpose
 Zoning tells the city what may grow where: homes, shops, offices or industry. The player paints land along roads; buildings then grow by themselves when there is demand and utilities.
@@ -10,7 +10,10 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 - Zone cells must touch a road frontage within depth `zoning.maxDepthCells` = 4 cells (32 m).
 - Zone types and densities in aspect 19. Each cell stores `{zoneType, density, style}`; style comes from the district pen under it.
 - Cells group into **lots** automatically along frontage (1×1 to 4×4; variety from a seed).
-- A lot is **waiting** until it has road access, power and water; then it may start construction when demand for its type is above 0.
+- A lot is **waiting** until it has road access and, once Phase 4 exists, power and water; then it may start
+  construction when demand for its type is above 0. **Owner decision 2026-11-16:** in Phase 3 the utilities
+  are behind a data flag (`zoning.requiresUtilities`, off until Phase 4), so a lot waits for **road access and
+  demand only**; the flag is turned on in Phase 4 without a rule rewrite.
 - Painting cost: `zoning.costPerCell` = 0 in v1 (PROPOSED: zoning is free; buildings pay for themselves).
 - Live counter: "Zone: 12 tiles · Homes · European".
 
@@ -80,7 +83,10 @@ Overlay patterns; icons per zone type. No 3D assets.
 - Lifecycle: test each transition; undo blocked after construction starts.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved. Owner sign-off ☑ 2026-11-16, as written: zoning is free in v1, an idle lot decays to
+unzoned after 60 days, a building on a re-zoned cell is marked "wrong zone" and abandoned after 7 days,
+and the unlock thresholds and the 4-cell depth stay as written. The utility requirement is behind
+`zoning.requiresUtilities`, off in Phase 3.
 
 ## 19. Variants
 
@@ -106,7 +112,7 @@ Unzoned ─paint─▶ Zoned ─lot formed─▶ Waiting ─utilities+demand─�
 | --- | --- | --- | --- |
 | Unzoned | Zoned | Paint | water, slope, no road |
 | Zoned | Waiting | Lot formed | — |
-| Waiting | Constructing | Road + power + water + demand > 0 | missing utility (icon) |
+| Waiting | Constructing | Road + power + water + demand > 0 (Phase 3: road + demand, utilities behind the flag) | missing utility (icon) |
 | Waiting | Unzoned | De-zone or 60 days idle | — |
 
 ## 21. Combinations & conversions
@@ -116,6 +122,5 @@ Painting a different zone over a zoned cell replaces it (no building) or marks t
 Mixed-use zoning, zone height limits per cell (handled by policies).
 
 ## Open questions
-1. Free zoning (PROPOSED) or a small cost per cell?
-2. Idle zone decay after 60 days?
-3. "Wrong zone" buildings: abandon after 7 days or keep forever?
+None open — answered by the owner on 2026-11-16: zoning is **free**, idle lots decay after **60 days**, and a
+"wrong zone" building is abandoned after **7 days** unless re-zoned.

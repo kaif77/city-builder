@@ -2,6 +2,64 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Zone brushes: what a block is, one cell wide paint, Shift for brush keys (P-3.2, unreviewed)
+
+- **A block ends at roads, buildings, scenery and water — not at the map edge.** Land that also
+  reaches the edge counts as **open**, so Fill refuses it with a reason. With the edge closing a
+  block, every click on dry land would always be a closed block and the "open" case could never
+  happen; this keeps the refusal meaningful and stops one click from zoning half the map.
+- **All three brushes share one rule function** (`planZoneCells`), so green/red, the frontage and
+  slope rules, skipping occupied cells and the cost can never drift between them. Rectangle and
+  paint differ only in the cell list; fill differs only in how that list is found (`enclosedBlock`).
+- **The paint strip is one cell wide**, matching the owner's "cell by cell" wording; a trail that
+  crosses itself writes each cell once and undoes as one stroke.
+- **De-zone uses the same brushes** (a whole block or a strip can be cleared at once). The spec lists
+  the brushes for zoning only; this is the natural extension and costs one line.
+- **Brush keys are Shift+R / Shift+F / Shift+P while the Zones panel is open.** The approved spec
+  asks for plain R and F, but those tilt the camera today; the plan's way out is to move the camera
+  bindings first, which nobody has asked for yet.
+- **Fill spreads across steep cells without stopping at them**: they belong to the block, and the
+  per-cell rule leaves them unpainted. A hill inside a block is drawn around, not walled off.
+
+## 2026-11-16 — Zones: one byte per cell, a square frontage, and a plain overlay (P-3.1, unreviewed)
+
+- **One byte per cell, not a record.** `TerrainWorld.zones` stores `(typeIndex + 1) << 4 | densityIndex`
+  (0 = unzoned). A whole 384 map is 147 KB, saving is a flat `index, value` list, and the renderer walks
+  one array. The save shape already had a `zones` field since version 2, so no migration was needed.
+- **Frontage is measured as a square (Chebyshev), 4 cells in every direction from a road tile.** The
+  approved spec says "within 4 cells" without a measure; a square gives blocks zoned as deep as they are
+  wide, which is what the player draws. The rule lives in one function (`frontageDistance`).
+- **A rectangle's colour comes from the cell under the pointer.** Water, a slope over 35 % or a missing
+  frontage there refuses the whole stroke with one reason; cells merely occupied by a road, building or
+  scenery are skipped and counted. Repainting the same type and density is a green "Already zoned"
+  no-op, not a refusal (found while playing).
+- **The overlay is one merged, see-through mesh in the map's own colours, rebuilt only when the world
+  changes.** The spec's "one texture" wanted a single draw call; the merged mesh gives that with less
+  code, and `zoneMesh.ts` can be swapped for a texture later without touching the rules.
+- **Power and water stay off in Phase 3.** The panel says so in a line of its own, and the flag
+  `requiresUtilities` in `zones.json` is what Phase 4 turns on.
+
+## 2026-11-16 — Phase 3 specs approved, with utilities behind a data flag until Phase 4
+
+- **Owner sign-off.** `zoning.md` and `buildings.md` are **approved as written** (2026-11-16): zoning is free,
+  idle lots decay after 60 days, a "wrong zone" building is abandoned after 7 days, the 14-row level table is
+  the starting balance, decline runs 7 / 14 / 30 days, a move after move-in costs 25 %, construction takes
+  about 0.5–2 days. Their "Open questions" sections are closed rather than left open.
+- **Power and water arrive in Phase 4, so Phase 3 cannot wait for them.** Both specs say a lot needs road,
+  power and water to start building; taken literally, every Phase 3 city would sit frozen. The requirement now
+  lives behind one data flag (`requiresUtilities`), **off** in Phase 3, so a lot needs **road access + demand
+  only**; Phase 4 turns the flag on and the same rules apply without a rewrite. This is a sequencing decision,
+  not a change to the rules.
+- **Phase 3 brings its own minimal demand.** The approved model is `population-demand.md` (Phase 7), so Phase 3
+  grows buildings on a simple stand-in (sandbox: demand on; classic: a small rule) behind the same interface the
+  real model will implement. The stand-in is named in the phase plan so it cannot be mistaken for the real one.
+- **Buildings use our own simple parametric forms until the catalogue.** Phase 3 must not touch the American
+  Hometown models (`src/models/**`, `src/data/americanModels.json`); it draws its own parametric house / shop /
+  office / factory shapes, and Phase 13 replaces them with catalogue detail.
+- **Phase 3 is split into six one-session pieces** (P-3.1 zone data and the rectangle brush → P-3.2 the other
+  brushes and zone rules → P-3.3 lots → P-3.4 grown buildings → P-3.5 placed buildings → P-3.6 phase finish),
+  listed in `docs/phases/phase-3.md`.
+
 ## 2026-11-16 — Roundabout arms get their crosswalks, and the wide-road junction offset stays a road-shape question (C-2.6b, unreviewed)
 
 - **The spec wins over the old paint rule.** `junctions.md` says "crosswalks on every arm except

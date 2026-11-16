@@ -1,0 +1,356 @@
+import { expect, test, type Page } from '@playwright/test';
+import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+
+type Terra = {
+  world: {
+    start: { x: number; z: number };
+    size: number;
+    zones: Uint8Array;
+    zoneValueAt: (x: number, z: number) => number;
+    roadCells: Set<number>;
+    isWater: (x: number, z: number) => boolean;
+    slopePercent: (x: number, z: number) => number;
+    occupantAt: (x: number, z: number) => unknown;
+  };
+};
+
+/** A clear, flat, dry pair of rows near the start (so a straight road is legal there). */
+async function freeRow(page: Page, length = 8) {
+  return page.evaluate((len) => {
+    const world = (window as unknown as { __terra: Terra }).__terra.world;
+    const range = 30;
+    for (let dz = 0; dz < range; dz += 1) {
+      for (let dx = -range; dx < range; dx += 1) {
+        const z = world.start.z + dz - 5;
+        const x = world.start.x + dx;
+        let ok = true;
+        for (let i = 0; i < len && ok; i += 1) {
+          for (const row of [z, z + 1]) {
+            if (x + i < 0 || x + i >= world.size || row >= world.size) ok = false;
+            else if (world.isWater(x + i, row) || world.occupantAt(x + i, row) || world.slopePercent(x + i, row) > 4) ok = false;
+          }
+        }
+        if (ok) return { x, z };
+      }
+    }
+    return null;
+  }, length);
+}
+
+const zoneCount = (page: Page) =>
+  page.evaluate(() => {
+    const zones = (window as unknown as { __terra: Terra }).__terra.world.zones;
+    let count = 0;
+    for (const value of zones) if (value !== 0) count += 1;
+    return count;
+  });
+
+async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }) {
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 });
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+/** Draw one street along a free row, then put the road tool away. */
+async function layStreet(page: Page, row: { x: number; z: number }, length = 8) {
+  await page.keyboard.press('t');
+  await page.getByTestId('road-card-street').click();
+  await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + length - 1, row.z));
+  await page.keyboard.press('Escape');
+}
+
+test.describe('Phase 3 piece P-3.1: zone data, rules and the rectangle brush', () => {
+  test('Z opens the Zones panel, a drag beside a street paints a rectangle, and one undo clears it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+
+    await page.keyboard.press('z');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'zones');
+    await page.getByTestId('zone-card-homes').click();
+
+    // Hovering one cell below the street: allowed, and the panel says what would be painted.
+    const hover = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(hover.x, hover.y);
+    await expect(page.getByTestId('zone-live')).toContainText('Zone: 1 tile');
+    expect(await page.getByTestId('preview-label').getAttribute('data-allowed')).toBe('true');
+
+    // Drag a 2 x 2 rectangle two cells below the street.
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    await expect(page.getByTestId('toast')).toContainText('Zone: 4 tiles');
+    expect(await zoneCount(page)).toBe(4);
+
+    await page.getByTestId('undo').click();
+    expect(await zoneCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a zone with no road in reach is refused with its reason and paints nothing', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    const far = await page.evaluate(() => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const hasRoadWithin = (x: number, z: number) => {
+        for (let dz = -4; dz <= 4; dz += 1) {
+          for (let dx = -4; dx <= 4; dx += 1) {
+            if (world.roadCells.has((z + dz) * world.size + x + dx)) return true;
+          }
+        }
+        return false;
+      };
+      for (let dz = 6; dz < 24; dz += 1) {
+        for (let dx = -12; dx < 12; dx += 1) {
+          const x = world.start.x + dx;
+          const z = world.start.z + dz;
+          if (x < 1 || z < 1 || x >= world.size - 1 || z >= world.size - 1) continue;
+          if (world.isWater(x, z) || world.occupantAt(x, z) || world.slopePercent(x, z) > 10) continue;
+          if (hasRoadWithin(x, z)) continue;
+          return { x, z };
+        }
+      }
+      return { x: world.start.x + 6, z: world.start.z + 6 };
+    });
+    await centerOn(page, far.x, far.z, 220, 0.4);
+    const point = await cellPoint(page, far.x, far.z);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-reason', 'msg.zoning.noRoad');
+    await expect(page.getByTestId('preview-label')).toContainText('Zones need a road next to them.');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await zoneCount(page)).toBe(0);
+  });
+
+  test('De-zone clears painted cells, and the panel lock comes from the data', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+    await page.keyboard.press('z');
+    // Classic, 0 residents: offices start at 1,000, so their high density is locked.
+    // Homes: medium starts at 500 residents and high at 4,000, so both are locked at 0.
+    expect(await page.getByTestId('zone-density-medium').getAttribute('data-locked')).toBe('true');
+    expect(await page.getByTestId('zone-density-high').getAttribute('data-locked')).toBe('true');
+    // Offices: low already starts at 1,000 residents.
+    expect(await page.getByTestId('zone-card-offices').getAttribute('data-locked')).toBe('true');
+    await page.getByTestId('zone-card-homes').click();
+
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 1));
+    expect(await zoneCount(page)).toBe(2);
+    await page.getByTestId('zone-card-dezone').click();
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 1));
+    expect(await zoneCount(page)).toBe(0);
+  });
+
+  test('review pictures of the zone overlay', async ({ page }) => {
+    test.skip(!process.env.REVIEW_SHOTS, 'only when making the P-3.1 review screenshots');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 12);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 5, row.z + 3, 200, 0.34);
+    await layStreet(page, row, 10);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
+    await page.getByTestId('zone-card-shops').click();
+    await drag(page, await cellPoint(page, row.x + 6, row.z + 1), await cellPoint(page, row.x + 8, row.z + 2));
+    await page.screenshot({ path: 'docs/reviews/img/p31-zones.png' });
+
+    // A hover with no road in reach: the red square and the reason.
+    await centerOn(page, row.x + 5, row.z + 9, 200, 0.4);
+    const far = await cellPoint(page, row.x + 5, row.z + 9);
+    await page.mouse.move(far.x, far.y);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/p31-no-road.png' });
+
+    // The panel at phone width.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p31-phone.png' });
+  });
+});
+
+/** A flat, dry, empty rectangle of land, at least `width` × `height`, near the start. */
+async function freeArea(page: Page, width: number, height: number) {
+  return page.evaluate(
+    ([w, h]) => {
+      const world = (window as unknown as { __terra: Terra }).__terra.world;
+      const range = 30;
+      for (let dz = -4; dz < range; dz += 1) {
+        for (let dx = -range; dx < range; dx += 1) {
+          const x0 = world.start.x + dx;
+          const z0 = world.start.z + dz;
+          if (x0 < 2 || z0 < 2 || x0 + w + 1 >= world.size || z0 + h + 1 >= world.size) continue;
+          let ok = true;
+          for (let z = z0 - 1; z <= z0 + h + 1 && ok; z += 1) {
+            for (let x = x0 - 1; x <= x0 + w + 1 && ok; x += 1) {
+              if (world.isWater(x, z) || world.occupantAt(x, z) || world.slopePercent(x, z) > 4) ok = false;
+            }
+          }
+          if (ok) return { x: x0, z: z0 };
+        }
+      }
+      return null;
+    },
+    [width, height] as const,
+  );
+}
+
+/** Four streets around a block of land, leaving its inside empty (see P-3.2 fill). */
+async function ringRoads(page: Page, x0: number, z0: number, width: number, height: number) {
+  // T opens the Roads panel, but it also closes it, so only press when the card is not there
+  // (a second ring in the same test used to hang here).
+  if ((await page.getByTestId('road-card-street').count()) === 0) await page.keyboard.press('t');
+  await page.getByTestId('road-card-street').click();
+  const drag2 = (a: { x: number; z: number }, b: { x: number; z: number }) => drag(page, a, b);
+  const top = await cellPoint(page, x0, z0);
+  const topEnd = await cellPoint(page, x0 + width - 1, z0);
+  await drag2(top, topEnd);
+  const bottom = await cellPoint(page, x0, z0 + height - 1);
+  const bottomEnd = await cellPoint(page, x0 + width - 1, z0 + height - 1);
+  await drag2(bottom, bottomEnd);
+  const leftA = await cellPoint(page, x0, z0 + 1);
+  const leftB = await cellPoint(page, x0, z0 + height - 2);
+  await drag2(leftA, leftB);
+  const rightA = await cellPoint(page, x0 + width - 1, z0 + 1);
+  const rightB = await cellPoint(page, x0 + width - 1, z0 + height - 2);
+  await drag2(rightA, rightB);
+  await page.keyboard.press('Escape');
+}
+
+test.describe('Phase 3 piece P-3.2: fill and paint brushes', () => {
+  test('Fill zones a whole closed block in one click, and one undo takes it back', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const area = await freeArea(page, 7, 5);
+    if (!area) throw new Error('no free area');
+    await centerOn(page, area.x + 3, area.z + 2, 240, 0.36);
+    await ringRoads(page, area.x, area.z, 7, 5);
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await page.getByTestId('zone-brush-fill').click();
+    await expect(page.getByTestId('zone-brush-fill')).toHaveAttribute('aria-pressed', 'true');
+
+    // Hovering inside the block: the preview covers the block and the line counts it.
+    const inside = await cellPoint(page, area.x + 3, area.z + 2);
+    await page.mouse.move(inside.x, inside.y);
+    await expect(page.getByTestId('zone-live')).toContainText('Zone: 15 tiles');
+    expect(await page.getByTestId('preview-label').getAttribute('data-allowed')).toBe('true');
+
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toContainText('Zone: 15 tiles');
+    expect(await zoneCount(page)).toBe(15);
+
+    await page.getByTestId('undo').click();
+    expect(await zoneCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Fill refuses land that is open to the map edge, and says why', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const area = await freeArea(page, 6, 6);
+    if (!area) throw new Error('no free area');
+    await centerOn(page, area.x + 3, area.z + 3, 240, 0.4);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await page.getByTestId('zone-brush-fill').click();
+    const open = await cellPoint(page, area.x + 3, area.z + 3);
+    await page.mouse.move(open.x, open.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-reason', 'msg.zoning.fillOpen');
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await zoneCount(page)).toBe(0);
+  });
+
+  test('Paint follows the pointer cell by cell and undoes as one stroke', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 240, 0.36);
+    await layStreet(page, row, 10);
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await page.getByTestId('zone-brush-paint').click();
+    await expect(page.getByTestId('zone-brush-paint')).toHaveAttribute('aria-pressed', 'true');
+
+    // A zig-zag: three cells along, then down, three across, then down (7 cells, no repeats).
+    const a = await cellPoint(page, row.x + 1, row.z + 1);
+    const b = await cellPoint(page, row.x + 3, row.z + 1);
+    const c = await cellPoint(page, row.x + 3, row.z + 2);
+    const d = await cellPoint(page, row.x + 5, row.z + 2);
+    const e = await cellPoint(page, row.x + 5, row.z + 3);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await page.mouse.move(c.x, c.y, { steps: 5 });
+    await page.mouse.move(d.x, d.y, { steps: 10 });
+    await page.mouse.move(e.x, e.y, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(page.getByTestId('toast')).toContainText('tiles');
+    expect(await zoneCount(page)).toBe(7);
+    await page.getByTestId('undo').click();
+    expect(await zoneCount(page)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('review pictures of the fill and paint brushes', async ({ page }) => {
+    test.skip(!process.env.REVIEW_SHOTS, 'only when making the P-3.2 review screenshots');
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const area = await freeArea(page, 9, 7);
+    if (!area) throw new Error('no free area');
+    await centerOn(page, area.x + 4, area.z + 3, 220, 0.36);
+    await ringRoads(page, area.x, area.z, 5, 5);
+    await ringRoads(page, area.x + 4, area.z + 2, 5, 5);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-shops').click();
+    await page.getByTestId('zone-brush-fill').click();
+    const inside = await cellPoint(page, area.x + 2, area.z + 2);
+    await page.mouse.move(inside.x, inside.y);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/p32-fill.png' });
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.getByTestId('zone-card-homes').click();
+    await page.getByTestId('zone-brush-paint').click();
+    const a = await cellPoint(page, area.x + 6, area.z + 1);
+    const b = await cellPoint(page, area.x + 8, area.z + 1);
+    const c = await cellPoint(page, area.x + 8, area.z + 3);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.move(c.x, c.y, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/p32-paint.png' });
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p32-phone.png' });
+  });
+});

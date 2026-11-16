@@ -1,0 +1,171 @@
+import { useTranslation } from 'react-i18next';
+import {
+  ZONE_BRUSHES,
+  ZONE_DENSITIES,
+  ZONE_RULES,
+  ZONE_TYPES,
+  zoneUnlock,
+  type ZoneBrush,
+  type ZoneDensityDef,
+  type ZoneTypeDef,
+} from '../engine/zones';
+import type { ModeId } from '../engine/world';
+
+interface Props {
+  picked: { typeId: string; densityId: string };
+  brush: ZoneBrush;
+  zoneArmed: boolean;
+  dezoneArmed: boolean;
+  mode: ModeId;
+  residents: number;
+  liveLabel: string;
+  liveAllowed: boolean | null;
+  onPickType: (type: ZoneTypeDef) => void;
+  onPickDensity: (density: ZoneDensityDef) => void;
+  onPickBrush: (brush: ZoneBrush) => void;
+  onPickDezone: () => void;
+  onClose: () => void;
+}
+
+/** Plain geometric marks drawn from our own shapes, one per zone type. */
+const GLYPH: Record<string, string> = {
+  homes: '⌂',
+  shops: '▤',
+  offices: '▥',
+  industry: '▧',
+};
+
+/**
+ * The Zones panel (Z): one card per zone type, the three densities under them, and De-zone.
+ * Every lock is read from the data file (`zones.json`), so what the tile says and what the
+ * engine refuses can never disagree.
+ */
+export function ZonePanel({
+  picked,
+  brush,
+  zoneArmed,
+  dezoneArmed,
+  mode,
+  residents,
+  liveLabel,
+  liveAllowed,
+  onPickType,
+  onPickDensity,
+  onPickBrush,
+  onPickDezone,
+  onClose,
+}: Props) {
+  const { t } = useTranslation();
+  const sandbox = mode === 'sandbox';
+  const unlocked = (typeId: string, densityId: string) => sandbox || residents >= zoneUnlock(typeId, densityId);
+
+  return (
+    <section className="tool-panel zone-panel" data-testid="tool-panel" data-panel="zones">
+      <header className="panel-header">
+        <h2>{t('bar.zones')}</h2>
+        <button type="button" onClick={onClose} data-testid="panel-close">
+          {t('common.close')}
+        </button>
+      </header>
+
+      <div className="zone-groups">
+        <div className="zone-group">
+          <h3>{t('zone.heading')}</h3>
+          <div className="zone-cards">
+            {ZONE_TYPES.map((type) => {
+              const isPicked = zoneArmed && picked.typeId === type.id;
+              const lockedAt = zoneUnlock(type.id, picked.densityId);
+              const isLocked = !unlocked(type.id, picked.densityId);
+              const classes = ['zone-card'];
+              if (isPicked) classes.push('armed');
+              if (isLocked) classes.push('locked');
+              return (
+                <button
+                  key={type.id}
+                  type="button"
+                  className={classes.join(' ')}
+                  aria-pressed={isPicked}
+                  data-testid={`zone-card-${type.id}`}
+                  data-locked={isLocked}
+                  title={isLocked ? t('zone.locked', { n: lockedAt }) : t(type.nameKey)}
+                  onClick={() => onPickType(type)}
+                >
+                  <span className="zone-glyph" aria-hidden="true" style={{ color: type.color }}>
+                    {GLYPH[type.id] ?? '▦'}
+                  </span>
+                  <span className="zone-name">{t(type.nameKey)}</span>
+                  {isLocked ? <span className="zone-lock">{t('zone.locked', { n: lockedAt })}</span> : null}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={dezoneArmed ? 'zone-card armed' : 'zone-card'}
+              aria-pressed={dezoneArmed}
+              data-testid="zone-card-dezone"
+              title={t('zone.dezone')}
+              onClick={onPickDezone}
+            >
+              <span className="zone-glyph" aria-hidden="true">
+                ⌫
+              </span>
+              <span className="zone-name">{t('zone.dezone')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="brush-row" role="group" aria-label={t('zone.brush.label')}>
+          <span className="brush-label">{t('zone.brush.label')}</span>
+          {ZONE_BRUSHES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={id === brush ? 'chip active' : 'chip'}
+              aria-pressed={id === brush}
+              data-testid={`zone-brush-${id}`}
+              title={t(`zone.brush.${id}`)}
+              onClick={() => onPickBrush(id)}
+            >
+              {t(`zone.brush.${id}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="brush-row" role="group" aria-label={t('zone.density.label')}>
+          <span className="brush-label">{t('zone.density.label')}</span>
+          {ZONE_DENSITIES.map((density) => {
+            const isLocked = !unlocked(picked.typeId, density.id);
+            const classes = ['chip'];
+            if (picked.densityId === density.id) classes.push('active');
+            if (isLocked) classes.push('locked');
+            return (
+              <button
+                key={density.id}
+                type="button"
+                className={classes.join(' ')}
+                aria-pressed={picked.densityId === density.id}
+                data-testid={`zone-density-${density.id}`}
+                data-locked={isLocked}
+                title={isLocked ? t('zone.locked', { n: zoneUnlock(picked.typeId, density.id) }) : t(density.nameKey)}
+                onClick={() => onPickDensity(density)}
+              >
+                {t(density.nameKey)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <p
+        className={liveAllowed === false ? 'terrain-live bad' : liveAllowed ? 'terrain-live ok' : 'terrain-live'}
+        data-testid="zone-live"
+        aria-live="polite"
+      >
+        {!zoneArmed && !dezoneArmed
+          ? t('zone.pick')
+          : liveLabel || t(brush === 'fill' ? 'zone.howFill' : brush === 'paint' ? 'zone.howPaint' : 'zone.howTo')}
+      </p>
+      {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
+    </section>
+  );
+}

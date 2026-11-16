@@ -212,6 +212,14 @@
         "tree": "Tree Island",
         "fountain": "Fountain Island"
       }
+    },
+    "zoning": {
+      "noRoad": "Zones need a road next to them.",
+      "water": "You can't zone on water.",
+      "tooSteep": "Too steep to build here.",
+      "nothing": "Nothing to zone here.",
+      "fillOpen": "This block is open to the map edge — close it off with roads first.",
+      "fillBlocked": "Fill starts on open ground, not on a road, a building or water."
     }
   },
   "demo": {
@@ -495,7 +503,9 @@
     "roadRemoved": "Road removed · {cost} back",
     "roadRemovedNoRefund": "Road removed",
     "roadsRemoved": "{count} road tiles removed · {cost} back",
-    "roadsRemovedNoRefund": "{count} road tiles removed"
+    "roadsRemovedNoRefund": "{count} road tiles removed",
+    "zonePainted": "Zone: {count} tiles · {type}",
+    "zoneCleared": "Zone cleared · {count} tiles"
   },
   "junction": {
     "popover": {
@@ -517,7 +527,9 @@
     "road": "Road",
     "roundabout": "Roundabout",
     "roundaboutRemoved": "Roundabout removed",
-    "bulldozeRoad": "Bulldoze road"
+    "bulldozeRoad": "Bulldoze road",
+    "zone": "Zone",
+    "dezone": "Zone cleared"
   },
   "road": {
     "type": {
@@ -663,5 +675,37 @@
     "tile": {
       "price": "{cost} / tile"
     }
+  },
+  "zone": {
+    "type": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "density": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "label": "Density"
+    },
+    "dezone": "De-zone",
+    "pick": "Pick a zone type to start painting.",
+    "howTo": "Drag a rectangle beside a street. Zones reach 4 tiles back from the road.",
+    "live": "Zone: {count} tiles · {type} · {density}",
+    "liveDezone": "Clear zone: {count} tiles",
+    "skipped": "{count} skipped",
+    "locked": "Unlocks at {n} residents",
+    "utilitiesLater": "Lots wait for a road. Power and water come in a later update.",
+    "heading": "Zone types",
+    "already": "Already zoned",
+    "brush": {
+      "label": "Brush",
+      "rect": "Rectangle",
+      "fill": "Fill",
+      "paint": "Paint"
+    },
+    "howFill": "Click inside a block closed off by roads, buildings or water to zone all of it.",
+    "howPaint": "Drag along a road to paint a strip, cell by cell."
   }
 }

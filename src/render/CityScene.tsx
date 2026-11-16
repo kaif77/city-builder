@@ -10,6 +10,8 @@ import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
 import { detectQuality } from './quality';
 import { buildRoadMesh } from './roadMesh';
+import { buildZoneMesh } from './zoneMesh';
+import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
   buildFootprintMesh,
@@ -274,6 +276,31 @@ export function CityScene(props: Props) {
     const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
+    // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
+    const zoneMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    const zoneOverlay = new THREE.Mesh(new THREE.BufferGeometry(), zoneMaterial);
+    zoneOverlay.renderOrder = 3;
+    zoneOverlay.frustumCulled = false;
+    scene.add(zoneOverlay);
+    let zoneVersion = -1;
+    const syncZones = () => {
+      // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
+      // whole zone overlay (only a zone cell changing does).
+      if (zoneVersion === world.zoneRevision) return;
+      zoneVersion = world.zoneRevision;
+      zoneOverlay.geometry.dispose();
+      zoneOverlay.geometry = toGeometry(buildZoneMesh(world));
+      needsDraw = true;
+    };
+
     let roadVersion = -1;
     const syncRoads = () => {
       if (roadVersion === world.roads.version) return;
@@ -766,7 +793,7 @@ export function CityScene(props: Props) {
         rmbMoved = 0;
       } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
         dragging = 'pan';
-      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze')) {
+      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === 'bulldoze')) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
           dragging = 'stroke';
@@ -789,7 +816,9 @@ export function CityScene(props: Props) {
       if (dragging === 'stroke') {
         // Letting go over a panel drops a road or bulldoze drag instead of acting behind it (P2-B-09).
         if (
-          (isRoadTool(propsRef.current.armedTool) || propsRef.current.armedTool === 'bulldoze') &&
+          (isRoadTool(propsRef.current.armedTool) ||
+            propsRef.current.armedTool === 'bulldoze' ||
+            isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {
           propsRef.current.onStrokeAbort();
@@ -957,6 +986,7 @@ export function CityScene(props: Props) {
       }
 
       syncRoads();
+      syncZones();
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -1049,6 +1079,8 @@ export function CityScene(props: Props) {
       hatch.dispose();
       badBase.geometry.dispose();
       gridGeometry.dispose();
+      zoneOverlay.geometry.dispose();
+      zoneMaterial.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
       renderer.dispose();

@@ -13,6 +13,7 @@ import {
   type RoadSide,
 } from './roads';
 import { isTerrainTool, previewTerrain } from './terrainTools';
+import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 export type { TileCoord } from './world';
@@ -39,6 +40,12 @@ export interface PreviewOptions {
   /** The roundabout tool: the chosen size and island (F-2.3). */
   roundaboutSize?: string;
   roundaboutIsland?: string;
+  /** The zone brush: the byte the picked type and density store (P-3.1). */
+  zoneValue?: number;
+  /** Which zone brush is active (P-3.2): rectangle, whole block, or freehand line. */
+  zoneBrush?: ZoneBrush;
+  /** The freehand trail so far, so the hover shows the line being dragged. */
+  zoneTiles?: TileCoord[];
   /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
   profile?: RoadProfile;
   levelOffset?: number;
@@ -114,6 +121,18 @@ export interface PreviewResult {
   };
   /** The junction under the roundabout tool, and what the plan there would do. */
   junction?: RoundaboutHoverInfo;
+  /** Zone brush: what the stroke would paint or clear. */
+  zone?: {
+    deleting: boolean;
+    brush: ZoneBrush;
+    value: number;
+    /** Cells that will really change (occupied cells are skipped). */
+    cells: number;
+    skipped: number;
+    /** Every cell already carries this zone: nothing would change. */
+    already: boolean;
+    cost: number;
+  };
 }
 
 /**
@@ -193,6 +212,36 @@ export function previewForTool(
       reasonVars: hover.reasonVars,
       badTiles: hover.badTiles,
       junction: hover.info ?? undefined,
+    };
+  }
+
+  if (isZoneTool(tool)) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const kind = tool === DEZONE_TOOL ? 'dezone' : 'zone';
+    const value = options.zoneValue ?? 0;
+    const rules = { mode: options.mode ?? world.meta.mode, residents: options.residents ?? world.population };
+    const brush = options.zoneBrush ?? 'rect';
+    const plan =
+      brush === 'fill'
+        ? planZoneFill(world, kind, tile, value, rules)
+        : brush === 'paint'
+          ? planZoneTrail(world, kind, options.zoneTiles?.length ? options.zoneTiles : [tile], value, rules)
+          : planZoneStroke(world, kind, options.dragStart ?? tile, tile, value, rules);
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      zone: {
+        deleting: plan.tool === 'dezone',
+        brush: plan.brush,
+        value: plan.value,
+        cells: plan.cells.length,
+        skipped: plan.skipped,
+        already: plan.cells.length === 0 && plan.already > 0 && plan.allowed,
+        cost: plan.cost,
+      },
     };
   }
 

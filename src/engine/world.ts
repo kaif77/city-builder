@@ -129,7 +129,10 @@ export class TerrainWorld {
     },
   });
   readonly buildingCells = new Map<number, Occupant>();
+  /** Zone bytes: 0 = unzoned, otherwise `(typeIndex + 1) << 4 | densityIndex` (zones.ts). */
+  readonly zones: Uint8Array;
   private revisionCounter = 0;
+  private zoneRevisionCounter = 0;
 
   constructor(init: WorldInit) {
     this.size = init.meta.size;
@@ -145,6 +148,7 @@ export class TerrainWorld {
     this.start = init.start;
     this.edgeConnections = init.edgeConnections ?? [];
     this.treasury = startMoneyWithBonus(init.meta.mode, init.meta.startBonus ?? 0);
+    this.zones = new Uint8Array(this.size * this.size);
     this.chunkCells = TERRAIN.canvas.chunkCells;
     this.chunksPerSide = Math.ceil(this.size / this.chunkCells);
     for (const item of this.scenery) {
@@ -273,6 +277,19 @@ export class TerrainWorld {
   touch(): number {
     this.revisionCounter += 1;
     return this.revisionCounter;
+  }
+
+  /**
+   * Changes only when a zone cell changes, so the zone overlay is rebuilt for zoning and
+   * nothing else — a dig or a road must not regenerate the whole overlay.
+   */
+  get zoneRevision(): number {
+    return this.zoneRevisionCounter;
+  }
+
+  /** Bumped when zones are replaced wholesale (a save load or a test), never by other edits. */
+  touchZoneRevision(): void {
+    this.zoneRevisionCounter += 1;
   }
 
   inBounds(x: number, z: number): boolean {
@@ -412,6 +429,21 @@ export class TerrainWorld {
     if (!this.inBounds(x, z)) return;
     this.buildingCells.delete(this.cellIndex(x, z));
     this.touch();
+  }
+
+  /** The zone byte of a cell (0 = unzoned). */
+  zoneValueAt(x: number, z: number): number {
+    if (!this.inBounds(x, z)) return 0;
+    return this.zones[this.cellIndex(x, z)];
+  }
+
+  setZoneValue(x: number, z: number, value: number): void {
+    if (!this.inBounds(x, z)) return;
+    const index = this.cellIndex(x, z);
+    const next = value & 255;
+    if (this.zones[index] === next) return;
+    this.zones[index] = next;
+    this.zoneRevisionCounter += 1;
   }
 
   removeScenery(item: SceneryInstance): void {
