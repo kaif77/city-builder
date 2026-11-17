@@ -5,6 +5,7 @@ import powerData from '../data/power.json';
 import sewageData from '../data/sewage.json';
 import waterData from '../data/water.json';
 import type { Command } from './commands';
+import { fundingShare } from './funding';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
 
@@ -603,13 +604,16 @@ interface SourceEntry {
 }
 
 function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): SourceEntry[] {
+  // The utility service's funding scales every plant's output (P-5.3): at 50 % a plant puts out
+  // half, so the farthest buildings on its network lose their supply first (spec §2).
+  const share = fundingShare(world.economy?.funding, 'utilities');
   const out: SourceEntry[] = [];
   for (const record of world.utilities) {
     if (record.categoryId !== categoryId) continue;
     if (record.state !== 'running') continue;
     const card = CARD_BY_ID.get(record.cardId);
     if (!card) continue;
-    out.push({ record, card, output: card.output });
+    out.push({ record, card, output: card.output * share });
   }
   return out;
 }

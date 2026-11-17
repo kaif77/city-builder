@@ -13,12 +13,30 @@
       "industry": 1.1
     },
     "approvalCurve": [
-      { "rate": 0, "approval": 6 },
-      { "rate": 5, "approval": 4 },
-      { "rate": 9, "approval": 0 },
-      { "rate": 14, "approval": -4 },
-      { "rate": 20, "approval": -14 },
-      { "rate": 30, "approval": -25 }
+      {
+        "rate": 0,
+        "approval": 6
+      },
+      {
+        "rate": 5,
+        "approval": 4
+      },
+      {
+        "rate": 9,
+        "approval": 0
+      },
+      {
+        "rate": 14,
+        "approval": -4
+      },
+      {
+        "rate": 20,
+        "approval": -14
+      },
+      {
+        "rate": 30,
+        "approval": -25
+      }
     ]
   },
   "upkeep": {
@@ -35,5 +53,56 @@
     "secondWarningDays": 10,
     "secondWarningApproval": -3,
     "secondWarningCredit": -1
+  },
+  "funding": {
+    "_note": "P-5.3. A service's funding scales its daily charge and its coverage; below grumbleBelow residents grumble, and at 0 % the spec's approval penalty applies (approval.md §2).",
+    "default": 100,
+    "min": 0,
+    "max": 100,
+    "grumbleBelow": 70,
+    "services": [
+      {
+        "id": "utilities",
+        "nameKey": "bank.funding.service.utilities",
+        "zeroPenalty": 0,
+        "built": true
+      },
+      {
+        "id": "roads",
+        "nameKey": "bank.funding.service.roads",
+        "zeroPenalty": 0,
+        "built": true
+      },
+      {
+        "id": "police",
+        "nameKey": "bank.funding.service.police",
+        "zeroPenalty": -2,
+        "built": false
+      },
+      {
+        "id": "fire",
+        "nameKey": "bank.funding.service.fire",
+        "zeroPenalty": -1,
+        "built": false
+      },
+      {
+        "id": "health",
+        "nameKey": "bank.funding.service.health",
+        "zeroPenalty": -3,
+        "built": false
+      },
+      {
+        "id": "education",
+        "nameKey": "bank.funding.service.education",
+        "zeroPenalty": -3,
+        "built": false
+      },
+      {
+        "id": "parks",
+        "nameKey": "bank.funding.service.parks",
+        "zeroPenalty": -2,
+        "built": false
+      }
+    ]
   }
 }

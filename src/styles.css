@@ -2055,3 +2055,86 @@ button.primary:hover:not(:disabled) {
   font-size: 0.76rem;
   opacity: 0.8;
 }
+
+/* Phase 5, P-5.3: the Budget panel's two tabs and the service funding rows. */
+.budget-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.1rem 0 0.35rem;
+}
+
+.budget-tab {
+  flex: 1;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+
+.budget-tab.active {
+  background: #2f8f57;
+  border-color: #2f8f57;
+  color: #fff;
+}
+
+.budget-panel .funding-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.funding-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    'name level approval'
+    'slider slider slider'
+    'money money money';
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.funding-row.grumble {
+  outline: 1px solid rgba(192, 57, 43, 0.55);
+}
+
+.funding-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.funding-level {
+  grid-area: level;
+  font-variant-numeric: tabular-nums;
+}
+
+.funding-approval {
+  grid-area: approval;
+  font-size: 0.78rem;
+}
+
+.funding-approval.ok {
+  color: #2f8f57;
+}
+
+.funding-approval.bad {
+  color: #c0392b;
+}
+
+.funding-slider {
+  grid-area: slider;
+  width: 100%;
+  accent-color: #2f8f57;
+}
+
+.funding-money {
+  grid-area: money;
+  font-size: 0.76rem;
+  opacity: 0.8;
+}

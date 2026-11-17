@@ -960,6 +960,21 @@
     "sandbox": "Free in Sandbox",
     "angry": "Residents are getting angry about these rates.",
     "hint": "Higher rate: more money, slower growth. Above {n}% residents get angry.",
-    "approvalHint": "What this rate does to how much people like you"
+    "approvalHint": "What this rate does to how much people like you",
+    "funding": {
+      "tab": "Funding",
+      "service": {
+        "utilities": "Utilities",
+        "roads": "Roads",
+        "police": "Police",
+        "fire": "Fire",
+        "health": "Health",
+        "education": "Education",
+        "parks": "Parks"
+      },
+      "grumble": "Residents grumble about services funded below {n}%.",
+      "notBuilt": "Not built yet",
+      "hint": "A cut service costs less and covers less. Below {n}% residents grumble; at 0% they are angry."
+    }
   }
 }

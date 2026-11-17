@@ -1,6 +1,7 @@
 import budgetConfig from '../data/budget.json';
 import { roadType } from './roads';
 import { utilityCard } from './utilities';
+import { defaultFunding, fundingLevel, fundingShare, FUNDING_SERVICES, type FundingLevels } from './funding';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
 
@@ -27,8 +28,8 @@ export type WarningStage = 'none' | 'first' | 'second';
 
 export interface EconomyState {
   taxRates: TaxRates;
-  /** Service funding 0–100 per service; empty until P-5.3 fills it. */
-  funding: Record<string, number>;
+  /** Service funding 0–100 per service (P-5.3), keyed by the ids in `budget.json → funding.services`. */
+  funding: FundingLevels;
   warning: WarningStage;
   /** Days in a row the treasury has ended below zero, read by the warning ladder. */
   warningDays: number;
@@ -41,9 +42,21 @@ export function defaultTaxRates(): TaxRates {
   return { homes: rate, shops: rate, offices: rate, industry: rate };
 }
 
-/** Owner decision 2026-11-17: a new city starts at 5 % on all four sliders. */
+/** Owner decision 2026-11-17: a new city starts at 5 % on all four sliders and full funding. */
 export function defaultEconomy(): EconomyState {
-  return { taxRates: defaultTaxRates(), funding: {}, warning: 'none', warningDays: 0 };
+  return { taxRates: defaultTaxRates(), funding: defaultFunding(), warning: 'none', warningDays: 0 };
+}
+
+/** One service's funding level, for the panel and the solver. */
+export function fundingOf(world: TerrainWorld, id: string): number {
+  return fundingLevel(world.economy.funding, id);
+}
+
+/** Set one funding slider. Clamped to the approved 0–100, ready to save as it stands. */
+export function setFunding(world: TerrainWorld, id: string, level: number): number {
+  const next = fundingLevel({ [id]: level }, id);
+  world.economy.funding[id] = next;
+  return next;
 }
 
 /** Which tax slider a building pays on. Anything that is not a zone type pays as a shop. */
@@ -86,7 +99,12 @@ export interface UpkeepBreakdown {
   total: number;
 }
 
-/** One day of upkeep: every finished building, every plant and every paved cell. */
+/**
+ * One day of upkeep: every finished building, every plant and every paved cell.
+ *
+ * Plants and roads are service budgets, so their charge follows the funding slider (P-5.3): a
+ * service at 50 % costs half. General building upkeep is not a service and never scales.
+ */
 export function payUpkeep(world: TerrainWorld): UpkeepBreakdown {
   let buildings = 0;
   for (const building of world.buildings) {
@@ -95,6 +113,37 @@ export function payUpkeep(world: TerrainWorld): UpkeepBreakdown {
     buildings += building.residents * budgetConfig.upkeep.perResident;
     buildings += building.jobs * budgetConfig.upkeep.perJob;
   }
+  const utilityShare = fundingShare(world.economy.funding, 'utilities');
+  const roadShare = fundingShare(world.economy.funding, 'roads');
+  let utilities = 0;
+  for (const record of world.utilities) {
+    if (record.state === 'constructing') continue;
+    utilities += (utilityCard(record.cardId)?.upkeep ?? 0) * utilityShare;
+  }
+  let roads = 0;
+  for (const edge of world.roads.edges.values()) {
+    roads += (roadType(edge.typeId)?.upkeepPerTile ?? 0) * edge.cells.length * roadShare;
+  }
+  return {
+    buildings: round2(buildings),
+    utilities: round2(utilities),
+    roads: round2(roads),
+    total: round2(buildings + utilities + roads),
+  };
+}
+
+export interface FundingCost {
+  /** The full-price daily charge for the service, before its funding level. */
+  base: number;
+  /** What the city actually pays today at the current level. */
+  cost: number;
+}
+
+/**
+ * The daily charge of each service at full price and at the level it is funded today, for the
+ * panel's funding rows. Only plants and roads cost anything until Phase 6's service buildings land.
+ */
+export function fundingCosts(world: TerrainWorld): Record<string, FundingCost> {
   let utilities = 0;
   for (const record of world.utilities) {
     if (record.state === 'constructing') continue;
@@ -104,12 +153,13 @@ export function payUpkeep(world: TerrainWorld): UpkeepBreakdown {
   for (const edge of world.roads.edges.values()) {
     roads += (roadType(edge.typeId)?.upkeepPerTile ?? 0) * edge.cells.length;
   }
-  return {
-    buildings: round2(buildings),
-    utilities: round2(utilities),
-    roads: round2(roads),
-    total: round2(buildings + utilities + roads),
-  };
+  const base: Record<string, number> = { utilities: round2(utilities), roads: round2(roads) };
+  const costs: Record<string, FundingCost> = {};
+  for (const service of FUNDING_SERVICES) {
+    const full = base[service.id] ?? 0;
+    costs[service.id] = { base: full, cost: round2(full * fundingShare(world.economy.funding, service.id)) };
+  }
+  return costs;
 }
 
 export type BudgetStatus = 'empty' | 'lasts' | 'growing';
@@ -197,6 +247,19 @@ export function setTaxRate(world: TerrainWorld, zone: TaxZone, rate: number): nu
 // Saving
 // ---------------------------------------------------------------------------
 
+/** Every service gets a level: the saved one when it is a real number, the default otherwise. */
+function loadFunding(raw: unknown): FundingLevels {
+  const saved = (raw && typeof raw === 'object' ? raw : {}) as FundingLevels;
+  const levels: FundingLevels = {};
+  for (const service of FUNDING_SERVICES) levels[service.id] = fundingLevel(saved, service.id);
+  return levels;
+}
+
+// The funding rules live in `funding.ts` (the money engine and the utility solver both use them);
+// re-exported here so the panel and the HUD have one import for everything money-related.
+export { FUNDING, FUNDING_SERVICES, fundingApproval, fundingApprovalOf, grumbling } from './funding';
+export type { FundingLevels, FundingService } from './funding';
+
 export interface SavedEconomy {
   taxRates: TaxRates;
   funding: Record<string, number>;
@@ -231,7 +294,7 @@ export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {
       offices: clampRate(rates.offices, fallback.offices),
       industry: clampRate(rates.industry, fallback.industry),
     },
-    funding: raw.funding && typeof raw.funding === 'object' ? { ...raw.funding } : {},
+    funding: loadFunding(raw.funding),
     warning: raw.warning === 'first' || raw.warning === 'second' ? raw.warning : 'none',
     warningDays: Number.isFinite(Number(raw.warningDays)) ? Math.max(0, Math.floor(Number(raw.warningDays))) : 0,
   };

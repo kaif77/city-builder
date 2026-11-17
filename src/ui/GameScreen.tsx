@@ -82,7 +82,7 @@ import {
   solveUtilities,
   type UtilityCategoryId,
 } from '../engine/utilities';
-import { closeDay, collectTaxes, setTaxRate, type TaxZone } from '../engine/budget';
+import { closeDay, collectTaxes, fundingCosts, setFunding, setTaxRate, type TaxZone } from '../engine/budget';
 import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
@@ -1542,6 +1542,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, world],
   );
 
+  /** A funding slider moved (P-5.3): the engine clamps and stores it, the panel redraws. */
+  const changeFunding = useCallback(
+    (id: string, level: number) => {
+      setFunding(world, id, level);
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, world],
+  );
+
   /** One layer at a time (map-layers.md); picking the open one closes it. */
   const pickLayer = useCallback((id: LayerId) => {
     setLayerId((current) => (current === id ? null : id));
@@ -2448,10 +2458,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         <BudgetPanel
           rates={world.economy.taxRates}
           income={collectTaxes(world).byZone}
+          funding={world.economy.funding}
+          costs={fundingCosts(world)}
           mode={world.meta.mode}
           money={world.treasury}
           formatMoney={formatMoney}
           onRate={changeTaxRate}
+          onFunding={changeFunding}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'roads' ? (

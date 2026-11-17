@@ -57,4 +57,30 @@ test.describe('Phase 5 — the money close', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     expect(errors).toEqual([]);
   });
+
+  test('the funding tab cuts a service and says it is grumbling', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+
+    await page.getByTestId('money').click();
+    await page.getByTestId('budget-tab-funding').click();
+    await expect(page.getByTestId('funding-level-utilities')).toHaveText('100%');
+    await expect(page.getByTestId('funding-cost-utilities')).toHaveText('Free in Sandbox');
+    // Police has no buildings yet, so its slider is there but cannot move.
+    await expect(page.getByTestId('funding-slider-police')).toBeDisabled();
+    await expect(page.getByTestId('funding-cost-police')).toHaveText('Not built yet');
+
+    await page.getByTestId('funding-slider-utilities').fill('50');
+    await expect(page.getByTestId('funding-level-utilities')).toHaveText('50%');
+    await expect(page.getByTestId('funding-grumble')).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('funding-row-utilities').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
 });

@@ -1,6 +1,32 @@
 # Progress
 
-Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine and P-5.2 the four tax sliders are built — green on lint, `tsc -b`, 989 unit tests, both browser cases and the build — and **UNREVIEWED by Claude**. Nothing committed since `2486ded` (P-5.1 is in; P-5.2 not yet).**)
+Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders and P-5.3 the service funding sliders are built — green on lint, `tsc -b`, 1008 unit tests, the Phase 5 browser cases and the build — and **UNREVIEWED by Claude**. P-5.1 and P-5.2 are committed (`2486ded`, `0646021`); P-5.3 is not.**)
+
+**P-5.3 — service funding sliders (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
+
+- **A second tab in the Budget panel: Funding.** One row per service with the level, the money it costs a day, a
+  slider and — where the spec gives one — the approval it costs. Below `grumbleBelow` (70 %) the row turns red and
+  a line says residents grumble; the tax tab and the M hotkey are unchanged.
+- **Funding does three things**: it scales the daily charge (a service at 50 % costs half), it shrinks coverage, and
+  it moves the mood. At 0 % the spec's penalties apply: police −2, fire −1, health −3, education −3, parks −2.
+- **Coverage** is scaled at the source: `runningSources` in `src/engine/utilities.ts` multiplies every plant's
+  output by the Utilities level, so at 50 % a plant puts out half and the solver's existing "farthest loses it
+  first" rule does the rest. Roads funding scales the road upkeep the same way.
+- **The rules live in a new `src/engine/funding.ts`** (`defaultFunding`, `fundingLevel`, `fundingShare`,
+  `setFundingLevel`, `fundingApprovalOf`, `fundingApproval`, `grumbling`), taking the funding record rather than the
+  world so the money engine and the utility solver can share them without importing each other.
+- **Every number is in `src/data/budget.json → funding`**: the 100 % default, the 0–100 range, the 70 % grumble
+  line, and each service's own 0 % penalty (with `built: false` for police, fire, health, education and parks,
+  whose buildings arrive in Phases 6–7 — their rows say "Not built yet" and their sliders are disabled).
+- Save version **8 is unchanged**: `funding` has been in the block since P-5.1. An old save with `funding: {}` loads
+  at 100 % on every service.
+
+*Checks*: lint clean · `tsc -b` clean · **1008 unit tests / 56 files** (11 new funding cases: defaults, clamping,
+junk ids, the save round trip, the charge halving and reaching zero, the panel's base/today figures, the penalty
+slide, the grumble line at 69/70, and that a service with no buildings cannot grumble; 4 new `BudgetPanel` cases) ·
+`npm run build` OK · **3 browser cases pass** in `tests/e2e/phase5.spec.ts` (the day close, the tax sliders, and the
+funding tab: Utilities to 50 %, the grumble line, police disabled with "Not built yet", fit at 375 px). Pictures:
+`docs/reviews/img/ui-funding-1440.png`, `ui-funding-375.png`, both looked at.
 
 **P-5.2 — the four tax sliders (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
 

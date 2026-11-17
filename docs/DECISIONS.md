@@ -15,6 +15,16 @@ Important choices and why, newest first.
 
 No game code changed by these decisions. The builder now waits for the owner's "go".
 
+## 2026-11-17 — P-5.3 how service funding behaves
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Every service starts at 100 % funding.** | A new city already pays its plants and roads through upkeep; starting below 100 % would greet the player with a grumble they never caused. |
+| 2 | **Only plants and roads scale their charge today; general building upkeep never does.** | A home's upkeep is not a service budget. Police, fire, health, education and parks have no buildings yet, so their charge is 0 until Phase 6 — the row still exists so the level is saved and the penalties are already right. |
+| 3 | **A cut scales the plant's output, not its circle.** | "Coverage shrinks" from `services.md` §2 is met by putting out less at the source: the solver's existing rule then drops the farthest buildings first, and the player sees exactly which ones in the utility panel. A smaller circle would have moved the edge of coverage in a way the spec does not describe. |
+| 4 | **The approval penalty slides: 0 at 70 %, the full spec value at 0 %.** | `approval.md` only gives the 0 % numbers (police −2, fire −1, health −3, education −3, parks −2), so a straight line between "grumble" and "0 %" is the smallest reading of it; P-5.4 folds the sum into real approval. Utilities and roads have no penalty in any spec — their cost is lost coverage — so they show no approval figure. |
+| 5 | **A service with no buildings gets a disabled row that says "Not built yet".** | The slider cannot be moved into a state the game cannot honour; the rules are already there for the day Phase 6's stations arrive. |
+
 ## 2026-11-17 — P-5.2 where taxes live
 
 | # | Decision | Why / effect |
