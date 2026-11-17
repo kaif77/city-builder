@@ -581,7 +581,8 @@
     "cut": "Cut",
     "move": "Move",
     "utility": "Utility",
-    "powerLine": "Power line"
+    "powerLine": "Power line",
+    "budget": "Budget"
   },
   "road": {
     "type": {
@@ -942,5 +943,22 @@
         "4": "Worst water"
       }
     }
+  },
+  "bank": {
+    "title": "Budget",
+    "taxes": "Taxes",
+    "tax": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "rate": "{n}%",
+    "perDay": "{amount} a day",
+    "approval": "Approval {value}",
+    "sandbox": "Free in Sandbox",
+    "angry": "Residents are getting angry about these rates.",
+    "hint": "Higher rate: more money, slower growth. Above {n}% residents get angry.",
+    "approvalHint": "What this rate does to how much people like you"
   }
 }

@@ -1,0 +1,61 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { createI18n } from '../i18n';
+import { BudgetPanel } from './BudgetPanel';
+
+/**
+ * The Budget panel, taxes tab (P-5.2). The panel only reports the picked rate; the engine owns the
+ * money and the mood, so these cases check that it reads them and passes the change on.
+ */
+
+const i18n = createI18n();
+beforeAll(async () => {
+  await i18n.init();
+});
+
+const rates = { homes: 5, shops: 5, offices: 5, industry: 5 };
+const income = { homes: 10.5, shops: 5.04, offices: 0, industry: 11.55 };
+
+const baseProps = {
+  income,
+  mode: 'classic' as const,
+  money: 100_000,
+  formatMoney: (value: number) => `◉ ${value}`,
+  onRate: () => undefined,
+  onClose: () => undefined,
+};
+
+describe('the Budget panel taxes tab (P-5.2)', () => {
+  it('shows four sliders at the starting rate with what each earns and what it does to approval', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    expect(screen.getAllByRole('slider')).toHaveLength(4);
+    expect(screen.getByTestId('tax-rate-homes').textContent).toBe('5%');
+    expect(screen.getByTestId('tax-income-homes').textContent).toContain('◉ 10.5');
+    expect(screen.getByTestId('tax-income-industry').textContent).toContain('◉ 11.55');
+    // 5 % is the friendly point of the curve: +4 approval.
+    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval +4');
+    expect(screen.queryByTestId('tax-angry')).toBeNull();
+  });
+
+  it('reports a moved slider and refuses to promise anything past the range', () => {
+    const onRate = vi.fn();
+    render(<BudgetPanel {...baseProps} rates={rates} onRate={onRate} />);
+    const slider = screen.getByTestId('tax-slider-homes') as HTMLInputElement;
+    expect(slider.min).toBe('0');
+    expect(slider.max).toBe('30');
+    fireEvent.change(slider, { target: { value: '12' } });
+    expect(onRate).toHaveBeenCalledWith('homes', 12);
+  });
+
+  it('warns once a slider is over the anger line, and shows a negative mood', () => {
+    render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 18 }} />);
+    expect(screen.getByTestId('tax-angry')).toBeTruthy();
+    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -11');
+    expect(screen.getByTestId('tax-row-homes').className).toContain('angry');
+  });
+
+  it('says the money is free in Sandbox', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
+    expect(screen.getByTestId('tax-income-homes').textContent).toBe('Free in Sandbox');
+  });
+});

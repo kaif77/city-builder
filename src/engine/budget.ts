@@ -162,6 +162,37 @@ export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   return { day, income, expenses, net, treasury };
 }
 
+/**
+ * What the approval curve says a slider costs: a straight line between the six approved points,
+ * clamped at both ends (approval.md §2). P-5.4 folds this into the city's real approval.
+ */
+export function taxApproval(rate: number): number {
+  const points = budgetConfig.taxes.approvalCurve;
+  const value = Math.min(budgetConfig.taxes.maxRate, Math.max(budgetConfig.taxes.minRate, rate));
+  for (let index = 1; index < points.length; index += 1) {
+    const left = points[index - 1];
+    const right = points[index];
+    if (value <= right.rate) {
+      const span = right.rate - left.rate;
+      const share = span === 0 ? 0 : (value - left.rate) / span;
+      return round2(left.approval + (right.approval - left.approval) * share);
+    }
+  }
+  return points[points.length - 1].approval;
+}
+
+/** True when a rate is over the line where residents start complaining. */
+export function taxAngers(rate: number): boolean {
+  return rate > budgetConfig.taxes.angerAbove;
+}
+
+/** Set one slider. The value is rounded and kept inside the approved 0–30 range. */
+export function setTaxRate(world: TerrainWorld, zone: TaxZone, rate: number): number {
+  const next = clampRate(rate, world.economy.taxRates[zone]);
+  world.economy.taxRates[zone] = next;
+  return next;
+}
+
 // ---------------------------------------------------------------------------
 // Saving
 // ---------------------------------------------------------------------------
@@ -182,11 +213,11 @@ export function economyToSave(world: TerrainWorld): SavedEconomy {
   };
 }
 
-const clampRate = (value: unknown, fallback: number): number => {
+function clampRate(value: unknown, fallback: number): number {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(budgetConfig.taxes.maxRate, Math.max(budgetConfig.taxes.minRate, Math.round(number)));
-};
+}
 
 /** Load the money block from a save. Junk falls back to the defaults, never throws. */
 export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {

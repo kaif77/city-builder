@@ -69,6 +69,7 @@ import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
+import { BudgetPanel } from './BudgetPanel';
 import { LayersPanel } from './LayersPanel';
 import {
   POWER_LINE_TOOL,
@@ -81,7 +82,7 @@ import {
   solveUtilities,
   type UtilityCategoryId,
 } from '../engine/utilities';
-import { closeDay } from '../engine/budget';
+import { closeDay, collectTaxes, setTaxRate, type TaxZone } from '../engine/budget';
 import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
@@ -345,6 +346,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
+  /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
+  const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
   const growthDayRef = useRef(clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY);
   const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
@@ -1529,6 +1532,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     refreshPreviewNow();
   }, [refreshPreviewNow]);
 
+  /** A tax slider moved (P-5.2): the engine clamps and stores it, the panel redraws the numbers. */
+  const changeTaxRate = useCallback(
+    (zone: TaxZone, rate: number) => {
+      setTaxRate(world, zone, rate);
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, world],
+  );
+
   /** One layer at a time (map-layers.md); picking the open one closes it. */
   const pickLayer = useCallback((id: LayerId) => {
     setLayerId((current) => (current === id ? null : id));
@@ -1774,6 +1787,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const action = actionForEvent(event);
       if (!action) return;
       // I opens the layers panel (map-layers.md): one panel, one open layer at a time.
+      if (action === 'tools.budget') {
+        event.preventDefault();
+        setOpenPanel((previous) => (previous === 'budget' ? null : 'budget'));
+        return;
+      }
       if (action === 'tools.layers') {
         event.preventDefault();
         setOpenPanel((previous) => (previous === 'layers' ? null : 'layers'));
@@ -2314,14 +2332,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           <span className="stat-label">{t('hud.population')}</span>
           <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </div>
-        <div className="stat" data-testid="money">
+        <button
+          type="button"
+          className={openPanel === 'budget' ? 'stat money-stat active' : 'stat money-stat'}
+          data-testid="money"
+          title={t('cmd.budget')}
+          onClick={() => setOpenPanel((previous) => (previous === 'budget' ? null : 'budget'))}
+        >
           <span className="stat-label">{t('hud.money')}</span>
           <span className="stat-value" data-testid="money-value">
             {stats.money === null
               ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
               : formatMoney(stats.money)}
           </span>
-        </div>
+        </button>
         <div className="stat utility-stat" data-testid="utility-counter">
           <span className="stat-label">{t('hud.utilities')}</span>
           <span className="stat-value" data-testid="utility-counter-value">
@@ -2419,6 +2443,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             setOpenPanel('utilities');
             setLayerId(null);
           }}
+        />
+      ) : openPanel === 'budget' ? (
+        <BudgetPanel
+          rates={world.economy.taxRates}
+          income={collectTaxes(world).byZone}
+          mode={world.meta.mode}
+          money={world.treasury}
+          formatMoney={formatMoney}
+          onRate={changeTaxRate}
+          onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'roads' ? (
         <RoadPanel

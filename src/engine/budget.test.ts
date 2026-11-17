@@ -10,6 +10,9 @@ import {
   defaultTaxRates,
   economyToSave,
   payUpkeep,
+  setTaxRate,
+  taxAngers,
+  taxApproval,
   taxZoneOf,
 } from './budget';
 import { applyMigrations } from '../save/migrations';
@@ -276,4 +279,40 @@ describe('the money block in a save (P-5.1)', () => {
     expect(budget.economy.taxRates.homes).toBe(5);
   });
 
+});
+
+describe('the tax curve (P-5.2)', () => {
+  it('reads the six approved points and the line between them', () => {
+    expect(taxApproval(0)).toBe(6);
+    expect(taxApproval(5)).toBe(4);
+    expect(taxApproval(9)).toBe(0);
+    expect(taxApproval(14)).toBe(-4);
+    expect(taxApproval(20)).toBe(-14);
+    expect(taxApproval(30)).toBe(-25);
+    // Halfway between 5 % (+4) and 9 % (0) is 7 % at +2.
+    expect(taxApproval(7)).toBe(2);
+    // Between 9 % (0) and 14 % (-4): 12 % is three fifths of the way, so -2.4.
+    expect(taxApproval(12)).toBe(-2.4);
+  });
+
+  it('never leaves the approved range, even for a junk rate', () => {
+    expect(taxApproval(-10)).toBe(6);
+    expect(taxApproval(90)).toBe(-25);
+  });
+
+  it('marks the rates residents complain about', () => {
+    expect(taxAngers(14)).toBe(false);
+    expect(taxAngers(15)).toBe(true);
+  });
+
+  it('clamps and stores a slider, and the income follows it', () => {
+    const world = flatWorld({ size: 16 });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    expect(setTaxRate(world, 'homes', 12)).toBe(12);
+    expect(world.economy.taxRates.homes).toBe(12);
+    expect(collectTaxes(world).byZone.homes).toBe(25.2);
+    expect(setTaxRate(world, 'homes', 90)).toBe(30);
+    expect(setTaxRate(world, 'homes', -3)).toBe(0);
+    expect(collectTaxes(world).total).toBe(0);
+  });
 });

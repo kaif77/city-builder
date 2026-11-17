@@ -1,6 +1,25 @@
 # Progress
 
-Last updated: 2026-11-17 (**Phase 4 approved and committed; Phase 5 started — piece P-5.1 (the money engine and the midnight close) is built, green on lint, `tsc -b`, 981 unit tests, the new browser test and the build, and **UNREVIEWED by Claude**. Nothing committed yet.**)
+Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine and P-5.2 the four tax sliders are built — green on lint, `tsc -b`, 989 unit tests, both browser cases and the build — and **UNREVIEWED by Claude**. Nothing committed since `2486ded` (P-5.1 is in; P-5.2 not yet).**)
+
+**P-5.2 — the four tax sliders (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
+
+- **The money stat is now a button** (and **M**) that opens the **Budget** panel; it holds the taxes tab today and
+  grows the funding, loans and policies tabs in P-5.3, P-5.5 and P-5.6.
+- **Four sliders** (homes, shops, offices, industry), 0–30 %, one point at a time. Each row shows the rate, the
+  money that rate earns a day (read from the engine, so it can never promise a number the close won't pay), and
+  what it does to approval, read from the approved tax curve (0 % +6 … 30 % −25). Over `angerAbove` (14 %) the row
+  turns red and a line says residents are getting angry.
+- `src/engine/budget.ts` gains `taxApproval` (the curve, interpolated and clamped), `taxAngers` and `setTaxRate`
+  (rounded, clamped, stored on `world.economy.taxRates` — already saved since P-5.1).
+- The panel shows whole approval points (`Math.round`) because the curve is smooth and half a point reads as noise;
+  the engine keeps the exact value for P-5.4's real approval.
+- Sandbox says "Free in Sandbox" per row instead of a per-day number.
+
+*Checks*: lint clean · `tsc -b` clean · **989 unit tests / 54 files** (4 new engine cases for the curve, the
+clamping and the income; 4 new `BudgetPanel` cases) · `npm run build` OK · browser cases in
+`tests/e2e/phase5.spec.ts` **2 passed** (the day close, and the sliders: 5 % → 20 %, approval −14, the anger line,
+fit at 375 px). Pictures: `docs/reviews/img/ui-budget-1440.png`, `ui-budget-375.png`, both looked at.
 
 **P-5.1 — the money engine and the daily close (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city now earns and
 spends money every game day:

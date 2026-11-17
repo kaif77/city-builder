@@ -31,4 +31,30 @@ test.describe('Phase 5 — the money close', () => {
     expect(toasts.some((text) => text.includes("Yesterday's balance"))).toBe(true);
     expect(errors).toEqual([]);
   });
+
+  test('the money stat opens the tax sliders and a high rate warns', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+
+    await page.getByTestId('money').click();
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
+    expect(await page.getByRole('slider').count()).toBe(4);
+    await expect(page.getByTestId('tax-rate-homes')).toHaveText('5%');
+    await expect(page.getByTestId('tax-income-homes')).toHaveText('Free in Sandbox');
+
+    await page.getByTestId('tax-slider-homes').fill('20');
+    await expect(page.getByTestId('tax-rate-homes')).toHaveText('20%');
+    await expect(page.getByTestId('tax-approval-homes')).toContainText('-14');
+    await expect(page.getByTestId('tax-angry')).toBeVisible();
+
+    // The panel has to fit a phone too.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('tax-row-homes').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
 });

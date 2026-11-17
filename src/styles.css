@@ -1809,3 +1809,78 @@ button.primary:hover:not(:disabled) {
     font-size: 0.62rem;
   }
 }
+
+/* Phase 5, P-5.2: the money stat opens the Budget panel, and the four tax rows. */
+.money-stat {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.money-stat.active {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 0.5rem;
+}
+
+.budget-panel .tax-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.tax-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    'name rate approval'
+    'slider slider slider'
+    'money money money';
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.tax-row.angry {
+  outline: 1px solid rgba(192, 57, 43, 0.55);
+}
+
+.tax-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.tax-rate {
+  grid-area: rate;
+  font-variant-numeric: tabular-nums;
+}
+
+.tax-approval {
+  grid-area: approval;
+  font-size: 0.78rem;
+}
+
+.tax-approval.ok {
+  color: #2f8f57;
+}
+
+.tax-approval.bad {
+  color: #c0392b;
+}
+
+.tax-slider {
+  grid-area: slider;
+  width: 100%;
+  accent-color: #2f8f57;
+}
+
+.tax-money {
+  grid-area: money;
+  font-size: 0.76rem;
+  opacity: 0.8;
+}

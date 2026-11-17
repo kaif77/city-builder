@@ -15,6 +15,15 @@ Important choices and why, newest first.
 
 No game code changed by these decisions. The builder now waits for the owner's "go".
 
+## 2026-11-17 — P-5.2 where taxes live
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The Budget panel opens from the treasury stat and from M.** | The number the player wants to change is the one they are looking at; a bottom-bar category would have to be squeezed into a phone-width row. |
+| 2 | **Each slider row shows the money it earns today and its approval cost**, both read from the engine, not recomputed in the UI. | A slider that promises more than the close pays is a lie the player will notice a day later. |
+| 3 | **The panel shows whole approval points; the engine keeps the exact curve value.** | `approval.md` interpolates smoothly (e.g. 12 % = −2.4), which is right for the simulation but noise in a row of text. |
+| 4 | **A rate over 14 % turns its row red and raises one line** ("Residents are getting angry"). | The spec's anger line is the only feedback a rate needs before the real approval system lands in P-5.4. |
+
 ## 2026-11-17 — P-5.1 money model
 
 | # | Decision | Why / effect |

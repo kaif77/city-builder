@@ -19,6 +19,7 @@
     "tools.bulldoze": "b",
     "tools.districts": "x",
     "tools.layers": "i",
+    "tools.budget": "m",
     "system.pause": "p",
     "system.undo": "mod+z",
     "system.redo": "mod+y",
