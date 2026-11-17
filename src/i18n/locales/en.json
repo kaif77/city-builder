@@ -69,10 +69,20 @@
     "style": "Style",
     "sandboxMoney": "∞",
     "approvalValue": "{value}%",
+    "approvalEmpty": "—",
+    "approvalNothing": "Nobody lives here yet",
+    "approvalDetail": "Approval is the average mood of everyone in the city.",
     "home": "Home",
     "homeHint": "Fly back to the town centre (Home key)",
     "play": "Play",
     "utilities": "No utility"
+  },
+  "approval": {
+    "taxes": "Taxes are too high",
+    "funding": "Service funding is too low",
+    "pollution": "Too much pollution",
+    "sewage": "Sewage is not treated",
+    "none": "Nobody has a complaint"
   },
   "speed": {
     "pause": "Pause",

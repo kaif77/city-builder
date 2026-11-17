@@ -38,6 +38,14 @@
     "classic": 100000,
     "tough": 50000
   },
+  "approval": {
+    "_note": "P-5.4 (approval.md §2, §19). Approval is the weighted average of building happiness: this base, plus the tax curve (budget.json), plus funding cuts, minus pollution and untreated sewage, clamped 0-100. Commute (Phase 11), crime, health, land value (Phases 6-7), coverage bonuses, decrees and disasters add nothing until their phases land. base and pollution.noiseAbove/noiseFull are PROPOSED.",
+    "base": 50,
+    "min": 0,
+    "max": 100,
+    "gripes": 3,
+    "pollution": { "approvalAtFull": -15, "noiseAbove": 8, "noiseFull": 20 }
+  },
   "terrain": {
     "cellMeters": 8,
     "maxHeight": 400,

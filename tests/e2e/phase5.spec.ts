@@ -1,5 +1,74 @@
-import { expect, test } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+
+type Terra = {
+  world: {
+    start: { x: number; z: number };
+    size: number;
+    isWater: (x: number, z: number) => boolean;
+    slopePercent: (x: number, z: number) => number;
+    occupantAt: (x: number, z: number) => unknown;
+  };
+};
+
+/** A clear, flat, dry row near the start, so a straight street is legal there. */
+async function freeRow(page: Page, length = 10) {
+  return page.evaluate((len) => {
+    const world = (window as unknown as { __terra: Terra }).__terra.world;
+    const range = 30;
+    for (let dz = 0; dz < range; dz += 1) {
+      for (let dx = -range; dx < range; dx += 1) {
+        const z = world.start.z + dz - 5;
+        const x = world.start.x + dx;
+        let ok = true;
+        for (let i = 0; i < len && ok; i += 1) {
+          for (const row of [z, z + 1]) {
+            if (x + i < 0 || x + i >= world.size || row >= world.size) ok = false;
+            else if (world.isWater(x + i, row) || world.occupantAt(x + i, row) || world.slopePercent(x + i, row) > 4) ok = false;
+          }
+        }
+        if (ok) return { x, z };
+      }
+    }
+    return null;
+  }, length);
+}
+
+async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }) {
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 });
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+async function growDays(page: Page, days: number) {
+  await page.evaluate((n) => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(n), days);
+}
+
+async function clickCell(page: Page, x: number, z: number) {
+  const point = await cellPoint(page, x, z);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(120);
+}
+
+/** Click candidate cells until the plant appears (the terrain rules can refuse a spot). */
+async function placeUtility(page: Page, cardId: string, cells: Array<{ x: number; z: number }>) {
+  for (const cell of cells) {
+    await centerOn(page, cell.x + 1, cell.z + 1, 240);
+    await page.getByTestId(`utility-card-${cardId}`).click();
+    await clickCell(page, cell.x, cell.z);
+    const placed = await page.evaluate(
+      ([card]) =>
+        (window as unknown as { __terra: { world: { utilities: Array<{ cardId: string }> } } }).__terra.world.utilities.some(
+          (record) => record.cardId === card,
+        ),
+      [cardId],
+    );
+    if (placed) return cell;
+  }
+  return null;
+}
 
 test.describe('Phase 5 — the money close', () => {
   test('a Classic day takes its upkeep and posts the balance', async ({ page }) => {
@@ -55,6 +124,74 @@ test.describe('Phase 5 — the money close', () => {
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
+
+  test('approval shows a dash when nobody lives here, then the real mood', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+
+    // A new city has nobody to ask (approval.md §4).
+    await expect(page.getByTestId('approval-value')).toHaveText('—');
+    await expect(page.getByTestId('approval')).toHaveAttribute('title', 'Nobody lives here yet');
+
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 230, 0.36);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 9, row.z));
+    await page.keyboard.press('Escape');
+
+    // Power and water beside the street: since Phase 4 a finished home stays empty without them.
+    await page.keyboard.press('l');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'utilities');
+    const spots = [
+      { x: row.x + 2, z: row.z - 2 },
+      { x: row.x + 5, z: row.z - 2 },
+      { x: row.x + 8, z: row.z - 2 },
+      { x: row.x + 2, z: row.z + 5 },
+    ];
+    const turbine = await placeUtility(page, 'windTurbine', spots);
+    expect(turbine).not.toBeNull();
+    await page.getByTestId('utility-tab-water').click();
+    const tower = await placeUtility(page, 'waterTower', spots.filter((spot) => spot !== turbine));
+    expect(tower).not.toBeNull();
+    await growDays(page, 2);
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
+    await page.keyboard.press('Escape');
+
+    // Build a few houses and let the people move in (the real day path, no shortcut numbers).
+    await growDays(page, 1);
+    await growDays(page, 4);
+    await growDays(page, 4);
+    await expect(page.getByTestId('population')).not.toContainText('0', { timeout: 20_000 });
+
+    // Base 50, plus the 5 % tax curve's +4, minus 10 for a city with no sewage works yet
+    // (sewage.md §2). A quiet street is not pollution.
+    await expect(page.getByTestId('approval-value')).toHaveText('44%');
+    const title = await page.getByTestId('approval').getAttribute('title');
+    expect(title ?? '').toContain('Sewage is not treated');
+
+    // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 14 − 10).
+    await page.getByTestId('money').click();
+    await page.getByTestId('tax-slider-homes').fill('20');
+    await expect(page.getByTestId('approval-value')).toHaveText('26%');
+    await expect(page.getByTestId('approval')).toHaveAttribute('title', /Taxes are too high/);
+
+    await page.keyboard.press('m');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-approval-1440.png' });
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-approval-375.png' });
     expect(errors).toEqual([]);
   });
 

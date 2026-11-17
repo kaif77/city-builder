@@ -69,6 +69,7 @@ import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
+import { approvalReport } from '../engine/approval';
 import { BudgetPanel } from './BudgetPanel';
 import { LayersPanel } from './LayersPanel';
 import {
@@ -2295,6 +2296,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
   // per world revision, so drawing it four times a second costs nothing.
   const utilityReport = solveUtilities(world);
+  // The city's mood (P-5.4): the real number the fixed 100 used to stand for. Cached per change.
+  const approval = approvalReport(world);
+  const approvalHint =
+    approval.approval === null
+      ? t('hud.approvalNothing')
+      : approval.gripes.length > 0
+        ? approval.gripes.map((gripe) => t(`approval.${gripe.id}`)).join(' · ')
+        : `${t('hud.approvalDetail')} ${t('approval.none')}.`;
   const layerViewOpen = layerId ? layerView(world, layerId) : null;
   const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
   const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
@@ -2362,9 +2371,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             {utilityReport.missing.total}
           </span>
         </div>
-        <div className="stat" data-testid="approval">
+        <div className="stat" data-testid="approval" title={approvalHint}>
           <span className="stat-label">{t('hud.approval')}</span>
-          <span className="stat-value">{t('hud.approvalValue', { value: 100 })}</span>
+          <span className="stat-value" data-testid="approval-value">
+            {approval.approval === null
+              ? t('hud.approvalEmpty')
+              : t('hud.approvalValue', { value: approval.approval })}
+          </span>
         </div>
         <div className="clock" data-testid="clock">
           {formatClock(clock)}

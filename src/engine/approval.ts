@@ -1,0 +1,221 @@
+import balance from '../data/balance.json';
+import pollutionData from '../data/pollution.json';
+import sewageData from '../data/sewage.json';
+import { taxApproval, taxZoneOf } from './budget';
+import { fundingApproval } from './funding';
+import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
+import type { BuildingRecord } from './buildings';
+import type { TerrainWorld } from './world';
+
+/**
+ * Approval — the city's mood (Phase 5, piece P-5.4).
+ *
+ * The rules are `docs/specs/approval.md` §2 and §19: approval is the weighted average of every
+ * building's happiness, and a building's happiness is a base plus the components the has table
+ * gives, clamped to 0–100. The weights are the people themselves: a tower with 200 residents
+ * counts ten times a row of 20.
+ *
+ * What is real today:
+ *
+ * - **taxes** — the building's own zone slider through the approved curve (+6 at 0 %, −25 at 30 %),
+ * - **funding cuts** — `budget.json → funding`, −13 when every service is at 0 %,
+ * - **pollution** — the Phase 4 air (wind east, fades over 400 m) and noise grids, −15 at full,
+ * - **sewage** — −10 while a building has gone without it (`sewage.md` §2).
+ *
+ * What is a placeholder until its phase owns it: **commute** (traffic, Phase 11), **crime**,
+ * **health** and **land value** (Phases 6–7), service **coverage** bonuses (Phase 6), **decrees**
+ * (P-5.6) and **disaster aftermath** (Phase 10). They add nothing today, so a new city's mood is
+ * the base plus its tax curve, which is exactly what the player can already change.
+ *
+ * Approval is derived, never stored, and never undoable (approval.md §11).
+ */
+
+export const APPROVAL = balance.approval;
+
+export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage';
+export const APPROVAL_REASONS: readonly ApprovalReasonId[] = ['taxes', 'funding', 'pollution', 'sewage'];
+
+export interface ApprovalGripe {
+  id: ApprovalReasonId;
+  /** How many approval points this complaint costs the city (always negative). */
+  amount: number;
+}
+
+export interface ApprovalReport {
+  /** 0–100, or null when nobody lives or works here yet (the HUD shows "—"). */
+  approval: number | null;
+  /** Each complaint's contribution, averaged over the city and weighted by people. */
+  reasons: Record<ApprovalReasonId, number>;
+  /** The worst complaints, most unhappy first — at most `balance.approval.gripes`. */
+  gripes: ApprovalGripe[];
+  /** The people the average was weighed by (residents plus jobs). */
+  people: number;
+}
+
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+function emptyReasons(): Record<ApprovalReasonId, number> {
+  return { taxes: 0, funding: 0, pollution: 0, sewage: 0 };
+}
+
+/** Would the pollution grids show anything at all? A brand-new city skips the work. */
+function hasPollutionSource(world: TerrainWorld): boolean {
+  for (const building of world.buildings) {
+    if (building.state === 'built' && building.typeId === 'industry') return true;
+  }
+  for (const record of world.utilities) {
+    if (record.state !== 'running') continue;
+    const card = utilityCard(record.cardId);
+    if ((card?.airPollution ?? 0) > 0) return true;
+  }
+  // Roads make noise, so a paved city needs the grid even without any industry.
+  return world.roadCells.size > 0;
+}
+
+/** One value out of a pollution grid at a cell (the grid is coarser than the map). */
+function sampleGrid(state: PollutionState, world: TerrainWorld, grid: Float32Array, x: number, z: number): number {
+  const res = state.res;
+  const gx = Math.min(res - 1, Math.max(0, Math.floor((x * res) / world.size)));
+  const gz = Math.min(res - 1, Math.max(0, Math.floor((z * res) / world.size)));
+  return grid[gz * res + gx];
+}
+
+/**
+ * The pollution complaint for one building: whichever is worse, the smog it sits in (a home at
+ * `smogThreshold` is "in smog" for the air layer) or the noise at its door. The spec gives one
+ * −15 line, not two, so the worse of the two is charged once.
+ */
+function pollutionPenalty(state: PollutionState | null, world: TerrainWorld, building: BuildingRecord): number {
+  if (!state) return 0;
+  const x = (building.x0 + building.x1 + 1) / 2;
+  const z = (building.z0 + building.z1 + 1) / 2;
+  const air = sampleGrid(state, world, state.air, x, z) / pollutionData.air.smogThreshold;
+  // A quiet street is not pollution: noise only counts once it passes the annoyance line.
+  const above = APPROVAL.pollution.noiseAbove;
+  const noise = (sampleGrid(state, world, state.noise, x, z) - above) / (APPROVAL.pollution.noiseFull - above);
+  const worst = clamp(Math.max(air, noise), 0, 1);
+  const penalty = APPROVAL.pollution.approvalAtFull * worst;
+  // No pollution is 0, not −0 (so the panel and the tests read a plain zero).
+  return penalty === 0 ? 0 : round1(penalty);
+}
+
+/** One building's happiness and the components that made it (approval.md §19). */
+export interface BuildingHappiness {
+  happiness: number;
+  reasons: Record<ApprovalReasonId, number>;
+}
+
+export function buildingHappiness(world: TerrainWorld, building: BuildingRecord, pollution = true): BuildingHappiness {
+  const grid = pollution && hasPollutionSource(world) ? pollutionGrids(world) : null;
+  return buildingHappinessWithGrid(world, building, grid);
+}
+
+function buildingHappinessWithGrid(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  grid: PollutionState | null,
+): BuildingHappiness {
+  const reasons = emptyReasons();
+  reasons.taxes = taxApproval(world.economy.taxRates[taxZoneOf(building)]);
+  reasons.funding = fundingApproval(world.economy.funding);
+  reasons.pollution = pollutionPenalty(grid, world, building);
+  reasons.sewage = building.noSewageDays > 0 ? -sewageData.noSewage.happinessPenalty : 0;
+  const happiness = clamp(
+    APPROVAL.base + reasons.taxes + reasons.funding + reasons.pollution + reasons.sewage,
+    APPROVAL.min,
+    APPROVAL.max,
+  );
+  return { happiness: round1(happiness), reasons };
+}
+
+interface CacheEntry {
+  world: TerrainWorld;
+  key: string;
+  report: ApprovalReport;
+}
+
+let cache: CacheEntry | null = null;
+
+/** Anything that can move the mood: the world, the tax sliders, the funding sliders. */
+function cacheKey(world: TerrainWorld): string {
+  const rates = world.economy.taxRates;
+  const funding = world.economy.funding;
+  const fundingKey = Object.keys(funding)
+    .sort()
+    .map((id) => `${id}=${funding[id]}`)
+    .join(',');
+  return [
+    world.revision,
+    world.buildingRevision,
+    world.utilityRevision,
+    world.population,
+    rates.homes,
+    rates.shops,
+    rates.offices,
+    rates.industry,
+    fundingKey,
+  ].join(':');
+}
+
+/**
+ * The city's mood: weighted building happiness, the complaint behind it, and the top gripes.
+ * Cached per change, because the HUD asks four times a second and the pollution grid is not free.
+ */
+export function approvalReport(world: TerrainWorld): ApprovalReport {
+  const key = cacheKey(world);
+  if (cache && cache.world === world && cache.key === key) return cache.report;
+
+  const grid = hasPollutionSource(world) ? pollutionGrids(world, { rain: false }) : null;
+  const totals = emptyReasons();
+  let weight = 0;
+  let happiness = 0;
+
+  for (const building of world.buildings) {
+    const people = building.residents + building.jobs;
+    if (people <= 0) continue;
+    const happinessOf = buildingHappinessWithGrid(world, building, grid);
+    totals.taxes += happinessOf.reasons.taxes * people;
+    totals.funding += happinessOf.reasons.funding * people;
+    totals.pollution += happinessOf.reasons.pollution * people;
+    totals.sewage += happinessOf.reasons.sewage * people;
+    weight += people;
+    happiness += happinessOf.happiness * people;
+  }
+
+  if (weight === 0) {
+    // Nobody lives here yet: the HUD shows "—" (approval.md §4).
+    const report: ApprovalReport = { approval: null, reasons: emptyReasons(), gripes: [], people: 0 };
+    cache = { world, key, report };
+    return report;
+  }
+
+  const reasons = emptyReasons();
+  for (const id of APPROVAL_REASONS) reasons[id] = round1(totals[id] / weight);
+  const approval = Math.round(clamp(happiness / weight, APPROVAL.min, APPROVAL.max));
+  const gripes = APPROVAL_REASONS.filter((id) => reasons[id] < 0)
+    .sort((a, b) => reasons[a] - reasons[b])
+    .slice(0, APPROVAL.gripes)
+    .map((id) => ({ id, amount: reasons[id] }));
+  const report: ApprovalReport = { approval, reasons, gripes, people: weight };
+  cache = { world, key, report };
+  return report;
+}
+
+/** The number the HUD shows, or null when the city is empty. */
+export function approvalOf(world: TerrainWorld): number | null {
+  return approvalReport(world).approval;
+}
+
+/** The top gripes in plain terms (approval.md §2), worst first. */
+export function approvalBreakdown(world: TerrainWorld): ApprovalGripe[] {
+  return approvalReport(world).gripes;
+}
+
+/** Test hook: drop the memo so a probe starts from the world as it stands. */
+export function resetApprovalCache(): void {
+  cache = null;
+}
