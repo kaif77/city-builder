@@ -1,6 +1,8 @@
 import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
+import type { SavedEconomy } from '../engine/budget';
+import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
 export const GAME_VERSION = savesConfig.gameVersion;
@@ -40,6 +42,12 @@ export type SavedBuildings = unknown[];
 export type SavedUtilities = unknown[];
 export type SavedPowerLines = unknown[];
 
+/** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
+export interface SavedBudget {
+  treasury: number;
+  economy: SavedEconomy;
+}
+
 export interface SaveData {
   saveVersion: number;
   gameVersion: string;
@@ -50,7 +58,7 @@ export interface SaveData {
   buildings: SavedBuildings;
   utilities: SavedUtilities;
   powerLines: SavedPowerLines;
-  budget: { treasury: number };
+  budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
   preferences: { language: string };
@@ -88,7 +96,20 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     buildings: [],
     utilities: [],
     powerLines: [],
-    budget: { treasury: overrides.money ?? 100000 },
+    budget: {
+      treasury: overrides.money ?? 100000,
+      economy: {
+        taxRates: {
+          homes: budgetConfig.taxes.defaultRate,
+          shops: budgetConfig.taxes.defaultRate,
+          offices: budgetConfig.taxes.defaultRate,
+          industry: budgetConfig.taxes.defaultRate,
+        },
+        funding: {},
+        warning: 'none',
+        warningDays: 0,
+      },
+    },
     loans: [],
     time: createClock(),
     preferences: { language: overrides.language ?? 'en' },

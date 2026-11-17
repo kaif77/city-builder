@@ -1,5 +1,6 @@
 import { createClock } from '../engine/clock';
 import roadsConfig from '../data/roads.json';
+import budgetConfig from '../data/budget.json';
 import { CURRENT_SAVE_VERSION } from './schema';
 
 export type RawSave = Record<string, unknown>;
@@ -134,6 +135,28 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   },
   // 6 -> 7: utilities and power lines (Phase 4). Older saves simply have none, and every building
   // in them stays as it was — a save made before Phase 4 needs no utility to keep its people.
+  7: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 8;
+    const budget = (next.budget ?? {}) as { economy?: unknown };
+    if (!budget.economy || typeof budget.economy !== 'object') {
+      next.budget = {
+        ...budget,
+        economy: {
+          taxRates: {
+            homes: budgetConfig.taxes.defaultRate,
+            shops: budgetConfig.taxes.defaultRate,
+            offices: budgetConfig.taxes.defaultRate,
+            industry: budgetConfig.taxes.defaultRate,
+          },
+          funding: {},
+          warning: 'none',
+          warningDays: 0,
+        },
+      };
+    }
+    return next;
+  },
   6: (save) => {
     const next: RawSave = { ...save };
     next.saveVersion = 7;

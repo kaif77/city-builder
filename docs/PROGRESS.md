@@ -1,6 +1,30 @@
 # Progress
 
-Last updated: 2026-11-17 (**Phase 4 approved by the owner and committed (`1ee456a`). The water-tower road rule was settled the same day: every plant needs a street within one tile, now written in four specs and shown in the game. Phase 5 plan written; Phase 5 build waits for the owner's "go".**)
+Last updated: 2026-11-17 (**Phase 4 approved and committed; Phase 5 started — piece P-5.1 (the money engine and the midnight close) is built, green on lint, `tsc -b`, 981 unit tests, the new browser test and the build, and **UNREVIEWED by Claude**. Nothing committed yet.**)
+
+**P-5.1 — the money engine and the daily close (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city now earns and
+spends money every game day:
+
+- `src/data/budget.json` holds every number: the tax base (0.21 per resident or job per point), the four zone wealth
+  multipliers (homes 1, shops 1.2, offices 1.35, industry 1.1), the approval curve, upkeep (0.05 per resident, 0.04
+  per job, 0–2 per building, plants from their own card data, roads from `upkeepPerTile`), and the failure ladder
+  (second warning at 10 days, approval −3, credit −1).
+- `src/engine/budget.ts`: `collectTaxes`, `payUpkeep` (buildings, plants, road cells), `budgetForecast` ("growing",
+  "lasts N more days", "empty") and `closeDay` — the midnight close that moves the treasury once and counts days in
+  the red for the warning ladder. Sandbox (`treasury === null`) closes nothing and charges nothing.
+- New cities start at the owner's **5 %** on all four sliders (`DECISIONS` 2026-11-17).
+- Save **version 8**: the `budget` block gains `taxRates`, `funding`, `warning` and `warningDays`, with a 7 → 8
+  migration that seeds 5 %; old saves load with the default and keep their treasury.
+- The game posts "Yesterday's balance: {n}" in the feed at each midnight, and the day close is not an undoable
+  command (a budget-taxes rule), so undoing never refunds a day of upkeep.
+
+*Checks*: `npm run lint` clean · `npx tsc -b` clean · `npx vitest run` **981 passed / 53 files** (12 new in
+`src/engine/budget.test.ts`) · `npm run build` OK · new browser test `tests/e2e/phase5.spec.ts` **1 passed** (a
+Classic day at ×4 takes its road upkeep and posts the balance; the console stays empty).
+
+*Known limits*: the Budget panel is P-5.7, so the numbers are only visible through the feed post today; the warning
+ladder is counted but does nothing until P-5.8; service funding is an empty record until P-5.3; nothing writes a
+save from the live world yet (the save bridge is still only schema + migrations, as in Phase 4).
 
 **Phase 4 approved (owner, 2026-11-17) and committed** as `1ee456a` (54 files). The owner then asked for the one
 open rule to be picked a side on, so it is settled: **a utility building runs only when a street is within one

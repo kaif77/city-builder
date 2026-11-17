@@ -15,6 +15,38 @@ Important choices and why, newest first.
 
 No game code changed by these decisions. The builder now waits for the owner's "go".
 
+## 2026-11-17 — P-5.1 money model
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Tax base is one number (0.21) times a zone wealth multiplier** (homes 1, shops 1.2, offices 1.35, industry 1.1). | `budget-taxes.md` gives one base per resident per point; the multipliers are the spec's own "wealth factor" made explicit and data-driven, so a shop with 4 jobs pays more than 4 homes' residents. |
+| 2 | **Upkeep is per resident, per job, a small per-building base, the plant's own `upkeep`, and each road edge's `upkeepPerTile` × its cells.** | Every number already existed in data for plants and roads; residents and jobs are what actually grow, so tying upkeep to them keeps a big city expensive without a per-card table of 40 values. |
+| 3 | **The close runs when `clock.day` changes**, once per elapsed day, and posts one balance line. | The clock is the only true "midnight"; a paused clock closes nothing, and several missed days close in order so the treasury never skips a day. |
+| 4 | **The close is not an undoable command.** | `budget-taxes.md` §11 says undo never refunds taxes or upkeep; money moved outside the command bus keeps the undo history honest. |
+| 5 | **Sandbox closes nothing** (`treasury === null`). | Sandbox is a design toy: no taxes, no upkeep, no warnings, and the HUD keeps saying "Sandbox". |
+| 6 | **The money block lives in the save as `budget.economy` (version 8).** | One migration seeds the 5 % rates and the empty funding record; P-5.2, P-5.3, P-5.5 and P-5.8 fill fields that are already there instead of bumping the version again. |
+
+## 2026-11-17 — Phase 5 failure ladder: two warnings, then the mode takeover
+
+**Owner:** "Go with two warnings then the existing takeover." Money never ends a Classic or Tough game by itself.
+
+| Step | When | Effect |
+| --- | --- | --- |
+| Warning 1 | treasury first goes below 0 | feed post "The treasury is empty — take a loan, raise taxes or cut spending"; **new builds refused** (`msg.money.inTheRed`) and nothing charged; bulldoze, undo and panel changes still work |
+| Warning 2 | still below 0 after `budget.failure.secondWarningDays` (PROPOSED 10 game days) | sterner post, approval −3, credit rating −1, once only |
+| Recovery | treasury ≥ 0 at a close | both warnings clear, the build block lifts |
+| The end | never from money | the existing mode rule only: voted out / taken over after 12 months of low approval in Classic, 6 months in Tough (`game-modes.md`) |
+
+Why: `budget-taxes.md` already puts a negative treasury on a ladder and `game-modes.md` already ends a game on
+approval, so this adds warnings without a second ending rule. Sandbox keeps no warnings and no block. Written into
+`docs/phases/phase-5.md` (pieces P-5.1 and P-5.8 and the rules to test).
+
+## 2026-11-17 — Phase 5 starter tax rate
+
+**Owner:** "5% tax" — a new city starts with all four tax sliders (homes, shops, offices, industry) at **5 %**, not
+the 9 % the approval curve calls neutral. Reason: a friendlier first hour; the player raises the rates once the
+first service bill arrives. Written into `docs/phases/phase-5.md`; the tax curve itself is unchanged.
+
 ## 2026-11-17 — Phase 4 build choices (Freebuff, unreviewed by Claude)
 
 Choices made while building P-4.1 … P-4.6 that the specs did not settle.

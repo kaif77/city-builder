@@ -548,7 +548,8 @@
     "powerLine": "Power line: {n} pylons",
     "sewageEmpty": "Homes emptied: no sewage for {n} of them",
     "utilityWaiting": "A new building is waiting for its utility",
-    "utilityNoRoad": "{name} needs a road beside it to run"
+    "utilityNoRoad": "{name} needs a road beside it to run",
+    "balance": "Yesterday's balance: {amount}"
   },
   "junction": {
     "popover": {

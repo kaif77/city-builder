@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { flatWorld } from '../test/worlds';
+import type { BuildingRecord } from './buildings';
+import {
+  applySavedEconomy,
+  budgetForecast,
+  closeDay,
+  collectTaxes,
+  defaultEconomy,
+  defaultTaxRates,
+  economyToSave,
+  payUpkeep,
+  taxZoneOf,
+} from './budget';
+import { applyMigrations } from '../save/migrations';
+import { BUDGET } from './budget';
+
+type World = ReturnType<typeof flatWorld>;
+
+function addBuilding(
+  world: World,
+  id: string,
+  typeId: string,
+  residents: number,
+  jobs: number,
+  x = 4,
+  z = 4,
+): BuildingRecord {
+  const record: BuildingRecord = {
+    id,
+    typeId,
+    densityId: 'low',
+    nameKey: `building.name.${typeId}`,
+    form: 'house',
+    zoneValue: 0,
+    x0: x,
+    z0: z,
+    x1: x,
+    z1: z,
+    cells: [{ x, z }],
+    floors: 1,
+    level: 1,
+    state: 'built',
+    builtDay: 1,
+    daysLeft: 0,
+    moveInLeft: 0,
+    capacity: residents + jobs,
+    residents,
+    jobs,
+    placedBy: 'growth',
+    cardId: null,
+    variant: 0,
+    front: 'S',
+    paid: 0,
+    placedDay: 0,
+    noSewageDays: 0,
+  };
+  world.buildings.push(record);
+  world.addBuildingCell(x, z, record.nameKey, id);
+  if (typeId === 'homes') world.population += residents;
+  world.touchBuildings();
+  return record;
+}
+
+
+/** Lay a real street edge (the graph keeps `roadCells` in step, so upkeep and lots both see it). */
+function street(world: World, x0: number, x1: number, z: number): void {
+  const cells: number[] = [];
+  for (let x = x0; x <= x1; x += 1) cells.push(z * world.size + x);
+  const cell = world.cellMeters;
+  world.roads.apply({
+    addNodes: [
+      { id: 'n1', x: x0 * cell, y: world.cellHeight(x0, z), z: (z + 1) * cell },
+      { id: 'n2', x: (x1 + 1) * cell, y: world.cellHeight(x1, z), z: (z + 1) * cell },
+    ],
+    removeNodes: [],
+    removeEdges: [],
+    addEdges: [
+      {
+        id: 'e1',
+        from: 'n1',
+        to: 'n2',
+        typeId: 'street',
+        curve: null,
+        profile: 'follow',
+        levels: [],
+        surface: 'asphalt',
+        sideL: 'auto',
+        sideR: 'auto',
+        builtDay: 1,
+        cells,
+      },
+    ],
+  });
+}
+
+describe('taxes (P-5.1)', () => {
+  it('pays per resident times the zone multiplier, the base and the slider points', () => {
+    const world = flatWorld({ size: 16 });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    // 10 residents × 0.21 × 1 × 5 points (the owner's starting rate) = 10.5
+    expect(collectTaxes(world).byZone.homes).toBe(10.5);
+    world.economy.taxRates.homes = 10;
+    expect(collectTaxes(world).byZone.homes).toBe(21);
+    world.economy.taxRates.homes = 0;
+    expect(collectTaxes(world).total).toBe(0);
+  });
+
+  it('taxes jobs by their own zone multiplier and adds the zones up', () => {
+    const world = flatWorld({ size: 16 });
+    addBuilding(world, 's1', 'shops', 0, 4, 4, 4);
+    addBuilding(world, 'i1', 'industry', 0, 10, 6, 4);
+    const taxes = collectTaxes(world);
+    // shops: 4 × 0.21 × 1.2 × 5 = 5.04 · industry: 10 × 0.21 × 1.1 × 5 = 11.55
+    expect(taxes.byZone.shops).toBe(5.04);
+    expect(taxes.byZone.industry).toBe(11.55);
+    expect(taxes.total).toBe(16.59);
+  });
+
+  it('skips a building still going up and treats an unusual type as a shop', () => {
+    const world = flatWorld({ size: 16 });
+    const home = addBuilding(world, 'h1', 'homes', 10, 0);
+    home.state = 'constructing';
+    addBuilding(world, 'p1', 'park', 0, 3, 6, 4);
+    expect(collectTaxes(world).byZone.homes).toBe(0);
+    expect(taxZoneOf(world.buildings[1])).toBe('shops');
+    expect(collectTaxes(world).byZone.shops).toBeGreaterThan(0);
+  });
+});
+
+describe('upkeep (P-5.1)', () => {
+  it('charges buildings, road tiles and finished plants once a day', () => {
+    const world = flatWorld({ size: 16 });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    street(world, 2, 6, 2);
+    world.utilities.push({
+      id: 'u1',
+      cardId: 'waterTower',
+      categoryId: 'water',
+      nameKey: 'utility.name.waterTower',
+      x0: 8,
+      z0: 8,
+      x1: 9,
+      z1: 9,
+      cells: [
+        { x: 8, z: 8 },
+        { x: 9, z: 8 },
+        { x: 8, z: 9 },
+        { x: 9, z: 9 },
+      ],
+      state: 'running',
+      daysLeft: 0,
+      builtDay: 1,
+      paid: 0,
+      stored: 0,
+    });
+
+    const upkeep = payUpkeep(world);
+    // 10 residents × 0.05 = 0.5 · 5 street tiles × 0.5 = 2.5 · water tower 30 a day
+    expect(upkeep.buildings).toBe(0.5);
+    expect(upkeep.roads).toBe(2.5);
+    expect(upkeep.utilities).toBe(30);
+    expect(upkeep.total).toBe(33);
+  });
+
+  it('waits for construction and only charges roads that exist', () => {
+    const world = flatWorld({ size: 16 });
+    expect(payUpkeep(world).total).toBe(0);
+    const home = addBuilding(world, 'h1', 'homes', 10, 0);
+    home.state = 'constructing';
+    expect(payUpkeep(world).buildings).toBe(0);
+  });
+});
+
+describe('the daily close (P-5.1)', () => {
+  it('moves the treasury once by the day net, and says what happened', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    const before = world.treasury as number;
+    const day = closeDay(world, 3);
+    expect(day).not.toBeNull();
+    expect(day!.income).toBe(10.5);
+    expect(day!.expenses).toBe(0.5);
+    expect(day!.net).toBe(10);
+    expect(world.treasury).toBe(before + 10);
+    closeDay(world, 4);
+    expect(world.treasury).toBe(before + 20);
+  });
+
+  it('counts days in the red for the warning ladder and clears them on recovery', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.treasury = 0;
+    // Ten street tiles cost 5 a day, and nobody pays tax.
+    street(world, 2, 11, 2);
+    closeDay(world, 2);
+    closeDay(world, 3);
+    expect(world.treasury).toBeLessThan(0);
+    expect(world.economy.warningDays).toBe(2);
+    world.economy.taxRates.homes = 0;
+    world.treasury = 100;
+    closeDay(world, 4);
+    expect(world.economy.warningDays).toBe(0);
+    expect(world.economy.warning).toBe('none');
+  });
+
+  it('charges nothing and closes nothing in Sandbox', () => {
+    const world = flatWorld({ size: 16, mode: 'sandbox' });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    expect(world.treasury).toBeNull();
+    expect(closeDay(world, 2)).toBeNull();
+    expect(world.treasury).toBeNull();
+  });
+});
+
+describe('the forecast (P-5.1)', () => {
+  it('reads growing, lasts N more days, or empty', () => {
+    const world = flatWorld({ size: 32, mode: 'classic' });
+    addBuilding(world, 'h1', 'homes', 10, 0);
+    expect(budgetForecast(world).status).toBe('growing');
+    expect(budgetForecast(world).daysLeft).toBeNull();
+
+    // Thirty street tiles cost 15 a day against 10.5 of tax, so the city is draining.
+    street(world, 2, 31, 2);
+    const draining = budgetForecast(world);
+    expect(draining.net).toBeLessThan(0);
+    expect(draining.status).toBe('lasts');
+    expect(draining.daysLeft).toBe(Math.floor((world.treasury as number) / -draining.net));
+
+    world.treasury = -5;
+    expect(budgetForecast(world).status).toBe('empty');
+    expect(budgetForecast(world).daysLeft).toBe(0);
+  });
+});
+
+describe('the money block in a save (P-5.1)', () => {
+  it('starts a new city at the owner rate of 5 % on every slider', () => {
+    expect(defaultEconomy().taxRates).toEqual(defaultTaxRates());
+    expect(defaultTaxRates()).toEqual({ homes: 5, shops: 5, offices: 5, industry: 5 });
+  });
+
+  it('round-trips through the save and clamps junk rates', () => {
+    const world = flatWorld({ size: 16 });
+    world.economy.taxRates.homes = 12;
+    expect(economyToSave(world).taxRates.homes).toBe(12);
+
+    const loaded = flatWorld({ size: 16 });
+    applySavedEconomy(loaded, { taxRates: { homes: 90, shops: -4, offices: 'x' }, warning: 'second', warningDays: 3 });
+    expect(loaded.economy.taxRates.homes).toBe(BUDGET.taxes.maxRate);
+    expect(loaded.economy.taxRates.shops).toBe(BUDGET.taxes.minRate);
+    expect(loaded.economy.taxRates.offices).toBe(5);
+    expect(loaded.economy.warning).toBe('second');
+    expect(loaded.economy.warningDays).toBe(3);
+    applySavedEconomy(loaded, null);
+    expect(loaded.economy.taxRates.industry).toBe(5);
+    expect(loaded.economy.warning).toBe('none');
+  });
+
+  it('loads a version 7 save with the 5 % default', () => {
+    const migrated = applyMigrations({
+      saveVersion: 7,
+      meta: { id: 'old', name: 'Old', mode: 'classic', mapId: 'green-valley', mapSize: 128 },
+      world: { seed: 1 },
+      roads: { nodes: [], edges: [], nextNode: 1, nextEdge: 1 },
+      zones: { tiles: [] },
+      buildings: [],
+      utilities: [],
+      powerLines: [],
+      budget: { treasury: 1234 },
+      loans: [],
+      time: {},
+      preferences: { language: 'en' },
+    });
+    expect(migrated.saveVersion).toBe(8);
+    const budget = migrated.budget as { treasury: number; economy: { taxRates: { homes: number } } };
+    expect(budget.treasury).toBe(1234);
+    expect(budget.economy.taxRates.homes).toBe(5);
+  });
+
+});

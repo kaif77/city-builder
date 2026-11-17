@@ -81,6 +81,7 @@ import {
   solveUtilities,
   type UtilityCategoryId,
 } from '../engine/utilities';
+import { closeDay } from '../engine/budget';
 import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
@@ -343,6 +344,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** Idle days per lot, and the last day the lots were counted (P-3.3 decay). */
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
+  const budgetDayRef = useRef(clockRef.current.day);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
   const growthDayRef = useRef(clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY);
   const [zonePick, setZonePick] = useState({ typeId: ZONE_TYPES[0].id, densityId: ZONE_DENSITIES[0].id });
@@ -623,6 +625,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     lotDayRef.current = clock.day;
     advanceLotDays(days);
   }, [advanceLotDays, clock.day]);
+
+  // The money close runs at midnight (budget-taxes §2): taxes in, upkeep out, one post per day. A
+  // Sandbox city has no treasury, so `closeDay` returns null and nothing is charged.
+  useEffect(() => {
+    const days = clock.day - budgetDayRef.current;
+    if (days <= 0) return;
+    budgetDayRef.current = clock.day;
+    let closed = null as ReturnType<typeof closeDay>;
+    for (let index = days; index >= 1; index -= 1) {
+      closed = closeDay(world, clock.day - index + 1) ?? closed;
+    }
+    if (!closed) return;
+    showToast(t('toast.balance', { amount: formatMoney(closed.net) }));
+    afterHistory();
+  }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
 
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).

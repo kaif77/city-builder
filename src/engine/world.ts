@@ -1,4 +1,6 @@
 import balance from '../data/balance.json';
+import budgetConfig from '../data/budget.json';
+import type { EconomyState } from './budget';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
@@ -118,6 +120,18 @@ export class TerrainWorld {
 
   treasury: number | null;
   population = 0;
+  /** Tax rates, service funding and the treasury warning (Phase 5). Saved with the city. */
+  economy: EconomyState = {
+    taxRates: {
+      homes: budgetConfig.taxes.defaultRate,
+      shops: budgetConfig.taxes.defaultRate,
+      offices: budgetConfig.taxes.defaultRate,
+      industry: budgetConfig.taxes.defaultRate,
+    },
+    funding: {},
+    warning: 'none',
+    warningDays: 0,
+  };
   styleId: string;
 
   private readonly occupancy = new Map<number, Occupant>();

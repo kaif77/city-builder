@@ -1,0 +1,39 @@
+{
+  "_note": "Every number the Phase 5 money rules use (P-5.1). Starting values the owner can tune; none live in code.",
+  "taxes": {
+    "defaultRate": 5,
+    "minRate": 0,
+    "maxRate": 30,
+    "angerAbove": 14,
+    "basePerPoint": 0.21,
+    "wealthMultiplier": {
+      "homes": 1,
+      "shops": 1.2,
+      "offices": 1.35,
+      "industry": 1.1
+    },
+    "approvalCurve": [
+      { "rate": 0, "approval": 6 },
+      { "rate": 5, "approval": 4 },
+      { "rate": 9, "approval": 0 },
+      { "rate": 14, "approval": -4 },
+      { "rate": 20, "approval": -14 },
+      { "rate": 30, "approval": -25 }
+    ]
+  },
+  "upkeep": {
+    "perResident": 0.05,
+    "perJob": 0.04,
+    "buildingByType": {
+      "homes": 0,
+      "shops": 1,
+      "offices": 1,
+      "industry": 2
+    }
+  },
+  "failure": {
+    "secondWarningDays": 10,
+    "secondWarningApproval": -3,
+    "secondWarningCredit": -1
+  }
+}
