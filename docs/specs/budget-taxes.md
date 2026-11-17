@@ -1,6 +1,6 @@
 # Budget & Taxes
 
-Status: approved (owner, 2026-11-17, as written) · Phase: 5 · Owner sign-off: ☑ · Built so far: P-5.1 to P-5.7 (panel, overview, charts) · Related: [loans-credit](loans-credit.md), [approval](approval.md), [services](services.md), [policies](policies.md), [districts](districts.md)
+Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) · Phase: 5 · Owner sign-off: ☑ · Built so far: P-5.1 to P-5.8 (money engine, sliders, funding, approval, loans, policies, panel, failure ladder) · Related: [loans-credit](loans-credit.md), [approval](approval.md), [services](services.md), [policies](policies.md), [districts](districts.md)
 
 ## 1. Purpose
 Money is the main constraint. The budget shows where money comes from and goes, and lets the player set taxes and service funding to balance growth, happiness and the bank account.

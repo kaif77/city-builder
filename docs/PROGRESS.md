@@ -22,12 +22,46 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the service
-funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees and P-5.7 the budget
-panel & charts are built — green on lint, `tsc -b`, 1095 unit tests, the Phase 5 browser cases (7) and the build —
-and **UNREVIEWED by Claude**. P-5.1 to P-5.6 are committed (`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`,
-`1edec00`, `8fed194`, `1e37be4`, `9045549`); P-5.7 is not yet. The owner approved all four Phase 5 specs as written
-on 2026-11-17. Next: P-5.8 the failure ladder and the 50-year balance test.**)
+Last updated: 2026-11-17 (**Phase 5 built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
+budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
+tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
+(`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`, `1edec00`, `8fed194`, `1e37be4`, `9045549`, `6ad72af`,
+`ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
+written on 2026-11-17. Next: the phase finish (the reference comparison and the owner's play-test), then Phase 6
+(Services), whose eight specs are still **draft** and must be approved first.**)
+
+**P-5.8 — the failure ladder and the 50-year balance test (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The
+owner's 2026-11-17 rule, built: two warnings, then the game's existing takeover — money never ends a game.
+
+- **Warning 1** the first close that ends below zero: one feed line ("The treasury is empty — take a loan, raise
+  taxes or cut spending") and **no new build can start**. Every build refused by the ladder says so in its own
+  words (`msg.money.inTheRed`) instead of "not enough money", and charges nothing. Bulldoze, undo and every slider
+  keep working, and a free action (a drag over a road already there) is never refused.
+- **Warning 2** on the tenth consecutive red close (`budget.json → failure.secondWarningDays`): a sterner line,
+  **approval −3** and **credit rating −1**, once. If the bank already docked the rating for a missed payment that
+  same close, city hall does not dock it again — one step a day at most.
+- **Recovery** the first close at 0 or above clears both on that tick and lets building start again. Zero counts.
+- **Sandbox** has no close, no warning and no block. The stage is a state on the budget, never an undo step.
+- **The end is never money.** The mode's own takeover months are now data (`modes.json`: 12 Classic, 6 Tough, none
+  Sandbox) for Phase 12/14 to read; 400 red closes in a test leave the city on the second warning and nothing else.
+- **The budget panel shows the step** in a red banner under its tabs, on every tab, naming the day ("Day 3 of 10").
+- **The AGENTS.md 50-year rule**: `src/engine/balance.test.ts` grows a sample Classic city (a grid of streets and
+  four bands of zones on a 64 map) for **50 game years**, closing the books every day, and fails if money,
+  population or demand leaves the ranges in `balance.json → simulation`.
+
+*Checks*: lint clean · `tsc -b` clean · **1111 unit tests / 61 files** (11 new in `ladder.test.ts`, 1 new in
+`balance.test.ts`, 4 new `BudgetPanel` cases) · `npm run build` OK · **`tests/e2e/phase5.spec.ts` 8 passed** with
+one worker · pictures `docs/reviews/img/ui-failure-1440.png`, `ui-failure-375.png`, both looked at.
+
+*Found and fixed while playing*: the banner had to sit under the tabs rather than inside the Overview (a player on
+the Taxes tab would not see why nothing builds); a stretch that costs nothing is not refused; the shape planner's
+money-only filter had to learn the new reason key.
+
+*Open balance finding*: the 50-year sample builds out at 825 residents / 419 buildings in its first year and ends
+year 50 with about 48 million coins (upkeep per resident is 0.05 against 1.05 of tax at the 5 % start). The test's
+ceiling is 1e9 so it catches a runaway, but **money becomes easy for a built-out small city** — a Phase 6/16
+tuning question for the owner, noted in `docs/reviews/p-5.8-for-claude-review.md`.
 
 **P-5.7 — the budget panel and charts (Freebuff, 2026-11-17, UNREVIEWED by Claude).** One panel, four tabs:
 

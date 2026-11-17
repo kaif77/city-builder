@@ -1,6 +1,6 @@
 # Policies & Decrees
 
-Status: approved (owner, 2026-11-17, as written) · built & tested (P-5.6, 2026-11-17) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) · built & tested (P-5.6, 2026-11-17) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
 
 > **Built in P-5.6.** The three effects whose systems exist today are live (approval, tax points, garbage); the six
 > rows that need Phase 6, 7 or 11 are in the data as `built: false`, shown greyed with the reason in the panel. District

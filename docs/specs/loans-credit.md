@@ -1,6 +1,6 @@
 # Loans & Credit Rating
 
-Status: approved (owner, 2026-11-17, as written) · built and tested 2026-11-17 (P-5.5, unreviewed by Claude) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [game-modes](game-modes.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) · built and tested 2026-11-17 (P-5.5, unreviewed by Claude) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [game-modes](game-modes.md), [approval](approval.md)
 
 ## 1. Purpose
 Loans let a growing city borrow for big projects and survive bad times. A credit rating rewards careful players with cheaper loans and punishes risky ones. Debt that runs out of control can end a Classic or Tough game.

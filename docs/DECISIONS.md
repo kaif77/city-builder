@@ -2,6 +2,23 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-5.8 how the failure ladder behaves
+
+The owner's 2026-11-17 decision (below, "two warnings, then the existing takeover") is now built.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The ladder lives in `src/engine/ladder.ts`, and the build check reads it from there.** | `roads.ts` and `utilities.ts` must ask the ladder before they charge, and `budget.ts` already imports `roads.ts`; a separate module keeps the import graph a tree (no cycle between the money engine and the road planner). |
+| 2 | **A refused build returns `msg.money.inTheRed` in place of `msg.money.notEnough`, inside the plan.** | The refusal has to happen before a command exists, or a refused build could still charge. One function (`buildRefusal`) decides, so every tool refuses with the same line and the hover pill already says it. |
+| 3 | **A cost of zero is never refused by the ladder.** | Dragging over a road that is already there, a free Sandbox action and a bulldoze refund are not "new builds"; refusing them would break undo and the no-op drag. |
+| 4 | **The ladder counts consecutive red closes, and warning 2 lands on the tenth.** | `secondWarningDays` is 10 and the first red close is day 1, so "still below zero after 10 days" is the tenth close. The engine test pins it; if the owner means the eleventh, it is a one-line change in `advanceWarning`. |
+| 5 | **The second warning's −3 approval is a flat component, not a gripe line.** | Same shape as a policy bonus (P-5.6): it is a state of the city, not a complaint with a system behind it, so `approvalBreakdown()`'s top three gripes stay real. It lifts by itself on the recovery close because it reads the budget's stage. |
+| 6 | **The credit step is skipped when the bank already docked the rating that day.** | P-5.5's rule is one step a day at most; a missed payment and the ladder's own step are two reasons for one bad day. City hall yields to the bank. |
+| 7 | **Recovery happens on the close, not on the purchase that brings the money back.** | The decision says "a close back at 0 or above clears both"; a loan taken at noon stops the bleeding but the block lifts at midnight with the books. The panel banner is the only thing that disappears then, so nothing surprising moves. |
+| 8 | **The takeover months are data in `modes.json` (`failureMonths`: 12 Classic, 6 Tough, null Sandbox) and nothing reads them yet.** | `game-modes.md` gives the numbers and the prompt requires them to be data, but the ending (12/6 months of low approval) belongs to Phase 12/14. Holding them now keeps money free of literals and gives that phase one place to read. |
+| 9 | **The 50-year test's ranges live in `balance.json → simulation`.** | AGENTS.md says balance numbers live in the data file; the sample's map size, years, and money / population / demand bounds are tuning, not code. The money ceiling is 1e9 (a runaway detector); the observed behaviour is recorded in `p-5.8-for-claude-review.md` as a balance finding. |
+| 10 | **Save version stays 8.** | `warning` and `warningDays` were written into `economy` by the 7 → 8 migration in P-5.1; this piece only starts moving them. An old or junk stage loads as `'none'`, and a cleared ladder loads with no days. |
+
 ## 2026-11-17 — P-5.7 how the budget panel, its history and its charts work
 
 | # | Decision | Why / effect |
