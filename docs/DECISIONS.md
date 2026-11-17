@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-5.5 how loans and the credit rating behave
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A loan's `remaining` is amount plus flat interest, and the daily payment is `remaining ÷ daysLeft`.** | Both numbers the spec states come out exactly: the payment is `(amount × (1+interest)) ÷ term` on day one, and the last payment is whatever is left, so a loan can never be left with a stray coin. Interest already paid is tracked per payment for the panel. |
+| 2 | **Early payoff charges the principal still owed plus the 2 % fee; the interest not yet charged is what the player saves.** | `loans-credit` §2 promises "shows interest saved", which is only true if settling stops the remaining interest. Interest is spread evenly over the term, so the share saved is `interest × daysLeft ÷ termDays`. |
+| 3 | **The rating rises one step after 30 days of on-time payments and falls one step on the first close that ends in the red, at most one step per day.** | §19 and §8 give the direction and the 30-day exploit guard but not the fall rate; one step per day keeps a single bad afternoon from emptying the ladder, and the miss counter still records every miss. |
+| 4 | **"Debt over income 3" is read as three years of tax income (365 days × the day's income).** | Measured per day, a 25,000 starter loan would be "reckless" for the first weeks of every city and the ladder would bottom out before the player could grow. Three years of income is the smallest reading that still punishes runaway borrowing (a 1,000,000 bond against a small city's tax base). |
+| 5 | **A missed payment is a close that ends below zero with a loan open; the payment is taken anyway and the shortfall goes to `arrears`, cleared on the first close in the black.** | §4 and the lifecycle say the payment is taken and the miss counted; the arrears figure is what the ladder (P-5.8) and the panel will read. |
+| 6 | **Taking a loan is one undo step, refused once the treasury has fallen below what it held after the loan.** | §11 asks for "undoable the same game hour if no money was spent since"; the treasury is the game's own record of spending, so no extra flag is needed and nothing has to be saved. |
+| 7 | **The live loans and the rating live in `budget.economy` (`loans`, `credit`), and save version stays 8.** | The phase plan says the economy block carries them; no version bump is needed because the 7 → 8 migration already builds that block, and a v8 save written before this piece loads with an empty list and the starting rating. The old top-level `loans: []` in the save shape is kept as an empty legacy field so older files still pass the shape check. |
+| 8 | **The Bank tab does not exist in Sandbox, and the bond counts as one of the three loans.** | `loans-credit` §9 hides loans in Sandbox; the spec's "max 3 active loans" is about debt, and a bond is debt — the alternative would let a city hold a million-coin bond beside three loans. |
+| 9 | **The rating is not part of approval in P-5.5.** | The approval spec lists no credit component; the ladder's own approval hit (−3 at the second warning) arrives with P-5.8. |
+
 ## 2026-11-17 — Phase 5 specs approved · P-5.4 how approval is worked out
 
 **Owner approved all four Phase 5 specs as written** (`budget-taxes`, `loans-credit`, `approval`, `policies`).

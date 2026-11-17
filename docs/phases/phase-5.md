@@ -1,6 +1,6 @@
 # Phase 5 — Economy
 
-Status: **building 2026-11-17 · all four specs approved by the owner 2026-11-17 · P-5.1 to P-5.4 built and UNREVIEWED by Claude** · Plan source:
+Status: **building 2026-11-17 · all four specs approved by the owner 2026-11-17 · P-5.1 to P-5.5 built and UNREVIEWED by Claude** · Plan source:
 *Agent Build Spec — Original City Builder.md* section 11 · Previous phase: Phase 4 (power, water, sewage, garbage,
 pollution, layers) approved by the owner 2026-11-17, committed `1ee456a`.
 
@@ -15,7 +15,7 @@ AGENTS.md: a feature's spec must be **approved** before it is built. **The owner
 | Spec | Status | What it covers |
 | --- | --- | --- |
 | [budget-taxes](../specs/budget-taxes.md) | approved | treasury, daily income and expenses, four 0–30 % tax sliders, service funding 0–100 %, the midnight close, the budget panel and charts |
-| [loans-credit](../specs/loans-credit.md) | approved | three loan sizes, up to three at once, AAA–D credit rating, early payoff, city bonds |
+| [loans-credit](../specs/loans-credit.md) | approved · built (P-5.5) | three loan sizes, up to three at once, AAA–D credit rating, early payoff, city bonds |
 | [approval](../specs/approval.md) | approved · built (P-5.4) | approval 0–100 % from happiness components, the tax curve, funding cuts, `approvalBreakdown()` top three gripes |
 | [policies](../specs/policies.md) | approved | city and district policies with a daily cost, one-day decrees with a 30-day cooldown |
 
@@ -56,7 +56,7 @@ Each piece is a session-sized step: data and rules first, panel second, tests al
 | P-5.2 **built 2026-11-17 (unreviewed by Claude)** | **Taxes.** Four sliders (homes, shops, offices, industry) 0–30 % with ₵/day and the approval effect on each row; `TaxRates` in the save; a rate above the anger line marks the city "residents are getting angry". | `src/engine/budget.ts`, `src/ui/BudgetPanel.tsx`, `src/save/schema.ts` |
 | P-5.3 **built 2026-11-17 (unreviewed by Claude)** | **Service funding.** 0–100 % per service, cost scaling, coverage shrink below 100 %, grumbling below 70 %, penalties at 0 %; utilities and roads join the same list. | `src/engine/budget.ts`, `src/engine/utilities.ts` (coverage multiplier), `src/ui/BudgetPanel.tsx` |
 | P-5.4 **built 2026-11-17 (unreviewed by Claude)** | **Approval and happiness.** `src/engine/approval.ts`: weighted happiness per building from the components in `balance.json → approval.*` (taxes curve, funding, pollution from Phase 4's grids, commute placeholder until Phase 11, crime/health/land value default until Phases 6–7), city approval, `approvalBreakdown()` top three gripes, and the HUD number replacing the fixed 100. | `src/engine/approval.ts`, `src/engine/approval.test.ts`, `src/ui/GameScreen.tsx` |
-| P-5.5 | **Loans and credit.** `src/data/loans.json` (three sizes, flat interest, terms, 2 % early-payoff fee), up to three loans, automatic daily payment, AAA–D rating from on-time payments, missed payments, debt/income and a negative treasury, city bonds at 10,000 residents. | `src/data/loans.json`, `src/engine/loans.ts`, `src/ui/BudgetsPanel.tsx` (loans tab) |
+| P-5.5 **built 2026-11-17 (unreviewed by Claude)** | **Loans and credit.** `src/data/loans.json` (three sizes, flat interest, terms, 2 % early-payoff fee), up to three loans, automatic daily payment, AAA–D rating from on-time payments, missed payments, debt/income and a negative treasury, city bonds at 10,000 residents. | `src/data/loans.json`, `src/engine/loans.ts`, `src/ui/BudgetsPanel.tsx` (loans tab) |
 | P-5.6 | **Policies and decrees.** `src/data/policies.json`, on/off with a daily cost, district scope where Phase 7's districts do not exist yet (city-wide first, district row hidden until then), one-day decrees with a 30-day cooldown. | `src/data/policies.json`, `src/engine/policies.ts`, `src/ui/PoliciesPanel.tsx` |
 | P-5.7 | **Budget panel and charts.** One panel with four tabs (Overview, Taxes, Funding, Policies) and a loans row, the 7-day income/expense chart after a week and the 12-month history, all numbers read from the engine, usable at 375 px. | `src/ui/BudgetPanel.tsx`, `src/styles.css`, `src/i18n/locales/en.json` |
 | P-5.8 | **Failure ladder and the second balance test.** The two-warning ladder above (feed posts, the build block, the second-warning approval and credit hits, recovery), then the *existing* mode takeover as the only ending — no money game-over screen. Sandbox untouched. Plus the AGENTS.md rule that a 50-game-year sample city stays inside sane money, population and demand ranges. | `src/engine/budget.ts`, `src/engine/balance.test.ts`, `src/ui/BudgetPanel.tsx` (the warning banner) |

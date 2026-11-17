@@ -23,9 +23,49 @@ under load — all reproduce on the clean baseline. The concurrent Phase 5 appro
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
 Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the service
-funding sliders and P-5.4 approval & happiness are built — green on lint, `tsc -b`, 1030 unit tests, the Phase 5
-browser cases and the build — and **UNREVIEWED by Claude**. P-5.1 and P-5.2 are committed (`2486ded`, `0646021`);
-P-5.3 and P-5.4 are not. The owner approved all four Phase 5 specs as written on 2026-11-17.**)
+funding sliders, P-5.4 approval & happiness and P-5.5 loans & credit are built — green on lint, `tsc -b`, 1061 unit
+tests, the Phase 5 browser cases (5) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.4 are committed
+(`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`); P-5.5 is not yet. The owner approved all four Phase 5 specs
+as written on 2026-11-17. Next: P-5.6 policies and decrees.**)
+
+**P-5.5 — loans and credit (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The bank is open:
+
+- **Three loans and a city bond** in `src/data/loans.json` (25,000 at 5 % over 20 days; 100,000 at 8 % over 40; 300,000
+  at 12 % over 80; a 1,000,000 bond at 6 % over 365 at 10,000 residents), at most **three at once**. The Budget panel
+  has a new **Loans** tab: a rating badge, your loans with their balance, daily payment and days left, and an offer
+  card per product with the Take it button or the reason it is closed.
+- **The money is real and every coin moves through `world.treasury`.** Taking a loan credits the treasury at once and
+  posts "The bank lent you ◉ 25,000."; the daily payment comes out by itself at the midnight close (after the day's
+  tax and upkeep), the last payment clears the loan, and one loan is **one undo step** while nothing has been paid for
+  since (`msg.undo.blockedByLater` after that, `loans-credit` §11).
+- **Early payoff** costs the principal still owed plus the **2 % fee** and says what it saved in interest; with too
+  little money the button waits and shows `msg.loans.short` with the exact shortfall.
+- **The AAA–D rating** (`src/engine/loans.ts`): thirty days of on-time payments raise it one step, a day that ends in
+  the red lowers it one step and adds to the arrears, and debt worth more than three years of tax income lowers it
+  too. The rating changes the interest (−2 points at AAA, +4 at C, +2 in Tough) and which products the bank sells
+  at all (none at D).
+- **Sandbox has no bank**: the tab does not exist and every rule refuses (`loans-credit` §9).
+- **Save version stays 8**; the `budget.economy` block gains `loans` and `credit` (rating, on-time days, misses,
+  arrears) with the 7 → 8 migration seeding an empty list at the starting rating, and a load-time default for v8 saves
+  written before this piece. A shorter older record (`amount`/`days`) loads as one active loan.
+
+*Checks*: lint clean · `tsc -b` clean · **1061 unit tests / 58 files** (27 new in `src/engine/loans.test.ts`: every
+size, the 4th loan, D, the locks, B and C, Sandbox, the interest table and Tough, the payoff fee and its saving,
+the shortfall, the last payment, the missed payment, the 30-day rise, the debt rule, one step a day, undo and its
+block, the save round trip and the old record, junk data, the panel numbers; 4 new `BudgetPanel` cases; the v7
+migration case now also checks `loans` and `credit`) · `npm run build` OK · **`tests/e2e/phase5.spec.ts` 5 passed**
+with one worker (the new case: Loans tab opens at A/Good with 0 of 3, Take it adds ◉ 25,000 to the treasury and a
+loan row, three loans close the bank with the max message, the layout fits 375 px, Pay off takes 25,500 back and the
+count drops to 2) · pictures `docs/reviews/img/ui-loans-1440.png`, `ui-loans-375.png`, both looked at.
+
+*Found while playing*: the "3 loans" refusal printed its own `{n}` (the engine never passed the number) — fixed and
+covered by the browser case; the loan row wrapped its name onto two lines on a phone — the row now stacks name,
+balance, button and detail.
+
+*Known limits*: the failure ladder (P-5.8) still owns the two warnings and the takeover, so a loan that ends the day in
+  the red only moves the rating today; the weekly budget script and the charts are P-5.7; refinancing and loan
+  consolidation (spec aspects 20–21) are event-only and not built; nothing writes a live save yet, so the loan block
+  is exercised by the engine tests only.
 
 **P-5.4 — approval and happiness (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city has a mood you can read and
 change:
