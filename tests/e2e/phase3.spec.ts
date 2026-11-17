@@ -972,6 +972,74 @@ test.describe('Phase 3 piece P-3.5: the Buildings panel and placed buildings', (
     expect(errors).toEqual([]);
   });
 
+  test('P-3.5 step 4: a wing, a cut and moving a placed house', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 10);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+
+    await page.keyboard.press('y');
+    await page.getByTestId('place-card-cottage').click();
+    await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+    await expect(page.getByTestId('toast')).toContainText('placed');
+    const read = () =>
+      page.evaluate(() =>
+        (window as unknown as {
+          __terra: { world: { buildings: Array<{ id: string; x0: number; z0: number; x1: number; z1: number; capacity: number }> } };
+        }).__terra.world.buildings.map((item) => ({
+          id: item.id,
+          x0: item.x0,
+          z0: item.z0,
+          x1: item.x1,
+          z1: item.z1,
+          capacity: item.capacity,
+        })),
+      );
+    expect((await read())[0]).toMatchObject({ x0: row.x + 2, x1: row.x + 3, z1: row.z + 2 });
+
+    // Shift+drag outward: a wing appears on that side and is paid for.
+    await page.keyboard.down('Shift');
+    await drag(page, await cellPoint(page, row.x + 3, row.z + 2), await cellPoint(page, row.x + 4, row.z + 2));
+    await page.keyboard.up('Shift');
+    await expect(page.getByTestId('toast')).toContainText('extended');
+    expect((await read())[0]).toMatchObject({ x0: row.x + 2, x1: row.x + 4 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/p35-wing.png' });
+
+    // Ctrl+drag inward: the wing is cut away again.
+    await page.keyboard.down('Control');
+    await drag(page, await cellPoint(page, row.x + 4, row.z + 1), await cellPoint(page, row.x + 3, row.z + 1));
+    await page.keyboard.up('Control');
+    await expect(page.getByTestId('toast')).toContainText('cut back');
+    expect((await read())[0]).toMatchObject({ x0: row.x + 2, x1: row.x + 3 });
+
+    // Move: the panel picks it up, the next click puts it down two cells away.
+    await page.getByTestId('place-move').click();
+    const pick = await cellPoint(page, row.x + 2, row.z + 1);
+    await page.mouse.move(pick.x, pick.y);
+    await expect(page.getByTestId('preview-label')).toContainText('pick it up');
+    await page.mouse.click(pick.x, pick.y);
+    await expect(page.getByTestId('place-move')).toHaveAttribute('aria-pressed', 'true');
+    const drop = await cellPoint(page, row.x + 6, row.z + 3);
+    await page.mouse.move(drop.x, drop.y);
+    await expect(page.getByTestId('preview-label')).toContainText('Move');
+    await page.mouse.click(drop.x, drop.y);
+    await expect(page.getByTestId('toast')).toContainText('moved');
+    expect((await read())[0]).toMatchObject({ x0: row.x + 6, z0: row.z + 3, x1: row.x + 7, z1: row.z + 4 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'docs/reviews/img/p35-moved.png' });
+
+    // One undo brings it home.
+    await page.getByTestId('undo').click();
+    expect((await read())[0]).toMatchObject({ x0: row.x + 2, z0: row.z + 1 });
+    expect(errors).toEqual([]);
+  });
+
   test('a card the city has not earned is locked and says what unlocks it', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });

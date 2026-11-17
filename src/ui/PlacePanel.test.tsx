@@ -19,6 +19,8 @@ const baseProps = {
   onFloors: () => undefined,
   onVariant: () => undefined,
   onRotateFront: () => undefined,
+  moving: false,
+  onMove: () => undefined,
   armed: true,
   mode: 'classic' as const,
   residents: 0,
@@ -79,6 +81,16 @@ describe('Buildings panel (P-3.5 step 3)', () => {
     expect(screen.getByTestId('place-front').textContent).toContain('East');
     fireEvent.click(screen.getByTestId('place-front'));
     expect(onRotateFront).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Move and reports the click, marking it while a building is in hand', () => {
+    const onMove = vi.fn();
+    const { rerender } = render(<PlacePanel {...baseProps} onMove={onMove} />);
+    expect(screen.getByTestId('place-move').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByTestId('place-move'));
+    expect(onMove).toHaveBeenCalledTimes(1);
+    rerender(<PlacePanel {...baseProps} onMove={onMove} moving />);
+    expect(screen.getByTestId('place-move').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('disables the look arrows for a card with one look', () => {

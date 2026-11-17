@@ -71,6 +71,8 @@ import { PlacePanel } from './PlacePanel';
 import {
   PLACE_TOOL,
   placeCommand,
+  planEdge,
+  planMove,
   planPlacement,
   planStretch,
   rotateFront,
@@ -343,6 +345,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const stretchRef = useRef<string | null>(null);
   /** The front the last preview showed, so R turns it from what is on screen. */
   const lastPlaceFrontRef = useRef<LotEdge | null>(null);
+  /** Which resize gesture a press on your own building began (P-3.5 steps 3–4). */
+  const edgeModeRef = useRef<'stretch' | 'wing' | 'cut'>('stretch');
+  /** Move mode: pick one of your buildings up, then put it down (P-3.5 step 4). */
+  const [moveStage, setMoveStage] = useState<'off' | 'pick' | 'place'>('off');
+  const moveStageRef = useRef(moveStage);
+  moveStageRef.current = moveStage;
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const movingIdRef = useRef<string | null>(null);
+  movingIdRef.current = movingId;
   /** A box over more than 10 road tiles, waiting for the player's Remove. */
   const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
   // Putting the bulldoze tool away always drops a pending box.
@@ -622,6 +633,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   useEffect(() => {
     placeDragRef.current = null;
     stretchRef.current = null;
+    setMoveStage('off');
+    setMovingId(null);
   }, [armedTool]);
 
   const handleUndo = useCallback(() => {
@@ -703,9 +716,62 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         variant: placePickRef.current.variant,
         front: placePickRef.current.front,
         stretchBuildingId: stretchRef.current,
+        moveStage: moveStageRef.current,
+        moveBuildingId: movingIdRef.current,
       });
     },
     [editorOptions, junctionOptions, world],
+  );
+
+  /** Put a picked-up building down at the click, charging the move fee when its people came along. */
+  const commitMove = useCallback(
+    (tile: TileCoord) => {
+      const id = movingIdRef.current;
+      const building = id ? world.buildingById(id) : undefined;
+      const stop = () => {
+        movingIdRef.current = null;
+        setMovingId(null);
+        setMoveStage('off');
+        refreshPreviewNow();
+      };
+      if (!building) {
+        stop();
+        return;
+      }
+      const plan = planMove(world, building, tile, {
+        mode: world.meta.mode,
+        money: world.treasury,
+        residents: world.population,
+      });
+      if (!plan) {
+        stop();
+        return;
+      }
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      // Put down exactly where it stood: nothing to move, nothing to charge.
+      if (plan.added.length === 0 && plan.removed.length === 0) {
+        stop();
+        return;
+      }
+      const command = stretchCommand(world, plan);
+      if (!command) {
+        stop();
+        return;
+      }
+      busRef.current.execute(command);
+      const name = String(t(plan.card.nameKey));
+      showToast(
+        plan.delta > 0
+          ? t('toast.buildingMoved', { name, cost: formatMoney(plan.delta) })
+          : t('toast.buildingMovedFree', { name }),
+      );
+      stop();
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
   );
 
   const onStrokeStart = useCallback(
@@ -721,8 +787,27 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       // A building card: the press is the anchor of the footprint, released to place (P-3.5).
       // Pressing one of your own placed buildings stretches it instead (step 3).
       if (tool === PLACE_TOOL) {
+        // Move mode is two clicks: pick a building up, then put it down (P-3.5 step 4).
+        if (moveStageRef.current === 'pick') {
+          const target = stretchTarget(world, tile);
+          if (!target) {
+            showToast(t('msg.place.movePickBad'));
+            return true;
+          }
+          movingIdRef.current = target.id;
+          setMovingId(target.id);
+          setMoveStage('place');
+          refreshPreviewNow();
+          return true;
+        }
+        if (moveStageRef.current === 'place') {
+          commitMove(tile);
+          return true;
+        }
         placeDragRef.current = tile;
         stretchRef.current = stretchTarget(world, tile)?.id ?? null;
+        // Shift adds a wing, Ctrl cuts a strip; a plain drag stretches a corner.
+        edgeModeRef.current = mods.shift ? 'wing' : mods.ctrl ? 'cut' : 'stretch';
         return true;
       }
       // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
@@ -765,7 +850,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       strokeStartRef.current = tile;
       return true;
     },
-    [afterHistory, editorOptions, getPreview, reasonText, showToast, t, world],
+    [afterHistory, commitMove, editorOptions, getPreview, refreshPreviewNow, reasonText, showToast, t, world],
   );
 
   const onStrokeTick = useCallback(
@@ -1146,12 +1231,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       // Pressing one of your own placed buildings: resize it where it stands (P-3.5 step 3).
       if (stretchId) {
         const building = world.buildingById(stretchId);
+        const resize = {
+          mode: world.meta.mode,
+          money: world.treasury,
+          residents: world.population,
+        };
+        const mode = edgeModeRef.current;
         const plan = building
-          ? planStretch(world, building, start, tile ?? start, {
-              mode: world.meta.mode,
-              money: world.treasury,
-              residents: world.population,
-            })
+          ? mode === 'stretch'
+            ? planStretch(world, building, start, tile ?? start, resize)
+            : planEdge(world, building, start, tile ?? start, mode, resize)
           : null;
         if (!building || !plan) return;
         if (!plan.allowed) {
@@ -1162,11 +1251,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         if (!command) return;
         busRef.current.execute(command);
         const name = String(t(plan.card.nameKey));
+        const grew = plan.kind === 'wing' ? 'toast.buildingWing' : 'toast.buildingStretched';
+        const shrank = plan.kind === 'cut' ? 'toast.buildingCut' : 'toast.buildingStretchedBack';
         showToast(
           plan.delta > 0
-            ? t('toast.buildingStretched', { name, cost: formatMoney(plan.delta) })
+            ? t(grew, { name, cost: formatMoney(plan.delta) })
             : plan.delta < 0
-              ? t('toast.buildingStretchedBack', { name, amount: formatMoney(-plan.delta) })
+              ? t(shrank, { name, amount: formatMoney(-plan.delta) })
               : t('toast.buildingStretchedFree', { name }),
         );
         afterHistory();
@@ -1335,6 +1426,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ...current,
       front: rotateFront(current.front ?? lastPlaceFrontRef.current ?? 'S'),
     }));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  /** The panel's Move button: pick a building up, or put the one in hand back down (P-3.5 step 4). */
+  const toggleMove = useCallback(() => {
+    movingIdRef.current = null;
+    setMovingId(null);
+    setMoveStage((current) => (current === 'off' ? 'pick' : 'off'));
     refreshPreviewNow();
   }, [refreshPreviewNow]);
 
@@ -1529,6 +1628,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        // A building in hand is put back first (P-3.5 step 4).
+        if (moveStageRef.current !== 'off') {
+          movingIdRef.current = null;
+          setMovingId(null);
+          setMoveStage('off');
+          refreshPreviewNow();
+          return;
+        }
         // The roundabout popover closes first, then the tool goes away (one Esc each).
         if (junctionOpen) {
           setJunctionOpen(null);
@@ -1850,6 +1957,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }),
     );
   };
+  /** The Move tool's pill: the pick hint, then the destination, its size and what it costs. */
+  const moveLabel = (result: PreviewResult): string => {
+    const info = result.move;
+    if (!info) return '';
+    if (info.stage === 'pick') {
+      if (!result.allowed) return reasonText(result.reasonKey ?? 'msg.place.movePickBad', result.reasonVars);
+      return String(t('place.movePick'));
+    }
+    if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
+    const name = String(t(info.nameKey));
+    const price =
+      info.delta > 0 ? t('place.toPay', { cost: formatMoney(info.delta) }) : t('place.noChange');
+    let text = String(
+      t('place.moveLive', { name, size: t('place.size', { w: info.w, d: info.d }), price }),
+    );
+    if (info.fee > 0) text += ` · ${t('place.moveFeeNote', { amount: formatMoney(info.fee) })}`;
+    if (result.warningKey) text += ` · ${t(result.warningKey)}`;
+    return text;
+  };
+
   /** The place tool's pill: the card, its size, its floors, its people and its price. */
   const placeLabel = (result: PreviewResult): string => {
     const info = result.place;
@@ -1905,6 +2032,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const previewText = preview
     ? noteShown
       ? String(pillNote)
+      : preview.result.move
+      ? moveLabel(preview.result)
       : preview.result.place
       ? placeLabel(preview.result)
       : preview.result.zone
@@ -2108,6 +2237,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           floors={placePick.floors}
           variant={placePick.variant}
           front={placePick.front}
+          moving={moveStage !== 'off'}
+          onMove={toggleMove}
           onFloors={stepPlaceFloors}
           onVariant={cyclePlaceVariant}
           onRotateFront={rotatePlaceFront}

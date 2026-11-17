@@ -1,6 +1,24 @@
 # Progress
 
-Last updated: 2026-11-16 (**P-3.5 step 3 — stretching a placed building, floors, front rotation and looks — by Freebuff, UNREVIEWED by Claude**)
+Last updated: 2026-11-16 (**P-3.5 step 4 — wing, cut and Move: P-3.5 finished — by Freebuff, UNREVIEWED by Claude**)
+
+**P-3.5 step 4 — wing, cut and move (Freebuff, 2026-11-16, UNREVIEWED by Claude):** the last three placed-building
+gestures. **Shift+drag** a placed building outward adds a strip on the side the drag went (the distance sets how many
+cells); **Ctrl+drag** inward takes a strip off the edge it moved away from. Both reuse the stretch planner and the
+stretch command, so they are **one undo step** with the price difference (charging or refunding) and every placement
+refusal; the opposite edge never moves, so the building stays where it stands. **Move** is a new button in the panel:
+press it, click one of your own placed buildings, then click an empty spot — it keeps its card, size, floors, look and
+front. Moving is free while empty or under construction and costs **25 % of its price once people have moved in**
+(spec aspect 21; the number lives in `placedBuildings.json` as `moveFeePercent`). Esc or the button again puts a held
+building back; a move that changes nothing is a silent no-op. **A whole building may be moved but not resized** (there
+is no eviction rule for shrinking a full house), which matches the spec's own split; DECISIONS records it. Tests:
+**923 unit / 50 files** (was 915/50; +7 in `placed.test.ts` for wing/cut/move money, limits, refusals and undo, +1 in
+`PlacePanel.test.tsx` for the Move button), browser P-3.5 group **6 passed** including the new step-4 case
+(Shift+drag wing, Ctrl+drag cut, Move pick + drop, Undo) with an empty console; lint, `tsc -b` and `npm run build`
+clean. Pictures `docs/reviews/img/p35-wing.png`, `p35-moved.png`; notes in `docs/reviews/p-3.5-for-claude-review.md`
+§step 4. **Added to the Claude test queue.** **P-3.5 is finished**; next is **P-3.7 (model hookup slice)**, then P-3.6
+(phase finish).
+
 
 **P-3.5 step 3 — stretch, floors, front and looks (Freebuff, 2026-11-16, UNREVIEWED by Claude):** the placed
 building is now shapeable. **`[` / `]`** set its floors (clamped to the card, `msg.place.floorLimit` at the

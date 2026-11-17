@@ -18,7 +18,9 @@ import {
   PLACE_TOOL,
   placeCardOf,
   planPlacement,
+  planMove,
   planStretch,
+  stretchTarget,
   type PlacementPlan,
   type StretchPlan,
 } from './placed';
@@ -58,6 +60,9 @@ export interface PreviewOptions {
   front?: LotEdge | null;
   /** Set while the press began on one of the player's placed buildings: that building is stretched. */
   stretchBuildingId?: string | null;
+  /** The Move button's two stages (P-3.5 step 4): pick a building up, then put it down. */
+  moveStage?: 'off' | 'pick' | 'place';
+  moveBuildingId?: string | null;
   floors?: number;
   /** The zone brush: the byte the picked type and density store (P-3.1). */
   zoneValue?: number;
@@ -160,6 +165,17 @@ export interface PreviewResult {
     /** The plan itself, so the screen commits exactly what the pill promised. */
     plan: PlacementPlan | StretchPlan;
   };
+  /** Move tool: picking a building up, or where it would go down. */
+  move?: {
+    stage: 'pick' | 'place';
+    nameKey: string;
+    w: number;
+    d: number;
+    fee: number;
+    delta: number;
+    atLimit: boolean;
+    plan?: StretchPlan;
+  };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
     deleting: boolean;
@@ -255,6 +271,53 @@ export function previewForTool(
   }
 
   if (tool === PLACE_TOOL) {
+    const moveStage = options.moveStage ?? 'off';
+    if (moveStage === 'pick') {
+      const target = tile ? stretchTarget(world, tile) : null;
+      return {
+        tool,
+        tiles: tile ? [{ x: tile.x, z: tile.z }] : [],
+        allowed: Boolean(target),
+        reasonKey: tile ? (target ? null : 'msg.place.movePickBad') : 'msg.place.offMap',
+        move: {
+          stage: 'pick',
+          nameKey: target?.nameKey ?? 'place.move',
+          w: target ? target.x1 - target.x0 + 1 : 0,
+          d: target ? target.z1 - target.z0 + 1 : 0,
+          fee: 0,
+          delta: 0,
+          atLimit: false,
+        },
+      };
+    }
+    if (moveStage === 'place' && options.moveBuildingId) {
+      const building = buildingById(world, options.moveBuildingId);
+      const plan = building ? planMove(world, building, tile ?? { x: building.x0, z: building.z0 }, {
+        mode: options.mode ?? world.meta.mode,
+        money: options.money === undefined ? world.treasury : options.money,
+        residents: options.residents ?? world.population,
+      }) : null;
+      if (building && plan) {
+        return {
+          tool,
+          tiles: plan.tiles,
+          allowed: plan.allowed,
+          reasonKey: plan.reasonKey,
+          reasonVars: plan.reasonVars,
+          warningKey: plan.warningKey,
+          move: {
+            stage: 'place',
+            nameKey: plan.card.nameKey,
+            w: plan.w,
+            d: plan.d,
+            fee: plan.fee,
+            delta: plan.delta,
+            atLimit: plan.atLimit,
+            plan,
+          },
+        };
+      }
+    }
     const card = placeCardOf(options.cardId);
     if (!card) return { tool, tiles: tile ? [{ x: tile.x, z: tile.z }] : [], allowed: false, reasonKey: 'msg.place.noCard' };
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };

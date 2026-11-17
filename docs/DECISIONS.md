@@ -2,6 +2,30 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — Wing, cut and move: three gestures, one price rule (P-3.5 step 4, unreviewed)
+
+- **A wing and a cut use the drag distance, not the pointer cell.** With a card armed, **Shift+drag** a
+  placed building outward and it gains that many cells on the side the drag went; **Ctrl+drag** inward
+  and it loses that many from the edge it moved away from. The opposite edge never moves, so the
+  building stays where it stands. The corner stretch (plain drag) is unchanged: the corner nearest the
+  press stays put.
+- **Move is two clicks from the panel.** A `Move` button puts the tool into "pick up": click one of
+  your own placed buildings, then click an empty spot to put it down at that cell (its top-left corner),
+  keeping its card, size, floors, look and front. `Esc` or the button again puts it back. A panel button
+  rather than a key, because every free letter is taken.
+- **The move fee is 25 % of the building's price, and only after people have moved in** (spec aspect 21,
+  owner-approved). It lives in `placedBuildings.json` as `moveFeePercent`, not in code. Moving an empty
+  or half-built building is free. Sandbox moves are free.
+- **Resizing and moving follow different rules on purpose.** A building with residents or jobs may not
+  be stretched, winged or cut (there is no eviction rule), but it may be **moved** for the fee. That is
+  the spec's own split: stretch while empty or under construction, Move costs 25 % after move-in.
+- **Wing, cut and move reuse the stretch planner and command.** `buildStretchPlan` prices
+  `placedPrice(new size) − paid + fee`, checks water, slope, a blocker (a cell the building already
+  holds is its own), the card limits and the money, and `stretchCommand` is one undo step whatever the
+  gesture was. Its `labelKey` follows the gesture (Wing / Cut / Move / Stretch), so Undo names what it
+  takes back.
+- **A move that changes nothing is a silent no-op** rather than a toast and an undo step.
+
 ## 2026-11-16 — Models move into the game in two steps, not one (owner request, P-3.7)
 
 **Owner:** "when will the actual implementation happen using models what i made for buildings" and then "record the

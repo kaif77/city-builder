@@ -337,7 +337,11 @@ export interface StretchPlan {
   price: number;
   /** What the player paid for it before. */
   paid: number;
-  /** `price − paid`: positive is charged, negative is paid back. */
+  /** The move fee, part of `delta` (0 for a stretch, a wing or a cut). */
+  fee: number;
+  /** Which gesture made this plan; the undo label and the toast read it. */
+  kind: StretchMode;
+  /** `price − paid + fee`: positive is charged, negative is paid back. */
   delta: number;
   allowed: boolean;
   reasonKey: string | null;
@@ -346,18 +350,24 @@ export interface StretchPlan {
   atLimit: boolean;
 }
 
-export function planStretch(
-  world: TerrainWorld,
+export type StretchMode = 'stretch' | 'wing' | 'cut' | 'move';
+
+interface StretchRect {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  w: number;
+  d: number;
+}
+
+/** A corner stretch: the corner nearest the press stays, the opposite one follows the pointer. */
+function rectOfStretch(
   building: BuildingRecord,
   press: TileCoord,
   pointer: TileCoord,
-  options: PlacementOptions,
-): StretchPlan | null {
-  const card = building.cardId ? placedCard(building.cardId) : undefined;
-  if (!card) return null;
-  const floors = building.floors;
-
-  // The two corners: the one nearest the press is fixed; the far one follows the pointer.
+  card: PlacedCard,
+): StretchRect {
   const leftEdge = press.x <= (building.x0 + building.x1) / 2;
   const topEdge = press.z <= (building.z0 + building.z1) / 2;
   const fixedX = leftEdge ? building.x1 : building.x0;
@@ -371,7 +381,72 @@ export function planStretch(
   else x1 = x0 + size.w - 1;
   if (topEdge) z0 = z1 - size.d + 1;
   else z1 = z0 + size.d - 1;
+  return { x0, z0, x1, z1, w: size.w, d: size.d };
+}
 
+/**
+ * A wing or a cut drags one edge along the axis the pointer moved on: outward grows a strip
+ * (a wing), inward takes one away (a cut). The opposite edge never moves, and the card's limits
+ * still clamp the result, so a cut stops at the minimum and a wing at the maximum.
+ */
+function rectOfEdge(
+  building: BuildingRecord,
+  press: TileCoord,
+  pointer: TileCoord,
+  card: PlacedCard,
+  mode: 'wing' | 'cut',
+): StretchRect {
+  const dx = pointer.x - press.x;
+  const dz = pointer.z - press.z;
+  let x0 = building.x0;
+  let x1 = building.x1;
+  let z0 = building.z0;
+  let z1 = building.z1;
+
+  // The drag distance is what counts: a wing adds that many cells on the side it went, a cut takes
+  // that many off the edge it moved away from.
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    if (mode === 'wing') {
+      if (dx < 0) x0 = building.x0 + dx;
+      else if (dx > 0) x1 = building.x1 + dx;
+    } else if (dx > 0) {
+      x0 = building.x0 + dx;
+    } else if (dx < 0) {
+      x1 = building.x1 + dx;
+    }
+  } else if (mode === 'wing') {
+    if (dz < 0) z0 = building.z0 + dz;
+    else if (dz > 0) z1 = building.z1 + dz;
+  } else if (dz > 0) {
+    z0 = building.z0 + dz;
+  } else if (dz < 0) {
+    z1 = building.z1 + dz;
+  }
+
+  const size = clampSize(card, x1 - x0 + 1, z1 - z0 + 1);
+  // Keep the far edge where it was: only the dragged edge moves.
+  if (x0 !== building.x0) x0 = building.x1 - size.w + 1;
+  else x1 = building.x0 + size.w - 1;
+  if (z0 !== building.z0) z0 = building.z1 - size.d + 1;
+  else z1 = building.z0 + size.d - 1;
+  return { x0, z0, x1, z1, w: x1 - x0 + 1, d: z1 - z0 + 1 };
+}
+
+/**
+ * The one place a placed building's new rectangle is priced and checked. A stretch, a wing, a
+ * cut and a move differ only in the rectangle they propose, whether a move fee applies, and
+ * whether a building with people in it may be resized at all.
+ */
+function buildStretchPlan(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  card: PlacedCard,
+  rect: StretchRect,
+  options: PlacementOptions,
+  extra: { kind: StretchMode; fee: number; allowOccupied: boolean },
+): StretchPlan {
+  const floors = building.floors;
+  const { x0, x1, z0, z1, w, d } = rect;
   const tiles = cellsOf(x0, z0, x1, z1);
   const current = new Set(building.cells.map((cell) => `${cell.x},${cell.z}`));
   const next = new Set(tiles.map((cell) => `${cell.x},${cell.z}`));
@@ -380,7 +455,8 @@ export function planStretch(
   const capacity = placedCapacity(card, tiles.length, floors);
   const free = options.mode === 'sandbox' || options.money === null;
   const price = free ? 0 : placedPrice(card, tiles.length, floors);
-  const delta = free ? 0 : price - building.paid;
+  const fee = free ? 0 : extra.fee;
+  const delta = free ? 0 : price - building.paid + fee;
   const plan: StretchPlan = {
     building,
     card,
@@ -388,8 +464,8 @@ export function planStretch(
     z0,
     x1,
     z1,
-    w: size.w,
-    d: size.d,
+    w,
+    d,
     tiles,
     added,
     removed,
@@ -397,10 +473,12 @@ export function planStretch(
     capacity,
     price,
     paid: building.paid,
+    fee,
+    kind: extra.kind,
     delta,
     allowed: false,
     reasonKey: null,
-    atLimit: size.w === card.size.maxW || size.d === card.size.maxD,
+    atLimit: extra.kind === 'move' ? false : w === card.size.maxW || d === card.size.maxD,
   };
 
   if (!world.inBounds(x0, z0) || !world.inBounds(x1, z1)) {
@@ -412,11 +490,12 @@ export function planStretch(
   if (added.some((cell) => world.slopePercent(cell.x, cell.z) > PLACED_RULES.maxSlopePercent)) {
     return { ...plan, reasonKey: 'msg.place.tooSteep' };
   }
-  const blocked = added.filter(
-    (cell) =>
-      world.occupantAt(cell.x, cell.z) !== undefined ||
-      world.roadCells.has(world.cellIndex(cell.x, cell.z)),
-  );
+  // A cell this building already holds is its own; anything else on an added cell is in the way.
+  const blocked = added.filter((cell) => {
+    const occupant = world.occupantAt(cell.x, cell.z);
+    if (occupant && occupant.id !== building.id) return true;
+    return world.roadCells.has(world.cellIndex(cell.x, cell.z));
+  });
   if (blocked.length > 0) {
     const first = blocked[0];
     const occupant = world.occupantAt(first.x, first.z);
@@ -428,9 +507,9 @@ export function planStretch(
       reasonVars: more > 0 ? { name, n: more } : { name },
     };
   }
-  // Spec aspect 21: stretch while empty or under construction. A full building would need an
-  // eviction rule nobody has written, so it is refused with our own wording (DECISIONS).
-  if (building.residents > 0 || building.jobs > 0 || building.moveInLeft > 0) {
+  // Spec aspect 21: stretch while empty or under construction. A full building needs an eviction
+  // rule nobody has written, so resizing it is refused; moving it is allowed and costs the fee.
+  if (!extra.allowOccupied && (building.residents > 0 || building.jobs > 0 || building.moveInLeft > 0)) {
     return { ...plan, reasonKey: 'msg.place.stretchMoved' };
   }
   if (!free && delta > 0 && options.money !== null && delta > options.money) {
@@ -442,6 +521,69 @@ export function planStretch(
     allowed: true,
     warningKey: reached ? undefined : 'msg.place.noAccess',
   };
+}
+
+/** A corner stretch of an existing placed building (P-3.5 step 3). */
+export function planStretch(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  press: TileCoord,
+  pointer: TileCoord,
+  options: PlacementOptions,
+): StretchPlan | null {
+  const card = building.cardId ? placedCard(building.cardId) : undefined;
+  if (!card) return null;
+  return buildStretchPlan(world, building, card, rectOfStretch(building, press, pointer, card), options, {
+    kind: 'stretch',
+    fee: 0,
+    allowOccupied: false,
+  });
+}
+
+/** A wing (Shift+drag) or a cut (Ctrl+drag) of an existing placed building (P-3.5 step 4). */
+export function planEdge(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  press: TileCoord,
+  pointer: TileCoord,
+  mode: 'wing' | 'cut',
+  options: PlacementOptions,
+): StretchPlan | null {
+  const card = building.cardId ? placedCard(building.cardId) : undefined;
+  if (!card) return null;
+  return buildStretchPlan(world, building, card, rectOfEdge(building, press, pointer, card, mode), options, {
+    kind: mode,
+    fee: 0,
+    allowOccupied: false,
+  });
+}
+
+/**
+ * Moving a placed building: it keeps its card, size, floors, look and front and is put down with
+ * its top-left corner at the click. Free while empty or under construction; **25 % of its price**
+ * once people have moved in (spec aspect 21). Every placement refusal applies to the destination.
+ */
+export function planMove(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  at: TileCoord,
+  options: PlacementOptions,
+): StretchPlan | null {
+  const card = building.cardId ? placedCard(building.cardId) : undefined;
+  if (!card) return null;
+  const w = building.x1 - building.x0 + 1;
+  const d = building.z1 - building.z0 + 1;
+  const rect: StretchRect = { x0: at.x, z0: at.z, x1: at.x + w - 1, z1: at.z + d - 1, w, d };
+  const occupied = building.residents > 0 || building.jobs > 0 || building.moveInLeft > 0;
+  const free = options.mode === 'sandbox' || options.money === null;
+  const price = free ? 0 : placedPrice(card, w * d, building.floors);
+  const step = PLACED_RULES.priceRounding;
+  const fee = occupied && !free ? Math.round((price * PLACED_RULES.moveFeePercent) / 100 / step) * step : 0;
+  return buildStretchPlan(world, building, card, rect, options, {
+    kind: 'move',
+    fee,
+    allowOccupied: true,
+  });
 }
 
 /**
@@ -490,7 +632,7 @@ export function stretchCommand(world: TerrainWorld, plan: StretchPlan): Command 
     world.treasury = Math.round((world.treasury - sign * plan.delta) * 100) / 100;
   };
   return {
-    labelKey: 'cmd.stretch',
+    labelKey: plan.kind === 'move' ? 'cmd.move' : plan.kind === 'wing' ? 'cmd.wing' : plan.kind === 'cut' ? 'cmd.cut' : 'cmd.stretch',
     moneyDelta: -plan.delta,
     canUndo: () => {
       // Something new built on either rectangle blocks the undo, rather than deleting it.

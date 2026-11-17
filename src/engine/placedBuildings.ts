@@ -66,6 +66,8 @@ export const PLACED_CATEGORIES = placedData.categories as PlacedCategory[];
 export const PLACED_CARDS = placedData.cards as PlacedCard[];
 export const PLACED_RULES = {
   priceRounding: placedData.priceRounding,
+  /** After people have moved in, moving a placed building costs this share of its price (spec 21). */
+  moveFeePercent: (placedData as { moveFeePercent?: number }).moveFeePercent ?? 25,
   /** A placed building obeys the same 35 % slope rule the zoning spec gives lots. */
   maxSlopePercent: placedData.maxSlopePercent,
 } as const;

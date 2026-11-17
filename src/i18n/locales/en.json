@@ -112,7 +112,8 @@
       "noCard": "Pick a building card first.",
       "sizeLimit": "This building can be {min}–{max} tiles.",
       "floorLimit": "{min}–{max} floors for this building.",
-      "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size."
+      "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
+      "movePickBad": "Only a building you placed can be moved."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -520,7 +521,11 @@
     "buildingPlacedFree": "{name} placed",
     "buildingStretched": "{name} stretched · {cost}",
     "buildingStretchedBack": "{name} is smaller · {amount} back",
-    "buildingStretchedFree": "{name} stretched"
+    "buildingStretchedFree": "{name} stretched",
+    "buildingWing": "{name} extended · {cost}",
+    "buildingCut": "{name} cut back · {amount} back",
+    "buildingMoved": "{name} moved · {cost}",
+    "buildingMovedFree": "{name} moved"
   },
   "junction": {
     "popover": {
@@ -547,7 +552,10 @@
     "dezone": "Zone cleared",
     "zoneDecay": "Idle lot cleared",
     "place": "Building",
-    "stretch": "Stretch"
+    "stretch": "Stretch",
+    "wing": "Wing",
+    "cut": "Cut",
+    "move": "Move"
   },
   "road": {
     "type": {
@@ -744,7 +752,7 @@
     "armed": "Placing {name}. Drag on the map, or press Esc to stop.",
     "category": "Category",
     "limitSize": "That is the biggest this card allows.",
-    "panelHint": "The price is charged once when you let go. [ and ] set the floors, Tab changes the look, R turns the front. Drag one of your own buildings to stretch it.",
+    "panelHint": "The price is charged once when you let go. [ and ] set the floors, Tab changes the look, R turns the front. Drag a corner to stretch, Shift+drag for a wing, Ctrl+drag to cut, or press Move to pick the building up.",
     "shape": "Shape",
     "floorsRow": "Floors",
     "floorsDown": "One floor fewer",
@@ -764,7 +772,11 @@
     "stretchHint": "Drag to stretch {name}. One corner stays where it is.",
     "toPay": "{cost} to pay",
     "back": "{amount} back",
-    "noChange": "Same price"
+    "noChange": "Same price",
+    "move": "Move",
+    "movePick": "Click one of your buildings to pick it up.",
+    "moveLive": "Move {name} · {size} · {price}",
+    "moveFeeNote": "includes a {amount} move fee"
   },
   "building": {
     "name": {

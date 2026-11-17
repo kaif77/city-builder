@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import { CommandBus } from './commands';
-import { buildingById, growCity } from './buildings';
+import { buildingById, growCity, type BuildingRecord } from './buildings';
 import {
   clampVariant,
   frontSide,
   placeCommand,
+  planEdge,
+  planMove,
   placementRect,
   planPlacement,
   planStretch,
@@ -13,7 +15,7 @@ import {
   stretchCommand,
   stretchTarget,
 } from './placed';
-import { placedCard } from './placedBuildings';
+import { placedCard, placedPrice } from './placedBuildings';
 import type { TerrainWorld } from './world';
 
 const OPTIONS = { mode: 'classic' as const, money: 100_000, residents: 5_000 };
@@ -26,6 +28,9 @@ function streetWorld(): TerrainWorld {
 }
 
 const cottage = placedCard('cottage')!;
+
+/** The card's smallest width, so a cut-at-the-minimum test never hard-codes the number. */
+const card1Min = (card: typeof cottage): number => Math.max(1, card.size.minW);
 
 describe('placement outline', () => {
   it('grows away from the anchor whichever way the pointer goes', () => {
@@ -331,5 +336,124 @@ describe('floors, look and front (P-3.5 step 3)', () => {
 
     building.placedBy = 'growth';
     expect(stretchTarget(world, { x: 10, z: 10 })).toBeNull();
+  });
+});
+
+describe('wing, cut and move (P-3.5 step 4)', () => {
+  function placedCottage(): { world: TerrainWorld; bus: CommandBus; building: BuildingRecord } {
+    const world = streetWorld();
+    const plan = planPlacement(world, cottage, { x: 10, z: 10 }, { x: 11, z: 11 }, 2, OPTIONS);
+    const bus = new CommandBus();
+    bus.execute(placeCommand(world, plan, { day: 2, mode: 'classic' })!);
+    return { world, bus, building: world.buildings[0] };
+  }
+
+  it('a wing grows a strip on the side the pointer drags outward', () => {
+    const { world, bus, building } = placedCottage();
+    const before = world.treasury ?? 0;
+    const plan = planEdge(world, building, { x: 11, z: 10 }, { x: 12, z: 10 }, 'wing', OPTIONS)!;
+    expect(plan.allowed).toBe(true);
+    expect(plan.kind).toBe('wing');
+    expect(plan).toMatchObject({ x0: 10, x1: 12, w: 3, d: 2 });
+    expect(plan.delta).toBe(450);
+
+    bus.execute(stretchCommand(world, plan)!);
+    expect(world.treasury).toBe(before - 450);
+    expect(building.cells).toHaveLength(6);
+    // One undo: the strip goes, the money comes back.
+    expect(bus.undo().ok).toBe(true);
+    expect(building.cells).toHaveLength(4);
+    expect(world.treasury).toBe(before);
+  });
+
+  it('a wing stops at the card maximum and never shrinks the building', () => {
+    const { world, building } = placedCottage();
+    const plan = planEdge(world, building, { x: 11, z: 10 }, { x: 30, z: 10 }, 'wing', OPTIONS)!;
+    expect(plan.w).toBe(cottage.size.maxW);
+    expect(plan.atLimit).toBe(true);
+
+    // A wing on the other side grows that side, never shrinking the building.
+    const left = planEdge(world, building, { x: 10, z: 10 }, { x: 9, z: 10 }, 'wing', OPTIONS)!;
+    expect(left).toMatchObject({ x0: 9, x1: 11, w: 3, d: 2 });
+    expect(left.delta).toBeGreaterThan(0);
+  });
+
+  it('a cut takes a strip away, pays the difference back and stops at the minimum', () => {
+    const { world, bus, building } = placedCottage();
+    const before = world.treasury ?? 0;
+    const plan = planEdge(world, building, { x: 11, z: 11 }, { x: 10, z: 10 }, 'cut', OPTIONS)!;
+    expect(plan.allowed).toBe(true);
+    expect(plan.kind).toBe('cut');
+    expect(plan.w).toBe(1);
+    expect(plan.delta).toBeLessThan(0);
+    bus.execute(stretchCommand(world, plan)!);
+    expect(world.treasury).toBe(before - plan.delta);
+    expect(world.occupantAt(11, 10)).toBeUndefined();
+
+    // A cut can take the depth too, down to the card's minimum; past it, nothing changes.
+    const shallow = planEdge(world, building, { x: 10, z: 11 }, { x: 10, z: 10 }, 'cut', OPTIONS)!;
+    expect(shallow.allowed).toBe(true);
+    expect(shallow.delta).toBeLessThan(0);
+    expect(shallow.w).toBe(card1Min(shallow.card));
+    bus.execute(stretchCommand(world, shallow)!);
+    const atMin = planEdge(world, building, { x: 10, z: 10 }, { x: 10, z: 9 }, 'cut', OPTIONS)!;
+    expect(atMin.w).toBe(card1Min(atMin.card));
+    expect(atMin.delta).toBe(0);
+    // The bookkeeping stays consistent: the plan's rectangle is its tiles.
+    expect(atMin.tiles).toHaveLength(atMin.w * atMin.d);
+  });
+
+  it('a cut is refused once people have moved in', () => {
+    const { world, building } = placedCottage();
+    building.residents = 3;
+    expect(planEdge(world, building, { x: 11, z: 11 }, { x: 10, z: 10 }, 'cut', OPTIONS)?.reasonKey).toBe(
+      'msg.place.stretchMoved',
+    );
+  });
+
+  it('move is free while empty, keeps the size, and one undo puts it back', () => {
+    const { world, bus, building } = placedCottage();
+    const before = world.treasury ?? 0;
+    const plan = planMove(world, building, { x: 20, z: 20 }, OPTIONS)!;
+    expect(plan.allowed).toBe(true);
+    expect(plan.kind).toBe('move');
+    expect(plan).toMatchObject({ x0: 20, z0: 20, x1: 21, z1: 21, fee: 0, delta: 0 });
+
+    bus.execute(stretchCommand(world, plan)!);
+    expect(world.treasury).toBe(before);
+    expect(world.occupantAt(10, 10)).toBeUndefined();
+    expect(world.occupantAt(20, 20)?.id).toBe(building.id);
+
+    expect(bus.undo().ok).toBe(true);
+    expect(world.occupantAt(10, 10)?.id).toBe(building.id);
+  });
+
+  it('move after move-in costs 25 % of the building price', () => {
+    const { world, bus, building } = placedCottage();
+    building.residents = 3;
+    const price = placedPrice(cottage, 4, 2);
+    const plan = planMove(world, building, { x: 20, z: 20 }, OPTIONS)!;
+    expect(plan.allowed).toBe(true);
+    expect(plan.fee).toBe(Math.round((price * 25) / 100 / 10) * 10);
+    expect(plan.delta).toBe(plan.fee);
+    const before = world.treasury ?? 0;
+    bus.execute(stretchCommand(world, plan)!);
+    expect(world.treasury).toBe(before - plan.fee);
+  });
+
+  it('move refuses water, a blocker and the map edge, with the placement reasons', () => {
+    const wet = flatWorld({ size: 40, water: [{ x: 30, z: 30 }] });
+    for (let x = 8; x <= 20; x += 1) wet.addRoadCell(x, 9);
+    const wetBus = new CommandBus();
+    wetBus.execute(placeCommand(wet, planPlacement(wet, cottage, { x: 10, z: 10 }, { x: 11, z: 11 }, 2, OPTIONS), { day: 2, mode: 'classic' })!);
+    const wetBuilding = wet.buildings[0];
+    expect(planMove(wet, wetBuilding, { x: 30, z: 30 }, OPTIONS)?.reasonKey).toBe('msg.place.water');
+
+    const { world, building } = placedCottage();
+    expect(planMove(world, building, { x: 39, z: 39 }, OPTIONS)?.reasonKey).toBe('msg.place.outside');
+    const busy = planPlacement(world, cottage, { x: 20, z: 20 }, { x: 21, z: 21 }, 2, OPTIONS);
+    const bus = new CommandBus();
+    bus.execute(placeCommand(world, busy, { day: 2, mode: 'classic' })!);
+    expect(planMove(world, building, { x: 20, z: 20 }, OPTIONS)?.reasonKey).toMatch(/^msg\.place\.blocked/);
   });
 });

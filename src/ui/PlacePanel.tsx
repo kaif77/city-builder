@@ -21,6 +21,9 @@ interface Props {
   onFloors: (direction: 1 | -1) => void;
   onVariant: (direction: 1 | -1) => void;
   onRotateFront: () => void;
+  /** True while a building is in hand (the Move button's two steps, P-3.5 step 4). */
+  moving: boolean;
+  onMove: () => void;
   armed: boolean;
   mode: ModeId;
   residents: number;
@@ -58,6 +61,8 @@ export function PlacePanel({
   onFloors,
   onVariant,
   onRotateFront,
+  moving,
+  onMove,
   armed,
   mode,
   residents,
@@ -207,6 +212,15 @@ export function PlacePanel({
             {t('place.frontValue', {
               side: t(front ? `place.side.${front}` : 'place.frontAuto'),
             })}
+          </button>
+          <button
+            type="button"
+            className={moving ? 'chip active' : 'chip'}
+            aria-pressed={moving}
+            data-testid="place-move"
+            onClick={onMove}
+          >
+            {t('place.move')}
           </button>
         </div>
       ) : null}
