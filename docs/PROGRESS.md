@@ -1,6 +1,27 @@
 # Progress
 
-Last updated: 2026-11-16 (**P-3.5 step 2 — the Buildings panel and placed buildings — by Freebuff, UNREVIEWED by Claude**)
+Last updated: 2026-11-16 (**P-3.5 step 3 — stretching a placed building, floors, front rotation and looks — by Freebuff, UNREVIEWED by Claude**)
+
+**P-3.5 step 3 — stretch, floors, front and looks (Freebuff, 2026-11-16, UNREVIEWED by Claude):** the placed
+building is now shapeable. **`[` / `]`** set its floors (clamped to the card, `msg.place.floorLimit` at the
+limit) and the pill prices them live; **Tab** cycles the card's **looks** (a new `looks` wall/roof/accent list
+per card in `placedBuildings.json`, saved as `variant`); **R** turns the **front**, which defaults to the side of
+the nearest street within 4 cells, and the merged mesh now puts a **door and a step** on that face. **Stretching
+an existing placed building**: with a card armed, press one of your own placed buildings and drag — the corner
+nearest the press stays put, the opposite corner follows the pointer within the card's min/max, only the added
+cells are checked (water, slope, a blocker), the price **difference** is charged or refunded, and one **undo**
+restores the old rectangle, cells, capacity and paid amount. Stretch is refused once people have moved in
+(`msg.place.stretchMoved`; spec aspect 21 silent, DECISIONS records the reason). **A real bug found by the new
+browser case:** the panel showed the new floors/look/front but `commitPlacement` built its plan without them, so
+the house was saved as look 0 with no front while the pill promised 1,350 — fixed by passing both from the pick
+ref (the case now reads the record and fails without it). Tests: **915 unit / 50 files** (was 901/48; new
+`placed.test.ts` cases for floors, front, look and every stretch rule, new `buildingMesh.test.ts` for the look
+and door, new `PlacePanel.test.tsx` for the shape row), browser P-3.5 group **5 passed** including the new
+step-3 case (keys, place, record, stretch, undo) with an empty console; lint, `tsc -b` and `npm run build`
+clean. Pictures `docs/reviews/img/p35-placed.png`, `p35-stretched.png`, `p35-look.png`; notes and doubts in
+`docs/reviews/p-3.5-for-claude-review.md`. **Added to the Claude test queue.** Next inside P-3.5: wing
+(Shift+drag), cut (Ctrl+drag), Move; then P-3.7 (model hookup) and P-3.6 (phase finish).
+
 
 **P-3.5 step 2 — the Buildings panel, the dragged footprint and every refusal (Freebuff, 2026-11-16, UNREVIEWED by Claude):** the four category keys (**Y / U / O / J**) now open a real **Buildings panel** instead of a "coming soon" card, with 12 cards (three per category), their price, size, floors, people and the population that unlocks them. Pick a card and a **green/red footprint follows the pointer**; drag to size it (clamped to the card's min/max, `data-price` on each card is the exact price charged) and let go to place. Every refusal from `buildings.md` §3 is in: off the map, water, a slope over 35 %, something in the way (named, with a count), a locked card, and not enough money — while **no road is a warning, not a refusal** (the site waits for its street). Placing charges once (900 for a 2×2 cottage at 6 residents × 150), one **undo** returns the money and removes the building, and a placed building is **never "wrong zone"** whatever is painted under it. **Prices were checked against the classic start of 100,000 ◉ before coding:** a cottage is 900, a corner shop 880, a workshop 720, and the top card of each ladder is 4,500–16,200, so the first buildings are comfortable and the big ones are a goal. New files: `src/engine/placed.ts`, `src/ui/PlacePanel.tsx`; `placedBuildings.json` was reworked to price **per resident or job** (`perCellFloor` × `pricePerPerson`, 150 → 70 like spec §8) with an explicit default size. **A bug found while playing:** the scene only started a drag stroke for terrain, road, zone and bulldoze tools, so a placement drag never began — `CityScene` now includes the place tool, and the drag anchor clears only when the tool changes (an earlier effect ran mid-drag and lost it). Tests: **901 unit / 48 files**, three new browser cases (place + charge + undo, refusal on the street, a locked card), full browser suite **101 passed / 12 skipped / 0 failed** before the panel work; step 3 (stretching, floors, moving) still to come.
 

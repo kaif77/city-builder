@@ -1179,6 +1179,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         mode: world.meta.mode,
         money: world.treasury,
         residents: world.population,
+        variant: placePickRef.current.variant,
+        front: placePickRef.current.front,
       });
       if (!plan.allowed) {
         if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));

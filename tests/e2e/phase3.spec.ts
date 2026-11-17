@@ -927,6 +927,13 @@ test.describe('Phase 3 piece P-3.5: the Buildings panel and placed buildings', (
     expect(built[0].floors).toBe(3);
     expect(built[0].capacity).toBe(9);
     expect(built[0].x1 - built[0].x0 + 1).toBe(2);
+    // Picture for the review: the second look, the door on its front, three floors.
+    await centerOn(page, row.x + 2, row.z + 1, 85, 0.62);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p35-placed.png' });
+    // Back to the working view before the stretch drag.
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await page.waitForTimeout(300);
 
     // The card is still in hand: pressing the house drags its corner out one cell.
     const spare = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
@@ -942,6 +949,8 @@ test.describe('Phase 3 piece P-3.5: the Buildings panel and placed buildings', (
     );
     expect(stretched[0].width).toBe(3);
     expect(stretched[0].capacity).toBeGreaterThan(built[0].capacity);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'docs/reviews/img/p35-stretched.png' });
     const charged = await page.evaluate(() => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury);
     expect(spare - charged).toBeGreaterThan(0);
 
@@ -954,6 +963,12 @@ test.describe('Phase 3 piece P-3.5: the Buildings panel and placed buildings', (
         ),
       ),
     ).toEqual([2]);
+
+    // Finish it and look: the second look's colours and the door on the front it was given.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (days: number) => void } }).__terraLots.grow(4));
+    await centerOn(page, row.x + 2, row.z + 1, 80, 0.64);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'docs/reviews/img/p35-look.png' });
     expect(errors).toEqual([]);
   });
 
