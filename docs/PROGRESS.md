@@ -1,5 +1,27 @@
 # Progress
 
+**Panel UI polish (Freebuff, 2026-11-17, UNREVIEWED by Claude; five commits):** at the owner's request the
+Homes / Shops / Offices / Industry and Utilities menus are now wide bars docked above the toolbar, with a
+picture on every card (baked once from our own approved models for buildings and from our own utility art for
+plants), coin and output/people icons, hotkey chips, a horizontal scroll arrow when a category has more than
+four cards, and a small "?" panel holding the guidance that used to sit in a 4-line note. Roads, Terrain and
+Zones got the same header layout — hotkey chip on the left, round "?" and "×" at the far right, and a "?" help
+panel — but kept their compact width and all their existing map layout, because the wider bar covered the map
+points that the road/zone browser cases hover. No game rule, price, save or undo behaviour changed.
+Commits, newest last: `9b68c19` (Buildings), `ee3adf6` (Utilities), `1597e74` (Roads), `caa7427` (Terrain),
+`f110087` (Zones). Asset sources and licences are in ASSETS.md; the level comparison is
+`docs/reviews/panel-ui-vs-reference.md`; all five pieces are in the Claude test queue.
+
+Verified before the last two commits: lint clean, `tsc -b` clean, 993 unit tests green, `npm run build` clean,
+the new panel browser cases green at 1440 px and 375 px, and the existing P-3.5 (6 cases) and Phase 4 (6 cases)
+browser groups green. The three header-only panels were re-verified in a clean worktree at `ee3adf6` (build and
+all six `panel-ui` browser cases green) because an unrelated Phase 5 edit in the working tree currently breaks
+`tsc -b`. Known open items from other work, not caused by this UI change: `p36-hunt` has two failures
+(a growth population check and a toast/top-bar offset at 375 px), the P-3.4 "waiting lot starts construction"
+browser case times out on its "is finished" toast, and some Phase 2 road cases hit the 30 s per-test cap
+under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
+the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
+
 Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders and P-5.3 the service funding sliders are built — green on lint, `tsc -b`, 1008 unit tests, the Phase 5 browser cases and the build — and **UNREVIEWED by Claude**. P-5.1 and P-5.2 are committed (`2486ded`, `0646021`); P-5.3 is not.**)
 
 **P-5.3 — service funding sliders (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
