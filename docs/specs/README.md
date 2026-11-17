@@ -9,7 +9,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
 | HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 + Phase 1 slice: camera, HUD) | 21/21 |
-| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 2, 3 | tested (Phase 0 + Phase 2 slice: roads, boxes, refunds, undo) | 21/21 |
+| Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 2, 3 | tested (Phase 0 + Phase 2 slice: roads, boxes, refunds, undo; Phase 3 adds placed buildings, the 100-step cap and grown-building refunds) | 21/21 |
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 slice) | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | tested (Phase 0 slice) | 21/21 |
 | Languages | [languages.md](languages.md) | 0, 15 | tested (Phase 0 slice, English UI; si/ta kept) | 21/21 |
@@ -19,8 +19,8 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Roads | [roads.md](roads.md) | 2 | tested (Phase 2 slice) | 21/21 |
 | Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | tested (Phase 2 slice) | 21/21 |
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
-| Zoning | [zoning.md](zoning.md) | 3 | built (2026-11-16, pieces P-3.1 to P-3.4; unreviewed by Claude — utilities behind a data flag until Phase 4; wrong-zone abandonment waits for Phase 7) | 21/21 |
-| Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | approved (2026-11-16; levels and decline are Phase 7) | 21/21 |
+| Zoning | [zoning.md](zoning.md) | 3 | tested (Phase 3 slice, 2026-11-16: every rule, every brush, refusals, lots, 60-day decay, wrong-zone mark; **utilities are Phase 4** behind the data flag, **wrong-zone abandonment is Phase 7**) | 21/21 |
+| Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | tested (Phase 3 slice, 2026-11-16: construction, move-in, refusal rows, placed cards, stretch / wing / cut / move, refunds; **levels and decline are Phase 7**) | 21/21 |
 | Power | [power.md](power.md) | 4 | draft | 21/21 |
 | Water | [water.md](water.md) † | 4 | draft | 21/21 |
 | Sewage | [sewage.md](sewage.md) † | 4 | draft | 21/21 |
@@ -55,7 +55,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Map editor | [map-editor.md](map-editor.md) | 14 | draft | 21/21 |
 | Walk mode | [walk-mode.md](walk-mode.md) | 15 | draft | 21/21 |
 | Drive mode | [drive-mode.md](drive-mode.md) | 15 | draft | 21/21 |
-| Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | after v1 | draft (later) | 21/21 |
+| Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | after v1 | draft (excluded from MVP; reaffirmed 2026-11-17) | 21/21 |
 | Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15 | draft | 21/21 |
 | Tourism | [tourism.md](tourism.md) | 15 | draft | 21/21 |
 | Tutorial / first steps | [tutorial.md](tutorial.md) | 15 | draft | 21/21 |

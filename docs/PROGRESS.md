@@ -1,6 +1,31 @@
 # Progress
 
-Last updated: 2026-11-16 (**P-3.7 — the approved model per card now stands in the city at its default size — by Freebuff, UNREVIEWED by Claude**)
+Last updated: 2026-11-17 (**Phase 3 approved by the owner; P-3.6 finish work still uncommitted. Phase 4 start-up check: all six Phase 4 specs are draft, so work is stopped until the owner approves them.**)
+
+**Owner approvals (2026-11-17):** the owner approved **Phase 3**, asked that the P-3.6 finish work **not be
+committed yet**, and instructed **"no zombie for MVP — exclude it"** (outbreak mode is out of v1; recorded in
+DECISIONS and `outbreak-mode.md`). The owner also accepted the Phase 3 finish recommendations: keep each model's
+own height (revisit Phase 13), keep move-only for full buildings until Phase 7, and do not pull zone thumbnails
+(Phase 13) or the building inspector (Phase 8) forward. No game code changed by these decisions.
+
+**P-3.6 — the Phase 3 finish (Freebuff, 2026-11-16, UNREVIEWED by Claude):** one realistic session was played
+twice (desktop 1440 × 900 and a 375 × 780 phone) and kept as `tests/e2e/p36-hunt.spec.ts`: street → zones three rows
+deep → lots start → sites finish → people move in → place a house → stretch it → undo → clock still runs. Two bugs
+were found and fixed: **B-08**, open since Phase 2 — under ~820 px the top bar scrolled sideways and hid
+Undo / Redo / Home, so it now wraps onto a second row with smaller type (and the approval stat gives up its space
+under 480 px); and the toast, which the taller bar then covered the speed buttons with, now sits below it. Both have
+browser assertions (no bar scroll, Undo / Redo / Home inside the viewport and the bar, toast below the bar). The
+missing **100-step undo cap** test from the bulldoze-undo spec was added (`commands.test.ts`: 101 actions undo 100
+times, the oldest falls off). The **reference comparison** is written (`docs/reviews/phase-3-vs-reference.md`):
+8 rows equal, 4 below and all outside the Phase 3 specs or the Phase 13 catalogue — nothing inside the approved
+zoning / buildings / bulldoze-undo specs is below. The three specs are marked **tested** in
+`docs/specs/README.md`, with their later-phase parts named (utilities Phase 4, levels and decline Phase 7,
+catalogue art Phase 13). Full run: **934 unit / 51 files**, lint, `tsc -b`, build clean, and the whole phase3
+browser file plus the two hunt cases green. Detail: `docs/reviews/p-3.6-bug-hunt.md`,
+`docs/reviews/p-3.6-for-claude-review.md`, pictures `docs/reviews/img/p36-*.png`. **Added to the Claude test
+queue.** Phase 3 is finished; the next session's prompt is for **Phase 4 (power and water)** and waits for the
+owner's "Approve phase 3".
+
 
 **P-3.7 — model hookup slice (Freebuff, 2026-11-16, UNREVIEWED by Claude):** a hand-placed building that is **its
 card's own size and floors** now draws that card's approved American Hometown model instead of the simple shape. All

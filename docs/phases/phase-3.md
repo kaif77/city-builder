@@ -1,6 +1,6 @@
 # Phase 3 — Zones, lots and buildings
 
-Status: **P-3.1 to P-3.4 built 2026-11-16 (unreviewed by Claude); P-3.5 next** · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **Phase 3 built 2026-11-16 (P-3.1 to P-3.7, unreviewed by Claude) — approved by the owner 2026-11-17** · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Zone brushes, lots, construction states, placed and stretchable buildings, bulldoze refunds, undo.
 
@@ -22,7 +22,19 @@ Every spec below is **approved** and must be **tested** before this phase is don
   moved in costs **25 %**; construction takes about **0.5–2 days**.
 - **Power and water do not exist yet** (Phase 4). In Phase 3 a lot needs **road access + demand only**; the
   utility requirement sits behind the data flag `zoning.requiresUtilities` / `buildings.requiresUtilities`
-  (off), which Phase 4 turns on. No rule is rewritten when it does.
+   (off), which Phase 4 turns on. No rule is rewritten when it does.
+
+## Owner decisions on the Phase 3 finish (2026-11-17)
+
+- **Phase 3 approved.** The owner accepted the Phase 3 done report. The P-3.6 finish work stays **uncommitted**
+  until the owner confirms a commit in chat (2026-11-17: "don't commit yet").
+- **Outbreak (zombie) mode excluded from the MVP** — owner instruction 2026-11-17, recorded in DECISIONS and
+  `outbreak-mode.md`. No zombie feature in any MVP phase.
+- **Model height:** keep each model's own height. A 6-floor apartment card draws the 3-storey Stacked Flats at the
+  model's own height (shrunk to fit a larger lot, never stretched to the card's floors). Revisit in Phase 13.
+- **Resizing a full building:** keep today's **move-only** rule until Phase 7, where decline and eviction live.
+- **Zone thumbnails and a building inspector:** not pulled forward — thumbnails are Phase 13 art, the inspector is
+  Phase 8.
 
 ## Work split (one row = one session)
 
@@ -38,7 +50,7 @@ Order matters: each piece assumes the one above it.
 | P-3.4 | **Grown buildings, construction and population.** A waiting lot with road access and demand starts construction, takes its configured days **only while the clock runs**, shows a scaffold, then becomes Built L1 and adds residents or jobs over one day; the building is saved and reloaded. Includes **simple original parametric forms** per zone type and density (our own art; the catalogue detail and the American models are Phase 13 — do not touch `src/models/**`), a **minimal demand hook** (sandbox: demand on; classic: a small rule) that Phase 7 replaces with the real [population-demand](../specs/population-demand.md) model, and **re-zoning a cell under a building** ("wrong zone": the building keeps running, will not upgrade, and clearing the mark when its own zone is painted back). Tests: growth happens only with road + demand, construction pauses with the clock, completion adds residents, save/reload keeps the building, bulldoze of a built building pays nothing (grown). | P-3.3 | done 2026-11-16, **unreviewed by Claude** (`docs/reviews/p-3.4-for-claude-review.md`, pictures `docs/reviews/img/p34-*.png`) — includes save version 5, and the demand stand-in Phase 7 replaces. Deferred: wrong-zone abandonment after 7 days (Phase 7 decline). |
 | P-3.5 | **Placed buildings.** The Housing / Shops / Offices / Industry cards (`Y U O J`), drag an outline with a green/red footprint and live size, **stretch** (min/max per card), floors `[` `]`, wing (Shift+drag), cut (Ctrl+drag), rotate front (**R**), variant (**Tab**), price scaling with size, every validation row of the spec, and bulldoze / refund / undo (placed same day 100 %, later 50 %). Tests: one per validation row, price scales, rotate and variant, undo of place / stretch / move, refund rules. | P-3.4 | **steps 2–4 built 2026-11-16** (panel, footprint, refusals; stretch, floors, front, look; wing, cut, move) — unreviewed by Claude, `docs/reviews/p-3.5-for-claude-review.md`. **Nothing left in P-3.5.** |
 | P-3.7 | **Model hookup slice (owner request 2026-11-16): one approved American Hometown model per card at the card's default size.** Each Building card shows the approved model that matches it (cottage → Clapboard Family Home, corner shop → Corner Diner, and so on) and a hand-placed building of that card's **default size and floors** draws that model instead of the parametric shape. Stretched outlines, other floors and grown lots keep the parametric form. The 40 models in `src/models/**` are **read-only** here (`buildLod`/`build` are called, never edited); a small adapter bakes each model's LOD0 into the game's merged vertex buffer, so the city stays one draw call. Tests: the card→model map is complete and each id exists in `americanModels.json`; a default-size placed building draws its model's triangle/colour signature; a stretched one falls back to the parametric form; the merged mesh still has one buffer and no materials. **Not in this piece:** LOD switching by distance, colour variants in game, thumbnails, instancing, the full catalogue (Phase 13). | P-3.5 | **built 2026-11-16** (unreviewed by Claude — `docs/reviews/p-3.7-for-claude-review.md`) |
-| P-3.6 | **Phase finish:** bug hunt over every new tool, the missing tests from the specs' aspect 17, the reference comparison ([REFERENCE_COMPARISON](../standards/REFERENCE_COMPARISON.md)) written to `docs/reviews/phase-3-vs-reference.md`, lint / `tsc -b` / unit / browser / build, console clean, specs marked **tested**, PROGRESS + DECISIONS + phase-3 report, and the **"Phase 3 done"** report in the four parts AGENTS.md asks for. | P-3.7 | not started |
+| P-3.6 | **Phase finish:** bug hunt over every new tool, the missing tests from the specs' aspect 17, the reference comparison ([REFERENCE_COMPARISON](../standards/REFERENCE_COMPARISON.md)) written to `docs/reviews/phase-3-vs-reference.md`, lint / `tsc -b` / unit / browser / build, console clean, specs marked **tested**, PROGRESS + DECISIONS + phase-3 report, and the **"Phase 3 done"** report in the four parts AGENTS.md asks for. | P-3.7 | done 2026-11-16 | **done 2026-11-16** (bug hunt, B-08 fixed, specs tested, reference comparison; unreviewed by Claude — `docs/reviews/p-3.6-for-claude-review.md`) |
 
 Each piece ends with: tests for every rule it touches (failing first), a play-test in the running game
 (desktop and 375 px, console empty), `npm run lint`, `npx tsc -b`, `npx vitest run`,

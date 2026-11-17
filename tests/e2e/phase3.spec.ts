@@ -49,6 +49,25 @@ async function freeRow(page: Page, length = 8) {
   }, length);
 }
 
+/** Record every toast that appears, so a message that has already faded can still be asserted. */
+async function watchToasts(page: Page) {
+  await page.evaluate(() => {
+    const holder = window as unknown as { __toastLog?: string[] };
+    holder.__toastLog = [];
+    const record = () => {
+      const element = document.querySelector('[data-testid="toast"]');
+      const text = element?.textContent?.trim();
+      if (text && holder.__toastLog && !holder.__toastLog.includes(text)) holder.__toastLog.push(text);
+    };
+    new MutationObserver(record).observe(document.body, { childList: true, subtree: true, characterData: true });
+    record();
+  });
+}
+
+async function sawToast(page: Page, part: string) {
+  return page.evaluate((wanted) => (window as unknown as { __toastLog?: string[] }).__toastLog?.some((text) => text.includes(wanted)) ?? false, part);
+}
+
 const zoneCount = (page: Page) =>
   page.evaluate(() => {
     const zones = (window as unknown as { __terra: Terra }).__terra.world.zones;
@@ -667,11 +686,13 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
       expect(building.level).toBe(1);
     }
 
-    // Enough days: they are finished, and nothing has moved in yet.
+    // Enough days: they are finished, and nothing has moved in yet. The toast may already have faded
+    // on a slow machine, so watch for it instead of reading it after the fact.
+    await watchToasts(page);
     await growDays(page, 4);
     const finished = await buildingsNow(page);
     expect(finished.every((building) => building.state === 'built')).toBe(true);
-    await expect(page.getByTestId('toast')).toContainText('is finished');
+    await expect.poll(() => sawToast(page, 'is finished'), { timeout: 5000 }).toBe(true);
 
     // One more day: residents move in and the HUD counts them.
     await growDays(page, 1);

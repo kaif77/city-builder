@@ -2,6 +2,40 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — Phase 3 approved; P-3.6 finish work stays uncommitted
+
+- The owner approved **Phase 3** (zones, lots and buildings, P-3.1 … P-3.7) and accepted the finish
+  recommendations: keep each model's own height (no stretching; revisit in Phase 13), keep **move-only** for a
+  full building until Phase 7's decline/eviction work, and do not pull zone thumbnails (Phase 13 art) or the
+  building inspector (Phase 8) forward.
+- The owner said **"don't commit yet"** for the P-3.6 finish work. It stays uncommitted; a separate chat
+  confirmation is needed before any commit.
+- Phase 4 start-up check: all six Phase 4 specs (`power`, `water`, `sewage`, `garbage`, `pollution`,
+  `map-layers`) are still **draft** with empty owner sign-off boxes, so no Phase 4 code is built until they
+  are approved.
+
+## 2026-11-17 — Outbreak (zombie) mode is out of the MVP (owner instruction)
+
+**Owner:** "i dont wont zombie for mvp exlcude it".
+
+- Outbreak mode — the optional cartoon zombie-survival mode — is **excluded from the MVP** (v1). It is a
+  post-MVP idea only. This locks in the 2026-11-13 decision already recorded in `outbreak-mode.md`, the
+  specs index and `phase-15.md`.
+- Do not build it in any MVP phase (Phase 0–16), Phase 15 included: no code, data, UI, i18n keys, art or
+  tests for it belong in the MVP. The spec stays in the repo as a draft for a possible free update after v1.
+- The mode is already out of scope in `disasters.md` ("Zombie disaster"). One leftover in an active spec was
+  found and marked rather than deleted: the **Survivor** badge in `achievements.md` ("survive 5 outbreak
+  nights") cannot be earned without the mode, so it is deferred to after v1 with the rest of the feature.
+- No game code changed by this decision.
+
+## 2026-11-16 — The top bar wraps instead of scrolling (P-3.6, unreviewed)
+
+- **Under 820 px the top bar wraps onto a second row.** It used to scroll sideways (bug B-08), which hid
+  Undo / Redo / Home on a phone; wrapping keeps every control reachable without hiding the map behind a menu.
+  Under 480 px the approval score (100 % until Phase 5) is hidden to leave room for the history buttons.
+- **The toast sits below the bar at 7 rem when the bar wraps**, and is never wider than the screen, so a message can
+  never cover Pause / speed buttons. Both are pinned by browser assertions in `tests/e2e/p36-hunt.spec.ts`.
+
 ## 2026-11-16 — The first approved models in the city (P-3.7, unreviewed)
 
 - **One model per card, only at the card's default size and floors.** A placed building whose footprint equals its
