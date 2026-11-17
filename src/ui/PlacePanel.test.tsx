@@ -104,3 +104,56 @@ describe('Buildings panel (P-3.5 step 3)', () => {
     expect(screen.getByTestId('place-variant-next').hasAttribute('disabled')).toBe(true);
   });
 });
+
+describe('Buildings panel look (card thumbnails and help)', () => {
+  beforeAll(async () => {
+    await i18n.init();
+  });
+
+  it('shows a baked picture of each card\'s own approved model', () => {
+    render(<PlacePanel {...baseProps} />);
+    const cottage = screen.getByTestId('place-card-cottage');
+    expect(cottage.querySelector('img')?.getAttribute('src')).toBe('/thumbs/us-clapboard-home.png');
+    expect(screen.getByTestId('place-card-townhouse').querySelector('img')?.getAttribute('src')).toBe(
+      '/thumbs/us-twin-house.png',
+    );
+    expect(screen.getByTestId('place-card-apartments').querySelector('img')?.getAttribute('src')).toBe(
+      '/thumbs/us-stacked-flats.png',
+    );
+  });
+
+  it('reveals the placement guidance and the model note only when help is open', () => {
+    render(<PlacePanel {...baseProps} />);
+    const help = screen.getByTestId('place-help');
+    const toggle = screen.getByTestId('place-help-toggle');
+    expect(help.hasAttribute('hidden')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(help.hasAttribute('hidden')).toBe(false);
+    expect(screen.getByTestId('place-help-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('place-note').textContent).toContain('price is charged once');
+    expect(screen.getByTestId('place-model-note').textContent).toContain('finished model');
+
+    fireEvent.click(screen.getByTestId('place-help-toggle'));
+    expect(screen.getByTestId('place-help').hasAttribute('hidden')).toBe(true);
+  });
+
+  it('shows the shape strip only for a picked, armed card', () => {
+    const { rerender } = render(<PlacePanel {...baseProps} armed={false} />);
+    expect(screen.queryByTestId('place-floors-value')).toBeNull();
+    expect(screen.queryByTestId('place-move')).toBeNull();
+    rerender(<PlacePanel {...baseProps} armed />);
+    expect(screen.getByTestId('place-floors-value').textContent).toBe('2');
+    expect(screen.getByTestId('place-move')).toBeTruthy();
+  });
+
+  it('names the hotkey and only paints the coin when money is charged', () => {
+    const { rerender } = render(<PlacePanel {...baseProps} />);
+    expect(document.querySelector('.place-hotkey')?.textContent).toBe('Y');
+    expect(screen.getByTestId('place-price-cottage').querySelector('.place-coin')).toBeTruthy();
+    rerender(<PlacePanel {...baseProps} mode="sandbox" />);
+    expect(screen.getByTestId('place-price-cottage').textContent).toContain('Free');
+    expect(screen.getByTestId('place-price-cottage').querySelector('.place-coin')).toBeNull();
+  });
+});

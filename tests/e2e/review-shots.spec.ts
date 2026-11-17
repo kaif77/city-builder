@@ -193,3 +193,56 @@ test('P-4.2/P-4.5 utilities panel and the power layer', async ({ page }) => {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/ui-utilities-375.png` });
 });
+
+test('the new Buildings panel (wide bar with thumbnails)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  await page.keyboard.press('y');
+  await page.waitForFunction(() => {
+    const images = Array.from(document.querySelectorAll('.place-card img')) as HTMLImageElement[];
+    return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-buildings-panel-1440.png` });
+  await page.getByTestId('place-help-toggle').click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/ui-buildings-help-1440.png` });
+
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-buildings-panel-375.png` });
+});
+
+test('the new Utilities panel (wide bar with thumbnails)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  await page.keyboard.press('l');
+  await page.waitForFunction(() => {
+    const images = Array.from(document.querySelectorAll('.utility-panel .place-card img')) as HTMLImageElement[];
+    return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-utilities-panel-1440.png` });
+
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-utilities-panel-375.png` });
+});
+
+test('P-5.2 the Budget panel taxes tab', async ({ page }) => {
+  test.setTimeout(180_000);
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  await page.getByTestId('money').click();
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
+  await page.getByTestId('tax-slider-homes').fill('20');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-budget-1440.png` });
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-budget-375.png` });
+});

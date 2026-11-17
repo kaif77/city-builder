@@ -1704,55 +1704,199 @@ button.primary:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
-/* ---- Buildings panel (P-3.5) ---- */
-.place-panel .brush-row {
+/* ---- Buildings panel: a wide bar docked above the toolbar ---- */
+.place-panel,
+.utility-panel {
+  width: min(96vw, 1080px);
+  padding: 0.7rem 1rem 0.75rem;
+}
+.place-panel .panel-header,
+.utility-panel .panel-header {
   flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+}
+.place-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.place-title h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.place-hotkey,
+.place-chip-key {
+  font-family: inherit;
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 0.3rem;
+}
+.place-chip-key {
+  margin-left: 0.3rem;
+}
+.place-header-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+.place-icon-button {
+  width: 1.9rem;
+  height: 1.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.place-icon-button[aria-expanded='true'] {
+  background: var(--accent, #2f6f4f);
+  color: #fff;
+  border-color: var(--accent, #2f6f4f);
+}
+.place-panel .brush-row,
+.utility-panel .brush-row {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.place-card-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
 }
 .place-cards {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  flex: 1;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 0.2rem 0.1rem 0.4rem;
+}
+.place-cards.centered {
+  justify-content: center;
 }
 .place-card {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
-  min-width: 6.4rem;
-  padding: 0.4rem 0.5rem;
+  gap: 0.16rem;
+  width: 11rem;
+  min-width: 11rem;
+  padding: 0.35rem 0.4rem;
   text-align: left;
   border: 1px solid var(--line, #cfc7b6);
-  border-radius: 0.5rem;
+  border-radius: 0.7rem;
   background: var(--paper, #fbf7ee);
   cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.place-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(60, 50, 30, 0.14);
 }
 .place-card.armed {
   border-color: var(--accent, #2f6f4f);
   box-shadow: inset 0 0 0 2px var(--accent, #2f6f4f);
 }
 .place-card.locked {
-  opacity: 0.55;
+  opacity: 0.6;
   cursor: not-allowed;
 }
+.place-card.locked .place-thumb img {
+  filter: grayscale(0.85);
+}
+.place-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.45rem;
+  background: #dce8ef;
+}
+.place-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.place-thumb-fallback {
+  font-size: 2.4rem;
+  color: #8b826e;
+}
 .place-name {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .place-price {
-  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: #2f6f4f;
 }
+.place-coin {
+  font-size: 0.75rem;
+}
+.place-icon {
+  fill: currentColor;
+  flex: none;
+}
 .place-detail {
-  font-size: 0.68rem;
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.7rem;
   color: #7a6a4d;
 }
+.place-scroll {
+  align-self: center;
+  flex: none;
+  width: 1.9rem;
+  height: 3.2rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  cursor: pointer;
+}
+.place-help {
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  border: 1px solid #e0d4b6;
+  background: #faf1d9;
+}
+.place-help[hidden] {
+  display: none;
+}
+.place-help strong {
+  font-size: 0.78rem;
+  color: #6d5a35;
+}
+.place-help p {
+  margin: 0.3rem 0 0;
+}
 
-/* Floors, look and front (P-3.5 step 3): a compact row that wraps on a phone. */
+/* Floors, look and front: a slim strip that only shows for the picked card. */
 .place-shape {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
-  margin: 0.45rem 0 0.1rem;
+  gap: 0.75rem;
+  margin: 0.2rem 0 0.1rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
 }
 .place-step {
   display: inline-flex;
@@ -1760,18 +1904,45 @@ button.primary:hover:not(:disabled) {
   gap: 0.3rem;
 }
 .place-step-label {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #7a6a4d;
 }
 .place-step-value {
   min-width: 2.1rem;
   text-align: center;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 .place-step button {
-  padding: 0.1rem 0.4rem;
-  font-size: 0.78rem;
+  padding: 0.12rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 700px) {
+  .place-cards.centered {
+    justify-content: flex-start;
+  }
+  .place-card {
+    width: 9rem;
+    min-width: 9rem;
+  }
+  .place-panel,
+  .utility-panel {
+    padding: 0.7rem 0.75rem 0.8rem;
+  }
+}
+@media (max-width: 480px) {
+  .place-card {
+    width: 8.5rem;
+    min-width: 8.5rem;
+  }
+  .place-title h2 {
+    font-size: 1rem;
+  }
+  .place-icon-button {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
 }
 
 /* Phase 4: the layer card (I) and the utilities counter. */

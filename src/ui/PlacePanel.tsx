@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PLACED_CATEGORIES,
@@ -46,12 +47,22 @@ const GLYPH: Record<string, string> = {
   industry: '▧',
 };
 
+function PeopleIcon() {
+  return (
+    <svg className="place-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+      <circle cx="6" cy="3" r="2" />
+      <path d="M1.5 11c0-2.6 2-4.2 4.5-4.2S10.5 8.4 10.5 11Z" />
+    </svg>
+  );
+}
+
 /**
  * The Buildings panel (Y / U / O / J): four category chips and the cards of the open category.
  *
  * The price, the size limit and the number of people on every card are read from
  * `src/engine/placedBuildings.ts`, the same functions the outline and the command use, so the tile
- * can never promise a price that the click does not charge.
+ * can never promise a price that the click does not charge. The picture on each card is a PNG baked
+ * once from the card's own approved model (`scripts/gen-thumbs.mjs`).
  */
 export function PlacePanel({
   categoryId,
@@ -76,14 +87,15 @@ export function PlacePanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const sandbox = mode === 'sandbox';
   const cards = cardsInCategory(categoryId);
-  const heading = PLACED_CATEGORIES.find((category) => category.id === categoryId)?.nameKey;
-  // The card the shape row acts on: the picked one, or the first card of this category.
+  const category = PLACED_CATEGORIES.find((entry) => entry.id === categoryId);
+  const heading = category?.nameKey;
   const card = cards.find((entry) => entry.id === pickedCardId) ?? cards[0];
+  const showShape = Boolean(card) && (armed || moving);
 
   const priced = (card: PlacedCard): string => {
-    // What the card costs at its own default size and default floors: the number on the tile.
     const cells = card.default.w * card.default.d;
     const price = placedPrice(card, cells, card.floors.default);
     if (sandbox || money === null) return String(t('place.free'));
@@ -93,69 +105,127 @@ export function PlacePanel({
   return (
     <section className="tool-panel place-panel" data-testid="tool-panel" data-panel={categoryId}>
       <header className="panel-header">
-        <h2>{t(heading ?? 'bar.housing')}</h2>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-title">
+          <h2>{t(heading ?? 'bar.housing')}</h2>
+          {category ? <kbd className="place-hotkey">{category.hotkey.toUpperCase()}</kbd> : null}
+        </div>
+        <div className="brush-row" role="group" aria-label={t('place.category')}>
+          {PLACED_CATEGORIES.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className={entry.id === categoryId ? 'chip active' : 'chip'}
+              aria-pressed={entry.id === categoryId}
+              data-testid={`place-category-${entry.id}`}
+              onClick={() => onPickCategory(entry.id)}
+            >
+              <span aria-hidden="true" style={{ marginRight: '0.25rem' }}>
+                {GLYPH[entry.id] ?? '▦'}
+              </span>
+              {t(entry.nameKey)}
+              <kbd className="place-chip-key">{entry.hotkey.toUpperCase()}</kbd>
+            </button>
+          ))}
+        </div>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="place-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="place-help"
+            aria-label={t('place.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
 
-      <div className="brush-row" role="group" aria-label={t('place.category')}>
-        {PLACED_CATEGORIES.map((category) => (
+      <div className="place-card-strip">
+        <div className={cards.length <= 4 ? 'place-cards centered' : 'place-cards'}>
+          {cards.map((entry) => {
+            const locked = !sandbox && residents < entry.unlockResidents;
+            const isPicked = armed && pickedCardId === entry.id;
+            const classes = ['place-card'];
+            if (isPicked) classes.push('armed');
+            if (locked) classes.push('locked');
+            const measure = cardMeasure(entry);
+            const people = placedCapacity(entry, entry.default.w * entry.default.d, entry.floors.default);
+            const modelId = modelForCard(entry.id);
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                className={classes.join(' ')}
+                aria-pressed={isPicked}
+                data-testid={`place-card-${entry.id}`}
+                data-locked={locked}
+                data-price={placedPrice(entry, entry.default.w * entry.default.d, entry.floors.default)}
+                title={locked ? t('msg.lock.population', { n: entry.unlockResidents }) : t(entry.nameKey)}
+                onClick={() => onPickCard(entry)}
+              >
+                <span className="place-thumb">
+                  {modelId ? (
+                    <img src={`/thumbs/${modelId}.png`} alt="" loading="lazy" />
+                  ) : (
+                    <span className="place-thumb-fallback" aria-hidden="true">
+                      {GLYPH[entry.categoryId] ?? '▦'}
+                    </span>
+                  )}
+                </span>
+                <span className="place-name">{t(entry.nameKey)}</span>
+                <span className="place-price" data-testid={`place-price-${entry.id}`}>
+                  {!sandbox && money !== null ? (
+                    <span className="place-coin" aria-hidden="true">
+                      ◉
+                    </span>
+                  ) : null}
+                  {priced(entry)}
+                </span>
+                <span className="place-detail">
+                  {t('place.size', { w: entry.default.w, d: entry.default.d })} ·{' '}
+                  {t('place.floors', { n: entry.floors.default })}
+                </span>
+                <span className="place-detail">
+                  <PeopleIcon />
+                  {measure === 'residents'
+                    ? t('place.people', { n: people })
+                    : t('place.jobs', { n: people })}
+                </span>
+                {locked ? (
+                  <span className="zone-lock">{t('msg.lock.population', { n: entry.unlockResidents })}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {cards.length > 4 ? (
           <button
-            key={category.id}
             type="button"
-            className={category.id === categoryId ? 'chip active' : 'chip'}
-            aria-pressed={category.id === categoryId}
-            data-testid={`place-category-${category.id}`}
-            onClick={() => onPickCategory(category.id)}
+            className="place-scroll"
+            data-testid="place-scroll"
+            aria-label={t('place.more')}
+            onClick={(event) => {
+              const strip = event.currentTarget.previousElementSibling as HTMLElement | null;
+              strip?.scrollBy({ left: 240, behavior: 'smooth' });
+            }}
           >
-            <span aria-hidden="true" style={{ marginRight: '0.25rem' }}>
-              {GLYPH[category.id] ?? '▦'}
-            </span>
-            {t(category.nameKey)}
+            ›
           </button>
-        ))}
+        ) : null}
       </div>
 
-      <div className="place-cards">
-        {cards.map((card) => {
-          const locked = !sandbox && residents < card.unlockResidents;
-          const isPicked = armed && pickedCardId === card.id;
-          const classes = ['place-card'];
-          if (isPicked) classes.push('armed');
-          if (locked) classes.push('locked');
-          const measure = cardMeasure(card);
-          const people = placedCapacity(card, card.default.w * card.default.d, card.floors.default);
-          return (
-            <button
-              key={card.id}
-              type="button"
-              className={classes.join(' ')}
-              aria-pressed={isPicked}
-              data-testid={`place-card-${card.id}`}
-              data-locked={locked}
-              data-price={placedPrice(card, card.default.w * card.default.d, card.floors.default)}
-              title={locked ? t('msg.lock.population', { n: card.unlockResidents }) : t(card.nameKey)}
-              onClick={() => onPickCard(card)}
-            >
-              <span className="place-name">{t(card.nameKey)}</span>
-              <span className="place-price" data-testid={`place-price-${card.id}`}>
-                {priced(card)}
-              </span>
-              <span className="place-detail">
-                {t('place.size', { w: card.default.w, d: card.default.d })} ·{' '}
-                {t('place.floors', { n: card.floors.default })}
-              </span>
-              <span className="place-detail">
-                {measure === 'residents' ? t('place.people', { n: people }) : t('place.jobs', { n: people })}
-              </span>
-              {locked ? <span className="zone-lock">{t('msg.lock.population', { n: card.unlockResidents })}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {card ? (
+      {showShape ? (
         <div className="place-shape" role="group" aria-label={t('place.shape')}>
           <div className="place-step">
             <span className="place-step-label">{t('place.floorsRow')}</span>
@@ -233,15 +303,18 @@ export function PlacePanel({
       >
         {!armed ? t('place.pick') : liveLabel || t('place.howTo')}
       </p>
-      <p className="zone-note" data-testid="place-note">
-        {t('place.panelHint', { floors })}
-      </p>
-      {/* P-3.7: a card at its own size and floors draws its approved model; anything else does not. */}
-      {card && modelForCard(card.id) ? (
-        <p className="zone-note" data-testid="place-model-note">
-          {t('place.modelNote', { floors: card.floors.default })}
+
+      <div id="place-help" className="place-help" data-testid="place-help" hidden={!helpOpen}>
+        <strong>{t('place.help')}</strong>
+        <p className="zone-note" data-testid="place-note">
+          {t('place.panelHint', { floors })}
         </p>
-      ) : null}
+        {card && modelForCard(card.id) ? (
+          <p className="zone-note" data-testid="place-model-note">
+            {t('place.modelNote', { floors: card.floors.default })}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }
