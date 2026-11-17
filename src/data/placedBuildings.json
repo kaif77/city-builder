@@ -498,5 +498,19 @@
       ]
     }
   ],
-  "moveFeePercent": 25
+  "moveFeePercent": 25,
+  "cardModels": {
+    "cottage": "us-clapboard-home",
+    "townhouse": "us-twin-house",
+    "apartments": "us-stacked-flats",
+    "cornerShop": "us-corner-diner",
+    "shoppingRow": "us-roadside-plaza",
+    "departmentStore": "us-fresh-market",
+    "studio": "us-main-street-office",
+    "officeBlock": "us-office-park",
+    "officeTower": "us-skyline-tower",
+    "workshop": "us-machine-shop",
+    "factory": "us-freight-warehouse",
+    "plant": "us-steel-mill"
+  }
 }

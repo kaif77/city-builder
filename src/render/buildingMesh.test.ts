@@ -28,7 +28,9 @@ function placed(
   front: 'N' | 'S' | 'E' | 'W' | null,
 ): { world: TerrainWorld; id: string } {
   const world = streetWorld();
-  const plan = planPlacement(world, cottage, { x: 10, z: 10 }, { x: 11, z: 11 }, 2, {
+  // Three floors, not the card's default two: P-3.7 draws the approved model at the default size
+  // *and* floors, so these cases cover the parametric shape every other building still uses.
+  const plan = planPlacement(world, cottage, { x: 10, z: 10 }, { x: 11, z: 11 }, 3, {
     ...OPTIONS,
     variant,
     front,

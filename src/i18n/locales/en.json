@@ -776,7 +776,8 @@
     "move": "Move",
     "movePick": "Click one of your buildings to pick it up.",
     "moveLive": "Move {name} · {size} · {price}",
-    "moveFeeNote": "includes a {amount} move fee"
+    "moveFeeNote": "includes a {amount} move fee",
+    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape."
   },
   "building": {
     "name": {

@@ -76,6 +76,18 @@ export function placedCategory(id: string): PlacedCategory | undefined {
   return PLACED_CATEGORIES.find((category) => category.id === id);
 }
 
+/**
+ * Which approved American Hometown model each card draws at its default size and floors (P-3.7).
+ * The ids are validated against `src/data/americanModels.json` by `buildingModels.test.ts`; the
+ * renderer only ever *reads* those models (`src/models/**` is read-only here).
+ */
+export const PLACED_CARD_MODELS = (placedData.cardModels ?? {}) as Record<string, string>;
+
+/** The model id for a card, or undefined when the card has none yet (kept parametric). */
+export function modelForCard(cardId: string): string | undefined {
+  return PLACED_CARD_MODELS[cardId];
+}
+
 export function placedCard(id: string): PlacedCard | undefined {
   return PLACED_CARDS.find((card) => card.id === id);
 }

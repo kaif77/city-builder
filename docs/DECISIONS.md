@@ -2,6 +2,26 @@
 
 Important choices and why, newest first.
 
+## 2026-11-16 — The first approved models in the city (P-3.7, unreviewed)
+
+- **One model per card, only at the card's default size and floors.** A placed building whose footprint equals its
+  card's `default` and whose floors equal `card.floors.default` draws that card's approved model; stretched, winged,
+  re-floored and grown buildings keep the parametric shape. The map lives in `placedBuildings.json → cardModels` (data,
+  not code) and a test fails when a card has no model, an id is not in `americanModels.json`, or the model is not
+  approved.
+- **Models are baked into the merged buffer, not added as objects.** `src/render/buildingModels.ts` builds each model
+  once, copies its LOD0 triangles (positions, normals, per-material colours) into the same vertex-coloured buffers the
+  parametric buildings use, and the materials are dropped. One draw call, one buffer, no textures, no per-frame model
+  objects; the bake is cached for the life of the page, so a redraw never rebuilds a model.
+- **Colour comes from the material, or the average of its canvas texture.** The merged shader has no UVs or samplers
+  yet, so a textured material is baked to the average of its 8 × 8 down-sampled canvas. The result is the model's
+  silhouette and palette, **not** its detail; the Phase 13 atlas work replaces this.
+- **A model drawn for a bigger lot is shrunk to fit, never grown.** The scale is the smallest of 1 and the two lot
+  ratios, so a 4 × 2 model on a 3 × 2 card sits inside the lot (rules: `buildingModels.test.ts`). Models keep their own
+  proportions; the lot may have a little empty ground on one side.
+- **The model replaces the parametric look, its colours, and the front door.** The card's look colours (Tab) and the
+  drawn door do not appear on model buildings; the model brings its own front, turned to face the front the plan chose.
+  That is why the panel now says the model is used at the card's own size and floors.
 ## 2026-11-16 — Wing, cut and move: three gestures, one price rule (P-3.5 step 4, unreviewed)
 
 - **A wing and a cut use the drag distance, not the pointer cell.** With a card armed, **Shift+drag** a

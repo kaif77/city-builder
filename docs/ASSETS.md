@@ -64,9 +64,9 @@ own font; no download is required for Phase 0.
 3. Never download, scrape or reuse files from another game.
 4. The reference screenshots stay private and are never published or shipped.
 
-## Building models (not in the game yet)
+## Building models (twelve in the game at a card's default size since P-3.7; the rest await Phase 13)
 
 | Asset | Where | Source | Licence | Notes |
 | --- | --- | --- | --- | --- |
 | American Hometown buildings: all 40 MVP buildings (homes, shops, offices, industry, services, utilities, landmarks, parks) (status per model in `src/data/americanModels.json`) | `src/models/american/*.ts`, parts kit `src/models/kit.ts`, list `src/data/americanModels.json` | Built in code by the AI agent (Three.js geometry) | Ours (4BEX) | No downloaded models or images. Textures (wood boards, shingles, brick, concrete, checker floor, painted steel, gravel, chain-link, brick facades with window grids, glass curtain walls, corrugated metal, board-and-batten, and lit-window glow maps) are drawn in code on a canvas. The generic parked car, bins, street lamp, trees, pumps, carts, trucks, pickups, oil drums, smoke puffs, fire engine, patrol car, ambulance, school bus, playground, locomotive, coach, park furniture (benches, picnic tables, grills, bandstand) and blank sign boards (no text, no brands, no badges) are ours too. |
-
+| Models in the city (P-3.7) | `src/render/buildingModels.ts` (bake adapter), `src/data/placedBuildings.json` (`cardModels`) | Ours (4BEX) | Ours (4BEX) | The twelve models above, drawn in game at their card's default size through a read-only bake into the merged vertex-coloured buffer. No new art: no downloaded files, and the models are only read, never edited. Flat colours only until the Phase 13 atlas. |

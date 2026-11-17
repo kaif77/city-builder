@@ -1066,3 +1066,46 @@ test('P-3.5: the Buildings panel fits a 375 px phone and places from there', asy
   expect(overflow).toBeLessThanOrEqual(1);
   await expect(page.getByTestId('place-live')).toBeVisible();
 });
+
+test('P-3.7: a default-sized house draws its approved model, a stretched one keeps the simple shape', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  const row = await freeRow(page, 10);
+  if (!row) throw new Error('no free row');
+  await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+  await layStreet(page, row);
+
+  await page.keyboard.press('y');
+  await page.getByTestId('place-card-cottage').click();
+  await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 3, row.z + 2));
+  await expect(page.getByTestId('toast')).toContainText('placed');
+
+  // Stretch it by one cell first: a building that is not its card's default size keeps the
+  // parametric shape, so the two forms can be compared before and after the undo.
+  await drag(page, await cellPoint(page, row.x + 2, row.z + 1), await cellPoint(page, row.x + 1, row.z + 1));
+  await expect(page.getByTestId('toast')).toContainText('stretched');
+  await page.evaluate(() => (window as unknown as { __terraLots: { grow: (days: number) => void } }).__terraLots.grow(4));
+  // Put the card away so its footprint ghost does not paint over the house in the picture.
+  await page.keyboard.press('Escape');
+  await centerOn(page, row.x + 2, row.z + 1, 62, 0.5);
+  await page.mouse.move(420, 640);
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: 'docs/reviews/img/p37-stretched.png' });
+
+  // One undo takes the extra cell back: the default-size cottage now draws its approved model.
+  await page.getByTestId('undo').click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'docs/reviews/img/p37-model.png' });
+  const built = await page.evaluate(() =>
+    (window as unknown as { __terra: { world: { buildings: Array<{ x0: number; x1: number; floors: number }> } } }).__terra.world.buildings.map(
+      (item) => ({ x0: item.x0, x1: item.x1, floors: item.floors }),
+    ),
+  );
+  expect(built).toHaveLength(1);
+  expect(built[0].x1 - built[0].x0 + 1).toBe(2);
+  expect(built[0].floors).toBe(2);
+  expect(errors).toEqual([]);
+});

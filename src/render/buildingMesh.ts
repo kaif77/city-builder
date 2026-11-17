@@ -1,7 +1,8 @@
 import { buildingWrongZone, type BuildingRecord } from '../engine/buildings';
-import { placedCard } from '../engine/placedBuildings';
+import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { appendBakedModel, bakedModel, rgbOf } from './buildingModels';
 
 /**
  * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
@@ -15,16 +16,6 @@ import type { MeshData } from './terrainMesh';
 const FLOOR_HEIGHT = 3.2;
 const WALL_INSET = 0.7;
 const SCAFFOLD_POST = 0.32;
-
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const rgbOf = (hex: string): [number, number, number] => {
-  const value = parseInt(hex.slice(1), 16);
-  return [
-    toLinear(((value >> 16) & 255) / 255),
-    toLinear(((value >> 8) & 255) / 255),
-    toLinear((value & 255) / 255),
-  ];
-};
 
 /** Wall, roof/trim and accent colour per zone type. Ours, not copied from anywhere. */
 const LOOK: Record<string, { wall: string; roof: string; accent: string }> = {
@@ -227,6 +218,24 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
       pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
       pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, height * 0.75, depth + 0.6);
       continue;
+    }
+
+    // P-3.7: a placed card at its default size and floors draws its approved model instead of the
+    // parametric shape. Stretched, winged, re-floored and grown buildings keep the shapes below, and
+    // the model's own door means we do not draw ours on top.
+    if (building.cardId) {
+      const card = placedCard(building.cardId);
+      const modelId = card ? modelForCard(card.id) : undefined;
+      const atDefault =
+        card && spanX === card.default.w && spanZ === card.default.d && building.floors === card.floors.default;
+      if (card && modelId && atDefault) {
+        const model = bakedModel(modelId);
+        if (model) {
+          const scale = Math.min(1, (spanX * CELL_METERS) / model.size.x, (spanZ * CELL_METERS) / model.size.z);
+          appendBakedModel(buffers, model, cx, base, cz, building.front, scale);
+          continue;
+        }
+      }
     }
 
     pushBox(buffers, cx, base, cz, width, height, depth, wall);

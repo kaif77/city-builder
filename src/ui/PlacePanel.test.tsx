@@ -93,6 +93,11 @@ describe('Buildings panel (P-3.5 step 3)', () => {
     expect(screen.getByTestId('place-move').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('says that a card shows its finished model at its own size and floors', () => {
+    render(<PlacePanel {...baseProps} />);
+    expect(screen.getByTestId('place-model-note').textContent).toContain('finished model');
+  });
+
   it('disables the look arrows for a card with one look', () => {
     render(<PlacePanel {...baseProps} pickedCardId="plant" categoryId="industry" variant={0} />);
     expect(screen.getByTestId('place-variant-value').textContent).toBe('1/1');

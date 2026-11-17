@@ -3,6 +3,7 @@ import {
   PLACED_CATEGORIES,
   cardMeasure,
   cardsInCategory,
+  modelForCard,
   placedCapacity,
   placedPrice,
   type PlacedCard,
@@ -235,6 +236,12 @@ export function PlacePanel({
       <p className="zone-note" data-testid="place-note">
         {t('place.panelHint', { floors })}
       </p>
+      {/* P-3.7: a card at its own size and floors draws its approved model; anything else does not. */}
+      {card && modelForCard(card.id) ? (
+        <p className="zone-note" data-testid="place-model-note">
+          {t('place.modelNote', { floors: card.floors.default })}
+        </p>
+      ) : null}
     </section>
   );
 }

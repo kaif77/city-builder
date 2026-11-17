@@ -1,6 +1,24 @@
 # Progress
 
-Last updated: 2026-11-16 (**P-3.5 step 4 — wing, cut and Move: P-3.5 finished — by Freebuff, UNREVIEWED by Claude**)
+Last updated: 2026-11-16 (**P-3.7 — the approved model per card now stands in the city at its default size — by Freebuff, UNREVIEWED by Claude**)
+
+**P-3.7 — model hookup slice (Freebuff, 2026-11-16, UNREVIEWED by Claude):** a hand-placed building that is **its
+card's own size and floors** now draws that card's approved American Hometown model instead of the simple shape. All
+twelve cards are mapped in `placedBuildings.json → cardModels` (cottage → Clapboard Family Home, townhouse → Twin
+House, apartments → Stacked Flats, corner shop → Corner Diner, shopping row → Roadside Plaza, department store →
+Fresh Market, studio → Main Street Office, office block → Office Park, office tower → Skyline Tower, workshop →
+Machine Shop, factory → Freight Warehouse, plant → Steel Mill). A new read-only adapter (`src/render/buildingModels.ts`)
+builds each model **once**, copies its LOD0 triangles into the game's merged vertex-coloured buffer and drops the
+materials, so the city stays one draw call; a model drawn for a larger lot is shrunk to fit, never grown. Stretched,
+winged, re-floored and grown buildings keep the parametric shape, and the panel says so in a new note line. Because
+the merged buffer has no textures yet, a model appears as its **silhouette plus flat colours** (its material and
+texture-average colours) — the textured look arrives with the Phase 13 atlas; LOD switching, variants and thumbnails
+are Phase 13 too. Tests: **933 unit / 51 files** (+9 in `buildingModels.test.ts` for the map, the bake, the cache and
+the default-size/fallback rule, +1 in `PlacePanel.test.tsx` for the note; the step-3 mesh tests now place three floors
+so they keep covering the parametric fallback), browser **P-3.7 case + the whole phase3 file green**, lint, `tsc -b`
+and `npm run build` clean. Pictures `docs/reviews/img/p37-model.png`, `p37-stretched.png`; notes in
+`docs/reviews/p-3.7-for-claude-review.md`. **Added to the Claude test queue.** Next is **P-3.6 (phase finish)**.
+
 
 **P-3.5 step 4 — wing, cut and move (Freebuff, 2026-11-16, UNREVIEWED by Claude):** the last three placed-building
 gestures. **Shift+drag** a placed building outward adds a strip on the side the drag went (the distance sets how many
