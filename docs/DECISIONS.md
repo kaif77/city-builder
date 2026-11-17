@@ -2,6 +2,21 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-5.6 how policies and decrees behave
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Only the effects whose systems exist today are wired: approval, tax points and garbage.** The other six rows carry `built: false` and a `laterKey` note, and cannot be switched on. | The spec's §19 gives every row an effect in a system that arrives in Phase 6, 7 or 11. Turning a switch on and changing nothing is a broken promise on the player's screen; this is the P-5.3 "Not built yet" precedent, and the numbers stay in the data for the day their system lands. |
+| 2 | **A policy's daily cost is charged at the midnight close, inside the day's expenses; a decree is paid once when it is used.** Neither is an undo step. | `policies.md` §2 charges policies daily, and §11 says toggles are settings and decrees cannot be taken back. Adding the cost to `expenses` also means the forecast and P-5.7's charts read the right total without a second formula. |
+| 3 | **A decree's one day ends at that day's close** (`active[]` is emptied at the close), and its 30-day cooldown counts from the day it was used. | §20's Ready ─▶ Active (1 day) ─▶ Cooldown (30 days) ─▶ Ready. Used on day 1, it is refused on day 30 and ready on day 31 — the piece's own test. |
+| 4 | **A running decree's approval is a flat bonus, not a complaint line.** | Refusal and praise are different things: the gripe list only ever shows negatives, so a +4 mood cannot live there. It is added to every building's happiness, so the HUD number and the per-building tooltip always agree. |
+| 5 | **A Tax Holiday's 4 points are money only; they do not move the approval tax curve.** | The decree already carries its own +6 approval (§19). Feeding the shifted rate into the curve as well would charge the same day's mood twice. |
+| 6 | **Recycling scales what each building puts out, not the landfill's capacity.** | The spec says "garbage −25 %"; cutting it at the source makes the landfill last longer *and* frees collection capacity, which is what a recycling programme does. `solveGarbage` reads the same share for production and for each building's need, so the two can never disagree. |
+| 7 | **The conflict check is data-driven and takes any id, not only policy ids.** | §3's example is a high-rise ban against high-density zoning — a zone, not a policy. `conflictsAmong(ids)` reports a pair whenever both ids are present, so Phase 7 can pass zone-density state in; `policyConflicts` (the live check) is asserted empty today so no false warning can appear. |
+| 8 | **District policies are in the data but not in the panel**, which says districts arrive later. | The prompt's rule: district rows hidden until Phase 7. Their numbers are kept, so Phase 7 only has to unhide them. |
+| 9 | **The policy block lives in `budget.economy.policies` and save version stays 8.** | Same reasoning as P-5.5: the 7 → 8 migration already builds `economy`, a v8 save written before this piece loads with no policies, and no new version means no new migration chain. Unknown ids are dropped on load (§15) rather than kept as rules nothing can run. |
+| 10 | **Sandbox has no Policies tab.** | §9: Sandbox is free and unpoliced. Hiding the tab is the same rule as the Loans tab, and `policiesDailyCost` returns 0 there so nothing can be charged through a path that forgot the check. |
+
 ## 2026-11-17 — P-5.5 how loans and the credit rating behave
 
 | # | Decision | Why / effect |

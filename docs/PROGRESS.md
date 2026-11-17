@@ -23,10 +23,49 @@ under load — all reproduce on the clean baseline. The concurrent Phase 5 appro
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
 Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the service
-funding sliders, P-5.4 approval & happiness and P-5.5 loans & credit are built — green on lint, `tsc -b`, 1061 unit
-tests, the Phase 5 browser cases (5) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.4 are committed
-(`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`); P-5.5 is not yet. The owner approved all four Phase 5 specs
-as written on 2026-11-17. Next: P-5.6 policies and decrees.**)
+funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit and P-5.6 policies & decrees are built — green on
+lint, `tsc -b`, 1085 unit tests, the Phase 5 browser cases (6) and the build — and **UNREVIEWED by Claude**. P-5.1 to
+P-5.5 are committed (`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`, `1edec00`, `8fed194`); P-5.6 is not yet.
+The owner approved all four Phase 5 specs as written on 2026-11-17. Next: P-5.7 the budget panel and charts.**)
+
+**P-5.6 — policies and decrees (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city has levers beyond building:
+
+- **Ten rules in `src/data/policies.json`** — the spec's §19 rows with their cost, unlock and effects, a 30-day decree
+  cooldown and a one-day decree. City policies are switched on and off; a decree is used once for one day.
+- **The money is real and every coin moves through `world.treasury`.** A policy's daily cost comes out at the midnight
+  close beside the upkeep (and is in the budget forecast); a decree is paid once, the moment it is used. Neither is an
+  undo step: the spec calls toggles settings and decrees final.
+- **The effects the game can honour today are wired**: **approval** (flat points folded into the derived HUD mood),
+  **tax points** (a Tax Holiday takes 4 points off every slider for its day) and **garbage** (Recycling cuts each
+  building's rubbish 25 %, so the landfill lasts longer). The six rows whose systems arrive later (transit, districts,
+  fires, crime, parks, shop takings) show greyed out with a sentence saying what they wait for, and cannot be switched
+  on — the same rule P-5.3 used for services that have no buildings yet.
+- **Cooldown and refusals** in the spec's own words: `msg.policies.cooldown` with the days left, `msg.lock.population`
+  for a row the city is too small for, `msg.money.notEnough` for a decree the treasury cannot pay, `msg.policies.conflict`
+  ready for a pair that works against itself (the spec's example needs Phase 7's districts; nothing conflicts today).
+- **A fourth tab in the Budget panel** (`Policies`): city policies as on/off rows with their cost, the three decrees
+  with Ready / In force today / Available again in N days, a district note, and the day's policy cost. **Sandbox has no
+  policies tab**: it is free and unpoliced.
+- **Save version stays 8**: `budget.economy.policies` (`city[]`, `districts{}`, `active[]`, `cooldowns{}`) with the
+  7 → 8 migration seeding it empty and a load-time default for v8 saves written before this piece; unknown ids are
+  dropped on load.
+
+*Checks*: lint clean · `tsc -b` clean · **1085 unit tests / 59 files** (20 new in `src/engine/policies.test.ts`: on
+costs its money and changes its number, off removes both, the close charges it, the garbage cut reaches the landfill,
+approval moves through the real HUD number, the population lock, the not-built refusals, unknown ids, Sandbox, the
+decree's one day, the cooldown at day 30 and 31, the tax points, the short decree, the conflict pairs, the panel
+report, the save round trip, junk data; 4 new `BudgetPanel` cases; the v7 migration case now also checks `policies`) ·
+`npm run build` OK · **`tests/e2e/phase5.spec.ts` 6 passed** with one worker (the new case: Policies tab opens, recycling
+is locked at 0 residents, Smoke detectors say what they wait for, Cleanup Day is ready, Use it takes exactly ◉ 1,000,
+the toast names it, the card says "In force today" and its button is disabled, and the row fits 375 px) · pictures
+`docs/reviews/img/ui-policies-1440.png`, `ui-policies-375.png`, both looked at.
+
+*Found while playing*: the decree row showed its cooldown on the day it was actually in force (the active line now
+wins); the engine's `useDecree` read as a React hook to eslint inside the screen (imported under an alias there).
+
+*Known limits*: six of the ten rows cannot be switched on until Phases 6, 7 and 11 bring their systems; the conflict
+warning has no reachable pair until district policies exist; policy spending shows inside the close's expense total,
+so a line of its own is P-5.7's job; nothing writes a live save in the browser yet.
 
 **P-5.5 — loans and credit (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The bank is open:
 

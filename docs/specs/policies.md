@@ -1,6 +1,11 @@
 # Policies & Decrees
 
-Status: approved (owner, 2026-11-17, as written) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · built & tested (P-5.6, 2026-11-17) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
+
+> **Built in P-5.6.** The three effects whose systems exist today are live (approval, tax points, garbage); the six
+> rows that need Phase 6, 7 or 11 are in the data as `built: false`, shown greyed with the reason in the panel. District
+> policies are in the data but hidden until Phase 7, so the §3 conflict example (high-rise ban against high-density
+> zoning) has no reachable pair yet; the check itself is built. Everything else in this spec is built as written.
 
 ## 1. Purpose
 Policies are ongoing rules (city-wide or per district) with a daily cost and an effect. Decrees are one-day boosts. Together they give players levers beyond building.
@@ -64,7 +69,7 @@ Icons only.
 - Given conflicting policies, Then warning.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status: approved 2026-11-17; built & tested in P-5.6 (2026-11-17) except the six rows that need Phases 6, 7 and 11 and the district scope (Phase 7), which are recorded above.
 
 ## 19. Variants
 

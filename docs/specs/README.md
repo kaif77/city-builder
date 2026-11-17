@@ -30,7 +30,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | approved (2026-11-17; built: P-5.1 to P-5.4) | 21/21 |
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.5) | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.4) | 21/21 |
-| Policies & decrees | [policies.md](policies.md) | 5 | approved (2026-11-17; P-5.6 next) | 21/21 |
+| Policies & decrees | [policies.md](policies.md) | 5 | approved · built & tested (P-5.6, 2026-11-17) | 21/21 |
 | Services (shared) | [services.md](services.md) | 6 | draft | 21/21 |
 | Education | [education.md](education.md) † | 6 | draft | 21/21 |
 | Health | [health.md](health.md) † | 6 | draft | 21/21 |
