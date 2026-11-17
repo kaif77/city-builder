@@ -1,6 +1,6 @@
 # Education
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [population-demand](population-demand.md), [buildings](buildings.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [population-demand](population-demand.md), [buildings](buildings.md)
 
 ## 1. Purpose
 Schools raise the education level of residents, which unlocks offices and high-tech jobs and raises tax income. Shared service rules: [services](services.md).
@@ -59,7 +59,7 @@ Schools with playgrounds; university campus; 3 LODs.
 - University locked below 6,000.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

@@ -1,6 +1,6 @@
 # Health
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [pollution](pollution.md), [water](water.md), [deathcare](deathcare.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [pollution](pollution.md), [water](water.md), [deathcare](deathcare.md)
 
 ## 1. Purpose
 Clinics and hospitals keep people healthy. Without them sickness spreads, people leave and buildings are abandoned. Shared rules: [services](services.md).
@@ -58,7 +58,7 @@ Clinic with cross, hospital with ambulance bay; 3 LODs.
 - Given 7 days uncovered sick, Then 10 % leave.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

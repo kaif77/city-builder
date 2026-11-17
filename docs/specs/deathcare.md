@@ -1,6 +1,6 @@
 # Deathcare
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [population-demand](population-demand.md), [health](health.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [population-demand](population-demand.md), [health](health.md)
 
 ## 1. Purpose
 Cemeteries and crematoria respectfully handle residents who pass away. Without them homes become unhappy. Shared rules: [services](services.md). Only in the Build Guide; not observed in research.
@@ -58,7 +58,7 @@ Cemetery, crematorium (respectful, culture-neutral); 3 LODs.
 - Per variant capacity.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

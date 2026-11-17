@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**PHASE 5 APPROVED BY THE OWNER ("approve phase 5"). Phase 5 built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 the service data and shared coverage engine is built and UNREVIEWED by Claude, P-6.2 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,36 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.1 — service data and the shared coverage engine (Freebuff, 2026-11-17, UNREVIEWED by Claude).** Phase 6's
+first piece: the rules every service building follows, with no screen and no save change.
+
+- **One data file for every service building** (`src/data/services.json`): six services, 27 cards, every cost,
+  upkeep, capacity, reach and unlock number exactly as the six approved specs' §19 tables give them, plus the
+  shared numbers (equip steps, parking, construction days). Sizes and staff are PROPOSED and live in the same file.
+- **One engine** (`src/engine/services.ts`): reach along the road network (drive/foot) or in a straight line,
+  farthest people losing their place when a building is full, capacity scaled by funding, equip and staffing,
+  switching off (zero coverage, zero upkeep), the two equip steps with the third refused, and the report the panel
+  and the layers will read in P-6.2.
+- **Power and water are a callback today** (`supplied`): service buildings do not take part in the utility solve
+  until P-6.2 puts them in the world. `serviceEffects()` exists and returns zeroes, ready for the crime, sickness
+  and land-value pieces.
+- **Bug found by the new tests**: serving people farthest-first served the *farthest* and dropped the nearest; the
+  §17 case caught it and the solve now serves nearest-first, so the edge of the reach is what is lost.
+
+*Checks*: lint clean · `tsc -b` clean · **1126 unit tests / 62 files** (15 new in `services.test.ts`) ·
+`npm run build` OK · `tests/e2e/phase5.spec.ts` **8 passed** with one worker as the regression check (this piece has
+no screen to play).
+
+*Known limits*: drive *time* waits for Phase 11's traffic (today reach is road distance); a school counts people,
+not pupils, until P-6.7; deathcare is funded at 100 % because Phase 5 has no row for it yet.
+
+**Phase 6 approved and planned (2026-11-17).** The owner wrote **"approve phase 6"**, so all eight Phase 6 specs
+are approved as written and signed on 2026-11-17: services (shared), education, health, police, fire, deathcare,
+parks and map layers (the last was already approved for Phase 4). `docs/phases/phase-6.md` holds the plan: **ten
+pieces, P-6.1 to P-6.10**, one per session, in order. **P-6.1 is built** (above); P-6.2 is next — the buildings you
+can place and the Services panel, which is the piece that moves the save to version 9. After it: equip and the
+inspector, police & crime, fire, health, education, deathcare, parks, and the phase finish.
 
 **P-5.8 — the failure ladder and the 50-year balance test (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The
 owner's 2026-11-17 rule, built: two warnings, then the game's existing takeover — money never ends a game.

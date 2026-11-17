@@ -2,6 +2,34 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-6.1 how service coverage is worked out
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Service buildings are records handed to the engine (`ServiceRecord[]`), not world state yet.** | P-6.1 is rules and data only; handing the records in keeps save version at 8. P-6.2 puts them in `world.services` with the 8 → 9 migration and passes them where this piece takes a list. |
+| 2 | **Reach is measured along the road network from the road cells beside the building**, one cell at a time, and stops at the reach; a straight line only for `radius` cards. | `services.md` §19 gives three modes and §12 asks for a road pass. The vehicles cannot start inside the building's plot, so the search starts on the street (my first cut started on the footprint and found nothing — the tests now cover a cut street). |
+| 3 | **Drive *time* is road *distance* until Phase 11.** | Traffic is Phase 11's system; a distance proxy is honest, testable now, and the reach numbers are metres in every spec. The change is one function when traffic lands. |
+| 4 | **"The farthest lose coverage first" is implemented as "serve the nearest first".** | The spec says who loses, not the loop order. Serving farthest-first admitted the edge of the reach and dropped the nearest people — the §17 case caught it. A place that does not fit is skipped, not a stop, exactly as the utility solver treats a shortfall. |
+| 5 | **Every service's demand is residents plus jobs today.** | Pupils (P-6.7), patients (P-6.6) and plots (P-6.8) need their own models; counting people keeps one honest number per service until then. |
+| 6 | **Equip is two steps (reach +9 %/+18 %, capacity +15 %/+30 %), parking costs 10 % of reach, and each building's staff and size are PROPOSED.** | None of these are in the approved tables. They are data in `services.json` so the owner can tune them after playing, and the tests read the data rather than literals. |
+| 7 | **Power and water arrive as a `supplied` callback; `serviceEffects()` returns zeroes for now.** | Service buildings join the utility solve in P-6.2, and crime/sickness/land value belong to P-6.4, P-6.6 and P-6.9. The seams and their tests exist so approval is not re-plumbed later. |
+| 8 | **Cemeteries and crematoria are fully funded until P-6.8** adds the deathcare row to the budget's funding list. | Phase 5 built seven funding rows; `budget-taxes` §2 does list deathcare, so the row comes with the piece that gives it something to fund, and that piece updates the funding panel's row-count test. |
+
+## 2026-11-17 — Phase 6 approved; how it is split and built
+
+**Owner:** "approve phase 6" — all eight Phase 6 specs approved as written and signed in one go.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Every Phase 6 service building and every shared number lives in one `services.json`, solved by one `services.ts`.** | The eight specs already inherit their rules from `services.md`, so seven modules would copy one coverage solver seven times. One data file also means the funding rows, the panel and the layers all read the same table (the Phase 4 utility table is the precedent). |
+| 2 | **Coverage is solved farthest-first, exactly like the utility solver, and a building needs road, power and water to operate.** | `services.md` §2 puts both rules in the shared spec; reusing the Phase 4 shape keeps one mental model for the player ("the edge of the circle loses first") across plants and services. |
+| 3 | **The phase is ten pieces (P-6.1 to P-6.10), one per session, in the order in `docs/phases/phase-6.md`.** | The specs are six services plus a shared engine; doing them at once would be a single unreviewable session. The shared rules land first so each service piece is small. |
+| 4 | **Save version 9 arrives with P-6.2**, the first piece that actually stores service state (equip level, switched off, plots, grids). | P-6.1 is rules and data only, so it needs no file change. One migration per real change keeps the chain short. |
+| 5 | **Fire spread over a whole city and the disaster Fire tool stay in Phase 10.** Phase 6 builds the daily risk roll, the burning state, engines by road time, the extinguish and the ruin. | `fire.md` is explicitly "Phase 6 (service), 10 (spread)"; the disasters spec owns the tool, the storms and the ruin cleanup. |
+| 6 | **The inspector is a Phase 6 slice that shows service numbers only.** | Phase 3's approval postponed the Phase 8 inspector; this phase's goal and the owner's prompt ask for "the inspector that explains one building's numbers", so the slice is limited to jobs, served, reach, load, parking, cost, upkeep and badges — no Phase 8 content. |
+| 7 | **Equip is per building and lives in the save; the third equip is refused with `msg.services.maxEquip`.** | `services.md` §2 and §21 give one or two extensions and §17 tests the refusal; storing the level beside `switchedOff` keeps both on the building's own record. |
+| 8 | **Crime, sickness and land value join approval as real components, with their caps from the specs.** | P-5.4 left them at 0 on purpose ("their phases own the data"). This is that phase, so the placeholders are replaced rather than left beside the new numbers. |
+
 ## 2026-11-17 — Phase 5 approved by the owner
 
 **Owner:** "approve phase 5" — after playing the build, with P-5.8 committed (`4c155d0` code and tests, `cf7330b`

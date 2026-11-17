@@ -1,6 +1,6 @@
 # Parks & Recreation
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [decoration-surfaces](decoration-surfaces.md), [land-value](land-value.md), [tourism](tourism.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [decoration-surfaces](decoration-surfaces.md), [land-value](land-value.md), [tourism](tourism.md)
 
 ## 1. Purpose
 Parks, squares, sports and entertainment make neighbourhoods pleasant, raise land value and help homes level up.
@@ -59,7 +59,7 @@ Original park designs; trees sway; 3 LODs.
 - Given crowding, Then farthest homes uncovered.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 
