@@ -21,12 +21,12 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
 | Zoning | [zoning.md](zoning.md) | 3 | tested (Phase 3 slice, 2026-11-16: every rule, every brush, refusals, lots, 60-day decay, wrong-zone mark; **utilities are Phase 4** behind the data flag, **wrong-zone abandonment is Phase 7**) | 21/21 |
 | Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | tested (Phase 3 slice, 2026-11-16: construction, move-in, refusal rows, placed cards, stretch / wing / cut / move, refunds; **levels and decline are Phase 7**) | 21/21 |
-| Power | [power.md](power.md) | 4 | approved (2026-11-17; need to operate, never to build) | 21/21 |
-| Water | [water.md](water.md) † | 4 | approved (2026-11-17; need to operate, never to build) | 21/21 |
-| Sewage | [sewage.md](sewage.md) † | 4 | approved (2026-11-17; never blocks, −10 happiness, homes empty after 14 days) | 21/21 |
-| Garbage | [garbage.md](garbage.md) | 4 | approved (2026-11-17; coverage only in Phase 4, trucks Phase 11) | 21/21 |
-| Pollution | [pollution.md](pollution.md) | 4 | approved (2026-11-17; roads + industry noise only, wind fixed east) | 21/21 |
-| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | approved (2026-11-17; Phase 4 builds the six utility layers) | 21/21 |
+| Power | [power.md](power.md) | 4 | approved (2026-11-17; need to operate, never to build) · built & tested 2026-11-17 | 21/21 |
+| Water | [water.md](water.md) † | 4 | approved (2026-11-17; need to operate, never to build) · built & tested 2026-11-17 | 21/21 |
+| Sewage | [sewage.md](sewage.md) † | 4 | approved (2026-11-17; never blocks, −10 happiness, homes empty after 14 days) · built & tested 2026-11-17 | 21/21 |
+| Garbage | [garbage.md](garbage.md) | 4 | approved (2026-11-17; coverage only in Phase 4, trucks Phase 11) · built & tested 2026-11-17 | 21/21 |
+| Pollution | [pollution.md](pollution.md) | 4 | approved (2026-11-17; roads + industry noise only, wind fixed east) · built & tested 2026-11-17 | 21/21 |
+| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | approved (2026-11-17; Phase 4 builds the six utility layers) · built & tested 2026-11-17 | 21/21 |
 | Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | draft | 21/21 |
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | draft | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | draft | 21/21 |

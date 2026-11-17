@@ -1,6 +1,14 @@
 # Progress
 
-Last updated: 2026-11-17 (**Phase 4 built — pieces P-4.1 … P-4.6 are in the game and green on lint, `tsc -b`, 964 unit tests, 5 new browser tests and the build. **UNREVIEWED by Claude** and not yet approved by the owner; nothing committed. P-3.6 is still uncommitted too.**)
+Last updated: 2026-11-17 (**Phase 4 approved by the owner and committed (`1ee456a`). The water-tower road rule was settled the same day: every plant needs a street within one tile, now written in four specs and shown in the game. Phase 5 plan written; Phase 5 build waits for the owner's "go".**)
+
+**Phase 4 approved (owner, 2026-11-17) and committed** as `1ee456a` (54 files). The owner then asked for the one
+open rule to be picked a side on, so it is settled: **a utility building runs only when a street is within one
+tile of it**. It is written into `power.md`, `water.md`, `sewage.md` and `garbage.md` (new section each),
+`DECISIONS.md` row 5 is amended, and the game now says it out loud — `advanceUtilityDays` reports plants that
+finished without a road, the game shows a feed note (`toast.utilityNoRoad`) and the Utilities panel counts them
+(`utility-waiting-road`). One new engine test covers the report and the moment a street fixes it
+(**965 unit tests, all green**; lint, `tsc -b` and the build clean).
 
 **Phase 4 built (Freebuff, 2026-11-17, UNREVIEWED by Claude)** — power, water, sewage, garbage, pollution and the
 first six map layers, following the six approved specs and the owner's three rules.

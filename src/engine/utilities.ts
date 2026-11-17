@@ -1289,6 +1289,11 @@ export interface UtilityDayEvents {
   completed: UtilityRecord[];
   /** Homes that emptied because they had gone 14 days without sewage (sewage.md §2). */
   emptied: BuildingRecord[];
+  /**
+   * Plants that finished this step with no road within one tile (settled 2026-11-17: a plant needs
+   * a street beside it to run). Reported so the game can say so instead of leaving a dead plant.
+   */
+  waitingRoad: UtilityRecord[];
 }
 
 /**
@@ -1299,8 +1304,9 @@ export interface UtilityDayEvents {
  */
 export function advanceUtilityDays(world: TerrainWorld, days: number): UtilityDayEvents {
   const completed = advanceUtilities(world, days);
+  const waitingRoad = completed.filter((record) => record.state === 'waitingRoad');
   const emptied: BuildingRecord[] = [];
-  if (!Number.isFinite(days) || days <= 0) return { completed, emptied };
+  if (!Number.isFinite(days) || days <= 0) return { completed, emptied, waitingRoad };
   const report = solveUtilities(world);
   for (const building of world.buildings) {
     if (building.state !== 'built') continue;
@@ -1325,7 +1331,7 @@ export function advanceUtilityDays(world: TerrainWorld, days: number): UtilityDa
     emptied.push(building);
     world.touchBuildings();
   }
-  return { completed, emptied };
+  return { completed, emptied, waitingRoad };
 }
 
 // ---------------------------------------------------------------------------

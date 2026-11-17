@@ -1,6 +1,6 @@
 # Phase 4 — Utilities and pollution
 
-Status: specs approved 2026-11-17 · **built 2026-11-17, UNREVIEWED by Claude** (pieces P-4.1 … P-4.6) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **approved by the owner 2026-11-17**, committed as `1ee456a` · built 2026-11-17 by Freebuff (Claude review still due) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Power, water, sewage, garbage, pollution, the utility solver, warnings, the first map layers.
 

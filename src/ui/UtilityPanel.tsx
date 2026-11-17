@@ -15,6 +15,8 @@ interface Props {
   mode: ModeId;
   residents: number;
   money: number | null;
+  /** Plants built but with no street within one tile, so they cannot run yet. */
+  waitingForRoad: number;
   liveLabel: string;
   liveAllowed: boolean | null;
   formatMoney: (value: number) => string;
@@ -37,6 +39,7 @@ export function UtilityPanel({
   mode,
   residents,
   money,
+  waitingForRoad,
   liveLabel,
   liveAllowed,
   formatMoney,
@@ -134,6 +137,11 @@ export function UtilityPanel({
       >
         {lineArmed ? t('utility.lineHowTo') : armed ? liveLabel || t('utility.howTo') : t('utility.pick')}
       </p>
+      {waitingForRoad > 0 ? (
+        <p className="terrain-live bad" data-testid="utility-waiting-road">
+          {t('utility.waitingRoad', { n: waitingForRoad })}
+        </p>
+      ) : null}
       <p className="zone-note" data-testid="utility-note">
         {t('utility.note')}
       </p>

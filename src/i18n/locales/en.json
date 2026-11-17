@@ -547,7 +547,8 @@
     "utilityPlaced": "{name} placed",
     "powerLine": "Power line: {n} pylons",
     "sewageEmpty": "Homes emptied: no sewage for {n} of them",
-    "utilityWaiting": "A new building is waiting for its utility"
+    "utilityWaiting": "A new building is waiting for its utility",
+    "utilityNoRoad": "{name} needs a road beside it to run"
   },
   "junction": {
     "popover": {
@@ -775,6 +776,8 @@
     "live": "{name} · {size} · {floors} · {people} · {price}",
     "armed": "Placing {name}. Drag on the map, or press Esc to stop.",
     "category": "Category",
+    "help": "How to place",
+    "more": "More buildings",
     "limitSize": "That is the biggest this card allows.",
     "panelHint": "The price is charged once when you let go. [ and ] set the floors, Tab changes the look, R turns the front. Drag a corner to stretch, Shift+drag for a wing, Ctrl+drag to cut, or press Move to pick the building up.",
     "shape": "Shape",
@@ -859,7 +862,8 @@
     "pick": "Pick a utility to build.",
     "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
     "pill": "{name} {w} x {d} · {cost}",
-    "linePill": "Power line · {n} pylons · {cost}"
+    "linePill": "Power line · {n} pylons · {cost}",
+    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet"
   },
   "layer": {
     "list": "Map layers",

@@ -186,6 +186,19 @@ describe('utility placement (Phase 4)', () => {
     advanceUtilities(world, 0.1);
     expect(world.utilities[0].state).toBe('running');
   });
+
+  it('reports a plant that finished with no road beside it, then stops once a street arrives', () => {
+    const world = flatWorld({ size: 32 });
+    put(world, 'waterTower', 4, 4);
+    const first = advanceUtilityDays(world, 2);
+    expect(first.completed).toHaveLength(1);
+    expect(first.waitingRoad.map((record) => record.cardId)).toEqual(['waterTower']);
+    // A street within one tile of the tower's footprint is enough (settled 2026-11-17).
+    world.addRoadCell(6, 4);
+    const second = advanceUtilityDays(world, 0.1);
+    expect(second.waitingRoad).toHaveLength(0);
+    expect(world.utilities[0].state).toBe('running');
+  });
 });
 
 describe('power (P-4.2)', () => {

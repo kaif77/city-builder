@@ -212,6 +212,63 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a plant with no street shows the waiting note and the feed message, and both clear with a road', async ({ page }) => {
+    const errors = collectErrors(page);
+    // No starting road, so the plant has nowhere to connect yet.
+    await startCity(page, { mode: 'sandbox', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+    await page.evaluate(() => {
+      const holder = window as unknown as { __toastLog?: string[] };
+      holder.__toastLog = [];
+      const record = () => {
+        const element = document.querySelector('[data-testid="toast"]');
+        const text = element?.textContent?.trim();
+        if (text && holder.__toastLog && !holder.__toastLog.includes(text)) holder.__toastLog.push(text);
+      };
+      setInterval(record, 60);
+    });
+
+    await page.keyboard.press('l');
+    await page.getByTestId('utility-tab-water').click();
+    const spot = await freeSpot(page, 2);
+    expect(spot).not.toBeNull();
+    await centerOn(page, spot!.x + 1, spot!.z + 1, 240);
+    const placedAt = await placeUtility(page, 'waterTower', [spot!]);
+    expect(placedAt).not.toBeNull();
+
+    // Build it out: it finishes with no street beside it, so it waits.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (days: number) => void } }).__terraLots.grow(2));
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('utility-waiting-road')).toBeVisible();
+    await expect(page.getByTestId('utility-waiting-road')).toContainText('no road beside them');
+    const toasts = await page.evaluate(() => (window as unknown as { __toastLog?: string[] }).__toastLog ?? []);
+    expect(toasts.some((text) => text.includes('needs a road beside it to run'))).toBe(true);
+
+    // A street within one tile: the note and the message both go, and the tower runs.
+    // The row directly above the tower: one tile from its footprint, which is all the rule needs.
+    await centerOn(page, spot!.x + 1, spot!.z - 1, 240);
+    const a = await cellPoint(page, spot!.x - 1, spot!.z - 1);
+    const b = await cellPoint(page, spot!.x + 3, spot!.z - 1);
+    await page.keyboard.press('t');
+    await page.waitForTimeout(150);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    const roads = await page.evaluate(() => (window as unknown as { __terra: Hook }).__terra.world.roadCells.size);
+    expect(roads).toBeGreaterThan(0);
+
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (days: number) => void } }).__terraLots.grow(0.5));
+    await page.waitForTimeout(250);
+    await page.keyboard.press('l');
+    await page.waitForTimeout(200);
+    await expect(page.getByTestId('utility-waiting-road')).toHaveCount(0);
+    const state = await page.evaluate(() => (window as unknown as { __terra: Hook }).__terra.world.utilities[0].state);
+    expect(state).toBe('running');
+    expect(errors).toEqual([]);
+  });
+
   test('the one utilities counter fits on a phone', async ({ page }) => {
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });

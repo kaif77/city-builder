@@ -592,6 +592,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         afterHistory();
       }
       if (utility.completed.length > 0) afterHistory();
+      // A plant with no street beside it never runs: say so when it finishes, not silently.
+      if (utility.waitingRoad.length > 0) {
+        showToast(t('toast.utilityNoRoad', { name: t(utility.waitingRoad[0].nameKey) }));
+      }
       if (events.completed.length > 0) {
         const last = events.completed[events.completed.length - 1];
         showToast(
@@ -2370,6 +2374,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           mode={world.meta.mode}
           residents={world.population}
           money={world.treasury}
+          waitingForRoad={world.utilities.filter((record) => record.state === 'waitingRoad').length}
           liveLabel={preview?.result.utility ? previewText : preview?.result.line ? previewText : ''}
           liveAllowed={
             preview?.result.utility

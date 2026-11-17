@@ -115,3 +115,11 @@ None open — answered by the owner on 2026-11-17:
 | Trucks, truck routing, pooling, animation, kerb-bag animation | Phase 11 | needs the traffic system |
 | Truck travel time, traffic congestion delaying pickups | Phase 11 | needs the traffic system |
 | Landfill → park conversion tool | Phase 13 | catalogue conversion work |
+
+## Settled 2026-11-17 — a plant needs a street beside it
+
+A utility building works only when a street runs within one tile of any of its cells. A plant built on open
+ground finishes normally, then reads **waiting for a road** and serves nothing until a street arrives; it is
+never removed, and it starts working by itself the moment the street is there. The game says so twice: a feed
+note when a plant finishes with no road, and a line in the Utilities panel counting how many plants are waiting.
+Owner decision 2026-11-17 (DECISIONS 2026-11-17 build choices, row 5).
