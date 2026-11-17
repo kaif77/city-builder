@@ -2,6 +2,7 @@ import { createClock } from '../engine/clock';
 import roadsConfig from '../data/roads.json';
 import budgetConfig from '../data/budget.json';
 import { defaultCredit } from '../engine/loans';
+import { defaultPolicies } from '../engine/policies';
 import { CURRENT_SAVE_VERSION } from './schema';
 
 export type RawSave = Record<string, unknown>;
@@ -154,6 +155,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
           // P-5.5: an older city has no debt and starts at the bank's starting rating.
           loans: [],
           credit: defaultCredit(),
+          // P-5.6: an older city runs no policies and has every decree ready.
+          policies: defaultPolicies(),
           warning: 'none',
           warningDays: 0,
         },

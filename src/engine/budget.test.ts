@@ -276,13 +276,20 @@ describe('the money block in a save (P-5.1)', () => {
     expect(migrated.saveVersion).toBe(8);
     const budget = migrated.budget as {
       treasury: number;
-      economy: { taxRates: { homes: number }; loans: unknown[]; credit: { rating: string } };
+      economy: {
+        taxRates: { homes: number };
+        loans: unknown[];
+        credit: { rating: string };
+        policies: { city: string[]; active: string[] };
+      };
     };
     expect(budget.treasury).toBe(1234);
     expect(budget.economy.taxRates.homes).toBe(5);
     // P-5.5 rides in the same version: an older city has no debt and the starting rating.
     expect(budget.economy.loans).toEqual([]);
     expect(budget.economy.credit.rating).toBe('A');
+    // P-5.6 rides in the same version: no policy in force and every decree ready.
+    expect(budget.economy.policies).toEqual({ city: [], districts: {}, active: [], cooldowns: {} });
   });
 
 });

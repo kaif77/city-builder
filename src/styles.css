@@ -2294,3 +2294,95 @@ button.primary:hover:not(:disabled) {
   font-size: 0.74rem;
   color: #c0392b;
 }
+
+/* Policies and decrees (P-5.6): a row per rule, a switch, its money and its note. */
+.budget-panel .policy-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.policy-row,
+.decree-card {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    'name button cost'
+    'note note note';
+  align-items: center;
+  gap: 0.1rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.45rem;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.policy-row.on {
+  border-color: #2f8f57;
+}
+
+.decree-card.active {
+  border-color: #2f8f57;
+}
+
+.policy-row.later,
+.decree-card.later {
+  opacity: 0.62;
+}
+
+.policy-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.policy-toggle,
+.decree-use {
+  grid-area: button;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+
+.policy-toggle.on {
+  background: #2f8f57;
+  border-color: #2f8f57;
+  color: #fff;
+}
+
+.policy-toggle:disabled,
+.decree-use:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.policy-cost {
+  grid-area: cost;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.policy-note {
+  grid-area: note;
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+
+.policy-note.good {
+  color: #2f8f57;
+}
+
+/* A policy fits a phone: the name and its switch, then the money and the note below. */
+@media (max-width: 520px) {
+  .policy-row,
+  .decree-card {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'name button'
+      'cost cost'
+      'note note';
+  }
+}

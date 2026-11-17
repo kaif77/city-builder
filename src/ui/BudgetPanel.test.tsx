@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultFunding } from '../engine/funding';
 import { loansReport, planLoan, takeLoanCommand } from '../engine/loans';
+import { policiesReport, useDecree } from '../engine/policies';
+import { closeDay } from '../engine/budget';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { BudgetPanel } from './BudgetPanel';
@@ -34,6 +36,7 @@ const baseProps = {
   funding,
   costs,
   loans: loansReport(flatWorld({ size: 16, mode: 'classic' })),
+  policies: policiesReport(flatWorld({ size: 16, mode: 'classic' }), 1),
   mode: 'classic' as const,
   money: 100_000,
   formatMoney: (value: number) => `◉ ${value}`,
@@ -41,6 +44,8 @@ const baseProps = {
   onFunding: () => undefined,
   onTakeLoan: () => undefined,
   onPayOff: () => undefined,
+  onTogglePolicy: () => undefined,
+  onUseDecree: () => undefined,
   onClose: () => undefined,
 };
 
@@ -170,5 +175,57 @@ describe('the Budget panel loans tab (P-5.5)', () => {
     fireEvent.click(screen.getAllByTestId('budget-tab-loans')[1]);
     expect((screen.getAllByTestId('loan-payoff-loan-1')[1] as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByTestId('loan-short-loan-1')[0].textContent).toContain("You're");
+  });
+});
+
+describe('the Budget panel policies tab (P-5.6)', () => {
+  it('has no policies in Sandbox: it is free and unpoliced (policies.md §9)', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
+    expect(screen.queryByTestId('budget-tab-policies')).toBeNull();
+  });
+
+  it('lists the city policies with their money and says what a not-built one waits for', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    fireEvent.click(screen.getByTestId('budget-tab-policies'));
+    expect(screen.getByTestId('policy-cost-recycling').textContent).toContain('◉ 200');
+    expect((screen.getByTestId('policy-toggle-recycling') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('policy-locked-recycling').textContent).toBe('Unlocks at 2000 residents.');
+    // Smoke detectors need fires, which arrive with the emergency services update.
+    expect(screen.getByTestId('policy-later-smokeDetectors').textContent).toContain('emergency services');
+    expect(screen.getByTestId('policy-district-note')).toBeTruthy();
+  });
+
+  it('reports a switched policy and a used decree', () => {
+    const onTogglePolicy = vi.fn();
+    const onUseDecree = vi.fn();
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.population = 2500;
+    render(
+      <BudgetPanel
+        {...baseProps}
+        rates={rates}
+        policies={policiesReport(world, 1)}
+        onTogglePolicy={onTogglePolicy}
+        onUseDecree={onUseDecree}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('budget-tab-policies'));
+    fireEvent.click(screen.getByTestId('policy-toggle-recycling'));
+    expect(onTogglePolicy).toHaveBeenCalledWith('recycling');
+    fireEvent.click(screen.getByTestId('decree-use-cleanupDay'));
+    expect(onUseDecree).toHaveBeenCalledWith('cleanupDay');
+  });
+
+  it('shows a used decree on cooldown with the days it has left', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    useDecree(world, 'cleanupDay', 1);
+    // The close ends its one day, so what is left on the row is the cooldown.
+    closeDay(world, 1);
+    render(<BudgetPanel {...baseProps} rates={rates} policies={policiesReport(world, 10)} />);
+    fireEvent.click(screen.getByTestId('budget-tab-policies'));
+    expect(screen.getByTestId('decree-cooldown-cleanupDay').textContent).toBe('Available again in 21 days.');
+    expect((screen.getByTestId('decree-use-cleanupDay') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('decree-ready-taxHoliday').textContent).toBe('Ready to use');
+    expect(screen.getByTestId('policies-daily').textContent).toContain('◉ 0');
   });
 });

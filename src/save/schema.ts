@@ -3,6 +3,7 @@ import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
 import type { SavedEconomy } from '../engine/budget';
 import { defaultCredit } from '../engine/loans';
+import { defaultPolicies } from '../engine/policies';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -112,6 +113,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
         funding: {},
         loans: [],
         credit: defaultCredit(),
+        policies: defaultPolicies(),
         warning: 'none',
         warningDays: 0,
       },

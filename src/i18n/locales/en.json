@@ -149,6 +149,14 @@
       "sandbox": "No loans in Sandbox.",
       "unknown": "That loan is not here any more."
     },
+    "policies": {
+      "cooldown": "Available again in {days} days.",
+      "conflict": "{a} and {b} work against each other.",
+      "district": "District policies arrive with the districts update.",
+      "sandbox": "No policies in Sandbox.",
+      "later": "This policy is waiting for the system it changes.",
+      "unknown": "That policy is not here any more."
+    },
     "lock": {
       "style": "This style unlocks at {n} residents.",
       "population": "Unlocks at {n} residents.",
@@ -573,7 +581,11 @@
     "loanPaidOff": "Loan paid off · {amount} interest saved",
     "loanRepaid": "A loan is finished",
     "ratingUp": "Your credit rating is now {rating}.",
-    "ratingDown": "Your credit rating fell to {rating}."
+    "ratingDown": "Your credit rating fell to {rating}.",
+    "policyOn": "{name} is now in force.",
+    "policyOff": "{name} is lifted.",
+    "decreeUsed": "{name} for today",
+    "decreePaid": "{name} for today · {amount}"
   },
   "junction": {
     "popover": {
@@ -1023,8 +1035,22 @@
         "small": "Small loan",
         "medium": "Medium loan",
         "large": "Large loan",
-        "bond": "City bond"
+          "bond": "City bond"
       }
+    },
+    "policies": {
+      "tab": "Policies",
+      "city": "City policies",
+      "decrees": "Decrees",
+      "on": "On",
+      "off": "Off",
+      "use": "Use it",
+      "free": "No charge",
+      "once": "{amount} once",
+      "ready": "Ready to use",
+      "running": "In force today",
+      "daily": "Your policies cost {amount} a day.",
+      "districtNote": "District policies appear once the city has districts."
     },
     "rating": {
       "excellent": "Excellent",
@@ -1033,6 +1059,54 @@
       "fair": "Fair",
       "poor": "Poor",
       "bad": "Bad"
+    }
+  },
+  "policy": {
+    "freeTransit": {
+      "name": "Free transit",
+      "desc": "Buses run at no fare. More people ride, fewer drive, and the city pays what the tickets used to bring in."
+    },
+    "recycling": {
+      "name": "Recycling programme",
+      "desc": "Sorted bins on every street. Less rubbish to collect, and a little more goodwill."
+    },
+    "highRiseBan": {
+      "name": "High-rise ban",
+      "desc": "No tower may rise here. The skyline stays low and the ground under it is worth more."
+    },
+    "smokeDetectors": {
+      "name": "Smoke detectors",
+      "desc": "A detector in every home, paid for by the city. Fewer fires start, and fewer spread."
+    },
+    "neighbourhoodWatch": {
+      "name": "Neighbourhood watch",
+      "desc": "Neighbours keep an eye on the street after dark."
+    },
+    "petFriendlyParks": {
+      "name": "Pet-friendly parks",
+      "desc": "Fenced runs and water bowls in every park, so more people fit in them."
+    },
+    "nightShopHours": {
+      "name": "Late shop hours",
+      "desc": "Shops stay open late. More takings for them, more noise for everyone else."
+    },
+    "cleanupDay": {
+      "name": "Cleanup Day",
+      "desc": "One paid day of sweeping, painting and tidying. Everyone notices."
+    },
+    "foundersDay": {
+      "name": "Founders' Day",
+      "desc": "A parade, fireworks and free cake on the main square."
+    },
+    "taxHoliday": {
+      "name": "Tax Holiday",
+      "desc": "No city tax for one day. Cheaper for everyone, and the treasury feels it."
+    },
+    "later": {
+      "transit": "Waiting for the transit and traffic update.",
+      "services": "Waiting for the emergency services update.",
+      "crime": "Waiting for the safety update.",
+      "districts": "Works district by district, which arrives with districts."
     }
   }
 }

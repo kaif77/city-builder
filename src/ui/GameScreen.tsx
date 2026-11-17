@@ -85,6 +85,8 @@ import {
 } from '../engine/utilities';
 import { closeDay, collectTaxes, fundingCosts, setFunding, setTaxRate, type TaxZone } from '../engine/budget';
 import { loansReport, payOffLoan, planLoan, takeLoanCommand } from '../engine/loans';
+// `useDecree` is an engine command, not a React hook: the alias keeps the linter's hook rule quiet.
+import { policiesReport, policyDef, togglePolicy, useDecree as decreeForToday } from '../engine/policies';
 import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
@@ -1599,6 +1601,47 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, formatMoney, reasonText, showToast, t, world],
   );
 
+  /**
+   * A policy switched on or off (P-5.6). A toggle is a setting, not a build: it writes no undo
+   * step, and the money starts or stops at the next midnight close.
+   */
+  const changePolicy = useCallback(
+    (id: string) => {
+      const result = togglePolicy(world, id);
+      if (!result.ok) {
+        showToast(reasonText(result.reasonKey ?? 'msg.policies.unknown', result.reasonVars));
+        return;
+      }
+      const def = policyDef(id);
+      showToast(reasonText(result.on ? 'toast.policyOn' : 'toast.policyOff', { name: def?.nameKey ?? '' }));
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, reasonText, showToast, world],
+  );
+
+  /** A decree for today (P-5.6): paid once, in force until the close, then on cooldown. */
+  const useDecreeToday = useCallback(
+    (id: string) => {
+      const result = decreeForToday(world, id, clockRef.current.day);
+      if (!result.ok) {
+        showToast(reasonText(result.reasonKey ?? 'msg.policies.unknown', result.reasonVars));
+        return;
+      }
+      const def = policyDef(id);
+      const paid = (result.amount ?? 0) > 0;
+      showToast(
+        reasonText(paid ? 'toast.decreePaid' : 'toast.decreeUsed', {
+          name: def?.nameKey ?? '',
+          amount: result.amount ?? 0,
+        }),
+      );
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, reasonText, showToast, world],
+  );
+
   /** One layer at a time (map-layers.md); picking the open one closes it. */
   const pickLayer = useCallback((id: LayerId) => {
     setLayerId((current) => (current === id ? null : id));
@@ -2520,6 +2563,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           funding={world.economy.funding}
           costs={fundingCosts(world)}
           loans={loansReport(world)}
+          policies={policiesReport(world, clock.day)}
           mode={world.meta.mode}
           money={world.treasury}
           formatMoney={formatMoney}
@@ -2527,6 +2571,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onFunding={changeFunding}
           onTakeLoan={takeLoan}
           onPayOff={payOff}
+          onTogglePolicy={changePolicy}
+          onUseDecree={useDecreeToday}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'roads' ? (

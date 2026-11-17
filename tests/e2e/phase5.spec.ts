@@ -280,4 +280,47 @@ test.describe('Phase 5 — the money close', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     expect(errors).toEqual([]);
   });
+
+  test('the policies tab uses a decree and then shows its cooldown', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+
+    const treasury = () =>
+      page.evaluate(
+        () => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury,
+      );
+
+    await page.getByTestId('money').click();
+    await page.getByTestId('budget-tab-policies').click();
+    await expect(page.getByTestId('policy-row-recycling')).toBeVisible();
+    // A city of nobody cannot afford the population the policy needs.
+    await expect(page.getByTestId('policy-locked-recycling')).toContainText('2000 residents');
+    await expect(page.getByTestId('policy-later-smokeDetectors')).toContainText('emergency services');
+    await expect(page.getByTestId('decree-ready-cleanupDay')).toContainText('Ready to use');
+
+    // Cleanup Day is paid once, at the moment it is used.
+    const before = await treasury();
+    await page.getByTestId('decree-use-cleanupDay').click();
+    expect(await treasury()).toBe(before - 1000);
+    await expect(page.getByTestId('toast')).toContainText('Cleanup Day');
+    await expect(page.getByTestId('decree-active-cleanupDay')).toContainText('In force today');
+    await expect(page.getByTestId('decree-use-cleanupDay')).toBeDisabled();
+
+    // A policy row has to fit a phone.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('policy-row-recycling').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-policies-1440.png' });
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-policies-375.png' });
+    expect(errors).toEqual([]);
+  });
 });

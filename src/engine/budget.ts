@@ -12,6 +12,15 @@ import {
   type LoanDay,
   type LoanRecord,
 } from './loans';
+import {
+  defaultPolicies,
+  expireDecrees,
+  loadPolicies,
+  policiesDailyCost,
+  policiesToSave,
+  policyTaxShift,
+  type PolicyState,
+} from './policies';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
 
@@ -44,6 +53,8 @@ export interface EconomyState {
   loans: LoanRecord[];
   /** The credit rating and its counters (P-5.5). */
   credit: CreditState;
+  /** City policies in force, running decrees and their cooldowns (P-5.6). */
+  policies: PolicyState;
   warning: WarningStage;
   /** Days in a row the treasury has ended below zero, read by the warning ladder. */
   warningDays: number;
@@ -63,6 +74,7 @@ export function defaultEconomy(): EconomyState {
     funding: defaultFunding(),
     loans: [],
     credit: defaultCredit(),
+    policies: defaultPolicies(),
     warning: 'none',
     warningDays: 0,
   };
@@ -99,12 +111,14 @@ export interface TaxBreakdown {
  */
 export function collectTaxes(world: TerrainWorld): TaxBreakdown {
   const rates = world.economy.taxRates;
+  // A running Tax Holiday takes points off every slider for its one day (policies.md §19).
+  const shift = policyTaxShift(world);
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
   for (const building of world.buildings) {
     if (building.state === 'constructing') continue;
     const zone = taxZoneOf(building);
     const people = building.typeId === 'homes' ? building.residents : building.jobs;
-    const rate = rates[zone];
+    const rate = Math.min(budgetConfig.taxes.maxRate, Math.max(0, rates[zone] + shift));
     if (people <= 0 || rate <= 0) continue;
     byZone[zone] += people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate;
   }
@@ -197,7 +211,7 @@ export interface BudgetForecast {
 /** The three plain sentences the HUD and the budget panel read (budget-taxes §2). */
 export function budgetForecast(world: TerrainWorld): BudgetForecast {
   const income = collectTaxes(world).total;
-  const expenses = payUpkeep(world).total;
+  const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   const net = round2(income - expenses);
   const treasury = world.treasury;
   if (treasury !== null && treasury < 0) return { income, expenses, net, status: 'empty', daysLeft: 0 };
@@ -226,12 +240,15 @@ export interface BudgetDay {
 export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   if (world.treasury === null) return null;
   const income = collectTaxes(world).total;
-  const expenses = payUpkeep(world).total;
+  // The policies in force are paid at the same close as the upkeep (policies.md §2).
+  const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   const net = round2(income - expenses);
   world.treasury = round2(world.treasury + net);
   // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
   // treasury into the red — that is exactly the missed payment the spec describes.
   const loans = closeLoans(world, income);
+  // A decree lasts the day it was used, so it stops being in force at that day's close.
+  expireDecrees(world);
   const treasury = world.treasury ?? 0;
   world.economy.warningDays = treasury < 0 ? world.economy.warningDays + 1 : 0;
   if (treasury >= 0) world.economy.warning = 'none';
@@ -291,6 +308,7 @@ export interface SavedEconomy {
   funding: Record<string, number>;
   loans: LoanRecord[];
   credit: CreditState;
+  policies: PolicyState;
   warning: WarningStage;
   warningDays: number;
 }
@@ -301,6 +319,7 @@ export function economyToSave(world: TerrainWorld): SavedEconomy {
     funding: { ...world.economy.funding },
     loans: loansToSave(world),
     credit: { ...world.economy.credit },
+    policies: policiesToSave(world),
     warning: world.economy.warning,
     warningDays: world.economy.warningDays,
   };
@@ -329,6 +348,8 @@ export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {
     // starting rating.
     loans: loadLoans(raw.loans),
     credit: loadCredit(raw.credit),
+    // P-5.6: a save from before this piece runs no policies, which is what that city had.
+    policies: loadPolicies(raw.policies),
     warning: raw.warning === 'first' || raw.warning === 'second' ? raw.warning : 'none',
     warningDays: Number.isFinite(Number(raw.warningDays)) ? Math.max(0, Math.floor(Number(raw.warningDays))) : 0,
   };

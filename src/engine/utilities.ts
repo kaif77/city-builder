@@ -6,6 +6,7 @@ import sewageData from '../data/sewage.json';
 import waterData from '../data/water.json';
 import type { Command } from './commands';
 import { fundingShare } from './funding';
+import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
 
@@ -587,8 +588,13 @@ function demandWater(building: BuildingRecord): number {
   return building.capacity * (building.typeId === 'homes' ? UTILITY_USE.waterPerResident : UTILITY_USE.waterPerJob);
 }
 
-function demandGarbage(building: BuildingRecord): number {
-  return building.capacity * (building.typeId === 'homes' ? UTILITY_RULES.garbagePerPerson : UTILITY_RULES.garbagePerJob);
+/**
+ * How much rubbish a building puts out. The Recycling programme's 25 % cut (P-5.6) scales it, so
+ * the landfill lasts longer and fewer trucks are needed for the same city.
+ */
+function demandGarbage(world: TerrainWorld, building: BuildingRecord): number {
+  const perPerson = building.typeId === 'homes' ? UTILITY_RULES.garbagePerPerson : UTILITY_RULES.garbagePerJob;
+  return building.capacity * perPerson * garbageShare(world);
 }
 
 /** Buildings that a utility serves: finished, and not a utility building itself. */
@@ -885,7 +891,7 @@ function demandPowerOrWater(building: BuildingRecord, categoryId: UtilityCategor
 /** Garbage: inside a facility's circle **and** a road route from it (owner rule 2026-11-17). */
 function solveGarbage(world: TerrainWorld): GarbageReport {
   const facilities = runningSources(world, 'garbage');
-  const produced = demandBuildings(world).reduce((sum, building) => sum + demandGarbage(building), 0);
+  const produced = demandBuildings(world).reduce((sum, building) => sum + demandGarbage(world, building), 0);
   let capacity = 0;
   let storageLeft = 0;
   let storageTotal = 0;
@@ -936,7 +942,7 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
   let collected = 0;
   const short: string[] = [];
   for (const entry of entries) {
-    const need = demandGarbage(entry.building);
+    const need = demandGarbage(world, entry.building);
     if (capacityLeft + 1e-9 >= need) {
       capacityLeft -= need;
       collected += need;

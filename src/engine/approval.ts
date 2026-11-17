@@ -3,6 +3,7 @@ import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
+import { policyApproval } from './policies';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
@@ -124,8 +125,10 @@ function buildingHappinessWithGrid(
   reasons.funding = fundingApproval(world.economy.funding);
   reasons.pollution = pollutionPenalty(grid, world, building);
   reasons.sewage = building.noSewageDays > 0 ? -sewageData.noSewage.happinessPenalty : 0;
+  // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
+  // so they are added to the mood rather than to a complaint line.
   const happiness = clamp(
-    APPROVAL.base + reasons.taxes + reasons.funding + reasons.pollution + reasons.sewage,
+    APPROVAL.base + reasons.taxes + reasons.funding + reasons.pollution + reasons.sewage + policyApproval(world),
     APPROVAL.min,
     APPROVAL.max,
   );
@@ -148,6 +151,15 @@ function cacheKey(world: TerrainWorld): string {
     .sort()
     .map((id) => `${id}=${funding[id]}`)
     .join(',');
+  const policies = world.economy.policies;
+  const policyKey = [
+    [...policies.city].sort().join('+'),
+    Object.keys(policies.districts)
+      .sort()
+      .map((id) => `${id}>${[...(policies.districts[id] ?? [])].sort().join('+')}`)
+      .join(','),
+    [...policies.active].sort().join('+'),
+  ].join('|');
   return [
     world.revision,
     world.buildingRevision,
@@ -158,6 +170,7 @@ function cacheKey(world: TerrainWorld): string {
     rates.offices,
     rates.industry,
     fundingKey,
+    policyKey,
   ].join(':');
 }
 
