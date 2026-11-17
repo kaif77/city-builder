@@ -8,8 +8,11 @@ import {
   grumbling,
   taxAngers,
   taxApproval,
+  type BudgetOverview,
+  type DayRecord,
   type FundingCost,
   type FundingLevels,
+  type MonthRecord,
   type TaxRates,
   type TaxZone,
 } from '../engine/budget';
@@ -29,6 +32,11 @@ interface Props {
   loans: LoansReport;
   /** The policies, the decrees and their cooldowns (P-5.6), all read from `policiesReport`. */
   policies: PoliciesReport;
+  /** The Overview tab's numbers (P-5.7), all read from `budgetOverview`. */
+  overview: BudgetOverview;
+  /** The closed days, oldest first, and the same days summed into months (`recentDays`, `budgetMonths`). */
+  history: DayRecord[];
+  months: MonthRecord[];
   mode: ModeId;
   money: number | null;
   formatMoney: (value: number) => string;
@@ -41,7 +49,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = 'taxes' | 'funding' | 'loans' | 'policies';
+type Tab = 'overview' | 'taxes' | 'funding' | 'policies';
 
 /**
  * The Budget panel (P-5.2 taxes, P-5.3 funding, P-5.5 loans). The panel only reports the pick; the
@@ -57,6 +65,9 @@ export function BudgetPanel({
   costs,
   loans,
   policies,
+  overview,
+  history,
+  months,
   mode,
   money,
   formatMoney,
@@ -69,20 +80,19 @@ export function BudgetPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('taxes');
+  // The panel opens on the summary (budget-taxes §5), which is the tax tab in Sandbox because a
+  // Sandbox city has no money to summarise.
+  const [tab, setTab] = useState<Tab>('overview');
   const sandbox = mode === 'sandbox' || money === null;
   const angry = TAX_ZONES.some((zone) => taxAngers(rates[zone]));
   const grumbles = grumbling(funding);
-  const activeTab: Tab = sandbox && (tab === 'loans' || tab === 'policies') ? 'taxes' : tab;
-  const tabs: Array<{ id: Tab; labelKey: string; testId: string }> = [
-    { id: 'taxes', labelKey: 'bank.taxes', testId: 'budget-tab-taxes' },
-    { id: 'funding', labelKey: 'bank.funding.tab', testId: 'budget-tab-funding' },
-  ];
-  if (!sandbox) {
-    tabs.push({ id: 'loans', labelKey: 'bank.loans.tab', testId: 'budget-tab-loans' });
-    // Sandbox is free and unpoliced (policies.md §9), so its tab does not exist there.
-    tabs.push({ id: 'policies', labelKey: 'bank.policies.tab', testId: 'budget-tab-policies' });
-  }
+  const activeTab: Tab = sandbox && (tab === 'overview' || tab === 'policies') ? 'taxes' : tab;
+  const tabs: Array<{ id: Tab; labelKey: string; testId: string }> = [];
+  if (!sandbox) tabs.push({ id: 'overview', labelKey: 'bank.overview.tab', testId: 'budget-tab-overview' });
+  tabs.push({ id: 'taxes', labelKey: 'bank.taxes', testId: 'budget-tab-taxes' });
+  tabs.push({ id: 'funding', labelKey: 'bank.funding.tab', testId: 'budget-tab-funding' });
+  // Sandbox is free and unpoliced (policies.md §9), so its tab does not exist there.
+  if (!sandbox) tabs.push({ id: 'policies', labelKey: 'bank.policies.tab', testId: 'budget-tab-policies' });
 
   return (
     <section className="tool-panel budget-panel" data-testid="tool-panel" data-panel="budget">
@@ -109,7 +119,189 @@ export function BudgetPanel({
         ))}
       </div>
 
-      {activeTab === 'taxes' ? (
+      {activeTab === 'overview' ? (
+        <>
+          <div className="budget-tiles">
+            <div className="budget-tile" data-testid="overview-income">
+              <span className="budget-tile-label">{t('bank.overview.in')}</span>
+              <span className="budget-tile-value in">+{formatMoney(overview.income.total)}</span>
+            </div>
+            <div className="budget-tile" data-testid="overview-expenses">
+              <span className="budget-tile-label">{t('bank.overview.out')}</span>
+              <span className="budget-tile-value out">−{formatMoney(overview.expenses.total)}</span>
+            </div>
+            <div className="budget-tile" data-testid="overview-net">
+              <span className="budget-tile-label">{t('bank.overview.net')}</span>
+              <span
+                className={overview.net < 0 ? 'budget-tile-value bad' : 'budget-tile-value good'}
+                data-testid="overview-net-value"
+              >
+                {overview.net < 0 ? '−' : '+'}
+                {formatMoney(Math.abs(overview.net))}
+              </span>
+            </div>
+          </div>
+          <p className="budget-status" data-testid="overview-status">
+            {overview.status === 'empty'
+              ? t('bank.overview.empty')
+              : overview.status === 'lasts'
+                ? t('bank.overview.lasts', { days: overview.daysLeft ?? 0 })
+                : t('bank.overview.growing')}
+          </p>
+
+          <h3 className="loan-heading">{t('bank.overview.moneyIn')}</h3>
+          <div className="budget-lines">
+            {TAX_ZONES.map((zone) => (
+              <div key={zone} className="budget-line" data-testid={`overview-in-${zone}`}>
+                <span className="budget-line-name">{t(`bank.tax.${zone}`)}</span>
+                <span className="budget-line-value in">+{formatMoney(overview.income.byZone[zone])}</span>
+              </div>
+            ))}
+          </div>
+
+          <h3 className="loan-heading">{t('bank.overview.moneyOut')}</h3>
+          <div className="budget-lines">
+            {(
+              [
+                ['buildings', 'bank.overview.line.buildings'],
+                ['utilities', 'bank.overview.line.utilities'],
+                ['roads', 'bank.overview.line.roads'],
+                ['policies', 'bank.overview.line.policies'],
+                ['loans', 'bank.overview.line.loans'],
+              ] as Array<[keyof BudgetOverview['expenses'], string]>
+            ).map(([id, labelKey]) => (
+              <div key={id} className="budget-line" data-testid={`overview-out-${id}`}>
+                <span className="budget-line-name">{t(labelKey)}</span>
+                <span className="budget-line-value out">−{formatMoney(overview.expenses[id])}</span>
+              </div>
+            ))}
+          </div>
+
+          <h3 className="loan-heading">{t('bank.chart.week')}</h3>
+          {history.length >= BUDGET.history.chartDays ? (
+            <WeekChart
+              days={history.slice(-BUDGET.history.chartDays)}
+              label={t('bank.chart.week')}
+              formatMoney={formatMoney}
+            />
+          ) : (
+            <p className="zone-note" data-testid="chart-waiting">
+              {t('bank.chart.waiting', { n: history.length, need: BUDGET.history.chartDays })}
+            </p>
+          )}
+
+          <h3 className="loan-heading">{t('bank.chart.months')}</h3>
+          {months.length > 0 ? (
+            <MonthChart months={months} label={t('bank.chart.months')} formatMoney={formatMoney} />
+          ) : (
+            <p className="zone-note" data-testid="months-waiting">
+              {t('bank.chart.noMonths')}
+            </p>
+          )}
+
+          <h3 className="loan-heading">{t('bank.loans.tab')}</h3>
+          {/* The bank lives on the summary since P-5.7: a fifth tab would break the spec's four. */}
+          <div className={loans.rating === 'D' ? 'loan-rating bad' : 'loan-rating'} data-testid="credit-rating">
+            <span className="loan-rating-badge" data-testid="credit-rating-value">
+              {loans.rating}
+            </span>
+            <span className="loan-rating-word" data-testid="credit-rating-word">
+              {t(loans.labelKey)}
+            </span>
+            <span className="loan-rating-count" data-testid="loan-count">
+              {t('bank.loans.count', { n: loans.count, max: loans.max })}
+            </span>
+          </div>
+          <p className="zone-note" data-testid="credit-hint">
+            {t('bank.loans.ratingHint', {
+              days: loans.onTimeNeeded,
+              owed: formatMoney(loans.debt),
+              years: LOANS.rating.debtToIncomeYears,
+            })}
+          </p>
+
+          <h3 className="loan-heading">{t('bank.loans.active')}</h3>
+          {loans.loans.length === 0 ? (
+            <p className="zone-note" data-testid="loans-empty">
+              {t('bank.loans.none')}
+            </p>
+          ) : (
+            <div className="loan-rows">
+              {loans.loans.map((loan) => {
+                const short = money !== null && money < loan.payoff;
+                return (
+                  <div key={loan.id} className="loan-row" data-testid={`loan-row-${loan.id}`}>
+                    <span className="loan-name">{t(loan.nameKey)}</span>
+                    <span className="loan-owed" data-testid={`loan-owed-${loan.id}`}>
+                      {t('bank.loans.owed', { amount: formatMoney(loan.remaining) })}
+                    </span>
+                    <button
+                      type="button"
+                      className="loan-payoff"
+                      data-testid={`loan-payoff-${loan.id}`}
+                      disabled={short}
+                      title={t('bank.loans.payOffSaves', { amount: formatMoney(loan.interestSaved) })}
+                      onClick={() => onPayOff(loan.id)}
+                    >
+                      {t('bank.loans.payOff', { amount: formatMoney(loan.payoff) })}
+                    </button>
+                    <span className="loan-detail" data-testid={`loan-detail-${loan.id}`}>
+                      {t('bank.loans.detail', {
+                        amount: formatMoney(loan.daily),
+                        days: loan.daysLeft,
+                        paid: formatMoney(loan.interestPaid),
+                      })}
+                    </span>
+                    {short ? (
+                      <span className="loan-short" data-testid={`loan-short-${loan.id}`}>
+                        {t('msg.loans.short', { amount: formatMoney(loan.payoff - (money ?? 0)) })}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <h3 className="loan-heading">{t('bank.loans.offer')}</h3>
+          <div className="loan-rows">
+            {loans.offers.map((offer) => (
+              <div
+                key={offer.id}
+                className={offer.allowed ? 'loan-offer' : 'loan-offer locked'}
+                data-testid={`loan-offer-${offer.id}`}
+              >
+                <span className="loan-name">{t(offer.nameKey)}</span>
+                <span className="loan-amount" data-testid={`loan-amount-${offer.id}`}>
+                  {formatMoney(offer.amount)}
+                </span>
+                <button
+                  type="button"
+                  className="loan-take"
+                  data-testid={`loan-take-${offer.id}`}
+                  disabled={!offer.allowed}
+                  onClick={() => onTakeLoan(offer.id)}
+                >
+                  {t('bank.loans.take')}
+                </button>
+                <span className="loan-terms" data-testid={`loan-terms-${offer.id}`}>
+                  {t('bank.loans.terms', { pct: offer.interestPct, days: offer.termDays })}
+                </span>
+                {offer.allowed ? (
+                  <span className="loan-daily" data-testid={`loan-daily-${offer.id}`}>
+                    {t('bank.perDay', { amount: formatMoney(offer.daily) })}
+                  </span>
+                ) : (
+                  <span className="loan-short" data-testid={`loan-locked-${offer.id}`}>
+                    {t(offer.reasonKey ?? 'msg.loans.rating', offer.reasonVars)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="zone-note">{t('bank.loans.hint', { max: loans.max })}</p>
+        </>
+      ) : activeTab === 'taxes' ? (
         <>
           <div className="tax-rows">
             {TAX_ZONES.map((zone) => {
@@ -220,108 +412,6 @@ export function BudgetPanel({
             </p>
           ) : null}
           <p className="zone-note">{t('bank.funding.hint', { n: FUNDING.grumbleBelow })}</p>
-        </>
-      ) : activeTab === 'loans' ? (
-        <>
-          <div className={loans.rating === 'D' ? 'loan-rating bad' : 'loan-rating'} data-testid="credit-rating">
-            <span className="loan-rating-badge" data-testid="credit-rating-value">
-              {loans.rating}
-            </span>
-            <span className="loan-rating-word" data-testid="credit-rating-word">
-              {t(loans.labelKey)}
-            </span>
-            <span className="loan-rating-count" data-testid="loan-count">
-              {t('bank.loans.count', { n: loans.count, max: loans.max })}
-            </span>
-          </div>
-          <p className="zone-note" data-testid="credit-hint">
-            {t('bank.loans.ratingHint', {
-              days: loans.onTimeNeeded,
-              owed: formatMoney(loans.debt),
-              years: LOANS.rating.debtToIncomeYears,
-            })}
-          </p>
-
-          <h3 className="loan-heading">{t('bank.loans.active')}</h3>
-          {loans.loans.length === 0 ? (
-            <p className="zone-note" data-testid="loans-empty">
-              {t('bank.loans.none')}
-            </p>
-          ) : (
-            <div className="loan-rows">
-              {loans.loans.map((loan) => {
-                const short = money !== null && money < loan.payoff;
-                return (
-                  <div key={loan.id} className="loan-row" data-testid={`loan-row-${loan.id}`}>
-                    <span className="loan-name">{t(loan.nameKey)}</span>
-                    <span className="loan-owed" data-testid={`loan-owed-${loan.id}`}>
-                      {t('bank.loans.owed', { amount: formatMoney(loan.remaining) })}
-                    </span>
-                    <button
-                      type="button"
-                      className="loan-payoff"
-                      data-testid={`loan-payoff-${loan.id}`}
-                      disabled={short}
-                      title={t('bank.loans.payOffSaves', { amount: formatMoney(loan.interestSaved) })}
-                      onClick={() => onPayOff(loan.id)}
-                    >
-                      {t('bank.loans.payOff', { amount: formatMoney(loan.payoff) })}
-                    </button>
-                    <span className="loan-detail" data-testid={`loan-detail-${loan.id}`}>
-                      {t('bank.loans.detail', {
-                        amount: formatMoney(loan.daily),
-                        days: loan.daysLeft,
-                        paid: formatMoney(loan.interestPaid),
-                      })}
-                    </span>
-                    {short ? (
-                      <span className="loan-short" data-testid={`loan-short-${loan.id}`}>
-                        {t('msg.loans.short', { amount: formatMoney(loan.payoff - (money ?? 0)) })}
-                      </span>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <h3 className="loan-heading">{t('bank.loans.offer')}</h3>
-          <div className="loan-rows">
-            {loans.offers.map((offer) => (
-              <div
-                key={offer.id}
-                className={offer.allowed ? 'loan-offer' : 'loan-offer locked'}
-                data-testid={`loan-offer-${offer.id}`}
-              >
-                <span className="loan-name">{t(offer.nameKey)}</span>
-                <span className="loan-amount" data-testid={`loan-amount-${offer.id}`}>
-                  {formatMoney(offer.amount)}
-                </span>
-                <button
-                  type="button"
-                  className="loan-take"
-                  data-testid={`loan-take-${offer.id}`}
-                  disabled={!offer.allowed}
-                  onClick={() => onTakeLoan(offer.id)}
-                >
-                  {t('bank.loans.take')}
-                </button>
-                <span className="loan-terms" data-testid={`loan-terms-${offer.id}`}>
-                  {t('bank.loans.terms', { pct: offer.interestPct, days: offer.termDays })}
-                </span>
-                {offer.allowed ? (
-                  <span className="loan-daily" data-testid={`loan-daily-${offer.id}`}>
-                    {t('bank.perDay', { amount: formatMoney(offer.daily) })}
-                  </span>
-                ) : (
-                  <span className="loan-short" data-testid={`loan-locked-${offer.id}`}>
-                    {t(offer.reasonKey ?? 'msg.loans.rating', offer.reasonVars)}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-          <p className="zone-note">{t('bank.loans.hint', { max: loans.max })}</p>
         </>
       ) : (
         <>
@@ -441,5 +531,95 @@ export function BudgetPanel({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The seven-day chart (budget-taxes §2 and §7): two lines, money in and money out, drawn from the
+ * close's own records. One `<title>` per day so a hover tells the exact numbers. Own colours, no
+ * chart library and no external asset.
+ */
+function WeekChart({ days, label, formatMoney }: { days: DayRecord[]; label: string; formatMoney: (value: number) => string }) {
+  const { t } = useTranslation();
+  const width = 240;
+  const height = 84;
+  const padX = 8;
+  const padY = 10;
+  const max = Math.max(1, ...days.flatMap((day) => [day.income, day.expenses]));
+  const step = days.length > 1 ? (width - padX * 2) / (days.length - 1) : 0;
+  const x = (index: number) => padX + index * step;
+  const y = (value: number) => height - padY - (value / max) * (height - padY * 2);
+  const path = (pick: (day: DayRecord) => number) =>
+    days
+      .map((day, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(pick(day)).toFixed(1)}`)
+      .join(' ');
+  return (
+    <svg
+      className="budget-chart"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={label}
+      data-testid="chart-7"
+    >
+      <line className="chart-base" x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} />
+      <path className="chart-income" d={path((day) => day.income)} />
+      <path className="chart-expense" d={path((day) => day.expenses)} />
+      {days.map((day, index) => (
+        <g key={day.day}>
+          <circle className="chart-income" cx={x(index)} cy={y(day.income)} r={2.2} />
+          <circle className="chart-expense" cx={x(index)} cy={y(day.expenses)} r={2.2} />
+          <title>
+            {t('bank.chart.day', {
+              day: day.day,
+              income: formatMoney(day.income),
+              expenses: formatMoney(day.expenses),
+            })}
+          </title>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * The year in months (budget-taxes §2's "12-month history"): one bar per finished month, green when
+ * the month earned money, red when it lost it. A month is `budget.json → history.daysPerMonth` days.
+ */
+function MonthChart({ months, label, formatMoney }: { months: MonthRecord[]; label: string; formatMoney: (value: number) => string }) {
+  const { t } = useTranslation();
+  const width = 240;
+  const height = 84;
+  const padX = 8;
+  const padY = 10;
+  const middle = height / 2;
+  const max = Math.max(1, ...months.map((month) => Math.abs(month.net)));
+  const slot = (width - padX * 2) / Math.max(1, months.length);
+  const bar = Math.max(5, slot * 0.55);
+  return (
+    <svg
+      className="budget-chart"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={label}
+      data-testid="chart-months"
+    >
+      <line className="chart-base" x1={padX} y1={middle} x2={width - padX} y2={middle} />
+      {months.map((month, index) => {
+        const size = Math.max(1, (Math.abs(month.net) / max) * (middle - padY));
+        return (
+          <rect
+            key={month.month}
+            className={month.net >= 0 ? 'chart-bar good' : 'chart-bar bad'}
+            x={padX + index * slot + (slot - bar) / 2}
+            y={month.net >= 0 ? middle - size : middle}
+            width={bar}
+            height={size}
+            rx={1.5}
+          >
+            <title>{t('bank.chart.month', { month: month.month, net: formatMoney(month.net) })}</title>
+          </rect>
+        );
+      })}
+    </svg>
   );
 }

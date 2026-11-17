@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultFunding } from '../engine/funding';
 import { loansReport, planLoan, takeLoanCommand } from '../engine/loans';
 import { policiesReport, useDecree } from '../engine/policies';
-import { closeDay } from '../engine/budget';
+import { budgetOverview, closeDay, type DayRecord, type MonthRecord } from '../engine/budget';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { BudgetPanel } from './BudgetPanel';
@@ -37,6 +37,9 @@ const baseProps = {
   costs,
   loans: loansReport(flatWorld({ size: 16, mode: 'classic' })),
   policies: policiesReport(flatWorld({ size: 16, mode: 'classic' }), 1),
+  overview: budgetOverview(flatWorld({ size: 16, mode: 'classic' })),
+  history: [] as DayRecord[],
+  months: [] as MonthRecord[],
   mode: 'classic' as const,
   money: 100_000,
   formatMoney: (value: number) => `◉ ${value}`,
@@ -52,6 +55,7 @@ const baseProps = {
 describe('the Budget panel taxes tab (P-5.2)', () => {
   it('shows four sliders at the starting rate with what each earns and what it does to approval', () => {
     render(<BudgetPanel {...baseProps} rates={rates} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
     expect(screen.getAllByRole('slider')).toHaveLength(4);
     expect(screen.getByTestId('tax-rate-homes').textContent).toBe('5%');
     expect(screen.getByTestId('tax-income-homes').textContent).toContain('◉ 10.5');
@@ -64,6 +68,7 @@ describe('the Budget panel taxes tab (P-5.2)', () => {
   it('reports a moved slider and refuses to promise anything past the range', () => {
     const onRate = vi.fn();
     render(<BudgetPanel {...baseProps} rates={rates} onRate={onRate} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
     const slider = screen.getByTestId('tax-slider-homes') as HTMLInputElement;
     expect(slider.min).toBe('0');
     expect(slider.max).toBe('30');
@@ -73,6 +78,7 @@ describe('the Budget panel taxes tab (P-5.2)', () => {
 
   it('warns once a slider is over the anger line, and shows a negative mood', () => {
     render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 18 }} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
     expect(screen.getByTestId('tax-angry')).toBeTruthy();
     expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -11');
     expect(screen.getByTestId('tax-row-homes').className).toContain('angry');
@@ -130,12 +136,12 @@ describe('the Budget panel funding tab (P-5.3)', () => {
 describe('the Budget panel loans tab (P-5.5)', () => {
   it('has no bank in Sandbox (loans-credit §9)', () => {
     render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
-    expect(screen.queryByTestId('budget-tab-loans')).toBeNull();
+    expect(screen.queryByTestId('budget-tab-overview')).toBeNull();
   });
 
   it('shows the rating, the four offers and what blocks the locked ones', () => {
     render(<BudgetPanel {...baseProps} rates={rates} />);
-    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    fireEvent.click(screen.getByTestId('budget-tab-overview'));
     expect(screen.getByTestId('credit-rating-value').textContent).toBe('A');
     expect(screen.getByTestId('credit-rating-word').textContent).toBe('Good');
     expect(screen.getByTestId('loan-count').textContent).toBe('0 of 3 loans');
@@ -152,7 +158,7 @@ describe('the Budget panel loans tab (P-5.5)', () => {
   it('reports the picked loan', () => {
     const onTakeLoan = vi.fn();
     render(<BudgetPanel {...baseProps} rates={rates} onTakeLoan={onTakeLoan} />);
-    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    fireEvent.click(screen.getByTestId('budget-tab-overview'));
     fireEvent.click(screen.getByTestId('loan-take-small'));
     expect(onTakeLoan).toHaveBeenCalledWith('small');
   });
@@ -164,7 +170,7 @@ describe('the Budget panel loans tab (P-5.5)', () => {
     const report = loansReport(world);
     const onPayOff = vi.fn();
     render(<BudgetPanel {...baseProps} rates={rates} loans={report} onPayOff={onPayOff} />);
-    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    fireEvent.click(screen.getByTestId('budget-tab-overview'));
     expect(screen.getByTestId('loan-count').textContent).toBe('1 of 3 loans');
     expect(screen.getByTestId('loan-owed-loan-1').textContent).toContain('◉ 26250');
     fireEvent.click(screen.getByTestId('loan-payoff-loan-1'));
@@ -172,7 +178,7 @@ describe('the Budget panel loans tab (P-5.5)', () => {
 
     // With 100 coins in the treasury the fee cannot be paid: the button waits and says how short.
     render(<BudgetPanel {...baseProps} rates={rates} loans={report} money={100} />);
-    fireEvent.click(screen.getAllByTestId('budget-tab-loans')[1]);
+    fireEvent.click(screen.getAllByTestId('budget-tab-overview')[1]);
     expect((screen.getAllByTestId('loan-payoff-loan-1')[1] as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByTestId('loan-short-loan-1')[0].textContent).toContain("You're");
   });
@@ -227,5 +233,75 @@ describe('the Budget panel policies tab (P-5.6)', () => {
     expect((screen.getByTestId('decree-use-cleanupDay') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('decree-ready-taxHoliday').textContent).toBe('Ready to use');
     expect(screen.getByTestId('policies-daily').textContent).toContain('◉ 0');
+  });
+});
+
+describe('the Budget panel overview tab (P-5.7)', () => {
+  const world = flatWorld({ size: 16, mode: 'classic' });
+  const overview = budgetOverview(world);
+  const money = (value: number) => `◉ ${value}`;
+
+  it('opens on the summary and reads the engine numbers, not its own', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} overview={overview} formatMoney={money} />);
+    expect(screen.getByTestId('budget-tab-overview').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('overview-income').textContent).toContain(money(overview.income.total));
+    expect(screen.getByTestId('overview-expenses').textContent).toContain(money(overview.expenses.total));
+    expect(screen.getByTestId('overview-net-value').textContent).toBe('+◉ 0');
+    // Every approved income zone and every expense line has its own row.
+    for (const zone of ['homes', 'shops', 'offices', 'industry']) {
+      expect(screen.getByTestId(`overview-in-${zone}`)).toBeTruthy();
+    }
+    for (const line of ['buildings', 'utilities', 'roads', 'policies', 'loans']) {
+      expect(screen.getByTestId(`overview-out-${line}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('overview-status').textContent).toBe('The treasury is growing.');
+  });
+
+  it('says how many days a losing city has left', () => {
+    const report = { ...overview, net: -50, status: 'lasts' as const, daysLeft: 12 };
+    render(<BudgetPanel {...baseProps} rates={rates} overview={report} formatMoney={money} />);
+    expect(screen.getByTestId('overview-status').textContent).toBe(
+      'At this rate the treasury lasts 12 more days.',
+    );
+    expect(screen.getByTestId('overview-net-value').textContent).toBe('−◉ 50');
+  });
+
+  it('waits for seven closed days before drawing the week', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    expect(screen.queryByTestId('chart-7')).toBeNull();
+    expect(screen.getByTestId('chart-waiting').textContent).toBe(
+      'A chart needs seven closed days. 0 of 7 so far.',
+    );
+    expect(screen.queryByTestId('chart-months')).toBeNull();
+    expect(screen.getByTestId('months-waiting')).toBeTruthy();
+  });
+
+  it('draws the week and the months once the close has recorded them', () => {
+    const history: DayRecord[] = Array.from({ length: 9 }, (_, index) => ({
+      day: index + 1,
+      income: 100 + index,
+      expenses: 80,
+      net: 20 + index,
+      treasury: 1000 + index,
+    }));
+    const months: MonthRecord[] = [{ month: 1, net: 120, days: 9 }];
+    render(<BudgetPanel {...baseProps} rates={rates} history={history} months={months} />);
+    expect(screen.getByTestId('chart-7')).toBeTruthy();
+    expect(screen.queryByTestId('chart-waiting')).toBeNull();
+    expect(screen.getByTestId('chart-months')).toBeTruthy();
+  });
+
+  it('carries the bank on the summary instead of a fifth tab', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    expect(screen.queryByTestId('budget-tab-loans')).toBeNull();
+    expect(screen.getByTestId('credit-rating')).toBeTruthy();
+    expect(screen.getByTestId('loan-offer-small')).toBeTruthy();
+  });
+
+  it('has no overview in Sandbox: there is no money to summarise', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
+    expect(screen.queryByTestId('budget-tab-overview')).toBeNull();
+    expect(screen.queryByTestId('overview-income')).toBeNull();
+    expect(screen.queryByTestId('chart-7')).toBeNull();
   });
 });

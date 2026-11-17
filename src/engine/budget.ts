@@ -8,6 +8,7 @@ import {
   loadCredit,
   loadLoans,
   loansToSave,
+  paymentOf,
   type CreditState,
   type LoanDay,
   type LoanRecord,
@@ -55,6 +56,8 @@ export interface EconomyState {
   credit: CreditState;
   /** City policies in force, running decrees and their cooldowns (P-5.6). */
   policies: PolicyState;
+  /** One record per closed day, newest last (P-5.7). At most `budget.json → history.days`. */
+  history: DayRecord[];
   warning: WarningStage;
   /** Days in a row the treasury has ended below zero, read by the warning ladder. */
   warningDays: number;
@@ -75,9 +78,22 @@ export function defaultEconomy(): EconomyState {
     loans: [],
     credit: defaultCredit(),
     policies: defaultPolicies(),
+    history: [],
     warning: 'none',
     warningDays: 0,
   };
+}
+
+/**
+ * One closed day (P-5.7): what came in, what went out (upkeep, policies and the bank's payment),
+ * and where the treasury stood when the day ended. This is what the charts draw.
+ */
+export interface DayRecord {
+  day: number;
+  income: number;
+  expenses: number;
+  net: number;
+  treasury: number;
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -250,6 +266,9 @@ export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   // A decree lasts the day it was used, so it stops being in force at that day's close.
   expireDecrees(world);
   const treasury = world.treasury ?? 0;
+  // One record for the charts (P-5.7): the day's true movement, the bank's payment included.
+  const dayExpenses = round2(expenses + (loans?.paid ?? 0));
+  pushHistory(world, { day, income, expenses: dayExpenses, net: round2(income - dayExpenses), treasury });
   world.economy.warningDays = treasury < 0 ? world.economy.warningDays + 1 : 0;
   if (treasury >= 0) world.economy.warning = 'none';
   return { day, income, expenses, net, treasury, loans };
@@ -287,6 +306,104 @@ export function setTaxRate(world: TerrainWorld, zone: TaxZone, rate: number): nu
 }
 
 // ---------------------------------------------------------------------------
+// The charts and the overview (P-5.7)
+// ---------------------------------------------------------------------------
+
+/** Keep the newest record, and never hold more days than the data file allows. */
+function pushHistory(world: TerrainWorld, record: DayRecord): void {
+  const history = world.economy.history;
+  history.push(record);
+  const limit = budgetConfig.history.days;
+  if (history.length > limit) history.splice(0, history.length - limit);
+}
+
+export interface ExpenseLines {
+  buildings: number;
+  utilities: number;
+  roads: number;
+  policies: number;
+  loans: number;
+  total: number;
+}
+
+export interface BudgetOverview {
+  income: TaxBreakdown;
+  expenses: ExpenseLines;
+  net: number;
+  status: BudgetStatus;
+  daysLeft: number | null;
+}
+
+/**
+ * The Overview tab's numbers (budget-taxes §2, §5). Every figure is the engine's own: the same tax,
+ * upkeep, policy and loan functions the midnight close uses, so the panel can never promise a
+ * different day from the one that will happen.
+ */
+export function budgetOverview(world: TerrainWorld): BudgetOverview {
+  const income = collectTaxes(world);
+  const upkeep = payUpkeep(world);
+  const policies = policiesDailyCost(world);
+  let loans = 0;
+  for (const loan of world.economy.loans) loans += paymentOf(loan);
+  loans = round2(loans);
+  const total = round2(upkeep.total + policies + loans);
+  const net = round2(income.total - total);
+  const treasury = world.treasury;
+  let status: BudgetStatus = 'growing';
+  let daysLeft: number | null = null;
+  if (treasury !== null && treasury < 0) {
+    status = 'empty';
+    daysLeft = 0;
+  } else if (net < 0) {
+    status = 'lasts';
+    daysLeft = treasury === null ? null : Math.floor(treasury / -net);
+  }
+  return {
+    income,
+    expenses: {
+      buildings: upkeep.buildings,
+      utilities: upkeep.utilities,
+      roads: upkeep.roads,
+      policies,
+      loans,
+      total,
+    },
+    net,
+    status,
+    daysLeft,
+  };
+}
+
+/** The last `days` closed days, oldest first — the line chart's own data. */
+export function recentDays(world: TerrainWorld): DayRecord[] {
+  return world.economy.history.slice(-budgetConfig.history.days);
+}
+
+export interface MonthRecord {
+  /** 1 for the city's first thirty days, then 2, 3 … */
+  month: number;
+  net: number;
+  days: number;
+}
+
+/**
+ * The year's history in months of `daysPerMonth` days (budget-taxes §2's "12-month history").
+ * Only months that have at least one closed day appear; the last twelve are kept.
+ */
+export function budgetMonths(world: TerrainWorld): MonthRecord[] {
+  const per = budgetConfig.history.daysPerMonth;
+  const months = new Map<number, MonthRecord>();
+  for (const record of world.economy.history) {
+    const month = Math.floor((record.day - 1) / per) + 1;
+    const entry = months.get(month) ?? { month, net: 0, days: 0 };
+    entry.net = round2(entry.net + record.net);
+    entry.days += 1;
+    months.set(month, entry);
+  }
+  return [...months.values()].sort((a, b) => a.month - b.month).slice(-budgetConfig.history.months);
+}
+
+// ---------------------------------------------------------------------------
 // Saving
 // ---------------------------------------------------------------------------
 
@@ -309,6 +426,7 @@ export interface SavedEconomy {
   loans: LoanRecord[];
   credit: CreditState;
   policies: PolicyState;
+  history: DayRecord[];
   warning: WarningStage;
   warningDays: number;
 }
@@ -320,9 +438,38 @@ export function economyToSave(world: TerrainWorld): SavedEconomy {
     loans: loansToSave(world),
     credit: { ...world.economy.credit },
     policies: policiesToSave(world),
+    history: world.economy.history.map((record) => ({ ...record })),
     warning: world.economy.warning,
     warningDays: world.economy.warningDays,
   };
+}
+
+/**
+ * A save's chart history. A file from before this piece has none, and a junk record is dropped
+ * rather than drawn as a broken point; only the newest `history.days` days are kept.
+ */
+function loadHistory(raw: unknown): DayRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const records: DayRecord[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const day = Number(entry.day);
+    const income = Number(entry.income);
+    const expenses = Number(entry.expenses);
+    const net = Number(entry.net);
+    const treasury = Number(entry.treasury);
+    if (![day, income, expenses, net, treasury].every((value) => Number.isFinite(value))) continue;
+    records.push({
+      day: Math.max(1, Math.floor(day)),
+      income: round2(income),
+      expenses: round2(expenses),
+      net: round2(net),
+      treasury: round2(treasury),
+    });
+  }
+  records.sort((a, b) => a.day - b.day);
+  return records.slice(-budgetConfig.history.days);
 }
 
 function clampRate(value: unknown, fallback: number): number {
@@ -350,6 +497,7 @@ export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {
     credit: loadCredit(raw.credit),
     // P-5.6: a save from before this piece runs no policies, which is what that city had.
     policies: loadPolicies(raw.policies),
+    history: loadHistory(raw.history),
     warning: raw.warning === 'first' || raw.warning === 'second' ? raw.warning : 'none',
     warningDays: Number.isFinite(Number(raw.warningDays)) ? Math.max(0, Math.floor(Number(raw.warningDays))) : 0,
   };

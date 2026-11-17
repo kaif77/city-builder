@@ -135,6 +135,7 @@ export class TerrainWorld {
     loans: [],
     credit: defaultCredit(),
     policies: defaultPolicies(),
+    history: [],
     warning: 'none',
     warningDays: 0,
   };

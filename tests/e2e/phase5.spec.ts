@@ -108,6 +108,7 @@ test.describe('Phase 5 — the money close', () => {
 
     await page.getByTestId('money').click();
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
+    await page.getByTestId('budget-tab-taxes').click();
     expect(await page.getByRole('slider').count()).toBe(4);
     await expect(page.getByTestId('tax-rate-homes')).toHaveText('5%');
     await expect(page.getByTestId('tax-income-homes')).toHaveText('Free in Sandbox');
@@ -181,6 +182,7 @@ test.describe('Phase 5 — the money close', () => {
 
     // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 14 − 10).
     await page.getByTestId('money').click();
+    await page.getByTestId('budget-tab-taxes').click();
     await page.getByTestId('tax-slider-homes').fill('20');
     await expect(page.getByTestId('approval-value')).toHaveText('26%');
     await expect(page.getByTestId('approval')).toHaveAttribute('title', /Taxes are too high/);
@@ -206,7 +208,7 @@ test.describe('Phase 5 — the money close', () => {
       );
 
     await page.getByTestId('money').click();
-    await page.getByTestId('budget-tab-loans').click();
+    await page.getByTestId('budget-tab-overview').click();
     await expect(page.getByTestId('credit-rating-value')).toHaveText('A');
     await expect(page.getByTestId('credit-rating-word')).toHaveText('Good');
     await expect(page.getByTestId('loan-count')).toHaveText('0 of 3 loans');
@@ -323,4 +325,51 @@ test.describe('Phase 5 — the money close', () => {
     await page.screenshot({ path: 'docs/reviews/img/ui-policies-375.png' });
     expect(errors).toEqual([]);
   });
+});
+
+test('the overview shows the day\'s money and waits seven days for its chart', async ({ page }) => {
+  const errors = collectErrors(page);
+  await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+  await page.getByTestId('speed-pause').click();
+
+  await page.getByTestId('money').click();
+  // The panel opens on the summary (P-5.7): tiles, money lines, the bank and the charts.
+  await expect(page.getByTestId('budget-tab-overview')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('overview-income')).toContainText('Money in');
+  await expect(page.getByTestId('overview-expenses')).toContainText('Money out');
+  await expect(page.getByTestId('overview-out-roads')).toBeVisible();
+  await expect(page.getByTestId('overview-out-loans')).toBeVisible();
+  await expect(page.getByTestId('credit-rating')).toBeVisible();
+
+  // A new city has not closed seven days yet, so it says so instead of drawing an empty chart.
+  await expect(page.getByTestId('chart-waiting')).toContainText('0 of 7');
+  await expect(page.getByTestId('months-waiting')).toBeVisible();
+
+  // Seven real closed days: the close records them, and the chart appears (the panel reads the world).
+  await page.evaluate(() => {
+    const world = (window as unknown as { __terra: { world: { economy: { history: unknown[] } } } }).__terra.world;
+    for (let day = 1; day <= 7; day += 1) {
+      world.economy.history.push({ day, income: 120 + day, expenses: 90, net: 30 + day, treasury: 100000 + day });
+    }
+  });
+  await page.getByTestId('panel-close').click();
+  await page.getByTestId('money').click();
+  await expect(page.getByTestId('chart-7')).toBeVisible();
+  await expect(page.getByTestId('chart-waiting')).toHaveCount(0);
+
+  // A phone has to fit the tiles and the chart.
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(250);
+  const box = await page.getByTestId('overview-income').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'docs/reviews/img/ui-overview-1440.png' });
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'docs/reviews/img/ui-overview-375.png' });
+  expect(errors).toEqual([]);
 });

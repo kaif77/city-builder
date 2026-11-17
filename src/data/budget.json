@@ -49,6 +49,13 @@
       "industry": 2
     }
   },
+  "history": {
+    "_note": "P-5.7: the close keeps one record a day. Seven days make the line chart, a month is 30 days and twelve of them are the long history (budget-taxes spec §2, §7 and §10).",
+    "days": 365,
+    "chartDays": 7,
+    "daysPerMonth": 30,
+    "months": 12
+  },
   "failure": {
     "secondWarningDays": 10,
     "secondWarningApproval": -3,

@@ -4,6 +4,7 @@ import type { BuildingRecord } from './buildings';
 import {
   applySavedEconomy,
   budgetForecast,
+  budgetMonths,
   closeDay,
   collectTaxes,
   defaultEconomy,
@@ -16,9 +17,12 @@ import {
   taxZoneOf,
 } from './budget';
 import { applyMigrations } from '../save/migrations';
+import { planLoan, takeLoanCommand } from './loans';
 import { BUDGET } from './budget';
 
 type World = ReturnType<typeof flatWorld>;
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
 
 function addBuilding(
   world: World,
@@ -327,5 +331,64 @@ describe('the tax curve (P-5.2)', () => {
     expect(setTaxRate(world, 'homes', 90)).toBe(30);
     expect(setTaxRate(world, 'homes', -3)).toBe(0);
     expect(collectTaxes(world).total).toBe(0);
+  });
+});
+
+describe('the day history and the charts (P-5.7)', () => {
+  it('records each closed day, with the bank payment inside that day\'s expenses', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    addBuilding(world, 'h1', 'homes', 100, 0);
+    const plan = planLoan(world, 'small');
+    takeLoanCommand(world, plan, 1).do();
+    const day = closeDay(world, 1);
+    expect(world.economy.history).toHaveLength(1);
+    const record = world.economy.history[0];
+    expect(record.day).toBe(1);
+    expect(record.income).toBe(day?.income);
+    // Upkeep plus the loan's own payment: the chart shows what really left the treasury.
+    expect(record.expenses).toBe(round2((day?.expenses ?? 0) + plan.daily));
+    expect(record.net).toBe(round2(record.income - record.expenses));
+    expect(record.treasury).toBe(world.treasury);
+  });
+
+  it('keeps only the newest 365 days', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    for (let day = 1; day <= 366; day += 1) closeDay(world, day);
+    expect(world.economy.history).toHaveLength(365);
+    expect(world.economy.history[0].day).toBe(2);
+    expect(world.economy.history[world.economy.history.length - 1].day).toBe(366);
+  });
+
+  it('adds the days into months of thirty', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    addBuilding(world, 'h1', 'homes', 100, 0);
+    for (let day = 1; day <= 31; day += 1) closeDay(world, day);
+    const months = budgetMonths(world);
+    expect(months).toHaveLength(2);
+    expect(months[0].month).toBe(1);
+    expect(months[0].days).toBe(30);
+    expect(months[1].month).toBe(2);
+    expect(months[1].days).toBe(1);
+    expect(round2(months[0].net + months[1].net)).toBe(
+      round2(world.economy.history.reduce((sum, record) => sum + record.net, 0)),
+    );
+  });
+
+  it('round-trips the history and drops junk records', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    closeDay(world, 1);
+    closeDay(world, 2);
+    const saved = economyToSave(world);
+    expect(saved.history).toHaveLength(2);
+
+    const loaded = flatWorld({ size: 16, mode: 'classic' });
+    applySavedEconomy(loaded, saved);
+    expect(loaded.economy.history).toEqual(world.economy.history);
+
+    // A file from before this piece has no history at all; a broken record is dropped, not drawn.
+    applySavedEconomy(loaded, { taxRates: {} });
+    expect(loaded.economy.history).toEqual([]);
+    applySavedEconomy(loaded, { history: [{}, { day: 'x' }, { day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }] });
+    expect(loaded.economy.history).toEqual([{ day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }]);
   });
 });

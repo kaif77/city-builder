@@ -1017,6 +1017,32 @@
       "notBuilt": "Not built yet",
       "hint": "A cut service costs less and covers less. Below {n}% residents grumble; at 0% they are angry."
     },
+    "overview": {
+      "tab": "Overview",
+      "in": "Money in",
+      "out": "Money out",
+      "net": "Net a day",
+      "moneyIn": "Money in each day",
+      "moneyOut": "Money out each day",
+      "empty": "The treasury is empty. Take a loan, raise taxes or cut spending.",
+      "lasts": "At this rate the treasury lasts {days} more days.",
+      "growing": "The treasury is growing.",
+      "line": {
+        "buildings": "Buildings",
+        "utilities": "Utilities",
+        "roads": "Roads",
+        "policies": "Policies",
+        "loans": "Loan payments"
+      }
+    },
+    "chart": {
+      "week": "The last seven days",
+      "waiting": "A chart needs seven closed days. {n} of {need} so far.",
+      "months": "The year so far",
+      "noMonths": "No week of days has closed yet.",
+      "day": "Day {day}: {income} in, {expenses} out",
+      "month": "Month {month}: {net}"
+    },
     "loans": {
       "tab": "Loans",
       "active": "Your loans",

@@ -157,6 +157,8 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
           credit: defaultCredit(),
           // P-5.6: an older city runs no policies and has every decree ready.
           policies: defaultPolicies(),
+          // P-5.7: an older city has no closed days to draw yet.
+          history: [],
           warning: 'none',
           warningDays: 0,
         },

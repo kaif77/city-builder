@@ -2386,3 +2386,132 @@ button.primary:hover:not(:disabled) {
       'note note';
   }
 }
+
+/* The Budget overview (P-5.7): three tiles, the money lines and two small charts. */
+.budget-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0.2rem 0 0.15rem;
+}
+
+.budget-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.45rem;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.budget-tile-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.budget-tile-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-tile-value.in,
+.budget-line-value.in {
+  color: #2f8f57;
+}
+
+.budget-tile-value.out,
+.budget-line-value.out,
+.budget-tile-value.bad {
+  color: #c0392b;
+}
+
+.budget-tile-value.good {
+  color: #2f8f57;
+}
+
+.budget-status {
+  margin: 0.1rem 0 0.2rem;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.budget-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.budget-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.budget-line-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0.2rem 0 0.25rem;
+}
+
+.budget-chart .chart-base {
+  stroke: rgba(0, 0, 0, 0.18);
+  stroke-width: 1;
+}
+
+.budget-chart .chart-income {
+  stroke: #2f8f57;
+  stroke-width: 1.6;
+  fill: #2f8f57;
+  fill-opacity: 1;
+}
+
+.budget-chart .chart-expense {
+  stroke: #c0392b;
+  stroke-width: 1.6;
+  fill: #c0392b;
+  fill-opacity: 1;
+}
+
+.budget-chart path.chart-income,
+.budget-chart path.chart-expense {
+  fill: none;
+}
+
+.budget-chart .chart-bar.good {
+  fill: #2f8f57;
+}
+
+.budget-chart .chart-bar.bad {
+  fill: #c0392b;
+}
+
+/* The budget panel grew a summary and charts (P-5.7), so it scrolls inside a fixed height and
+   keeps its Close button in reach at the top — on a phone the whole panel would otherwise rise
+   off the screen and the button could not be pressed. */
+.budget-panel {
+  max-height: calc(100vh - 10.5rem);
+  overflow-y: auto;
+}
+
+.budget-panel .panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+
+@media (max-width: 820px) {
+  .budget-panel {
+    max-height: calc(100vh - 12.5rem);
+  }
+}

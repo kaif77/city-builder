@@ -114,6 +114,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
         loans: [],
         credit: defaultCredit(),
         policies: defaultPolicies(),
+        history: [],
         warning: 'none',
         warningDays: 0,
       },

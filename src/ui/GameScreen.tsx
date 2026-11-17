@@ -83,7 +83,17 @@ import {
   solveUtilities,
   type UtilityCategoryId,
 } from '../engine/utilities';
-import { closeDay, collectTaxes, fundingCosts, setFunding, setTaxRate, type TaxZone } from '../engine/budget';
+import {
+  budgetMonths,
+  budgetOverview,
+  closeDay,
+  collectTaxes,
+  fundingCosts,
+  recentDays,
+  setFunding,
+  setTaxRate,
+  type TaxZone,
+} from '../engine/budget';
 import { loansReport, payOffLoan, planLoan, takeLoanCommand } from '../engine/loans';
 // `useDecree` is an engine command, not a React hook: the alias keeps the linter's hook rule quiet.
 import { policiesReport, policyDef, togglePolicy, useDecree as decreeForToday } from '../engine/policies';
@@ -2564,6 +2574,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           costs={fundingCosts(world)}
           loans={loansReport(world)}
           policies={policiesReport(world, clock.day)}
+          overview={budgetOverview(world)}
+          history={recentDays(world)}
+          months={budgetMonths(world)}
           mode={world.meta.mode}
           money={world.treasury}
           formatMoney={formatMoney}
