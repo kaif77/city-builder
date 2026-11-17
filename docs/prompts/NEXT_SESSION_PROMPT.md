@@ -2,13 +2,13 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 6 — Services** · Written: 2026-11-17 · Just finished: **Phase 5 — Economy** (P-5.1 to
-P-5.8 built; P-5.1 to P-5.7 committed, **P-5.8 waits for the owner's yes**).
+Current target: **Phase 6 — Services** · Written: 2026-11-17 · Just finished: **Phase 5 — Economy**, built,
+committed (`2486ded` … `cf7330b`) and **APPROVED BY THE OWNER 2026-11-17** ("approve phase 5").
 
-**Where things stand:** Phase 5 is built end to end and green (lint, `tsc -b`, 1111 unit tests, 8 Phase 5 browser
+**Where things stand:** Phase 5 is **approved by the owner (2026-11-17)** and built end to end and green (lint, `tsc -b`, 1111 unit tests, 8 Phase 5 browser
 cases, the build). Every piece is **unreviewed by Claude** and sits in `docs/reviews/CLAUDE_TEST_QUEUE.md`. The
-phase report and the reference comparison (`docs/reviews/phase-5-vs-reference.md`) are written; the phase is
-**not yet approved by the owner**, who still has to play it and say "Approve phase 5".
+phase report and the reference comparison (`docs/reviews/phase-5-vs-reference.md`) are written and the phase is
+approved. The next step is Phase 6, which cannot start until its specs are approved.
 
 **STOP FIRST — this one matters for Phase 6.** All eight Phase 6 specs are still **draft** with empty owner
 sign-off boxes: `services.md`, `education.md`, `health.md`, `police.md`, `fire.md`, `deathcare.md`, `parks.md`,
@@ -17,8 +17,7 @@ code: say plainly that the eight specs need the owner's approval, list them, and
 owner writes "Approve phase 6" (or approves them one by one).
 
 > **Owner notes:**
-> 1. One piece per session, in order. **P-5.8 is uncommitted** — if I say yes to it, commit it first (files in
->    `docs/reviews/p-5.8-for-claude-review.md`, staged by name, never `git add -A` / `git add .`, `.claude/` never).
+> 1. One piece per session, in order. Phase 5 is approved and fully committed; nothing is waiting to go in.
 > 2. **Commits: I say "yes" in chat, every time.**
 > 3. Run the browser suite with **`--workers=1`**. With the default five workers the Phase 1/2 canvas tests time out
 >    on this machine. Stop a stale server on the port first.

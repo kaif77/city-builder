@@ -1,6 +1,6 @@
 # Phase 5 — Economy
 
-Status: **all eight pieces built 2026-11-17 · all four specs approved by the owner 2026-11-17 · P-5.1 to P-5.7 committed, P-5.8 built and every piece UNREVIEWED by Claude · the phase waits for the owner's play-test** · Plan source:
+Status: **APPROVED BY THE OWNER 2026-11-17 ("approve phase 5")** · all eight pieces built 2026-11-17 (P-5.1 to P-5.8 committed `2486ded` … `cf7330b`) · all four specs approved by the owner 2026-11-17 · every piece still **unreviewed by Claude** (the queue is in `docs/reviews/CLAUDE_TEST_QUEUE.md`) · Plan source:
 *Agent Build Spec — Original City Builder.md* section 11 · Previous phase: Phase 4 (power, water, sewage, garbage,
 pollution, layers) approved by the owner 2026-11-17, committed `1ee456a`.
 
@@ -95,4 +95,5 @@ defaults and no loans; a Sandbox save keeps `treasury: null`.
   Claude" and the reference comparison (`docs/reviews/phase-5-vs-reference.md`) exist.
 - The failure ladder matches the owner's 2026-11-17 decision: two warnings, a build block, and the mode takeover
   as the only ending.
-- The owner has played the build and approved the phase.
+- The owner has played the build and approved the phase. **Done: the owner wrote "approve phase 5" on
+  2026-11-17.**

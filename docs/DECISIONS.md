@@ -2,6 +2,24 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — Phase 5 approved by the owner
+
+**Owner:** "approve phase 5" — after playing the build, with P-5.8 committed (`4c155d0` code and tests, `cf7330b`
+docs).
+
+- The phase is approved as built: the money engine and daily close, the four tax sliders, service funding,
+  approval and happiness, loans and credit, policies and decrees, the budget panel with its charts, and the
+  failure ladder with the 50-year balance test.
+- The four Phase 5 specs stay marked **tested** in `docs/specs/README.md`.
+- **Nothing is reviewed by Claude yet**; every Phase 5 piece is in `docs/reviews/CLAUDE_TEST_QUEUE.md` for the
+  week's test pass.
+- Open points the owner has not answered are carried forward rather than closed: the phone Approval stat, the
+  approval base and noise feel, "debt/income > 3" as years or days, the greyed policy rows, the bank on the
+  Overview, a red treasury in the top bar, and the 50-year finding that a built-out small city banks far more
+  money than it can spend.
+- **Phase 6 (Services) is next, and none of its eight specs is approved yet** — they are all drafts, so no Phase 6
+  code is written until the owner approves them.
+
 ## 2026-11-17 — P-5.8 how the failure ladder behaves
 
 The owner's 2026-11-17 decision (below, "two warnings, then the existing takeover") is now built.

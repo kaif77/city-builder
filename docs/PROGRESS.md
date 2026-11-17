@@ -22,14 +22,14 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-17 (**PHASE 5 APPROVED BY THE OWNER ("approve phase 5"). Phase 5 built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
 (`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`, `1edec00`, `8fed194`, `1e37be4`, `9045549`, `6ad72af`,
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
-written on 2026-11-17. Next: the phase finish (the reference comparison and the owner's play-test), then Phase 6
-(Services), whose eight specs are still **draft** and must be approved first.**)
+written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
+before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
 
 **P-5.8 — the failure ladder and the 50-year balance test (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The
 owner's 2026-11-17 rule, built: two warnings, then the game's existing takeover — money never ends a game.
