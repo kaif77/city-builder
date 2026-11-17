@@ -173,9 +173,9 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     await page.keyboard.press('l');
     await page.getByTestId('utility-line').click();
 
-    // A drag across open canvas on the right of the screen (the panel sits in the middle).
-    const a = { x: 1000, y: 380 };
-    const b = { x: 1150, y: 380 };
+    // A drag across open canvas above the wide panel, which is docked along the bottom.
+    const a = { x: 1000, y: 180 };
+    const b = { x: 1150, y: 180 };
     const clear = await page.evaluate(
       ([p1, p2]) =>
         [p1, p2].every((point) => {

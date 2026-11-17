@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bindingForAction } from './hotkeys';
 import {
   UTILITY_CATEGORIES,
   UTILITY_RULES,
@@ -26,10 +28,20 @@ interface Props {
   onClose: () => void;
 }
 
+function OutputIcon() {
+  return (
+    <svg className="place-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+      <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6 6 8.6 3.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 /**
  * The Utilities panel (L): Power, Water, Sewage and Garbage tabs, one card per approved variant and
  * the power-line tool. Every price, output and radius is read from the same data the solver uses,
- * so a card can never promise a number the game does not apply.
+ * so a card can never promise a number the game does not apply. The picture on each card is baked
+ * from the game's own utility art (`scripts/gen-thumbs.mjs`), so it matches what gets placed.
  */
 export function UtilityPanel({
   category,
@@ -49,6 +61,7 @@ export function UtilityPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const cards = utilityCards(category);
   const sandbox = mode === 'sandbox';
   const unit = (output: number): string => {
@@ -60,60 +73,110 @@ export function UtilityPanel({
   return (
     <section className="tool-panel utility-panel" data-testid="tool-panel" data-panel="utilities">
       <header className="panel-header">
-        <h2>{t('bar.utilities')}</h2>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-title">
+          <h2>{t('bar.utilities')}</h2>
+          <kbd className="place-hotkey">{bindingForAction('tools.utilities') ?? ''}</kbd>
+        </div>
+        <div className="brush-row" role="group" aria-label={t('utility.category')}>
+          {UTILITY_CATEGORIES.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={tab.id === category ? 'chip active' : 'chip'}
+              aria-pressed={tab.id === category}
+              data-testid={`utility-tab-${tab.id}`}
+              onClick={() => onCategory(tab.id)}
+            >
+              {t(tab.nameKey)}
+            </button>
+          ))}
+        </div>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="utility-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="utility-help"
+            aria-label={t('utility.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
 
-      <div className="brush-row" role="group" aria-label={t('utility.category')}>
-        {UTILITY_CATEGORIES.map((tab) => (
+      <div className="place-card-strip">
+        <div className={cards.length <= 4 ? 'place-cards centered' : 'place-cards'}>
+          {cards.map((card) => {
+            const locked = !sandbox && residents < card.unlockResidents;
+            const picked = armed && pickedCardId === card.id;
+            const classes = ['place-card'];
+            if (picked) classes.push('armed');
+            if (locked) classes.push('locked');
+            return (
+              <button
+                key={card.id}
+                type="button"
+                className={classes.join(' ')}
+                aria-pressed={picked}
+                data-testid={`utility-card-${card.id}`}
+                data-price={sandbox ? 0 : card.cost}
+                title={locked ? t('msg.lock.population', { n: card.unlockResidents }) : t(card.nameKey)}
+                onClick={() => onPickCard(card.id)}
+              >
+                <span className="place-thumb">
+                  <img src={`/thumbs/${card.id}.png`} alt="" loading="lazy" />
+                </span>
+                <span className="place-name">{t(card.nameKey)}</span>
+                <span className="place-price" data-testid={`utility-price-${card.id}`}>
+                  {!sandbox && money !== null ? (
+                    <span className="place-coin" aria-hidden="true">
+                      ◉
+                    </span>
+                  ) : null}
+                  {sandbox || money === null ? t('place.free') : formatMoney(card.cost)}
+                </span>
+                <span className="place-detail">
+                  <OutputIcon />
+                  {unit(card.output)}
+                </span>
+                <span className="place-detail">
+                  {t('utility.size', { w: card.w, d: card.d })} ·{' '}
+                  {card.radiusTiles > 0
+                    ? t('utility.reach', { n: card.radiusTiles })
+                    : t('utility.reachNone')}
+                </span>
+                {locked ? (
+                  <span className="zone-lock">{t('msg.lock.population', { n: card.unlockResidents })}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {cards.length > 4 ? (
           <button
-            key={tab.id}
             type="button"
-            className={tab.id === category ? 'chip active' : 'chip'}
-            aria-pressed={tab.id === category}
-            data-testid={`utility-tab-${tab.id}`}
-            onClick={() => onCategory(tab.id)}
+            className="place-scroll"
+            data-testid="utility-scroll"
+            aria-label={t('place.more')}
+            onClick={(event) => {
+              const strip = event.currentTarget.previousElementSibling as HTMLElement | null;
+              strip?.scrollBy({ left: 240, behavior: 'smooth' });
+            }}
           >
-            {t(tab.nameKey)}
+            ›
           </button>
-        ))}
-      </div>
-
-      <div className="place-cards">
-        {cards.map((card) => {
-          const locked = !sandbox && residents < card.unlockResidents;
-          const picked = armed && pickedCardId === card.id;
-          const classes = ['place-card'];
-          if (picked) classes.push('armed');
-          if (locked) classes.push('locked');
-          return (
-            <button
-              key={card.id}
-              type="button"
-              className={classes.join(' ')}
-              aria-pressed={picked}
-              data-testid={`utility-card-${card.id}`}
-              data-price={sandbox ? 0 : card.cost}
-              title={locked ? t('msg.lock.population', { n: card.unlockResidents }) : t(card.nameKey)}
-              onClick={() => onPickCard(card.id)}
-            >
-              <span className="place-name">{t(card.nameKey)}</span>
-              <span className="place-price" data-testid={`utility-price-${card.id}`}>
-                {sandbox || money === null ? t('place.free') : formatMoney(card.cost)}
-              </span>
-              <span className="place-detail">{unit(card.output)}</span>
-              <span className="place-detail">
-                {t('utility.size', { w: card.w, d: card.d })} ·{' '}
-                {card.radiusTiles > 0
-                  ? t('utility.reach', { n: card.radiusTiles })
-                  : t('utility.reachNone')}
-              </span>
-              {locked ? <span className="zone-lock">{t('msg.lock.population', { n: card.unlockResidents })}</span> : null}
-            </button>
-          );
-        })}
+        ) : null}
       </div>
 
       {category === 'power' ? (
@@ -142,9 +205,12 @@ export function UtilityPanel({
           {t('utility.waitingRoad', { n: waitingForRoad })}
         </p>
       ) : null}
-      <p className="zone-note" data-testid="utility-note">
-        {t('utility.note')}
-      </p>
+      <div id="utility-help" className="place-help" data-testid="utility-help" hidden={!helpOpen}>
+        <strong>{t('utility.help')}</strong>
+        <p className="zone-note" data-testid="utility-note">
+          {t('utility.note')}
+        </p>
+      </div>
     </section>
   );
 }

@@ -827,6 +827,7 @@
   },
   "utility": {
     "category": "Utility kind",
+    "help": "How utilities work",
     "tab": {
       "power": "Power",
       "water": "Water",

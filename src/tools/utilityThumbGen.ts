@@ -1,0 +1,91 @@
+// Developer tool: bake the game's own utility art into card thumbnails (not part of the game).
+// Open /utility-thumb-gen.html on the dev server. scripts/gen-thumbs.mjs reads the PNGs from here.
+import * as THREE from 'three';
+import { UTILITY_CATEGORIES, utilityCards, type UtilityCard } from '../engine/utilities';
+import type { TerrainWorld } from '../engine/world';
+import { buildUtilityMesh } from '../render/utilityMesh';
+import type { MeshData } from '../render/terrainMesh';
+
+const WIDTH = 240;
+const HEIGHT = 180;
+const CELL_METERS = 8;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(WIDTH, HEIGHT);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+function toGeometry(data: MeshData): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+  geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  return geometry;
+}
+
+function shoot(card: UtilityCard): string {
+  const records = [{ x0: 0, z0: 0, x1: card.w - 1, z1: card.d - 1, cardId: card.id }];
+  const world = {
+    size: 1,
+    cellMeters: CELL_METERS,
+    utilities: records,
+    powerLines: [],
+    cellHeight: () => 0,
+  } as unknown as TerrainWorld;
+  const geometry = toGeometry(buildUtilityMesh(world));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#c6dff0');
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8cb862', 1.4));
+  const sun = new THREE.DirectionalLight('#fff1d6', 2.0);
+  sun.position.set(30, 60, 20);
+  scene.add(sun);
+  const plant = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  scene.add(plant);
+
+  const sphere = new THREE.Box3().setFromObject(plant).getBoundingSphere(new THREE.Sphere());
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(card.w * CELL_METERS + CELL_METERS, card.d * CELL_METERS + CELL_METERS),
+    new THREE.MeshStandardMaterial({ color: '#8cb862', roughness: 1 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(sphere.center.x, -0.08, sphere.center.z);
+  scene.add(ground);
+
+  const target = sphere.center.clone();
+  const camera = new THREE.PerspectiveCamera(34, WIDTH / HEIGHT, 0.1, 800);
+  const radius = Math.max(sphere.radius, 8);
+  const distance = (radius / Math.tan(THREE.MathUtils.degToRad(17))) * 1.3;
+  const pitch = THREE.MathUtils.degToRad(38);
+  const yaw = THREE.MathUtils.degToRad(35);
+  camera.position.set(
+    target.x + distance * Math.cos(pitch) * Math.sin(yaw),
+    target.y + distance * Math.sin(pitch),
+    target.z + distance * Math.cos(pitch) * Math.cos(yaw),
+  );
+  camera.lookAt(target);
+  renderer.render(scene, camera);
+  const src = renderer.domElement.toDataURL('image/png');
+  geometry.dispose();
+  ground.geometry.dispose();
+  return src;
+}
+
+function main(): void {
+  const out: Record<string, string> = {};
+  for (const tab of UTILITY_CATEGORIES) {
+    for (const card of utilityCards(tab.id)) out[card.id] = shoot(card);
+  }
+  (window as unknown as { __utilityThumbs: Record<string, string> }).__utilityThumbs = out;
+  const sheet = document.getElementById('sheet');
+  if (sheet) sheet.dataset.ready = 'true';
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(error);
+  const sheet = document.getElementById('sheet');
+  if (sheet) sheet.textContent = 'The utility thumbnails could not be made. See the console.';
+}
