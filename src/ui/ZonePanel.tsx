@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ZONE_BRUSHES,
@@ -10,6 +11,7 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import type { ModeId } from '../engine/world';
+import { bindingForAction } from './hotkeys';
 
 interface Props {
   picked: { typeId: string; densityId: string };
@@ -58,6 +60,7 @@ export function ZonePanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const sandbox = mode === 'sandbox';
   const unlocked = (typeId: string, densityId: string) => sandbox || residents >= zoneUnlock(typeId, densityId);
   // Lots that are waiting, lots that lost their road, and lots with a finished building on them
@@ -76,10 +79,32 @@ export function ZonePanel({
   return (
     <section className="tool-panel zone-panel" data-testid="tool-panel" data-panel="zones">
       <header className="panel-header">
-        <h2>{t('bar.zones')}</h2>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-title">
+          <h2>{t('bar.zones')}</h2>
+          <kbd className="place-hotkey">{bindingForAction('tools.zones') ?? ''}</kbd>
+        </div>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="zone-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="zone-help"
+            aria-label={t('zone.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       <div className="zone-groups">
@@ -182,7 +207,11 @@ export function ZonePanel({
       <p className="zone-note" data-testid="zone-lots">
         {lotText}
       </p>
-      {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
+      <div id="zone-help" className="place-help" data-testid="zone-help" hidden={!helpOpen}>
+        <strong>{t('zone.help')}</strong>
+        <p className="zone-note">{t('zone.helpText')}</p>
+        {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
+      </div>
     </section>
   );
 }
