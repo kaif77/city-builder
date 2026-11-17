@@ -1,22 +1,81 @@
 # Phase 5 — Economy
 
-Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **plan written 2026-11-17 · specs still DRAFT — the owner must approve them before any code** · Plan source:
+*Agent Build Spec — Original City Builder.md* section 11 · Previous phase: Phase 4 (power, water, sewage, garbage,
+pollution, layers) approved by the owner 2026-11-17, committed `1ee456a`.
 
-**Goal:** Budget, taxes, service funding, loans and credit, approval, policies and decrees, failure ladder.
+**Goal:** the budget, taxes, service funding, loans and credit, approval and happiness, policies and decrees, and
+the failure ladder — so money becomes a real constraint and the city has a mood the player can read and change.
 
 ## Specs used in this phase
 
-Every spec below must be **approved** before building starts and **tested** before this phase is done.
+AGENTS.md: a feature's spec must be **approved** before it is built. All four are **draft** today, so the first job
+is the owner's sign-off — do not write game code before it.
 
-| Spec | Status |
-| --- | --- |
-| [budget-taxes](../specs/budget-taxes.md) | draft |
-| [loans-credit](../specs/loans-credit.md) | draft |
-| [approval](../specs/approval.md) | draft |
-| [policies](../specs/policies.md) | draft |
+| Spec | Status | What it covers |
+| --- | --- | --- |
+| [budget-taxes](../specs/budget-taxes.md) | draft | treasury, daily income and expenses, four 0–30 % tax sliders, service funding 0–100 %, the midnight close, the budget panel and charts |
+| [loans-credit](../specs/loans-credit.md) | draft | three loan sizes, up to three at once, AAA–D credit rating, early payoff, city bonds |
+| [approval](../specs/approval.md) | draft | approval 0–100 % from happiness components, the tax curve, funding cuts, `approvalBreakdown()` top three gripes |
+| [policies](../specs/policies.md) | draft | city and district policies with a daily cost, one-day decrees with a 30-day cooldown |
+
+## What already exists and must not be rebuilt
+
+- `world.treasury` (coins ◉), every command already charges and refunds through it, undo restores it.
+- Mode multipliers and Sandbox (`treasury === null`) — Phase 5 must keep Sandbox free and unpoliced.
+- The HUD money stat and the approval stat (approval currently shows a fixed 100 — Phase 5 replaces that number).
+- Save version 7 with the migration chain; Phase 5 adds fields, so it becomes version 8.
+- `balance.json` for numbers; `src/i18n/locales/en.json` for every string (English only until the MVP).
+- Utilities already charge upkeep? **No** — upkeep is Phase 5 work; plants carry an `upkeep` field in the data
+  today that nothing charges yet. Roads and buildings have no upkeep yet either.
+
+## Owner decisions needed before building (2 short questions)
+
+1. **Beginner default.** Start the city with taxes at 9 % (neutral approval, the spec's own zero point) or at 5 %
+   (a little approval, less money)? Recommendation: 9 %, the value the tax curve calls neutral.
+2. **Failure ladder.** Tough and Classic end the game on bankruptcy, or only after two warnings? The spec has a
+   PROPOSED warning ladder; the owner should confirm it in one line rather than a whole spec rewrite.
+
+## Pieces
+
+Each piece is a session-sized step: data and rules first, panel second, tests alongside.
+
+| Piece | Scope | Where |
+| --- | --- | --- |
+| P-5.1 | **Budget data and the daily close.** `src/data/budget.json` (tax base per resident/job per point, the tax curve, funding effects, upkeep per card and per road tile) and `src/engine/budget.ts`: tax income, upkeep (buildings, utilities, roads), net per day, the midnight close posting "Yesterday's balance: {n}", and the "treasury's empty / lasts N more days / growing" status. | `src/data/budget.json`, `src/engine/budget.ts`, `src/engine/budget.test.ts` |
+| P-5.2 | **Taxes.** Four sliders (homes, shops, offices, industry) 0–30 % with ₵/day and the approval effect on each row; `TaxRates` in the save; a rate above the anger line marks the city "residents are getting angry". | `src/engine/budget.ts`, `src/ui/BudgetPanel.tsx`, `src/save/schema.ts` |
+| P-5.3 | **Service funding.** 0–100 % per service, cost scaling, coverage shrink below 100 %, grumbling below 70 %, penalties at 0 %; utilities and roads join the same list. | `src/engine/budget.ts`, `src/engine/utilities.ts` (coverage multiplier), `src/ui/BudgetPanel.tsx` |
+| P-5.4 | **Approval and happiness.** `src/engine/approval.ts`: weighted happiness per building from the components in `balance.json → approval.*` (taxes curve, funding, pollution from Phase 4's grids, commute placeholder until Phase 11, crime/health/land value default until Phases 6–7), city approval, `approvalBreakdown()` top three gripes, and the HUD number replacing the fixed 100. | `src/engine/approval.ts`, `src/engine/approval.test.ts`, `src/ui/GameScreen.tsx` |
+| P-5.5 | **Loans and credit.** `src/data/loans.json` (three sizes, flat interest, terms, 2 % early-payoff fee), up to three loans, automatic daily payment, AAA–D rating from on-time payments, missed payments, debt/income and a negative treasury, city bonds at 10,000 residents. | `src/data/loans.json`, `src/engine/loans.ts`, `src/ui/BudgetsPanel.tsx` (loans tab) |
+| P-5.6 | **Policies and decrees.** `src/data/policies.json`, on/off with a daily cost, district scope where Phase 7's districts do not exist yet (city-wide first, district row hidden until then), one-day decrees with a 30-day cooldown. | `src/data/policies.json`, `src/engine/policies.ts`, `src/ui/PoliciesPanel.tsx` |
+| P-5.7 | **Budget panel and charts.** One panel with four tabs (Overview, Taxes, Funding, Policies) and a loans row, the 7-day income/expense chart after a week and the 12-month history, all numbers read from the engine, usable at 375 px. | `src/ui/BudgetPanel.tsx`, `src/styles.css`, `src/i18n/locales/en.json` |
+| P-5.8 | **Failure ladder and the second balance test.** Warnings, then the Classic/Tough end screen when the treasury stays negative past the ladder, Sandbox untouched; plus the AGENTS.md rule that a 50-game-year sample city stays inside sane money, population and demand ranges. | `src/engine/budget.ts`, `src/engine/balance.test.ts`, `src/ui/FailureScreen.tsx` |
+
+## Save
+
+Version **8** with a migration from 7: a new `economy` block (tax rates, funding levels, loans, credit rating,
+policies with their on/off day, approval history ring, last balance post). Older saves load with the beginner
+defaults and no loans; a Sandbox save keeps `treasury: null`.
+
+## Rules to test (one test per row, engine level unless noted)
+
+- Income: tax per zone scales with residents/jobs, wealth multiplier and rate; a 0 % rate earns nothing.
+- Upkeep: every building, plant and road tile charges its daily upkeep once per day, never twice, and nothing in
+  Sandbox.
+- Midnight close: day N closes once, the post appears once, and a paused clock posts nothing.
+- Funding below 100 % shrinks coverage; below 70 % approval falls; at 0 % the spec's penalties apply.
+- Approval: the tax curve matches the spec's six points; the top three gripes read in plain sentences.
+- Loans: taking one credits the treasury the same day; the daily payment clears the loan on the last day; a fourth
+  loan is refused; early payoff charges the fee and saves the interest; the rating moves up and down per the spec.
+- Policies: cost charged daily while on, refunded from the next day when off, decree cooldown enforced.
+- Failure: the ladder fires in order, Classic/Tough only.
 
 ## Done when
 
-- Every spec above is marked **tested** in [`/docs/specs/README.md`](../specs/README.md).
-- Every validation rule, variant row and lifecycle transition in those specs has a passing test.
-- Owner has played the build and approved the phase.
+- The four specs are approved by the owner, then marked **tested** in [`/docs/specs/README.md`](../specs/README.md).
+- Every validation row, variant and lifecycle transition above has a passing test.
+- lint, `tsc -b`, the full unit suite, the Phase 5 browser tests and the build are all green, the console is empty,
+  and the game has been played at 1440 px and 375 px.
+- `docs/reviews/p-5-phase-for-claude-review.md`, the Claude test-queue rows, the PROGRESS entry "unreviewed by
+  Claude" and the reference comparison (`docs/reviews/phase-5-vs-reference.md`) exist.
+- The owner has played the build and approved the phase.
