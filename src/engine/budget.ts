@@ -13,6 +13,7 @@ import {
   type LoanDay,
   type LoanRecord,
 } from './loans';
+import { advanceWarning, type WarningDay } from './ladder';
 import {
   defaultPolicies,
   expireDecrees,
@@ -43,7 +44,7 @@ export interface TaxRates {
   industry: number;
 }
 
-/** How far the treasury warning has gone (the ladder itself lands in P-5.8). */
+/** How far the treasury warning has gone (`ladder.ts` moves it at the midnight close). */
 export type WarningStage = 'none' | 'first' | 'second';
 
 export interface EconomyState {
@@ -246,6 +247,8 @@ export interface BudgetDay {
   treasury: number;
   /** What the bank took today, or null when there was nothing to take (P-5.5). */
   loans: LoanDay | null;
+  /** Where the failure ladder stands after this close, and the step it moved to (P-5.8). */
+  warning: WarningDay;
 }
 
 /**
@@ -262,6 +265,7 @@ export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   world.treasury = round2(world.treasury + net);
   // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
   // treasury into the red — that is exactly the missed payment the spec describes.
+  const ratingBefore = world.economy.credit.rating;
   const loans = closeLoans(world, income);
   // A decree lasts the day it was used, so it stops being in force at that day's close.
   expireDecrees(world);
@@ -269,9 +273,10 @@ export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   // One record for the charts (P-5.7): the day's true movement, the bank's payment included.
   const dayExpenses = round2(expenses + (loans?.paid ?? 0));
   pushHistory(world, { day, income, expenses: dayExpenses, net: round2(income - dayExpenses), treasury });
-  world.economy.warningDays = treasury < 0 ? world.economy.warningDays + 1 : 0;
-  if (treasury >= 0) world.economy.warning = 'none';
-  return { day, income, expenses, net, treasury, loans };
+  // The failure ladder reads the day's true end (P-5.8). The bank may already have taken a step
+  // off the rating for a missed payment, so city hall does not take a second one.
+  const warning = advanceWarning(world, treasury, world.economy.credit.rating !== ratingBefore);
+  return { day, income, expenses, net, treasury, loans, warning };
 }
 
 /**
@@ -498,7 +503,13 @@ export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {
     // P-5.6: a save from before this piece runs no policies, which is what that city had.
     policies: loadPolicies(raw.policies),
     history: loadHistory(raw.history),
+    // P-5.8: an old or junk stage falls back to "none", and a cleared ladder has no days.
     warning: raw.warning === 'first' || raw.warning === 'second' ? raw.warning : 'none',
-    warningDays: Number.isFinite(Number(raw.warningDays)) ? Math.max(0, Math.floor(Number(raw.warningDays))) : 0,
+    warningDays:
+      raw.warning === 'first' || raw.warning === 'second'
+        ? Number.isFinite(Number(raw.warningDays))
+          ? Math.max(0, Math.floor(Number(raw.warningDays)))
+          : 0
+        : 0,
   };
 }

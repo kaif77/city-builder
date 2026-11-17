@@ -17,6 +17,7 @@ import {
   type TaxZone,
 } from '../engine/budget';
 import { FUNDING, fundingLevel } from '../engine/funding';
+import type { FailureReport } from '../engine/ladder';
 import { LOANS, type LoansReport } from '../engine/loans';
 import { policyDef, type PoliciesReport } from '../engine/policies';
 import type { ModeId } from '../engine/world';
@@ -37,6 +38,8 @@ interface Props {
   /** The closed days, oldest first, and the same days summed into months (`recentDays`, `budgetMonths`). */
   history: DayRecord[];
   months: MonthRecord[];
+  /** Which step of the failure ladder the city is on (P-5.8), all read from `failureReport`. */
+  failure: FailureReport;
   mode: ModeId;
   money: number | null;
   formatMoney: (value: number) => string;
@@ -68,6 +71,7 @@ export function BudgetPanel({
   overview,
   history,
   months,
+  failure,
   mode,
   money,
   formatMoney,
@@ -118,6 +122,19 @@ export function BudgetPanel({
           </button>
         ))}
       </div>
+
+      {/* The failure ladder (P-5.8): the same state that refuses a new build, so the player can
+          see which step they are on from any tab. Hidden while the treasury is fine. */}
+      {failure.stage !== 'none' ? (
+        <div className={`budget-failure ${failure.stage}`} data-testid="budget-failure" role="status">
+          <strong>{t('bank.failure.title')}</strong>
+          <p>
+            {failure.stage === 'first'
+              ? t('bank.failure.first', { days: failure.days, need: failure.needDays })
+              : t('bank.failure.second', { days: failure.days, points: Math.abs(failure.approval) })}
+          </p>
+        </div>
+      ) : null}
 
       {activeTab === 'overview' ? (
         <>

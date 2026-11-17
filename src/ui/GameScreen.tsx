@@ -96,6 +96,7 @@ import {
 } from '../engine/budget';
 import { loansReport, payOffLoan, planLoan, takeLoanCommand } from '../engine/loans';
 // `useDecree` is an engine command, not a React hook: the alias keeps the linter's hook rule quiet.
+import { failureReport } from '../engine/ladder';
 import { policiesReport, policyDef, togglePolicy, useDecree as decreeForToday } from '../engine/policies';
 import { layerView, type LayerId } from '../engine/layers';
 import {
@@ -657,6 +658,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     }
     if (!closed) return;
     showToast(t('toast.balance', { amount: formatMoney(closed.net) }));
+    // The failure ladder speaks once per step (P-5.8): its own line, never a game-over screen.
+    if (closed.warning.moved === 'first') showToast(t('toast.treasuryEmpty'));
+    if (closed.warning.moved === 'second') {
+      showToast(t('toast.treasuryStillRed', { days: world.economy.warningDays, points: Math.abs(failureReport(world).approval) }));
+    }
     // The bank's part of the close (P-5.5): name the payment the player did not have to remember,
     // and speak up when the rating moves.
     if (closed.loans) {
@@ -2577,6 +2583,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           overview={budgetOverview(world)}
           history={recentDays(world)}
           months={budgetMonths(world)}
+          failure={failureReport(world)}
           mode={world.meta.mode}
           money={world.treasury}
           formatMoney={formatMoney}

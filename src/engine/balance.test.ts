@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { flatWorld } from '../test/worlds';
+import balanceData from '../data/balance.json';
+import { demandFor, growCity } from './buildings';
+import { closeDay } from './budget';
+import { buildLots } from './lots';
+import { zoneCommand, planZoneStroke, zoneValue, type ZonePlanOptions } from './zones';
+import { CommandBus } from './commands';
+import type { TerrainWorld } from './world';
+
+/**
+ * The 50-game-year balance test (AGENTS.md "Engineering rules"; Phase 5, piece P-5.8).
+ *
+ * A sample Classic city — a grid of streets with homes, shops, offices and industry between them —
+ * is grown for fifty game years one day at a time, closing the books every midnight. The test fails
+ * if money, population or demand leaves the sane range the data file gives: a runaway treasury, a
+ * city that empties itself, a demand figure that is NaN or above the demand cap, or a population
+ * that outgrows the map. The ranges live in `balance.json → simulation`, so tuning them is a data
+ * change and never a code change.
+ */
+
+const RULES = balanceData.simulation;
+const DAYS = balanceData.time.daysPerYear * RULES.years;
+const PAINT: ZonePlanOptions = { mode: 'classic', residents: 0 };
+
+/** Paint one block of land through the game's own zone command, so lots are real lots. */
+function paint(world: TerrainWorld, x0: number, z0: number, x1: number, z1: number, value: number): void {
+  const plan = planZoneStroke(world, 'zone', { x: x0, z: z0 }, { x: x1, z: z1 }, value, PAINT);
+  const command = zoneCommand(world, plan);
+  if (command) new CommandBus().execute(command);
+}
+
+/** Streets every eight rows, with four bands of land between them. */
+function sampleCity(): TerrainWorld {
+  const world = flatWorld({ size: RULES.mapSize, mode: 'classic' });
+  const bands = [
+    { x0: 4, x1: 18, value: zoneValue('homes', 'low') },
+    { x0: 20, x1: 32, value: zoneValue('shops', 'low') },
+    { x0: 34, x1: 46, value: zoneValue('offices', 'low') },
+    { x0: 48, x1: 59, value: zoneValue('industry', 'low') },
+  ];
+  for (let z = 6; z <= RULES.mapSize - 8; z += 5) {
+    for (let x = 4; x <= RULES.mapSize - 5; x += 1) world.addRoadCell(x, z);
+    for (const band of bands) paint(world, band.x0, z + 1, band.x1, z + 4, band.value);
+  }
+  buildLots(world);
+  return world;
+}
+
+describe('a sample city for fifty game years (P-5.8)', () => {
+  it(
+    'keeps money, population and demand inside the data file\'s sane ranges',
+    () => {
+      const world = sampleCity();
+      expect(world.treasury).not.toBeNull();
+      const startMoney = world.treasury ?? 0;
+
+      let lowestMoney = startMoney;
+      let highestMoney = startMoney;
+      let lowestPopulation = world.population;
+      let highestPopulation = world.population;
+      let firstYearPopulation = 0;
+
+      for (let day = 1; day <= DAYS; day += 1) {
+        growCity(world, 1, { day, mode: 'classic' });
+        const closed = closeDay(world, day);
+        if (!closed) throw new Error(`the books must close on day ${day}`);
+
+        const { treasury, net } = closed;
+        expect(Number.isFinite(treasury), `treasury on day ${day}`).toBe(true);
+        expect(Number.isFinite(net), `net on day ${day}`).toBe(true);
+        lowestMoney = Math.min(lowestMoney, treasury);
+        highestMoney = Math.max(highestMoney, treasury);
+        lowestPopulation = Math.min(lowestPopulation, world.population);
+        highestPopulation = Math.max(highestPopulation, world.population);
+        if (day === balanceData.time.daysPerYear) firstYearPopulation = world.population;
+
+        // Every figure the rest of the game reads has to stay a real number inside the data cap.
+        const demand = demandFor(world, 'classic');
+        for (const type of ['homes', 'shops', 'offices', 'industry'] as const) {
+          const value = demand[type];
+          expect(Number.isFinite(value), `demand ${type} on day ${day}`).toBe(true);
+          expect(value, `demand ${type} on day ${day}`).toBeGreaterThanOrEqual(0);
+          expect(value, `demand ${type} on day ${day}`).toBeLessThanOrEqual(RULES.demand.max);
+        }
+        expect(world.population, `population on day ${day}`).toBeGreaterThanOrEqual(0);
+
+        // A day must never leave the city in a state the next close cannot read.
+        if (!Number.isFinite(treasury) || treasury < RULES.money.min || treasury > RULES.money.max) break;
+      }
+
+      // The city really did grow: a simulation that quietly stopped is not a pass.
+      expect(firstYearPopulation).toBeGreaterThan(RULES.population.afterFirstYear);
+      expect(highestPopulation).toBeGreaterThan(RULES.population.afterFirstYear);
+      expect(lowestPopulation).toBeGreaterThanOrEqual(RULES.population.min);
+      expect(highestPopulation).toBeLessThanOrEqual(RULES.population.max);
+      expect(lowestMoney).toBeGreaterThanOrEqual(RULES.money.min);
+      expect(highestMoney).toBeLessThanOrEqual(RULES.money.max);
+      expect(world.population).toBeGreaterThan(0);
+      // Money never ends a game: fifty years on, the books still close and the city is still
+      // being played — the ladder's warning is the only thing money can ever raise.
+      expect(closeDay(world, DAYS + 1)).not.toBeNull();
+      expect(['none', 'first', 'second']).toContain(world.economy.warning);
+    },
+    120_000,
+  );
+});

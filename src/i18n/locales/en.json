@@ -186,7 +186,8 @@
       "waterEvensOut": "This joins two waters: the higher one drops to the lower level"
     },
     "money": {
-      "notEnough": "Not enough money for this. You need {cost}."
+      "notEnough": "Not enough money for this. You need {cost}.",
+      "inTheRed": "The treasury is in the red. Nothing new can be built until it is back above zero."
     },
     "redo": {
       "nothing": "Nothing to redo"
@@ -582,6 +583,8 @@
     "loanRepaid": "A loan is finished",
     "ratingUp": "Your credit rating is now {rating}.",
     "ratingDown": "Your credit rating fell to {rating}.",
+    "treasuryEmpty": "The treasury is empty — take a loan, raise taxes or cut spending. No new building can start until it is back above zero.",
+    "treasuryStillRed": "Still in the red after {days} days. Approval is {points} lower and your credit rating has fallen a step.",
     "policyOn": "{name} is now in force.",
     "policyOff": "{name} is lifted.",
     "decreeUsed": "{name} for today",
@@ -1034,6 +1037,11 @@
         "policies": "Policies",
         "loans": "Loan payments"
       }
+    },
+    "failure": {
+      "title": "The treasury is in the red",
+      "first": "No new building can start until the treasury is back above zero. Day {days} of {need}: then the second warning lands.",
+      "second": "Still in the red after {days} days. Approval is {points} lower and your credit rating has fallen a step. Bulldozing, undo and the budget still work — a loan, a higher tax or a cut service can end it."
     },
     "chart": {
       "week": "The last seven days",

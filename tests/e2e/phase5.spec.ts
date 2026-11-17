@@ -373,3 +373,54 @@ test('the overview shows the day\'s money and waits seven days for its chart', a
   await page.screenshot({ path: 'docs/reviews/img/ui-overview-375.png' });
   expect(errors).toEqual([]);
 });
+
+test('the red treasury shows its warning and refuses a new road (P-5.8)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+  await page.getByTestId('speed-pause').click();
+
+  // The state a close leaves behind (the engine tests own the transition itself): a treasury in the
+  // red on the third day of the first warning.
+  await page.evaluate(() => {
+    const world = (window as unknown as {
+      __terra: { world: { treasury: number; economy: { warning: string; warningDays: number } } };
+    }).__terra.world;
+    world.treasury = -500;
+    world.economy.warning = 'first';
+    world.economy.warningDays = 3;
+  });
+
+  await page.getByTestId('money').click();
+  await expect(page.getByTestId('budget-failure')).toBeVisible();
+  await expect(page.getByTestId('budget-failure')).toContainText('Day 3 of 10');
+  const box = await page.getByTestId('budget-failure').boundingBox();
+  expect(box).not.toBeNull();
+  await page.getByTestId('panel-close').click();
+
+  // A new road is refused by the ladder, and the pill says so before the first click.
+  const row = await freeRow(page, 6);
+  expect(row).not.toBeNull();
+  await centerOn(page, row!.x + 3, row!.z, 240);
+  await page.keyboard.press('t');
+  await page.getByTestId('road-card-street').click();
+  const point = await cellPoint(page, row!.x + 2, row!.z);
+  await page.mouse.move(point.x, point.y);
+  await page.waitForTimeout(150);
+  await expect(page.getByTestId('road-live')).toContainText('in the red');
+
+  // The wider warning fits a phone too.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('money').click();
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(250);
+  const phone = await page.getByTestId('budget-failure').boundingBox();
+  expect(phone).not.toBeNull();
+  expect(phone!.x).toBeGreaterThanOrEqual(0);
+  expect(phone!.x + phone!.width).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: 'docs/reviews/img/ui-failure-375.png' });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'docs/reviews/img/ui-failure-1440.png' });
+  expect(errors).toEqual([]);
+});

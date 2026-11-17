@@ -3,6 +3,7 @@ import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
+import { FAILURE } from './ladder';
 import { policyApproval } from './policies';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
@@ -127,8 +128,17 @@ function buildingHappinessWithGrid(
   reasons.sewage = building.noSewageDays > 0 ? -sewageData.noSewage.happinessPenalty : 0;
   // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
   // so they are added to the mood rather than to a complaint line.
+  // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
+  // lifts by itself on the first close back out of the red, because it reads the budget's state.
+  const ladder = world.economy.warning === 'second' ? FAILURE.secondWarningApproval : 0;
   const happiness = clamp(
-    APPROVAL.base + reasons.taxes + reasons.funding + reasons.pollution + reasons.sewage + policyApproval(world),
+    APPROVAL.base +
+      reasons.taxes +
+      reasons.funding +
+      reasons.pollution +
+      reasons.sewage +
+      policyApproval(world) +
+      ladder,
     APPROVAL.min,
     APPROVAL.max,
   );
@@ -160,6 +170,8 @@ function cacheKey(world: TerrainWorld): string {
       .join(','),
     [...policies.active].sort().join('+'),
   ].join('|');
+  // The ladder moves the mood without touching a slider, so the memo has to hear about it.
+  const ladderKey = world.economy.warning;
   return [
     world.revision,
     world.buildingRevision,
@@ -171,6 +183,7 @@ function cacheKey(world: TerrainWorld): string {
     rates.industry,
     fundingKey,
     policyKey,
+    ladderKey,
   ].join(':');
 }
 

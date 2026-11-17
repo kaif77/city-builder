@@ -1,6 +1,7 @@
 import roadsData from '../data/roads.json';
 import type { Command, UndoCheck } from './commands';
 import { JUNCTION_RULES, angleBetween, armDirection, cellAt, islandAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
+import { buildRefusal } from './ladder';
 import type { PreviewResult } from './preview';
 import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
 import { refundAmount } from './refunds';
@@ -785,8 +786,10 @@ function planStructureReplacement(
   });
   if (options.surface) next.surface = options.surface;
   const difference = wholeCoins(newRaw - oldRaw);
-  if (options.money !== null && difference > options.money) {
-    return refuse(oldType.id, cells, 'msg.money.notEnough', { cost: difference }, { lengthMeters: length, cost: difference });
+  // The failure ladder has the last word on money (P-5.8): in the red, no new road starts.
+  const refusal = buildRefusal(world, options.money, difference);
+  if (refusal) {
+    return refuse(oldType.id, cells, refusal, { cost: difference }, { lengthMeters: length, cost: difference });
   }
   return {
     allowed: true,
@@ -1257,8 +1260,9 @@ export function planBetween(
   const trees = [...new Set(building.flatMap((span) => treesInCells(world, span.cells)))];
   const grade = Math.max(...building.map((span) => span.grade));
   const cost = wholeCoins(building.reduce((sum, span) => sum + span.raw, 0) + trees.length * roadsData.treeClearCost);
-  if (options.money !== null && cost > options.money) {
-    return refuse(typeId, allCells, 'msg.money.notEnough', { cost }, { lengthMeters: length, gradePercent: grade, cost, trees, curve: curveStats });
+  const refusal = buildRefusal(world, options.money, cost);
+  if (refusal) {
+    return refuse(typeId, allCells, refusal, { cost }, { lengthMeters: length, gradePercent: grade, cost, trees, curve: curveStats });
   }
 
   // ---- The change: new nodes, new edges, junctions where roads cross, and upgrades.
@@ -1522,15 +1526,17 @@ function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], op
       }
     : {};
   const numbers = { lengthMeters, gradePercent, cost, trees, legLengths, curve, ...structureExtras };
-  const moneyOnly = (plan: RoadPlan) => !plan.allowed && plan.reasonKey === 'msg.money.notEnough';
+  const moneyOnly = (plan: RoadPlan) =>
+    !plan.allowed && (plan.reasonKey === 'msg.money.notEnough' || plan.reasonKey === 'msg.money.inTheRed');
   const hard = plans.filter((plan) => !plan.allowed && !moneyOnly(plan));
   if (hard.length > 0) {
     const reason = hard[0];
     const bad = hard.filter((plan) => plan.reasonKey === reason.reasonKey).flatMap((plan) => plan.badTiles ?? []);
     return { ...reason, ...numbers, tiles, badTiles: bad.length > 0 ? unionCells([bad]) : undefined };
   }
-  if (options.money !== null && cost > options.money) {
-    return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, numbers);
+  const refusal = buildRefusal(world, options.money, cost);
+  if (refusal) {
+    return refuse(typeId, tiles, refusal, { cost }, numbers);
   }
   if (plans.every((plan) => plan.noop)) {
     return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve, ...structureExtras };
@@ -1840,8 +1846,9 @@ export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoo
     const cost = wholeCoins(
       structureRaw(world, type, tiles, span * CELL_METERS, 'bridge', wet.length * CELL_METERS, options.mode),
     );
-    if (options.money !== null && cost > options.money) {
-      return refuse(typeId, tiles, 'msg.money.notEnough', { cost }, { cost, structure: 'bridge' });
+    const refusal = buildRefusal(world, options.money, cost);
+    if (refusal) {
+      return refuse(typeId, tiles, refusal, { cost }, { cost, structure: 'bridge' });
     }
     return {
       allowed: true,
@@ -1861,8 +1868,9 @@ export function planRoadStart(world: TerrainWorld, typeId: string, tile: TileCoo
   }
   // One number for the pill and the toast: the least this type can cost anywhere (P2-B-07).
   const least = cheapestRoadStart(type, options.mode);
-  if (options.money !== null && least > options.money) {
-    return refuse(typeId, tiles, 'msg.money.notEnough', { cost: least }, { cost: least });
+  const refusal = buildRefusal(world, options.money, least);
+  if (refusal) {
+    return refuse(typeId, tiles, refusal, { cost: least }, { cost: least });
   }
   return { allowed: true, reasonKey: null, tiles, typeId, lengthMeters: 0, gradePercent: 0, cost: least, change: null, trees: [] };
 }
@@ -1980,7 +1988,8 @@ export function roadCommand(world: TerrainWorld, plan: RoadPlan): Command | null
           if (world.occupantAt(x, z)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
         }
       }
-      if (world.treasury !== null && world.treasury < cost) return { ok: false, reasonKey: 'msg.money.notEnough' };
+      const refusal = buildRefusal(world, world.treasury, cost);
+      if (refusal) return { ok: false, reasonKey: refusal };
       return { ok: true };
     },
   };

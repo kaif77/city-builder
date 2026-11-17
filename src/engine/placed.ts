@@ -17,6 +17,7 @@ import {
 } from './placedBuildings';
 import type { LotEdge } from './lots';
 import { hasFrontage, zoneValue } from './zones';
+import { buildRefusal } from './ladder';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 /**
@@ -173,9 +174,10 @@ export function planPlacement(
   if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
   }
-  if (!free && options.money !== null && price > options.money) {
-    return { ...plan, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } };
-  }
+  // The failure ladder speaks here (P-5.8): in the red a new building is refused by name, and a
+  // free spot costs nothing so it is never refused.
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
 
   // Allowed. A spot with no street is legal and simply waits (spec §3).
   const reached = tiles.some((cell) => hasFrontage(world, cell.x, cell.z));
@@ -513,8 +515,9 @@ function buildStretchPlan(
   if (!extra.allowOccupied && (building.residents > 0 || building.jobs > 0 || building.moveInLeft > 0)) {
     return { ...plan, reasonKey: 'msg.place.stretchMoved' };
   }
-  if (!free && delta > 0 && options.money !== null && delta > options.money) {
-    return { ...plan, reasonKey: 'msg.money.notEnough', reasonVars: { cost: delta } };
+  if (!free && delta > 0) {
+    const refusal = buildRefusal(world, options.money, delta);
+    if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: delta } };
   }
   const reached = tiles.some((cell) => hasFrontage(world, cell.x, cell.z));
   return {

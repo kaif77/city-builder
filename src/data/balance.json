@@ -46,6 +46,14 @@
     "gripes": 3,
     "pollution": { "approvalAtFull": -15, "noiseAbove": 8, "noiseFull": 20 }
   },
+  "simulation": {
+    "_note": "P-5.8, the AGENTS.md 50-year rule. A sample Classic city (this map size, a grid of streets and four bands of zones) is grown for years and must stay inside these ranges. Written once against the first run and deliberately generous: a tighter range that a tuning change trips is still a bug worth seeing.",
+    "years": 50,
+    "mapSize": 64,
+    "money": { "min": -100000, "max": 1000000000 },
+    "population": { "min": 0, "max": 60000, "afterFirstYear": 100 },
+    "demand": { "max": 100 }
+  },
   "terrain": {
     "cellMeters": 8,
     "maxHeight": 400,

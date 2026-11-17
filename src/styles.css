@@ -2439,6 +2439,35 @@ button.primary:hover:not(:disabled) {
   opacity: 0.85;
 }
 
+/* The failure ladder's banner (P-5.8): reads as a warning, never as a game-over screen. */
+.budget-failure {
+  margin: 0.35rem 0;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border-left: 3px solid #d9534f;
+  background: rgba(217, 83, 79, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.budget-failure strong {
+  font-size: 0.8rem;
+  color: #e8817d;
+}
+
+.budget-failure p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  opacity: 0.9;
+}
+
+.budget-failure.second {
+  border-left-color: #b8322d;
+  background: rgba(184, 50, 45, 0.2);
+}
+
 .budget-lines {
   display: flex;
   flex-direction: column;

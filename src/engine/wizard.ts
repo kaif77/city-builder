@@ -14,6 +14,12 @@ export interface ModeDef {
   /** One build-price multiplier shared by terrain tools and roads (owner decision 2026-11-15). */
   buildCostMult: number;
   unlockAll: boolean;
+  /**
+   * Months of low approval before the city is taken over (`game-modes.md`): 12 in Classic, 6 in
+   * Tough, null in Sandbox. Data only until Phase 12/14 builds the ending; money never reads it
+   * (P-5.8's ladder warns and blocks, and that is all money may do).
+   */
+  failureMonths?: number | null;
 }
 
 export interface NewCityConfig {

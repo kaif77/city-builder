@@ -5,7 +5,8 @@
     "descKey": "mode.sandboxDesc",
     "startMoney": null,
     "buildCostMult": 0,
-    "unlockAll": true
+    "unlockAll": true,
+    "failureMonths": null
   },
   "classic": {
     "id": "classic",
@@ -13,7 +14,8 @@
     "descKey": "mode.classicDesc",
     "startMoney": 100000,
     "buildCostMult": 1,
-    "unlockAll": false
+    "unlockAll": false,
+    "failureMonths": 12
   },
   "tough": {
     "id": "tough",
@@ -21,6 +23,7 @@
     "descKey": "mode.toughDesc",
     "startMoney": 50000,
     "buildCostMult": 1.25,
-    "unlockAll": false
+    "unlockAll": false,
+    "failureMonths": 6
   }
 }

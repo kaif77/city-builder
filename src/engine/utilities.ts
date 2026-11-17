@@ -6,6 +6,7 @@ import sewageData from '../data/sewage.json';
 import waterData from '../data/water.json';
 import type { Command } from './commands';
 import { fundingShare } from './funding';
+import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
@@ -266,9 +267,9 @@ export function planUtilityPlacement(
   if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
   }
-  if (!free && options.money !== null && price > options.money) {
-    return { ...plan, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } };
-  }
+  // A plant is a new build like any other, so the failure ladder refuses it in the red (P-5.8).
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
 
   return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? undefined : 'msg.place.noAccess' };
 }
@@ -464,9 +465,8 @@ export function planPowerLine(
     if (!before.has(`${cell.x},${cell.z}`)) fresh += 1;
   }
   const price = free ? 0 : roundMoney(fresh * UTILITY_RULES.lineCostPerTile);
-  if (!free && options.money !== null && price > options.money) {
-    return { ...plan, price, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } };
-  }
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, price, reasonKey: refusal, reasonVars: { cost: price } };
   return { ...plan, price, allowed: fresh > 0, existing: cells.length - fresh, reasonKey: fresh > 0 ? null : 'msg.power.lineExists' };
 }
 

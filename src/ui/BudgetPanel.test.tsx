@@ -4,6 +4,7 @@ import { defaultFunding } from '../engine/funding';
 import { loansReport, planLoan, takeLoanCommand } from '../engine/loans';
 import { policiesReport, useDecree } from '../engine/policies';
 import { budgetOverview, closeDay, type DayRecord, type MonthRecord } from '../engine/budget';
+import { failureReport } from '../engine/ladder';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { BudgetPanel } from './BudgetPanel';
@@ -40,6 +41,7 @@ const baseProps = {
   overview: budgetOverview(flatWorld({ size: 16, mode: 'classic' })),
   history: [] as DayRecord[],
   months: [] as MonthRecord[],
+  failure: failureReport(flatWorld({ size: 16, mode: 'classic' })),
   mode: 'classic' as const,
   money: 100_000,
   formatMoney: (value: number) => `◉ ${value}`,
@@ -303,5 +305,38 @@ describe('the Budget panel overview tab (P-5.7)', () => {
     expect(screen.queryByTestId('budget-tab-overview')).toBeNull();
     expect(screen.queryByTestId('overview-income')).toBeNull();
     expect(screen.queryByTestId('chart-7')).toBeNull();
+  });
+});
+
+describe('the failure ladder\'s banner (P-5.8)', () => {
+  const first = { stage: 'first' as const, days: 3, needDays: 10, approval: -3, credit: -1 };
+  const second = { ...first, stage: 'second' as const, days: 12 };
+
+  it('says which day of the first warning the city is on', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} failure={first} />);
+    const banner = screen.getByTestId('budget-failure');
+    expect(banner.textContent).toContain('in the red');
+    expect(banner.textContent).toContain('Day 3 of 10');
+  });
+
+  it('shows the sterner second step, with the approval and credit cost', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} failure={second} />);
+    const banner = screen.getByTestId('budget-failure');
+    expect(banner.className).toContain('second');
+    expect(banner.textContent).toContain('after 12 days');
+    expect(banner.textContent).toContain('Approval is 3 lower');
+  });
+
+  it('stays on every tab, so the step is never out of sight', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} failure={second} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
+    expect(screen.getByTestId('budget-failure')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('budget-tab-funding'));
+    expect(screen.getByTestId('budget-failure')).toBeTruthy();
+  });
+
+  it('shows nothing while the treasury is fine', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    expect(screen.queryByTestId('budget-failure')).toBeNull();
   });
 });

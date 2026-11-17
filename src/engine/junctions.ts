@@ -11,6 +11,7 @@ import junctionsData from '../data/junctions.json';
 import type { Command } from './commands';
 import { endDirection, type Pt } from './roadCurve';
 import type { RoadEdge, RoadJunction, RoadNode } from './roadGraph';
+import { buildRefusal } from './ladder';
 import { refundAmount } from './refunds';
 import { CELL_METERS, type ModeId, type TerrainWorld } from './world';
 
@@ -275,9 +276,9 @@ export function planRoundabout(
   if (blockers) {
     return refuseJunction(nodeId, blockers.reasonKey, { size: size.id }, blockers.bad);
   }
-  if (options.money !== null && size.cost > options.money) {
-    return refuseJunction(nodeId, 'msg.money.notEnough', { cost: size.cost });
-  }
+  // A roundabout is a new build: the failure ladder refuses it while the city is in the red (P-5.8).
+  const refusal = buildRefusal(world, options.money, size.cost);
+  if (refusal) return refuseJunction(nodeId, refusal, { cost: size.cost });
   const record: RoadJunction = {
     nodeId,
     kind: 'roundabout',
@@ -416,7 +417,10 @@ export function roundaboutCommand(world: TerrainWorld, plan: JunctionPlan): Comm
     },
     canRedo: () => {
       if (plan.record && !world.roads.nodes.has(plan.nodeId)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
-      if (world.treasury !== null && !plan.removing && world.treasury < plan.cost) return { ok: false, reasonKey: 'msg.money.notEnough' };
+      if (!plan.removing) {
+        const refusal = buildRefusal(world, world.treasury, plan.cost);
+        if (refusal) return { ok: false, reasonKey: refusal };
+      }
       return { ok: true };
     },
   };

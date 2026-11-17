@@ -91,6 +91,19 @@ export function ratingStep(rating: CreditRating, direction: 1 | -1): CreditRatin
   return RATING_STEPS[next];
 }
 
+/**
+ * Move the credit rating by whole steps, clamped at both ends of the ladder. Used by the failure
+ * ladder's second warning (P-5.8); the bank's own daily rule keeps its own counters.
+ */
+export function adjustCreditRating(world: TerrainWorld, steps: number): CreditRating {
+  const credit = world.economy.credit;
+  let rating = credit.rating;
+  const direction: 1 | -1 = steps >= 0 ? 1 : -1;
+  for (let step = 0; step < Math.abs(steps); step += 1) rating = ratingStep(rating, direction);
+  credit.rating = rating;
+  return credit.rating;
+}
+
 /** What the bank charges for one product at this rating in this mode (loans-credit §9 and §19). */
 export function interestFor(size: LoanSize, rating: CreditRating, mode: ModeId): number {
   const adjust = loansConfig.rating.interestAdjust[rating] ?? 0;
