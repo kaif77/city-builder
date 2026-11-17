@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-5.7 how the budget panel, its history and its charts work
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The panel has exactly four tabs — Overview, Taxes, Funding, Policies — and the bank is a block on the Overview.** | `budget-taxes` §5 lists four sections and `phase-5.md` names the same four; the P-5.5 Loans tab would have made five. Every loan control and test id is unchanged, so nothing was lost in the move. |
+| 2 | **Every Overview figure comes from `budgetOverview()`**, which calls `collectTaxes`, `payUpkeep`, `policiesDailyCost` and `paymentOf`. | §5 asks for the same money the close pays; a second formula in the panel is how a screen starts lying a day later. |
+| 3 | **The panel's net includes the loan payment; `closeDay().net` and the posted balance do not.** | The toast is P-5.5 behaviour and changing it silently would rewrite an approved piece; the panel has to show what really leaves the treasury, or the chart would disagree with the balance it draws. Both figures are named in the code. |
+| 4 | **The history is one record per close, in `budget.economy.history`, trimmed to `budget.json → history.days` (365).** | §10 asks for `history[]` in the budget block. One record a day is the smallest thing that draws both charts; the cap keeps the save small (a year of four numbers) and the load cheap. |
+| 5 | **A month is 30 days counted from day 1, and the chart keeps the last 12.** | §2 says "12-month history" and the game has no calendar beyond its 365-day year, so fixed blocks are the honest reading. `daysPerMonth` and `months` are data, so the owner can change the rhythm later. |
+| 6 | **The charts are inline SVG in our own colours (green in, red out), with a native `<title>` per point.** | No chart library, no asset and no network request — the spec's art rule and the 60 fps bar both favour drawing two polylines ourselves. A browser tooltip is enough for exact numbers; a custom popover is not asked for. |
+| 7 | **Before seven closed days the chart says "N of 7 so far" rather than drawing an empty box**; before a month closes the year chart says so too. | §2 says the chart appears "after a week". An empty axis reads as broken; a sentence tells the player the game is still counting. |
+| 8 | **The budget panel gets a max height and scrolls, with its header and tabs sticky.** | With the summary and charts the panel no longer fitted a laptop or a phone and pushed its own Close button off the top (found in the browser test: "outside of the viewport"). A player could not have closed it. |
+| 9 | **Save version stays 8; the history loads empty from an older file and junk records are dropped.** | Same chain as P-5.5 and P-5.6: the 7 → 8 migration already creates `economy`, and a v8 save written before this piece simply has no days to draw. |
+
 ## 2026-11-17 — P-5.6 how policies and decrees behave
 
 | # | Decision | Why / effect |

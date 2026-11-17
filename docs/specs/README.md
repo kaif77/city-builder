@@ -27,7 +27,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Garbage | [garbage.md](garbage.md) | 4 | approved (2026-11-17; coverage only in Phase 4, trucks Phase 11) · built & tested 2026-11-17 | 21/21 |
 | Pollution | [pollution.md](pollution.md) | 4 | approved (2026-11-17; roads + industry noise only, wind fixed east) · built & tested 2026-11-17 | 21/21 |
 | Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | approved (2026-11-17; Phase 4 builds the six utility layers) · built & tested 2026-11-17 | 21/21 |
-| Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | approved (2026-11-17; built: P-5.1 to P-5.4) | 21/21 |
+| Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | approved (2026-11-17; built: P-5.1 to P-5.7) | 21/21 |
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.5) | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.4) | 21/21 |
 | Policies & decrees | [policies.md](policies.md) | 5 | approved · built & tested (P-5.6, 2026-11-17) | 21/21 |

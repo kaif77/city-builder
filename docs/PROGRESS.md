@@ -23,10 +23,42 @@ under load — all reproduce on the clean baseline. The concurrent Phase 5 appro
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
 Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the service
-funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit and P-5.6 policies & decrees are built — green on
-lint, `tsc -b`, 1085 unit tests, the Phase 5 browser cases (6) and the build — and **UNREVIEWED by Claude**. P-5.1 to
-P-5.5 are committed (`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`, `1edec00`, `8fed194`); P-5.6 is not yet.
-The owner approved all four Phase 5 specs as written on 2026-11-17. Next: P-5.7 the budget panel and charts.**)
+funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees and P-5.7 the budget
+panel & charts are built — green on lint, `tsc -b`, 1095 unit tests, the Phase 5 browser cases (7) and the build —
+and **UNREVIEWED by Claude**. P-5.1 to P-5.6 are committed (`2486ded`, `0646021`, `64da75e`, `ae02e6b`, `47912ba`,
+`1edec00`, `8fed194`, `1e37be4`, `9045549`); P-5.7 is not yet. The owner approved all four Phase 5 specs as written
+on 2026-11-17. Next: P-5.8 the failure ladder and the 50-year balance test.**)
+
+**P-5.7 — the budget panel and charts (Freebuff, 2026-11-17, UNREVIEWED by Claude).** One panel, four tabs:
+
+- **Overview** (new, and the tab the panel now opens on): money in, money out and net a day as three tiles, the
+  spec's status sentence (empty / lasts N more days / growing), the four income lines by zone and five expense lines
+  (buildings, utilities, roads, policies, loan payments). Every number comes from `budgetOverview()`, which calls the
+  same functions the midnight close does.
+- **The bank moved onto the Overview** (rating badge, your loans, the four offers with Take it / Pay off). The spec
+  calls for four tabs and the old Loans tab would have made five; every P-5.5 test id is unchanged.
+- **The day's history is real**: every close writes one record (income, expenses with the bank payment inside, net,
+  treasury) into `budget.economy.history`, trimmed to 365 days. **The 7-day line chart** appears once seven days have
+  closed and says "N of 7 so far" before that; the **12-month history** sums the days into 30-day months and draws a
+  bar per month, green when it earned and red when it lost. Both are inline SVG in our own colours — no chart library.
+- **Sandbox** has no Overview and no bank: no money to summarise.
+- **Save version stays 8**: the history is a new field in the economy block, seeded empty by the 7 → 8 migration and
+  defaulted on load; junk records are dropped and the newest 365 kept.
+
+*Checks*: lint clean · `tsc -b` clean · **1095 unit tests / 59 files** (4 new in `src/engine/budget.test.ts`: the
+record's shape with the loan payment inside, the 365-day trim, the 30-day months, the save round trip and junk; 6 new
+`BudgetPanel` cases; the tax and loan cases now pick their tab) · `npm run build` OK · **`tests/e2e/phase5.spec.ts`
+7 passed** with one worker (the new case: the panel opens on Overview with its tiles, income and expense lines and the
+bank, the chart says 0 of 7, seven recorded days make the chart appear, and the tiles fit 375 px) · pictures
+`docs/reviews/img/ui-overview-1440.png`, `ui-overview-375.png`, both looked at.
+
+*Found while playing*: the taller panel pushed its own Close button off the top of the screen and it could not be
+clicked (Playwright said "outside of the viewport", and a player on a phone would have been stuck). The budget panel
+now has a max height and scrolls, with the header and tabs stuck to the top.
+
+*Known limits*: the panel's net includes the loan payment while the close's toast still posts the pre-bank figure;
+months are fixed 30-day blocks from day 1 (the spec gives no calendar); the browser chart case seeds history instead
+of waiting seven real game days; the failure ladder is still P-5.8.
 
 **P-5.6 — policies and decrees (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city has levers beyond building:
 
