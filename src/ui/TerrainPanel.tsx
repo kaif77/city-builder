@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BRUSH_SIZES, TERRAIN_TOOLS, toolUnlocked, type TerrainToolDef } from '../engine/terrainTools';
 import { TERRAIN, type ModeId } from '../engine/world';
+import { bindingForAction } from './hotkeys';
 
 export interface BrushState {
   brushKey: string;
@@ -61,13 +63,17 @@ export function TerrainPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const armed = TERRAIN_TOOLS.find((tool) => tool.id === armedTool);
   const showBrush = !armed || armed.shape === 'brush';
 
   return (
     <section className="tool-panel terrain-panel" data-testid="tool-panel" data-panel="terrain">
       <header className="panel-header">
-        <h2>{t('bar.terrain')}</h2>
+        <div className="place-title">
+          <h2>{t('bar.terrain')}</h2>
+          <kbd className="place-hotkey">{bindingForAction('tools.terrain') ?? ''}</kbd>
+        </div>
         <button
           type="button"
           className={elevation ? 'chip active' : 'chip'}
@@ -78,9 +84,28 @@ export function TerrainPanel({
         >
           {t('terrain.elevation')}
         </button>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="terrain-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="terrain-help"
+            aria-label={t('terrain.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
       <div className="terrain-groups">
         {GROUPS.map((group) => (
@@ -210,6 +235,10 @@ export function TerrainPanel({
       >
         {armed ? liveLabel || t(`terrain.howTo.${armed.shape}`) : t('terrain.pickTool')}
       </p>
+      <div id="terrain-help" className="place-help" data-testid="terrain-help" hidden={!helpOpen}>
+        <strong>{t('terrain.help')}</strong>
+        <p className="zone-note">{t('terrain.helpText')}</p>
+      </div>
     </section>
   );
 }
