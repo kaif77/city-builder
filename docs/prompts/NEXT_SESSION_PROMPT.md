@@ -2,17 +2,17 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 6 — Services, piece P-6.2 (service buildings you can place, and the Services panel)** ·
-Written: 2026-11-17 · Just finished: **P-6.1**, the service data and the shared coverage engine.
+Current target: **Phase 6 — Services, piece P-6.3 (equip extensions and the building inspector)** ·
+Written: 2026-11-17 · Just finished: **P-6.2**, service buildings you can place and the Services panel.
 
-**Where things stand:** Phase 5 is approved, committed and closed. Phase 6's eight specs were approved on
-2026-11-17 and its plan is `docs/phases/phase-6.md` (ten pieces). **P-6.1 is built** — `src/data/services.json`
-(6 services, 27 cards) and `src/engine/services.ts` with 15 passing tests, no UI and save still version 8. Nothing
-of P-6.2 exists yet.
+**Where things stand:** Phase 5 is approved and closed. Phase 6's specs are approved (2026-11-17) and
+`docs/phases/phase-6.md` holds the ten-piece plan. **P-6.1 and P-6.2 are built and uncommitted**: the service data
+file and coverage engine, then real service buildings, the Services panel on C, the switch, their upkeep in the money
+close, save version **9**, and their art. Nothing of P-6.3 exists yet.
 
 > **Owner notes:**
-> 1. One piece per session, in order. **P-6.1 is uncommitted** — if I say yes to it, commit it first (code and the
->    data file, then the docs; stage by name, never `git add -A` / `git add .`, `.claude/` never).
+> 1. One piece per session, in order. **P-6.1 and P-6.2 are uncommitted** — if I say yes, commit them first (code and
+>    data, then the docs; stage by name, never `git add -A` / `git add .`, `.claude/` never).
 > 2. **Commits: I say "yes" in chat, every time.**
 > 3. Run the browser suite with **`--workers=1`**. With the default five workers the Phase 1/2 canvas tests time out
 >    on this machine. Stop a stale server on the port first.
@@ -23,58 +23,54 @@ of P-6.2 exists yet.
 >    hidden? Bank on the Overview or its own tab? A red treasury in the top bar too? And the 50-year finding: a
 >    built-out small city banks about 48 million coins by year 50 — raise upkeep in Phase 6 or wait for Phase 16?
 > 6. **Outbreak / zombie mode stays out of the MVP** (owner instruction 2026-11-17, DECISIONS).
+> 7. Worth telling me in plain words when you finish: what a service building costs me a day, and whether a
+>    switched-off one really stops charging.
 
 ```text
 CLAUDE TEST QUEUE: when you finish this piece (or any fix), add a row for it to docs/reviews/CLAUDE_TEST_QUEUE.md
 (rule in AGENTS.md). The owner has a Claude model test the whole queue at the end of the week.
 
-You are the builder for PHASE 6 (Services), piece **P-6.2 service buildings you can place, and the Services panel**,
-of our original browser city-builder (Terra Nova; money is Coins ◉). I am the owner and not a programmer; explain in
-plain language, keep replies short. Work under AGENTS.md's FREEBUFF HAND-OFF RULE, PLAY-TEST-FIX LOOP and
-DEFINITION OF DONE.
+You are the builder for PHASE 6 (Services), piece **P-6.3 equip extensions and the building inspector**, of our
+original browser city-builder (Terra Nova; money is Coins ◉). I am the owner and not a programmer; explain in plain
+language, keep replies short. Work under AGENTS.md's FREEBUFF HAND-OFF RULE, PLAY-TEST-FIX LOOP and DEFINITION OF DONE.
 
-1. READ FIRST: AGENTS.md; docs/phases/phase-6.md (the plan's P-6.2 row and its "Save" section); docs/specs/
-   services.md §2, §3, §5, §10, §20 and §21; the §19 tables' unlock numbers; the top three sections of
-   docs/DECISIONS.md (P-6.1 is the newest); the top of docs/PROGRESS.md; then the code: src/engine/services.ts and
-   src/data/services.json (what P-6.1 built — the records the panel will hold), src/engine/utilities.ts (how a
-   utility building is placed, stored, saved and drawn, and how `solveUtilities` reports supply — the pattern to
-   follow), src/ui/UtilityPanel.tsx and src/ui/PlacePanel.tsx (panel shapes and test ids), src/engine/world.ts,
-   src/save/schema.ts and src/save/migrations.ts, src/save/saves.json, src/engine/budget.ts (`payUpkeep`,
-   `fundingCosts`), src/engine/funding.ts, src/render/utilityMesh.ts and src/ui/GameScreen.tsx.
+1. READ FIRST: AGENTS.md; docs/phases/phase-6.md (the P-6.3 row and the phase's rules list); docs/specs/services.md
+   §2, §5, §10, §17 and §20 (equip, the inspector's numbers, badges, parking); the newest three sections of
+   docs/DECISIONS.md (P-6.2 is newest); the top of docs/PROGRESS.md; then the code: src/engine/services.ts (equip
+   already exists: `equipService`, `reachOf`, `capacityOf`, `equipStep`; the report shape the inspector will read),
+   src/ui/ServicesPanel.tsx (the panel and its row per building), src/ui/GameScreen.tsx (how a panel is opened, the
+   click path, `cityCoverage`), src/ui/BudgetPanel.tsx (a panel with tabs and sliders), src/engine/lotPanel or
+   src/ui/PlacePanel.tsx for the look of the existing panels, and src/i18n/locales/en.json.
 
 2. STOP if docs/specs/services.md is not "approved" (it is, 2026-11-17) or if the 50-year balance test fails on a
    clean checkout — report either and stop.
 
-3. THIS SESSION BUILDS ONLY P-6.2:
-   - **Service buildings become real world records.** `world.services` (the `ServiceRecord` shape P-6.1 defined),
-     placed through the existing placement checks (water, slope, a blocker, the money, the population unlock, the
-     red ladder of P-5.8), charged and refunded through `world.treasury`, one undo step, construction days from the
-     data file, and the "needs a street beside it" note of `services.md` §3. They take part in the utility solve so
-     `supplied` is real (power and water), and their upkeep is charged at the midnight close inside the existing
-     `payUpkeep`/expenses path.
-   - **Save version 9** with an 8 → 9 migration that seeds an empty `services` block: a Phase 5 save loads with no
-     service buildings, and a test proves it. `servicesToSave`/`loadServices` drop junk rows rather than throwing.
-   - **The Services panel (key C, or its bottom-bar button):** one tab per service, the cards from the data file with
-     price, upkeep, capacity, reach and unlock, the city's count and coverage per service (from `serviceCoverage`),
-     and a **Switch off / Switch on** button per placed building. The five "Not built yet" funding rows in the
-     Budget panel light up for the services that now have buildings, and a service with none keeps saying so.
-   - **Placement preview:** the green/red footprint with its reason follows the pointer for service cards, as every
-     other tool does (AGENTS.md).
-   - **English strings** for every new label and refusal, in `en.json`; every number stays in the data files.
+3. THIS SESSION BUILDS ONLY P-6.3:
+   - **Equip extensions become a player action.** A button in the inspector buys the next extension of a service
+     building: reach and capacity rise by the data file's step (level 1 is +9 % reach, +15 % capacity), the price is
+     fixed and data-driven, the money goes through `world.treasury`, the click is one undo step, and the third
+     attempt says `msg.services.maxEquip`. A switched-off or unfinished building can still be extended; a Sandbox
+     city extends free.
+   - **An inspector panel for one building.** Click a placed service building with the inspect tool (or its row in
+     the Services panel) and it shows: the building's name, its state, jobs, people served, capacity, reach, load,
+     parking, what it cost, its upkeep a day at today's funding, its extensions, and the badges (`services.md` §20).
+     Closing it, Esc and a tool switch all put it away. The Phase 6 slice is service numbers only — the Phase 3/8
+     full inspector is not this piece.
+   - **English strings** for every new label, button and refusal in `en.json`; every number stays in the data files.
 
-4. RULES THAT MUST NOT BREAK: Sandbox stays free and unpoliced (service buildings are free there and the panel says
-   so); every charge and refund through `world.treasury`; services never block building — a building with no road or
-   no power keeps standing and simply covers nobody; approval stays derived; loans keep P-5.5, policies P-5.6, the
-   budget panel and its charts P-5.7, the failure ladder P-5.8; every number in src/data/*.json; the 50-year balance
-   test stays green; undo restores money and the building together.
+4. RULES THAT MUST NOT BREAK: Sandbox stays free and unpoliced; every charge and refund through `world.treasury`;
+   services never block building; approval stays derived; the switch stays a setting with no undo step; loans,
+   policies, the budget panel and the failure ladder keep their rules; every number in src/data/*.json; the 50-year
+   balance test stays green; undo restores money and the extension together; save version stays 9 (the equip level is
+   already stored).
 
-5. FINISHING STEPS: a test for every rule above (place, refuse, charge, refund, undo, construction, the street note,
-   power/water, switch off and on, the funding rows lighting up, the 8 → 9 migration and a junk save); a new
-   `tests/e2e/phase6.spec.ts` with the panel's real flow (open C, place a park beside a street, see it cover the
-   homes, switch it off and see the coverage go, check 1440 px and 375 px with an empty console); run lint,
-   `npx tsc -b`, `npx vitest run`, `E2E_PORT=4391 npx playwright test tests/e2e/phase6.spec.ts --workers=1` and
-   `npm run build`; play it at 1440 px and 375 px with an empty console; write docs/reviews/p-6.2-for-claude-review.md
-   and the Claude test-queue row; update docs/PROGRESS.md as "unreviewed by Claude", docs/DECISIONS.md for every
-   choice the spec leaves open, and docs/phases/phase-6.md's piece row. Then rewrite this file as the **P-6.3**
-   prompt (equip extensions and the building inspector). Wait for my "yes" before committing anything.
+5. FINISHING STEPS: a test for every rule above (the first extension's numbers, the second, the third refused, the
+   price and its undo, free in Sandbox, the inspector's numbers read from the engine, Esc); extend
+   tests/e2e/phase6.spec.ts with the real flow (place a park, open its inspector, buy an extension, see the reach and
+   the upkeep change, the third refusal, 1440 px and 375 px with an empty console); run lint, `npx tsc -b`,
+   `npx vitest run`, `E2E_PORT=4391 npx playwright test tests/e2e/phase6.spec.ts --workers=1` and `npm run build`;
+   play it at 1440 px and 375 px with an empty console and look at the screenshots; write
+   docs/reviews/p-6.3-for-claude-review.md and the Claude test-queue row; update docs/PROGRESS.md as "unreviewed by
+   Claude", docs/DECISIONS.md for every choice the spec leaves open, and docs/phases/phase-6.md's piece row. Then
+   rewrite this file as the **P-6.4** prompt (police and crime). Wait for my "yes" before committing anything.
 ```

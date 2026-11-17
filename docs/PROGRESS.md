@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 the service data and shared coverage engine is built and UNREVIEWED by Claude, P-6.2 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 and P-6.2 are built and UNREVIEWED by Claude, P-6.3 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,32 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.2 — service buildings you can place, and the Services panel (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
+
+- **Buildings are real now.** A service building is a world record with a cost, a footprint, construction days, one
+  undo step and a bulldoze refund (all money back the day it went up, half later). It takes its cells, so the
+  bulldoze and the occupancy rules see it. Save version is **9**.
+- **The Services panel (C; the Parks button opens its parks tab).** Six tabs, every card with price, upkeep, places,
+  size, reach and unlock, the city's own coverage line, and one row per placed building with its state
+  ("Still being built", "No road beside it", "No power", "No water", "Covers N of M") and a Switch off / Switch on
+  button. A service building needs a street beside it, power and water; with none of those it stands and covers
+  nobody, exactly as the utilities promise.
+- **Money.** Every service building's upkeep is charged at the midnight close at its service's funding level
+  (switched off = no charge), and the funding rows for police, fire, health, education and parks are live now.
+- **Art.** Service buildings are our own simple shapes (a park pad with a path and two trees, a cemetery with rows of
+  stones, a block with a belfry / white cross / tower / red door) in one merged mesh, like the utilities.
+- **Problems found while playing** (all fixed): the 27 building names and 6 service names had no English text (raw
+  keys on screen); the panel row ran the name into its state; the flat park pad fought the terrain. Two Phase 5 tests
+  that expected "Not built yet" were updated for the now-live funding rows.
+
+*Checks*: lint clean · `tsc -b` clean · **1142 unit tests / 63 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` (3) + `tests/e2e/phase5.spec.ts` (8) **11 passed** with one worker · played at 1440 px and
+375 px with an empty console and looked at `docs/reviews/img/p62-*.png`.
+
+*Known limits*: power and water for a service building are the simple rule (a running plant covering its centre, or a
+line beside it), not yet a node in the utility network; a park's art is a flat pad until Phase 13's models; pupils,
+patients and plots are still "people" until P-6.6–P-6.8.
 
 **P-6.1 — service data and the shared coverage engine (Freebuff, 2026-11-17, UNREVIEWED by Claude).** Phase 6's
 first piece: the rules every service building follows, with no screen and no save change.

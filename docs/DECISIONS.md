@@ -2,6 +2,17 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-6.2 placing service buildings, the panel, the switch and the save
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A service building is a world record in `world.services`**, placed and bulldozed by their own commands, with the same money path, one undo step and the utilities' refund rule (everything back the day it was built, half after). | One model for every build tool: the player learns the utilities' behaviour once. Save version 9 stores the records; the cells come back on load. |
+| 2 | **Power and water for a service building are the simple rule**: a running plant of that category covers the building's centre, or a pylon line runs beside it. | The utility solver's demand is typed on `BuildingRecord`, so making service buildings demand nodes means touching `solveKind`. This ships the rule the specs ask for without rewriting Phase 4's solver; the honest full join is a follow-up. Recorded as the first cut in the review note. |
+| 3 | **The five Phase 6 funding rows are live** (`built: true`): a police, fire, health, education or parks budget can be cut before its first building stands, and its charge is 0 until then. Deathcare still has no row (P-6.8). | Phase 5's `built: false` was a stopgap for "the service's own buildings do not exist yet". They exist now, so the panel and the grumble rule follow the spec instead of a placeholder. |
+| 4 | **The kill switch is a setting, not an undo step.** Switching a building off removes its coverage and its upkeep at once; the last building of a service warns in a toast. | The specs list "switch off" beside funding and tax rates, not beside building actions; a player who cuts a service to save money expects it to stay cut, not to be undone with the next Ctrl+Z. |
+| 5 | **The Parks bottom-bar button opens the Services panel on its parks tab**, not a panel of its own. | Parks are one of the six services and share the same rules; one panel with six tabs is what the plan and the owner's "Services (C)" ask for. |
+| 6 | **Service buildings are drawn as our own boxes** in one merged mesh (a park pad with a path and two trees, a cemetery with stones, a block with a belfry / cross / tower / red door). | Phase 13 brings the catalogue models. The shapes say which service a building is from the camera's height, and the mesh is one draw call like the utilities. |
+
 ## 2026-11-17 — P-6.1 how service coverage is worked out
 
 | # | Decision | Why / effect |
