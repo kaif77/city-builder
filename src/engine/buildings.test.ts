@@ -204,7 +204,7 @@ describe('grown buildings (P-3.4)', () => {
     const save = { ...createSave(), saveVersion: 4, buildings: buildingsToSave(world) };
     expect(buildingsToSave(world).some((item) => item.state === 'constructing')).toBe(true);
     const loaded = parseSave(serializeSave(save as never));
-    expect(loaded.saveVersion).toBe(6);
+    expect(loaded.saveVersion).toBe(7);
 
     const fresh = streetWorld();
     applySavedBuildings(fresh, loaded.buildings as never);
@@ -235,7 +235,8 @@ describe('grown buildings (P-3.4)', () => {
     }
     // Homes want people when there are more jobs than residents; a full city stops asking.
     expect(demand.homes).toBeGreaterThan(0);
-    expect(BUILDING_RULES.requiresUtilities).toBe(false);
+    // Phase 4 turns the utilities on — but they block **use**, never building (owner 2026-11-17).
+    expect(BUILDING_RULES.requiresUtilities).toBe(true);
     expect(BUILDING_RULES.maxDays).toBeGreaterThan(BUILDING_RULES.minDays);
   });
 });

@@ -25,6 +25,14 @@ import {
   type StretchPlan,
 } from './placed';
 import type { LotEdge } from './lots';
+import {
+  POWER_LINE_TOOL,
+  POWER_PLACE_TOOL,
+  planPowerLine,
+  planUtilityPlacement,
+  type LinePlan,
+  type UtilityPlan,
+} from './utilities';
 import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -64,6 +72,9 @@ export interface PreviewOptions {
   moveStage?: 'off' | 'pick' | 'place';
   moveBuildingId?: string | null;
   floors?: number;
+  /** The Utilities panel: which card is picked, and where a power-line drag began. */
+  utilityCardId?: string;
+  lineStart?: TileCoord | null;
   /** The zone brush: the byte the picked type and density store (P-3.1). */
   zoneValue?: number;
   /** Which zone brush is active (P-3.2): rectangle, whole block, or freehand line. */
@@ -175,6 +186,22 @@ export interface PreviewResult {
     delta: number;
     atLimit: boolean;
     plan?: StretchPlan;
+  };
+  /** Utilities panel: what a plant click would put down. */
+  utility?: {
+    cardId: string;
+    nameKey: string;
+    price: number;
+    w: number;
+    d: number;
+    plan: UtilityPlan;
+  };
+  /** Utilities panel: what a power-line drag would build. */
+  line?: {
+    cells: number;
+    price: number;
+    existing: number;
+    plan: LinePlan;
   };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
@@ -381,6 +408,52 @@ export function previewForTool(
         atLimit: plan.atLimit,
         plan,
       },
+    };
+  }
+
+  if (tool === POWER_PLACE_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const cardId = options.utilityCardId;
+    if (!cardId) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
+    const plan = planUtilityPlacement(world, cardId, tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+      residents: options.residents ?? world.population,
+      day: options.day ?? 1,
+    });
+    if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      warningKey: plan.warningKey,
+      utility: {
+        cardId: plan.card.id,
+        nameKey: plan.card.nameKey,
+        price: plan.price,
+        w: plan.card.w,
+        d: plan.card.d,
+        plan,
+      },
+    };
+  }
+
+  if (tool === POWER_LINE_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const start = options.lineStart ?? tile;
+    const plan = planPowerLine(world, start, tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+    });
+    return {
+      tool,
+      tiles: plan.cells,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      line: { cells: plan.cells.length, price: plan.price, existing: plan.existing, plan },
     };
   }
 

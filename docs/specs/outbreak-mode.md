@@ -4,6 +4,8 @@ Status: draft · Phase: after v1 (backlog) · Owner sign-off: ☐ · Related: [w
 
 **Owner decision (2026-11-13):** outbreak mode is **not in v1**. Keep this spec for a later free update; do not build it in Phase 15.
 
+**Owner instruction (2026-11-17):** "i dont wont zombie for mvp exlcude it" — outbreak mode is **excluded from the MVP**. This reaffirms the 2026-11-13 decision: do not build it in any MVP phase (Phase 15 included); keep the spec as a draft only.
+
 ## 1. Purpose
 An optional cartoon (not gory) survival game inside your own city: survive waves of original "shamblers" for N nights. The city keeps its buildings when you leave.
 

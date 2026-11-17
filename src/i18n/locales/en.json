@@ -71,7 +71,8 @@
     "approvalValue": "{value}%",
     "home": "Home",
     "homeHint": "Fly back to the town centre (Home key)",
-    "play": "Play"
+    "play": "Play",
+    "utilities": "No utility"
   },
   "speed": {
     "pause": "Pause",
@@ -228,6 +229,23 @@
       "nothing": "Nothing to zone here.",
       "fillOpen": "This block is open to the map edge — close it off with roads first.",
       "fillBlocked": "Fill starts on open ground, not on a road, scenery or water."
+    },
+    "power": {
+      "needsRiver": "Hydro plants need a river or a dam site.",
+      "lineTooLong": "Add a pylon: lines can't span that far.",
+      "lineExists": "A line already runs here.",
+      "nearHomes": "Smoke will reach the homes nearby."
+    },
+    "water": {
+      "needsWater": "Water intakes must touch a river or lake.",
+      "noGroundwater": "No groundwater under rock.",
+      "dirtySource": "This water is dirty: people may get sick."
+    },
+    "sewage": {
+      "needsWater": "Outfalls must drain into a river or lake."
+    },
+    "garbage": {
+      "landfillSite": "Landfills need flat dry ground."
     }
   },
   "demo": {
@@ -525,7 +543,11 @@
     "buildingWing": "{name} extended · {cost}",
     "buildingCut": "{name} cut back · {amount} back",
     "buildingMoved": "{name} moved · {cost}",
-    "buildingMovedFree": "{name} moved"
+    "buildingMovedFree": "{name} moved",
+    "utilityPlaced": "{name} placed",
+    "powerLine": "Power line: {n} pylons",
+    "sewageEmpty": "Homes emptied: no sewage for {n} of them",
+    "utilityWaiting": "A new building is waiting for its utility"
   },
   "junction": {
     "popover": {
@@ -555,7 +577,9 @@
     "stretch": "Stretch",
     "wing": "Wing",
     "cut": "Cut",
-    "move": "Move"
+    "move": "Move",
+    "utility": "Utility",
+    "powerLine": "Power line"
   },
   "road": {
     "type": {
@@ -795,5 +819,123 @@
       "plant": "Large plant"
     },
     "wrongZone": "Wrong zone"
+  },
+  "utility": {
+    "category": "Utility kind",
+    "tab": {
+      "power": "Power",
+      "water": "Water",
+      "sewage": "Sewage",
+      "garbage": "Garbage"
+    },
+    "name": {
+      "windTurbine": "Wind turbine",
+      "solarFarm": "Solar farm",
+      "coalPlant": "Coal plant",
+      "gasPlant": "Gas plant",
+      "hydroDam": "Hydro dam",
+      "substation": "Substation",
+      "waterTower": "Water tower",
+      "artesianWell": "Artesian well",
+      "waterIntake": "Water intake",
+      "waterworks": "Waterworks",
+      "sewageOutfall": "Sewage outfall",
+      "smallTreatment": "Small treatment plant",
+      "treatmentPonds": "Treatment ponds",
+      "sewagePlant": "Sewage treatment plant",
+      "landfill": "Landfill",
+      "recyclingCentre": "Recycling centre",
+      "incinerator": "Incinerator"
+    },
+    "unitPower": "{n} MW",
+    "unitWater": "{n} K m3/day",
+    "unitGarbage": "{n} t/day",
+    "size": "{w} x {d}",
+    "reach": "Reach {n} tiles",
+    "reachNone": "Works city-wide",
+    "lineTool": "Power line ({cost} a tile)",
+    "lineHowTo": "Drag from one end of the line to the other.",
+    "howTo": "Click a spot to build it. Green means allowed.",
+    "pick": "Pick a utility to build.",
+    "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
+    "pill": "{name} {w} x {d} · {cost}",
+    "linePill": "Power line · {n} pylons · {cost}"
+  },
+  "layer": {
+    "list": "Map layers",
+    "pick": "Pick a layer to see the city through it.",
+    "build": "Build a utility",
+    "power": {
+      "name": "Power",
+      "sentence": "Build a plant or a line: every finished building needs power to work.",
+      "headline": "{n} of {total} buildings have no power",
+      "legend": {
+        "0": "Has power",
+        "1": "Has power",
+        "2": "Short of power",
+        "3": "Losing power",
+        "4": "No power"
+      }
+    },
+    "water": {
+      "name": "Water",
+      "sentence": "A water tower reaches nearby buildings; an intake needs a river or lake.",
+      "headline": "{n} of {total} buildings have no water",
+      "legend": {
+        "0": "Has water",
+        "1": "Has water",
+        "2": "Short of water",
+        "3": "Losing water",
+        "4": "No water"
+      }
+    },
+    "sewage": {
+      "name": "Sewage",
+      "sentence": "Sewage never blocks a building, but homes empty after 14 days without it.",
+      "headline": "{n} of {total} buildings have no sewage",
+      "legend": {
+        "0": "Sewage works",
+        "1": "Sewage works",
+        "2": "Near capacity",
+        "3": "Over capacity",
+        "4": "No sewage"
+      }
+    },
+    "garbage": {
+      "name": "Garbage",
+      "sentence": "A home is collected when it is inside a facility circle and a road reaches it.",
+      "headline": "{n} of {total} homes are not collected",
+      "legend": {
+        "0": "Collected",
+        "1": "Collected",
+        "2": "Partly collected",
+        "3": "Bags piling up",
+        "4": "Buried in garbage"
+      }
+    },
+    "air": {
+      "name": "Air pollution",
+      "sentence": "Industry and coal or gas plants make smog that drifts east with the wind.",
+      "headline": "{n} of {total} homes are in smog",
+      "legend": {
+        "0": "Clean air",
+        "1": "Light haze",
+        "2": "Noticeable",
+        "3": "Heavy smog",
+        "4": "Worst air"
+      }
+    },
+    "dirtyWater": {
+      "name": "Dirty water",
+      "sentence": "An outfall pollutes the water it drains into; a treatment plant keeps it clean.",
+      "headline": "{metres} m of dirty water",
+      "legend": {
+        "0": "Clean",
+        "1": "Slightly dirty",
+        "2": "Dirty",
+        "3": "Very dirty",
+        "4": "Worst water"
+      }
+    }
   }
 }

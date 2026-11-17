@@ -1,5 +1,11 @@
 {
-  "requiresUtilities": false,
+  "requiresUtilities": true,
+  "utilityUse": {
+    "powerPerResident": 0.06,
+    "powerPerJob": 0.05,
+    "waterPerResident": 0.02,
+    "waterPerJob": 0.015
+  },
   "construction": {
     "minDays": 0.5,
     "maxDays": 2,

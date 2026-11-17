@@ -14,6 +14,9 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
   construction when demand for its type is above 0. **Owner decision 2026-11-16:** in Phase 3 the utilities
   are behind a data flag (`zoning.requiresUtilities`, off until Phase 4), so a lot waits for **road access and
   demand only**; the flag is turned on in Phase 4 without a rule rewrite.
+  **CORRECTED 2026-11-17 (owner):** utilities are needed to **operate**, never to build. A lot therefore never
+  waits for power, water or sewage; its building finishes and only then sits inactive until supply arrives
+  ([power](../specs/power.md) §20a). Road access and demand are the only conditions on a lot.
 - Painting cost: `zoning.costPerCell` = 0 in v1 (PROPOSED: zoning is free; buildings pay for themselves).
 - Live counter: "Zone: 12 tiles · Homes · European".
 

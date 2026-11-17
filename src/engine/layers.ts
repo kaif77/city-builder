@@ -1,0 +1,153 @@
+import layersData from '../data/layers.json';
+import type { TerrainWorld } from './world';
+import { pollutionGrids, solveUtilities } from './utilities';
+
+/**
+ * The Phase 4 map layers (map-layers.md): Power, Water, Sewage, Garbage, Smog and Dirty water.
+ *
+ * Each layer gives one headline number, a legend, one plain sentence and a grid to tint. Every
+ * string is an i18n key in `layers.json`; this file only works out numbers, so the overlay and the
+ * card can never disagree. The other thirteen layers belong to Phases 6, 7 and 11.
+ */
+
+export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater';
+
+export interface LayerDef {
+  id: LayerId;
+  nameKey: string;
+  sentenceKey: string;
+  ramp: 'problem' | 'intensity';
+  legend: string[];
+  buildCategory?: string;
+}
+
+export const LAYERS = layersData.layers as LayerDef[];
+
+export function layerDef(id: string | null | undefined): LayerDef | undefined {
+  if (!id) return undefined;
+  return LAYERS.find((layer) => layer.id === id);
+}
+
+export interface LayerView {
+  id: LayerId;
+  def: LayerDef;
+  /** Headline numbers: the layer's own count and the total it is out of. */
+  n: number;
+  total: number;
+  /** Extra numbers for the sentence: produced / collected t/day, days left, metres of dirty water. */
+  extra: Record<string, number>;
+  /** Tint grid, `res × res` cells over the whole map; 0 draws nothing. */
+  grid: Float32Array;
+  res: number;
+  max: number;
+  /** Cells to pin as the worst spots. */
+  pins: Array<{ x: number; z: number }>;
+}
+
+const EMPTY = new Float32Array(0);
+
+/**
+ * One layer's numbers and tint grid. Buildings that miss a utility are painted solid on the
+ * utility layers; the pollution layers paint the grid itself, faded by how strong it is.
+ */
+export function layerView(world: TerrainWorld, id: LayerId): LayerView {
+  const def = layerDef(id) as LayerDef;
+  const res = Math.min(128, world.size);
+  const grid = new Float32Array(res * res);
+  const pins: Array<{ x: number; z: number }> = [];
+  const report = solveUtilities(world);
+  const built = world.buildings.filter((building) => building.state === 'built');
+  const paintBuilding = (x0: number, x1: number, z0: number, z1: number, value: number) => {
+    const gx0 = Math.floor((x0 / world.size) * res);
+    const gx1 = Math.min(res - 1, Math.floor((x1 / world.size) * res));
+    const gz0 = Math.floor((z0 / world.size) * res);
+    const gz1 = Math.min(res - 1, Math.floor((z1 / world.size) * res));
+    for (let z = gz0; z <= gz1; z += 1) {
+      for (let x = gx0; x <= gx1; x += 1) grid[z * res + x] = value;
+    }
+  };
+
+  if (id === 'power' || id === 'water' || id === 'sewage') {
+    const unserved = new Set(report[id].unserved);
+    for (const building of built) {
+      const missing = unserved.has(building.id);
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.35);
+      if (missing && pins.length < 8) pins.push({ x: building.x0, z: building.z0 });
+    }
+    return {
+      id,
+      def,
+      n: unserved.size,
+      total: built.length,
+      extra: {},
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'garbage') {
+    const short = new Set(report.garbage.unserved);
+    for (const building of built) {
+      const missing = short.has(building.id);
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.3);
+      if (missing && pins.length < 8) pins.push({ x: building.x0, z: building.z0 });
+    }
+    for (const record of world.utilities) {
+      if (record.categoryId !== 'garbage') continue;
+      paintBuilding(record.x0, record.x1, record.z0, record.z1, 0.6);
+    }
+    return {
+      id,
+      def,
+      n: short.size,
+      total: built.length,
+      extra: {
+        produced: report.garbage.produced,
+        collected: report.garbage.collected,
+        daysLeft: report.garbage.daysToFull ?? -1,
+      },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  const pollution = pollutionGrids(world, { rain: false });
+  const source = id === 'air' ? pollution.air : pollution.water;
+  let max = 0;
+  for (let i = 0; i < source.length; i += 1) max = Math.max(max, source[i]);
+  const scale = max > 0 ? 1 / max : 0;
+  for (let i = 0; i < source.length; i += 1) grid[i] = source[i] * scale;
+  if (id === 'air' && pollution.worstAir) {
+    pins.push({ x: pollution.worstAir.x, z: pollution.worstAir.z });
+  }
+  return {
+    id,
+    def,
+    n: id === 'air' ? pollution.homesInSmog : pollution.dirtyWaterMetres,
+    total: id === 'air' ? built.filter((building) => building.typeId === 'homes').length : 0,
+    extra: { metres: pollution.dirtyWaterMetres },
+    grid,
+    res,
+    max: 1,
+    pins,
+  };
+}
+
+/** An empty layer view, for a layer id that is not part of Phase 4. */
+export function emptyLayerView(): LayerView {
+  return {
+    id: 'power',
+    def: LAYERS[0],
+    n: 0,
+    total: 0,
+    extra: {},
+    grid: EMPTY,
+    res: 0,
+    max: 0,
+    pins: [],
+  };
+}

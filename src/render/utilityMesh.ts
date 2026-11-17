@@ -1,0 +1,215 @@
+import { solveUtilities } from '../engine/utilities';
+import { CELL_METERS, type TerrainWorld } from '../engine/world';
+import type { MeshData } from './terrainMesh';
+
+/**
+ * Phase 4 art: the utility plants and pylons, and the red badges that say a building is missing a
+ * utility. All of it is our own simple geometry merged into two buffers, so a city of utilities is
+ * still two draw calls (Phase 13 brings the catalogue models and textures).
+ */
+
+type Rgb = [number, number, number];
+
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+
+function rgbOf(hex: string): Rgb {
+  const value = parseInt(hex.slice(1), 16);
+  return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
+}
+
+/** Our own palette: power is warm, water blue, sewage grey-brown, garbage olive. */
+const CATEGORY_RGB: Record<string, Rgb> = {
+  power: rgbOf('#d8b25a'),
+  water: rgbOf('#5c9bc4'),
+  sewage: rgbOf('#8a7a64'),
+  garbage: rgbOf('#94854f'),
+};
+
+const ROOF_RGB = rgbOf('#6f665a');
+const PYLON_RGB = rgbOf('#8d8f93');
+const BADGE_RGB = rgbOf('#d8402f');
+
+interface Buffers {
+  positions: number[];
+  normals: number[];
+  colors: number[];
+  indices: number[];
+}
+
+function pushQuad(buffers: Buffers, a: number[], b: number[], c: number[], d: number[], rgb: Rgb) {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const nx = ab[1] * ac[2] - ab[2] * ac[1];
+  const ny = ab[2] * ac[0] - ab[0] * ac[2];
+  const nz = ab[0] * ac[1] - ab[1] * ac[0];
+  const length = Math.hypot(nx, ny, nz);
+  if (length < 1e-9) return;
+  const base = buffers.positions.length / 3;
+  for (const point of [a, b, c, d]) {
+    buffers.positions.push(point[0], point[1], point[2]);
+    buffers.normals.push(nx / length, ny / length, nz / length);
+    buffers.colors.push(rgb[0], rgb[1], rgb[2]);
+  }
+  buffers.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+
+/** A box in map metres, given in cell coordinates (the scene is centred on the map). */
+function box(
+  buffers: Buffers,
+  half: number,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y0: number,
+  y1: number,
+  rgb: Rgb,
+  top: Rgb = rgb,
+) {
+  const ax = x0 * CELL_METERS - half;
+  const bx = x1 * CELL_METERS - half;
+  const az = z0 * CELL_METERS - half;
+  const bz = z1 * CELL_METERS - half;
+  pushQuad(buffers, [ax, y1, az], [bx, y1, az], [bx, y1, bz], [ax, y1, bz], top);
+  pushQuad(buffers, [ax, y0, bz], [bx, y0, bz], [bx, y0, az], [ax, y0, az], rgb);
+  pushQuad(buffers, [ax, y0, az], [bx, y0, az], [bx, y1, az], [ax, y1, az], rgb);
+  pushQuad(buffers, [bx, y0, bz], [ax, y0, bz], [ax, y1, bz], [bx, y1, bz], rgb);
+  pushQuad(buffers, [ax, y0, bz], [ax, y0, az], [ax, y1, az], [ax, y1, bz], rgb);
+  pushQuad(buffers, [bx, y0, az], [bx, y0, bz], [bx, y1, bz], [bx, y1, az], rgb);
+}
+
+function emptyBuffers(): Buffers {
+  return { positions: [], normals: [], colors: [], indices: [] };
+}
+
+function toMesh(buffers: Buffers): MeshData {
+  return {
+    positions: new Float32Array(buffers.positions),
+    normals: new Float32Array(buffers.normals),
+    colors: new Float32Array(buffers.colors),
+    indices: new Uint32Array(buffers.indices),
+  };
+}
+
+/** One plant's own simple shape, chosen from the card's `look`. */
+function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number; cardId: string }) {
+  const card = record.cardId;
+  const rgb = CATEGORY_RGB[
+    card.startsWith('wind') || card === 'solarFarm' || card === 'coalPlant' || card === 'gasPlant' || card === 'hydroDam' || card === 'substation'
+      ? 'power'
+      : card.startsWith('water')
+        ? 'water'
+        : card.startsWith('sewage') || card === 'treatmentPonds'
+          ? 'sewage'
+          : 'garbage'
+  ] ?? CATEGORY_RGB.power;
+  const ground = world.cellHeight(record.x0, record.z0);
+  const pad = 0.12;
+  const x0 = record.x0 + pad;
+  const z0 = record.z0 + pad;
+  const x1 = record.x1 + 1 - pad;
+  const z1 = record.z1 + 1 - pad;
+  const midX = (x0 + x1) / 2;
+  const midZ = (z0 + z1) / 2;
+
+  if (card === 'windTurbine') {
+    box(buffers, half, midX - 0.15, midZ - 0.15, midX + 0.15, midZ + 0.15, ground, ground + 13, rgb, ROOF_RGB);
+    box(buffers, half, midX - 0.1, midZ - 0.35, midX + 0.1, midZ + 0.35, ground + 13, ground + 13.6, ROOF_RGB);
+    return;
+  }
+  if (card === 'solarFarm') {
+    for (let i = 0; i < 3; i += 1) {
+      const rowZ0 = z0 + 0.4 + i * 1.1;
+      box(buffers, half, x0 + 0.3, rowZ0, x1 - 0.3, rowZ0 + 0.7, ground + 0.3, ground + 0.7, rgbOf('#2f4a6b'));
+    }
+    return;
+  }
+  if (card === 'coalPlant' || card === 'gasPlant' || card === 'incinerator') {
+    box(buffers, half, x0, z0, x1, z1, ground, ground + 6, rgb, ROOF_RGB);
+    box(buffers, half, x1 - 1.1, z0 + 0.4, x1 - 0.5, z0 + 1.0, ground, ground + 14, rgbOf('#b8b2a6'));
+    return;
+  }
+  if (card === 'hydroDam') {
+    box(buffers, half, x0, z0, x1, z1, ground, ground + 7, rgbOf('#b9b3a7'), ROOF_RGB);
+    return;
+  }
+  if (card === 'waterTower') {
+    box(buffers, half, midX - 0.12, midZ - 0.12, midX + 0.12, midZ + 0.12, ground, ground + 7, rgb);
+    box(buffers, half, midX - 0.8, midZ - 0.8, midX + 0.8, midZ + 0.8, ground + 7, ground + 10, rgb, ROOF_RGB);
+    return;
+  }
+  if (card === 'landfill') {
+    box(buffers, half, x0, z0, x1, z1, ground, ground + 2.4, rgb, rgbOf('#6d6440'));
+    return;
+  }
+  if (card === 'treatmentPonds') {
+    box(buffers, half, x0, z0, (x0 + x1) / 2 - 0.2, z1, ground, ground + 0.6, rgbOf('#4a6f6a'));
+    box(buffers, half, (x0 + x1) / 2 + 0.2, z0, x1, z1, ground, ground + 0.6, rgbOf('#5b7f74'));
+    return;
+  }
+  box(buffers, half, x0, z0, x1, z1, ground, ground + 4, rgb, ROOF_RGB);
+}
+
+/** Every plant and every pylon: one merged, vertex-coloured buffer. */
+export function buildUtilityMesh(world: TerrainWorld): MeshData {
+  const buffers = emptyBuffers();
+  const half = (world.size * world.cellMeters) / 2;
+  for (const record of world.utilities) drawPlant(world, buffers, half, record);
+  for (const line of world.powerLines) {
+    for (const cell of line.cells) {
+      const ground = world.cellHeight(cell.x, cell.z);
+      const x = cell.x + 0.5;
+      const z = cell.z + 0.5;
+      box(buffers, half, x - 0.08, z - 0.08, x + 0.08, z + 0.08, ground, ground + 9, PYLON_RGB);
+      box(buffers, half, x - 0.7, z - 0.08, x + 0.7, z + 0.08, ground + 8.4, ground + 8.7, PYLON_RGB);
+    }
+  }
+  return toMesh(buffers);
+}
+
+/**
+ * The red badge over every building that is missing a utility: two crossed panels, so it reads
+ * from any camera angle (the same trick the lot markers use).
+ */
+export function buildBadgeMesh(world: TerrainWorld, affected: readonly string[]): MeshData {
+  const buffers = emptyBuffers();
+  const half = (world.size * world.cellMeters) / 2;
+  const ids = new Set(affected);
+  for (const building of world.buildings) {
+    if (!ids.has(building.id)) continue;
+    const ground = world.cellHeight(building.x0, building.z0);
+    const top = ground + Math.max(1, building.floors) * 3.2 + 2.2;
+    const cx = (building.x0 + building.x1 + 1) / 2;
+    const cz = (building.z0 + building.z1 + 1) / 2;
+    const size = 0.55;
+    const ax = cx * CELL_METERS - half;
+    const az = cz * CELL_METERS - half;
+    pushQuad(
+      buffers,
+      [ax - size, top - size, az],
+      [ax + size, top - size, az],
+      [ax + size, top + size, az],
+      [ax - size, top + size, az],
+      BADGE_RGB,
+    );
+    pushQuad(
+      buffers,
+      [ax, top - size, az - size],
+      [ax, top - size, az + size],
+      [ax, top + size, az + size],
+      [ax, top + size, az - size],
+      BADGE_RGB,
+    );
+  }
+  return toMesh(buffers);
+}
+
+/** True when there is anything to draw, so the scene can skip an empty rebuild. */
+export function utilityMeshEmpty(world: TerrainWorld): boolean {
+  return world.utilities.length === 0 && world.powerLines.length === 0;
+}
+
+/** The affected list, worked out once for both the badges and the HUD counter. */
+export function affectedBuildings(world: TerrainWorld): string[] {
+  return solveUtilities(world).affected;
+}

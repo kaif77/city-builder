@@ -1,0 +1,34 @@
+{
+  "gridResolution": 128,
+  "air": {
+    "decayMeters": 400,
+    "windX": 1,
+    "windZ": 0,
+    "rainHalves": true,
+    "treeAbsorbPercent": 10,
+    "treeReachMeters": 48,
+    "smogThreshold": 6
+  },
+  "ground": {
+    "decayMeters": 200
+  },
+  "water": {
+    "decayMeters": 600,
+    "downstreamOnly": true
+  },
+  "noise": {
+    "decayMeters": 120,
+    "roadNoise": {
+      "street": 4,
+      "avenue": 6,
+      "boulevard": 8,
+      "highway": 12,
+      "rural": 3,
+      "dirt": 2,
+      "walking": 1
+    },
+    "industry": 14
+  },
+  "industryAir": 16,
+  "industryGround": 10
+}

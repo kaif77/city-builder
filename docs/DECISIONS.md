@@ -2,6 +2,57 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — Buildings panel UI improvement approved (plan only, not built)
+
+**Owner approved the plan in `docs/plans/buildings-panel-ui.md` and answered its four questions.**
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | Card thumbnails are **UI polish now**, pulled forward from Phase 13. | Pictures of our own already-approved models; no catalogue work duplicated. Plan only — no game code yet. |
+| 2 | Filter chips / search are **later**, not in this piece. | Only 3 cards per category today, so filters would add clutter without benefit. |
+| 3 | Thumbnails are **faithful small renders of the approved models**, not icons or other art. | Matches the reference and uses art we already own; generated once as images, no live 3D in the panel (60 FPS). |
+| 4 | The panel becomes a **wide bar docked above the toolbar**. | Leaves more map visible than the current centred popup. |
+
+No game code changed by these decisions. The builder now waits for the owner's "go".
+
+## 2026-11-17 — Phase 4 build choices (Freebuff, unreviewed by Claude)
+
+Choices made while building P-4.1 … P-4.6 that the specs did not settle.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Utilities are their own records** (`world.utilities`, `world.powerLines`), not `BuildingRecord`s. | Phase 4 stays independent of the placed-building stretch/lot machinery that Phase 3 built, and the solver only has to read one small record per plant. |
+| 2 | **Sewage is one city-wide capacity pool.** | `sewage.md` gives treatment works no radius, so the honest reading is a pool: every home counts against the works' daily capacity and nothing is spatial. A pipeline layer can come later without moving the number. |
+| 3 | **Power lines are a drag (stroke) tool** reusing the road/zone stroke plumbing, priced per tile. | One press, one release, one undo step, and Esc / right-click / release-over-a-panel already drop it. |
+| 4 | **Buildings go inactive, nobody is evicted.** | Owner rule 1 says a building without power or water never takes residents; taking residents *away* is decline, which Phase 7 owns. A district that loses power keeps the people it already has until then (recorded as a Phase 7 to-do). |
+| 5 | **Water towers, works and treatment plants must have a road within one tile to run** (`waitingRoad`). | Keeps them tied to the street network the way the reference does, and stops a single tower dropped in a field from serving the whole map. It is the one rule a player cannot see without the layer; flagged in PROGRESS for an owner decision. |
+| 6 | **Garbage coverage and noise are coverage-only numbers in Phase 4.** | Owner rule 4 and 5: inside a facility circle plus a road route; noise from road type and industry. No vehicles, no traffic counts. |
+| 7 | **Dirty water is a grid plus a layer headline**, with no health effect yet. | `sewage.md` puts sickness in Phase 6; the number and the layer exist now so the outfall already has a visible consequence. |
+| 8 | **Utility art is flat own-geometry boxes** (`utilityMesh.ts`), one merged colour buffer, plus a red badge for a building with no supply. | Phase 13 brings the model set; boxes keep the draw cost at one mesh and read clearly at city zoom. Recorded in `docs/ASSETS.md`. |
+| 9 | **The save moved to version 7** with a 6 → 7 migration (`utilities`, `powerLines`, `noSewageDays: 0`). | A save from Phase 3 loads with no plants, no lines and no sewage clock, which is exactly what those cities had. |
+
+## 2026-11-17 — Phase 4 specs approved; utilities block use, not building
+
+**Owner:** "I approve all six Phase 4 specs" (power, water, sewage, garbage, pollution, map-layers), then gave the
+rules below. All six are marked approved ☑ 2026-11-17 in the specs and in `docs/specs/README.md`.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Power, water and sewage never block building.** They block **use**. | A build with no utility is placed, built and paid normally, then sits inactive (no residents, jobs, tax or production) and activates by itself when supply arrives. A half-built site never pauses; a completed building is never deleted. Matches Phase 3's "no road is a warning" rule, which now covers all four. Written into `power.md` §1 / §20a, `water.md` §1 / §20a, `sewage.md` §2, `buildings.md` and `zoning.md`. |
+| 2 | **One HUD counter for all three utilities.** | One live number of buildings missing power, water or sewage, refreshed on every network solve, with a red badge on each building and a feed note; must fit at 375 px. Three separate meters would not fit a phone. |
+| 3 | **Sewage is the delayed utility:** −10 happiness and homes empty after 14 days, never a refusal. | Gives sewage a consequence without making placement rules inconsistent with the other utilities. |
+| 4 | **Garbage collection is coverage only in Phase 4.** Served = inside a facility circle AND a road route exists. | Trucks and routing belong to traffic (Phase 11); a coverage solve is testable now and cannot lie about vehicles that do not exist yet. |
+| 5 | **Noise from roads by type and industry only** in Phase 4. | Traffic-derived noise and exhaust, and airport/rail noise, need the Phase 11 traffic system. |
+| 6 | **Hydrants/traffic exhaust move out:** traffic exhaust → Phase 11, airport/rail noise → Phase 11, weather wind → Phase 15. | Listed per spec under "Moved to a later phase" and in `docs/phases/phase-4.md`. |
+| 7 | **No storage batteries in v1.** | Power spec Q1 answered no; batteries remain a post-MVP idea. |
+| 8 | **Power plant table approved as written** (costs, MW, upkeep, radii, unlocks, line price). | Spec Q2 answered yes; values are starting values the owner can tune later. |
+| 9 | **Drought is Tough-only** (−30 % intakes and wells). | Spec `water.md` Q1 answered yes; Classic and Sandbox see no drought output loss. |
+| 10 | **Landfill → park conversion approved at 5,000 ◉**, and the six utility layers are the Phase 4 slice of the 19-layer list. | Garbage spec Q1 answered yes; the other thirteen layers stay with Phases 6, 7, 11 and 13. |
+| 11 | **Wind is fixed east by default, per map.** | Spec `pollution.md` Q1 answered; weather-driven wind waits for Phase 15. |
+
+No game code changed by these decisions; the spec wording was corrected where it said utilities were "needed to be
+built" or that construction pauses.
+
 ## 2026-11-17 — Phase 3 approved; P-3.6 finish work stays uncommitted
 
 - The owner approved **Phase 3** (zones, lots and buildings, P-3.1 … P-3.7) and accepted the finish

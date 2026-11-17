@@ -1,6 +1,67 @@
 # Progress
 
-Last updated: 2026-11-17 (**Phase 3 approved by the owner; P-3.6 finish work still uncommitted. Phase 4 start-up check: all six Phase 4 specs are draft, so work is stopped until the owner approves them.**)
+Last updated: 2026-11-17 (**Phase 4 built — pieces P-4.1 … P-4.6 are in the game and green on lint, `tsc -b`, 964 unit tests, 5 new browser tests and the build. **UNREVIEWED by Claude** and not yet approved by the owner; nothing committed. P-3.6 is still uncommitted too.**)
+
+**Phase 4 built (Freebuff, 2026-11-17, UNREVIEWED by Claude)** — power, water, sewage, garbage, pollution and the
+first six map layers, following the six approved specs and the owner's three rules.
+
+*What is in the game*
+
+1. **Data only, no numbers in code:** `src/data/power.json`, `water.json`, `sewage.json`, `garbage.json`,
+   `pollution.json`, `layers.json` (every cost, MW, reach, radius and threshold from the specs), plus
+   `utilityUse` in `buildings.json` (power and water per resident and per job) and `requiresUtilities: true`.
+2. **The solver** (`src/engine/utilities.ts`): conductor networks by radius and power lines, capacity split
+   farthest-first (the buildings furthest from a source are the ones that go short), substations, a city-wide
+   sewage pool, garbage coverage (inside a facility circle **and** a road route), and the air, ground/water and
+   noise grids. It caches on `revision:buildingRevision:utilityRevision:population`. 30 unit tests.
+3. **Utilities never block building.** Placement, construction and payment are unaffected; a finished building
+   with no power or no water stays **inactive** (no residents, no jobs) and turns active by itself when supply
+   arrives. Sewage keeps its delayed consequence: −10 happiness and homes empty after 14 days
+   (`BuildingRecord.noSewageDays`). One HUD counter (`utility-counter`) counts buildings missing power, water or
+   sewage, with a red badge on each building and a feed note when a finished building is waiting.
+4. **Power lines** are a drag tool (`POWER_LINE_TOOL`) charging by the tile, drawn as merged pylons; plants,
+   towers, treatment works, landfills and the line pylons are flat own-geometry boxes (`src/render/utilityMesh.ts`).
+5. **Six layers** (`src/engine/layers.ts`, `src/render/layerMesh.ts`): power, water, sewage, garbage, air
+   pollution and dirty water, each with a tint, a headline number, a legend and a one-sentence explanation, opened
+   with **I** or the More panel.
+6. **Save version 7** with a 6 → 7 migration for `utilities`, `powerLines` and `noSewageDays`.
+
+*Checks run (all green)*: `npm run lint` (0 problems), `npx tsc -b`, `npx vitest run` (**964 passed / 52 files,
+  30 of them new in `src/engine/utilities.test.ts`**), `npm run build`, and
+  `E2E_PORT=4391 npx playwright test tests/e2e/phase4.spec.ts` (**5 passed**): plant from the panel card, a
+  finished house standing empty with the counter at 1, a power-line drag, the Power layer's headline and legend,
+  and the counter fitting at 375 px. Pictures: `docs/reviews/img/ui-utilities-1440.png`,
+  `ui-utilities-placed-1440.png`, `ui-layer-power-1440.png`, `ui-utilities-375.png`, `ui-layer-power-375.png`.
+
+*Known gaps and doubts* (also in `docs/reviews/p-4-phase-for-claude-review.md`): no trucks or traffic (Phase 11,
+  by owner rule); wind is fixed east; dirty-water sickness is a number on the layer only until Phase 6; existing
+  residents are **not** evicted when a district loses power (Phase 7 owns decline); the water tower needs a road
+  within one tile to serve, which a player cannot see except through the layer — worth an owner decision.
+
+**Phase 4 specs approved (2026-11-17, Freebuff, documentation only — no game code):** the owner approved
+`power.md`, `water.md`, `sewage.md`, `garbage.md`, `pollution.md` and `map-layers.md` as written, and gave three
+corrections, now written into the spec text:
+
+1. **Utilities block use, not building.** Power, water and sewage never refuse a build and never pause a
+   half-built site. A finished building with no power or water sits **inactive** (no residents, jobs, tax or
+   production) and activates by itself when supply arrives; one HUD counter counts buildings missing power,
+   water or sewage, with a red badge on each and a feed note. Sewage keeps its delayed consequence (−10
+   happiness, homes empty after 14 days). `power.md` gains §20a, `water.md` gains §20a, `sewage.md` §2 is
+   rewritten, and the contradicting rows in `buildings.md` ("construction pauses", "needs power and water to
+   start") and `zoning.md` (a lot waiting for power and water) are corrected with a dated owner note — owner
+   text is kept, the correction is appended.
+2. **Garbage is coverage-only in Phase 4** (inside a facility circle **and** a road route exists, no trucks) and
+   **noise comes from roads by type and industry only**. Trucks, routing, pooling, traffic exhaust, airport and
+   rail noise move to **Phase 11**; weather-driven wind moves to **Phase 15**. Every moved row is listed in the
+   spec's "Moved to a later phase" table and in `docs/phases/phase-4.md`.
+3. **Open questions closed** (each with a DECISIONS row): no batteries in v1 · plant table approved as written ·
+   drought Tough-only · −10 happiness and 14-day emptying approved · landfill → park approved at 5,000 ◉ ·
+   wind fixed east per map.
+
+`docs/specs/README.md` shows the six as **approved (2026-11-17)** with their scope notes, and
+`docs/phases/phase-4.md` now holds the owner rules, the moved-rows table and the six pieces P-4.1 … P-4.6.
+**No game code changed in this session**, so there is nothing new for the Claude test queue yet; the build pieces
+will each add their own row.
 
 **Owner approvals (2026-11-17):** the owner approved **Phase 3**, asked that the P-3.6 finish work **not be
 committed yet**, and instructed **"no zombie for MVP — exclude it"** (outbreak mode is out of v1; recorded in

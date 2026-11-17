@@ -145,3 +145,51 @@ test('phase 1 review screenshots', async ({ page }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/p1-elevation.png` });
 });
+
+test('P-4.2/P-4.5 utilities panel and the power layer', async ({ page }) => {
+  test.setTimeout(180_000);
+  await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'utilities');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-utilities-1440.png` });
+
+  // A plant on the map, so the counter and the art are in the shot.
+  const spot = await page.evaluate(() => {
+    const w = (window as unknown as { __terra: Terra['__terra'] }).__terra.world as unknown as {
+      start: { x: number; z: number };
+      size: number;
+      isWater: (x: number, z: number) => boolean;
+      occupantAt: (x: number, z: number) => unknown;
+    };
+    for (let dz = -10; dz <= 10; dz += 1) {
+      for (let dx = -10; dx <= 10; dx += 1) {
+        const x = w.start.x + dx;
+        const z = w.start.z + dz;
+        if (w.isWater(x, z) || w.occupantAt(x, z) || w.isWater(x + 1, z + 1)) continue;
+        return { x, z };
+      }
+    }
+    return { x: w.start.x, z: w.start.z };
+  });
+  await centerOn(page, spot.x + 1, spot.z + 1, 260);
+  await page.getByTestId('utility-card-windTurbine').click();
+  const point = await cellPoint(page, spot.x, spot.z);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-utilities-placed-1440.png` });
+
+  await page.keyboard.press('i');
+  await page.getByTestId('layer-power').click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/ui-layer-power-1440.png` });
+
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-layer-power-375.png` });
+  await page.keyboard.press('l');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-utilities-375.png` });
+});

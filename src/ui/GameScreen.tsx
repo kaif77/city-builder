@@ -68,6 +68,20 @@ import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
+import { UtilityPanel } from './UtilityPanel';
+import { LayersPanel } from './LayersPanel';
+import {
+  POWER_LINE_TOOL,
+  POWER_PLACE_TOOL,
+  advanceUtilityDays,
+  buildPowerLineCommand,
+  placeUtilityCommand,
+  planPowerLine,
+  planUtilityPlacement,
+  solveUtilities,
+  type UtilityCategoryId,
+} from '../engine/utilities';
+import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
   placeCommand,
@@ -140,6 +154,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [clock, setClock] = useState<ClockState>(() => createClock());
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
+  /** Utilities (P-4.2): the open tab and the picked card, and the power-line drag. */
+  const [utilityCategory, setUtilityCategory] = useState<UtilityCategoryId>('power');
+  const [utilityCardId, setUtilityCardId] = useState<string | null>(null);
+  const utilityCardRef = useRef<string | null>(null);
+  const lineStartRef = useRef<TileCoord | null>(null);
+  /** The map layer that is open (P-4.5), or null. */
+  const [layerId, setLayerId] = useState<LayerId | null>(null);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [unsavedPrompt, setUnsavedPrompt] = useState(false);
@@ -553,7 +574,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
    */
   const advanceBuildingDays = useCallback(
     (days: number) => {
-      const events = growCity(world, days, { day: clockRef.current.day, mode: world.meta.mode });
+      // Owner rule 2026-11-17: a building with no power or no water is inactive, so nobody moves
+      // in until supply arrives. Construction itself never waits for a utility.
+      const supply = solveUtilities(world);
+      const events = growCity(world, days, {
+        day: clockRef.current.day,
+        mode: world.meta.mode,
+        isActive: (building) => {
+          const state = supply.byBuilding[building.id];
+          return state ? state.power && state.water : true;
+        },
+      });
+      // Sewage is the delayed one: 14 days without it empties the homes, never the building.
+      const utility = advanceUtilityDays(world, days);
+      if (utility.emptied.length > 0) {
+        showToast(t('toast.sewageEmpty', { n: utility.emptied.length }));
+        afterHistory();
+      }
+      if (utility.completed.length > 0) afterHistory();
       if (events.completed.length > 0) {
         const last = events.completed[events.completed.length - 1];
         showToast(
@@ -564,6 +602,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         );
       }
       if (events.started.length > 0 || events.movedIn.length > 0) afterHistory();
+      // A finished building that is waiting for a utility says so once, in the feed.
+      if (events.completed.length > 0) {
+        const report = solveUtilities(world);
+        const waiting = events.completed.some((building) => report.byBuilding[building.id]?.inactive);
+        if (waiting) showToast(t('toast.utilityWaiting'));
+      }
       return events;
     },
     [afterHistory, showToast, t, world],
@@ -718,6 +762,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         stretchBuildingId: stretchRef.current,
         moveStage: moveStageRef.current,
         moveBuildingId: movingIdRef.current,
+        utilityCardId: utilityCardRef.current ?? undefined,
+        lineStart: lineStartRef.current,
       });
     },
     [editorOptions, junctionOptions, world],
@@ -774,9 +820,69 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
   );
 
+  /** One utility plant from the pick, with every refusal the spec lists and one undo step. */
+  const commitUtility = useCallback(
+    (tile: TileCoord) => {
+      const cardId = utilityCardRef.current;
+      if (!cardId) return;
+      const plan = planUtilityPlacement(world, cardId, tile, {
+        mode: world.meta.mode,
+        money: world.treasury,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
+      if (!plan) return;
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = placeUtilityCommand(world, plan, { day: clockRef.current.day });
+      if (!command) return;
+      busRef.current.execute(command);
+      afterHistory();
+      showToast(t('toast.utilityPlaced', { name: t(plan.card.nameKey) }));
+      refreshPreviewNow();
+    },
+    [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  /** One drag of pylons over empty land, priced by the tile (power.md §19). */
+  const commitLine = useCallback(
+    (tile: TileCoord | null) => {
+      const start = lineStartRef.current;
+      lineStartRef.current = null;
+      if (!start || !tile) {
+        refreshPreviewNow();
+        return;
+      }
+      const plan = planPowerLine(world, start, tile, { mode: world.meta.mode, money: world.treasury });
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        refreshPreviewNow();
+        return;
+      }
+      const command = buildPowerLineCommand(world, plan, { day: clockRef.current.day });
+      if (!command) {
+        refreshPreviewNow();
+        return;
+      }
+      busRef.current.execute(command);
+      afterHistory();
+      showToast(t('toast.powerLine', { n: plan.cells.length }));
+      refreshPreviewNow();
+    },
+    [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
   const onStrokeStart = useCallback(
     (tile: TileCoord, mods: StrokeModifiers): boolean => {
       const tool = armedRef.current;
+      // A power line is a straight drag: press one end, release at the other (P-4.2).
+      if (tool === POWER_LINE_TOOL) {
+        lineStartRef.current = tile;
+        refreshPreviewNow();
+        return true;
+      }
       // A zone brush works out its cells while dragging and writes them on release, as one
       // undo step: a rectangle, a whole block (one click) or a freehand trail (P-3.1, P-3.2).
       if (tool && isZoneTool(tool)) {
@@ -1153,6 +1259,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   }, [applyBulldozePlan, confirmBox, reasonText, showToast, world]);
 
   const onStrokeAbort = useCallback(() => {
+    lineStartRef.current = null;
     bulldozeBoxRef.current = null;
     zoneDragRef.current = null;
     zoneTrailRef.current = null;
@@ -1302,6 +1409,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         commitPlacement(tile);
         return;
       }
+      if (armedRef.current === POWER_LINE_TOOL) {
+        commitLine(tile);
+        return;
+      }
       if (armedRef.current === 'bulldoze') {
         commitBulldoze(tile);
         return;
@@ -1309,13 +1420,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitBulldoze, commitPlacement, commitRoad, commitZone, finishStroke],
+    [commitBulldoze, commitLine, commitPlacement, commitRoad, commitZone, finishStroke],
   );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
+      if (tool === POWER_PLACE_TOOL) {
+        commitUtility(tile);
+        return;
+      }
       // The roundabout tool: a click picks the junction under the pointer and opens its popover.
       if (isRoundaboutTool(tool)) {
         const hover = previewForTool(tool, tile, world, {
@@ -1360,8 +1475,43 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       // the plain click reachable if a tool ever calls it directly.
       bulldozeSingle(tile);
     },
-    [bulldozeSingle, junctionOptions, preview, reasonText, showToast, t, world],
+    [bulldozeSingle, commitUtility, junctionOptions, preview, reasonText, showToast, t, world],
   );
+
+  /** Utilities (P-4.2): pick a tab, clear the pick, put the old tool away. */
+  const chooseUtilityCategory = useCallback(
+    (category: UtilityCategoryId) => {
+      setUtilityCategory(category);
+      utilityCardRef.current = null;
+      setUtilityCardId(null);
+      setArmedTool(null);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  const pickUtilityCard = useCallback(
+    (cardId: string) => {
+      utilityCardRef.current = cardId;
+      setUtilityCardId(cardId);
+      setArmedTool(POWER_PLACE_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** The power-line button: press it again to put the tool away. */
+  const pickLineTool = useCallback(() => {
+    utilityCardRef.current = null;
+    setUtilityCardId(null);
+    setArmedTool((current) => (current === POWER_LINE_TOOL ? null : POWER_LINE_TOOL));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  /** One layer at a time (map-layers.md); picking the open one closes it. */
+  const pickLayer = useCallback((id: LayerId) => {
+    setLayerId((current) => (current === id ? null : id));
+  }, []);
 
   const chooseCategory = useCallback((id: string) => {
     setJunctionOpen(null);
@@ -1371,6 +1521,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
     // The zone brush is ready with its panel too, so the green square shows at once (P-3.1).
           if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
+    // Utilities and Layers open their own panels and arm nothing until a card is picked.
+    if (id === 'utilities') {
+      utilityCardRef.current = null;
+      setUtilityCardId(null);
+      setArmedTool(null);
+    }
+    if (id === 'layers') setLayerId(null);
     // A building category opens its cards and arms the first one, so the outline shows at once.
     const cards = cardsInCategory(id);
     if (cards.length > 0) {
@@ -1482,6 +1639,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     refreshPreviewNow();
   }, [refreshPreviewNow]);
 
+  // Closing the Utilities panel puts its tool away, like every other panel's tool.
+  useEffect(() => {
+    if (openPanel !== 'utilities' && (armedTool === POWER_PLACE_TOOL || armedTool === POWER_LINE_TOOL)) {
+      setArmedTool(null);
+      utilityCardRef.current = null;
+      setUtilityCardId(null);
+    }
+  }, [openPanel, armedTool]);
+
   // Closing the Zones panel puts the zone brush away, like every other panel's tool.
   useEffect(() => {
     if (openPanel !== 'zones' && isZoneTool(armedTool)) setArmedTool(null);
@@ -1586,6 +1752,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       const action = actionForEvent(event);
       if (!action) return;
+      // I opens the layers panel (map-layers.md): one panel, one open layer at a time.
+      if (action === 'tools.layers') {
+        event.preventDefault();
+        setOpenPanel((previous) => (previous === 'layers' ? null : 'layers'));
+        setLayerId(null);
+        return;
+      }
 
       // Road height profile and side treatment (C-2.2.4). They only work while the road tool is armed.
       if (armedTool && isRoadTool(armedTool)) {
@@ -2036,6 +2209,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? moveLabel(preview.result)
       : preview.result.place
       ? placeLabel(preview.result)
+      : preview.result.utility
+      ? t('utility.pill', {
+          name: t(preview.result.utility.nameKey),
+          w: preview.result.utility.w,
+          d: preview.result.utility.d,
+          cost:
+            world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.utility.price),
+        })
+      : preview.result.line
+      ? t('utility.linePill', {
+          n: preview.result.line.cells,
+          cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.line.price),
+        })
       : preview.result.zone
       ? zoneLabel(preview.result)
       : preview.result.road
@@ -2057,6 +2243,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     { speed: 2, key: 'speed.x2', testId: 'speed-2' },
     { speed: 4, key: 'speed.x4', testId: 'speed-4' },
   ];
+  // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
+  // per world revision, so drawing it four times a second costs nothing.
+  const utilityReport = solveUtilities(world);
+  const layerViewOpen = layerId ? layerView(world, layerId) : null;
   const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
   const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
   /** The pill's small side view: shown once the plan reports a cut, a fill or a real grade. */
@@ -2080,6 +2270,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         clock={clock}
         elevation={elevation}
         homeSignal={homeSignal}
+        layerId={layerId}
         getPreview={getPreview}
         onPreview={handlePreview}
         onTileClick={handleTileClick}
@@ -2108,6 +2299,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             {stats.money === null
               ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
               : formatMoney(stats.money)}
+          </span>
+        </div>
+        <div className="stat utility-stat" data-testid="utility-counter">
+          <span className="stat-label">{t('hud.utilities')}</span>
+          <span className="stat-value" data-testid="utility-counter-value">
+            {utilityReport.missing.total}
           </span>
         </div>
         <div className="stat" data-testid="approval">
@@ -2164,7 +2361,44 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         ))}
       </nav>
 
-      {openPanel === 'roads' ? (
+      {openPanel === 'utilities' ? (
+        <UtilityPanel
+          category={utilityCategory}
+          pickedCardId={utilityCardId}
+          armed={armedTool === POWER_PLACE_TOOL}
+          lineArmed={armedTool === POWER_LINE_TOOL}
+          mode={world.meta.mode}
+          residents={world.population}
+          money={world.treasury}
+          liveLabel={preview?.result.utility ? previewText : preview?.result.line ? previewText : ''}
+          liveAllowed={
+            preview?.result.utility
+              ? preview.result.allowed
+              : preview?.result.line
+                ? preview.result.allowed
+                : null
+          }
+          formatMoney={formatMoney}
+          onCategory={chooseUtilityCategory}
+          onPickCard={pickUtilityCard}
+          onPickLine={pickLineTool}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'layers' ? (
+        <LayersPanel
+          open={layerId}
+          view={layerViewOpen}
+          onPick={pickLayer}
+          onClose={() => {
+            setOpenPanel(null);
+            setLayerId(null);
+          }}
+          onBuild={() => {
+            setOpenPanel('utilities');
+            setLayerId(null);
+          }}
+        />
+      ) : openPanel === 'roads' ? (
         <RoadPanel
           selected={roadTypeId}
           armed={armedTool === ROAD_TOOL}

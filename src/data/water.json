@@ -1,0 +1,63 @@
+{
+  "constructionDays": 1,
+  "cards": [
+    {
+      "id": "waterTower",
+      "categoryId": "water",
+      "nameKey": "utility.name.waterTower",
+      "w": 2,
+      "d": 2,
+      "cost": 3500,
+      "output": 12,
+      "upkeep": 30,
+      "radiusTiles": 16,
+      "unlockResidents": 0,
+      "needs": "ground",
+      "look": "tower"
+    },
+    {
+      "id": "artesianWell",
+      "categoryId": "water",
+      "nameKey": "utility.name.artesianWell",
+      "w": 2,
+      "d": 2,
+      "cost": 7000,
+      "output": 20,
+      "upkeep": 50,
+      "radiusTiles": 12,
+      "unlockResidents": 1000,
+      "needs": "groundwater",
+      "look": "well"
+    },
+    {
+      "id": "waterIntake",
+      "categoryId": "water",
+      "nameKey": "utility.name.waterIntake",
+      "w": 2,
+      "d": 2,
+      "cost": 6500,
+      "output": 40,
+      "upkeep": 60,
+      "radiusTiles": 20,
+      "unlockResidents": 1000,
+      "needs": "water",
+      "look": "intake"
+    },
+    {
+      "id": "waterworks",
+      "categoryId": "water",
+      "nameKey": "utility.name.waterworks",
+      "w": 4,
+      "d": 3,
+      "cost": 26000,
+      "output": 100,
+      "upkeep": 200,
+      "radiusTiles": 24,
+      "unlockResidents": 6000,
+      "needs": "water",
+      "look": "plant"
+    }
+  ],
+  "tough": { "droughtOutputPercent": 70 },
+  "dirtySource": { "reachMeters": 200 }
+}

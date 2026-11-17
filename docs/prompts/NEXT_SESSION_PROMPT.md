@@ -2,94 +2,44 @@
 
 **How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
 
-Current target: **Phase 4 — power and water** · Written: 2026-11-17 · Just approved by the owner: **Phase 3 (P-3.1 to P-3.7), by Freebuff, UNREVIEWED by Claude** — reports in `docs/reviews/p-3.1-…` to `p-3.6-for-claude-review.md`, comparison `docs/reviews/phase-3-vs-reference.md`, pictures `docs/reviews/img/p3*.png`.
+Current target: **finish Phase 4 (Claude review + owner approval), then Phase 5 — Economy** · Written: 2026-11-17 · Just finished: **Phase 4 build (P-4.1 … P-4.6), by Freebuff, UNREVIEWED by Claude** — report `docs/reviews/p-4-phase-for-claude-review.md`, pictures `docs/reviews/img/ui-utilities-*.png`, `ui-layer-power-*.png`.
 
 > **Owner notes:**
-> 1. **Phase 3 was approved by the owner on 2026-11-17.** Do NOT commit the P-3.6 finish work: the owner said "don't commit yet". A separate chat confirmation is needed before any commit.
-> 2. The Phase 4 specs are still **draft** in `docs/specs/README.md` (power, water, sewage, garbage, pollution, map layers; all owner sign-off boxes empty). AGENTS.md says a feature's spec must be **approved** before it is built, so the first job is to check them and stop if they are not. Stopping here is the expected outcome for 2026-11-17.
-> 3. Every commit needs your "yes" in chat; stage files by name, never `git add -A` / `git add .`. Check `git status` first — the P-3.6 finish work is **uncommitted**.
-> 4. Phase 3 left the utility requirement behind data flags (`zoning.requiresUtilities`, `buildings.requiresUtilities`, off). Phase 4 turns them on; it must not rewrite the zoning or building rules.
-> 5. Run the browser suite only after stopping any stale `vite preview` on the port (`lsof -ti tcp:4391`). The phase3 file takes ~9 minutes: run it in the background and read the log.
-> 6. The Claude test queue (`docs/reviews/CLAUDE_TEST_QUEUE.md`) holds Phase 2, P-3.1 to P-3.7. Add a row for every piece.
-> 7. **Outbreak / zombie mode is excluded from the MVP** (owner instruction 2026-11-17, DECISIONS). Never build it in any MVP phase; keep its spec as a draft only.
+> 1. **Nothing is committed.** The Phase 4 build and the P-3.6 finish work are both uncommitted; the owner said "don't commit yet". Every commit needs a fresh "yes" in chat, and files are staged by name (never `git add -A` / `git add .`). Check `git status` first.
+> 2. **Phase 4 is built but not approved.** Do not start Phase 5 until the owner writes "Approve phase 4". Use the time instead to read `docs/reviews/p-4-phase-for-claude-review.md` and fix what the owner reports.
+> 3. Five decisions in the Phase 4 build are waiting on a yes/no (water towers needing a road within one tile; no eviction on losing power; the centred utility panel; the untuned `utilityUse` numbers; the browser test covering only the "stands empty" half). Ask the owner about the road rule first — it is the one a player can feel.
+> 4. Run the browser suite only after stopping any stale server on the port (`lsof -ti tcp:4391 | xargs kill -9`), with `E2E_PORT=4391`. Long runs go in the background and are read from the log.
+> 5. **Outbreak / zombie mode stays out of the MVP** (owner instruction 2026-11-17, DECISIONS).
+> 6. Every piece or fix a non-Claude builder finishes adds a row to `docs/reviews/CLAUDE_TEST_QUEUE.md` in the same session, and is marked "unreviewed by Claude" in `docs/PROGRESS.md`.
 
 ```text
 CLAUDE TEST QUEUE: when you finish this piece (or any fix), add a row for it to docs/reviews/CLAUDE_TEST_QUEUE.md (rule in AGENTS.md). The owner has a Claude model test the whole queue at the end of the week.
 
-You are the builder for PHASE 4 (power and water) of our original browser city-builder (Terra Nova; money is
-Coins ◉). I am the owner and not a programmer; explain in plain language, keep replies short. Work under
-AGENTS.md's FREEBUFF HAND-OFF RULE, PLAY-TEST-FIX LOOP and DEFINITION OF DONE: mark work "unreviewed by Claude"
-in docs/PROGRESS.md and add a Claude test-queue row for every piece.
+You are the builder for finishing PHASE 4 of our original browser city-builder (Terra Nova; money is Coins ◉).
+I am the owner and not a programmer; explain in plain language, keep replies short. Work under AGENTS.md's
+FREEBUFF HAND-OFF RULE, PLAY-TEST-FIX LOOP and DEFINITION OF DONE.
 
 1. READ FIRST: AGENTS.md (ORIGINALITY RULES, PLACEMENT PREVIEW, FREEBUFF HAND-OFF RULE, PLAY-TEST-FIX LOOP,
-   DEFINITION OF DONE); the top of docs/DECISIONS.md; docs/PROGRESS.md (top entry and the Phase 3 report);
-   docs/phases/phase-3.md (what Phase 3 built and its known limits); docs/specs/README.md; then the Phase 4 specs
-   the phase plan names — docs/specs/power.md, water.md, sewage.md, garbage.md, pollution.md, map-layers.md — and
-   docs/phases/phase-4.md if it exists. Also read src/data/zoning.json, src/data/buildings.json and
-   src/engine/buildings.ts (the requiresUtilities flag), src/engine/world.ts (arrays and save fields),
-   src/render/CityScene.tsx (overlays) and src/save/migrations.ts.
-   STOP and tell me, by name, if any Phase 4 spec is not marked approved. Do not build from a draft.
-
-2. Reply with a 5-line plan and wait for my "go" before coding.
-
-WHAT IS ALREADY BUILT (Phase 0 to 3):
-- Terrain, roads, junctions, bridges, tunnels; saves at version 6 with migrations and tests.
-- Zones with paint / fill / rectangle brushes and De-zone; lots with frontage and idle decay; growth with
-  construction, levels L1 and population; "wrong zone" marking.
-- The Buildings panel: 12 cards, drag a footprint, every refusal, floors, look, front, stretch, wing, cut, Move
-  for 25 % after move-in; each card draws its approved American Hometown model at its default size (flat colours
-  until the Phase 13 atlas).
-- Utility requirement is off behind data flags; maps have water, and terrain tools can dig ponds.
-
-BUILD (Phase 4) — in plain words, from the specs (confirm each against the spec text):
-- **Power:** power plants and lines; buildings need power; a coverage overlay and a clear "no power" reason in the
-  lot and building feedback; plants have capacity and cost.
-- **Water and sewage:** water towers / intakes and treatment; homes need water, and sewage capacity; coverage
-  overlays; the missing-utility refusals turn on (the data flags above).
-- **Garbage and pollution:** collection coverage and pollution layers as the specs define them, behind their own
-  data flags; overlays with a legend, the same green/red hover preview rule for every new tool.
-- **Data and saves:** every number in data (`src/data/*.json`), a save version bump with a migration and a test,
-  coverage computed in the engine with tests for every rule and every refusal.
-- **UI:** new panel tabs (Utilities, Services) with prices and hints, i18n keys only, English only, phone width
-  checked. Anything not in the approved specs waits.
-- Tests for every rule, every refusal and every coverage edge case; play it in the running game (desktop + 375 px,
-  console empty) and take pictures.
-
-NOT NOW: traffic (Phase 11), levels and decline (Phase 7), the catalogue and LODs (Phase 13), disasters (Phase 10),
-other languages, outbreak / zombie mode (excluded from the MVP).
-
-RULES THAT NEVER CHANGE:
-- English only until the MVP; leave the kept Sinhala/Tamil files alone (English may add keys).
-- Never copy any existing game's name, logo, art, sprites, UI layout, text, sounds, code or data.
-- Never edit src/models/** or docs/specs/*.md without saying so first.
-- Do NOT git commit or push until I confirm in chat. Ask each time. Stage files by name.
-- Browser tests: E2E_PORT=4391; stop any stale preview server on that port first; long runs go in the background.
-- Every save change gets a version bump and a migration with a test.
-
-CARRIED OVER — open questions and known limits:
-- Phase 3 (unreviewed by Claude): wing/cut use the drag distance; Move puts the top-left corner at the click; a
-  full building may be moved but not resized; the 25 % fee is rounded to the price step.
-- P-3.7: models are flat-coloured silhouettes without their textures; the model's own height stands whatever the
-  card promises (owner decision 2026-11-17: keep it, revisit Phase 13); Look cycling does nothing on a model
-  building; two cards needed a shrink.
-- Wrong-zone abandonment after 7 days and the eviction rule are Phase 7. Demand numbers are a stand-in for
-  population-demand.md (Phase 7).
-- No Save/Load button in the live game; save work is proven at the save-file level.
-- The top bar now wraps under 820 px and hides the approval stat under 480 px (P-3.6); re-check it after Phase 5.
-- 60 fps was measured on the owner's laptop at 384 map / high quality (headed Chromium); the 3,000-building bar is
-  Phase 16.
-- The tool panel still covers much of the map at 375 px; the collapsible panel is on the Phase 15 list.
-- One Phase 2 bug class is queued, not fixed: an L-shaped right-angle drag in a tight space can round a corner
-  oddly on wide roads.
-
-FINISHING A PIECE:
-- Every rule gets a test that fails before the code; the browser phase3 suite stays green.
-- Play it in the running game (desktop and 375 px), console error-free.
-- Run npm run lint, npx tsc -b, npx vitest run, E2E_PORT=4391 npx playwright test tests/e2e/phase3.spec.ts and npm run build.
-- Update docs/PROGRESS.md ("unreviewed by Claude"), the piece's row in docs/phases/phase-4.md, docs/DECISIONS.md,
-  docs/specs/README.md, docs/ASSETS.md if art was added, and docs/reviews/CLAUDE_TEST_QUEUE.md; write
-  docs/reviews/p-4.N-for-claude-review.md and pictures docs/reviews/img/p4*.png.
-- Reply with the tests run and what is left; then rewrite this file for the next piece.
+   DEFINITION OF DONE); the top two sections of docs/DECISIONS.md; the top of docs/PROGRESS.md;
+   docs/phases/phase-4.md; docs/reviews/p-4-phase-for-claude-review.md; docs/specs/README.md; and the six Phase 4
+   specs power.md, water.md, sewage.md, garbage.md, pollution.md, map-layers.md. Then read src/engine/utilities.ts,
+   src/engine/layers.ts, src/engine/buildings.ts (isActive), src/ui/UtilityPanel.tsx, src/ui/LayersPanel.tsx and the
+   Phase 4 parts of src/ui/GameScreen.tsx / src/render/CityScene.tsx.
+2. STOP if any of those six specs is not "approved" (they are approved 2026-11-17); name the ones that are not.
+3. Give me a 5-line plan and wait for my "go" before coding.
+4. WHAT PHASE 4 IS: power, water, sewage, garbage, air and dirty-water pollution, and six map layers. Utilities
+   never block building — a finished building with no power or no water is inactive (no residents, no jobs) and
+   turns active by itself when supply arrives; sewage empties homes after 14 days; one top-bar counter counts all
+   three. Garbage is coverage only (facility circle AND a road route, no trucks). Noise comes from road type and
+   industry only; wind is fixed east.
+5. WHAT IS LEFT: whatever I report from playing it, plus the five open decisions listed above. Play it in the
+   running game (place a plant, drag a power line, layer on/off, 1440 and 375 px, empty console), run lint,
+   `npx tsc -b`, `npx vitest run`, `E2E_PORT=4391 npx playwright test tests/e2e/phase4.spec.ts` and
+   `npm run build`, fix what you find, add a test for each fix, then report.
+6. Do NOT start Phase 5 (Economy) until I write "Approve phase 4". When that happens, write the Phase 5 plan in
+   docs/phases/phase-5.md and rewrite this file as the Phase 5 starting prompt (copy this one to
+   docs/prompts/old/ first).
+7. FINISHING STEPS: tests for every rule, variant and transition; small commits only after my "yes"; the
+   "Phase N done" report; status updates in docs/specs/README.md; a Claude test-queue row for every piece; and
+   rewriting this file again.
 ```
-
-(End of file)

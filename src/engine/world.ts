@@ -3,6 +3,7 @@ import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
 import type { BuildingRecord } from './buildings';
+import type { PowerLine, UtilityRecord } from './utilities';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -141,6 +142,13 @@ export class TerrainWorld {
   /** Growth buildings (buildings.ts). Saved, unlike the lots, which are worked out again. */
   buildings: BuildingRecord[] = [];
   nextBuildingId = 1;
+  /** Utility plants, towers, outfalls and landfills (Phase 4). Saved. */
+  utilities: UtilityRecord[] = [];
+  nextUtilityId = 1;
+  /** Power lines over empty land (Phase 4). Saved. */
+  powerLines: PowerLine[] = [];
+  nextLineId = 1;
+  private utilityRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -327,6 +335,16 @@ export class TerrainWorld {
   /** A building was added, finished, occupied more cells or was bulldozed. */
   touchBuildings(): void {
     this.buildingRevisionCounter += 1;
+    this.touch();
+  }
+
+  /** A utility was placed, finished, removed, or a power line changed. */
+  get utilityRevision(): number {
+    return this.utilityRevisionCounter;
+  }
+
+  touchUtilities(): void {
+    this.utilityRevisionCounter += 1;
     this.touch();
   }
 

@@ -132,6 +132,15 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 6 -> 7: utilities and power lines (Phase 4). Older saves simply have none, and every building
+  // in them stays as it was — a save made before Phase 4 needs no utility to keep its people.
+  6: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 7;
+    if (!Array.isArray(next.utilities)) next.utilities = [];
+    if (!Array.isArray(next.powerLines)) next.powerLines = [];
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

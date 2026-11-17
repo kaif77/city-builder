@@ -1,0 +1,76 @@
+import { useTranslation } from 'react-i18next';
+import { LAYERS, type LayerId, type LayerView } from '../engine/layers';
+
+interface Props {
+  open: LayerId | null;
+  view: LayerView | null;
+  onPick: (id: LayerId) => void;
+  onClose: () => void;
+  onBuild?: () => void;
+}
+
+/**
+ * The Layers panel (I). One layer open at a time: the card list on the left of the panel, and the
+ * open layer's card underneath — a headline number, a legend in words and one sentence that says
+ * what to do about it. Phase 4 owns the six utility layers; the rest arrive with their phases.
+ */
+export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
+  const { t } = useTranslation();
+  return (
+    <section className="tool-panel layers-panel" data-testid="tool-panel" data-panel="layers">
+      <header className="panel-header">
+        <h2>{t('bar.layers')}</h2>
+        <button type="button" onClick={onClose} data-testid="panel-close">
+          {t('common.close')}
+        </button>
+      </header>
+
+      <div className="brush-row" role="group" aria-label={t('layer.list')}>
+        {LAYERS.map((layer) => (
+          <button
+            key={layer.id}
+            type="button"
+            className={layer.id === open ? 'chip active' : 'chip'}
+            aria-pressed={layer.id === open}
+            data-testid={`layer-${layer.id}`}
+            onClick={() => onPick(layer.id)}
+          >
+            {t(layer.nameKey)}
+          </button>
+        ))}
+      </div>
+
+      {view ? (
+        <div className="layer-card" data-testid="layer-card" data-layer={view.id}>
+          <p className="panel-title" data-testid="layer-headline">
+            {t(`layer.${view.id}.headline`, {
+              n: view.n,
+              total: view.total,
+              produced: view.extra.produced ?? 0,
+              collected: view.extra.collected ?? 0,
+              days: view.extra.daysLeft ?? -1,
+              metres: view.extra.metres ?? 0,
+            })}
+          </p>
+          <p className="zone-note" data-testid="layer-sentence">
+            {t(view.def.sentenceKey)}
+          </p>
+          <ul className="layer-legend" data-testid="layer-legend">
+            {view.def.legend.map((key) => (
+              <li key={key}>{t(key)}</li>
+            ))}
+          </ul>
+          {view.def.buildCategory && onBuild ? (
+            <button type="button" className="primary" data-testid="layer-build" onClick={onBuild}>
+              {t('layer.build')}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="zone-note" data-testid="layer-empty">
+          {t('layer.pick')}
+        </p>
+      )}
+    </section>
+  );
+}

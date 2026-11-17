@@ -78,6 +78,10 @@ Status draft. Owner sign-off ☐.
 | Debt Free | repay 3 loans early |
 | Survivor | survive 5 outbreak nights |
 
+> REVIEW (2026-11-17): the **Survivor** badge needs outbreak mode, which the owner excluded from the MVP
+> (`outbreak-mode.md`, DECISIONS 2026-11-17). Defer this badge to after v1 with the rest of the feature; do not
+> build or award it in the MVP. The row is kept as written, not deleted.
+
 ## 20. Lifecycle
 Locked → In progress → Unlocked.
 

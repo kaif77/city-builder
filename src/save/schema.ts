@@ -36,6 +36,10 @@ export interface SavedZones {
  */
 export type SavedBuildings = unknown[];
 
+/** Save version 7: the utility buildings and the power lines (Phase 4). */
+export type SavedUtilities = unknown[];
+export type SavedPowerLines = unknown[];
+
 export interface SaveData {
   saveVersion: number;
   gameVersion: string;
@@ -44,6 +48,8 @@ export interface SaveData {
   roads: SavedRoads;
   zones: SavedZones;
   buildings: SavedBuildings;
+  utilities: SavedUtilities;
+  powerLines: SavedPowerLines;
   budget: { treasury: number };
   loans: unknown[];
   time: ClockState;
@@ -80,6 +86,8 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     roads: { nodes: [], edges: [], nextNode: 1, nextEdge: 1 },
     zones: { tiles: [] },
     buildings: [],
+    utilities: [],
+    powerLines: [],
     budget: { treasury: overrides.money ?? 100000 },
     loans: [],
     time: createClock(),

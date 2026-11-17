@@ -230,6 +230,7 @@ export function placeCommand(
     front: plan.front,
     paid: plan.price,
     placedDay: options.day,
+    noSewageDays: 0,
   };
   // The charge moves with the building, the same way a road's does: the command owns the money,
   // so one undo step gives back exactly what one placement took (spec §11).

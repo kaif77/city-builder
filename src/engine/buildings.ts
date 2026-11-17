@@ -64,6 +64,11 @@ export interface BuildingRecord {
   paid: number;
   /** The day it was placed; 0 when it grew. */
   placedDay: number;
+  /**
+   * Days this building has gone without sewage (sewage.md §2). Homes empty at 14; the building
+   * itself is never demolished.
+   */
+  noSewageDays: number;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
@@ -179,6 +184,7 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
     front: lot.frontage?.edge ?? null,
     paid: 0,
     placedDay: 0,
+    noSewageDays: 0,
   };
   world.buildings.push(building);
   for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);
@@ -192,6 +198,11 @@ export interface GrowthOptions {
   mode: ModeId;
   /** Overrides the stand-in demand (tests, and the dev panel later). */
   demand?: Demand;
+  /**
+   * Whether a building may take people in (Phase 4: no power or no water means inactive). A building
+   * that is inactive stays built and empty, and turns active by itself when supply arrives.
+   */
+  isActive?: (building: BuildingRecord) => boolean;
 }
 
 export interface GrowthEvents {
@@ -223,6 +234,9 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       continue;
     }
     if (building.moveInLeft > 0) {
+      // Owner rule 2026-11-17: a building with no power or water is inactive — nobody moves in.
+      // Construction itself never pauses for a utility.
+      if (options.isActive && !options.isActive(building)) continue;
       // People and jobs arrive **during** the move-in day, not in one jump at the end, so a
       // finished house fills up while the player watches (owner pacing report, 2026-11-16).
       building.moveInLeft = Math.max(0, building.moveInLeft - days);
@@ -387,6 +401,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       front: item.front === 'N' || item.front === 'S' || item.front === 'E' || item.front === 'W' ? item.front : null,
       paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
       placedDay: Number.isFinite(Number(item.placedDay)) ? Number(item.placedDay) : 0,
+      noSewageDays: Number.isFinite(Number(item.noSewageDays)) ? Number(item.noSewageDays) : 0,
     };
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);

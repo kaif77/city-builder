@@ -13,6 +13,10 @@ import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh } from './buildingMesh';
+import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
+import { buildLayerMesh } from './layerMesh';
+import { layerView, type LayerId } from '../engine/layers';
+import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/utilities';
 import { lotsOf } from '../engine/lots';
 import { PLACE_TOOL } from '../engine/placed';
 import { isZoneTool } from '../engine/zones';
@@ -55,6 +59,8 @@ interface Props extends SceneHandlers {
   clock: ClockState;
   elevation: boolean;
   homeSignal: number;
+  /** Which map layer is open (Phase 4), or null for none. */
+  layerId: LayerId | null;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
 }
@@ -343,6 +349,62 @@ export function CityScene(props: Props) {
       buildingVersion = world.buildingRevision;
       buildingMesh.geometry.dispose();
       buildingMesh.geometry = toGeometry(buildBuildingMesh(world));
+      needsDraw = true;
+    };
+
+    // Utilities (P-4.2 – 4.4): plants, pylons and the red badges, plus the tint of the open layer.
+    const utilityMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const utilityMesh = new THREE.Mesh(new THREE.BufferGeometry(), utilityMaterial);
+    utilityMesh.castShadow = true;
+    utilityMesh.receiveShadow = true;
+    utilityMesh.frustumCulled = false;
+    scene.add(utilityMesh);
+    const badgeMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const badgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), badgeMaterial);
+    badgeMesh.renderOrder = 5;
+    badgeMesh.frustumCulled = false;
+    scene.add(badgeMesh);
+    const layerMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    const layerMesh = new THREE.Mesh(new THREE.BufferGeometry(), layerMaterial);
+    layerMesh.renderOrder = 2;
+    layerMesh.frustumCulled = false;
+    scene.add(layerMesh);
+    let utilityVersion = '';
+    const syncUtilities = () => {
+      const key = `${world.utilityRevision}:${world.buildingRevision}`;
+      if (utilityVersion === key) return;
+      utilityVersion = key;
+      utilityMesh.geometry.dispose();
+      badgeMesh.geometry.dispose();
+      utilityMesh.geometry = toGeometry(buildUtilityMesh(world));
+      badgeMesh.geometry = toGeometry(buildBadgeMesh(world, solveUtilities(world).affected));
+      needsDraw = true;
+    };
+    let layerKey = '';
+    const syncLayer = () => {
+      const wanted = propsRef.current.layerId;
+      const key = `${wanted ?? ''}:${world.revision}`;
+      if (layerKey === key) return;
+      layerKey = key;
+      layerMesh.geometry.dispose();
+      layerMesh.geometry = wanted
+        ? toGeometry(buildLayerMesh(world, layerView(world, wanted)))
+        : new THREE.BufferGeometry();
+      layerMesh.visible = Boolean(wanted);
       needsDraw = true;
     };
 
@@ -841,7 +903,13 @@ export function CityScene(props: Props) {
       } else if (
         event.button === 0 &&
         tool &&
-        (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === 'bulldoze' || tool === PLACE_TOOL)
+        (isTerrainTool(tool) ||
+          isRoadTool(tool) ||
+          isZoneTool(tool) ||
+          tool === 'bulldoze' ||
+          tool === PLACE_TOOL ||
+          tool === POWER_LINE_TOOL ||
+          tool === POWER_PLACE_TOOL)
       ) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
@@ -868,6 +936,8 @@ export function CityScene(props: Props) {
           (isRoadTool(propsRef.current.armedTool) ||
             propsRef.current.armedTool === 'bulldoze' ||
             propsRef.current.armedTool === PLACE_TOOL ||
+            propsRef.current.armedTool === POWER_PLACE_TOOL ||
+            propsRef.current.armedTool === POWER_LINE_TOOL ||
             isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {
@@ -890,7 +960,7 @@ export function CityScene(props: Props) {
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
       // A bulldoze drag ends through the stroke path, so the click that follows must not act again.
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze') return;
+      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze' || tool === POWER_LINE_TOOL) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };
@@ -1039,6 +1109,8 @@ export function CityScene(props: Props) {
       syncZones();
       syncLots();
       syncBuildings();
+      syncUtilities();
+      syncLayer();
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {

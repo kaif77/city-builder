@@ -21,12 +21,12 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
 | Zoning | [zoning.md](zoning.md) | 3 | tested (Phase 3 slice, 2026-11-16: every rule, every brush, refusals, lots, 60-day decay, wrong-zone mark; **utilities are Phase 4** behind the data flag, **wrong-zone abandonment is Phase 7**) | 21/21 |
 | Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | tested (Phase 3 slice, 2026-11-16: construction, move-in, refusal rows, placed cards, stretch / wing / cut / move, refunds; **levels and decline are Phase 7**) | 21/21 |
-| Power | [power.md](power.md) | 4 | draft | 21/21 |
-| Water | [water.md](water.md) † | 4 | draft | 21/21 |
-| Sewage | [sewage.md](sewage.md) † | 4 | draft | 21/21 |
-| Garbage | [garbage.md](garbage.md) | 4 | draft | 21/21 |
-| Pollution | [pollution.md](pollution.md) | 4 | draft | 21/21 |
-| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | draft | 21/21 |
+| Power | [power.md](power.md) | 4 | approved (2026-11-17; need to operate, never to build) | 21/21 |
+| Water | [water.md](water.md) † | 4 | approved (2026-11-17; need to operate, never to build) | 21/21 |
+| Sewage | [sewage.md](sewage.md) † | 4 | approved (2026-11-17; never blocks, −10 happiness, homes empty after 14 days) | 21/21 |
+| Garbage | [garbage.md](garbage.md) | 4 | approved (2026-11-17; coverage only in Phase 4, trucks Phase 11) | 21/21 |
+| Pollution | [pollution.md](pollution.md) | 4 | approved (2026-11-17; roads + industry noise only, wind fixed east) | 21/21 |
+| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | approved (2026-11-17; Phase 4 builds the six utility layers) | 21/21 |
 | Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | draft | 21/21 |
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | draft | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | draft | 21/21 |
@@ -67,6 +67,16 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
+
+**Phase 4 note (2026-11-17):** the owner approved all six Phase 4 specs as written, with three corrections recorded
+in the specs and in `docs/DECISIONS.md`: **(1)** power, water and sewage **never block building** — they block
+**use**; a finished building with no power or water sits inactive (no residents, jobs or tax) and one HUD counter
+covers all three utilities; sewage instead costs −10 happiness and empties homes after 14 days. **(2)** garbage is
+**coverage only** in Phase 4 (facility circle + an existing road route, no trucks) and noise comes from **roads by
+type and industry only** — trucks, truck routing, traffic exhaust and airport/rail noise move to **Phase 11**, and
+weather-driven wind to **Phase 15**. **(3)** open questions closed: no batteries in v1, plant table approved,
+drought Tough-only, landfill → park approved at 5,000 ◉. Rows moved out of Phase 4 are listed per spec under
+"Moved to a later phase".
 
 **Phase 2 note (2026-11-16):** the four Phase 2 specs are **tested (Phase 2 slice)**. Every rule, variant row and transition the phase owns has a passing unit or browser test. Rows owned by a later phase are listed so nothing is silently missing: road **wear** (decided 2026-11-13: not in v1), **Wrecked** roads and bridges plus the repair tool (Phase 10), toll roads / player-set speed limits / per-lane painting (not in v1), **Replace / Repaint** (owner question, the specs are silent), **traffic control** — signals, stop and give-way signs, no-left-turn (Phase 11), raised crossings on pedestrian arms (Phase 11 look), and grown-building refunds / service-landmark confirms in `bulldoze-undo` (Phase 3 / Phase 6). Junction-on-a-bridge (`msg.junctions.onBridge`) is listed in the junctions spec but **nothing enforces it**; it is marked REVIEW and belongs with Phase 11 traffic. Details: `docs/reviews/f-2.6b-for-claude-review.md` §5.
 
