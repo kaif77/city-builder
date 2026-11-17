@@ -1,0 +1,78 @@
+{
+  "_note": "Every number the loan and credit rules use (P-5.5). Sizes and interest come from the approved loans-credit spec §19; the rest are starting values the owner can tune. Nothing here lives in code.",
+  "maxActive": 3,
+  "earlyPayoffFeePct": 2,
+  "sizes": [
+    {
+      "id": "small",
+      "nameKey": "bank.loans.size.small",
+      "amount": 25000,
+      "interestPct": 5,
+      "termDays": 20,
+      "unlockResidents": 0,
+      "bond": false
+    },
+    {
+      "id": "medium",
+      "nameKey": "bank.loans.size.medium",
+      "amount": 100000,
+      "interestPct": 8,
+      "termDays": 40,
+      "unlockResidents": 2000,
+      "bond": false
+    },
+    {
+      "id": "large",
+      "nameKey": "bank.loans.size.large",
+      "amount": 300000,
+      "interestPct": 12,
+      "termDays": 80,
+      "unlockResidents": 6000,
+      "bond": false
+    },
+    {
+      "id": "bond",
+      "nameKey": "bank.loans.size.bond",
+      "amount": 1000000,
+      "interestPct": 6,
+      "termDays": 365,
+      "unlockResidents": 10000,
+      "bond": true
+    }
+  ],
+  "rating": {
+    "_note": "The rating ladder, worst first. Interest is in points added to a loan's own rate; 'allowed' is which products the bank still sells at that rating (loans-credit spec §19).",
+    "start": "A",
+    "steps": ["D", "C", "B", "A", "AA", "AAA"],
+    "interestAdjust": {
+      "D": 0,
+      "C": 4,
+      "B": 2,
+      "A": 0,
+      "AA": -1,
+      "AAA": -2
+    },
+    "allowed": {
+      "D": [],
+      "C": ["small"],
+      "B": ["small", "medium"],
+      "A": ["small", "medium", "large", "bond"],
+      "AA": ["small", "medium", "large", "bond"],
+      "AAA": ["small", "medium", "large", "bond"]
+    },
+    "labelKeys": {
+      "D": "bank.rating.bad",
+      "C": "bank.rating.poor",
+      "B": "bank.rating.fair",
+      "A": "bank.rating.good",
+      "AA": "bank.rating.veryGood",
+      "AAA": "bank.rating.excellent"
+    },
+    "onTimeDaysToRise": 30,
+    "debtToIncomeYears": 3
+  },
+  "modes": {
+    "_note": "loans-credit spec §9: Tough adds two interest points to every loan.",
+    "toughInterestAdd": 2
+  }
+}

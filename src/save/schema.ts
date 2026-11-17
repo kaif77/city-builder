@@ -2,6 +2,7 @@ import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
 import type { SavedEconomy } from '../engine/budget';
+import { defaultCredit } from '../engine/loans';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -47,6 +48,9 @@ export interface SavedBudget {
   treasury: number;
   economy: SavedEconomy;
 }
+
+/** Kept in the file shape for saves written before P-5.5; the live loans live in the economy block. */
+export type LegacyLoans = unknown[];
 
 export interface SaveData {
   saveVersion: number;
@@ -106,10 +110,13 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
           industry: budgetConfig.taxes.defaultRate,
         },
         funding: {},
+        loans: [],
+        credit: defaultCredit(),
         warning: 'none',
         warningDays: 0,
       },
     },
+    // Kept empty for older save files; the live list is `budget.economy.loans` since P-5.5.
     loans: [],
     time: createClock(),
     preferences: { language: overrides.language ?? 'en' },

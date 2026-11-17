@@ -2147,3 +2147,150 @@ button.primary:hover:not(:disabled) {
   font-size: 0.76rem;
   opacity: 0.8;
 }
+
+/* Phase 5, P-5.5: the Budget panel's Bank tab — the rating badge, active loans, the offers. */
+.loan-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.15rem;
+}
+
+.loan-rating-badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  background: #2f8f57;
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+.loan-rating.bad .loan-rating-badge {
+  background: #c0392b;
+}
+
+.loan-rating-word {
+  font-weight: 600;
+}
+
+.loan-rating-count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.loan-heading {
+  margin: 0.45rem 0 0.15rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.budget-panel .loan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.loan-row,
+.loan-offer {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    'name amount button'
+    'detail detail detail';
+  align-items: center;
+  gap: 0.1rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.loan-offer.locked {
+  opacity: 0.75;
+}
+
+.loan-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.loan-amount,
+.loan-owed {
+  grid-area: amount;
+  font-variant-numeric: tabular-nums;
+}
+
+.loan-take,
+.loan-payoff {
+  grid-area: button;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+
+.loan-take:disabled,
+.loan-payoff:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.loan-detail,
+.loan-terms,
+.loan-daily {
+  grid-area: detail;
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+
+.loan-offer {
+  grid-template-areas:
+    'name amount button'
+    'terms terms terms'
+    'daily daily daily';
+}
+
+/* A loan fits a phone: the name gets the whole line, then the money and the button. */
+.loan-row {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    'name'
+    'owed'
+    'button'
+    'detail'
+    'short';
+}
+
+.loan-row .loan-owed {
+  grid-area: owed;
+}
+
+.loan-row .loan-payoff {
+  grid-area: button;
+  justify-self: start;
+  margin-top: 0.15rem;
+}
+
+.loan-row .loan-short {
+  grid-area: short;
+}
+
+.loan-offer .loan-terms {
+  grid-area: terms;
+}
+
+.loan-offer .loan-daily,
+.loan-offer .loan-short {
+  grid-area: daily;
+}
+
+.loan-short {
+  grid-area: detail;
+  font-size: 0.74rem;
+  color: #c0392b;
+}

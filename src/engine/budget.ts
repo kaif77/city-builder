@@ -2,6 +2,16 @@ import budgetConfig from '../data/budget.json';
 import { roadType } from './roads';
 import { utilityCard } from './utilities';
 import { defaultFunding, fundingLevel, fundingShare, FUNDING_SERVICES, type FundingLevels } from './funding';
+import {
+  closeLoans,
+  defaultCredit,
+  loadCredit,
+  loadLoans,
+  loansToSave,
+  type CreditState,
+  type LoanDay,
+  type LoanRecord,
+} from './loans';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
 
@@ -30,6 +40,10 @@ export interface EconomyState {
   taxRates: TaxRates;
   /** Service funding 0–100 per service (P-5.3), keyed by the ids in `budget.json → funding.services`. */
   funding: FundingLevels;
+  /** The loans the city is carrying (P-5.5); at most `loans.json → maxActive`. */
+  loans: LoanRecord[];
+  /** The credit rating and its counters (P-5.5). */
+  credit: CreditState;
   warning: WarningStage;
   /** Days in a row the treasury has ended below zero, read by the warning ladder. */
   warningDays: number;
@@ -44,7 +58,14 @@ export function defaultTaxRates(): TaxRates {
 
 /** Owner decision 2026-11-17: a new city starts at 5 % on all four sliders and full funding. */
 export function defaultEconomy(): EconomyState {
-  return { taxRates: defaultTaxRates(), funding: defaultFunding(), warning: 'none', warningDays: 0 };
+  return {
+    taxRates: defaultTaxRates(),
+    funding: defaultFunding(),
+    loans: [],
+    credit: defaultCredit(),
+    warning: 'none',
+    warningDays: 0,
+  };
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -193,23 +214,28 @@ export interface BudgetDay {
   expenses: number;
   net: number;
   treasury: number;
+  /** What the bank took today, or null when there was nothing to take (P-5.5). */
+  loans: LoanDay | null;
 }
 
 /**
- * The midnight close: take the taxes, pay the upkeep, move the treasury once. Returns null in
- * Sandbox, where nothing is charged. Not an undoable command (budget-taxes §11): undoing a road
- * never refunds a day of upkeep.
+ * The midnight close: take the taxes, pay the upkeep, pay the bank, move the treasury once. Returns
+ * null in Sandbox, where nothing is charged. Not an undoable command (budget-taxes §11): undoing a
+ * road never refunds a day of upkeep.
  */
 export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   if (world.treasury === null) return null;
   const income = collectTaxes(world).total;
   const expenses = payUpkeep(world).total;
   const net = round2(income - expenses);
-  const treasury = round2(world.treasury + net);
-  world.treasury = treasury;
+  world.treasury = round2(world.treasury + net);
+  // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
+  // treasury into the red — that is exactly the missed payment the spec describes.
+  const loans = closeLoans(world, income);
+  const treasury = world.treasury ?? 0;
   world.economy.warningDays = treasury < 0 ? world.economy.warningDays + 1 : 0;
   if (treasury >= 0) world.economy.warning = 'none';
-  return { day, income, expenses, net, treasury };
+  return { day, income, expenses, net, treasury, loans };
 }
 
 /**
@@ -263,6 +289,8 @@ export type { FundingLevels, FundingService } from './funding';
 export interface SavedEconomy {
   taxRates: TaxRates;
   funding: Record<string, number>;
+  loans: LoanRecord[];
+  credit: CreditState;
   warning: WarningStage;
   warningDays: number;
 }
@@ -271,6 +299,8 @@ export function economyToSave(world: TerrainWorld): SavedEconomy {
   return {
     taxRates: { ...world.economy.taxRates },
     funding: { ...world.economy.funding },
+    loans: loansToSave(world),
+    credit: { ...world.economy.credit },
     warning: world.economy.warning,
     warningDays: world.economy.warningDays,
   };
@@ -295,6 +325,10 @@ export function applySavedEconomy(world: TerrainWorld, saved: unknown): void {
       industry: clampRate(rates.industry, fallback.industry),
     },
     funding: loadFunding(raw.funding),
+    // P-5.5: a save from before this piece has neither field, and loads as debt-free at the
+    // starting rating.
+    loans: loadLoans(raw.loans),
+    credit: loadCredit(raw.credit),
     warning: raw.warning === 'first' || raw.warning === 'second' ? raw.warning : 'none',
     warningDays: Number.isFinite(Number(raw.warningDays)) ? Math.max(0, Math.floor(Number(raw.warningDays))) : 0,
   };

@@ -142,6 +142,13 @@
       "blockedByLater": "Can't undo: something was built here since.",
       "failed": "That undo didn't work. Nothing changed."
     },
+    "loans": {
+      "max": "You already have {n} loans. Pay one off first.",
+      "rating": "The bank won't lend at this credit rating.",
+      "short": "You're {amount} short. Payments come out on their own.",
+      "sandbox": "No loans in Sandbox.",
+      "unknown": "That loan is not here any more."
+    },
     "lock": {
       "style": "This style unlocks at {n} residents.",
       "population": "Unlocks at {n} residents.",
@@ -561,7 +568,12 @@
     "sewageEmpty": "Homes emptied: no sewage for {n} of them",
     "utilityWaiting": "A new building is waiting for its utility",
     "utilityNoRoad": "{name} needs a road beside it to run",
-    "balance": "Yesterday's balance: {amount}"
+    "balance": "Yesterday's balance: {amount}",
+    "loanTaken": "The bank lent you {amount}.",
+    "loanPaidOff": "Loan paid off · {amount} interest saved",
+    "loanRepaid": "A loan is finished",
+    "ratingUp": "Your credit rating is now {rating}.",
+    "ratingDown": "Your credit rating fell to {rating}."
   },
   "junction": {
     "popover": {
@@ -579,6 +591,7 @@
     }
   },
   "cmd": {
+    "loan": "Loan",
     "terrain": "Terrain edit",
     "road": "Road",
     "roundabout": "Roundabout",
@@ -991,6 +1004,35 @@
       "grumble": "Residents grumble about services funded below {n}%.",
       "notBuilt": "Not built yet",
       "hint": "A cut service costs less and covers less. Below {n}% residents grumble; at 0% they are angry."
+    },
+    "loans": {
+      "tab": "Loans",
+      "active": "Your loans",
+      "offer": "Borrow",
+      "none": "No loans. The bank is ready when you need it.",
+      "count": "{n} of {max} loans",
+      "take": "Take it",
+      "terms": "{pct}% interest, {days} days",
+      "owed": "{amount} to pay",
+      "detail": "{amount} a day, {days} days left, {paid} interest so far",
+      "payOff": "Pay off {amount}",
+      "payOffSaves": "Settling today saves {amount} in interest",
+      "ratingHint": "{days} days of on-time payments raise the rating; a day in the red or debts over {years} years of income lower it. You owe {owed} today.",
+      "hint": "Up to {max} loans at once. Every payment comes out on its own at midnight.",
+      "size": {
+        "small": "Small loan",
+        "medium": "Medium loan",
+        "large": "Large loan",
+        "bond": "City bond"
+      }
+    },
+    "rating": {
+      "excellent": "Excellent",
+      "veryGood": "Very good",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "bad": "Bad"
     }
   }
 }

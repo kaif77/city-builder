@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultFunding } from '../engine/funding';
+import { loansReport, planLoan, takeLoanCommand } from '../engine/loans';
+import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { BudgetPanel } from './BudgetPanel';
 
@@ -31,11 +33,14 @@ const baseProps = {
   income,
   funding,
   costs,
+  loans: loansReport(flatWorld({ size: 16, mode: 'classic' })),
   mode: 'classic' as const,
   money: 100_000,
   formatMoney: (value: number) => `◉ ${value}`,
   onRate: () => undefined,
   onFunding: () => undefined,
+  onTakeLoan: () => undefined,
+  onPayOff: () => undefined,
   onClose: () => undefined,
 };
 
@@ -114,5 +119,56 @@ describe('the Budget panel funding tab (P-5.3)', () => {
     render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
     fireEvent.click(screen.getByTestId('budget-tab-funding'));
     expect(screen.getByTestId('funding-cost-utilities').textContent).toBe('Free in Sandbox');
+  });
+});
+
+describe('the Budget panel loans tab (P-5.5)', () => {
+  it('has no bank in Sandbox (loans-credit §9)', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} mode="sandbox" money={null} />);
+    expect(screen.queryByTestId('budget-tab-loans')).toBeNull();
+  });
+
+  it('shows the rating, the four offers and what blocks the locked ones', () => {
+    render(<BudgetPanel {...baseProps} rates={rates} />);
+    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    expect(screen.getByTestId('credit-rating-value').textContent).toBe('A');
+    expect(screen.getByTestId('credit-rating-word').textContent).toBe('Good');
+    expect(screen.getByTestId('loan-count').textContent).toBe('0 of 3 loans');
+    expect(screen.getByTestId('loans-empty')).toBeTruthy();
+    expect(screen.getByTestId('loan-terms-small').textContent).toBe('5% interest, 20 days');
+    expect(screen.getByTestId('loan-daily-small').textContent).toContain('◉ 1312.5');
+    expect((screen.getByTestId('loan-take-small') as HTMLButtonElement).disabled).toBe(false);
+    // Medium needs 2,000 residents, so it cannot be taken yet.
+    expect((screen.getByTestId('loan-take-medium') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('loan-locked-medium').textContent).toContain('Unlocks at');
+    expect(screen.getByTestId('loan-locked-bond').textContent).toContain('Unlocks at');
+  });
+
+  it('reports the picked loan', () => {
+    const onTakeLoan = vi.fn();
+    render(<BudgetPanel {...baseProps} rates={rates} onTakeLoan={onTakeLoan} />);
+    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    fireEvent.click(screen.getByTestId('loan-take-small'));
+    expect(onTakeLoan).toHaveBeenCalledWith('small');
+  });
+
+  it('shows an active loan, its payoff price and says when the city is short', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    const plan = planLoan(world, 'small');
+    takeLoanCommand(world, plan, 1).do();
+    const report = loansReport(world);
+    const onPayOff = vi.fn();
+    render(<BudgetPanel {...baseProps} rates={rates} loans={report} onPayOff={onPayOff} />);
+    fireEvent.click(screen.getByTestId('budget-tab-loans'));
+    expect(screen.getByTestId('loan-count').textContent).toBe('1 of 3 loans');
+    expect(screen.getByTestId('loan-owed-loan-1').textContent).toContain('◉ 26250');
+    fireEvent.click(screen.getByTestId('loan-payoff-loan-1'));
+    expect(onPayOff).toHaveBeenCalledWith('loan-1');
+
+    // With 100 coins in the treasury the fee cannot be paid: the button waits and says how short.
+    render(<BudgetPanel {...baseProps} rates={rates} loans={report} money={100} />);
+    fireEvent.click(screen.getAllByTestId('budget-tab-loans')[1]);
+    expect((screen.getAllByTestId('loan-payoff-loan-1')[1] as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByTestId('loan-short-loan-1')[0].textContent).toContain("You're");
   });
 });

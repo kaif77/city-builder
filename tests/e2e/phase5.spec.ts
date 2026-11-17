@@ -195,6 +195,66 @@ test.describe('Phase 5 — the money close', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the loans tab lends the money, refuses a fourth loan, and pays one off', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley' });
+    await page.getByTestId('speed-pause').click();
+
+    const treasury = () =>
+      page.evaluate(
+        () => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury,
+      );
+
+    await page.getByTestId('money').click();
+    await page.getByTestId('budget-tab-loans').click();
+    await expect(page.getByTestId('credit-rating-value')).toHaveText('A');
+    await expect(page.getByTestId('credit-rating-word')).toHaveText('Good');
+    await expect(page.getByTestId('loan-count')).toHaveText('0 of 3 loans');
+    await expect(page.getByTestId('loans-empty')).toBeVisible();
+
+    const before = await treasury();
+    await page.getByTestId('loan-take-small').click();
+    expect(await treasury()).toBe(before + 25000);
+    await expect(page.getByTestId('loan-count')).toHaveText('1 of 3 loans');
+    await expect(page.getByTestId('toast')).toContainText('The bank lent you');
+
+    // Two more, then the bank says no (loans-credit §3).
+    await page.getByTestId('loan-take-small').click();
+    await page.getByTestId('loan-take-small').click();
+    await expect(page.getByTestId('loan-count')).toHaveText('3 of 3 loans');
+    await expect(page.getByTestId('loan-take-small')).toBeDisabled();
+    await expect(page.getByTestId('loan-locked-small')).toContainText('You already have 3 loans');
+
+    // A phone has to fit the offer card too.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('loan-offer-small').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-loans-1440.png' });
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'docs/reviews/img/ui-loans-375.png' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(250);
+
+    // Pay one off early: the principal plus the 2 % fee, and the interest it saved.
+    const loanId = await page.evaluate(
+      () =>
+        (window as unknown as { __terra: { world: { economy: { loans: Array<{ id: string }> } } } }).__terra.world
+          .economy.loans[0].id,
+    );
+    const owedBefore = await treasury();
+    await page.getByTestId(`loan-payoff-${loanId}`).click();
+    expect(await treasury()).toBe(owedBefore - 25500);
+    await expect(page.getByTestId('loan-count')).toHaveText('2 of 3 loans');
+    await expect(page.getByTestId('toast')).toContainText('Loan paid off');
+    expect(errors).toEqual([]);
+  });
+
   test('the funding tab cuts a service and says it is grumbling', async ({ page }) => {
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });

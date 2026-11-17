@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
 import type { EconomyState } from './budget';
 import { defaultFunding } from './funding';
+import { defaultCredit } from './loans';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
@@ -130,6 +131,8 @@ export class TerrainWorld {
       industry: budgetConfig.taxes.defaultRate,
     },
     funding: defaultFunding(),
+    loans: [],
+    credit: defaultCredit(),
     warning: 'none',
     warningDays: 0,
   };

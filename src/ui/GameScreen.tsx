@@ -84,6 +84,7 @@ import {
   type UtilityCategoryId,
 } from '../engine/utilities';
 import { closeDay, collectTaxes, fundingCosts, setFunding, setTaxRate, type TaxZone } from '../engine/budget';
+import { loansReport, payOffLoan, planLoan, takeLoanCommand } from '../engine/loans';
 import { layerView, type LayerId } from '../engine/layers';
 import {
   PLACE_TOOL,
@@ -513,6 +514,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           .join(', ');
       }
       if (typeof out.cost === 'number') out.cost = formatMoney(out.cost);
+      // A loan message names money too (`msg.loans.short`), never a bare number.
+      if (typeof out.amount === 'number') out.amount = formatMoney(out.amount);
       return out;
     },
     [t, formatMoney],
@@ -642,6 +645,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     }
     if (!closed) return;
     showToast(t('toast.balance', { amount: formatMoney(closed.net) }));
+    // The bank's part of the close (P-5.5): name the payment the player did not have to remember,
+    // and speak up when the rating moves.
+    if (closed.loans) {
+      if (closed.loans.repaid.length > 0) showToast(t('toast.loanRepaid'));
+      if (closed.loans.ratingAfter !== closed.loans.ratingBefore) {
+        const up = closed.loans.ratingAfter.length > closed.loans.ratingBefore.length;
+        showToast(t(up ? 'toast.ratingUp' : 'toast.ratingDown', { rating: closed.loans.ratingAfter }));
+      }
+    }
     afterHistory();
   }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
 
@@ -1551,6 +1563,40 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       afterHistory();
     },
     [afterHistory, world],
+  );
+
+  /**
+   * Taking a loan (P-5.5) is one undo step (loans-credit §11): the bus keeps it, and the command
+   * refuses the undo once anything has been paid for since the money arrived.
+   */
+  const takeLoan = useCallback(
+    (sizeId: string) => {
+      const plan = planLoan(world, sizeId);
+      if (!plan.allowed) {
+        showToast(reasonText(plan.reasonKey ?? 'msg.loans.rating', plan.reasonVars));
+        return;
+      }
+      busRef.current.execute(takeLoanCommand(world, plan, clockRef.current.day));
+      showToast(t('toast.loanTaken', { amount: formatMoney(plan.amount) }));
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
+  );
+
+  /** Paying a loan off today (P-5.5): the principal left plus the fee, or the short message. */
+  const payOff = useCallback(
+    (loanId: string) => {
+      const result = payOffLoan(world, loanId);
+      if (!result.ok) {
+        showToast(reasonText(result.reasonKey ?? 'msg.loans.unknown', result.reasonVars));
+        return;
+      }
+      showToast(t('toast.loanPaidOff', { amount: formatMoney(result.saved ?? 0) }));
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
   );
 
   /** One layer at a time (map-layers.md); picking the open one closes it. */
@@ -2473,11 +2519,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           income={collectTaxes(world).byZone}
           funding={world.economy.funding}
           costs={fundingCosts(world)}
+          loans={loansReport(world)}
           mode={world.meta.mode}
           money={world.treasury}
           formatMoney={formatMoney}
           onRate={changeTaxRate}
           onFunding={changeFunding}
+          onTakeLoan={takeLoan}
+          onPayOff={payOff}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'roads' ? (
