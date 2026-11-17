@@ -138,4 +138,46 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     await expect(page.getByTestId('tool-panel')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test('Roads, Terrain and Zones share the header layout, hotkey chip and help toggle', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+
+    for (const panel of ['roads', 'terrain', 'zones']) {
+      await page.locator(`[data-category="${panel}"]`).click();
+      const tool = page.getByTestId('tool-panel');
+      await expect(tool).toHaveAttribute('data-panel', panel);
+      await expect(tool.locator('.place-hotkey')).not.toBeEmpty();
+      const helpId = `${panel === 'roads' ? 'road' : panel === 'terrain' ? 'terrain' : 'zone'}-help`;
+      await expect(page.getByTestId(helpId)).toBeHidden();
+      await page.getByTestId(`${helpId}-toggle`).click();
+      await expect(page.getByTestId(helpId)).toBeVisible();
+      await expect(page.getByTestId(helpId)).toContainText('How');
+      await page.getByTestId(`${helpId}-toggle`).click();
+      await expect(page.getByTestId(helpId)).toBeHidden();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('Roads, Terrain and Zones fit a 375 px phone', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 375, height: 780 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+
+    for (const panel of ['roads', 'terrain', 'zones']) {
+      await page.locator(`[data-category="${panel}"]`).click();
+      const box = await page.getByTestId('tool-panel').boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect(box?.width ?? 999).toBeLessThanOrEqual(375);
+      await expect(page.locator('nav.bottom-bar')).toBeVisible();
+      await page.getByTestId('panel-close').click();
+      await expect(page.getByTestId('tool-panel')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
 });

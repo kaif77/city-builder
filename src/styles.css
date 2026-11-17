@@ -1715,6 +1715,14 @@ button.primary:hover:not(:disabled) {
   flex-wrap: wrap;
   gap: 0.35rem 0.8rem;
 }
+.road-panel .panel-header,
+.terrain-panel .panel-header,
+.zone-panel .panel-header {
+  gap: 0.35rem 0.8rem;
+}
+.terrain-panel .panel-header .place-icon-button {
+  padding: 0;
+}
 .place-title {
   display: flex;
   align-items: center;
@@ -1870,6 +1878,7 @@ button.primary:hover:not(:disabled) {
   background: var(--paper-2);
   cursor: pointer;
 }
+
 .place-help {
   margin-top: 0.45rem;
   padding: 0.55rem 0.7rem;

@@ -425,6 +425,8 @@
     "advanced": "Advanced"
   },
   "terrain": {
+    "help": "How terrain tools work",
+    "helpText": "Pick a tool, then drag across the map; the outline is green where the change is allowed and red with the reason where it is not. Brush size and strength shape the stroke, and Elevation shows the height bands. Every stroke is one undo step.",
     "group": {
       "land": "Land",
       "water": "Water",
@@ -585,6 +587,8 @@
     "budget": "Budget"
   },
   "road": {
+    "help": "How road tools work",
+    "helpText": "Pick a road type and drag to draw it; Shape, Profile, Level and Sides change how the next road is built. Drag over an existing road to upgrade it, or use the roundabout tool on a junction. Esc or a right-click drops a stroke before you let go.",
     "type": {
       "street": "Street",
       "oneWay1": "One-way street",
@@ -730,6 +734,8 @@
     }
   },
   "zone": {
+    "help": "How zoning works",
+    "helpText": "Pick a zone type and a density, then drag a rectangle. Rectangle paints the whole box, Fill covers a closed block, and Paint follows your pointer cell by cell. De-zone uses the same brushes. Cells need a road within four tiles.",
     "type": {
       "homes": "Homes",
       "shops": "Shops",

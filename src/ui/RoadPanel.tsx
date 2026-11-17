@@ -15,6 +15,7 @@ import {
 } from '../engine/roads';
 import type { ModeId } from '../engine/world';
 import { SURFACES } from '../render/roadLook';
+import { bindingForAction } from './hotkeys';
 import { RoadGlyph } from './RoadGlyph';
 
 interface Props {
@@ -96,6 +97,7 @@ export function RoadPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const selectedType = ROAD_TYPES.find((type) => type.id === selected);
   const [tab, setTab] = useState<string>(selectedType?.tab ?? ROAD_TABS[0]);
   const types = ROAD_TYPES.filter((type) => type.tab === tab);
@@ -178,7 +180,10 @@ export function RoadPanel({
   return (
     <section className="tool-panel terrain-panel road-panel" data-testid="tool-panel" data-panel="roads">
       <header className="panel-header">
-        <h2>{t('bar.roads')}</h2>
+        <div className="place-title">
+          <h2>{t('bar.roads')}</h2>
+          <kbd className="place-hotkey">{bindingForAction('tools.roads') ?? ''}</kbd>
+        </div>
         <button
           type="button"
           className="road-collapse"
@@ -207,9 +212,28 @@ export function RoadPanel({
             ))}
           </div>
         )}
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="road-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="road-help"
+            aria-label={t('road.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       {collapsed ? null : (
@@ -385,6 +409,10 @@ export function RoadPanel({
       >
         {liveText}
       </p>
+      <div id="road-help" className="place-help" data-testid="road-help" hidden={!helpOpen}>
+        <strong>{t('road.help')}</strong>
+        <p className="zone-note">{t('road.helpText')}</p>
+      </div>
     </section>
   );
 }

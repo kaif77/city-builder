@@ -233,6 +233,18 @@ test('the new Utilities panel (wide bar with thumbnails)', async ({ page }) => {
   await page.screenshot({ path: `${OUT}/ui-utilities-panel-375.png` });
 });
 
+test('the Road, Terrain and Zone panel headers', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  for (const panel of ['roads', 'terrain', 'zones']) {
+    await page.locator(`[data-category="${panel}"]`).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/ui-${panel}-panel-1440.png` });
+  }
+});
+
 test('P-5.2 the Budget panel taxes tab', async ({ page }) => {
   test.setTimeout(180_000);
   await startCity(page, { mode: 'classic', path: '/?quality=high' });
