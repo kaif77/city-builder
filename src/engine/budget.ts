@@ -14,6 +14,7 @@ import {
   type LoanRecord,
 } from './loans';
 import { advanceWarning, type WarningDay } from './ladder';
+import { serviceCard, serviceDef, serviceUpkeep } from './services';
 import {
   defaultPolicies,
   expireDecrees,
@@ -148,6 +149,8 @@ export interface UpkeepBreakdown {
   buildings: number;
   utilities: number;
   roads: number;
+  /** Service buildings (Phase 6): each one's upkeep at its service's funding level. */
+  services: number;
   total: number;
 }
 
@@ -176,11 +179,13 @@ export function payUpkeep(world: TerrainWorld): UpkeepBreakdown {
   for (const edge of world.roads.edges.values()) {
     roads += (roadType(edge.typeId)?.upkeepPerTile ?? 0) * edge.cells.length * roadShare;
   }
+  const services = round2(world.services.reduce((sum, record) => sum + serviceUpkeep(record, world.economy.funding), 0));
   return {
     buildings: round2(buildings),
     utilities: round2(utilities),
     roads: round2(roads),
-    total: round2(buildings + utilities + roads),
+    services,
+    total: round2(buildings + utilities + roads + services),
   };
 }
 
@@ -206,6 +211,14 @@ export function fundingCosts(world: TerrainWorld): Record<string, FundingCost> {
     roads += (roadType(edge.typeId)?.upkeepPerTile ?? 0) * edge.cells.length;
   }
   const base: Record<string, number> = { utilities: round2(utilities), roads: round2(roads) };
+  // Phase 6: the five services with buildings now cost money, at full price before funding.
+  for (const record of world.services) {
+    if (record.switchedOff || record.daysLeft > 0) continue;
+    const card = serviceCard(record.cardId);
+    const fundingId = card ? (serviceDef(card.serviceId)?.fundingId ?? null) : null;
+    if (!card || !fundingId) continue;
+    base[fundingId] = round2((base[fundingId] ?? 0) + card.upkeep);
+  }
   const costs: Record<string, FundingCost> = {};
   for (const service of FUNDING_SERVICES) {
     const full = base[service.id] ?? 0;
@@ -326,6 +339,7 @@ export interface ExpenseLines {
   buildings: number;
   utilities: number;
   roads: number;
+  services: number;
   policies: number;
   loans: number;
   total: number;
@@ -369,6 +383,7 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
       buildings: upkeep.buildings,
       utilities: upkeep.utilities,
       roads: upkeep.roads,
+      services: upkeep.services,
       policies,
       loans,
       total,

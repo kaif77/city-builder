@@ -272,6 +272,10 @@
     },
     "garbage": {
       "landfillSite": "Landfills need flat dry ground."
+    },
+    "services": {
+      "lastOne": "That was the only one of its service: nobody has it now.",
+      "maxEquip": "This building is fully equipped."
     }
   },
   "demo": {
@@ -588,7 +592,11 @@
     "policyOn": "{name} is now in force.",
     "policyOff": "{name} is lifted.",
     "decreeUsed": "{name} for today",
-    "decreePaid": "{name} for today · {amount}"
+    "decreePaid": "{name} for today · {amount}",
+    "servicePlaced": "{name} built for {cost}.",
+    "servicePlacedFree": "{name} built.",
+    "serviceReady": "{name} is ready.",
+    "serviceRemoved": "Service building removed."
   },
   "junction": {
     "popover": {
@@ -622,7 +630,8 @@
     "move": "Move",
     "utility": "Utility",
     "powerLine": "Power line",
-    "budget": "Budget"
+    "budget": "Budget",
+    "service": "Service building"
   },
   "road": {
     "help": "How road tools work",
@@ -1069,7 +1078,7 @@
         "small": "Small loan",
         "medium": "Medium loan",
         "large": "Large loan",
-          "bond": "City bond"
+        "bond": "City bond"
       }
     },
     "policies": {
@@ -1142,5 +1151,65 @@
       "crime": "Waiting for the safety update.",
       "districts": "Works district by district, which arrives with districts."
     }
+  },
+  "service": {
+    "building": {
+      "kindergarten": "Kindergarten",
+      "primarySchool": "Primary school",
+      "highSchool": "High school",
+      "library": "Library",
+      "university": "University",
+      "clinic": "Clinic",
+      "medicalCentre": "Medical centre",
+      "hospital": "Hospital",
+      "policePost": "Police post",
+      "policeStation": "Police station",
+      "policeHQ": "Police HQ",
+      "volunteerFireHouse": "Volunteer fire house",
+      "fireStation": "Fire station",
+      "fireHQ": "Fire HQ with tower",
+      "cemetery": "Cemetery",
+      "crematorium": "Crematorium",
+      "pocketPark": "Pocket park",
+      "park": "Park",
+      "townSquare": "Town square with fountain",
+      "playground": "Playground",
+      "sportsCourt": "Sports court",
+      "stadium": "Neighbourhood stadium",
+      "carousel": "Carousel",
+      "pettingFarm": "Petting farm",
+      "seasonalMarket": "Seasonal market",
+      "tree": "Tree",
+      "field": "Field"
+    },
+    "tabs": "Service",
+    "pick": "Pick a building for this service.",
+    "howTo": "Click a clear spot to build it. Press Esc to put the card away.",
+    "pill": "{name} · {w}×{d} · {cost}",
+    "places": "{n} places",
+    "size": "{w}×{d} tiles",
+    "reach": "{n} m reach",
+    "upkeepLine": "Upkeep {cost} a day",
+    "served": "Covers {served} of {capacity}",
+    "none": "No building of this service yet. Nothing is covered.",
+    "summary": "{buildings} built, {operating} working · covers {served} people · {uncovered} not covered",
+    "switchOff": "Switch off",
+    "switchOn": "Switch on",
+    "help": "How services work",
+    "note": "A service building needs a street beside it, power and water to work. When it is full, the people farthest away lose their place first. You can switch a building off to save its upkeep, and its coverage goes with it.",
+    "state": {
+      "constructing": "Still being built",
+      "off": "Switched off",
+      "on": "Working",
+      "noRoad": "No road beside it",
+      "noPower": "No power",
+      "noWater": "No water"
+    },
+    "education": "Education",
+    "health": "Health",
+    "police": "Police",
+    "fire": "Fire",
+    "deathcare": "Deathcare",
+    "parks": "Parks"
   }
 }

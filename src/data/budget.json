@@ -50,7 +50,7 @@
     }
   },
   "history": {
-    "_note": "P-5.7: the close keeps one record a day. Seven days make the line chart, a month is 30 days and twelve of them are the long history (budget-taxes spec §2, §7 and §10).",
+    "_note": "P-5.7: the close keeps one record a day. Seven days make the line chart, a month is 30 days and twelve of them are the long history (budget-taxes spec \u00a72, \u00a77 and \u00a710).",
     "days": 365,
     "chartDays": 7,
     "daysPerMonth": 30,
@@ -62,7 +62,7 @@
     "secondWarningCredit": -1
   },
   "funding": {
-    "_note": "P-5.3. A service's funding scales its daily charge and its coverage; below grumbleBelow residents grumble, and at 0 % the spec's approval penalty applies (approval.md §2).",
+    "_note": "P-5.3. A service's funding scales its daily charge and its coverage; below grumbleBelow residents grumble, and at 0 % the spec's approval penalty applies (approval.md \u00a72).",
     "default": 100,
     "min": 0,
     "max": 100,
@@ -84,31 +84,31 @@
         "id": "police",
         "nameKey": "bank.funding.service.police",
         "zeroPenalty": -2,
-        "built": false
+        "built": true
       },
       {
         "id": "fire",
         "nameKey": "bank.funding.service.fire",
         "zeroPenalty": -1,
-        "built": false
+        "built": true
       },
       {
         "id": "health",
         "nameKey": "bank.funding.service.health",
         "zeroPenalty": -3,
-        "built": false
+        "built": true
       },
       {
         "id": "education",
         "nameKey": "bank.funding.service.education",
         "zeroPenalty": -3,
-        "built": false
+        "built": true
       },
       {
         "id": "parks",
         "nameKey": "bank.funding.service.parks",
         "zeroPenalty": -2,
-        "built": false
+        "built": true
       }
     ]
   }

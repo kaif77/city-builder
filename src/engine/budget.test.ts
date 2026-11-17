@@ -10,6 +10,7 @@ import {
   defaultEconomy,
   defaultTaxRates,
   economyToSave,
+  fundingCosts,
   payUpkeep,
   setTaxRate,
   taxAngers,
@@ -277,7 +278,7 @@ describe('the money block in a save (P-5.1)', () => {
       time: {},
       preferences: { language: 'en' },
     });
-    expect(migrated.saveVersion).toBe(8);
+    expect(migrated.saveVersion).toBe(9);
     const budget = migrated.budget as {
       treasury: number;
       economy: {
@@ -390,5 +391,39 @@ describe('the day history and the charts (P-5.7)', () => {
     expect(loaded.economy.history).toEqual([]);
     applySavedEconomy(loaded, { history: [{}, { day: 'x' }, { day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }] });
     expect(loaded.economy.history).toEqual([{ day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }]);
+  });
+});
+
+describe('service buildings on the money close (P-6.2)', () => {
+  it('charges a finished service building its upkeep, at its service funding level', () => {
+    const world = flatWorld({ size: 32, mode: 'classic' });
+    world.services = [
+      {
+        id: 's1',
+        cardId: 'park',
+        serviceId: 'parks',
+        x0: 4,
+        z0: 4,
+        x1: 5,
+        z1: 5,
+        daysLeft: 0,
+        builtDay: 1,
+        paid: 1200,
+        switchedOff: false,
+        equipLevel: 0,
+      },
+    ];
+    const full = payUpkeep(world);
+    expect(full.services).toBeGreaterThan(0);
+    expect(full.total).toBeCloseTo(full.buildings + full.utilities + full.roads + full.services);
+
+    // Half the parks budget is half the charge, and the panel's row reads the same number.
+    world.economy.funding.parks = 50;
+    expect(payUpkeep(world).services).toBeCloseTo(full.services / 2);
+    expect(fundingCosts(world).parks).toEqual({ base: full.services, cost: Math.round(full.services * 0.5 * 100) / 100 });
+
+    // Switched off: no charge at all.
+    world.services[0].switchedOff = true;
+    expect(payUpkeep(world).services).toBe(0);
   });
 });

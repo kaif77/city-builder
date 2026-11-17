@@ -1,0 +1,107 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { cityCoverage } from '../engine/services';
+import { flatWorld } from '../test/worlds';
+import { createI18n } from '../i18n';
+import { ServicesPanel } from './ServicesPanel';
+
+/**
+ * The Services panel (P-6.2): the tabs, the cards, the city's coverage and the switch. Every
+ * number in it comes from `cityCoverage`, so these cases feed it a real world and check the panel
+ * reports what the engine says.
+ */
+
+const i18n = createI18n();
+beforeAll(async () => {
+  await i18n.init();
+});
+
+function worldWithPark() {
+  const world = flatWorld({ size: 20, mode: 'classic' });
+  for (let x = 2; x <= 18; x += 1) world.addRoadCell(x, 9);
+  world.services = [
+    {
+      id: 's1',
+      cardId: 'park',
+      serviceId: 'parks',
+      x0: 3,
+      z0: 7,
+      x1: 4,
+      z1: 8,
+      daysLeft: 0,
+      builtDay: 1,
+      paid: 1200,
+      switchedOff: false,
+      equipLevel: 0,
+    },
+  ];
+  return world;
+}
+
+function panelProps(world: ReturnType<typeof worldWithPark>) {
+  return {
+    serviceId: 'parks' as const,
+    pickedCardId: null,
+    armed: false,
+    mode: 'classic' as const,
+    residents: 0,
+    money: 50_000,
+    report: cityCoverage(world),
+    records: world.services,
+    liveLabel: '',
+    liveAllowed: null,
+    formatMoney: (value: number) => `◉ ${value}`,
+    onService: () => undefined,
+    onPickCard: () => undefined,
+    onSwitch: () => undefined,
+    onClose: () => undefined,
+  };
+}
+
+describe('the Services panel (P-6.2)', () => {
+  it('shows one tab per service, the cards of the open one, and reports a tab click', () => {
+    const world = worldWithPark();
+    const onService = vi.fn();
+    render(<ServicesPanel {...panelProps(world)} onService={onService} />);
+    expect(screen.getByTestId('service-tab-police')).toBeTruthy();
+    expect(screen.getByTestId('service-tab-parks')).toBeTruthy();
+    expect(screen.getByTestId('service-card-park')).toBeTruthy();
+    // The panel only reports the tab; which cards are drawn is the screen's decision.
+    fireEvent.click(screen.getByTestId('service-tab-police'));
+    expect(onService).toHaveBeenCalledWith('police');
+  });
+
+  it('says nothing is covered while the service has no buildings', () => {
+    const world = worldWithPark();
+    render(<ServicesPanel {...panelProps(world)} serviceId="police" records={[]} />);
+    expect(screen.getByTestId('service-summary').textContent).toBe('No building of this service yet. Nothing is covered.');
+    expect(screen.queryByTestId('service-list')).toBeNull();
+  });
+
+  it('reports what the engine says, and the switch calls back with the building', () => {
+    const world = worldWithPark();
+    const onSwitch = vi.fn();
+    render(<ServicesPanel {...panelProps(world)} onSwitch={onSwitch} />);
+    expect(screen.getByTestId('service-summary').textContent).toContain('1 built');
+    // It has a street beside it but no power yet, and the row says so.
+    expect(screen.getByTestId('service-state-s1').textContent).toBe('No power');
+    fireEvent.click(screen.getByTestId('service-switch-s1'));
+    expect(onSwitch).toHaveBeenCalledWith('s1');
+  });
+
+  it('shows a switched-off building as off, with the button reading Switch on', () => {
+    const world = worldWithPark();
+    world.services[0].switchedOff = true;
+    render(<ServicesPanel {...panelProps(world)} report={cityCoverage(world)} />);
+    expect(screen.getByTestId('service-state-s1').textContent).toBe('Switched off');
+    expect(screen.getByTestId('service-switch-s1').textContent).toBe('Switch on');
+  });
+
+  it('marks a locked card and says the population it waits for', () => {
+    const world = worldWithPark();
+    render(<ServicesPanel {...panelProps(world)} serviceId="education" residents={0} />);
+    const card = screen.getByTestId('service-card-university');
+    expect(card.getAttribute('data-locked')).toBe('true');
+    expect(card.getAttribute('title')).toContain('6000');
+  });
+});

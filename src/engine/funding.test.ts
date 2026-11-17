@@ -195,7 +195,7 @@ describe('what a funding cut does to the mood (P-5.3)', () => {
     expect(grumbling({ utilities: 70 })).toEqual([]);
     expect(grumbling({ utilities: 69 })).toEqual(['utilities']);
     expect(grumbling({ utilities: 50, roads: 20 })).toEqual(['utilities', 'roads']);
-    // A service whose buildings do not exist yet cannot grumble about itself.
-    expect(grumbling({ police: 0 })).toEqual([]);
+    // Every Phase 6 service has its own buildings now, so a cut police budget grumbles like any other.
+    expect(grumbling({ police: 0 })).toEqual(['police']);
   });
 });

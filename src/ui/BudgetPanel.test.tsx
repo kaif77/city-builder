@@ -121,11 +121,12 @@ describe('the Budget panel funding tab (P-5.3)', () => {
     expect(onFunding).toHaveBeenCalledWith('utilities', 75);
   });
 
-  it('greys out a service whose buildings do not exist yet', () => {
+  it('lets every Phase 6 service be funded, even before its first building stands', () => {
     render(<BudgetPanel {...baseProps} rates={rates} />);
     fireEvent.click(screen.getByTestId('budget-tab-funding'));
-    expect((screen.getByTestId('funding-slider-police') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByTestId('funding-cost-police').textContent).toBe('Not built yet');
+    // The cost of a service with no buildings is zero, and the slider still moves (P-6.2).
+    expect((screen.getByTestId('funding-slider-police') as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByTestId('funding-cost-police').textContent).toContain('◉ 0');
   });
 
   it('says the funding is free in Sandbox', () => {

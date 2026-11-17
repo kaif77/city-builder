@@ -69,6 +69,18 @@ import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
+import { ServicesPanel } from './ServicesPanel';
+import {
+  SERVICE_PLACE_TOOL,
+  advanceServiceDays,
+  bulldozeServiceCommand,
+  cityCoverage,
+  placeServiceCommand,
+  planServicePlacement,
+  serviceCard,
+  switchService,
+  type ServiceId,
+} from '../engine/services';
 import { approvalReport } from '../engine/approval';
 import { BudgetPanel } from './BudgetPanel';
 import { LayersPanel } from './LayersPanel';
@@ -176,6 +188,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [utilityCardId, setUtilityCardId] = useState<string | null>(null);
   const utilityCardRef = useRef<string | null>(null);
   const lineStartRef = useRef<TileCoord | null>(null);
+  /** Services (P-6.2): the open tab and the picked card; the card is in a ref too, for the preview. */
+  const [serviceTab, setServiceTab] = useState<ServiceId>('education');
+  const [serviceCardId, setServiceCardId] = useState<string | null>(null);
+  const serviceCardRef = useRef<string | null>(null);
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
   const [paused, setPaused] = useState(false);
@@ -607,6 +623,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return state ? state.power && state.water : true;
         },
       });
+      // Service buildings (P-6.2) count their construction days down with the same clock.
+      const servicesReady = advanceServiceDays(world, days);
+      if (servicesReady.length > 0) {
+        const last = servicesReady[servicesReady.length - 1];
+        showToast(t('toast.serviceReady', { name: t(serviceCard(last.cardId)?.nameKey ?? 'bar.services') }));
+        afterHistory();
+      }
       // Sewage is the delayed one: 14 days without it empties the homes, never the building.
       const utility = advanceUtilityDays(world, days);
       if (utility.emptied.length > 0) {
@@ -818,6 +841,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         moveStage: moveStageRef.current,
         moveBuildingId: movingIdRef.current,
         utilityCardId: utilityCardRef.current ?? undefined,
+        serviceCardId: serviceCardRef.current ?? undefined,
         lineStart: lineStartRef.current,
       });
     },
@@ -899,6 +923,77 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       refreshPreviewNow();
     },
     [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  /** Services (P-6.2): pick a tab, drop the pick and put the tool away. */
+  const chooseService = useCallback(
+    (id: ServiceId) => {
+      setServiceTab(id);
+      serviceCardRef.current = null;
+      setServiceCardId(null);
+      setArmedTool(null);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  const pickServiceCard = useCallback(
+    (cardId: string) => {
+      serviceCardRef.current = cardId;
+      setServiceCardId(cardId);
+      setArmedTool(SERVICE_PLACE_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** One service building from the pick, with every refusal and one undo step (P-6.2). */
+  const commitService = useCallback(
+    (tile: TileCoord) => {
+      const cardId = serviceCardRef.current;
+      if (!cardId) return;
+      const plan = planServicePlacement(world, cardId, tile, {
+        mode: world.meta.mode,
+        money: world.treasury,
+        residents: world.population,
+        day: clockRef.current.day,
+      });
+      if (!plan) return;
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = placeServiceCommand(world, plan, { day: clockRef.current.day });
+      if (!command) return;
+      busRef.current.execute(command);
+      afterHistory();
+      showToast(
+        plan.price > 0
+          ? t('toast.servicePlaced', { name: t(plan.card.nameKey), cost: formatMoney(plan.price) })
+          : t('toast.servicePlacedFree', { name: t(plan.card.nameKey) }),
+      );
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  /**
+   * The switch in the Services panel. It is a setting, like a tax slider: the coverage and the
+   * upkeep change at once, and it never becomes an undo step.
+   */
+  const switchPlacedService = useCallback(
+    (recordId: string) => {
+      const record = world.serviceById(recordId);
+      if (!record) return;
+      const off = !record.switchedOff;
+      switchService(world, record, off);
+      setBudgetTick((value) => value + 1);
+      afterHistory();
+      if (off && world.services.filter((item) => item.serviceId === record.serviceId).length === 1) {
+        showToast(t('msg.services.lastOne'));
+      }
+    },
+    [afterHistory, showToast, t, world],
   );
 
   /** One drag of pylons over empty land, priced by the tile (power.md §19). */
@@ -1184,6 +1279,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       const occupant = world.occupantAt(tile.x, tile.z);
       if (occupant?.kind === 'building') {
+        // A service building goes back through its own command: the same-day refund rule and one
+        // undo step, with the coverage and the upkeep leaving with it (P-6.2).
+        const service = world.serviceById(occupant.id);
+        if (service) {
+          busRef.current.execute(bulldozeServiceCommand(world, service, { day: clockRef.current.day }));
+          showToast(t('toast.serviceRemoved'));
+          afterHistory();
+          refreshPreviewNow();
+          return;
+        }
         // A grown building: no refund (it was never paid for, buildings §8), zone kept, one undo.
         const building = world.buildingById(occupant.id);
         if (!building) return;
@@ -1237,7 +1342,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
   );
 
   /** Run a road-bulldoze plan: one undo step, one toast, the same numbers the pill showed. */
@@ -1486,6 +1591,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         commitUtility(tile);
         return;
       }
+      // A service card is one click: what the green footprint promised is what gets built.
+      if (tool === SERVICE_PLACE_TOOL) {
+        commitService(tile);
+        return;
+      }
       // The roundabout tool: a click picks the junction under the pointer and opens its popover.
       if (isRoundaboutTool(tool)) {
         const hover = previewForTool(tool, tile, world, {
@@ -1530,7 +1640,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       // the plain click reachable if a tool ever calls it directly.
       bulldozeSingle(tile);
     },
-    [bulldozeSingle, commitUtility, junctionOptions, preview, reasonText, showToast, t, world],
+    [bulldozeSingle, commitService, commitUtility, junctionOptions, preview, reasonText, showToast, t, world],
   );
 
   /** Utilities (P-4.2): pick a tab, clear the pick, put the old tool away. */
@@ -1677,8 +1787,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       setUtilityCardId(null);
       setArmedTool(null);
     }
+    // Services (P-6.2): the same panel serves C and the Parks button, which opens its own tab.
+    if (id === 'services' || id === 'parks') {
+      serviceCardRef.current = null;
+      setServiceCardId(null);
+      setArmedTool(null);
+      if (id === 'parks') setServiceTab('parks');
+    }
     if (id === 'layers') setLayerId(null);
     // A building category opens its cards and arms the first one, so the outline shows at once.
+    if (id === 'services' || id === 'parks') return;
     const cards = cardsInCategory(id);
     if (cards.length > 0) {
       setPlacePick({ cardId: cards[0].id, floors: cards[0].floors.default, variant: 0, front: null });
@@ -2364,6 +2482,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? moveLabel(preview.result)
       : preview.result.place
       ? placeLabel(preview.result)
+      : preview.result.service
+      ? t('service.pill', {
+          name: t(preview.result.service.nameKey),
+          w: preview.result.service.w,
+          d: preview.result.service.d,
+          cost:
+            world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.service.price),
+        })
       : preview.result.utility
       ? t('utility.pill', {
           name: t(preview.result.utility.nameKey),
@@ -2659,6 +2785,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onPickDensity={pickZoneDensity}
           onPickBrush={pickZoneBrush}
           onPickDezone={pickDezone}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'services' || openPanel === 'parks' ? (
+        <ServicesPanel
+          serviceId={openPanel === 'parks' ? 'parks' : serviceTab}
+          pickedCardId={serviceCardId}
+          armed={armedTool === SERVICE_PLACE_TOOL}
+          mode={world.meta.mode}
+          residents={world.population}
+          money={world.treasury}
+          report={cityCoverage(world)}
+          records={world.services}
+          liveLabel={preview?.result.service ? previewText : ''}
+          liveAllowed={preview?.result.service ? preview.result.allowed : null}
+          formatMoney={formatMoney}
+          onService={chooseService}
+          onPickCard={pickServiceCard}
+          onSwitch={switchPlacedService}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel && cardsInCategory(openPanel).length > 0 ? (

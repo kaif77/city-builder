@@ -1,24 +1,69 @@
 {
-  "_note": "Phase 6 (P-6.1). Every service building from the eight approved specs' §19 tables, plus the shared rules services.md §2 gives. Cost, upkeep, capacity and reach are the specs' own numbers; sizes, staff and the equip steps are PROPOSED (the specs give none) and are data so the owner can tune them.",
+  "_note": "Phase 6 (P-6.1). Every service building from the eight approved specs' \u00a719 tables, plus the shared rules services.md \u00a72 gives. Cost, upkeep, capacity and reach are the specs' own numbers; sizes, staff and the equip steps are PROPOSED (the specs give none) and are data so the owner can tune them.",
   "rules": {
-    "_note": "services.md §2 and §12. Equip gives +reach and +capacity per step; parking shortage cuts reach. Staff shortage reduces capacity proportionally — the labour market itself arrives with Phase 7.",
+    "_note": "services.md \u00a72 and \u00a712. Equip gives +reach and +capacity per step; parking shortage cuts reach. Staff shortage reduces capacity proportionally \u2014 the labour market itself arrives with Phase 7.",
     "constructionDays": 2,
     "equip": {
       "maxSteps": 2,
       "steps": [
-        { "reachPercent": 9, "capacityPercent": 15 },
-        { "reachPercent": 18, "capacityPercent": 30 }
+        {
+          "reachPercent": 9,
+          "capacityPercent": 15
+        },
+        {
+          "reachPercent": 18,
+          "capacityPercent": 30
+        }
       ]
     },
-    "parking": { "spacesShortReachPercent": 10 }
+    "parking": {
+      "spacesShortReachPercent": 10
+    },
+    "maxSlopePercent": 15
   },
   "services": [
-    { "id": "education", "nameKey": "service.education", "fundingId": "education", "reachMode": "foot", "colour": "#7aa2f7" },
-    { "id": "health", "nameKey": "service.health", "fundingId": "health", "reachMode": "road", "colour": "#e06c75" },
-    { "id": "police", "nameKey": "service.police", "fundingId": "police", "reachMode": "road", "colour": "#5b8def" },
-    { "id": "fire", "nameKey": "service.fire", "fundingId": "fire", "reachMode": "road", "colour": "#e5a03a" },
-    { "id": "deathcare", "nameKey": "service.deathcare", "fundingId": null, "reachMode": "road", "colour": "#9aa5b1" },
-    { "id": "parks", "nameKey": "service.parks", "fundingId": "parks", "reachMode": "foot", "colour": "#67c07a" }
+    {
+      "id": "education",
+      "nameKey": "service.education",
+      "fundingId": "education",
+      "reachMode": "foot",
+      "colour": "#7aa2f7"
+    },
+    {
+      "id": "health",
+      "nameKey": "service.health",
+      "fundingId": "health",
+      "reachMode": "road",
+      "colour": "#e06c75"
+    },
+    {
+      "id": "police",
+      "nameKey": "service.police",
+      "fundingId": "police",
+      "reachMode": "road",
+      "colour": "#5b8def"
+    },
+    {
+      "id": "fire",
+      "nameKey": "service.fire",
+      "fundingId": "fire",
+      "reachMode": "road",
+      "colour": "#e5a03a"
+    },
+    {
+      "id": "deathcare",
+      "nameKey": "service.deathcare",
+      "fundingId": null,
+      "reachMode": "road",
+      "colour": "#9aa5b1"
+    },
+    {
+      "id": "parks",
+      "nameKey": "service.parks",
+      "fundingId": "parks",
+      "reachMode": "foot",
+      "colour": "#67c07a"
+    }
   ],
   "cards": [
     {

@@ -266,9 +266,9 @@ test.describe('Phase 5 — the money close', () => {
     await page.getByTestId('budget-tab-funding').click();
     await expect(page.getByTestId('funding-level-utilities')).toHaveText('100%');
     await expect(page.getByTestId('funding-cost-utilities')).toHaveText('Free in Sandbox');
-    // Police has no buildings yet, so its slider is there but cannot move.
-    await expect(page.getByTestId('funding-slider-police')).toBeDisabled();
-    await expect(page.getByTestId('funding-cost-police')).toHaveText('Not built yet');
+    // Every Phase 6 service can be funded now; with no station yet its charge is zero (P-6.2).
+    await expect(page.getByTestId('funding-slider-police')).toBeEnabled();
+    await expect(page.getByTestId('funding-cost-police')).toHaveText('Free in Sandbox');
 
     await page.getByTestId('funding-slider-utilities').fill('50');
     await expect(page.getByTestId('funding-level-utilities')).toHaveText('50%');

@@ -1,7 +1,10 @@
 import servicesData from '../data/services.json';
 import { fundingShare, type FundingLevels } from './funding';
+import { buildRefusal } from './ladder';
+import type { Command } from './commands';
+import { utilityCard } from './utilities';
 import type { BuildingRecord } from './buildings';
-import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
+import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
 
 /**
  * Public services (Phase 6, piece P-6.1): the shared rules every service building follows.
@@ -208,8 +211,8 @@ export interface ServicesReport {
 
 /** Options a caller can pass; P-6.2 fills `supplied` from the utility solver. */
 export interface CoverageOptions {
-  /** True when the building has power and water. Default: true (nothing to check yet). */
-  supplied?: (record: ServiceRecord) => boolean;
+  /** Power and water: `ok`, or the reason the building is closed. Default: `ok`. */
+  supply?: (record: ServiceRecord) => 'ok' | 'noPower' | 'noWater';
   /** True when a road cell touches the building. Default: one is looked for in `world`. */
   hasRoad?: (record: ServiceRecord) => boolean;
   funding?: FundingLevels;
@@ -429,7 +432,10 @@ function blockReason(world: TerrainWorld, record: ServiceRecord, options: Covera
   if (record.switchedOff) return 'off';
   const hasRoad = options.hasRoad ? options.hasRoad(record) : roadBeside(world, record);
   if (!hasRoad) return 'noRoad';
-  if (options.supplied && !options.supplied(record)) return 'noPower';
+  if (options.supply) {
+    const supply = options.supply(record);
+    if (supply !== 'ok') return supply;
+  }
   return 'ok';
 }
 
@@ -481,3 +487,310 @@ export function equipService(record: ServiceRecord): EquipResult {
 export function isLastOfService(records: ServiceRecord[], record: ServiceRecord): boolean {
   return records.filter((other) => other.serviceId === record.serviceId).length === 1;
 }
+
+// ---------------------------------------------------------------------------
+// Placing, charging, the day and the save (Phase 6, piece P-6.2)
+// ---------------------------------------------------------------------------
+
+/** The tool the Services panel arms; the preview and the click both answer to it. */
+export const SERVICE_PLACE_TOOL = 'service';
+
+export interface ServicePlaceOptions {
+  mode: ModeId;
+  money: number | null;
+  residents: number;
+  day: number;
+}
+
+/** What one click would put down, and why not when it cannot (`services.md` §3). */
+export interface ServicePlan {
+  card: ServiceCard;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  tiles: TileCoord[];
+  price: number;
+  allowed: boolean;
+  reasonKey: string | null;
+  reasonVars?: Record<string, string | number>;
+  /** Allowed, but worth saying: it covers nobody until a street reaches it. */
+  warningKey?: string;
+}
+
+/**
+ * A service building is placed like any other building: inside the map, on dry ground, not too
+ * steep, on free cells, unlocked by population and paid for. It never refuses because the city has
+ * no power or water — a station with no supply still stands, it just covers nobody (§2), which is
+ * the same promise utilities make.
+ */
+export function planServicePlacement(
+  world: TerrainWorld,
+  cardId: string | null | undefined,
+  tile: TileCoord,
+  options: ServicePlaceOptions,
+): ServicePlan | null {
+  const card = serviceCard(cardId);
+  if (!card) return null;
+  const x0 = tile.x;
+  const z0 = tile.z;
+  const x1 = tile.x + card.w - 1;
+  const z1 = tile.z + card.d - 1;
+  const tiles = world.inBounds(x0, z0) && world.inBounds(x1, z1) ? cellsOfRect(x0, z0, x1, z1) : [];
+  const free = options.mode === 'sandbox' || options.money === null;
+  const price = free ? 0 : Math.round(card.cost * 100) / 100;
+  const plan: ServicePlan = { card, x0, z0, x1, z1, tiles, price, allowed: false, reasonKey: null };
+
+  if (tiles.length === 0) return { ...plan, reasonKey: 'msg.place.outside' };
+  const wet = tiles.find((cell) => world.isWater(cell.x, cell.z));
+  if (wet) return { ...plan, reasonKey: 'msg.place.water' };
+  const maxSlope = card.maxSlopePercent ?? SERVICE_RULES.maxSlopePercent;
+  const steep = tiles.find((cell) => world.slopePercent(cell.x, cell.z) > maxSlope);
+  if (steep) return { ...plan, reasonKey: 'msg.place.tooSteep' };
+  const blocked = tiles.filter(
+    (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
+  );
+  if (blocked.length > 0) {
+    const occupant = world.occupantAt(blocked[0].x, blocked[0].z);
+    const name = occupant?.nameKey ?? 'map.blocker.road';
+    const more = blocked.length - 1;
+    return {
+      ...plan,
+      reasonKey: more > 0 ? 'msg.place.blockedMore' : 'msg.place.blocked',
+      reasonVars: more > 0 ? { name, n: more } : { name },
+    };
+  }
+  if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
+    return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
+  }
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  // The street note of §3: allowed, but the building will cover nobody until a road comes.
+  return { ...plan, allowed: true, warningKey: roadBeside(world, plan) ? undefined : 'msg.place.noAccess' };
+}
+
+/** The service building on a cell, if any (the bulldoze and the inspector read this). */
+export function serviceById(world: TerrainWorld, id: string): ServiceRecord | undefined {
+  return world.services.find((record) => record.id === id);
+}
+
+/** Place a service building: its record, its cells, the charge and one undo step. */
+export function placeServiceCommand(
+  world: TerrainWorld,
+  plan: ServicePlan,
+  options: { day: number },
+): Command | null {
+  if (!plan.allowed || plan.tiles.length === 0) return null;
+  const id = `s${world.nextServiceId}`;
+  world.nextServiceId += 1;
+  const cells = plan.tiles.map((cell) => ({ ...cell }));
+  const record: ServiceRecord = {
+    id,
+    cardId: plan.card.id,
+    serviceId: plan.card.serviceId,
+    x0: plan.x0,
+    z0: plan.z0,
+    x1: plan.x1,
+    z1: plan.z1,
+    daysLeft: SERVICE_RULES.constructionDays,
+    builtDay: options.day,
+    paid: plan.price,
+    switchedOff: false,
+    equipLevel: 0,
+  };
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury === null || plan.price === 0) return;
+    world.treasury = Math.round((world.treasury - sign * plan.price) * 100) / 100;
+  };
+  return {
+    labelKey: 'cmd.service',
+    moneyDelta: -plan.price,
+    canUndo: () => ({ ok: true }),
+    do: () => {
+      world.services = [...world.services, record];
+      for (const cell of cells) world.addBuildingCell(cell.x, cell.z, plan.card.nameKey, id);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      pay(1);
+    },
+    undo: () => {
+      world.services = world.services.filter((item) => item.id !== id);
+      for (const cell of cells) world.removeBuildingCell(cell.x, cell.z);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      pay(-1);
+    },
+  };
+}
+
+/** Bulldoze a service building: same-day refund, one undo step (bulldoze-undo rules). */
+export function bulldozeServiceCommand(
+  world: TerrainWorld,
+  record: ServiceRecord,
+  options: { day: number },
+): Command {
+  const cells = cellsOfRect(record.x0, record.z0, record.x1, record.z1);
+  const sameDay = options.day === record.builtDay;
+  const refund = world.treasury === null ? 0 : Math.round(record.paid * (sameDay ? 1 : 0.5) * 100) / 100;
+  const nameKey = serviceCard(record.cardId)?.nameKey ?? 'map.blocker.building';
+  return {
+    labelKey: 'cmd.bulldoze',
+    moneyDelta: refund,
+    canUndo: () => ({ ok: true }),
+    do: () => {
+      world.services = world.services.filter((item) => item.id !== record.id);
+      for (const cell of cells) world.removeBuildingCell(cell.x, cell.z);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      if (world.treasury !== null) world.treasury = Math.round((world.treasury + refund) * 100) / 100;
+    },
+    undo: () => {
+      world.services = [...world.services, record];
+      for (const cell of cells) world.addBuildingCell(cell.x, cell.z, nameKey, record.id);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      if (world.treasury !== null) world.treasury = Math.round((world.treasury - refund) * 100) / 100;
+    },
+  };
+}
+
+/**
+ * One stretch of game time for service buildings: construction counts down, and a finished site
+ * simply stands. Coverage is worked out on demand, so nothing else has to happen here.
+ */
+export function advanceServiceDays(world: TerrainWorld, days: number): ServiceRecord[] {
+  if (!Number.isFinite(days) || days <= 0) return [];
+  const finished: ServiceRecord[] = [];
+  for (const record of world.services) {
+    if (record.daysLeft <= 0) continue;
+    record.daysLeft = Math.max(0, record.daysLeft - days);
+    if (record.daysLeft === 0) finished.push(record);
+    world.touchServices();
+  }
+  return finished;
+}
+
+/** Switch a building off or on, and let the scene and the panel see it. */
+export function switchService(world: TerrainWorld, record: ServiceRecord, off: boolean): ServiceRecord {
+  record.switchedOff = off;
+  world.touchServices();
+  return record;
+}
+
+/**
+ * Whether a service building has power and water.
+ *
+ * A plant does not hand out supply through wires yet for service buildings: the building is
+ * supplied when a **running** plant of that kind covers its centre, or (power) when a pylon line
+ * reaches a cell beside it. This is the simple connection rule P-6.2 ships with; it is recorded in
+ * DECISIONS and the review note as the first cut.
+ */
+export function serviceSupply(world: TerrainWorld, record: ServiceRecord): { power: boolean; water: boolean } {
+  const centre = centreOf(record);
+  const powered = plantCovers(world, 'power', centre) || lineBeside(world, record);
+  const watered = plantCovers(world, 'water', centre);
+  return { power: powered, water: watered };
+}
+
+function plantCovers(
+  world: TerrainWorld,
+  categoryId: 'power' | 'water',
+  centre: { x: number; z: number },
+): boolean {
+  for (const plant of world.utilities) {
+    if (plant.categoryId !== categoryId || plant.state !== 'running') continue;
+    const card = utilityCard(plant.cardId);
+    if (!card || card.radiusTiles <= 0) continue;
+    const dx = (plant.x0 + plant.x1 + 1) / 2 - centre.x;
+    const dz = (plant.z0 + plant.z1 + 1) / 2 - centre.z;
+    if (Math.hypot(dx, dz) <= card.radiusTiles) return true;
+  }
+  return false;
+}
+
+function lineBeside(world: TerrainWorld, record: { x0: number; z0: number; x1: number; z1: number }): boolean {
+  for (const line of world.powerLines) {
+    for (const cell of line.cells) {
+      if (
+        cell.x >= record.x0 - 1 &&
+        cell.x <= record.x1 + 1 &&
+        cell.z >= record.z0 - 1 &&
+        cell.z <= record.z1 + 1
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The `supply` callback `serviceCoverage` takes, bound to one world. */
+export function serviceSupplyCheck(
+  world: TerrainWorld,
+): (record: ServiceRecord) => 'ok' | 'noPower' | 'noWater' {
+  return (record) => {
+    const supply = serviceSupply(world, record);
+    // Power is checked first: it is the one the player connects first, and the one that stops more.
+    if (!supply.power) return 'noPower';
+    if (!supply.water) return 'noWater';
+    return 'ok';
+  };
+}
+
+/** The whole city's coverage, with the funding, the streets and the plant supply filled in. */
+export function cityCoverage(world: TerrainWorld): ServicesReport {
+  return serviceCoverage(world, world.services, {
+    funding: world.economy.funding,
+    supply: serviceSupplyCheck(world),
+  });
+}
+
+/** Save the service buildings as plain records (the rect is enough: cells come back on load). */
+export function servicesToSave(world: TerrainWorld): ServiceRecord[] {
+  return world.services.map((record) => ({ ...record }));
+}
+
+/** Load service buildings from a save. Junk records are skipped, never thrown. */
+export function applySavedServices(world: TerrainWorld, saved: unknown): void {
+  for (const old of world.services) {
+    for (const cell of cellsOfRect(old.x0, old.z0, old.x1, old.z1)) world.removeBuildingCell(cell.x, cell.z);
+  }
+  world.services = [];
+  world.nextServiceId = 1;
+  const list = Array.isArray(saved) ? saved : [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<ServiceRecord>;
+    const card = typeof item.cardId === 'string' ? serviceCard(item.cardId) : undefined;
+    if (!card) continue;
+    const x0 = Math.floor(Number(item.x0));
+    const z0 = Math.floor(Number(item.z0));
+    const x1 = x0 + card.w - 1;
+    const z1 = z0 + card.d - 1;
+    if (!world.inBounds(x0, z0) || !world.inBounds(x1, z1)) continue;
+    const cells = cellsOfRect(x0, z0, x1, z1);
+    const record: ServiceRecord = {
+      id: typeof item.id === 'string' && item.id ? item.id : `s${world.nextServiceId}`,
+      cardId: card.id,
+      serviceId: card.serviceId,
+      x0,
+      z0,
+      x1,
+      z1,
+      daysLeft: Math.max(0, Number(item.daysLeft) || 0),
+      builtDay: Number.isFinite(Number(item.builtDay)) ? Number(item.builtDay) : 0,
+      paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
+      switchedOff: item.switchedOff === true,
+      equipLevel: Math.min(
+        SERVICE_RULES.equip.maxSteps,
+        Math.max(0, Math.floor(Number(item.equipLevel) || 0)),
+      ),
+    };
+    world.services.push(record);
+    for (const cell of cells) world.addBuildingCell(cell.x, cell.z, card.nameKey, record.id);
+    const number = Number(String(record.id).replace(/^s/, ''));
+    if (Number.isFinite(number)) world.nextServiceId = Math.max(world.nextServiceId, number + 1);
+  }
+  world.touchServices();
+}
+

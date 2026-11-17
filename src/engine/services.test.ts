@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import { defaultFunding } from './funding';
+import { utilityCard } from './utilities';
 import {
   SERVICE_CARDS,
   SERVICES,
@@ -10,8 +11,13 @@ import {
   cellsOfRect,
   equipService,
   equipStep,
+  advanceServiceDays,
+  bulldozeServiceCommand,
+  cityCoverage,
   isLastOfService,
+  placeServiceCommand,
   placesOf,
+  planServicePlacement,
   reachAfterParking,
   reachOf,
   roadBeside,
@@ -21,8 +27,12 @@ import {
   serviceCoverage,
   serviceDef,
   serviceEffects,
+  serviceSupply,
   serviceUpkeep,
+  servicesToSave,
+  applySavedServices,
   setServiceOff,
+  switchService,
   type ServiceRecord,
 } from './services';
 import { CELL_METERS, type TerrainWorld } from './world';
@@ -260,15 +270,19 @@ describe('who a service covers (services.md §2 and §17)', () => {
     expect(building.state).toBe('constructing');
     expect(building.blocked).toBe('constructing');
 
-    const dry = serviceCoverage(world, [serviceRecord('x4', 'park', 3, 8)], { supplied: () => false }).byBuilding.x4;
+    const dry = serviceCoverage(world, [serviceRecord('x4', 'park', 3, 8)], { supply: () => 'noPower' }).byBuilding.x4;
     expect(dry.state).toBe('closed');
     expect(dry.blocked).toBe('noPower');
+
+    const thirsty = serviceCoverage(world, [serviceRecord('x5', 'park', 3, 8)], { supply: () => 'noWater' })
+      .byBuilding.x5;
+    expect(thirsty.blocked).toBe('noWater');
   });
 
   it('switching off removes the coverage and the upkeep; the last one of its service warns', () => {
     const world = streetWorld();
     home(world, 'h1', 5, 10, 100);
-    const record = serviceRecord('p1', 'park', 3, 8);
+    const record = serviceRecord('p1', 'park', 3, 7);
     expect(serviceUpkeep(record, undefined)).toBe(12);
     setServiceOff(record, true);
     expect(serviceUpkeep(record, undefined)).toBe(0);
@@ -294,7 +308,7 @@ describe('who a service covers (services.md §2 and §17)', () => {
   it('summarises per service for the panel and the layers', () => {
     const world = streetWorld();
     home(world, 'h1', 5, 10, 200);
-    const records = [serviceRecord('p1', 'park', 3, 8), serviceRecord('q1', 'policePost', 6, 8)];
+    const records = [serviceRecord('p1', 'park', 3, 7), serviceRecord('q1', 'policePost', 6, 8)];
     const report = serviceCoverage(world, records);
     expect(report.byService.parks).toMatchObject({ buildings: 1, operating: 1, served: 200, uncovered: 0 });
     expect(report.byService.police).toMatchObject({ buildings: 1, operating: 1 });
@@ -336,5 +350,187 @@ describe('a place is a finished building with people in it (P-6.1)', () => {
     const building = home(world, 'h3', 4, 4, 30);
     building.state = 'constructing';
     expect(placesOf(building)).toBeNull();
+  });
+});
+
+/**
+ * P-6.2: placing, refusing, charging, the construction days, the switch, power and water, and the
+ * save. Everything below runs the same functions the panel and the click run.
+ */
+
+function plant(world: TerrainWorld, cardId: string, x0: number, z0: number, state: 'running' | 'constructing' = 'running') {
+  const card = utilityCard(cardId)!;
+  const cells: Array<{ x: number; z: number }> = [];
+  for (let z = z0; z < z0 + card.d; z += 1) {
+    for (let x = x0; x < x0 + card.w; x += 1) cells.push({ x, z });
+  }
+  world.utilities.push({
+    id: `u${world.nextUtilityId}`,
+    cardId: card.id,
+    categoryId: card.categoryId,
+    nameKey: card.nameKey,
+    x0,
+    z0,
+    x1: x0 + card.w - 1,
+    z1: z0 + card.d - 1,
+    cells,
+    state,
+    daysLeft: state === 'constructing' ? 2 : 0,
+    builtDay: 1,
+    paid: 0,
+    stored: 0,
+  });
+  world.nextUtilityId += 1;
+  world.touchUtilities();
+}
+
+function placeAt(world: TerrainWorld, cardId: string, x: number, z: number, day = 1) {
+  const plan = planServicePlacement(world, cardId, { x, z }, {
+    mode: world.meta.mode,
+    money: world.treasury,
+    residents: 0,
+    day,
+  });
+  expect(plan?.allowed).toBe(true);
+  const command = placeServiceCommand(world, plan!, { day });
+  expect(command).not.toBeNull();
+  command!.do();
+  return { plan: plan!, command: command! };
+}
+
+describe('placing a service building (P-6.2)', () => {
+  it('charges the card price, records the building and holds its cells until undo', () => {
+    const world = streetWorld();
+    const before = world.treasury!;
+    const { plan, command } = placeAt(world, 'park', 3, 7);
+    const record = world.services[0];
+    expect(world.treasury).toBeCloseTo(before - plan.price);
+    expect(record.cardId).toBe('park');
+    expect(record.serviceId).toBe('parks');
+    expect(record.daysLeft).toBe(SERVICE_RULES.constructionDays);
+    expect(record.paid).toBe(plan.price);
+    expect(world.occupantAt(3, 7)?.id).toBe(record.id);
+
+    command.undo();
+    expect(world.services).toEqual([]);
+    expect(world.treasury).toBeCloseTo(before);
+    expect(world.occupantAt(3, 7)).toBeFalsy();
+  });
+
+  it('refuses water, a blocker, a locked service and a treasury that cannot pay it', () => {
+    const world = flatWorld({ size: 20, water: [{ x: 5, z: 5 }] });
+    expect(planServicePlacement(world, 'park', { x: 5, z: 5 }, { mode: 'classic', money: 10_000, residents: 0, day: 1 })?.reasonKey).toBe('msg.place.water');
+
+    world.addBuildingCell(8, 8, 'map.blocker.tree', 'tree1');
+    expect(planServicePlacement(world, 'park', { x: 8, z: 8 }, { mode: 'classic', money: 10_000, residents: 0, day: 1 })?.reasonKey).toBe('msg.place.blocked');
+
+    const dry = flatWorld({ size: 20 });
+    expect(planServicePlacement(dry, 'highSchool', { x: 2, z: 2 }, { mode: 'classic', money: 99_999, residents: 0, day: 1 })?.reasonKey).toBe('msg.lock.population');
+
+    expect(planServicePlacement(dry, 'park', { x: 2, z: 2 }, { mode: 'classic', money: 10, residents: 0, day: 1 })?.allowed).toBe(false);
+
+    expect(planServicePlacement(world, 'park', { x: 19, z: 19 }, { mode: 'classic', money: 99_999, residents: 0, day: 1 })?.reasonKey).toBe('msg.place.outside');
+  });
+
+  it('says a building with no street beside it will not cover anybody', () => {
+    const world = flatWorld({ size: 20 });
+    const plan = planServicePlacement(world, 'park', { x: 10, z: 10 }, { mode: 'classic', money: 99_999, residents: 0, day: 1 })!;
+    expect(plan.allowed).toBe(true);
+    expect(plan.warningKey).toBe('msg.place.noAccess');
+  });
+
+  it('counts construction down and then works out who is covered', () => {
+    const world = streetWorld();
+    home(world, 'h1', 5, 10, 200);
+    const { command } = placeAt(world, 'park', 3, 7);
+    expect(command.moneyDelta).toBeLessThan(0);
+    // No power and no water yet, so it stands closed even before the build finishes.
+    expect(advanceServiceDays(world, 1)).toEqual([]);
+    expect(world.services[0].daysLeft).toBe(SERVICE_RULES.constructionDays - 1);
+    const finished = advanceServiceDays(world, 1);
+    expect(finished).toHaveLength(1);
+    expect(world.services[0].daysLeft).toBe(0);
+
+    expect(cityCoverage(world).byBuilding[world.services[0].id].blocked).toBe('noPower');
+    plant(world, 'windTurbine', 5, 5);
+    expect(cityCoverage(world).byBuilding[world.services[0].id].blocked).toBe('noWater');
+    plant(world, 'waterTower', 10, 5);
+    const coverage = cityCoverage(world).byBuilding[world.services[0].id];
+    expect(coverage.blocked).toBe('ok');
+    expect(coverage.served).toBeGreaterThan(0);
+  });
+
+  it('refunds the whole price on the day it was built, and half after that', () => {
+    const world = streetWorld();
+    const { plan } = placeAt(world, 'park', 3, 7, 1);
+    const before = world.treasury!;
+    bulldozeServiceCommand(world, world.services[0], { day: 1 }).do();
+    expect(world.treasury).toBeCloseTo(before + plan.price);
+    expect(world.services).toEqual([]);
+
+    const again = placeAt(world, 'park', 3, 7, 1);
+    const later = world.treasury!;
+    const command = bulldozeServiceCommand(world, world.services[0], { day: 5 });
+    command.do();
+    expect(world.treasury).toBeCloseTo(later + Math.round(again.plan.price / 2));
+    command.undo();
+    expect(world.services).toHaveLength(1);
+    expect(world.treasury).toBeCloseTo(later);
+  });
+
+  it('switches a building off: the coverage and the upkeep go, and the switch is no undo step', () => {
+    const world = streetWorld();
+    home(world, 'h1', 5, 10, 300);
+    placeAt(world, 'park', 3, 7, 1);
+    plant(world, 'windTurbine', 5, 5);
+    plant(world, 'waterTower', 10, 5);
+    advanceServiceDays(world, SERVICE_RULES.constructionDays);
+    const record = world.services[0];
+    expect(cityCoverage(world).byService.parks.served).toBe(300);
+    expect(serviceUpkeep(record, world.economy.funding)).toBeGreaterThan(0);
+
+    switchService(world, record, true);
+    expect(cityCoverage(world).byService.parks.served).toBe(0);
+    expect(serviceUpkeep(record, world.economy.funding)).toBe(0);
+    switchService(world, record, false);
+    expect(cityCoverage(world).byService.parks.served).toBe(300);
+  });
+
+  it('takes power and water from a running plant in reach, and power from a line beside it', () => {
+    const world = streetWorld();
+    placeAt(world, 'park', 3, 7, 1);
+    const record = world.services[0];
+    expect(serviceSupply(world, record)).toEqual({ power: false, water: false });
+
+    // A plant still being built supplies nothing; a running one in reach does.
+    plant(world, 'windTurbine', 6, 7, 'constructing');
+    expect(serviceSupply(world, record).power).toBe(false);
+    world.utilities[0].state = 'running';
+    expect(serviceSupply(world, record).power).toBe(true);
+    expect(serviceSupply(world, record).water).toBe(false);
+
+    // A pylon line beside the building counts as power, with no plant anywhere near it.
+    const far = flatWorld({ size: 20 });
+    const plan = planServicePlacement(far, 'park', { x: 8, z: 8 }, { mode: 'classic', money: 99_999, residents: 0, day: 1 })!;
+    placeServiceCommand(far, plan, { day: 1 })!.do();
+    far.powerLines.push({ id: 'l1', cells: [{ x: 7, z: 8 }], paid: 0, builtDay: 1 });
+    expect(serviceSupply(far, far.services[0]).power).toBe(true);
+  });
+
+  it('round-trips through a save: cells come back, junk is dropped and the equip level is capped', () => {
+    const world = streetWorld();
+    placeAt(world, 'park', 3, 7, 1);
+    world.services[0].equipLevel = 9;
+    world.services[0].switchedOff = true;
+    const saved = servicesToSave(world);
+
+    const fresh = streetWorld();
+    applySavedServices(fresh, [...saved, null, 'junk', { cardId: 'noSuchCard' }]);
+    expect(fresh.services).toHaveLength(1);
+    expect(fresh.services[0].cardId).toBe('park');
+    expect(fresh.services[0].switchedOff).toBe(true);
+    expect(fresh.services[0].equipLevel).toBe(SERVICE_RULES.equip.maxSteps);
+    expect(fresh.occupantAt(3, 7)?.id).toBe(fresh.services[0].id);
+    expect(fresh.nextServiceId).toBe(2);
   });
 });

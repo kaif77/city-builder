@@ -9,6 +9,7 @@ import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
 import type { BuildingRecord } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
+import type { ServiceRecord } from './services';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -169,7 +170,11 @@ export class TerrainWorld {
   /** Power lines over empty land (Phase 4). Saved. */
   powerLines: PowerLine[] = [];
   nextLineId = 1;
+  /** Service buildings (Phase 6): schools, clinics, stations, cemeteries and parks. Saved. */
+  services: ServiceRecord[] = [];
+  nextServiceId = 1;
   private utilityRevisionCounter = 0;
+  private serviceRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -367,6 +372,20 @@ export class TerrainWorld {
   touchUtilities(): void {
     this.utilityRevisionCounter += 1;
     this.touch();
+  }
+
+  /** A service building was placed, finished, removed, switched or extended. */
+  get serviceRevision(): number {
+    return this.serviceRevisionCounter;
+  }
+
+  touchServices(): void {
+    this.serviceRevisionCounter += 1;
+    this.touch();
+  }
+
+  serviceById(id: string): ServiceRecord | undefined {
+    return this.services.find((record) => record.id === id);
   }
 
   buildingById(id: string): BuildingRecord | undefined {

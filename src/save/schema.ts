@@ -44,6 +44,9 @@ export type SavedBuildings = unknown[];
 export type SavedUtilities = unknown[];
 export type SavedPowerLines = unknown[];
 
+/** Save version 9: the service buildings (Phase 6): schools, clinics, stations, cemeteries, parks. */
+export type SavedServices = unknown[];
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -63,6 +66,7 @@ export interface SaveData {
   buildings: SavedBuildings;
   utilities: SavedUtilities;
   powerLines: SavedPowerLines;
+  services: SavedServices;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -101,6 +105,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     buildings: [],
     utilities: [],
     powerLines: [],
+    services: [],
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

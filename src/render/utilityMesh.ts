@@ -8,11 +8,11 @@ import type { MeshData } from './terrainMesh';
  * still two draw calls (Phase 13 brings the catalogue models and textures).
  */
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
-function rgbOf(hex: string): Rgb {
+export function rgbOf(hex: string): Rgb {
   const value = parseInt(hex.slice(1), 16);
   return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
 }
@@ -29,14 +29,14 @@ const ROOF_RGB = rgbOf('#6f665a');
 const PYLON_RGB = rgbOf('#8d8f93');
 const BADGE_RGB = rgbOf('#d8402f');
 
-interface Buffers {
+export interface Buffers {
   positions: number[];
   normals: number[];
   colors: number[];
   indices: number[];
 }
 
-function pushQuad(buffers: Buffers, a: number[], b: number[], c: number[], d: number[], rgb: Rgb) {
+export function pushQuad(buffers: Buffers, a: number[], b: number[], c: number[], d: number[], rgb: Rgb) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const nx = ab[1] * ac[2] - ab[2] * ac[1];
@@ -54,7 +54,7 @@ function pushQuad(buffers: Buffers, a: number[], b: number[], c: number[], d: nu
 }
 
 /** A box in map metres, given in cell coordinates (the scene is centred on the map). */
-function box(
+export function box(
   buffers: Buffers,
   half: number,
   x0: number,
@@ -78,11 +78,11 @@ function box(
   pushQuad(buffers, [bx, y0, az], [bx, y0, bz], [bx, y1, bz], [bx, y1, az], rgb);
 }
 
-function emptyBuffers(): Buffers {
+export function emptyBuffers(): Buffers {
   return { positions: [], normals: [], colors: [], indices: [] };
 }
 
-function toMesh(buffers: Buffers): MeshData {
+export function toMesh(buffers: Buffers): MeshData {
   return {
     positions: new Float32Array(buffers.positions),
     normals: new Float32Array(buffers.normals),

@@ -14,6 +14,7 @@ import { buildZoneMesh } from './zoneMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh } from './buildingMesh';
 import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
+import { buildServiceMesh } from './serviceMesh';
 import { buildLayerMesh } from './layerMesh';
 import { layerView, type LayerId } from '../engine/layers';
 import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/utilities';
@@ -349,6 +350,30 @@ export function CityScene(props: Props) {
       buildingVersion = world.buildingRevision;
       buildingMesh.geometry.dispose();
       buildingMesh.geometry = toGeometry(buildBuildingMesh(world));
+      needsDraw = true;
+    };
+
+    // Service buildings (P-6.2): schools, clinics, stations, cemeteries and parks.
+    // A park pad and a cemetery's ground sit a few centimetres above the terrain, so the material
+    // is biased towards the camera: without it the flat parts fight the ground for the pixel.
+    const serviceMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const serviceMesh = new THREE.Mesh(new THREE.BufferGeometry(), serviceMaterial);
+    serviceMesh.castShadow = true;
+    serviceMesh.receiveShadow = true;
+    serviceMesh.frustumCulled = false;
+    scene.add(serviceMesh);
+    let serviceVersion = -1;
+    const syncServices = () => {
+      if (serviceVersion === world.serviceRevision) return;
+      serviceVersion = world.serviceRevision;
+      serviceMesh.geometry.dispose();
+      serviceMesh.geometry = toGeometry(buildServiceMesh(world));
       needsDraw = true;
     };
 
@@ -1109,6 +1134,7 @@ export function CityScene(props: Props) {
       syncZones();
       syncLots();
       syncBuildings();
+      syncServices();
       syncUtilities();
       syncLayer();
       if (world.dirtyChunks.size > 0) {

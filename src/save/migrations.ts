@@ -173,6 +173,14 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (!Array.isArray(next.powerLines)) next.powerLines = [];
     return next;
   },
+  // 8 -> 9: service buildings (Phase 6, P-6.2). A Phase 5 save simply has none, so it loads as a
+  // city with no schools, clinics, stations, cemeteries or parks and nothing else changes.
+  8: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 9;
+    if (!Array.isArray(next.services)) next.services = [];
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

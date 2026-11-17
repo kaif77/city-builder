@@ -34,6 +34,7 @@ import {
   type UtilityPlan,
 } from './utilities';
 import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
+import { SERVICE_PLACE_TOOL, planServicePlacement, type ServicePlan } from './services';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 export type { TileCoord } from './world';
@@ -74,6 +75,8 @@ export interface PreviewOptions {
   floors?: number;
   /** The Utilities panel: which card is picked, and where a power-line drag began. */
   utilityCardId?: string;
+  /** The Services panel: which card is picked. */
+  serviceCardId?: string;
   lineStart?: TileCoord | null;
   /** The zone brush: the byte the picked type and density store (P-3.1). */
   zoneValue?: number;
@@ -195,6 +198,17 @@ export interface PreviewResult {
     w: number;
     d: number;
     plan: UtilityPlan;
+  };
+  /** Services panel: what a school, clinic, station, cemetery or park click would put down. */
+  service?: {
+    cardId: string;
+    nameKey: string;
+    price: number;
+    w: number;
+    d: number;
+    capacity: number;
+    reachMeters: number;
+    plan: ServicePlan;
   };
   /** Utilities panel: what a power-line drag would build. */
   line?: {
@@ -406,6 +420,35 @@ export function previewForTool(
         measure: card.typeId === 'homes' ? 'residents' : 'jobs',
         price: plan.price,
         atLimit: plan.atLimit,
+        plan,
+      },
+    };
+  }
+
+  if (tool === SERVICE_PLACE_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const plan = planServicePlacement(world, options.serviceCardId, tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+      residents: options.residents ?? world.population,
+      day: options.day ?? 1,
+    });
+    if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      warningKey: plan.warningKey,
+      service: {
+        cardId: plan.card.id,
+        nameKey: plan.card.nameKey,
+        price: plan.price,
+        w: plan.card.w,
+        d: plan.card.d,
+        capacity: plan.card.capacity,
+        reachMeters: plan.card.reachMeters,
         plan,
       },
     };
