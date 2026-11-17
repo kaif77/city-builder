@@ -22,7 +22,44 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders and P-5.3 the service funding sliders are built — green on lint, `tsc -b`, 1008 unit tests, the Phase 5 browser cases and the build — and **UNREVIEWED by Claude**. P-5.1 and P-5.2 are committed (`2486ded`, `0646021`); P-5.3 is not.**)
+Last updated: 2026-11-17 (**Phase 5 in progress: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the service
+funding sliders and P-5.4 approval & happiness are built — green on lint, `tsc -b`, 1030 unit tests, the Phase 5
+browser cases and the build — and **UNREVIEWED by Claude**. P-5.1 and P-5.2 are committed (`2486ded`, `0646021`);
+P-5.3 and P-5.4 are not. The owner approved all four Phase 5 specs as written on 2026-11-17.**)
+
+**P-5.4 — approval and happiness (Freebuff, 2026-11-17, UNREVIEWED by Claude).** The city has a mood you can read and
+change:
+
+- **The HUD's fixed 100 % is gone.** `src/engine/approval.ts` works the number out from the buildings and the people
+  in them: each building's happiness is a base (50) plus its zone's tax curve, plus funding cuts, minus pollution,
+  minus untreated sewage, kept inside 0–100. Approval is that average weighed by residents and jobs. A city with
+  nobody in it shows **—** (`approval.md` §4), not a made-up number.
+- **The gripes are named.** Hovering the number lists the worst complaints ("Taxes are too high · Sewage is not
+  treated"), at most three, worst first — `approvalBreakdown()` is the engine call the Approval layer and the
+  advisors will read later.
+- **Pollution is real:** the Phase 4 air grid (wind east) and noise grid are read at each building's door. A quiet
+  street is not pollution; noise only counts past an annoyance line, and the worse of air or noise is charged once
+  because `approval.md` gives one −15 line.
+- **Sewage costs 10 points** while a building has gone without it — the Phase 4 rule finally shows in the mood.
+- **Every number is in `balance.json → approval`** (base 50, 0–100, three gripes, pollution −15 with a noise line);
+  the tax curve still comes from `budget.json` and the funding penalties from `funding.json`'s 0 % values.
+- **No save change.** Approval is derived and never stored (`approval.md` §11), so the save stays version 8.
+
+*Checks*: lint clean · `tsc -b` clean · **1030 unit tests / 57 files** (22 new in `src/engine/approval.test.ts`: the
+six tax-curve points, per-zone rates, people weighting, funding and sewage, smog near a factory, full smog at the
+threshold, a home far from any source, the three gripes and their order, the empty city, clamping and the memo) ·
+`npm run build` OK · **`tests/e2e/phase5.spec.ts` 4 passed** with one worker (the new case: a dash on a new city,
+then power + water + homes, people move in, the HUD reads 44 % — 50 + 4 tax − 10 sewage — and follows the Homes
+slider to 26 %; plus the three earlier cases) · `tests/e2e/phase1.spec.ts` 13 passed (its old "approval 100 %" line
+now expects the dash). Pictures: `docs/reviews/img/ui-approval-1440.png`, `ui-approval-375.png`, both looked at.
+
+*Known limits*: the Approval map layer and the advisors are Phases 6 and 8, so the gripes are in the HUD tooltip
+today; the approval stat is still hidden below 480 px by the Phase 3 phone layout (owner question); commute, crime,
+health, land value, coverage bonuses, decrees and disasters add nothing until their phases land.
+
+**Phase 5 specs approved (owner, 2026-11-17):** `budget-taxes`, `loans-credit`, `approval` and `policies` are approved
+as written; `budget-taxes.md`, `loans-credit.md`, `approval.md` and `policies.md` now say so, and
+`docs/specs/README.md` is updated.
 
 **P-5.3 — service funding sliders (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
 

@@ -2,6 +2,25 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — Phase 5 specs approved · P-5.4 how approval is worked out
+
+**Owner approved all four Phase 5 specs as written** (`budget-taxes`, `loans-credit`, `approval`, `policies`).
+P-5.4 then needed choices the spec leaves open:
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A building's happiness = base 50 + its components, clamped 0–100; approval is that averaged by residents and jobs.** | `approval.md` §2 says "weighted average of building happiness" and §19 lists the components and their ranges, but gives no base. 50 makes a plain 9 % city read 50, a 5 % city 54, and a 30 % city with everything cut to 25 — all inside the spec's ranges without any component being rescaled. |
+| 2 | **Taxes and funding are charged per building, not once for the city.** | A shop pays its own zone's slider and its people feel it; the funding penalty is city-wide because the sliders are. Averaging then happens naturally, so the spec's "weighted average" is literally what the code does. |
+| 3 | **Sewage's −10 happiness (`sewage.md`) is one of the components.** | Phase 4 promised it; without it the number would ignore a rule the player is already told about. A brand-new city with homes and no works reads 44 % (50 + 4 tax − 10), and the tooltip says "Sewage is not treated". |
+| 4 | **Pollution is the worse of the air and noise grids, charged once, with a noise annoyance line (8).** | `approval.md` gives one "pollution 0 … −15" line, not two. A street's noise (4) must not cost points or every city would be permanently unhappy; a boulevard (8) is the line, a highway (12) is a third of the way down. Air full cost is reached at the existing smog threshold, so the map layer and the mood agree. |
+| 5 | **The base and the noise line are PROPOSED numbers in `balance.json`.** | They are not in any approved spec; they sit beside the other balance numbers so the owner can tune them after playing. |
+| 6 | **Approval is cached per change (world revision, buildings, population, sliders).** | The HUD asks four times a second and the pollution grid is not free; the spec's "hourly, ≤ 1 ms" budget only works with a memo. Any slider or growth invalidates it. |
+| 7 | **Gripes are the averaged component values, worst first, three at most.** | `approval.md` §2 asks for "the top 3 gripes in plain sentences"; sorting the same numbers the mood is built from means the sentence can never disagree with the percentage. |
+| 8 | **An empty city shows "—" and no gripes.** | `approval.md` §4. The HUD used to print a fixed 100; that is now impossible to mistake for a real mood. |
+
+Not built on purpose: commute, crime, health, land value, coverage bonuses, decrees and disaster aftermath. Their
+phases own the data; until then they contribute 0 rather than a guessed number.
+
 ## 2026-11-17 — Buildings panel UI improvement approved (plan only, not built)
 
 **Owner approved the plan in `docs/plans/buildings-panel-ui.md` and answered its four questions.**

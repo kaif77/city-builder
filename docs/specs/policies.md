@@ -1,6 +1,6 @@
 # Policies & Decrees
 
-Status: draft · Phase: 5 · Owner sign-off: ☐ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [districts](districts.md), [approval](approval.md)
 
 ## 1. Purpose
 Policies are ongoing rules (city-wide or per district) with a daily cost and an effect. Decrees are one-day boosts. Together they give players levers beyond building.

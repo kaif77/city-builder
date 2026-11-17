@@ -1,6 +1,6 @@
 # Approval & Happiness
 
-Status: draft · Phase: 5 · Owner sign-off: ☐ · Related: [budget-taxes](budget-taxes.md), [services](services.md), [pollution](pollution.md), [game-modes](game-modes.md)
+Status: approved (owner, 2026-11-17, as written) · built & tested (P-5.4, 2026-11-17) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [services](services.md), [pollution](pollution.md), [game-modes](game-modes.md)
 
 ## 1. Purpose
 Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tells the player what is wrong, and in Classic/Tough a long low approval can end the game.
@@ -61,7 +61,7 @@ Tint ramp; face icons.
 - Given causes, Then the top 3 gripes are sorted by size.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Approved by the owner 2026-11-17. Built in P-5.4 (2026-11-17). Owner sign-off ☑.
 
 ## 19. Variants
 
