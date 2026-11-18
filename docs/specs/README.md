@@ -20,13 +20,13 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Bridges, viaducts, tunnels | [road-structures.md](road-structures.md) | 2 | tested (Phase 2 slice) | 21/21 |
 | Junctions & roundabouts | [junctions.md](junctions.md) | 2 | tested (Phase 2 slice; signals/signs are Phase 11) | 21/21 |
 | Zoning | [zoning.md](zoning.md) | 3 | tested (Phase 3 slice, 2026-11-16: every rule, every brush, refusals, lots, 60-day decay, wrong-zone mark; **utilities are Phase 4** behind the data flag, **wrong-zone abandonment is Phase 7**) | 21/21 |
-| Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | tested (Phase 3 slice, 2026-11-16: construction, move-in, refusal rows, placed cards, stretch / wing / cut / move, refunds; **levels and decline are Phase 7**) | 21/21 |
+| Buildings (homes, shops, offices, industry) | [buildings.md](buildings.md) | 3, 7 | tested (Phase 3 slice 2026-11-16 and the **levels and decline slice 2026-11-18**: level 1–5 by band, growth and decline counters, the abandoned state and its look, the fire and crime hooks, the 14 → 15 migration; `levels.test.ts` 14 cases) | 21/21 |
 | Power | [power.md](power.md) | 4 | approved (2026-11-17; need to operate, never to build) · built & tested 2026-11-17 | 21/21 |
 | Water | [water.md](water.md) † | 4 | approved (2026-11-17; need to operate, never to build) · built & tested 2026-11-17 | 21/21 |
 | Sewage | [sewage.md](sewage.md) † | 4 | approved (2026-11-17; never blocks, −10 happiness, homes empty after 14 days) · built & tested 2026-11-17 | 21/21 |
 | Garbage | [garbage.md](garbage.md) | 4 | approved (2026-11-17; coverage only in Phase 4, trucks Phase 11) · built & tested 2026-11-17 | 21/21 |
 | Pollution | [pollution.md](pollution.md) | 4 | approved (2026-11-17; roads + industry noise only, wind fixed east) · built & tested 2026-11-17 | 21/21 |
-| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | approved (2026-11-17; Phase 4 builds the six utility layers) · built & tested 2026-11-17 | 21/21 |
+| Map layers | [map-layers.md](map-layers.md) | 4, 6, 7 | built & tested 2026-11-17 (the six utility layers), **re-tested 2026-11-18 with the Land value layer** (P-7.2: a seventh drawn layer, its value ramp, legend and headline) | 21/21 |
 | Budget & taxes | [budget-taxes.md](budget-taxes.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.1 to P-5.8: the ladder, the block and the 50-year test) | 21/21 |
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.5; P-5.8 adds the ladder's −1 step) | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.4; P-5.8 adds the −3 warning hit) | 21/21 |
@@ -38,10 +38,10 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Fire | [fire.md](fire.md) | 6, 10 | approved (2026-11-17, as written) · **built & tested 2026-11-18 for the Phase 6 slice** (risk, engines, water, ruins, layer, save; **spread stays Phase 10** as approved) | 21/21 |
 | Deathcare | [deathcare.md](deathcare.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (deaths, plots, cremation, three-day complaint, flat ground, memorial park, save v14) | 21/21 |
 | Parks & recreation | [parks.md](parks.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (coverage, crowding, land value and cap, trees/fields, generator, memorial park, layer; no save block needed) | 21/21 |
-| Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | approved (2026-11-18, as written; references checked and corrected) · **P-7.1 built 2026-11-18** (people, jobs, the four bars, Townsfolk panel; land value, levels and the chronicle still to come) | 21/21 |
-| Land value | [land-value.md](land-value.md) | 7 | approved (2026-11-18, as written; references checked and corrected) | 21/21 |
-| Progression & unlocks | [progression.md](progression.md) | 7 | approved (2026-11-18, as written; references checked and corrected) | 21/21 |
-| City info, advisors & feed | [city-info-feed.md](city-info-feed.md) | 8 | draft | 21/21 |
+| Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | **tested** (2026-11-18: P-7.1 people, jobs and the four bars, P-7.2 the wealth band reading the grid, P-7.5 the chronicle in the Townsfolk panel; every §-row covered by `population.test.ts`, `DemandBars.test.tsx`, `chronicle.test.ts` and the Phase 7 browser cases) | 21/21 |
+| Land value | [land-value.md](land-value.md) | 7 | **tested** (2026-11-18, P-7.2 and P-7.3: the grid, its bands, the layer, the inspector row, the home ceilings, the abandoned penalty; `landValue.test.ts` 17 cases, `levels.test.ts`, 2 browser cases) | 21/21 |
+| Progression & unlocks | [progression.md](progression.md) | 7 | **tested** (2026-11-18, P-7.4 and P-7.5: the seven stages, Tough × 1.25, the unlock list that never re-locks, the celebration, the chronicle lines, the save and its migration; `progression.test.ts` 20 cases, `save.test.ts`, 2 browser cases) | 21/21 |
+| City info, advisors & feed | [city-info-feed.md](city-info-feed.md) | 8 | **tested** (2026-11-18, P-8.1 … P-8.5: the twelve personas and 25 templates in data; the feed's dedupe, cooldown, fold, verbosity and priority rules; the five advisors and their moods; the ticker, the unread bell and the left rail; the quests shell; the City panel's three graphs and the full Chronicle screen; save v16. `feed.test.ts` 24 cases, `advisors.test.ts` 8, `graphs.test.ts` 7, `quests.test.ts` 4, `chronicle.test.ts` +4, `budget.test.ts` +1, `save.test.ts` +2, 5 browser cases). Owner answers: approval in the day record with no save change for that field; five advisors; names in `personas.json` | 21/21 |
 | Industry, trade & neighbours | [industry-trade.md](industry-trade.md) | 9 | draft | 21/21 |
 | Disasters | [disasters.md](disasters.md) | 10 | draft | 21/21 |
 | Traffic & vehicles | [traffic.md](traffic.md) | 11 | draft | 21/21 |

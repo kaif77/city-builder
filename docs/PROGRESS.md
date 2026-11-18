@@ -1,5 +1,83 @@
 # Progress
 
+**PHASE 8 DONE — the feed and the advisors (Freebuff, 2026-11-18, all five pieces; P-8.1 … P-8.5 UNREVIEWED by Claude; awaiting commit and the owner's "Approve phase 8"):**
+the city talks back. **P-8.1** the mood goes into the day record, three data files land (`personas.json` with the
+spec's twelve names and handles, `feed-templates.json` with 25 templates, `quests.json`), and a new
+`src/engine/feed.ts` owns every rule the spec gives: one post per template inside its cooldown, a fold instead of a
+duplicate on the same day, `once` templates, the three verbosity gates, Sandbox hiding money, the newest three cards
+with the worst news first, the 100-post ring buffer, the unread marker and the ticker; save version 16 stores it.
+**P-8.2** the slim left rail, the feed panel with three cards and the earlier posts, the ticker under the top bar and
+the bell with its unread badge; fires and stage changes are announced **once**, by the feed, with Show on the card.
+**P-8.3** the five advisors (money, safety, health & schools, transport, utilities) read their own live number and
+choose calm, worried or angry from `balance.json → advisors`. **P-8.4** the new City panel draws population, money
+and approval from `budget.economy.history`; the approval line skips days with no stored mood. **P-8.5** the quests
+shell (greyed, four seasonal goals, no claimable reward), the full **Chronicle** screen (era, homes and people by
+decade, old-timers, the history log) built from each building's own `builtDay`, and this report.
+**Verified:** lint clean, `tsc -b` clean, **1,367 unit tests in 81 files**, `npm run build` clean, and
+`npx playwright test tests/e2e/phase8.spec.ts --workers=1` **5 passed** (1440 px and 375 px, every case with an
+empty console); the two Phase 5/6 cases whose announcement moved into the feed were re-run and pass.
+**Whole browser suite:** `npx playwright test --workers=1` after `npm run build` — **146 passed, 10 failed, 18
+skipped (29.4 min)**. Of the ten, **six are the known baseline** (two `p36-hunt`, the two `phase0` parks-category
+cases, the Phase 2 side-treatment case, and the Phase 3 "is finished" toast). Two more were stale numbers left by
+Phase 7 and are fixed here: the Phase 5 approval case now reads 47 % (50 + 4 tax − 10 sewage **+ 3 land value**,
+approval.md §19, and 29 % at 20 % tax) and the Phase 3 cottage case now reads 3 floors (`def.floors + level − 1`,
+`levels.ts`); both re-run green. **Two remain open and are NOT explained by Phase 8:** `phase2.spec.ts:1504`
+(the roundabout popover after a phone-width tap; it failed identically with the feed's daily pass disabled and
+with the ticker made click-through) and `phase6.spec.ts:540` (a clinic street reads "12 of 128 people" where the
+case expects 160; also unaffected by the feed pass). Both are named in the queue row for P-8.2 as open.
+**Acceptance checklist:** (1) a feed of posts with names, handles, in-game time, likes and reposts, no invented or
+same-day duplicate posts, cooldowns and priority in data — done; (2) templates and personas in data, every sentence an
+i18n key — done; (3) five advisors quoting real engine numbers with moods and three verbosity levels — done; (4) the
+ticker and the unread bell that clears when the feed opens — done; (5) a quests shell (panel + data shape, greyed) —
+done; (6) three graphs in a City panel — done; (7) the Chronicle gap closed with the full screen — done.
+**Assumed, owner to confirm:** Chatty as the default verbosity, 240 game minutes per card, a 7-second ticker,
+old-timers after 20 years, 30-day quest seasons, the five advisor thresholds, and the Guide's two tips being
+"Welcome" and "Start with a street" (the third tip key is in the data but never emitted). All of it is data.
+**Open issues:** the approval line only has points from the day Phase 8 first ran, so an older city's graph starts
+today (owner-approved); the browser case proves the population and money graphs on a real closed day, while the
+approval point is covered by the series and day-record unit cases because the test city has no residents; there is no
+sound (owner answer 18); Region is a greyed rail button until Phase 9. Details: `docs/reviews/p-8.{1,2,3,4,5}-for-claude-review.md`
+and `docs/reviews/phase-8-vs-reference.md`; five rows added to the Claude test queue.
+
+**PHASE 7 APPROVED BY THE OWNER (2026-11-18):** the owner wrote "Approve Phase 7", so the six Phase 7 pieces
+(P-7.1 … P-7.6) are accepted as built. No code changed with the approval. Nothing from Phase 7 is committed yet
+(each commit waits for its own "yes"), and every Phase 7 piece is still **unreviewed by Claude** and sits in the
+Claude test queue. The three carried-over items (the full chronicle screen, the commute's +3 free end, the elite
+band's conditions) move into the Phase 8 report. Phase 8 has started in whole-phase mode and is **blocked at the
+spec**: `docs/specs/city-info-feed.md` is still **draft**, so no Phase 8 code has been written.
+
+**PHASE 7 DONE — people and demand (Freebuff, 2026-11-18, all six pieces; P-7.2 … P-7.6 UNREVIEWED by Claude; awaiting commit):**
+the city now has people who work, ground that is worth something, buildings that grow and decline, city stages that
+open cards and are never taken back, and a short history it writes itself. Phase 7 was built in whole-phase mode from
+the owner's one "go": **P-7.1** people, jobs and the four demand bars; **P-7.2** the land-value grid with the Land
+value layer and the inspector band; **P-7.3** levels 1–5, decline and the abandoned state with its boarded-up look,
+switching on the fire and crime weights the data already carried; **P-7.4** seven stages (Hamlet … Megacity), the
+unlock list that never re-locks, the celebration card and feed post, Tough × 1.25, save version 15's `progression`
+block; **P-7.5** the city chronicle in the Townsfolk panel, land value and commute as real approval components,
+`population` and the four bars in the daily budget record, and the 50-year sample running the Phase 7 passes for real;
+**P-7.6** this report, the four review notes, `docs/reviews/phase-7-vs-reference.md` (9 equal / 4 above / 1 below),
+the spec statuses, the queue rows and the Phase 8 prompt.
+**Verified:** lint clean, `tsc -b` clean, **1,317 unit tests in 77 files**, `npm run build` clean, and
+`npx playwright test tests/e2e/phase7.spec.ts --workers=1` **9 passed** (P-7.1 2, P-7.2 2, P-7.3 1, P-7.4 2, P-7.5 2;
+each at 1440 and 375 px where the UI is involved, every case with an empty console). The 50-year test still ends inside
+every range in `balance.json → simulation`.
+**Acceptance checklist:** (1) four demand bars with numbers, tooltips and arrows, and a Townsfolk panel that counts a
+real city — done (P-7.1); (2) land value per cell from parks, water, services, trees, pollution, crime, garbage,
+highways and abandoned buildings, with bands, a layer and an inspector row — done (P-7.2); (3) buildings level 1–5 by
+band, decline when their needs go, and end up abandoned and boarded up — done (P-7.3); (4) seven stages, every panel
+asking the unlock list, one celebration per stage, nothing re-locking — done (P-7.4); (5) a chronicle, land value and
+commute in approval, people and bars in the day record, fifty years still sane — done (P-7.5); (6) every rule matched
+to a named test, the three specs marked **tested**, the reference comparison written — done (P-7.6).
+**Assumed, owner to confirm** (also in DECISIONS 2026-11-18 — Phase 7 built): the abandoned look's colours, the
+celebration card not pausing the game, the elite land-value band being reachable only with water + a park + all three
+services on one cell, a home reading its centre cell, the chronicle thresholds, and the chronicle being only the
+history log (not the reference's full screen with eras and decades).
+**Open issues:** the rest of the chronicle screen (eras, residents by decade, homes by era, old-timers) is not built
+and no approved piece owned it; the commute's free end gives +3 to any city with employment, which is the spec's own
+range but shifts every mood by three; the browser suite as a whole was not re-run this session, only the Phase 7 file.
+Details: `docs/reviews/p-7.{2,3,4,5}-for-claude-review.md` and `docs/reviews/phase-7-vs-reference.md`; four rows added
+to the Claude test queue.
+
 **P-7.1 people, jobs and the four demand bars (Freebuff, 2026-11-18, UNREVIEWED by Claude; awaiting commit):** the
 Phase 3 demand stand-in is gone. A new `src/engine/population.ts` keeps the city as counts, not citizens: every home's
 people are split into children, adults and seniors with the schooling they finished, every workplace says what jobs

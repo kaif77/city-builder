@@ -2,6 +2,45 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — Phase 8 built (feed, advisors, graphs, chronicle, quests)
+
+**Owner:** *“recommended for all”* — every first option in the twenty-question list, so no approved Phase 7 number was
+re-opened and nothing in `city-info-feed.md` changed. The answers are recorded row by row in
+`docs/phases/phase-8.md`; this entry records only the choices the answers left to the builder.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Fires and stage changes are announced once, in the feed.** Their toasts are gone: a fire is a severity-2 card with **Show** on it, and a stage is a City Hall card beside the celebration card. The daily close's balance also moved from a toast to City Hall's post. The Phase 5 and Phase 6 browser cases now read the feed instead of the toast. | The owner's answer to question 2: *“the feed takes over world-event announcements so fires aren't announced twice.”* Player-action toasts (built, undone, refused, loan taken, a decree used) stay, because those answer a click rather than announcing the world. |
+| 2 | **A new city starts at Chatty verbosity**, so the Guide's two starter tips are heard at the default. To the point and Quiet are one click away in the feed panel, and the level is saved. | The Guide writes exactly two tips (question 12) and both are severity 0, which To the point filters out; a tutorial nobody sees is not a tutorial. The spec does not fix a default, so this is a starting value the owner can change. |
+| 3 | **`closeDay` takes the mood as an argument** (`closeDay(world, day, approval)`) instead of `budget.ts` importing `approval.ts`. | `approval.ts` already imports `taxApproval`/`taxZoneOf` from `budget.ts`, so the other direction would make a cycle between the money engine and the mood. Passing the number in keeps the import graph a tree and still writes the field in `budget.ts`. |
+| 4 | **The card window is game time, not real time:** a card stays on the stack for `feed.cardMinutes` (240 game minutes ≈ the spec's 20 real seconds at the default speed). | A real-time window would drift with the speed buttons, freeze while paused, and be untestable. Game minutes are the same clock every other rule uses. |
+| 5 | **Advisor lines live in the advisors panel and the ticker; their domains get separate feed templates** (`noPower`, `garbage`, `unemployment`, `commute`, `schooling`, `approvalDrop`). | The spec asks for five advisors with a mood and a one-line comment *and* for trigger templates. Emitting an advisor post for every incident as well would double every warning; one voice per incident, five voices for the summary. |
+| 6 | **The left rail is Feed, Advisors, Quests and City; Region is shown greyed and disabled.** | The spec's list includes the region, which is Phase 9's screen. A dead button with a plain tooltip is honest; inventing a region panel now would be a second, unapproved feature. |
+| 7 | **The Chronicle screen reads each building's own `builtDay`** for eras, residents by decade, homes by era and old-timers, so no new save field was needed. | Phase 7 left the screen unbuilt and no approved piece owned it; the request said build it from data the game already has. |
+| 8 | **Save version 16 holds `feed`** (the last 100 posts, their cooldowns, the read marker and the verbosity). A version 15 city loads with an empty feed. `DayRecord.approval` stays optional, so the approval field itself needed no bump. | The owner's answer to question 4: the feed is saved. One migration for the one real new block, the Phase 6/7 precedent. |
+| 9 | **Assumed, owner to confirm:** Chatty as the default; 240 game minutes per card; a 7-second ticker; old-timers after 20 years; 30-day quest seasons; the five advisor thresholds in `balance.json → advisors`; the Guide's two tips being “Welcome” and “Start with a street” (the third tip in the data is never emitted). | Each is a starting value with no approved number behind it. All live in `balance.json` or `feed-templates.json`, so tuning is a data edit. |
+
+## 2026-11-18 — Feed spec approved by the owner
+
+**Owner:** "Fix 1a/2a and approve, and go with 3a for the persona names" — `city-info-feed.md` is approved as
+written with three answers. No game code changed with this decision.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Approval is added to the day record** (`DayRecord.approval`, optional) and **the save version does not change.** Population and money graphs keep reading `budget.economy.history[]`; the approval graph reads the new field. Approval itself stays derived; the record keeps only the day's closing value. | The spec asked for an approval graph but approval is not stored anywhere, so there was no history to draw. Making the field optional means an older city's history loads untouched and the graph simply starts on the first day played after Phase 8 — a version bump would have cost a migration for one drawn line. |
+| 2 | **The five advisors stay five:** money, safety, health & schools, transport, utilities. Transport is not folded into growth or dropped. | The phase prompt said four; the spec says five and the owner chose the spec. Utilities and transport are the two domains a player most often cannot see going wrong (power, water, commute), so each keeps its own voice and its own numbers. |
+| 3 | **The builder writes the persona names and handles in `src/data/personas.json`; the owner may rename any later without a code change.** The first set is in the spec's §19 table (June Pell, City Hall, Water & Power Board, Hal Brennan, three citizens, and the five advisors: Marta Finch, Chief Ray Alvarez, Dr. Imani Rhodes, Owen Brady, Nadia Osei). | Names are content, not code: keeping them in data means a rename is one JSON edit and no i18n or component change. Handles are original to us, as the spec's "our own wording" rule requires. |
+
+## 2026-11-18 — Phase 7 approved by the owner
+
+**Owner:** "Approve Phase 7" — the six Phase 7 pieces (P-7.1 to P-7.6) are accepted as built. **No game code changed
+with this decision** and no Phase 7 number was re-opened; the three approved specs stay approved and tested.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The phase is approved as reported in `docs/PROGRESS.md`.** Nothing is committed yet; P-7.1 … P-7.6 stay in the Claude test queue and are still marked "unreviewed by Claude" until the week's test. | Approval is the owner's play-and-accept, not a code review. The commits wait for their own "yes", as AGENTS.md requires. |
+| 2 | **The three carried-over items stay open and move into Phase 8's report**: the full chronicle screen (eras, residents by decade, homes by era, old-timers), the commute's free end paying +3 to any city with employment, and the elite land-value band needing water + a park + all three services on one cell. | The owner approved the phase without changing them; they are recorded so Phase 8 either owns them or proposes them, and never drops them silently. |
+
 ## 2026-11-18 — P-7.1 people, jobs and the four demand bars
 
 **Owner:** "go — start P-7.1". The Phase 3 demand stand-in is replaced by the approved model
@@ -1487,3 +1526,54 @@ The Phase 0–2 specs were approved later the same day (see above).
   narrowed while the tool is armed.
 - **Clicking empty ground closes an open roundabout card** rather than leaving it for the junction the
   pointer has left.
+
+## 2026-11-18 — Phase 7 built: people, land value, levels, stages, the chronicle (Freebuff, unreviewed by Claude)
+
+Every number the owner approved on 2026-11-18 is used as written. What is recorded here is what had to be
+decided while building the five pieces (P-7.1 was recorded in its own section above). Everything under
+"Assumed, owner to confirm" is a cosmetic or tunable choice, taken as the recommended default under the
+whole-phase rule, never silently.
+
+### Decided
+
+1. **The land-value grid is derived, never saved** (P-7.2). One `Float32Array` per map cell, cached in a
+   `WeakMap` keyed by the world, rebuilt on load and refreshed once a day. The park side keeps its own numbers
+   and is not counted twice: the base pass skips cells that hold a building.
+2. **`'abandoned'` is a state, `declining` is a flag** (P-7.3). Adding a second state would have broken every
+   `state === 'built'` rule in growth, utilities and services; a flag keeps them working. The new counters are
+   optional in `BuildingState` and always read with `?? 0`, so old fixtures and old saves stay valid.
+3. **A level-down keeps the people** (P-7.3). The spec says capacity falls with the level and the owner never
+   asked for eviction; a building loses a level and its residents stay until the missing need pushes it further.
+4. **One key list, not a second copy of the rule** (P-7.4). `progression.ts` builds `GATES` from the data files
+   themselves, and every panel asks `isLocked(...)` / the engine asks `isUnlocked(...)`. `roadUnlocked` and
+   `toolUnlocked` took an optional `unlocked` list instead of a copy of the rule.
+5. **Two terrain gates were added** (`terrain:hill`, `terrain:mountain`) because the spec says every panel asks
+   the list. They share the approved `hillMountainResidents` number; nothing new is gated.
+6. **A stage never falls back** (P-7.4). A milestone stays reached when a city shrinks, which also means the
+   celebration cannot fire twice for the same stage.
+7. **`progression` in save version 15, seeded on load** (P-7.4). The 14 → 15 migration seeds the stage and the
+   unlock list from `meta.residents`, so a city keeps everything it can already build.
+8. **The commute component is neutral when nobody works** (P-7.5), and follows the approved table (+3 … −10)
+   once people do. Otherwise every brand-new city would be three points happier for a commute nobody makes.
+9. **The day record's new fields are optional and load with zeroes** (P-7.5), so a save from before this piece
+   still draws its charts; `closeDay` writes `population` and the four bars from the one model each.
+10. **The 50-year sample runs the Phase 7 passes for real** — the land-value grid, the level and decline pass and
+    the stage / unlock / chronicle pass — every day beside the growth, so the phase's rules are exercised for
+    fifty years rather than only in their own tests.
+
+### Assumed, owner to confirm (cosmetic or tunable; every one is a data or look choice)
+
+- **The abandoned look** is three boards and a plank in a new `BOARD_WALL` / `BOARD_ROOF` / `BOARD_PLANK` colour
+  trio (`buildingMesh.ts`). Plain by design; the owner may want a colour or a rubble pile instead.
+- **The celebration card** is a centred modal with confetti that pauses nothing; the game keeps running behind it.
+  A paused card or a card in the feed instead are both possible.
+- **Water is worth 25 and each of police / health / education 7** on the land-value grid (approved numbers), which
+  makes the **elite band (86)** reachable only with water + a park + all three services on the same cell. If the top
+  band should be easier, `balance.json → landValue.water.value` is the one number to turn.
+- **A home reads the value at its centre cell**, not the best corner of its footprint, for both the inspector and
+  the wealth band.
+- **The chronicle thresholds** (10 people and 25 % growth; a 25-point bar swing; 200 lines) are starting values.
+- **The chronicle is a section of the Townsfolk panel**, not the full screen the reference has. Era names,
+  residents by decade, homes by era and old-timers are not built; they need their own piece if the owner wants them.
+- **A building's level is read from its own cell's band at the moment it grows**, so a park built beside an old home
+  raises its ceiling but not its level until the next good day.

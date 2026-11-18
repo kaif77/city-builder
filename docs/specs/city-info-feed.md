@@ -1,6 +1,6 @@
 # City Info, Advisors, News & Citizen Feed
 
-Status: draft · Phase: 8 · Owner sign-off: ☐ · Related: [map-layers](map-layers.md), [approval](approval.md), [population-demand](population-demand.md), [tutorial](tutorial.md)
+Status: approved · Phase: 8 · Owner sign-off: ☑ 2026-11-18 · Related: [map-layers](map-layers.md), [approval](approval.md), [population-demand](population-demand.md), [tutorial](tutorial.md)
 
 ## 1. Purpose
 The city talks back. A feed of short posts from citizens, City Hall and advisors explains what is happening and what to fix, without heavy panels. Inspectors, graphs and a chronicle give detail when wanted.
@@ -10,8 +10,10 @@ The city talks back. A feed of short posts from citizens, City Hall and advisors
 - **Templates** in `feed-templates.json`: `{id, persona, trigger, severity, cooldownDays, textKeys[], vars[]}`; triggers include first road, first zone, no power/water, ribbon cutting, daily balance, stage change, disaster, deal request, approval drop, neighbour news.
 - **Ticker:** one line of rotating headlines.
 - **Advisors:** 5 personas (money, safety, health & schools, transport, utilities) with mood (calm/worried/angry) and one-line comments using live numbers; verbosity Chatty / To the point / Quiet; repeats folded.
+  - The five are **Money, Safety, Health & schools, Transport, Utilities** (owner, 2026-11-18). Five, not four: transport and utilities stay separate advisors even though both touch growth.
 - **Inspector:** click a building (see [buildings](buildings.md)).
 - **Townsfolk panel**, **graphs** (population, money, approval over time), **Chronicle** (year, era, residents by decade, homes by era, old-timers, history log).
+  - **Source of the graphs (owner, 2026-11-18):** population and money come from `budget.economy.history[]` as it is saved today. **Approval is added to the same day record** (`DayRecord.approval`, written once per close in `src/engine/budget.ts`). Approval itself stays derived; the record only stores the day's closing value so the graph has a history. **No save version change:** the field is optional, so an older city's existing history entries simply have no approval point and the approval graph starts at the first day played after this phase.
 - **Quests:** seasonal goals with small rewards.
 - Every warning post has a **Show** button that flies the camera there.
 
@@ -39,6 +41,8 @@ Scenarios add story posts; Sandbox hides money posts.
 ## 10. Data & saving
 Last 100 posts and quest progress saved.
 
+**Approval in the day record (owner, 2026-11-18):** `DayRecord` gains an optional `approval` number, written with the rest of the day's record. It is a stored copy of a derived value, not a new system: nothing reads it for simulation, only the approval graph and the chronicle do. Because it is optional, **the save version does not change** and older histories load as they are.
+
 ## 11. Undo/redo
 Not applicable - informational.
 
@@ -65,7 +69,9 @@ Persona avatars (original), icons.
 - Given verbosity Quiet, Then only severity 2 posts.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** 2026-11-18. Owner sign-off ☑ 2026-11-18.
+
+Approved with three owner answers recorded in `docs/DECISIONS.md` (2026-11-18 — feed spec approved): approval is added to the day record with no save change; the five advisors stay five (money, safety, health & schools, transport, utilities); the persona names and handles are written by the builder in `src/data/personas.json` and the owner may rename any of them.
 
 ## 19. Variants
 
@@ -77,6 +83,23 @@ Status draft. Owner sign-off ☐.
 | Builder | construction, blocked lots | 1 |
 | Citizens (many names) | everyday life, gripes | 0–1 |
 | Advisors ×5 | domain summaries | 0–2 |
+
+**Names and handles (owner, 2026-11-18):** written by the builder in `src/data/personas.json`; the owner may rename any of them later without a code change. First set:
+
+| Id | Name | Handle | Role |
+| --- | --- | --- | --- |
+| `guide` | June Pell | @junepell | Guide |
+| `cityhall` | Terra Nova City Hall | @cityhall | City Hall |
+| `utilityboard` | Water & Power Board | @wpb | Utility board |
+| `builder` | Hal Brennan | @halbrennan | Builder |
+| `citizen_dot` | Dot Marlow | @dotmarlow | Citizen |
+| `citizen_ray` | Ray Okonkwo | @rayokonkwo | Citizen |
+| `citizen_tess` | Tess Oyelaran | @tessoyelaran | Citizen |
+| `advisor_money` | Marta Finch | @martafinch | City Treasurer |
+| `advisor_safety` | Chief Ray Alvarez | @chiefalvarez | Police chief |
+| `advisor_health` | Dr. Imani Rhodes | @drrhodes | Health & schools |
+| `advisor_transport` | Owen Brady | @owenbrady | Transport |
+| `advisor_utilities` | Nadia Osei | @nadiaosei | Utilities |
 
 ## 20. Lifecycle
 Post: Queued → Shown → Read → Archived. Quest: Offered → Active → Done/Expired.
@@ -93,4 +116,4 @@ Repeated posts fold into "×N".
 Real social media sharing.
 
 ## Open questions
-1. Persona names: owner to approve the list.
+1. ~~Persona names: owner to approve the list.~~ **Closed 2026-11-18:** the builder writes them in `src/data/personas.json`; the owner may rename any later.
