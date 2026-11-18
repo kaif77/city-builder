@@ -299,7 +299,8 @@
       "reachMode": "road",
       "unlockResidents": 1000,
       "staff": 4,
-      "maxSlopePercent": 8
+      "maxSlopePercent": 8,
+      "slopeMessageKey": "msg.deathcare.flat"
     },
     {
       "id": "crematorium",

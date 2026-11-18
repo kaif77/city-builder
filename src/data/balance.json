@@ -54,6 +54,13 @@
     "demand": { "officeBoostAtFull": 0.5, "educatedFull": 0.25 },
     "layer": { "worstShare": 0.5 }
   },
+  "deathcare": {
+    "_note": "deathcare.md §2, §4, §7, §9 and §20. Deaths are a share of the people a year, spread over the days; a cemetery holds its card's 3,000 plots and a crematorium its card's 40 a day. Three days with a body nobody collects costs 15 happiness (approval.md §19). The land-value numbers are PROPOSED and wait for Phase 7's grid. The spec calls the rate population.deathRate; the game keeps it here with the other balance numbers.",
+    "deathsPerYear": 0.008,
+    "uncollectedDays": 3,
+    "happinessPenalty": 15,
+    "landValue": { "cemetery": -5, "memorialPark": 5 }
+  },
   "fire": {
     "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
     "riskPerDay": 0.0005,

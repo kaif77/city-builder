@@ -880,4 +880,185 @@ test.describe('Phase 6 — services', () => {
     await expect(page.getByTestId('layer-headline')).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test('a cemetery collects the waiting dead, fills its plots, and a closed one becomes a park', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // A street of homes, the power and water a cemetery needs, and a free flat 4×4 spot beside it.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => { id: string } | null;
+            slopePercent: (x: number, z: number) => number;
+            buildings: unknown[];
+            utilities: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const free = (x: number, z: number) =>
+        w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) &&
+        !w.roadCells.has(z * w.size + x) && w.slopePercent(x, z) <= 8;
+      const freeBlock = (x: number, z: number, width: number, height: number) => {
+        for (let dz = 0; dz < height; dz += 1) {
+          for (let dx = 0; dx < width; dx += 1) if (!free(x + dx, z + dz)) return false;
+        }
+        return true;
+      };
+
+      let spot: { x: number; z: number } | null = null;
+      for (const value of w.roadCells) {
+        const rx = value % w.size;
+        const rz = Math.floor(value / w.size);
+        const x = rx;
+        const z = rz + 1;
+        if (!freeBlock(x, z, 4, 4)) continue;
+        if (!freeBlock(x + 4, z + 4, 4, 3) || !freeBlock(x + 9, z + 4, 2, 2)) continue;
+        spot = { x, z };
+        break;
+      }
+      if (!spot) return { spot: null, homes: 0 };
+
+      const homes: string[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        const hx = spot.x + index * 5;
+        const hz = spot.z - 2;
+        if (!freeBlock(hx, hz, 1, 1)) continue;
+        const id = `dc-h${index}`;
+        w.buildings.push({
+          id,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'zone.type.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: hx,
+          z0: hz,
+          x1: hx,
+          z1: hz,
+          cells: [{ x: hx, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 300,
+          residents: 300,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'S',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 300;
+        homes.push(id);
+      }
+
+      const plantAt = (cardId: string, x0: number, z0: number, categoryId: string, width: number, height: number) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < height; dz += 1) for (let dx = 0; dx < width; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId,
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + width - 1,
+          z1: z0 + height - 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      plantAt('coalPlant', spot.x + 4, spot.z + 4, 'power', 4, 3);
+      plantAt('waterTower', spot.x + 9, spot.z + 4, 'water', 2, 2);
+      w.touchUtilities();
+      return { spot, homes };
+    });
+    expect(seed.homes).toHaveLength(4);
+    expect(seed.spot).not.toBeNull();
+
+    // The Services panel builds the cemetery on its own Deathcare tab.
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+    await page.getByTestId('service-tab-deathcare').click();
+    await page.getByTestId('service-card-cemetery').click();
+    await centerOn(page, seed.spot!.x + 2, seed.spot!.z + 2, 240);
+    await clickCell(page, seed.spot!.x, seed.spot!.z);
+    expect(await services(page)).toHaveLength(1);
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.waitForTimeout(250);
+
+    const report = () =>
+      page.evaluate(() =>
+        (window as unknown as {
+          __terraDeathcare: { report: () => { waiting: number; plotsUsed: number; complaining: number } };
+        }).__terraDeathcare.report(),
+      );
+    const bury = (count: number) =>
+      page.evaluate(
+        ({ id, n }) =>
+          (window as unknown as { __terraDeathcare: { bury: (id: string, n: number) => boolean } })
+            .__terraDeathcare.bury(id, n),
+        { id: seed.homes[0], n: count },
+      );
+    const step = (days: number) =>
+      page.evaluate(
+        (d) => (window as unknown as { __terraDeathcare: { step: (d: number) => number } }).__terraDeathcare.step(d),
+        days,
+      );
+
+    // Five bodies, collected by road the same day: the plots fill.
+    await bury(5);
+    await step(1);
+    await page.waitForTimeout(150);
+    const after = await report();
+    expect(after.waiting).toBe(0);
+    expect(after.plotsUsed).toBeGreaterThanOrEqual(5);
+
+    // The inspector shows the plots, and closing the cemetery turns it into a memorial park.
+    await page.getByTestId('service-open-s1').click();
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
+    await expect(page.getByTestId('inspector-plots')).toContainText('plots used');
+    await page.getByTestId('inspector-close-park').click();
+    await expect(page.getByTestId('inspector-park-state')).toHaveText('Closed as a memorial park');
+    await expect(page.getByTestId('inspector-close-park')).toHaveCount(0);
+
+    // A park collects nobody: three days later the street is unhappy and says so.
+    await page.keyboard.press('Escape');
+    await bury(2);
+    await step(3);
+    await page.waitForTimeout(200);
+    const waiting = await report();
+    expect(waiting.waiting).toBeGreaterThanOrEqual(2);
+    expect(waiting.complaining).toBeGreaterThanOrEqual(1);
+    await expect(page.getByTestId('toast')).toContainText('to be laid to rest');
+
+    // It fits a phone.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('tool-panel').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
 });

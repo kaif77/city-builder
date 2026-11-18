@@ -215,6 +215,14 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (next.education === undefined) next.education = null;
     return next;
   },
+  // 13 -> 14: the waiting dead (Phase 6, P-6.8). A version 13 city has nobody waiting and no
+  // fractional deaths carried — its people had simply never been counted at the grave.
+  13: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 14;
+    if (next.deathcare === undefined) next.deathcare = null;
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

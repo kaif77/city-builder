@@ -85,7 +85,8 @@
     "sewage": "Sewage is not treated",
     "crime": "Crime is too high",
     "none": "Nobody has a complaint",
-    "health": "Too many people are ill"
+    "health": "Too many people are ill",
+    "deathcare": "People are not being laid to rest"
   },
   "speed": {
     "pause": "Pause",
@@ -113,6 +114,9 @@
     "blocked": "Can't build here"
   },
   "msg": {
+    "deathcare": {
+      "flat": "Cemeteries need flat ground."
+    },
     "place": {
       "offMap": "Move the pointer over the map",
       "outOfBounds": "Outside the map",
@@ -612,6 +616,7 @@
     "fireRuin": "{name} burned down",
     "healthLeft": "People are leaving {name}: nobody has treated them for a week",
     "healthQueue": "Long lines at the doctor's",
+    "deathcareUncollected": "{name}: somebody has waited three days to be laid to rest",
     "educationGraduated": "Pupils are graduating: {n} people in the city have finished university",
     "educationWaiting": "Some pupils have no school at their level"
   },
@@ -1262,6 +1267,7 @@
     "summary": "{buildings} built, {operating} working · covers {served} people · {uncovered} not covered",
     "switchOff": "Switch off",
     "switchOn": "Switch on",
+    "closePark": "Close as a memorial park",
     "help": "How services work",
     "note": "A service building needs a street beside it, power and water to work. When it is full, the people farthest away lose their place first. You can switch a building off to save its upkeep, and its coverage goes with it.",
     "state": {
@@ -1301,6 +1307,8 @@
       "equipNote": "An extension adds {reach}% reach and {capacity}% capacity, and raises its upkeep by {upkeep}%",
       "engines": "Fire engines: {n}",
       "landValue": "Land value bonus: {n}",
+      "plots": "{used} of {capacity} plots used",
+      "memorialPark": "Closed as a memorial park",
       "badge": {
         "overloaded": "Overloaded",
         "full": "Fully equipped"

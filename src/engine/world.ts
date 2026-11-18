@@ -13,6 +13,7 @@ import type { ServiceRecord } from './services';
 import type { FireRecord, RuinRecord } from './fire';
 import type { HealthRecord } from './health';
 import type { EducationRecord } from './education';
+import type { DeathWaiting } from './deathcare';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -188,12 +189,17 @@ export class TerrainWorld {
   health: HealthRecord[] = [];
   /** Every home's pupils per school level, their term progress and their graduates (P-6.7). Saved. */
   education: EducationRecord[] = [];
+  /** Bodies waiting to be collected at each home (P-6.8). Saved. */
+  deathcare: DeathWaiting[] = [];
+  /** Fractional deaths carried between days, so a small city still buries now and then. Saved. */
+  deathsCarried = 0;
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;
   private fireRevisionCounter = 0;
   private healthRevisionCounter = 0;
   private educationRevisionCounter = 0;
+  private deathcareRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -429,6 +435,14 @@ export class TerrainWorld {
 
   touchEducation(): void {
     this.educationRevisionCounter += 1;
+  }
+
+  get deathcareRevision(): number {
+    return this.deathcareRevisionCounter;
+  }
+
+  touchDeathcare(): void {
+    this.deathcareRevisionCounter += 1;
   }
 
   touchServices(): void {

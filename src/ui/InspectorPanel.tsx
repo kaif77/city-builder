@@ -9,6 +9,8 @@ interface Props {
   formatMoney: (value: number) => string;
   onEquip: () => void;
   onSwitch: () => void;
+  /** A cemetery can become a memorial park (P-6.8); optional for every other building. */
+  onClosePark?: () => void;
   onClose: () => void;
 }
 
@@ -22,7 +24,7 @@ interface Props {
  * Nothing here computes a rule: every figure is handed in by `inspectService`, which reads the same
  * functions the coverage solve uses.
  */
-export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSwitch, onClose }: Props) {
+export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSwitch, onClosePark, onClose }: Props) {
   const { t } = useTranslation();
   const stateKey = `service.state.${inspection.blocked === 'ok' ? 'on' : inspection.blocked}`;
   const overloaded = inspection.blocked === 'ok' && inspection.load >= 1;
@@ -114,6 +116,20 @@ export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSw
         <dd data-testid="inspector-equip-level">
           {t('service.inspector.equip', { level: inspection.equipLevel, max: inspection.maxEquip })}
         </dd>
+
+        {inspection.plots ? (
+          <>
+            <dt data-testid="inspector-plots">
+              {t('service.inspector.plots', {
+                used: inspection.plots.used,
+                capacity: inspection.plots.capacity,
+              })}
+            </dt>
+            <dd data-testid="inspector-park-state">
+              {inspection.closedPark ? t('service.inspector.memorialPark') : ''}
+            </dd>
+          </>
+        ) : null}
       </dl>
 
       <div className="panel-actions">
@@ -139,6 +155,16 @@ export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSw
         >
           {inspection.switchedOff ? t('service.switchOn') : t('service.switchOff')}
         </button>
+        {inspection.plots && !inspection.closedPark && onClosePark ? (
+          <button
+            type="button"
+            className="chip"
+            data-testid="inspector-close-park"
+            onClick={onClosePark}
+          >
+            {t('service.closePark')}
+          </button>
+        ) : null}
       </div>
 
       {inspection.canEquip ? (

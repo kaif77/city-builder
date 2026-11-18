@@ -75,6 +75,7 @@ import { advanceCrimeDays } from '../engine/crime';
 import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
 import { advanceHealthDays, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
+import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -395,6 +396,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
+  const deathcareDayRef = useRef(clockRef.current.day);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -813,6 +815,31 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     advanceEducation(days, clock.day);
   }, [advanceEducation, clock.day]);
 
+  /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
+  const advanceDeathcare = useCallback(
+    (days: number) => {
+      const events = advanceDeathcareDays(world, days, { day: clockRef.current.day });
+      if (events.uncollected.length > 0) {
+        const building = events.uncollected[0];
+        showToast(t('toast.deathcareUncollected', { name: t(building.nameKey) }), {
+          x: building.x0,
+          z: building.z0,
+        });
+        afterHistory();
+      }
+      return events;
+    },
+    [afterHistory, showToast, t, world],
+  );
+
+  // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
+  useEffect(() => {
+    const days = clock.day - deathcareDayRef.current;
+    if (days <= 0) return;
+    deathcareDayRef.current = clock.day;
+    advanceDeathcare(days);
+  }, [advanceDeathcare, clock.day]);
+
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
   useEffect(() => {
@@ -846,6 +873,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     fireDayRef.current = clockRef.current.day;
     healthDayRef.current = clockRef.current.day;
     educationDayRef.current = clockRef.current.day;
+    deathcareDayRef.current = clockRef.current.day;
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
   }, [world]);
 
@@ -922,6 +950,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (holder.__terraEdu === hook) delete holder.__terraEdu;
     };
   }, [advanceEducation, world]);
+
+  // Test hook for deathcare, like __terraEdu: it puts real waiting bodies at a home and runs real
+  // days of `advanceDeathcareDays`, so a browser case never waits for a death rate to tick over.
+  useEffect(() => {
+    const holder = window as unknown as { __terraDeathcare?: unknown };
+    const hook = {
+      bury: (buildingId: string, count: number) => Boolean(buryAt(world, buildingId, count)),
+      step: (days: number) => advanceDeathcare(days),
+      report: () => deathcareReport(world),
+      closePark: (recordId: string) => closeCemetery(world, recordId),
+    };
+    holder.__terraDeathcare = hook;
+    return () => {
+      if (holder.__terraDeathcare === hook) delete holder.__terraDeathcare;
+    };
+  }, [advanceDeathcare, world]);
 
   const finishStroke = useCallback(
     (tile?: TileCoord | null) => {
@@ -1173,6 +1217,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
    * The switch in the Services panel. It is a setting, like a tax slider: the coverage and the
    * upkeep change at once, and it never becomes an undo step.
    */
+  /** A cemetery becomes a quiet memorial park (deathcare.md §4). A setting, never an undo step. */
+  const closePark = useCallback(
+    (recordId: string) => {
+      if (!closeCemetery(world, recordId)) return;
+      setBudgetTick((value) => value + 1);
+      setRevision((value) => value + 1);
+      showToast(t('service.inspector.memorialPark'));
+    },
+    [showToast, t, world],
+  );
+
   const switchPlacedService = useCallback(
     (recordId: string) => {
       const record = world.serviceById(recordId);
@@ -2936,6 +2991,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           formatMoney={formatMoney}
           onEquip={equipInspected}
           onSwitch={() => switchPlacedService(inspection.id)}
+          onClosePark={() => closePark(inspection.id)}
           onClose={() => setInspectId(null)}
         />
       ) : openPanel === 'utilities' ? (

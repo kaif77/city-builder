@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { crimeOfBuilding, crimePenalty } from './crime';
+import { deathcarePenalty } from './deathcare';
 import { educationApprovalBonus } from './education';
 import { healthPenalty, sickInBuilding } from './health';
 import { taxApproval, taxZoneOf } from './budget';
@@ -37,7 +38,7 @@ import type { TerrainWorld } from './world';
 
 export const APPROVAL = balance.approval;
 
-export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage' | 'crime' | 'health';
+export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage' | 'crime' | 'health' | 'deathcare';
 export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'taxes',
   'funding',
@@ -45,6 +46,7 @@ export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'sewage',
   'crime',
   'health',
+  'deathcare',
 ];
 
 export interface ApprovalGripe {
@@ -71,7 +73,7 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 function emptyReasons(): Record<ApprovalReasonId, number> {
-  return { taxes: 0, funding: 0, pollution: 0, sewage: 0, crime: 0, health: 0 };
+  return { taxes: 0, funding: 0, pollution: 0, sewage: 0, crime: 0, health: 0, deathcare: 0 };
 }
 
 /** Would the pollution grids show anything at all? A brand-new city skips the work. */
@@ -141,6 +143,8 @@ function buildingHappinessWithGrid(
   // Illness is read at the building's own people (P-6.6): a sick street and a healthy one differ.
   const people = building.residents + building.jobs;
   reasons.health = people > 0 ? healthPenalty(sickInBuilding(world, building.id) / people) : 0;
+  // A body nobody has collected for three days costs the home 15 happiness (P-6.8).
+  reasons.deathcare = deathcarePenalty(world, building.id);
   // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
   // so they are added to the mood rather than to a complaint line.
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
@@ -157,6 +161,7 @@ function buildingHappinessWithGrid(
       reasons.sewage +
       reasons.crime +
       reasons.health +
+      reasons.deathcare +
       education +
       policyApproval(world) +
       ladder,
@@ -208,6 +213,7 @@ function cacheKey(world: TerrainWorld): string {
     world.crimeRevision,
     world.healthRevision,
     world.educationRevision,
+    world.deathcareRevision,
   ].join(':');
 }
 
@@ -234,6 +240,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.sewage += happinessOf.reasons.sewage * people;
     totals.crime += happinessOf.reasons.crime * people;
     totals.health += happinessOf.reasons.health * people;
+    totals.deathcare += happinessOf.reasons.deathcare * people;
     weight += people;
     happiness += happinessOf.happiness * people;
   }

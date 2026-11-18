@@ -6,6 +6,7 @@ import type { SavedCrime } from '../engine/crime';
 import type { SavedFires } from '../engine/fire';
 import type { SavedHealth } from '../engine/health';
 import type { SavedEducation } from '../engine/education';
+import type { SavedDeathcare } from '../engine/deathcare';
 import { defaultCredit } from '../engine/loans';
 import { defaultPolicies } from '../engine/policies';
 import budgetConfig from '../data/budget.json';
@@ -63,6 +64,9 @@ export type SavedHealthBlock = SavedHealth | null;
 /** Save version 13: every home's pupils, their terms and their graduates (Phase 6, P-6.7). */
 export type SavedEducationBlock = SavedEducation | null;
 
+/** Save version 14: the bodies waiting at each home and the fractional deaths carried (P-6.8). */
+export type SavedDeathcareBlock = SavedDeathcare | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -87,6 +91,7 @@ export interface SaveData {
   fires: SavedFireBlock;
   health: SavedHealthBlock;
   education: SavedEducationBlock;
+  deathcare: SavedDeathcareBlock;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -130,6 +135,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     fires: null,
     health: null,
     education: null,
+    deathcare: null,
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

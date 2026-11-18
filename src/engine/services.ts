@@ -57,6 +57,8 @@ export interface ServiceCard {
   engines?: number;
   landValue?: number;
   maxSlopePercent?: number;
+  /** The refusal word for a slope over the limit (a cemetery has its own, `deathcare.md` §3). */
+  slopeMessageKey?: string;
 }
 
 export const SERVICES: ServiceDef[] = servicesData.services as ServiceDef[];
@@ -96,6 +98,10 @@ export interface ServiceRecord {
   switchedOff: boolean;
   /** How many equip extensions it has (0 to `SERVICE_RULES.equip.maxSteps`). */
   equipLevel: number;
+  /** Plots a cemetery has used (P-6.8). Saved with the building; absent on every other card. */
+  plotsUsed?: number;
+  /** A cemetery the player turned into a memorial park: it stops collecting (`deathcare.md` §4). */
+  closedAsPark?: boolean;
 }
 
 export type ServiceState = 'operating' | 'off' | 'constructing' | 'closed';
@@ -672,6 +678,10 @@ export interface ServiceInspection {
   landValue: number | null;
   switchedOff: boolean;
   daysLeft: number;
+  /** A cemetery's plots; null for every other building (P-6.8). */
+  plots: { used: number; capacity: number } | null;
+  /** True when a cemetery was closed into a memorial park. */
+  closedPark: boolean;
 }
 
 /** Read one building's numbers. `report` is passed in when the screen already solved the city. */
@@ -720,6 +730,11 @@ export function inspectService(
     landValue: card.landValue ?? null,
     switchedOff: record.switchedOff,
     daysLeft: record.daysLeft,
+    plots:
+      card.id === 'cemetery'
+        ? { used: Math.max(0, Math.round(record.plotsUsed ?? 0)), capacity: card.capacity }
+        : null,
+    closedPark: record.closedAsPark === true,
   };
 }
 
@@ -792,7 +807,7 @@ export function planServicePlacement(
   if (wet) return { ...plan, reasonKey: 'msg.place.water' };
   const maxSlope = card.maxSlopePercent ?? SERVICE_RULES.maxSlopePercent;
   const steep = tiles.find((cell) => world.slopePercent(cell.x, cell.z) > maxSlope);
-  if (steep) return { ...plan, reasonKey: 'msg.place.tooSteep' };
+  if (steep) return { ...plan, reasonKey: card.slopeMessageKey ?? 'msg.place.tooSteep' };
   const blocked = tiles.filter(
     (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
   );
@@ -1034,6 +1049,9 @@ export function applySavedServices(world: TerrainWorld, saved: unknown): void {
     };
     world.services.push(record);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, card.nameKey, record.id);
+    const plots = Number(item.plotsUsed);
+    if (Number.isFinite(plots) && plots > 0) record.plotsUsed = Math.round(plots);
+    if (item.closedAsPark === true) record.closedAsPark = true;
     const number = Number(String(record.id).replace(/^s/, ''));
     if (Number.isFinite(number)) world.nextServiceId = Math.max(world.nextServiceId, number + 1);
   }
