@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1, P-6.2 and P-6.3 are built and UNREVIEWED by Claude, P-6.4 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.4 are built and UNREVIEWED by Claude, P-6.5 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,30 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.4 — police and crime (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
+
+- **A crime grid.** Every neighbourhood now has a number from 0 to 100, growing from unemployment, crowding and
+  low land value (a park makes a street worth more), and moved by at most 15 a day, so it never jumps.
+- **Police push it down.** A post, station or HQ covering homes lowers their crime through the same reach and
+  capacity everything else uses; a station switched off, with no street, no power or no water protects nobody, so
+  crime climbs again over about a week.
+- **It costs approval.** Crime is now one of the city's real complaints (up to −10), so a rough city is an unhappy
+  one. **Tough** grows crime 30 % faster; **Sandbox** has none.
+- **The Police layer** (I → Police): a headline (“8 of 8 homes sit in high crime · average 75”), a five-step legend,
+  one sentence and a **Build police…** button that opens the Services panel on its police tab.
+- **Save version 10** stores the grid; a version 9 save loads with no grid and starts at zero crime.
+- **Problem found while playing** (fixed): the Layers panel's row of chips no longer fitted seven cards — the last
+  one was cut in half at 1440 px and at 375 px. It wraps now.
+
+*Checks*: lint clean · `tsc -b` clean · **1164 unit tests / 65 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **5 passed** with one worker (one new case: 10 days with no police → average 75, then a
+post through the layer's own button → 20 days later average 11) · played at 1440 px and 375 px with an empty console
+and looked at `docs/reviews/img/p64-*.png` (approval 45 % → 53 % once the post covered the street).
+
+*Known limits*: abandoned buildings are not a source yet (Phase 7 gives buildings that state; the weight is already
+in `crime.json`); land value is read from parks coverage because there is no land-value grid until Phase 7; visitors
+and patrol cars are not drawn — the number, the layer and the mood are the slice.
 
 **P-6.3 — extensions you buy, and the building inspector (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
 

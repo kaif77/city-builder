@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-6.4 crime, the police's reach and the Police layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Crime has its own module and data file** (`src/engine/crime.ts`, `src/data/crime.json`), not a section of `services.ts`. | It owns a grid, a daily clock and a save block of its own, and `services.ts` is already the shared coverage engine every service reads. The phase plan's row is updated to match. |
+| 2 | **Abandoned buildings are not a crime source yet.** The weight sits in `crime.json` marked unbuilt. | `police.md` §2 lists them, but a building cannot be abandoned until Phase 7 gives it that state; the P-5.3/P-5.6 "Not built yet" precedent keeps the number in data instead of inventing a rule now. |
+| 3 | **Land value is read from parks coverage**: a place a park covers gains less crime. | There is no land-value grid until Phase 7, and the parks' own `landValue` numbers already exist; using the shared solve means one law for who a park helps. |
+| 4 | **Crime moves on the daily tick by at most `risePerDay` (15, i.e. 100 ÷ 7) or `fallPerDay` (9).** | That is exactly `police.md` §4's "rises over 7 days, not instantly" without a second timer, and a cut police budget slows the fall as well. |
+| 5 | **Tough multiplies the crime target × 1.3, not the step.** | §9 says crime *grows* faster in Tough; a higher target is where a Tough city settles, and the step limit keeps the pace readable. |
+| 6 | **Approval samples the grid at each building's door** and charges a straight line to −10. | `approval.md` §19 gives the range, not the shape; sampling per building is what makes a rough street and a safe one feel different, and the existing gripe list carries the sentence. |
+| 7 | **The crime layer's button opens Services on its police tab, and `layers.json` gained `buildTab`/`buildLabelKey`.** | The layer has to say what it wants built ("Build police…"), and the utilities' generic "Build a utility" would have sent the player to the wrong panel. |
+| 8 | **A police station still being built holds no crime down.** | The shared solve treats an unfinished building as covering nobody; a station that has not opened cannot patrol. |
+| 9 | **Save version 10** stores the grid as `{res, cells[]}` whole numbers; a version 9 save loads with none. | 128 × 128 is 16,384 small integers — the honest shape for a coarse grid, and the migration needs no per-cell work. |
+
 ## 2026-11-17 — P-6.3 extensions, parking and the inspector
 
 | # | Decision | Why / effect |
