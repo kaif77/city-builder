@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.6 are built and UNREVIEWED by Claude, P-6.7 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.7 are built and UNREVIEWED by Claude, P-6.8 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,37 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.7 — education, terms and the Education layer (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
+
+- **Every home has pupils.** Half of a home's people are pupils (PROPOSED), and every pupil starts
+  at kindergarten. A pupil only moves up when the level it is at has covered it for a whole term, so
+  a city with a high school and no primary school has nobody in high school — children wait.
+- **Schools use the same coverage as every other service**: kindergarten, primary and high school
+  reach by foot (600 m / 800 m / 1.5 km), the library and university by road (2 km / 4 km), with the
+  §19 capacities (600 / 1,700 / 1,500 / 30,000 / 2,400). Over capacity, the farthest pupils lose
+  their place first.
+- **Terms:** a school year (365 days), two for university (730). **Tough is 1.5× longer.** A library
+  covering the home makes every term 10 % faster.
+- **What it changes:** graduates (university finished) raise office demand (up to +50 %) and add a
+  small derived approval lift (up to +4). Approval is still never stored.
+- **The Education layer** (I → Education): “0 of 1200 pupils have a school place · 0 finished
+  university”, a four-step legend, one sentence, the worst streets pinned, and **Build education…**
+  that opens Services on its education tab.
+- **The university stays locked below 6,000 residents** with the card's own `msg.lock.population`.
+- **Save version 13** keeps every home's pupils, term progress and graduates; a version 12 city
+  loads with nobody enrolled.
+
+*Checks*: lint clean · `tsc -b` clean · **1205 unit tests / 68 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **8 passed** with one worker (one new case: Education layer → build a
+kindergarten → 400 pupils enrol → one term → 400 move up to primary → layer reads 0 of 400 →
+375 px) · played at 1440 px and 375 px with an empty console and looked at
+`docs/reviews/img/p67-*.png`.
+
+*Known limits*: no school bus, playground animation or “Kids are learning” post yet; a home is
+covered as a whole, so pupils of one level in one home never split between two schools; land value
+(+) waits for Phase 7's grid; the pace is slow by design (a term is a game year), which is a
+question for the owner.
 
 **P-6.6 — health and illness (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
 

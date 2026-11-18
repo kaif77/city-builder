@@ -2,6 +2,19 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — P-6.7 education, terms and the Education layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The numbers live in `balance.json → education`**, not a new data file. | `education.md` §2 leaves the term lengths open (PROPOSED) and the other two per-day engines (`health`, `fire`) keep their numbers there; one place for balance numbers, as AGENTS.md asks. |
+| 2 | **Half of every home's people are pupils** (`pupilShare` 0.5, PROPOSED), and every pupil starts at kindergarten. | The spec gives a share of no kind. Starting all pupils at kindergarten is the literal reading of §4 ("no skipping levels"), so a high school alone produces no high-school pupils — which is the exploit §8 wants to avoid. |
+| 3 | **Each level runs the shared coverage solve with its own pupils as the “people”.** `serviceCoverage` gained one optional `places` input for this; schools stay foot reach, the library and university stay road reach. | The phase's rule is to reuse the farthest-first solve rather than write a second one; passing pupils in keeps capacity, funding, supply, parking and equip identical to every other service. |
+| 4 | **A term is 365 days (730 for university) and a whole cohort moves together.** | The spec marks the lengths PROPOSED. Counts, not children, is enough for an aggregate model and makes every rule testable in milliseconds; a mixed cohort that joins a level already in progress shares its progress, which is the one simplification. |
+| 5 | **Tough lengthens the term ×1.5; a library covering the home speeds it ×1.1.** | §9 and §21. Speed multiplies the days credited, so the library is a real head start without a second progress bar. |
+| 6 | **Graduates (university finished) feed office demand and a derived approval lift**, both read from `graduates ÷ (population × 0.25)` and both capped. | §2 and §7. They are read, never stored: approval stays derived and `demandFor` keeps the Phase 3 shape for Phase 7 to replace. Land value (+) waits for Phase 7's grid. |
+| 7 | **The university's 6,000-resident lock is the card's existing `unlockResidents`.** | `planServicePlacement` already refuses with `msg.lock.population`; adding a second lock would have split the one unlock rule. |
+| 8 | **Save version 13**: `education: { buildings[] }` with `at[4]`, `progress[4]` and `graduated`; a version 12 city loads with nobody enrolled. | Pupils are simulation state (never undo steps) and belong in the file. The migration is a `null`, the honest reading of a town whose schools were never simulated. |
+
 ## 2026-11-18 — P-6.6 illness, treatment and the Health layer
 
 | # | Decision | Why / effect |
