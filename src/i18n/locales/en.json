@@ -350,6 +350,16 @@
     },
     "parks": {
       "tooSmall": "That area is too small for a park."
+    },
+    "industry": {
+      "noResource": "No {resource} here. Check the resources layer."
+    },
+    "deals": {
+      "noSpare": "You don't have {amount} spare.",
+      "expired": "That request has already closed."
+    },
+    "trade": {
+      "noConnection": "Connect a highway, railway or port to the map edge."
     }
   },
   "demo": {
@@ -1232,7 +1242,8 @@
         "utilities": "Utilities",
         "roads": "Roads",
         "policies": "Policies",
-        "loans": "Loan payments"
+        "loans": "Loan payments",
+        "trade": "Trade"
       }
     },
     "failure": {
@@ -1529,7 +1540,8 @@
       "noRoadLot": "{name} is finished but has no street beside it, so nothing can reach it.",
       "sandboxMoney": "Sandbox city: no taxes, no upkeep, no bills. Build what you like.",
       "dealRequest": "{town} would like to talk about a deal.",
-      "neighbourNews": "Word from {town} travels fast these days."
+      "neighbourNews": "Word from {town} travels fast these days.",
+      "shelvesEmpty": "The shops are running on empty shelves. Nobody can buy what nobody made."
     }
   },
   "advisor": {
@@ -1630,5 +1642,171 @@
       "now": "Today"
     },
     "note": "Population and money come from the midnight close. Approval is the mood it closed with."
+  },
+  "region": {
+    "title": "Region",
+    "subtitle": "The towns next door, the deals you sign, and the trade across the edge.",
+    "tabs": {
+      "towns": "Towns",
+      "deals": "Deals",
+      "manager": "Manager",
+      "industry": "Industry"
+    },
+    "town": {
+      "willowbrook": "Willowbrook",
+      "ashford": "Ashford",
+      "millvale": "Millvale",
+      "northgate": "Northgate"
+    },
+    "role": {
+      "market": "Market town",
+      "industry": "Mill town",
+      "resort": "Lakeside resort",
+      "port": "River port"
+    },
+    "mood": {
+      "unfriendly": "Unfriendly",
+      "neutral": "Neutral",
+      "friendly": "Friendly"
+    },
+    "score": "Score {score}",
+    "population": "{n} people · target {target}",
+    "tax": "Tax {rate}%",
+    "commute": {
+      "in": "{n} come here to work",
+      "out": "{n} of ours work there",
+      "none": "No cross-border commute"
+    },
+    "reason": {
+      "help": "Helped when asked",
+      "decline": "A request turned down",
+      "ignore": "A request left unanswered",
+      "project": "Chipped in on a joint project",
+      "outfall": "Sewage outfall at the edge"
+    },
+    "event": {
+      "drought": "Drought: keen to buy water",
+      "factory": "New factory: needs power, water and workers",
+      "election": "Election: tax may change",
+      "days": "{n} days left"
+    },
+    "project": {
+      "title": "Joint project",
+      "offer": "{town} proposes a shared road. Our share is {cost}.",
+      "chipIn": "Chip in",
+      "decline": "Decline",
+      "running": "Under way, {n} days left",
+      "done": "Built. Both towns grow a little faster.",
+      "growth": "Both towns' growth targets are {n}% higher.",
+      "none": "No joint project offered."
+    },
+    "deal": {
+      "title": "Requests from the neighbours",
+      "none": "No requests right now.",
+      "offer": "{town} asks for {amount} {unit} of {resource} for {days} days at {price} a day.",
+      "help": "Help",
+      "decline": "Decline",
+      "running": "Running, {n} days left",
+      "expired": "Deadline passed",
+      "completed": "Finished",
+      "declined": "Declined",
+      "noSpare": "You don't have {amount} spare."
+    },
+    "trade": {
+      "title": "Trade",
+      "linked": "Linked to the map edge",
+      "unlinked": "No edge connection yet",
+      "net": "{amount} a day from trade",
+      "deals": "Deals {amount}",
+      "contracts": "Contracts {amount}",
+      "imports": "Imports −{amount}",
+      "stock": "{n} goods in store",
+      "open": "Trade"
+    },
+    "dealsTab": {
+      "title": "Your trade contracts",
+      "hint": "Sell what you have spare, or hand over what a neighbour needs. Contracts run until you change them.",
+      "resource": "Resource",
+      "spare": "Spare {n} {unit}",
+      "shortage": "Short {n} {unit}",
+      "edge": "Goods cross the edge only with a road, railway or port to it. Deals and contracts with the towns work without one.",
+      "sell": "Sell",
+      "handOver": "Hand over",
+      "perDay": "{amount} a day",
+      "none": "No contract",
+      "quantity": "Amount",
+      "small": "−1",
+      "smallPlus": "+1",
+      "large": "−10",
+      "largePlus": "+10"
+    },
+    "manager": {
+      "title": "District manager",
+      "locked": "Unlocks at {n} residents.",
+      "note": "Districts arrive with their own phase. Nothing here yet.",
+      "progress": "{n} of {target}"
+    },
+    "unit": {
+      "power": "MW",
+      "water": "K m3",
+      "sewage": "K m3",
+      "garbage": "t"
+    },
+    "unitLong": {
+      "power": "MW a day",
+      "water": "thousand m3 a day",
+      "sewage": "thousand m3 a day",
+      "garbage": "tonnes a day"
+    },
+    "openHint": "The towns next door (R)",
+    "resource": {
+      "power": "power",
+      "water": "water",
+      "sewage": "sewage capacity",
+      "garbage": "garbage pickup"
+    },
+    "sandbox": "Sandbox: trade and joint projects cost nothing."
+  },
+  "industry": {
+    "title": "Industry",
+    "subtitle": "Chains make goods, shops sell them, and the edge buys the rest.",
+    "chain": {
+      "farming": "Farming",
+      "forestry": "Forestry",
+      "ore": "Ore",
+      "oil": "Oil",
+      "general": "General goods"
+    },
+    "resource": {
+      "farmland": "farmland",
+      "forest": "forest",
+      "ore": "ore",
+      "oil": "oil"
+    },
+    "card": {
+      "farmFields": "Open fields",
+      "foodPlant": "Food plant",
+      "forestryPlot": "Managed wood",
+      "sawmill": "Sawmill",
+      "oreMine": "Ore mine",
+      "steelWorks": "Steel works",
+      "oilWell": "Oil well",
+      "refinery": "Refinery",
+      "generalFactory": "General factory"
+    },
+    "report": {
+      "stock": "Goods in the warehouse",
+      "made": "{n} a day",
+      "shops": "Shops",
+      "demand": "{n} needed a day",
+      "empty": "The shelves are empty. Shop income is halved until goods arrive.",
+      "full": "The shelves are full.",
+      "depleted": "The deposit is worked out. Processors import the rest.",
+      "noRaw": "Needs {resource} under its footprint.",
+      "raw": "Raw units waiting",
+      "imports": "Imports cost {amount} a day",
+      "chains": "Chains"
+    },
+    "tab": "Industry"
   }
 }

@@ -234,6 +234,37 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 16 -> 17: industry, trade and the neighbour towns (Phase 9). None of the three blocks existed,
+  // so a version 16 city loads with an empty warehouse, an empty ledger and its neighbours met on
+  // the first day it is played — nothing it built changes.
+  16: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 17;
+    if (next.industry === undefined) next.industry = null;
+    if (next.trade === undefined) next.trade = null;
+    if (next.towns === undefined) next.towns = null;
+    return next;
+  },
+  // 17 -> 18: the trade ledger loses two fields it never wrote (`balance`, `lastDay`) and gains
+  // `outfallNoticed` as a real field. A version 17 file keeps its contracts and everything else;
+  // the removed fields were never read, so nothing the player did changes.
+  17: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 18;
+    const trade = next.trade;
+    if (trade === undefined) {
+      next.trade = null;
+    } else if (trade && typeof trade === 'object' && !Array.isArray(trade)) {
+      const old = trade as Record<string, unknown>;
+      next.trade = {
+        contracts: Array.isArray(old.contracts) ? old.contracts : [],
+        outfallNoticed: old.outfallNoticed === true,
+      };
+    } else {
+      next.trade = null;
+    }
+    return next;
+  },
   // 14 -> 15: levels, decline and the abandoned state (P-7.3), and the stage and unlock list
   // (P-7.4). A version 14 city had no levels beyond the first and no way to decline, so every
   // building loads as a healthy level 1 building with its counters at zero — nothing the player

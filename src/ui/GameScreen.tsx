@@ -70,7 +70,21 @@ import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
+import { RegionPanel } from './RegionPanel';
 import { InspectorPanel } from './InspectorPanel';
+import { advanceIndustryDays, industryReport } from '../engine/industry';
+import {
+  acceptDeal,
+  advanceTowns,
+  chipInProject,
+  declineDeal,
+  declineProject,
+  noticeOutfall,
+  regionReport,
+  setContract,
+  spareCapacity,
+  type ResourceId,
+} from '../engine/region';
 import { advanceCrimeDays } from '../engine/crime';
 import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
 import { advanceHealthDays, healthReport } from '../engine/health';
@@ -440,6 +454,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
+  const regionDayRef = useRef(clockRef.current.day);
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
@@ -615,6 +630,52 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       bumpFeed();
     },
     [bumpFeed, world],
+  );
+
+  // --- The region (Phase 9) -------------------------------------------------------------------
+  /** A bump so the Region panel redraws after a deal, a project or a contract changes. */
+  const [, setRegionTick] = useState(0);
+  const bumpRegion = useCallback(() => setRegionTick((value) => value + 1), []);
+  const handleAcceptDeal = useCallback(
+    (dealId: string) => {
+      const result = acceptDeal(world, dealId, clockRef.current.day);
+      if (result.refusal) {
+        const deal = result.deal;
+        const spare = deal ? spareCapacity(world).find((row) => row.resource === deal.resource)?.available ?? 0 : 0;
+        showToast(String(t(result.refusal, { amount: spare })));
+      }
+      bumpRegion();
+    },
+    [bumpRegion, showToast, t, world],
+  );
+  const handleDeclineDeal = useCallback(
+    (dealId: string) => {
+      declineDeal(world, dealId, clockRef.current.day);
+      bumpRegion();
+    },
+    [bumpRegion, world],
+  );
+  const handleChipIn = useCallback(
+    (townId: string) => {
+      const result = chipInProject(world, townId, clockRef.current.day);
+      if (!result.ok) showToast(String(t(result.refusal ?? 'region.project.none')));
+      bumpRegion();
+    },
+    [bumpRegion, showToast, t, world],
+  );
+  const handleDeclineProject = useCallback(
+    (townId: string) => {
+      declineProject(world, townId, clockRef.current.day);
+      bumpRegion();
+    },
+    [bumpRegion, world],
+  );
+  const handleContract = useCallback(
+    (resource: ResourceId, amount: number) => {
+      setContract(world, resource, amount);
+      bumpRegion();
+    },
+    [bumpRegion, world],
   );
 
   /** The numbers every junction plan needs, read fresh from the world (C-2.3 / F-2.3). */
@@ -847,6 +908,38 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     lotDayRef.current = clock.day;
     advanceLotDays(days);
   }, [advanceLotDays, clock.day]);
+
+  // The region's day (Phase 9): chains make goods and shops sell them, the neighbours offer deals
+  // and live their lives. One post per kind of news, however many days passed at once.
+  useEffect(() => {
+    const days = clock.day - regionDayRef.current;
+    if (days <= 0) return;
+    regionDayRef.current = clock.day;
+    const industry = advanceIndustryDays(world, days, clock.day);
+    const towns = advanceTowns(world, clock.day, days);
+    for (const offer of towns.newOffers) {
+      emitFeed(world, {
+        trigger: 'dealRequest',
+        day: clock.day,
+        minute: clock.minute,
+        vars: { town: t(offer.town.nameKey) },
+      });
+    }
+    for (const town of towns.newEvents) {
+      emitFeed(world, {
+        trigger: 'neighbourNews',
+        day: clock.day,
+        minute: clock.minute,
+        vars: { town: t(town.nameKey) },
+      });
+    }
+    if (industry.shelvesBecameEmpty) {
+      emitFeed(world, { trigger: 'shelvesEmpty', day: clock.day, minute: clock.minute });
+    }
+    if (noticeOutfall(world, clock.day)) showToast(t('region.reason.outfall'));
+    if (towns.newOffers.length > 0 || towns.newEvents.length > 0 || industry.shelvesBecameEmpty) bumpFeed();
+    bumpRegion();
+  }, [bumpFeed, bumpRegion, clock.day, clock.minute, showToast, t, world]);
 
   // The money close runs at midnight (budget-taxes §2): taxes in, upkeep out, one post per day. A
   // Sandbox city has no treasury, so `closeDay` returns null and nothing is charged.
@@ -3216,6 +3309,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const inspectionLandBand = inspectionLandValue === null ? null : bandOf(inspectionLandValue);
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
+  const regionView = openPanel === 'region' ? regionReport(world) : null;
+  const industryView = openPanel === 'region' ? industryReport(world, clock.day) : null;
   // The feed's own reads (Phase 8): the cards on show, the history, the badge and the ticker.
   const feedCards = openPanel === 'feed' ? visiblePosts(world, { day: clock.day, minute: clock.minute }) : [];
   const feedRows = openPanel === 'feed' ? feedHistory(world) : [];
@@ -3489,6 +3584,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           chronicle={cityView.report}
           formatMoney={formatMoney}
           formatNumber={(value) => numberFormatter.format(Math.round(value))}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'region' && regionView && industryView ? (
+        <RegionPanel
+          report={regionView}
+          industry={industryView}
+          mode={world.meta.mode}
+          residents={world.population}
+          formatMoney={formatMoney}
+          onAccept={handleAcceptDeal}
+          onDecline={handleDeclineDeal}
+          onChipIn={handleChipIn}
+          onDeclineProject={handleDeclineProject}
+          onContract={handleContract}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'utilities' ? (

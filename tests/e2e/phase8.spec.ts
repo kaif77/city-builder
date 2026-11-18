@@ -26,7 +26,8 @@ test.describe('Phase 8 — the city feed', () => {
     // The rail is the city's information column; the building bar is untouched.
     await expect(page.getByTestId('left-rail')).toBeVisible();
     await expect(page.getByTestId('rail-feed')).toBeVisible();
-    await expect(page.getByTestId('rail-region')).toBeDisabled();
+    // Phase 9 turned the region on; the rail still shows it beside the feed.
+    await expect(page.getByTestId('rail-region')).toBeEnabled();
     // Two unread tips, and the bell says so.
     await expect(page.getByTestId('feed-bell-count')).toHaveText('2');
 

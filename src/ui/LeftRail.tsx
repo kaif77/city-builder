@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
  * bar keeps every building tool; the column never opens a build panel.
  */
 
-export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city';
+export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region';
 
 interface Props {
   openPanel: string | null;
@@ -21,6 +21,8 @@ const BUTTONS: Array<{ id: RailPanel; labelKey: string; glyph: string; testId: s
   { id: 'advisors', labelKey: 'feed.rail.advisors', glyph: 'A', testId: 'rail-advisors' },
   { id: 'quests', labelKey: 'feed.rail.quests', glyph: 'Q', testId: 'rail-quests' },
   { id: 'city', labelKey: 'feed.rail.city', glyph: 'C', testId: 'rail-city' },
+  // Phase 9: the region is a real screen now — the towns, the deals and the trade.
+  { id: 'region', labelKey: 'feed.rail.region', glyph: 'R', testId: 'rail-region' },
 ];
 
 export function LeftRail({ openPanel, unread, worried, onOpen }: Props) {
@@ -55,12 +57,6 @@ export function LeftRail({ openPanel, unread, worried, onOpen }: Props) {
           ) : null}
         </button>
       ))}
-      {/* The region is a later phase's screen: shown, greyed, and honest about why. */}
-      <button type="button" className="rail-button locked" data-testid="rail-region" disabled title={t('feed.rail.soon')}>
-        <span className="rail-glyph" aria-hidden="true">
-          R
-        </span>
-      </button>
     </nav>
   );
 }

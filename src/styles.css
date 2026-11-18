@@ -3495,3 +3495,139 @@ button.primary:hover:not(:disabled) {
     transform: none;
   }
 }
+
+/* ---- Phase 9: the Region panel (towns, deals, industry, manager) ---- */
+.region-panel {
+  width: min(94vw, 720px);
+  max-height: min(70vh, 640px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.region-panel .panel-header {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+}
+.region-panel .brush-row {
+  flex-wrap: wrap;
+  margin: 0.35rem 0 0;
+}
+.region-panel .region-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-right: 0.2rem;
+  margin-top: 0.5rem;
+}
+.region-town {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+  padding: 0.55rem 0.7rem;
+}
+.region-town-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.region-town-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.region-mood {
+  font-size: 0.7rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.region-mood.friendly {
+  color: #2f6f4f;
+  border-color: #2f6f4f;
+}
+.region-mood.unfriendly {
+  color: #a5483c;
+  border-color: #a5483c;
+}
+.region-town-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  margin: 0.25rem 0;
+}
+.region-reasons {
+  margin: 0.3rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.region-event,
+.region-blocked {
+  margin: 0.25rem 0;
+  font-size: 0.72rem;
+  color: #a5483c;
+}
+.region-project,
+.region-deal,
+.region-contract,
+.region-chain {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.35rem;
+  margin-top: 0.35rem;
+  font-size: 0.74rem;
+}
+.region-deal p,
+.region-project p {
+  margin: 0.2rem 0;
+}
+.region-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+.region-actions button {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
+}
+.region-contract-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.region-contract-amount {
+  margin: 0.2rem 0;
+}
+.region-industry-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-size: 0.74rem;
+}
+.region-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+}
+@media (max-width: 700px) {
+  .region-panel {
+    width: 94vw;
+    max-height: 66vh;
+  }
+  .region-actions button {
+    min-width: 2.4rem;
+  }
+}
+.region-town-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.region-trade-link {
+  font-size: 0.68rem;
+  padding: 0.1rem 0.45rem;
+}

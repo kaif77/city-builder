@@ -12,6 +12,8 @@ import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
 import { seedProgression, type ProgressionState } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
+import type { IndustryState } from '../engine/industry';
+import type { TownsState, TradeState } from '../engine/region';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -79,6 +81,19 @@ export type SavedChronicle = ChronicleState;
 /** Save version 16: the last 100 feed posts, their cooldowns and the read marker (Phase 8). */
 export type SavedFeed = FeedState;
 
+/** Save version 17: industry chains and the warehouse (Phase 9, P-9.1). */
+export type SavedIndustry = IndustryState | null;
+
+/**
+ * Save version 17: the trade ledger and the player's contracts (Phase 9, P-9.3).
+ * Version 18 narrows it to `contracts` and `outfallNoticed`; the migration drops the never-written
+ * `balance` and `lastDay`, so a version 17 file still loads.
+ */
+export type SavedTrade = TradeState | null;
+
+/** Save version 17: the neighbour towns, their scores and the deals (Phase 9, P-9.4). */
+export type SavedTowns = TownsState | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -107,6 +122,9 @@ export interface SaveData {
   progression: SavedProgression;
   chronicle: SavedChronicle;
   feed: SavedFeed;
+  industry: SavedIndustry;
+  trade: SavedTrade;
+  towns: SavedTowns;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -154,6 +172,9 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     progression: seedProgression(0, overrides.mode === 'scenario' ? 'classic' : (overrides.mode ?? 'classic')),
     chronicle: { entries: [], snapshot: null },
     feed: { posts: [], lastDay: {}, lastReadId: null, verbosity: 'chatty', nextId: 1 },
+    industry: null,
+    trade: null,
+    towns: null,
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {
