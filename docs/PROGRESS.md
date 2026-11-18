@@ -40,8 +40,9 @@ before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
   reach by foot (600 m / 800 m / 1.5 km), the library and university by road (2 km / 4 km), with the
   §19 capacities (600 / 1,700 / 1,500 / 30,000 / 2,400). Over capacity, the farthest pupils lose
   their place first.
-- **Terms:** a school year (365 days), two for university (730). **Tough is 1.5× longer.** A library
-  covering the home makes every term 10 % faster.
+- **Terms:** a school year is **30 game days**, two for university (**60**) — owner-approved
+  2026-11-18, because one game day is two real minutes and a longer term was never visible in a
+  session. **Tough is 1.5× longer.** A library covering the home makes every term 10 % faster.
 - **What it changes:** graduates (university finished) raise office demand (up to +50 %) and add a
   small derived approval lift (up to +4). Approval is still never stored.
 - **The Education layer** (I → Education): “0 of 1200 pupils have a school place · 0 finished

@@ -28,12 +28,11 @@ the library's 10 %, the university lock, office demand, the Education layer and 
 >    From P-6.4: are the crime weights and the 85 % police cut right? From P-6.5: is ~10–11 fires a week at
 >    3,000 buildings right, should a ruin stand for a while, should the 8 m spread reach a diagonal neighbour?
 >    From P-6.6: are the sickness numbers right, and should a clinic's "patients a day" count patients rather
->    than the people its reach covers? **From P-6.7: half a home's people being pupils, every pupil starting at
->    kindergarten (so a university-only city waits three school years), and a term being a full game year — is
->    that the right pace for a browser session?**
+>    than the people its reach covers? From P-6.7 (owner settled 2026-11-18): `pupilShare` 0.5 is approved and terms are 30 game days (60 for university). Still open: every pupil starting at
+>    kindergarten (so a university-only city waits three terms), and the +4 approval / +50 % office caps.
 > 6. **Outbreak / zombie mode stays out of the MVP** (owner instruction 2026-11-17, DECISIONS).
-> 7. Worth telling me in plain words when you finish: how long a resident takes from kindergarten to a
->    university degree, what happens to a street with no school, and how much a cemetery costs a small city.
+> 7. Worth telling me in plain words when you finish: what a street with no school costs the city, and how
+>    much a cemetery costs a small city (a full school run is now about four months of game days).
 
 ```text
 CLAUDE TEST QUEUE: when you finish this piece (or any fix), add a row for it to docs/reviews/CLAUDE_TEST_QUEUE.md
