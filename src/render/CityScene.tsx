@@ -21,6 +21,7 @@ import { layerView, type LayerId } from '../engine/layers';
 import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/utilities';
 import { lotsOf } from '../engine/lots';
 import { PLACE_TOOL } from '../engine/placed';
+import { PARK_AREA_TOOL } from '../engine/parks';
 import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
@@ -960,7 +961,8 @@ export function CityScene(props: Props) {
           tool === 'bulldoze' ||
           tool === PLACE_TOOL ||
           tool === POWER_LINE_TOOL ||
-          tool === POWER_PLACE_TOOL)
+          tool === POWER_PLACE_TOOL ||
+          tool === PARK_AREA_TOOL)
       ) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
@@ -989,6 +991,7 @@ export function CityScene(props: Props) {
             propsRef.current.armedTool === PLACE_TOOL ||
             propsRef.current.armedTool === POWER_PLACE_TOOL ||
             propsRef.current.armedTool === POWER_LINE_TOOL ||
+            propsRef.current.armedTool === PARK_AREA_TOOL ||
             isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {

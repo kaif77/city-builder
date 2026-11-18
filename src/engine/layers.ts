@@ -3,6 +3,7 @@ import { crimeReport } from './crime';
 import { educatedAdults, educationCoverage } from './education';
 import { fireReport } from './fire';
 import { healthReport, sickInBuilding } from './health';
+import { parkReport, parksCoverage } from './parks';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
 import { pollutionGrids, solveUtilities } from './utilities';
@@ -26,6 +27,7 @@ export type LayerId =
   | 'crime'
   | 'fire'
   | 'health'
+  | 'parks'
   | 'education';
 
 export interface LayerDef {
@@ -187,6 +189,36 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: report.sick,
       total: report.people,
       extra: { share: Math.round(report.share * 100), worst: report.worst.length },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'parks') {
+    // Homes with a park in reach stay pale; a home the parks cannot take, or one with no park in
+    // reach at all, is painted solid so the missing streets stand out (map-layers.md).
+    const report = parkReport(world);
+    const coverage = parksCoverage(world).coveredBy;
+    let covered = 0;
+    for (const building of built) {
+      const has = (coverage[building.id] ?? []).length > 0;
+      if (has) covered += 1;
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, has ? 0 : 1);
+      if (!has && pins.length < 8) pins.push({ x: building.x0, z: building.z0 });
+    }
+    return {
+      id,
+      def,
+      n: report.uncoveredHomes,
+      total: report.homes,
+      extra: {
+        average: report.landValue.average,
+        memorials: report.memorials,
+        full: report.fullParks,
+        covered,
+      },
       grid,
       res,
       max: 1,

@@ -129,6 +129,20 @@
       ]
     },
     {
+      "id": "parks",
+      "nameKey": "layer.parks.name",
+      "sentenceKey": "layer.parks.sentence",
+      "ramp": "problem",
+      "buildCategory": "services",
+      "buildTab": "parks",
+      "buildLabelKey": "layer.parks.build",
+      "legend": [
+        "layer.parks.legend.0",
+        "layer.parks.legend.1",
+        "layer.parks.legend.2"
+      ]
+    },
+    {
       "id": "education",
       "nameKey": "layer.education.name",
       "sentenceKey": "layer.education.sentence",

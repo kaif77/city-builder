@@ -42,6 +42,7 @@ import {
   serviceCard,
   type ServicePlan,
 } from './services';
+import { PARK_AREA_TOOL, planParkArea } from './parks';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 export type { TileCoord } from './world';
@@ -84,6 +85,8 @@ export interface PreviewOptions {
   utilityCardId?: string;
   /** The Services panel: which card is picked. */
   serviceCardId?: string;
+  /** The parks generator's first cell, while the area is being dragged. */
+  parkStart?: TileCoord | null;
   lineStart?: TileCoord | null;
   /** The zone brush: the byte the picked type and density store (P-3.1). */
   zoneValue?: number;
@@ -210,6 +213,12 @@ export interface PreviewResult {
   inspect?: {
     id: string;
     nameKey: string;
+  };
+  /** The parks generator: how many parks the drawn area would build, and their price. */
+  parksArea?: {
+    blocks: number;
+    price: number;
+    free: boolean;
   };
   /** Services panel: what a school, clinic, station, cemetery or park click would put down. */
   service?: {
@@ -447,6 +456,22 @@ export function previewForTool(
       allowed: true,
       reasonKey: null,
       inspect: { id: record.id, nameKey: serviceCard(record.cardId)?.nameKey ?? 'bar.services' },
+    };
+  }
+
+  if (tool === PARK_AREA_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const plan = planParkArea(world, options.parkStart ?? tile, tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+    });
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      parksArea: { blocks: plan.blocks.length, price: plan.price, free: plan.free },
     };
   }
 

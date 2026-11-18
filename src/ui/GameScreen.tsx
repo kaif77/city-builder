@@ -76,6 +76,7 @@ import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from
 import { advanceHealthDays, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
+import { PARK_AREA_TOOL, parkAreaCommand, planParkArea } from '../engine/parks';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -380,6 +381,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     trailRef.current = null;
   }, []);
   const strokeStartRef = useRef<TileCoord | null>(null);
+  /** The parks generator's first cell, while an area is being dragged (P-6.9). */
+  const parkAreaStartRef = useRef<TileCoord | null>(null);
+  /** True right after a parks drag: the click the browser fires on release must not act again. */
+  const parkAreaJustCommittedRef = useRef(false);
   /** Where a bulldoze drag box began (null when no box is being dragged). */
   const bulldozeBoxRef = useRef<TileCoord | null>(null);
   /** Where a zone rectangle began, and the type/density it paints (P-3.1). */
@@ -1065,6 +1070,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         // A bulldoze box or a zone rectangle previews the whole footprint; a plain hover
         // has no start and stays one tile.
         dragStart: zoneDragRef.current ?? bulldozeBoxRef.current,
+        parkStart: parkAreaStartRef.current,
         zoneValue: zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId),
         zoneBrush: zoneBrushRef.current,
         zoneTiles: zoneTrailRef.current ?? undefined,
@@ -1264,6 +1270,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     refreshPreviewNow();
   }, [refreshPreviewNow]);
 
+  /** Arm the parks area generator: drag over the map, the game fills the area (P-6.9). */
+  const toggleParkArea = useCallback(() => {
+    setArmedTool((current) => (current === PARK_AREA_TOOL ? null : PARK_AREA_TOOL));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
   /** Buy the next extension of the building on screen: one charge, one undo step. */
   const equipInspected = useCallback(() => {
     if (!inspectId) return;
@@ -1331,6 +1343,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       // A zone brush works out its cells while dragging and writes them on release, as one
       // undo step: a rectangle, a whole block (one click) or a freehand trail (P-3.1, P-3.2).
+      // The parks generator drags out an area and fills it on release (P-6.9, parks.md §2).
+      if (tool === PARK_AREA_TOOL) {
+        parkAreaStartRef.current = tile;
+        refreshPreviewNow();
+        return true;
+      }
       if (tool && isZoneTool(tool)) {
         zoneDragRef.current = tile;
         if (zoneBrushRef.current === 'paint') zoneTrailRef.current = [tile];
@@ -1741,6 +1759,36 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setArmedTool(null);
   }, [arcStepBack, confirmBox, resetArc]);
 
+  /** Let go of the parks area: one charge, one undo step (P-6.9, parks.md §3). */
+  const commitParkArea = useCallback(
+    (tile: TileCoord | null) => {
+      const start = parkAreaStartRef.current;
+      parkAreaStartRef.current = null;
+      if (!start) return;
+      parkAreaJustCommittedRef.current = true;
+      const plan = planParkArea(world, start, tile ?? start, {
+        mode: world.meta.mode,
+        money: world.treasury,
+      });
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        refreshPreviewNow();
+        return;
+      }
+      const command = parkAreaCommand(world, plan, { day: clockRef.current.day });
+      if (!command) return;
+      busRef.current.execute(command);
+      showToast(
+        plan.price > 0 && world.treasury !== null
+          ? t('toast.parksFilled', { count: plan.blocks.length, cost: formatMoney(plan.price) })
+          : t('toast.parksFilledFree', { count: plan.blocks.length }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
   /** Let go of a zone drag: one stroke, one undo step, one toast (P-3.1). */
   const commitZone = useCallback(
     (tile: TileCoord | null) => {
@@ -1857,6 +1905,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
+      if (parkAreaStartRef.current) {
+        commitParkArea(tile);
+        return;
+      }
       if (zoneDragRef.current) {
         commitZone(tile);
         return;
@@ -1876,13 +1928,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitBulldoze, commitLine, commitPlacement, commitRoad, commitZone, finishStroke],
+    [commitBulldoze, commitLine, commitParkArea, commitPlacement, commitRoad, commitZone, finishStroke],
   );
 
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
+      // A parks drag releases into a click; that click must not try the area again (P-6.9).
+      if (tool === PARK_AREA_TOOL) {
+        if (parkAreaJustCommittedRef.current) {
+          parkAreaJustCommittedRef.current = false;
+          return;
+        }
+        showToast(reasonText('msg.parks.tooSmall'));
+        return;
+      }
       if (tool === SERVICE_INSPECT_TOOL) {
         const record = serviceAtCell(world, tile);
         if (!record) {
@@ -2225,6 +2286,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // Closing the Zones panel puts the zone brush away, like every other panel's tool.
   useEffect(() => {
     if (openPanel !== 'zones' && isZoneTool(armedTool)) setArmedTool(null);
+  }, [openPanel, armedTool]);
+
+  // The parks generator belongs to the Services (parks) panel like every other card tool.
+  useEffect(() => {
+    if (openPanel !== 'services' && openPanel !== 'parks' && armedTool === PARK_AREA_TOOL) setArmedTool(null);
   }, [openPanel, armedTool]);
 
   // The spec asks for R / F brush shortcuts, but plain R and F tilt the camera, so the brushes
@@ -2797,6 +2863,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? placeLabel(preview.result)
       : preview.result.inspect
       ? t('service.inspectPill', { name: t(preview.result.inspect.nameKey) })
+      : preview.result.parksArea
+      ? t('service.parksPill', {
+          n: preview.result.parksArea.blocks,
+          cost:
+            world.treasury === null
+              ? t('road.panel.freeShort')
+              : formatMoney(preview.result.parksArea.price),
+        })
       : preview.result.service
       ? t('service.pill', {
           name: t(preview.result.service.nameKey),
@@ -3150,6 +3224,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onSwitch={switchPlacedService}
           onInspect={openInspector}
           onInspectTool={toggleInspectTool}
+          onFillArea={toggleParkArea}
+          fillAreaArmed={armedTool === PARK_AREA_TOOL}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel && cardsInCategory(openPanel).length > 0 ? (

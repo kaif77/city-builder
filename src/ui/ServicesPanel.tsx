@@ -33,6 +33,9 @@ interface Props {
   onSwitch: (recordId: string) => void;
   onInspect: (recordId: string) => void;
   onInspectTool: () => void;
+  /** The parks area generator (P-6.9): arm or put away. */
+  onFillArea: () => void;
+  fillAreaArmed: boolean;
   onClose: () => void;
 }
 
@@ -76,6 +79,8 @@ export function ServicesPanel({
   onSwitch,
   onInspect,
   onInspectTool,
+  onFillArea,
+  fillAreaArmed,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -251,6 +256,18 @@ export function ServicesPanel({
         >
           {t('service.inspectTool')}
         </button>
+        {serviceId === 'parks' ? (
+          <button
+            type="button"
+            className={fillAreaArmed ? 'chip active' : 'chip'}
+            aria-pressed={fillAreaArmed}
+            data-testid="parks-fill-area"
+            title={t('service.fillAreaHint')}
+            onClick={onFillArea}
+          >
+            {t('service.fillArea')}
+          </button>
+        ) : null}
       </div>
 
       <p

@@ -1061,4 +1061,171 @@ test.describe('Phase 6 — services', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     expect(errors).toEqual([]);
   });
+  test('a drawn park area fills with parks, covers homes, and the Parks layer shows it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // Four homes of 500 people beside a street, power and water, a spot for a pocket park and a free 4x4 area.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => unknown;
+            slopePercent: (x: number, z: number) => number;
+            buildings: unknown[];
+            utilities: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const free = (x: number, z: number) =>
+        w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) &&
+        !w.roadCells.has(z * w.size + x) && w.slopePercent(x, z) <= 8;
+      const block = (x: number, z: number, width: number, height: number) => {
+        for (let dz = 0; dz < height; dz += 1) {
+          for (let dx = 0; dx < width; dx += 1) if (!free(x + dx, z + dz)) return false;
+        }
+        return true;
+      };
+      let spot: { x: number; z: number } | null = null;
+      let area: { x: number; z: number } | null = null;
+      for (const value of w.roadCells) {
+        const rx = value % w.size;
+        const rz = Math.floor(value / w.size);
+        const x = rx;
+        const z = rz + 1;
+        if (!free(x, z)) continue;
+        if (!free(x, z - 2) || !free(x + 2, z - 2) || !free(x + 4, z - 2) || !free(x + 6, z - 2)) continue;
+        spot = { x, z };
+        break;
+      }
+      for (let z = 3; z < w.size - 5 && !area; z += 1) {
+        for (let x = 3; x < w.size - 5; x += 1) {
+          if (block(x, z, 4, 4)) {
+            area = { x, z };
+            break;
+          }
+        }
+      }
+      if (!spot || !area) return { spot: null, area: null, homes: 0 };
+      let homes = 0;
+      for (let index = 0; index < 4; index += 1) {
+        const hx = spot.x + index * 2;
+        const hz = spot.z - 2;
+        if (!block(hx, hz, 1, 1)) continue;
+        w.buildings.push({
+          id: `pk-h${index}`,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'zone.type.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: hx,
+          z0: hz,
+          x1: hx,
+          z1: hz,
+          cells: [{ x: hx, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 500,
+          residents: 500,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'S',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 500;
+        homes += 1;
+      }
+      const plantAt = (cardId: string, x0: number, z0: number, categoryId: string, width: number, height: number) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < height; dz += 1) for (let dx = 0; dx < width; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId,
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + width - 1,
+          z1: z0 + height - 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      plantAt('windTurbine', spot.x + 1, spot.z + 1, 'power', 2, 2);
+      plantAt('waterTower', spot.x + 4, spot.z + 1, 'water', 2, 2);
+      w.touchUtilities();
+      return { spot, area, homes };
+    });
+    expect(seed.homes).toBe(4);
+    expect(seed.spot).not.toBeNull();
+    expect(seed.area).not.toBeNull();
+
+    // A pocket park serves the two nearest homes; the farthest two lose their place (crowding).
+    await page.keyboard.press('c');
+    await page.getByTestId('service-tab-parks').click();
+    await page.getByTestId('service-card-pocketPark').click();
+    await centerOn(page, seed.spot!.x + 1, seed.spot!.z + 1, 240);
+    const parkPoint = await cellPoint(page, seed.spot!.x, seed.spot!.z);
+    await page.mouse.click(parkPoint.x, parkPoint.y);
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.getByTestId('service-open-s1').click();
+    await expect(page.getByTestId('inspector-served')).toContainText('1200');
+    await page.getByTestId('panel-close').click();
+
+    // The Parks layer says which homes have no park and offers its own button.
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-parks').click();
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'parks');
+    await expect(page.getByTestId('layer-headline')).toContainText('homes are without a park');
+    await expect(page.getByTestId('layer-build')).toHaveText('Build parks…');
+
+    // Its button opens Services on parks; the generator fills a drawn 4x4 area with four parks.
+    await page.getByTestId('layer-build').click();
+    await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('parks-fill-area').click();
+    await centerOn(page, seed.area!.x + 2, seed.area!.z + 2, 240);
+    const from = await cellPoint(page, seed.area!.x, seed.area!.z);
+    const to = await cellPoint(page, seed.area!.x + 3, seed.area!.z + 3);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('toast')).toContainText('4 parks built');
+    const count = await page.evaluate(
+      () => (window as unknown as { __terra: { world: { services: unknown[] } } }).__terra.world.services.length,
+    );
+    expect(count).toBe(5);
+
+    // On a phone the panel still fits and the console stays empty.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(300);
+    const box = await page.getByTestId('tool-panel').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
+
 });

@@ -57,6 +57,8 @@ function panelProps(world: ReturnType<typeof worldWithPark>) {
     onSwitch: () => undefined,
     onInspect: () => undefined,
     onInspectTool: () => undefined,
+    onFillArea: () => undefined,
+    fillAreaArmed: false,
     onClose: () => undefined,
   };
 }

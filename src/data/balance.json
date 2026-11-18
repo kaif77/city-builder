@@ -61,6 +61,13 @@
     "happinessPenalty": 15,
     "landValue": { "cemetery": -5, "memorialPark": 5 }
   },
+  "parks": {
+    "_note": "parks.md §2, §8 and §21. The park cards carry their own cost, capacity, reach and land value (§19); these are the numbers that belong to the service as a whole. The land-value bonus is a derived per-building number until Phase 7 builds the grid, and it is capped so park spam cannot run away. A memorial park (a closed cemetery) covers homes as a park with memorialBonus instead of a park card's land value, and keeps its own +5 from deathcare; Phase 7 must not credit that land value twice.",
+    "landValueCap": 12,
+    "memorialBonus": 2.5,
+    "decorRadiusMeters": 32,
+    "areaMinSide": 2
+  },
   "fire": {
     "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
     "riskPerDay": 0.0005,
