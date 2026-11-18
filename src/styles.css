@@ -733,6 +733,22 @@ button.primary:hover:not(:disabled) {
   .topbar [data-testid='approval'] {
     display: none;
   }
+
+  /* P-7.1: the four demand bars take a row of their own so each keeps a readable width and none
+     hangs off the screen. */
+  .demand-bars {
+    flex-basis: 100%;
+    gap: 0.3rem;
+  }
+
+  .demand-bar {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .demand-label {
+    font-size: 0.55rem;
+  }
 }
 
 @media (max-width: 900px) {
