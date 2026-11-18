@@ -156,7 +156,7 @@ describe('education — levels and pupils (education.md §2 and §19)', () => {
     placeSchool(world, 'highSchool', 20);
     enrolPupils(world, building.id, 0, 200);
     // A whole school year goes by with no primary school: the children wait at kindergarten.
-    advanceEducationDays(world, 365, { day: 366 });
+    advanceEducationDays(world, 30, { day: 31 });
     const after = educationReport(world);
     expect(after.byLevel[2].pupils).toBe(0);
     expect(world.buildings[0].residents).toBe(400);
@@ -169,13 +169,13 @@ describe('education — levels and pupils (education.md §2 and §19)', () => {
     placeSchool(world, 'primarySchool', 15);
     enrolPupils(world, building.id, 0, 200);
 
-    const first = advanceEducationDays(world, 365, { day: 366 });
+    const first = advanceEducationDays(world, 30, { day: 31 });
     expect(first.graduated).toEqual([{ buildingId: 'h1', level: 0, count: 200 }]);
     let report = educationReport(world);
     expect(report.byLevel[0].pupils).toBe(0);
     expect(report.byLevel[1].pupils).toBe(200);
 
-    const second = advanceEducationDays(world, 365, { day: 731 });
+    const second = advanceEducationDays(world, 30, { day: 61 });
     expect(second.graduated).toEqual([{ buildingId: 'h1', level: 1, count: 200 }]);
     report = educationReport(world);
     expect(report.byLevel[1].pupils).toBe(0);
@@ -187,7 +187,7 @@ describe('education — levels and pupils (education.md §2 and §19)', () => {
     const world = streetWorld();
     const building = home(world, 'h1', 10, 400);
     enrolPupils(world, building.id, 0, 200);
-    const events = advanceEducationDays(world, 400, { day: 401 });
+    const events = advanceEducationDays(world, 30, { day: 31 });
     expect(events.graduated).toEqual([]);
     expect(educationReport(world).byLevel[0].pupils).toBe(200);
   });
@@ -207,11 +207,11 @@ describe('education — levels and pupils (education.md §2 and §19)', () => {
 });
 
 describe('education — terms, the library and the modes (education.md §2, §9, §21)', () => {
-  it('a term is a school year, two for university, and Tough stretches them 1.5\u00d7', () => {
-    expect(termDaysOf(0, 'classic')).toBe(365);
-    expect(termDaysOf(3, 'classic')).toBe(730);
-    expect(termDaysOf(1, 'tough')).toBe(Math.round(365 * 1.5));
-    expect(termDaysOf(3, 'tough')).toBe(Math.round(730 * 1.5));
+  it('a term is 30 game days, two terms for university, and Tough stretches them 1.5\u00d7', () => {
+    expect(termDaysOf(0, 'classic')).toBe(30);
+    expect(termDaysOf(3, 'classic')).toBe(60);
+    expect(termDaysOf(1, 'tough')).toBe(Math.round(30 * 1.5));
+    expect(termDaysOf(3, 'tough')).toBe(Math.round(60 * 1.5));
   });
 
   it('a library covering the home makes the term 10 % faster', () => {
@@ -219,8 +219,8 @@ describe('education — terms, the library and the modes (education.md §2, §9,
     const slowHome = home(slow, 'h1', 10, 400);
     placeSchool(slow, 'kindergarten', 10);
     enrolPupils(slow, slowHome.id, 0, 200);
-    // 332 days is 91 % of a year: not enough without a library.
-    expect(advanceEducationDays(slow, 332, { day: 333 }).graduated).toEqual([]);
+    // 28 days is 93 % of a term: not enough without a library.
+    expect(advanceEducationDays(slow, 28, { day: 29 }).graduated).toEqual([]);
 
     const fast = streetWorld();
     const fastHome = home(fast, 'h1', 10, 400);
@@ -228,17 +228,17 @@ describe('education — terms, the library and the modes (education.md §2, §9,
     placeSchool(fast, 'library', 14);
     enrolPupils(fast, fastHome.id, 0, 200);
     expect(educationCoverage(fast).library.has(fastHome.id)).toBe(true);
-    // 332 × 1.1 = 365.2 days of school: a whole term.
-    expect(advanceEducationDays(fast, 332, { day: 333 }).graduated).toHaveLength(1);
+    // 28 × 1.1 = 30.8 days of school: a whole term.
+    expect(advanceEducationDays(fast, 28, { day: 29 }).graduated).toHaveLength(1);
   });
 
-  it('Tough needs half a year more before a pupil moves up', () => {
+  it('Tough needs half a term more before a pupil moves up', () => {
     const world = streetWorld('tough');
     const building = home(world, 'h1', 10, 400);
     placeSchool(world, 'kindergarten', 10);
     enrolPupils(world, building.id, 0, 200);
-    expect(advanceEducationDays(world, 400, { day: 401 }).graduated).toEqual([]);
-    expect(advanceEducationDays(world, 148, { day: 549 }).graduated).toHaveLength(1);
+    expect(advanceEducationDays(world, 30, { day: 31 }).graduated).toEqual([]);
+    expect(advanceEducationDays(world, 15, { day: 46 }).graduated).toHaveLength(1);
   });
 
   it('Sandbox enrolls pupils and runs terms too', () => {
@@ -246,7 +246,7 @@ describe('education — terms, the library and the modes (education.md §2, §9,
     const building = home(world, 'h1', 10, 400);
     placeSchool(world, 'kindergarten', 10);
     enrolPupils(world, building.id, 0, 200);
-    expect(advanceEducationDays(world, 365, { day: 366 }).graduated).toHaveLength(1);
+    expect(advanceEducationDays(world, 30, { day: 31 }).graduated).toHaveLength(1);
   });
 
   it('the university is locked below 6,000 residents and free in Sandbox (§3)', () => {
@@ -306,10 +306,10 @@ describe('education — what it changes (education.md §2 and §7)', () => {
     const world = streetWorld();
     const building = home(world, 'h1', 10, 400);
     placeSchool(world, 'university', 10);
-    // university.md §19: 2,400 pupils, and 730 days a course.
+    // education.md §19: 2,400 pupils, and 60 game days a course (owner, 2026-11-18).
     enrolPupils(world, building.id, 3, 200);
-    expect(advanceEducationDays(world, 729, { day: 730 }).finished).toEqual([]);
-    const events = advanceEducationDays(world, 1, { day: 731 });
+    expect(advanceEducationDays(world, 59, { day: 60 }).finished).toEqual([]);
+    const events = advanceEducationDays(world, 1, { day: 61 });
     expect(events.finished).toEqual([{ buildingId: 'h1', count: 200 }]);
     expect(educationReport(world).graduates).toBe(200);
   });
@@ -335,7 +335,7 @@ describe('education — the Education layer (map-layers.md) and the save (§10)'
     const building = home(world, 'h1', 10, 400);
     placeSchool(world, 'kindergarten', 10);
     enrolPupils(world, building.id, 0, 200);
-    advanceEducationDays(world, 100, { day: 101 });
+    advanceEducationDays(world, 10, { day: 11 });
 
     const saved = educationToSave(world);
     const fresh = streetWorld();
@@ -344,7 +344,7 @@ describe('education — the Education layer (map-layers.md) and the save (§10)'
     const record = fresh.education[0];
     expect(record.buildingId).toBe('h1');
     expect(record.at[0]).toBe(200);
-    expect(record.progress[0]).toBe(100);
+    expect(record.progress[0]).toBe(10);
 
     applySavedEducation(fresh, null);
     expect(fresh.education).toEqual([]);

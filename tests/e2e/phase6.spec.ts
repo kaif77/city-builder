@@ -858,7 +858,7 @@ test.describe('Phase 6 — services', () => {
     // One school year later the same pupils are at primary age: they finish kindergarten and wait,
     // because the city has no primary school yet — the layer says so.
     await page.evaluate(() =>
-      (window as unknown as { __terraEdu: { step: (d: number) => void } }).__terraEdu.step(365),
+      (window as unknown as { __terraEdu: { step: (d: number) => void } }).__terraEdu.step(30),
     );
     await page.waitForTimeout(250);
     const after = await report();

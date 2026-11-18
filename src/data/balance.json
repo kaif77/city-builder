@@ -40,13 +40,13 @@
     "layer": { "sickPercent": 5 }
   },
   "education": {
-    "_note": "education.md §2, §4, §9, §10, §20 and §21. Half of every home's people are pupils (PROPOSED: the spec gives no share); all of them start at kindergarten and move up one level when a covered term ends, so nobody skips primary. A school year is 365 days, a university course 730 (PROPOSED in the spec). A library covering the home speeds every term by 10 %. Tough terms are 1.5x longer. The approval lift and the office-demand boost are PROPOSED.",
+    "_note": "education.md §2, §4, §9, §10, §20 and §21. Half of every home's people are pupils (approved by the owner 2026-11-18); all of them start at kindergarten and move up one level when a covered term ends, so nobody skips primary. A school year is 30 game days and a university course 60 (approved by the owner 2026-11-18: one game day is two real minutes, so a term must be visible in a session). A library covering the home speeds every term by 10 %. Tough terms are 1.5x longer. The approval lift and the office-demand boost are PROPOSED.",
     "pupilShare": 0.5,
     "levels": [
-      { "id": "preschool", "cardId": "kindergarten", "termDays": 365 },
-      { "id": "primary", "cardId": "primarySchool", "termDays": 365 },
-      { "id": "high", "cardId": "highSchool", "termDays": 365 },
-      { "id": "university", "cardId": "university", "termDays": 730 }
+      { "id": "preschool", "cardId": "kindergarten", "termDays": 30 },
+      { "id": "primary", "cardId": "primarySchool", "termDays": 30 },
+      { "id": "high", "cardId": "highSchool", "termDays": 30 },
+      { "id": "university", "cardId": "university", "termDays": 60 }
     ],
     "library": { "cardId": "library", "speed": 1.1 },
     "modes": { "toughTermMultiplier": 1.5 },
