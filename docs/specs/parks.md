@@ -85,6 +85,11 @@ Placed → Open → Crowded → Open; Removed.
 ## 21. Combinations & conversions
 Closed landfill/cemetery → park.
 
+**Owner decision 2026-11-18 (P-6.9):** a closed cemetery (a memorial park) counts as a park in this
+service with a **smaller** bonus than a real park, and keeps its **+5** land value from
+[deathcare](deathcare.md) §4/§21. **Phase 7 note:** land value must not be credited twice — the +5 and
+the parks bonus are one effect, not two.
+
 ## Out of scope
 Theme parks.
 

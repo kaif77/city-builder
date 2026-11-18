@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.7 are built and UNREVIEWED by Claude, P-6.8 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.8 are built and UNREVIEWED by Claude, P-6.9 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,38 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.8 — deathcare, plots and the memorial park (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
+
+- **People pass away.** 0.8 % of the residents a year (**approved by the owner 2026-11-18** — about
+  one burial every 15 game days in a 3,000-person town), spread over the days with a fractional carry.
+- **A cemetery spends plots, a crematorium handles 40 a day.** Both already carried their §19
+  numbers; the cemetery collects by road and fills its 3,000 plots, the crematorium takes its daily
+  40. A full cemetery stops accepting.
+- **Three days uncollected cost 15 happiness**, shown as a new approval complaint (“People are not
+  being laid to rest”) and one respectful toast with **Show** — never a stored number.
+- **Cemeteries need flat ground** (≤ 8 %), refused with “Cemeteries need flat ground.”
+- **A closed cemetery becomes a memorial park** (the inspector's own button): it collects nobody and
+  its land value flips from −5 to +5, ready for Phase 7's grid. **P-6.9 will make it count as a park**
+  with a smaller bonus (owner decision 2026-11-18); Phase 7 must not credit the +5 twice.
+- **Save version 14** keeps the waiting dead and the carried fraction; the plots and the park flag
+  ride in the service records. A version 13 city loads with nobody waiting.
+- **No Deathcare layer**: the approved layer list has none, so the inspector and the complaint are
+  the feedback.
+
+*Checks*: lint clean · `tsc -b` clean · **1215 unit tests / 69 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **9 passed** with one worker (one new case: cemetery through the Services
+panel → five bodies collected → the inspector reads 120 of 3000 plots → close it as a park → three
+days uncollected alert → 375 px) · played at 1440 px and 375 px with an empty console and looked at
+`docs/reviews/img/p68-*.png`.
+
+*Bugs found while testing (fixed)*: the city approval average ignored the new complaint; the
+crematorium was treated as a cemetery in the collection pass; the browser seed was below the
+cemetery's 1,000-resident unlock.
+
+*Known limits*: no hearse or grave art (Phase 13); the complaint lands once on day three and stays
+until collection; a full cemetery still reads “Working” in the Services row — the inspector's plots
+line explains it.
 
 **P-6.7 — education, terms and the Education layer (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
 

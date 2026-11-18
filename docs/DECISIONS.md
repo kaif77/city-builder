@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — P-6.8 deathcare, plots and the memorial park
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Deaths are a share of the residents a year** (`balance.json → deathcare.deathsPerYear`, **0.8 % — approved by the owner 2026-11-18**, close to real-world rates) with a fractional carry between days. About one burial every 15 game days in a 3,000-person town (≈30 real minutes at ×1, ≈8 at ×4), visible without being constant. **If cemeteries rarely fill, tune their capacity later — do not inflate deaths to force it.** | `deathcare.md` §2 names a `population.deathRate` that does not exist in the data; the share lives with the other balance numbers and the carry is what lets a 1,200-person town see a burial at all. |
+| 2 | **A cemetery spends its card's 3,000 plots; a crematorium reads its 40 as bodies a day.** Collection checks reach, road, power and water, but not the people-counting capacity. | The shared solve counts people, and a home of 4,000 residents would never fit in a 40-place building. The card's `capacityUnit` already says `perDay`; this reads it honestly. |
+| 3 | **Three uncollected days cost 15 happiness as a derived approval complaint** (`approval.deathcare`), never a stored number. | `deathcare.md` §2 and `approval.md` §19; a complaint is the one thing the mood already knows how to show and to explain. |
+| 4 | **A full cemetery stops accepting but keeps standing; a player closes it from the inspector.** A closed cemetery keeps its upkeep and stops collecting. | `deathcare.md` §20 (Open → Full → Closed). Closing is a setting like the switch, so it is not an undo step; the upkeep stays because a memorial park is still maintained. |
+| 5 | **The flat-ground refusal is the cemetery card's own** (`maxSlopePercent: 8` plus a new `slopeMessageKey: msg.deathcare.flat`). | The number was already in the services data from P-6.1; the placement path needed one optional key instead of a special case for one service. |
+| 6 | **Land value is a derived sum** (−5 per working cemetery, +5 per memorial park) and does not touch approval. | `deathcare.md` §7 asks for it, but there is no land-value grid before Phase 7; the function is ready for that grid and nothing stores it. |
+| 7 | **There is no Deathcare layer.** | `map-layers.md` lists 19 layers and none is deathcare; the inspector's plots line and the approval complaint are the feedback. Adding a layer would have contradicted the approved layer list. |
+| 8 | **A memorial park counts as a park from P-6.9** (owner decision 2026-11-18): a closed cemetery is a park with a **smaller** bonus than a real park, and it keeps its **+5** land value. **Phase 7 note: land value must not be credited twice** — the closed cemetery's +5 and the parks coverage bonus are one effect, not two. | 
+| 9 | **Save version 14**: `deathcare: { waiting[], carried }`, with plots and the park flag inside the existing service records. | Bodies are simulation state and must survive a reload; plots belong to the building, so the services block already carries them. A version 13 city loads with nobody waiting. |
+
 ## 2026-11-18 — P-6.7 follow-up: the term pace the owner approved
 
 | # | Decision | Why / effect |

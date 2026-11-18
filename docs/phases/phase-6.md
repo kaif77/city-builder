@@ -1,7 +1,7 @@
 # Phase 6 — Services
 
 Status: **building 2026-11-18 · all eight specs approved by the owner 2026-11-17 ("approve phase 6") · P-6.1 to
-P-6.6 built and UNREVIEWED by Claude · P-6.7 next** · Plan source: *Agent Build Spec — Original City Builder.md* section 11, Phase 6 row · Previous phase: Phase 5
+P-6.8 built and UNREVIEWED by Claude · P-6.9 next** · Plan source: *Agent Build Spec — Original City Builder.md* section 11, Phase 6 row · Previous phase: Phase 5
 (Economy), approved by the owner 2026-11-17, committed `bd118e9`.
 
 **Goal:** public services with shared rules — education, health, police, fire, deathcare, parks — their coverage
@@ -52,11 +52,16 @@ order. The piece that is next is marked **NEXT**.
 | P-6.5 **built 2026-11-18 (unreviewed by Claude)** | **Fire.** Risk rolls per building per day, burning state, neighbour spread per hour, engines by road time, extinguish time and the ruin after 3 hours, hydrants need water, no random fires in Sandbox, Tough × 1.5. Built in its own `src/engine/fire.ts` with the numbers in `balance.json → fire` (where fire.md names them); a ruin clears the plot and leaves a scorched record; the alert is a toast with a **Show** button; flames and smoke are one pooled mesh; save version **11**. | `src/engine/fire.ts`, `src/data/balance.json`, `src/render/fireMesh.ts`, `src/render/CityScene.tsx`, `src/ui/GameScreen.tsx`, `src/ui/LayersPanel.tsx`, `src/save/**` |
 | P-6.6 **built 2026-11-18 (unreviewed by Claude)** | **Health.** Sickness per building from pollution, dirty water, age and garbage; clinic → hospital coverage by road; the 10 % leave after 7 uncovered days; epidemics × 3 from dirty water; health as an approval component. Built in its own `src/engine/health.ts` with the numbers in `balance.json → health`; the sick are a per-building list with their uncovered days; the queue line is one alert at 95 % load; save version **12**. | `src/engine/health.ts`, `src/data/balance.json`, `src/engine/approval.ts`, `src/engine/layers.ts`, `src/data/layers.json`, `src/ui/GameScreen.tsx`, `src/save/**` |
 | P-6.7 **built 2026-11-18 (unreviewed by Claude)** | **Education.** Kindergarten, primary, high school, library and university; pupils per building, terms, graduation up one level, office demand, library +10 %, university locked below 6,000. Built in its own `src/engine/education.ts` with the numbers in `balance.json → education`; each level runs the shared solve with its pupils as the "people" (a new optional `places` input), so foot/road reach, capacity, funding and farthest-first are untouched; graduates feed office demand and a derived approval lift; terms are **30 game days** (60 for university, owner-approved 2026-11-18, Tough ×1.5); the Education layer's **Build education…** opens its tab; save version **13**. | `src/engine/education.ts`, `src/engine/services.ts`, `src/engine/buildings.ts`, `src/engine/layers.ts`, `src/data/balance.json`, `src/save/**` |
-| P-6.8 **NEXT** | **Deathcare.** Deaths from `population.deathRate`, plots and daily cremations, collection by road, −15 happiness after 3 uncollected days, the flat-ground rule for cemeteries, a full cemetery stopping and a closed one becoming a park. | `src/engine/services.ts`, `src/data/services.json`, `en.json` |
-| P-6.9 | **Parks.** Parks, squares, playgrounds, sports, stadiums and the small items; walking reach, capacity and crowding, the land-value bonus and its cap, trees and fields, the area generator with its 2×2 refusal, and the parks layer. | `src/engine/services.ts`, `src/engine/layers.ts`, `src/data/services.json`, `src/ui` |
+| P-6.8 **built 2026-11-18 (unreviewed by Claude)** | **Deathcare.** Deaths from a yearly share of residents with a fractional carry, cemetery plots (3,000) and crematorium 40 a day, collection by road, −15 happiness after 3 uncollected days, the flat-ground rule (8 %, `msg.deathcare.flat`), a full cemetery stopping, and a closed one becoming a memorial park. Built in its own `src/engine/deathcare.ts` with the numbers in `balance.json → deathcare`; the complaint is a derived approval reason and the land value is a derived sum for Phase 7; save version **14**. | `src/engine/deathcare.ts`, `src/engine/approval.ts`, `src/engine/services.ts`, `src/data/balance.json`, `src/save/**` |
+| P-6.9 **NEXT** | **Parks.** Parks, squares, playgrounds, sports, stadiums and the small items; walking reach, capacity and crowding, the land-value bonus and its cap, trees and fields, the area generator with its 2×2 refusal, and the parks layer. | `src/engine/services.ts`, `src/engine/layers.ts`, `src/data/services.json`, `src/ui` |
 | P-6.10 | **Phase finish.** Every rule row above tested, the 50-year balance test green with services in the sample, `docs/reviews/phase-6-vs-reference.md`, every Phase 6 spec marked **tested** in `docs/specs/README.md`, the "Phase 6 done" report, and this prompt rewritten for Phase 7. | docs |
 
 ## Save
+
+Save version **14** arrived with P-6.8: the bodies waiting at each home and the fractional deaths
+carried between days, with a 13 → 14 migration seeding `null` — a version 13 city has nobody waiting.
+The plots and the memorial-park flag ride inside the existing service records. The older 12 → 13
+migration seeded `null` too (a version 12 city has nobody enrolled).
 
 Save version **13** arrived with P-6.7: every home's pupils per level, their term progress and their
 graduates, with a 12 → 13 migration seeding `null` — a version 12 city has nobody enrolled.

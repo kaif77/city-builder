@@ -15,6 +15,8 @@ Standard placement; cemetery needs slope ≤ 8 %: `msg.deathcare.flat` → "Ceme
 
 ## 4. Edge cases
 Full cemetery: stops accepting; can be "closed" and becomes a quiet park (+land value).
+**Owner decision 2026-11-18:** from P-6.9 a memorial park counts as a park with a smaller bonus than
+a real park, and keeps its +5; land value must not be credited twice in Phase 7.
 
 ## 5. Controls & UI
 Services → Deathcare tab (PROPOSED: under Health tab).
