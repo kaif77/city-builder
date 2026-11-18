@@ -82,9 +82,16 @@ export function isTerrainTool(tool: string | null | undefined): tool is TerrainT
   return Boolean(tool && TOOL_BY_ID.has(tool as TerrainToolId));
 }
 
-export function toolUnlocked(tool: TerrainToolDef, mode: ModeId, residents: number): boolean {
+export function toolUnlocked(
+  tool: TerrainToolDef,
+  mode: ModeId,
+  residents: number,
+  /** Everything the city has already unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: readonly string[],
+): boolean {
   if (!tool.locked) return true;
   if (mode === 'sandbox') return true;
+  if (unlocked?.includes(`terrain:${tool.id}`)) return true;
   return residents >= TERRAIN.unlock.hillMountainResidents;
 }
 

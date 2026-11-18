@@ -8,6 +8,9 @@ import type { SavedHealth } from '../engine/health';
 import type { SavedEducation } from '../engine/education';
 import type { SavedDeathcare } from '../engine/deathcare';
 import { defaultCredit } from '../engine/loans';
+import type { ChronicleState } from '../engine/chronicle';
+import type { FeedState } from '../engine/feed';
+import { seedProgression, type ProgressionState } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
 import budgetConfig from '../data/budget.json';
 
@@ -67,6 +70,15 @@ export type SavedEducationBlock = SavedEducation | null;
 /** Save version 14: the bodies waiting at each home and the fractional deaths carried (P-6.8). */
 export type SavedDeathcareBlock = SavedDeathcare | null;
 
+/** Save version 15: the city's stage and everything it has unlocked (Phase 7, P-7.4). */
+export type SavedProgression = ProgressionState;
+
+/** Save version 15: the city's short history and the day it was last compared with (P-7.5). */
+export type SavedChronicle = ChronicleState;
+
+/** Save version 16: the last 100 feed posts, their cooldowns and the read marker (Phase 8). */
+export type SavedFeed = FeedState;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -92,6 +104,9 @@ export interface SaveData {
   health: SavedHealthBlock;
   education: SavedEducationBlock;
   deathcare: SavedDeathcareBlock;
+  progression: SavedProgression;
+  chronicle: SavedChronicle;
+  feed: SavedFeed;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -136,6 +151,9 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     health: null,
     education: null,
     deathcare: null,
+    progression: seedProgression(0, overrides.mode === 'scenario' ? 'classic' : (overrides.mode ?? 'classic')),
+    chronicle: { entries: [], snapshot: null },
+    feed: { posts: [], lastDay: {}, lastReadId: null, verbosity: 'chatty', nextId: 1 },
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

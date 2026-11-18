@@ -95,6 +95,25 @@
     "decorRadiusMeters": 32,
     "areaMinSide": 2
   },
+  "landValue": {
+    "_note": "land-value.md §2, §4, §8 and §19 (Phase 7, P-7.2). One 0-100 value per cell, worked out once a day from engines that already exist: parks through their own coverage and card values (src/engine/parks.ts), pollution from the Phase 4 grids, crime from the P-6.4 grid, garbage from the utility solve. The park side keeps its own numbers — parks.landValueCap 12, parks.memorialBonus 2.5, parks.decorRadiusMeters 32 — and is never counted twice. base is the value of empty, ordinary land; stackCap is the approved +40 ceiling on everything good; the bands and the max home level are the approved §19 table. decoration is the Phase 13 decoration bonus (taken now, worth nothing until decorations exist), transit and heritage wait for Phases 11 and 13 and are 0. Every number here is a starting value the owner can tune.",
+    "base": 30,
+    "max": 100,
+    "stackCap": 40,
+    "bands": { "middle": 40, "upscale": 70, "elite": 86 },
+    "maxHomeLevel": { "modest": 2, "middle": 3, "upscale": 4, "elite": 5 },
+    "water": { "radiusMeters": 64, "value": 25 },
+    "service": { "police": 7, "health": 7, "education": 7 },
+    "decoration": 5,
+    "transit": 0,
+    "heritage": 0,
+    "highway": { "radiusMeters": 32, "value": -12 },
+    "pollution": { "airWeight": -0.3, "noiseWeight": -0.4 },
+    "crime": { "weight": -0.2 },
+    "garbage": { "value": -6 },
+    "abandoned": { "value": -8 },
+    "layer": { "upscaleAt": 70 }
+  },
   "fire": {
     "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
     "riskPerDay": 0.0005,
@@ -110,6 +129,21 @@
     "engineKmh": 40,
     "maxFires": 50,
     "modes": { "tough": 1.5 }
+  },
+  "buildings": {
+    "_note": "buildings.md §19, §20 and §21 (Phase 7, P-7.3). A building's ceiling comes from its cell's land-value band (landValue.maxHomeLevel: 2/3/4/5); shops, offices and industry stop at otherMaxLevel 3, the §19 table's own limit for them. The three timings are the owner-approved 3 / 7 / 14 days: a level is gained after growthDays at the ceiling's requirement, lost after downgradeDays without it, a need unmet for decliningDays marks the building Declining, and decliningDays + abandonedDays without relief abandons it (7 + 14 = 21). A wrong zone abandons after wrongZoneDays (zoning.md §4). capacityPerLevel is the 'each level adds capacity' rule as data.",
+    "levels": {
+      "growthDays": 3,
+      "downgradeDays": 14,
+      "capacityPerLevel": 0.5,
+      "maxFloors": 12,
+      "otherMaxLevel": 3
+    },
+    "decline": {
+      "decliningDays": 7,
+      "abandonedDays": 14,
+      "wrongZoneDays": 7
+    }
   },
   "hud": {
     "updatesPerSecond": 4,
@@ -128,13 +162,47 @@
     "classic": 100000,
     "tough": 50000
   },
+  "chronicle": {
+    "_note": "city-info-feed.md §2 and progression.md §6 (Phase 7, P-7.5). The city's short history, saved with the city. A day is written down when the city reaches a stage, when it grows by at least `arrival.people` people and by `arrival.share` of what it had, or when one of the four bars moves by `demand.swing` points in a day. Every number is a starting value the owner can tune. Phases 8's Chronicle screen reads buildings' own `builtDay` for its eras and counts a building an old-timer after `oldTimerYears` years.",
+    "maxEntries": 200,
+    "arrival": { "people": 10, "share": 0.25 },
+    "demand": { "swing": 25 },
+    "oldTimerYears": 20,
+    "oldTimers": 5
+  },
+  "feed": {
+    "_note": "city-info-feed.md §2, §4, §12 and §20 (Phase 8). `visible` cards at a time, each staying on the card stack for `cardMinutes` game minutes (20 real seconds at the default 2 real minutes a day), a ring buffer of `keep` posts, a ticker that moves on every `tickerSeconds` real seconds, and the severity each verbosity level lets through. Every number is a starting value the owner can tune.",
+    "visible": 3,
+    "keep": 100,
+    "cardMinutes": 240,
+    "tickerSeconds": 7,
+    "tickerLines": 8,
+    "ticker": true,
+    "quietSeverity": 2,
+    "normalSeverity": 1,
+    "chattySeverity": 0,
+    "approvalDropPoints": 5,
+    "unemployedReportFrom": 25,
+    "commuteReportMinutes": 40,
+    "missedSchoolShare": 0.5
+  },
+  "advisors": {
+    "_note": "city-info-feed.md §2 and §19 (Phase 8). Five advisors, each with a mood and a line built from a live number of its own domain. The thresholds below are calm below them and angry above the second line: money reads the daily net (and the treasury), safety the people-weighted crime average, health the sick share, transport the average commute in minutes, utilities the number of buildings missing at least one utility. Every number is a starting value the owner can tune.",
+    "money": { "worriedBelow": 0, "angryTreasuryBelow": 0 },
+    "safety": { "worriedAbove": 20, "angryAbove": 45 },
+    "health": { "worriedAbove": 0.03, "angryAbove": 0.08 },
+    "transport": { "worriedAbove": 30, "angryAbove": 50 },
+    "utilities": { "worriedAbove": 0, "angryAbove": 9 }
+  },
   "approval": {
-    "_note": "P-5.4 (approval.md §2, §19). Approval is the weighted average of building happiness: this base, plus the tax curve (budget.json), plus funding cuts, minus pollution and untreated sewage, clamped 0-100. Commute (Phase 11), crime, health, land value (Phases 6-7), coverage bonuses, decrees and disasters add nothing until their phases land. base and pollution.noiseAbove/noiseFull are PROPOSED.",
+    "_note": "P-5.4 (approval.md §2, §19), completed in P-7.5. Approval is the weighted average of building happiness: this base, plus the tax curve (budget.json), plus funding cuts, minus pollution and untreated sewage, clamped 0-100. P-7.5 closes the two placeholders the spec's table gives a range for: land value (0 to +8, read from the P-7.2 grid at the building's own door) and commute (+3 to -10, from the average commute the people model already measures, the Phase 11 traffic refinement still to come). Coverage bonuses and disasters still add nothing. base and pollution.noiseAbove/noiseFull are PROPOSED; landValue and commute are PROPOSED and the owner can tune them.",
     "base": 50,
     "min": 0,
     "max": 100,
     "gripes": 3,
-    "pollution": { "approvalAtFull": -15, "noiseAbove": 8, "noiseFull": 20 }
+    "pollution": { "approvalAtFull": -15, "noiseAbove": 8, "noiseFull": 20 },
+    "landValue": { "from": 40, "full": 86, "approvalAtFull": 8 },
+    "commute": { "freeMinutes": 15, "fullMinutes": 60, "approvalFree": 3, "approvalFull": -10 }
   },
   "simulation": {
     "_note": "P-5.8, the AGENTS.md 50-year rule. A sample Classic city (this map size, a grid of streets and four bands of zones) is grown for years and must stay inside these ranges. Written once against the first run and deliberately generous: a tighter range that a tuning change trips is still a bug worth seeing.",

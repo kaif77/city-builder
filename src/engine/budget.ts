@@ -24,7 +24,7 @@ import {
   policyTaxShift,
   type PolicyState,
 } from './policies';
-import type { BuildingRecord } from './buildings';
+import { demandFor, type BuildingRecord, type Demand } from './buildings';
 import type { TerrainWorld } from './world';
 
 /**
@@ -96,6 +96,16 @@ export interface DayRecord {
   expenses: number;
   net: number;
   treasury: number;
+  /** The people the city held at the close (P-7.5). Optional: a record from before it lacks them. */
+  population?: number;
+  /** The four bars at the close (P-7.5), so the charts can show what the money followed. */
+  demand?: Demand;
+  /**
+   * The city's mood at the close (Phase 8, owner decision 2026-11-18). Approval stays derived; this
+   * is only a stored copy so the approval graph has a history. Optional: a day recorded before this
+   * piece has none, and the graph simply starts on the first day played after it. No save bump.
+   */
+  approval?: number;
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -269,7 +279,7 @@ export interface BudgetDay {
  * null in Sandbox, where nothing is charged. Not an undoable command (budget-taxes §11): undoing a
  * road never refunds a day of upkeep.
  */
-export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
+export function closeDay(world: TerrainWorld, day: number, approval: number | null = null): BudgetDay | null {
   if (world.treasury === null) return null;
   const income = collectTaxes(world).total;
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
@@ -285,7 +295,19 @@ export function closeDay(world: TerrainWorld, day: number): BudgetDay | null {
   const treasury = world.treasury ?? 0;
   // One record for the charts (P-5.7): the day's true movement, the bank's payment included.
   const dayExpenses = round2(expenses + (loans?.paid ?? 0));
-  pushHistory(world, { day, income, expenses: dayExpenses, net: round2(income - dayExpenses), treasury });
+  pushHistory(world, {
+    day,
+    income,
+    expenses: dayExpenses,
+    net: round2(income - dayExpenses),
+    treasury,
+    // The people and the four bars go with the money (P-7.5), read from the one model each.
+    population: world.population,
+    demand: { ...demandFor(world, world.meta.mode) },
+    // And the mood, when the caller has it (Phase 8). Omitted rather than written as undefined, so
+    // an old city's records keep their shape.
+    ...(typeof approval === 'number' && Number.isFinite(approval) ? { approval: Math.round(approval) } : {}),
+  });
   // The failure ladder reads the day's true end (P-5.8). The bank may already have taken a step
   // off the rating for a missed payment, so city hall does not take a second one.
   const warning = advanceWarning(world, treasury, world.economy.credit.rating !== ratingBefore);
@@ -468,6 +490,12 @@ export function economyToSave(world: TerrainWorld): SavedEconomy {
  * A save's chart history. A file from before this piece has none, and a junk record is dropped
  * rather than drawn as a broken point; only the newest `history.days` days are kept.
  */
+function loadDemand(raw: unknown): Demand {
+  const source = (raw ?? {}) as Record<string, unknown>;
+  const value = (key: string): number => (Number.isFinite(Number(source[key])) ? Number(source[key]) : 0);
+  return { homes: value('homes'), shops: value('shops'), industry: value('industry'), offices: value('offices') };
+}
+
 function loadHistory(raw: unknown): DayRecord[] {
   if (!Array.isArray(raw)) return [];
   const records: DayRecord[] = [];
@@ -486,6 +514,12 @@ function loadHistory(raw: unknown): DayRecord[] {
       expenses: round2(expenses),
       net: round2(net),
       treasury: round2(treasury),
+      // A record from before P-7.5 has no people or bars: it loads with zeroes, never with junk.
+      population: Number.isFinite(Number(entry.population)) ? Math.max(0, Math.floor(Number(entry.population))) : 0,
+      demand: loadDemand(entry.demand),
+      // A record from before Phase 8 has no mood. It is left out, not loaded as zero, so the graph
+      // can tell "nobody knew" from "the city was furious".
+      ...(Number.isFinite(Number(entry.approval)) ? { approval: Math.round(Number(entry.approval)) } : {}),
     });
   }
   records.sort((a, b) => a.day - b.day);

@@ -278,7 +278,7 @@ describe('the money block in a save (P-5.1)', () => {
       time: {},
       preferences: { language: 'en' },
     });
-    expect(migrated.saveVersion).toBe(14);
+    expect(migrated.saveVersion).toBe(16);
     const budget = migrated.budget as {
       treasury: number;
       economy: {
@@ -390,7 +390,18 @@ describe('the day history and the charts (P-5.7)', () => {
     applySavedEconomy(loaded, { taxRates: {} });
     expect(loaded.economy.history).toEqual([]);
     applySavedEconomy(loaded, { history: [{}, { day: 'x' }, { day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }] });
-    expect(loaded.economy.history).toEqual([{ day: 3, income: 5, expenses: 2, net: 3, treasury: 9 }]);
+    expect(loaded.economy.history).toEqual([
+      {
+        day: 3,
+        income: 5,
+        expenses: 2,
+        net: 3,
+        treasury: 9,
+        // A record written before P-7.5 loads with zeroes, not with missing numbers.
+        population: 0,
+        demand: { homes: 0, shops: 0, industry: 0, offices: 0 },
+      },
+    ]);
   });
 });
 
@@ -425,5 +436,37 @@ describe('service buildings on the money close (P-6.2)', () => {
     // Switched off: no charge at all.
     world.services[0].switchedOff = true;
     expect(payUpkeep(world).services).toBe(0);
+  });
+});
+
+describe('the day record keeps the people and the bars (P-7.5)', () => {
+  it('writes the population and the four bars beside the money, and loads them back', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.population = 42;
+    closeDay(world, 1);
+    const record = world.economy.history[0];
+    expect(record.population).toBe(42);
+    for (const type of ['homes', 'shops', 'industry', 'offices'] as const) {
+      expect(Number.isFinite(record.demand?.[type])).toBe(true);
+      expect(record.demand?.[type]).toBeGreaterThanOrEqual(0);
+    }
+
+    const loaded = flatWorld({ size: 16, mode: 'classic' });
+    applySavedEconomy(loaded, economyToSave(world));
+    expect(loaded.economy.history[0].population).toBe(42);
+    expect(loaded.economy.history[0].demand).toEqual(record.demand);
+  });
+});
+
+describe('the mood in the day record (Phase 8)', () => {
+  it('stores the closing approval the close is given, and leaves it out when it has none', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    closeDay(world, 1, 64);
+    expect(world.economy.history[0].approval).toBe(64);
+    closeDay(world, 2);
+    expect(world.economy.history[1].approval).toBeUndefined();
+    // A fractional mood is rounded, so the graph draws whole points.
+    closeDay(world, 3, 60.6);
+    expect(world.economy.history[2].approval).toBe(61);
   });
 });

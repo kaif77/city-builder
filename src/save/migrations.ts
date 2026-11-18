@@ -2,6 +2,7 @@ import { createClock } from '../engine/clock';
 import roadsConfig from '../data/roads.json';
 import budgetConfig from '../data/budget.json';
 import { defaultCredit } from '../engine/loans';
+import { seedProgression } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
 import { CURRENT_SAVE_VERSION } from './schema';
 
@@ -221,6 +222,53 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     const next: RawSave = { ...save };
     next.saveVersion = 14;
     if (next.deathcare === undefined) next.deathcare = null;
+    return next;
+  },
+  // 15 -> 16: the city feed (Phase 8). An older city has no posts and has read none, so the feed
+  // starts empty with the default verbosity; nothing is invented.
+  15: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 16;
+    if (next.feed === undefined) {
+      next.feed = { posts: [], lastDay: {}, lastReadId: null, verbosity: 'chatty', nextId: 1 };
+    }
+    return next;
+  },
+  // 14 -> 15: levels, decline and the abandoned state (P-7.3), and the stage and unlock list
+  // (P-7.4). A version 14 city had no levels beyond the first and no way to decline, so every
+  // building loads as a healthy level 1 building with its counters at zero — nothing the player
+  // built changes, and the next day's pass starts measuring land value and need on its own.
+  14: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 15;
+    if (next.progression === undefined) {
+      // Seed the stage and the unlock list from what the city can already build, so nothing it
+      // earned disappears on load (progression.md §15).
+      const meta = (next.meta ?? {}) as { residents?: number; mode?: string };
+      const population = Number.isFinite(Number(meta.residents)) ? Number(meta.residents) : 0;
+      const mode = meta.mode === 'tough' ? 'tough' : meta.mode === 'sandbox' ? 'sandbox' : 'classic';
+      next.progression = seedProgression(population, mode);
+    }
+    if (next.chronicle === undefined) {
+      // The history starts from the day the save is opened (P-7.5): a city that has been played a
+      // while gets its founding line back, and nothing else is invented.
+      next.chronicle = { entries: [], snapshot: null };
+    }
+    if (Array.isArray(next.buildings)) {
+      next.buildings = (next.buildings as Array<Record<string, unknown>>).map((building) => {
+        if (!building || typeof building !== 'object') return building;
+        return {
+          level: 1,
+          declining: false,
+          levelUpDays: 0,
+          levelDownDays: 0,
+          needDays: 0,
+          wrongZoneDays: 0,
+          abandonedDay: 0,
+          ...building,
+        };
+      });
+    }
     return next;
   },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.

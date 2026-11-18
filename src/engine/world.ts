@@ -14,6 +14,9 @@ import type { FireRecord, RuinRecord } from './fire';
 import type { HealthRecord } from './health';
 import type { EducationRecord } from './education';
 import type { DeathWaiting } from './deathcare';
+import type { ChronicleState } from './chronicle';
+import type { FeedState } from './feed';
+import type { ProgressionState } from './progression';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -193,6 +196,22 @@ export class TerrainWorld {
   deathcare: DeathWaiting[] = [];
   /** Fractional deaths carried between days, so a small city still buries now and then. Saved. */
   deathsCarried = 0;
+  /**
+   * The stage ladder and the unlock list (P-7.4). Made on first use from the city's population, so
+   * a save from before version 15 needs no migration step of its own. Saved.
+   */
+  progression: ProgressionState | null = null;
+  /**
+   * The city's short history and the day it was last compared with (P-7.5). Made on first use, so a
+   * save from before it needs no migration step of its own. Saved.
+   */
+  chronicle: ChronicleState | null = null;
+
+  /**
+   * The city feed (Phase 8): the last posts, their cooldowns and the read marker. Made on first use,
+   * so a save from before this piece loads with an empty feed.
+   */
+  feed: FeedState | null = null;
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;

@@ -1,4 +1,5 @@
 import policiesConfig from '../data/policies.json';
+import { isUnlocked } from './progression';
 import type { TerrainWorld } from './world';
 
 /**
@@ -159,9 +160,12 @@ export function policiesDailyCost(world: TerrainWorld): number {
   return round2(cost);
 }
 
-/** Is the policy's own population requirement met? */
+/**
+ * Is the policy usable? Its own population gate, or the city's unlock list (P-7.4) — a city that
+ * shrinks keeps what it already earned.
+ */
 export function policyUnlocked(world: TerrainWorld, def: PolicyDef): boolean {
-  return world.population >= def.unlockResidents;
+  return isUnlocked(world, `policy:${def.id}`, def.unlockResidents);
 }
 
 export interface PolicyResult {

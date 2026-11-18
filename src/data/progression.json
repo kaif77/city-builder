@@ -1,0 +1,48 @@
+{
+  "_note": "progression.md §2, §4, §9 and §19 (Phase 7, P-7.4). Seven stages by population, our own names, thresholds approved by the owner 2026-11-18 (0 / 100 / 1,000 / 4,000 / 10,000 / 25,000 / 60,000). A stage is a milestone and a celebration, never a second lock: the gate on every card, road type and policy stays its own `unlockResidents`, and this file only names the stage and lists what the celebration says. toughMultiplier is the approved Tough × 1.25, applied to the thresholds once, where the stage is worked out. Stage names are our own writing.",
+  "toughMultiplier": 1.25,
+  "stages": [
+    {
+      "id": "hamlet",
+      "nameKey": "stage.hamlet",
+      "population": 0,
+      "examplesKey": "stageExample.hamlet"
+    },
+    {
+      "id": "village",
+      "nameKey": "stage.village",
+      "population": 100,
+      "examplesKey": "stageExample.village"
+    },
+    {
+      "id": "town",
+      "nameKey": "stage.town",
+      "population": 1000,
+      "examplesKey": "stageExample.town"
+    },
+    {
+      "id": "city",
+      "nameKey": "stage.city",
+      "population": 4000,
+      "examplesKey": "stageExample.city"
+    },
+    {
+      "id": "bigCity",
+      "nameKey": "stage.bigCity",
+      "population": 10000,
+      "examplesKey": "stageExample.bigCity"
+    },
+    {
+      "id": "metropolis",
+      "nameKey": "stage.metropolis",
+      "population": 25000,
+      "examplesKey": "stageExample.metropolis"
+    },
+    {
+      "id": "megacity",
+      "nameKey": "stage.megacity",
+      "population": 60000,
+      "examplesKey": "stageExample.megacity"
+    }
+  ]
+}

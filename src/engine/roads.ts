@@ -72,8 +72,14 @@ export function isRoadTool(tool: string | null | undefined): boolean {
   return tool === ROAD_TOOL;
 }
 
-export function roadUnlocked(type: RoadType, mode: ModeId, residents: number): boolean {
-  return mode === 'sandbox' || residents >= type.unlockResidents;
+export function roadUnlocked(
+  type: RoadType,
+  mode: ModeId,
+  residents: number,
+  /** Everything the city has already unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: readonly string[],
+): boolean {
+  return mode === 'sandbox' || Boolean(unlocked?.includes(`road:${type.id}`)) || residents >= type.unlockResidents;
 }
 
 export function modeCostMult(mode: ModeId): number {

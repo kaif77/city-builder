@@ -1,0 +1,11 @@
+{
+  "_note": "city-info-feed.md §2 and §20: seasonal goals with small rewards. Phase 8 builds the panel and the data shape only — the engine that offers, tracks, completes and expires a quest belongs to Phase 12 (scenarios), so every row is marked `built: false` and the panel says so in plain words. The lifecycle the later engine must follow is in the spec: Offered -> Active -> Done/Expired.",
+  "enabled": false,
+  "seasonDays": 30,
+  "quests": [
+    { "id": "springHomes", "season": "spring", "nameKey": "quests.springHomes.name", "goalKey": "quests.springHomes.goal", "rewardKey": "quests.springHomes.reward", "reward": 2500, "built": false },
+    { "id": "summerJobs", "season": "summer", "nameKey": "quests.summerJobs.name", "goalKey": "quests.summerJobs.goal", "rewardKey": "quests.summerJobs.reward", "reward": 4000, "built": false },
+    { "id": "autumnSchools", "season": "autumn", "nameKey": "quests.autumnSchools.name", "goalKey": "quests.autumnSchools.goal", "rewardKey": "quests.autumnSchools.reward", "reward": 3000, "built": false },
+    { "id": "winterParks", "season": "winter", "nameKey": "quests.winterParks.name", "goalKey": "quests.winterParks.goal", "rewardKey": "quests.winterParks.reward", "reward": 2000, "built": false }
+  ]
+}
