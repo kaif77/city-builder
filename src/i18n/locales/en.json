@@ -60,6 +60,8 @@
   "hud": {
     "cityName": "Terra Nova",
     "population": "Population",
+    "stageNext": "Next: {stage} at {n} people",
+    "stageTop": "The largest stage there is",
     "money": "Treasury",
     "approval": "Approval",
     "undo": "Undo",
@@ -131,7 +133,9 @@
     "buildNone": "Nothing pressing",
     "commuteNote": "A job more than {minutes} minutes down the road is too far to take, so that person stays out of work.",
     "ageNote": "Children are the pupils in each home. Seniors are a share of the people for now.",
-    "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer."
+    "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer.",
+    "chronicle": "City chronicle",
+    "chronicleEmpty": "Nothing has happened yet. The first line arrives with your first streets."
   },
   "approval": {
     "taxes": "Taxes are too high",
@@ -222,6 +226,7 @@
     "lock": {
       "style": "This style unlocks at {n} residents.",
       "population": "Unlocks at {n} residents.",
+      "reward": "Earned by {goal}.",
       "scenario": "Finish {scenario} to unlock this map."
     },
     "city": {
@@ -635,6 +640,11 @@
     "zoneCleared": "Zone cleared · {count} tiles",
     "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles).",
     "buildingReadyHomes": "{name} is finished · {n} residents moved in",
+    "levelUp": "{name} grew to level {level}",
+    "declining": "{name} is going downhill — it needs power, water, sewage or its own zone back",
+    "abandoned": "{name} was abandoned and stands empty",
+    "levelDown": "{name} lost a level",
+    "stage": "Your city is now a {stage}",
     "buildingReadyJobs": "{name} is finished · {n} jobs",
     "buildingPlaced": "{name} placed · {cost}",
     "buildingPlacedFree": "{name} placed",
@@ -1140,7 +1150,41 @@
         "2": "Many pupils wait",
         "3": "No school at their level"
       }
+    },
+    "landValue": {
+      "name": "Land value",
+      "sentence": "Land is worth more near parks, water and the services its buildings can reach, and less beside smog, noise, crime, garbage and highways.",
+      "headline": "Land value averages {average} · {n} of {total} homes are upscale or better",
+      "build": "Build parks…",
+      "legend": {
+        "0": "Modest land",
+        "1": "Middle land",
+        "2": "Upscale land",
+        "3": "Elite land"
+      }
     }
+  },
+  "stage": {
+    "hamlet": "Hamlet",
+    "village": "Village",
+    "town": "Town",
+    "city": "City",
+    "bigCity": "Big City",
+    "metropolis": "Metropolis",
+    "megacity": "Megacity",
+    "celebrate": {
+      "title": "Your city is now a",
+      "body": "You moved on from {from} to {stage}. Everything you already built keeps working."
+    }
+  },
+  "land": {
+    "band": {
+      "modest": "modest",
+      "middle": "middle",
+      "upscale": "upscale",
+      "elite": "elite"
+    },
+    "value": "Land value {value} · {band}"
   },
   "bank": {
     "title": "Budget",
@@ -1382,6 +1426,7 @@
       "equipNote": "An extension adds {reach}% reach and {capacity}% capacity, and raises its upkeep by {upkeep}%",
       "engines": "Fire engines: {n}",
       "landValue": "Land value bonus: {n}",
+      "landBand": "Land value {value} · {band}",
       "plots": "{used} of {capacity} plots used",
       "memorialPark": "Closed as a memorial park",
       "badge": {
@@ -1389,5 +1434,201 @@
         "full": "Fully equipped"
       }
     }
+  },
+  "stageExample": {
+    "hamlet": "Streets, houses, a wind turbine and a water tower are enough to start.",
+    "village": "Corner shops and a playground open as people arrive.",
+    "town": "Boulevards, a police station and traffic signals come with a thousand people.",
+    "city": "High-rise homes, a hospital and tunnels are within reach now.",
+    "bigCity": "Highways, loans and office towers open up.",
+    "metropolis": "The airport and the metro come with a metropolis.",
+    "megacity": "Wonders and the tallest towers await."
+  },
+  "chronicle": {
+    "founded": "City founded as {name}.",
+    "stage": "The city became a {stage}.",
+    "arrival": "The city grew by {n} people.",
+    "demandUp": "Demand for {what} rose by {n} points.",
+    "demandDown": "Demand for {what} fell by {n} points.",
+    "title": "The chronicle of {name}",
+    "foundedYear": "Founded in {year}",
+    "nowYear": "Now {year}",
+    "eras": "Who lives in each era",
+    "erasEmpty": "No homes stand yet, so there is no era to write down.",
+    "eraRow": "{year}s — {homes} homes, {people} people",
+    "oldTimers": "Old-timers still standing",
+    "oldTimerRow": "{name} — built {year}, {people} people",
+    "oldTimersEmpty": "No building here is {years} years old yet.",
+    "log": "The days worth remembering"
+  },
+  "feed": {
+    "title": "City feed",
+    "openHint": "What the city is saying (F)",
+    "empty": "Nothing new just yet. Go and build something.",
+    "history": "Earlier posts",
+    "historyEmpty": "No earlier posts.",
+    "likes": "{n} likes",
+    "reposts": "{n} reposts",
+    "repeats": "×{n}",
+    "unread": "{n} unread",
+    "bell": "Notifications",
+    "bellHint": "Open the city feed",
+    "ticker": "City headlines",
+    "tickerEmpty": "The city is quiet.",
+    "verbosity": "How much the city says",
+    "verbosityHint": "Quiet only shows warnings. Chatty shows the small talk too.",
+    "verbosityLevel": {
+      "chatty": "Chatty",
+      "normal": "To the point",
+      "quiet": "Quiet"
+    },
+    "rail": {
+      "label": "City information",
+      "feed": "Feed",
+      "advisors": "Advisors",
+      "quests": "Quests",
+      "city": "City",
+      "region": "Region",
+      "soon": "Arrives in a later phase",
+      "worried": "{n} advisors are worried"
+    },
+    "role": {
+      "guide": "Guide",
+      "cityhall": "City Hall",
+      "utility": "Water & Power Board",
+      "builder": "Builder",
+      "citizen": "Citizen",
+      "treasurer": "City Treasurer",
+      "police": "Police chief",
+      "health": "Health & schools",
+      "transport": "Transport",
+      "utilities": "Utilities"
+    },
+    "post": {
+      "welcome": "Welcome to {name}. Start with a street — nothing reaches a door without one.",
+      "tipRoad": "Pick Roads in the bottom bar, then drag along the ground. The price shows before you let go.",
+      "tipZone": "Zoned land waits for a street. Paint a few homes beside a road and people will come.",
+      "firstRoad": "Our first street is down — {n} tiles of it. The city can grow along that now.",
+      "firstZone": "Zoned land on the map: {n} tiles. Give it a road and the builders will do the rest.",
+      "noPower": "{n} places have no power. Nothing there can open until a plant reaches it.",
+      "noWater": "{n} places have no water. Homes will not fill without it.",
+      "noSewage": "{n} places have no sewage. Fourteen days without it and the homes empty out.",
+      "garbage": "The landfill is taking on more than it can collect. {n} places are piling up rubbish.",
+      "ribbonCutting": "The ribbon is cut: {name} is open and serving the city today.",
+      "dailyProfit": "The books closed {amount} to the good. That is one more day of building.",
+      "dailyLoss": "The day closed {amount} short. Worth a look at the tax sliders and the upkeep.",
+      "stageChange": "Terra Nova is a {stage} now. Word is getting out.",
+      "arrival": "{n} new people moved in today. Somebody is doing something right.",
+      "approvalDrop": "Mood in the city fell {n} points today. People are grumbling about the basics.",
+      "unemployment": "{n} people are looking for work. Shops, offices or industry would take them.",
+      "commute": "The drive to work averages {n} minutes. That is a long way from home.",
+      "schooling": "Only half the pupils have a school to go to. A school would change that.",
+      "fireStarted": "Fire at {name}! Engines are on their way — tap Show to fly there.",
+      "fireOut": "The fire at {name} is out. The crew is packing up.",
+      "ruin": "{name} is a ruin. Nobody was hurt, but the building is gone.",
+      "noRoadLot": "{name} is finished but has no street beside it, so nothing can reach it.",
+      "sandboxMoney": "Sandbox city: no taxes, no upkeep, no bills. Build what you like.",
+      "dealRequest": "{town} would like to talk about a deal.",
+      "neighbourNews": "Word from {town} travels fast these days."
+    }
+  },
+  "advisor": {
+    "title": "Your advisors",
+    "subtitle": "Five people whose job is to tell you what the numbers mean.",
+    "quietNote": "Quiet shows only the advisors with something wrong to say.",
+    "mood": {
+      "calm": "Calm",
+      "worried": "Worried",
+      "angry": "Angry"
+    },
+    "value": {
+      "money": "Today's balance",
+      "points": "Crime index",
+      "percent": "People ill",
+      "minutes": "Average commute",
+      "places": "Places without a utility"
+    },
+    "money": {
+      "calm": "The books balance and the treasury is holding. Keep it that way.",
+      "worried": "We are spending more than we take in. One of the sliders has to move.",
+      "angry": "The treasury is empty. Nothing new gets built until that changes."
+    },
+    "safety": {
+      "calm": "The streets are quiet. The police have the room they need.",
+      "worried": "Crime is creeping up in a few blocks. Another station would help.",
+      "angry": "People do not feel safe walking home. We need police cover now."
+    },
+    "health": {
+      "calm": "The city is healthy. Clinics are keeping up with the smog and the water.",
+      "worried": "Illness is above where it should be. Check the air, the water and the clinics.",
+      "angry": "Too many people are ill. They will start leaving if this holds."
+    },
+    "transport": {
+      "calm": "People get to work quickly enough. The streets are doing their job.",
+      "worried": "The commute is getting long. A shorter route or a closer job would help.",
+      "angry": "Nobody wants a drive this long. The roads cannot carry the city."
+    },
+    "utilities": {
+      "calm": "Power, water and sewage reach every door we can see.",
+      "worried": "Some places are still waiting for a utility. They cannot open without it.",
+      "angry": "A lot of the city has no power, water or sewage. Fix that before anything else."
+    }
+  },
+  "quests": {
+    "title": "Quests",
+    "subtitle": "Seasonal goals with a small reward.",
+    "coming": "The engine that offers and tracks these arrives in a later phase. The goals below are the shape it will use, and no reward can be claimed yet.",
+    "seasonLength": "A season lasts {days} days.",
+    "status": {
+      "offered": "Offered",
+      "active": "Active",
+      "done": "Done",
+      "expired": "Expired"
+    },
+    "reward": "Reward {amount}",
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn",
+      "winter": "Winter"
+    },
+    "springHomes": {
+      "name": "Room for the spring arrivals",
+      "goal": "Build enough homes for the people moving in this season.",
+      "reward": "A grant from the region for new housing."
+    },
+    "summerJobs": {
+      "name": "Summer work",
+      "goal": "Find work for everyone who wants it before the season ends.",
+      "reward": "A training grant that pays for itself."
+    },
+    "autumnSchools": {
+      "name": "School bells in autumn",
+      "goal": "Get every pupil at that age into a school.",
+      "reward": "A school fund from the county."
+    },
+    "winterParks": {
+      "name": "A green winter",
+      "goal": "Put a park within reach of every home.",
+      "reward": "A parks grant for the new year."
+    }
+  },
+  "city": {
+    "title": "The city",
+    "tab": {
+      "graphs": "Graphs",
+      "chronicle": "Chronicle"
+    },
+    "graph": {
+      "population": "Population",
+      "money": "Treasury",
+      "approval": "Approval",
+      "waiting": "The graph starts once a day has closed.",
+      "approvalWaiting": "Approval starts on the first day you play after this update. Days from before it have no mood to draw.",
+      "day": "Day {day}: {value}",
+      "days": "{n} days",
+      "now": "Today"
+    },
+    "note": "Population and money come from the midnight close. Approval is the mood it closed with."
   }
 }

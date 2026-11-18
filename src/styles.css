@@ -2932,3 +2932,566 @@ button.primary:hover:not(:disabled) {
 .layers-panel .brush-row {
   flex-wrap: wrap;
 }
+
+/* The city card's stage ladder (P-7.4): the stage, a thin progress bar and the next milestone. */
+.city-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  opacity: 0.92;
+}
+.city-stage-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stage-bar {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.stage-bar > span {
+  display: block;
+  height: 100%;
+  background: #e0c04a;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+.city-stage-next {
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* The stage celebration card (progression.md §6): a small confetti fall, then the milestone. */
+.celebration-card {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 0.9rem;
+  background: rgba(24, 30, 34, 0.96);
+  color: #f4f1e8;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  overflow: hidden;
+}
+.celebration-card h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+}
+.celebration-card p {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.celebration-unlocks {
+  list-style: none;
+  margin: 0.4rem 0 0.7rem;
+  padding: 0;
+  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  justify-content: center;
+}
+.celebration-unlocks li {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(224, 192, 74, 0.2);
+  border: 1px solid rgba(224, 192, 74, 0.45);
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.confetti > span {
+  position: absolute;
+  top: -0.6rem;
+  width: 0.35rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: #e0c04a;
+  animation: confetti-fall 1.6s ease-in forwards;
+}
+.confetti > span:nth-child(3n) {
+  background: #3f9c58;
+}
+.confetti > span:nth-child(3n + 1) {
+  background: #c0392b;
+}
+@keyframes confetti-fall {
+  to {
+    transform: translateY(16rem) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+/* The city chronicle (P-7.5): a short, quiet list of the days worth remembering. */
+.chronicle-list {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+.chronicle-list > li {
+  display: flex;
+  gap: 0.4rem;
+  line-height: 1.3;
+}
+.chronicle-year {
+  flex: none;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phase 8 — the city feed, its left rail, the ticker, the advisors and the graphs. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A slim column of information buttons down the left: no build tool lives here (spec §5). */
+.left-rail {
+  position: absolute;
+  z-index: 5;
+  left: 0.55rem;
+  top: 5.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: rgba(251, 246, 236, 0.94);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.rail-button {
+  position: relative;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(35, 48, 58, 0.06);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.rail-button:hover {
+  background: rgba(63, 156, 88, 0.18);
+}
+.rail-button.active {
+  background: rgba(63, 156, 88, 0.28);
+  border-color: rgba(63, 156, 88, 0.55);
+}
+.rail-button.locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.rail-glyph {
+  font-size: 0.85rem;
+}
+.rail-badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 0.62rem;
+  display: grid;
+  place-items: center;
+}
+.rail-badge.worried {
+  background: #d68910;
+}
+
+/* One headline under the top bar; clicking it opens the feed. */
+.city-ticker {
+  position: absolute;
+  z-index: 5;
+  top: 4.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 720px);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.22rem 0.7rem;
+  border: none;
+  border-radius: 0 0 10px 10px;
+  background: rgba(35, 48, 58, 0.86);
+  color: var(--paper);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.ticker-label {
+  flex: none;
+  opacity: 0.65;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.62rem;
+}
+.ticker-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bell-stat {
+  cursor: pointer;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  text-align: left;
+}
+.bell-stat:hover,
+.bell-stat.active {
+  border-color: rgba(63, 156, 88, 0.5);
+}
+
+/* The feed panel: three cards, then the ring buffer's earlier posts. */
+.feed-panel {
+  max-height: min(78vh, 640px);
+  overflow-y: auto;
+}
+.feed-unread {
+  margin-left: auto;
+  margin-right: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.feed-verbosity {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+.feed-verbosity-label {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.feed-verbosity-button {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.feed-verbosity-button.active {
+  background: rgba(63, 156, 88, 0.22);
+  border-color: rgba(63, 156, 88, 0.6);
+  font-weight: 700;
+}
+.feed-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+}
+.feed-card {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid var(--line);
+  animation: slide-up 0.2s ease;
+}
+.feed-card.warning {
+  border-color: rgba(192, 57, 43, 0.5);
+  background: rgba(192, 57, 43, 0.08);
+}
+.feed-avatar {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+  background: #4c5f6c;
+}
+.feed-avatar.guide {
+  background: #3f7c9c;
+}
+.feed-avatar.hall {
+  background: #7a5c1e;
+}
+.feed-avatar.utility {
+  background: #2d6b63;
+}
+.feed-avatar.builder {
+  background: #8a5a2b;
+}
+.feed-avatar.citizen {
+  background: #5a6b3f;
+}
+.feed-avatar.advisor {
+  background: #5b4b7a;
+}
+.feed-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.feed-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+  font-size: 0.74rem;
+}
+.feed-name {
+  font-size: 0.8rem;
+}
+.feed-handle,
+.feed-time,
+.feed-role {
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+}
+.feed-role {
+  flex-basis: 100%;
+  font-size: 0.68rem;
+  opacity: 0.8;
+}
+.feed-repeats {
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(35, 48, 58, 0.12);
+  font-size: 0.68rem;
+}
+.feed-text {
+  margin: 0.3rem 0 0.35rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.feed-meta {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.feed-show {
+  margin-left: auto;
+  padding: 0.14rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.feed-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 10rem;
+  overflow-y: auto;
+  font-size: 0.76rem;
+}
+.feed-history > li {
+  display: flex;
+  gap: 0.4rem;
+  line-height: 1.3;
+}
+.feed-history-name {
+  flex: none;
+  max-width: 6.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+/* The five advisors. */
+.advisor-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.advisor-row {
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.6);
+}
+.advisor-row.worried {
+  border-color: rgba(214, 137, 16, 0.55);
+}
+.advisor-row.angry {
+  border-color: rgba(192, 57, 43, 0.55);
+  background: rgba(192, 57, 43, 0.06);
+}
+.advisor-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+.advisor-name {
+  font-size: 0.82rem;
+}
+.advisor-role {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.advisor-mood {
+  margin-left: auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  background: rgba(63, 156, 88, 0.2);
+}
+.advisor-mood.worried {
+  background: rgba(214, 137, 16, 0.25);
+}
+.advisor-mood.angry {
+  background: rgba(192, 57, 43, 0.25);
+}
+.advisor-line {
+  margin: 0.3rem 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.advisor-value {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+/* The quests shell: greyed until its engine arrives. */
+.quest-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.quest-row {
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  background: rgba(35, 48, 58, 0.04);
+  opacity: 0.7;
+}
+.quest-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.quest-season {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.quest-locked {
+  margin-left: auto;
+  font-size: 0.66rem;
+  color: var(--ink-soft);
+}
+.quest-goal {
+  margin: 0.25rem 0;
+  font-size: 0.78rem;
+}
+.quest-reward {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+/* The City panel's three graphs. */
+.city-panel {
+  max-height: min(80vh, 660px);
+  overflow-y: auto;
+}
+.city-chart {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--line);
+}
+.chart-line {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-line.people {
+  stroke: #3f7c9c;
+}
+.chart-line.money {
+  stroke: #3f9c58;
+}
+.chart-line.mood {
+  stroke: #8a6d3b;
+}
+.chart-dot.people {
+  fill: #3f7c9c;
+}
+.chart-dot.money {
+  fill: #3f9c58;
+}
+.chart-dot.mood {
+  fill: #8a6d3b;
+}
+.city-chronicle-years {
+  margin: 0.3rem 0 0.6rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.chronicle-era-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 700px) {
+  .left-rail {
+    top: auto;
+    bottom: 6.2rem;
+    left: 0.4rem;
+    flex-direction: row;
+  }
+  .city-ticker {
+    left: 0.4rem;
+    right: 0.4rem;
+    max-width: none;
+    transform: none;
+  }
+}

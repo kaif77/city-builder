@@ -1,0 +1,66 @@
+import { useTranslation } from 'react-i18next';
+
+/**
+ * The slim left icon column (`city-info-feed.md` §5) — Phase 8. It holds the city's information:
+ * the feed, the advisors, the quests shell, the City panel (graphs and the chronicle) and the
+ * region, which belongs to a later phase and is therefore shown greyed and unclickable. The bottom
+ * bar keeps every building tool; the column never opens a build panel.
+ */
+
+export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city';
+
+interface Props {
+  openPanel: string | null;
+  unread: number;
+  worried: number;
+  onOpen: (panel: RailPanel) => void;
+}
+
+const BUTTONS: Array<{ id: RailPanel; labelKey: string; glyph: string; testId: string }> = [
+  { id: 'feed', labelKey: 'feed.rail.feed', glyph: 'F', testId: 'rail-feed' },
+  { id: 'advisors', labelKey: 'feed.rail.advisors', glyph: 'A', testId: 'rail-advisors' },
+  { id: 'quests', labelKey: 'feed.rail.quests', glyph: 'Q', testId: 'rail-quests' },
+  { id: 'city', labelKey: 'feed.rail.city', glyph: 'C', testId: 'rail-city' },
+];
+
+export function LeftRail({ openPanel, unread, worried, onOpen }: Props) {
+  const { t } = useTranslation();
+
+  return (
+    <nav className="left-rail" aria-label={t('feed.rail.label')} data-testid="left-rail">
+      {BUTTONS.map((button) => (
+        <button
+          key={button.id}
+          type="button"
+          className={openPanel === button.id ? 'rail-button active' : 'rail-button'}
+          data-testid={button.testId}
+          aria-label={t(button.labelKey)}
+          title={t(button.labelKey)}
+          aria-pressed={openPanel === button.id}
+          onClick={() => onOpen(button.id)}
+        >
+          <span className="rail-glyph" aria-hidden="true">
+            {button.glyph}
+          </span>
+          {/* The feed's badge is the unread count; the advisors' is how many are worried. */}
+          {button.id === 'feed' && unread > 0 ? (
+            <span className="rail-badge" data-testid="rail-badge-feed">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          ) : null}
+          {button.id === 'advisors' && worried > 0 ? (
+            <span className="rail-badge worried" data-testid="rail-badge-advisors">
+              {worried}
+            </span>
+          ) : null}
+        </button>
+      ))}
+      {/* The region is a later phase's screen: shown, greyed, and honest about why. */}
+      <button type="button" className="rail-button locked" data-testid="rail-region" disabled title={t('feed.rail.soon')}>
+        <span className="rail-glyph" aria-hidden="true">
+          R
+        </span>
+      </button>
+    </nav>
+  );
+}
