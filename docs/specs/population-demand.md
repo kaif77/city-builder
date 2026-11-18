@@ -65,7 +65,9 @@ Icons only.
 ## 17. Testing
 - Given 100 open jobs and 0 unemployed, Then homes demand rises.
 - Given no high school coverage, Then office demand = 0 and the explanation shows.
-- Given unemployment 100 %, Then people leave 2 %/day.
+- Given unemployment 100 %, Then people leave 0.25 %/day and the city loses no more than 1 % of its homes per day (PROPOSED).
+- Given a home 59 minutes from its job by street, Then the resident is employed; Given the same home 61 minutes away, Then the resident stays unemployed and the reason says the commute is too long (PROPOSED 60-minute limit).
+- Given a home with no street connection to any job, Then the commute limit counts as unreachable and the resident is unemployed.
 - Given zero jobs at start, Then homes demand ≥ 10 %.
 - Per wealth band and education level (variants), Given inputs, Then tax multiplier and job eligibility match the table.
 - Per lifecycle transition of a resident group, one test.
@@ -109,4 +111,13 @@ Individual citizen agents with names and schedules (only visual walkers).
 
 ## Open questions
 1. Commute limit 60 min?
+   - **Recommended (PROPOSED, 2026-11-18): yes, 60 minutes of road travel.** Measured with the same street walk the services use (`roadDistances`), capped at 60 minutes; walking and transit legs are not counted against it. Without a cap a long thin city would match a worker to a job right across the map. New number: `balance.json → demand.commuteMinutes`.
 2. Minimum 10 % homes demand at start?
+   - **Recommended (PROPOSED, 2026-11-18): yes, and it stays for the life of the city.** The same 10 already in `buildings.json → demand.classic.homes.min`, so the 3-day first loop of §8 keeps working and a city with no open jobs still grows slowly. New home: `balance.json → demand.homes.min`.
+
+## Conflicts with the Phase 6 build and their recommended answers (PROPOSED, 2026-11-18)
+
+- **The Phase 3 demand formula is replaced, not duplicated.** `buildings.ts → demandFor` (open jobs + residents, with a graduate boost) becomes the new §2 formula in the same place, reading `balance.json → demand`; its numbers move rather than being copied, so no two formulas can disagree. Test: a new city still grows a first house within 3 game days.
+- **Offices stay 0 % without high-school coverage, as written.** The graduate boost of P-6.7 becomes one input to that rule instead of a second one. Since a high school unlocks at 2,000 residents, a city under 2,000 gets homes, shops and industry only — offices are a later tier, not a lost one.
+- **Unemployment numbers are too harsh as written.** §4 has approval −15 and 2 % of people leaving per day; at 2 %/day a 10,000-person city empties in under a year, so one bad month could erase a save. Recommended (PROPOSED): approval **−10** and **0.25 %/day**, and the city never loses more than 1 % of its homes per day.
+- **The Townsfolk panel does not exist yet.** Nothing in Phases 3–6 shows the words of §5 (`employed`, `out of work`, `commute`, `wealth`, `schooling`); every number it needs is already computed by the services solve, so this is display work, not new rules.

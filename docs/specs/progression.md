@@ -92,4 +92,13 @@ Tech trees.
 
 ## Open questions
 1. Stage names and thresholds?
+   - **Recommended (PROPOSED, 2026-11-18): approve the seven names and thresholds as proposed** (0 / 100 / 1,000 / 4,000 / 10,000 / 25,000 / 60,000), with one clarification: **stages are milestones, not a second lock.** The gate on every card stays its own `unlockResidents` number, which already exists in data and already greys the card in the Services, Place and Budget panels (1,000–6,000 for service buildings, similar for zones). The stage a card belongs to is a label and a celebration, so approving these thresholds moves nothing the owner can already build.
 2. Map expansion tiles in v1?
+   - **Recommended (PROPOSED, 2026-11-18): not in v1.** They change the map, the camera limits and the save shape; the phase list already has room for them later, and v1 is judged on a city that is fun to grow, not on buying land.
+
+## Conflicts with the Phase 6 build and their recommended answers (PROPOSED, 2026-11-18)
+
+- **Unlocks stay unlocked: yes, and this changes live behaviour.** Today every panel compares `residents < unlockResidents` on the spot, so a city that shrinks below 2,000 loses its high school again. Recommended: record the moment an unlock happens in `progression.unlocked[]` and never remove it; the panels ask "is it in the list?" instead of comparing numbers. Sandbox stays all-unlocked.
+- **Save shape:** `progression{stage, unlocked[], rewards[]}` is new, so the save goes from version 14 to **15**, with a migration that seeds `unlocked[]` from the loading city's population (an existing city keeps everything it can already build) and its stage from the same population. Old saves must still load; a test for each older version.
+- **Two gating systems, one gate:** the per-card numbers win (see question 1), and `progression.json` holds the stages and their labels only. `msg.lock.population` and `msg.lock.reward` already exist in the English strings; the stage names, celebration copy and stage badges are new strings and art.
+- **Tough ×1.25** (§9) is approved as written; it multiplies the thresholds once, at the same place the stage is computed, so a Tough city at 1,250 residents is a Town.

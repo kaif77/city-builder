@@ -1,6 +1,6 @@
 # Phase 7 — People and demand
 
-Status: **waiting for the owner to approve three specs** (population-demand, land-value, progression) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **waiting for the owner to approve three specs** (population-demand, land-value, progression) — recommended answers to every open question and Phase 6 conflict were written into the specs on 2026-11-18, all marked PROPOSED · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Households, jobs, education effect, demand bars, land value, stages and unlocks, chronicle, building levels.
 
