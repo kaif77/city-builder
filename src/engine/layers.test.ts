@@ -3,7 +3,7 @@ import layersData from '../data/layers.json';
 import en from '../i18n/locales/en.json';
 import { flatWorld } from '../test/worlds';
 import { LAYERS, layerDef, layerView, type LayerId } from './layers';
-import { SERVICES } from './services';
+import { SERVICES, type ServiceId } from './services';
 
 /**
  * The map layers (map-layers.md, Phase 6 finish).
@@ -53,7 +53,7 @@ describe('map layers (map-layers.md)', () => {
     ]);
     for (const def of serviceLayers) {
       expect(def.buildCategory).toBe('services');
-      expect(tabs.has(def.buildTab as never), def.id).toBe(true);
+      expect(tabs.has(def.buildTab as ServiceId), def.id).toBe(true);
       expect(def.buildLabelKey).toBe(`layer.${def.id}.build`);
       expect(english.layer[def.id]?.build, def.id).toBeTruthy();
     }

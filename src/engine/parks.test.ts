@@ -165,14 +165,16 @@ describe('parks — the foot reach mode (services.md §2, §19, §17)', () => {
   it('measures the walk along the streets, not the straight line a radius service would use', () => {
     const world = flatWorld({ size: 90, mode: 'classic' });
     for (let x = 2; x <= 40; x += 1) world.addRoadCell(x, 20);
-    for (let z = 5; z <= 19; z += 1) world.addRoadCell(40, z);
+    // A long way round: the street runs to the west edge and comes back along the bottom.
+    for (let z = 20; z <= 46; z += 1) world.addRoadCell(2, z);
+    for (let x = 2; x <= 20; x += 1) world.addRoadCell(x, 46);
     // Beside the corner: a short walk.
     const near = home(world, 'near', 38);
-    // Far up the map: 299 m in a straight line from the park, but a 368 m walk down and along.
-    const far = home(world, 'far', 5);
-    far.z0 = 10;
-    far.z1 = 10;
-    far.cells = [{ x: 5, z: 10 }];
+    // On its own street 261 m away in a straight line, but 664 m of walking from the park's road.
+    const far = home(world, 'far', 20);
+    far.z0 = 45;
+    far.z1 = 45;
+    far.cells = [{ x: 20, z: 45 }];
     plant(world, 'coalPlant', 42, 22);
     plant(world, 'waterTower', 46, 22);
     const plan = planServicePlacement(
@@ -184,6 +186,9 @@ describe('parks — the foot reach mode (services.md §2, §19, §17)', () => {
     expect(plan.allowed).toBe(true);
     placeServiceCommand(world, plan, { day: 1 })!.do();
     advanceServiceDays(world, SERVICE_RULES.constructionDays);
+    // The straight line is well inside the card's reach, so only the walk keeps the home uncovered.
+    const straight = Math.hypot(20.5 - 41.5, 45.5 - 20.5) * 8;
+    expect(straight).toBeLessThan(serviceCard('pocketPark')!.reachMeters);
     const covered = parksCoverage(world).coveredBy;
     expect((covered[near.id] ?? []).length).toBeGreaterThan(0);
     expect((covered[far.id] ?? []).length).toBe(0);
