@@ -2,6 +2,18 @@
 
 Important choices and why, newest first.
 
+## 2026-11-17 — P-6.3 extensions, parking and the inspector
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **An extension costs 40 % of the card's own price and adds 20 % to its upkeep, per step; both are data.** | No approved spec gives an extension a price (`services.md` §2 only says `+upkeep`), and a flat price for everything would make extending a park cost as much as extending a hospital. `services.json → rules.equip.steps` holds `costPercent` and `upkeepPercent`, so the owner can tune them after playing. |
+| 2 | **Parking goes live in the coverage solve.** Spaces = the plot's tiles × 3, needs = one per member of staff; a shortfall cuts the reach by the data file's 10 %. | The rule and its 10 % were already data (P-6.1 decision #6) but nothing applied them, and the P-6.3 inspector would then print a cut the game did not make. This changes the reach of the three biggest buildings (hospital, university, police HQ), which the review note flags for Claude. |
+| 3 | **Visitor cars are not counted yet; parking is staff-only today.** | They arrive with Phase 11's traffic; a visitor number without traffic would be invented. The data file's note says so. |
+| 4 | **The third extension is a disabled button reading "This building is fully equipped."** | The refusal is visible before the click instead of only after it, while the engine still refuses with `msg.services.maxEquip` for any caller. |
+| 5 | **The inspector is a panel in the same stack as every other panel**, replacing the Services panel while it is open; Esc returns to the Services panel. | One Esc order, one place panels live, and no second overlay to keep in front of the toolbar on a phone. |
+| 6 | **The inspect tool has no hotkey.** | Every free letter is taken and the panel's own button is one click away; adding a key here would collide with a later phase's tool. |
+| 7 | **A service building's extension is recorded on the existing `equipLevel` field, so the save stays version 9.** | P-6.2 already stores the level; this piece only starts moving it, and the undo record keeps money and level together without a new migration. |
+
 ## 2026-11-17 — P-6.2 placing service buildings, the panel, the switch and the save
 
 | # | Decision | Why / effect |

@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 and P-6.2 are built and UNREVIEWED by Claude, P-6.3 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1, P-6.2 and P-6.3 are built and UNREVIEWED by Claude, P-6.4 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,31 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.3 — extensions you buy, and the building inspector (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
+
+- **An inspector for one building.** Click a placed service building's name in its Services-panel row, or press
+  **Inspect a building** and click it on the map: a panel shows its state badge, jobs, who it covers today, its
+  reach, its load, its parking, what it cost and what you paid, its upkeep a day at today's funding, and its
+  extensions. Esc, the close button, another tool or another panel put it away; Esc goes back to the Services panel.
+- **Extensions are a purchase now.** “Add an extension” buys +9 % reach and +15 % places, then +18 % / +30 %, for
+  40 % of the building's price each and +20 % upkeep per step; it is one undo step (money and the extension
+  together), free in Sandbox, and the third attempt reads “This building is fully equipped.”
+- **Parking is live.** Spaces come from the plot (3 a tile) and the need from the staff (one each); a shortfall costs
+  10 % of the reach, and the inspector says how many spaces are short. A park is fine; a hospital is 34 spaces short.
+- **Problems found while playing** (fixed): the inspect hover result was missing a field (`tsc` caught it), and the
+  placed-building rows had no styles at all (they do now, with a capped scrolling list).
+- **Found while playing, not fixed:** at 375 px a toast sits over the wrapped top bar and covers part of
+  Undo/Redo/Home for a few seconds — the P-3.6 toast offset, not this piece; written down in the review note.
+
+*Checks*: lint clean · `tsc -b` clean · **1154 unit tests / 64 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **4 passed** with one worker (one new case: inspector, two extensions, the third
+refusal, undo, 375 px, Esc) · played at 1440 px and 375 px with an empty console and looked at
+`docs/reviews/img/p63-*.png`.
+
+*Known limits*: parking counts staff cars only (visitor cars arrive with Phase 11's traffic); the inspector shows
+service numbers only, not the full building inspector Phase 8 owns; pupils, patients and plots are still "people"
+until P-6.6–P-6.8.
 
 **P-6.2 — service buildings you can place, and the Services panel (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
 
