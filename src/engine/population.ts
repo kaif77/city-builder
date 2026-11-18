@@ -5,6 +5,7 @@ import type { BuildingRecord, Demand, DemandTypeId } from './buildings';
 import { EDUCATION_LEVELS, officeDemandBoost } from './education';
 import { landValueOf } from './landValue';
 import { roadBesideCells, serviceCoverage, serviceSupplyCheck, type CoveredPlace } from './services';
+import { jointCommutePercent, jointGrowthPercent, townDemandPercent } from './region';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
 
 /**
@@ -512,7 +513,9 @@ function solve(world: TerrainWorld): PopulationReport {
     employed,
     unemployed: Math.max(0, adults - employed),
     commuteMinutes:
-      commuteMinutesWeight > 0 ? Math.round((commuteSum / commuteMinutesWeight) * 10) / 10 : 0,
+      commuteMinutesWeight > 0
+        ? Math.round((commuteSum / commuteMinutesWeight) * (1 + jointCommutePercent(world) / 100) * 10) / 10
+        : 0,
     jobs: { total, filled, open: Math.max(0, total - filled) },
     commuteLimitMinutes: DEMAND_RULES.commuteMinutes,
     wealth,
@@ -563,14 +566,19 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
   const unemployedLow = report.unemployedByTier.none + report.unemployedByTier.primary;
   const educatedUnemployed = report.unemployedByTier.high + report.unemployedByTier.university;
 
+  // A friendly neighbour makes the city a little more attractive; a nicer town can lure people
+  // away (industry-trade.md §2). No towns yet means 100 %, so an older city is unchanged. A joint
+  // project raises our own growth target too, the same approved share the town's target got.
+  const neighbourPercent = (townDemandPercent(world) / 100) * (1 + jointGrowthPercent(world) / 100);
   const raw: Demand = {
     homes:
-      DEMAND_RULES.homes.min +
+      (DEMAND_RULES.homes.min +
       DEMAND_RULES.homes.base +
       report.jobs.open * DEMAND_RULES.homes.openJobWeight -
       unemployment * DEMAND_RULES.homes.unemploymentWeight -
       taxAbove * DEMAND_RULES.homes.taxWeight -
-      pollution * DEMAND_RULES.homes.pollutionWeight,
+      pollution * DEMAND_RULES.homes.pollutionWeight) *
+      neighbourPercent,
     shops:
       DEMAND_RULES.shops.base +
       Math.min(residentsPerShopJob, DEMAND_RULES.shops.perShopJobCap) *

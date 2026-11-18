@@ -25,6 +25,8 @@ import {
   type PolicyState,
 } from './policies';
 import { demandFor, type BuildingRecord, type Demand } from './buildings';
+import { shopIncomeShare } from './industry';
+import { exportSurplus, tradeNet } from './region';
 import type { TerrainWorld } from './world';
 
 /**
@@ -96,6 +98,8 @@ export interface DayRecord {
   expenses: number;
   net: number;
   treasury: number;
+  /** What trade brought in (or cost) on this day (Phase 9). Optional on older records. */
+  trade?: number;
   /** The people the city held at the close (P-7.5). Optional: a record from before it lacks them. */
   population?: number;
   /** The four bars at the close (P-7.5), so the charts can show what the money followed. */
@@ -142,13 +146,16 @@ export function collectTaxes(world: TerrainWorld): TaxBreakdown {
   // A running Tax Holiday takes points off every slider for its one day (policies.md §19).
   const shift = policyTaxShift(world);
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
+  // Empty shelves halve what the shops pay (spec §8, approved): one shared warehouse for the city.
+  const shopShare = shopIncomeShare(world);
   for (const building of world.buildings) {
     if (building.state === 'constructing') continue;
     const zone = taxZoneOf(building);
     const people = building.typeId === 'homes' ? building.residents : building.jobs;
     const rate = Math.min(budgetConfig.taxes.maxRate, Math.max(0, rates[zone] + shift));
     if (people <= 0 || rate <= 0) continue;
-    byZone[zone] += people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate;
+    const share = zone === 'shops' ? shopShare : 1;
+    byZone[zone] += people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * share;
   }
   for (const zone of TAX_ZONES) byZone[zone] = round2(byZone[zone]);
   const total = round2(TAX_ZONES.reduce((sum, zone) => sum + byZone[zone], 0));
@@ -252,7 +259,7 @@ export interface BudgetForecast {
 export function budgetForecast(world: TerrainWorld): BudgetForecast {
   const income = collectTaxes(world).total;
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
-  const net = round2(income - expenses);
+  const net = round2(income - expenses + tradeNet(world));
   const treasury = world.treasury;
   if (treasury !== null && treasury < 0) return { income, expenses, net, status: 'empty', daysLeft: 0 };
   if (net < 0) {
@@ -268,6 +275,8 @@ export interface BudgetDay {
   expenses: number;
   net: number;
   treasury: number;
+  /** What trade brought in (or cost) today (Phase 9). Optional: older records have none. */
+  trade?: number;
   /** What the bank took today, or null when there was nothing to take (P-5.5). */
   loans: LoanDay | null;
   /** Where the failure ladder stands after this close, and the step it moved to (P-5.8). */
@@ -284,8 +293,12 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   const income = collectTaxes(world).total;
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
-  const net = round2(income - expenses);
+  // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
+  const trade = tradeNet(world);
+  const net = round2(income - expenses + trade);
   world.treasury = round2(world.treasury + net);
+  // The goods the quote just paid for leave the warehouse once, at the close.
+  exportSurplus(world);
   // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
   // treasury into the red — that is exactly the missed payment the spec describes.
   const ratingBefore = world.economy.credit.rating;
@@ -299,8 +312,9 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
     day,
     income,
     expenses: dayExpenses,
-    net: round2(income - dayExpenses),
+    net: round2(income - dayExpenses + trade),
     treasury,
+    trade,
     // The people and the four bars go with the money (P-7.5), read from the one model each.
     population: world.population,
     demand: { ...demandFor(world, world.meta.mode) },
@@ -371,6 +385,8 @@ export interface BudgetOverview {
   income: TaxBreakdown;
   expenses: ExpenseLines;
   net: number;
+  /** Coins a day from trade, positive when the city earns on it (Phase 9). */
+  trade: number;
   status: BudgetStatus;
   daysLeft: number | null;
 }
@@ -388,7 +404,9 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   for (const loan of world.economy.loans) loans += paymentOf(loan);
   loans = round2(loans);
   const total = round2(upkeep.total + policies + loans);
-  const net = round2(income.total - total);
+  // Trade is its own line: a positive figure is income, a negative one a bill (Phase 9).
+  const trade = tradeNet(world);
+  const net = round2(income.total - total + trade);
   const treasury = world.treasury;
   let status: BudgetStatus = 'growing';
   let daysLeft: number | null = null;
@@ -411,6 +429,7 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
       total,
     },
     net,
+    trade,
     status,
     daysLeft,
   };
@@ -517,6 +536,8 @@ function loadHistory(raw: unknown): DayRecord[] {
       // A record from before P-7.5 has no people or bars: it loads with zeroes, never with junk.
       population: Number.isFinite(Number(entry.population)) ? Math.max(0, Math.floor(Number(entry.population))) : 0,
       demand: loadDemand(entry.demand),
+      // Phase 9's trade line: left out when an older record has none, so the round trip is exact.
+      ...(Number.isFinite(Number(entry.trade)) ? { trade: round2(Number(entry.trade)) } : {}),
       // A record from before Phase 8 has no mood. It is left out, not loaded as zero, so the graph
       // can tell "nobody knew" from "the city was furious".
       ...(Number.isFinite(Number(entry.approval)) ? { approval: Math.round(Number(entry.approval)) } : {}),

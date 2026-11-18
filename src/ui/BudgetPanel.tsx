@@ -174,6 +174,14 @@ export function BudgetPanel({
                 <span className="budget-line-value in">+{formatMoney(overview.income.byZone[zone])}</span>
               </div>
             ))}
+            {/* Trade is its own line (Phase 9): deals, contracts and goods over the edge. */}
+            <div className="budget-line" data-testid="overview-in-trade">
+              <span className="budget-line-name">{t('bank.overview.line.trade')}</span>
+              <span className={overview.trade < 0 ? 'budget-line-value out' : 'budget-line-value in'}>
+                {overview.trade < 0 ? '−' : '+'}
+                {formatMoney(Math.abs(overview.trade))}
+              </span>
+            </div>
           </div>
 
           <h3 className="loan-heading">{t('bank.overview.moneyOut')}</h3>
