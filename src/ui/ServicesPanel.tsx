@@ -39,6 +39,15 @@ interface Props {
   onClose: () => void;
 }
 
+const SERVICE_GLYPH: Record<string, string> = {
+  education: '▣',
+  health: '✚',
+  police: '★',
+  fire: '▲',
+  deathcare: '⚑',
+  parks: '❀',
+};
+
 function PeopleIcon() {
   return (
     <svg className="place-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -92,7 +101,11 @@ export function ServicesPanel({
   const placed = records.filter((record) => record.serviceId === serviceId);
 
   return (
-    <section className="tool-panel services-panel" data-testid="tool-panel" data-panel="services">
+    <section
+      className={fillAreaArmed ? 'tool-panel services-panel filling' : 'tool-panel services-panel'}
+      data-testid="tool-panel"
+      data-panel="services"
+    >
       <header className="panel-header">
         <div className="place-title">
           <h2>{t(def?.nameKey ?? 'bar.services')}</h2>
@@ -108,6 +121,9 @@ export function ServicesPanel({
               data-testid={`service-tab-${entry.id}`}
               onClick={() => onService(entry.id)}
             >
+              <span aria-hidden="true" style={{ marginRight: '0.25rem' }}>
+                {SERVICE_GLYPH[entry.id] ?? '▦'}
+              </span>
               {t(entry.nameKey)}
             </button>
           ))}
@@ -156,6 +172,9 @@ export function ServicesPanel({
                 title={locked ? t('msg.lock.population', { n: card.unlockResidents }) : t(card.nameKey)}
                 onClick={() => onPickCard(card.id)}
               >
+                <span className="place-thumb">
+                  <img src={`/thumbs/${card.id}.png`} alt="" loading="lazy" />
+                </span>
                 <span className="place-name">{t(card.nameKey)}</span>
                 <span className="place-price" data-testid={`service-price-${card.id}`}>
                   {!sandbox && money !== null ? (
@@ -197,7 +216,7 @@ export function ServicesPanel({
       </div>
 
       {summary ? (
-        <p className="terrain-live" data-testid="service-summary" aria-live="polite">
+        <p className="terrain-live service-summary" data-testid="service-summary" aria-live="polite">
           {summary.buildings === 0
             ? t('service.none')
             : t('service.summary', {

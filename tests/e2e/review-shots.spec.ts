@@ -233,6 +233,24 @@ test('the new Utilities panel (wide bar with thumbnails)', async ({ page }) => {
   await page.screenshot({ path: `${OUT}/ui-utilities-panel-375.png` });
 });
 
+test('the Services panel (wide bar with thumbnails)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  await page.getByTestId('speed-pause').click();
+  await page.keyboard.press('c');
+  await page.waitForFunction(() => {
+    const images = Array.from(document.querySelectorAll('.services-panel .place-card img')) as HTMLImageElement[];
+    return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/ui-services-panel-1440.png` });
+
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/ui-services-panel-375.png` });
+});
+
 test('the Road, Terrain and Zone panel headers', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });

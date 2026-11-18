@@ -1,5 +1,19 @@
 # Progress
 
+**Services panel UI (Freebuff, 2026-11-18, UNREVIEWED by Claude; awaiting commit):** at the owner's request the
+Services menu now looks like the Buildings menu: a wide bar above the toolbar, a baked picture on every service
+card (27 PNGs rendered once from our own procedural service art), plain glyphs on the six service tabs, and the
+same help/close round buttons. No game rule, price, save or undo behaviour changed. Play-test found that the
+taller bar covered the end of the Parks "Fill an area" drag, so that tool now folds the cards away while armed,
+like the Road panel does for a roundabout. Files: `src/ui/ServicesPanel.tsx`, `src/styles.css`,
+`src/tools/serviceThumbGen.ts`, `service-thumb-gen.html`, `scripts/gen-thumbs.mjs`, the new thumbnails and
+tests in `ServicesPanel.test.tsx`, `panel-ui.spec.ts` and `review-shots.spec.ts`. Verified: lint, `tsc -b`,
+1229 unit tests, the build, all 8 `panel-ui` browser cases, the Phase 6 services cases and the new screenshot
+cases pass. The full browser suite has 136 passes and 6 failures, all six reproduced on a clean worktree at the
+same commit (two `phase0` parks cases that expect `data-panel="parks"` while the Services panel reports
+`services`, two `p36-hunt` cases, one Phase 2 side-treatment case and one Phase 3 toast case). Nothing from the
+concurrent Phase 7 / report work was staged. Details: `docs/reviews/services-panel-ui-playtest.md`.
+
 **Panel UI polish (Freebuff, 2026-11-17, UNREVIEWED by Claude; five commits):** at the owner's request the
 Homes / Shops / Offices / Industry and Utilities menus are now wide bars docked above the toolbar, with a
 picture on every card (baked once from our own approved models for buildings and from our own utility art for

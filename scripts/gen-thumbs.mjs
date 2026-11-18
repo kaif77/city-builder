@@ -95,6 +95,20 @@ try {
     console.log(`${id}.png ${bytes.length} bytes`);
   }
   console.log(`Wrote ${Object.keys(utilityShots).length} utility thumbnails.`);
+
+  const servicePage = await browser.newPage({ viewport: { width: 400, height: 300 } });
+  servicePage.on('pageerror', (error) => console.error('service page error:', error.message));
+  await servicePage.goto(`http://localhost:${PORT}/service-thumb-gen.html`, { waitUntil: 'domcontentloaded' });
+  await servicePage.waitForSelector('#sheet[data-ready="true"]', { timeout: 120_000 });
+  const serviceShots = await servicePage.evaluate(() => window.__serviceThumbs);
+  for (const [id, src] of Object.entries(serviceShots)) {
+    if (!src.startsWith('data:image/png;base64,')) throw new Error(`No render for ${id}`);
+    const bytes = Buffer.from(src.slice('data:image/png;base64,'.length), 'base64');
+    if (bytes.length < 1000) throw new Error(`Suspiciously small render for ${id}`);
+    await writeFile(path.join(root, 'public/thumbs', `${id}.png`), bytes);
+    console.log(`${id}.png ${bytes.length} bytes`);
+  }
+  console.log(`Wrote ${Object.keys(serviceShots).length} service thumbnails.`);
 } finally {
   await browser?.close();
   server.kill('SIGTERM');

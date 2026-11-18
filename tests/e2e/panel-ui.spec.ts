@@ -139,6 +139,78 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     expect(errors).toEqual([]);
   });
 
+  test('the Services panel is wide, every card shows its own art, and help opens on demand', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    await page.keyboard.press('c');
+
+    const panel = page.getByTestId('tool-panel');
+    await expect(panel).toHaveAttribute('data-panel', 'services');
+    const box = await panel.boundingBox();
+    expect(box?.width).toBeGreaterThan(700);
+
+    const first: Record<string, string> = {
+      education: 'kindergarten',
+      health: 'clinic',
+      police: 'policePost',
+      fire: 'volunteerFireHouse',
+      deathcare: 'cemetery',
+      parks: 'pocketPark',
+    };
+    for (const [tab, card] of Object.entries(first)) {
+      await page.getByTestId(`service-tab-${tab}`).click();
+      await expect(page.getByTestId(`service-card-${card}`).locator('img')).toHaveAttribute(
+        'src',
+        `/thumbs/${card}.png`,
+      );
+      await page.waitForFunction(
+        (id) => {
+          const image = document.querySelector(`[data-testid="service-card-${id}"] img`) as HTMLImageElement | null;
+          return Boolean(image?.complete && image.naturalWidth > 0);
+        },
+        card,
+      );
+    }
+
+    await expect(page.getByTestId('services-help')).toBeHidden();
+    await page.getByTestId('services-help-toggle').click();
+    await expect(page.getByTestId('services-help')).toBeVisible();
+    await page.getByTestId('services-help-toggle').click();
+    await expect(page.getByTestId('services-help')).toBeHidden();
+
+    await page.getByTestId('parks-fill-area').click();
+    await expect(page.getByTestId('service-card-pocketPark')).toBeHidden();
+    await expect(page.getByTestId('parks-fill-area')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('Services at phone width: the bar fits the screen and the cards scroll sideways', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 375, height: 780 });
+    await startCity(page, { mode: 'classic', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    await page.keyboard.press('c');
+
+    const box = await page.getByTestId('tool-panel').boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect(box?.width ?? 999).toBeLessThanOrEqual(375);
+    await expect(page.locator('nav.bottom-bar')).toBeVisible();
+
+    const overflow = await page.evaluate(() => {
+      const strip = document.querySelector('.services-panel .place-cards') as HTMLElement | null;
+      return strip ? strip.scrollWidth > strip.clientWidth : false;
+    });
+    expect(overflow).toBe(true);
+
+    await page.getByTestId('panel-close').click();
+    await expect(page.getByTestId('tool-panel')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('Roads, Terrain and Zones share the header layout, hotkey chip and help toggle', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);

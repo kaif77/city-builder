@@ -120,4 +120,23 @@ describe('the Services panel (P-6.2)', () => {
     expect(card.getAttribute('data-locked')).toBe('true');
     expect(card.getAttribute('title')).toContain('6000');
   });
+
+  it('shows a baked picture of each card\'s own service art', () => {
+    const world = worldWithPark();
+    render(<ServicesPanel {...panelProps(world)} serviceId="parks" />);
+    expect(screen.getByTestId('service-card-pocketPark').querySelector('img')?.getAttribute('src')).toBe(
+      '/thumbs/pocketPark.png',
+    );
+    expect(screen.getByTestId('service-card-park').querySelector('img')?.getAttribute('src')).toBe('/thumbs/park.png');
+    expect(screen.getByTestId('service-card-tree').querySelector('img')?.getAttribute('src')).toBe('/thumbs/tree.png');
+  });
+
+  it('marks the panel folded while the area generator is armed, keeping its button', () => {
+    const world = worldWithPark();
+    const { container, rerender } = render(<ServicesPanel {...panelProps(world)} serviceId="parks" />);
+    expect(container.querySelector('.services-panel')?.classList.contains('filling')).toBe(false);
+    rerender(<ServicesPanel {...panelProps(world)} serviceId="parks" fillAreaArmed />);
+    expect(container.querySelector('.services-panel')?.classList.contains('filling')).toBe(true);
+    expect(screen.getByTestId('parks-fill-area')).toBeTruthy();
+  });
 });

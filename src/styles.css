@@ -1727,12 +1727,19 @@ button.primary:hover:not(:disabled) {
 
 /* ---- Buildings panel: a wide bar docked above the toolbar ---- */
 .place-panel,
-.utility-panel {
+.utility-panel,
+.services-panel {
   width: min(96vw, 1080px);
   padding: 0.7rem 1rem 0.75rem;
 }
+.services-panel.filling .place-card-strip,
+.services-panel.filling .service-summary,
+.services-panel.filling .service-list {
+  display: none;
+}
 .place-panel .panel-header,
-.utility-panel .panel-header {
+.utility-panel .panel-header,
+.services-panel .panel-header {
   flex-wrap: wrap;
   gap: 0.35rem 0.8rem;
 }
@@ -1791,7 +1798,8 @@ button.primary:hover:not(:disabled) {
   border-color: var(--accent, #2f6f4f);
 }
 .place-panel .brush-row,
-.utility-panel .brush-row {
+.utility-panel .brush-row,
+.services-panel .brush-row {
   flex-wrap: wrap;
   margin: 0;
 }
@@ -1957,7 +1965,8 @@ button.primary:hover:not(:disabled) {
     min-width: 9rem;
   }
   .place-panel,
-  .utility-panel {
+  .utility-panel,
+  .services-panel {
     padding: 0.7rem 0.75rem 0.8rem;
   }
 }

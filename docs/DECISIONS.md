@@ -2,6 +2,14 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — Services panel UI brought in line with Buildings
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The Services panel is now a wide bar docked above the toolbar**, like Homes / Shops / Offices / Industry and Utilities, and every service card carries a thumbnail baked from the game's own procedural service art. | The owner asked for the "toolbar UI issue in the service tab" to look the same as the Buildings fix. No game rule, price, save or undo behaviour changed. |
+| 2 | **Service tabs gained the same plain glyphs as the Buildings category chips**, drawn from our own shapes; no hotkey chip because a service tab is not a hotkey. | Visual parity without inventing shortcuts that do not exist. |
+| 3 | **While "Fill an area" is armed the card strip, coverage line and placed list fold away**, leaving the header, the button and the live line. | The wider, taller panel covered the map point where the 4×4 drag ends; the Phase 6 area-generator browser case failed until the panel folded, exactly as the Road panel folds for the roundabout tool. |
+
 ## 2026-11-18 — P-6.9 parks, land value and the area generator
 
 | # | Decision | Why / effect |
