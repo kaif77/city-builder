@@ -8,6 +8,8 @@ import { healthPenalty, sickInBuilding } from './health';
 import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
 import { FAILURE } from './ladder';
+import { ensureLandValue, landValueGeneration, landValueOf } from './landValue';
+import { populationReport } from './population';
 import { policyApproval } from './policies';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
@@ -38,7 +40,16 @@ import type { TerrainWorld } from './world';
 
 export const APPROVAL = balance.approval;
 
-export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage' | 'crime' | 'health' | 'deathcare';
+export type ApprovalReasonId =
+  | 'taxes'
+  | 'funding'
+  | 'pollution'
+  | 'sewage'
+  | 'crime'
+  | 'health'
+  | 'deathcare'
+  | 'landValue'
+  | 'commute';
 export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'taxes',
   'funding',
@@ -47,6 +58,8 @@ export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'crime',
   'health',
   'deathcare',
+  'landValue',
+  'commute',
 ];
 
 export interface ApprovalGripe {
@@ -73,7 +86,42 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 function emptyReasons(): Record<ApprovalReasonId, number> {
-  return { taxes: 0, funding: 0, pollution: 0, sewage: 0, crime: 0, health: 0, deathcare: 0 };
+  return {
+    taxes: 0,
+    funding: 0,
+    pollution: 0,
+    sewage: 0,
+    crime: 0,
+    health: 0,
+    deathcare: 0,
+    landValue: 0,
+    commute: 0,
+  };
+}
+
+/**
+ * Land value at the building's own door (P-7.5, approval.md §19): nothing below `from`, the full
+ * `approvalAtFull` lift at `full` and above, and a straight line in between.
+ */
+export function landValueLift(world: TerrainWorld, building: BuildingRecord): number {
+  const rules = APPROVAL.landValue;
+  const value = landValueOf(world, building);
+  const share = clamp((value - rules.from) / (rules.full - rules.from), 0, 1);
+  return round1(share * rules.approvalAtFull);
+}
+
+/**
+ * The commute as a mood (approval.md §19): a short one is worth `approvalFree`, the 60-minute limit
+ * is worth `approvalFull`, and everything between is a straight line. One number for the whole
+ * city — the average the people model already measures — so every building reads the same law.
+ */
+export function commuteCharge(minutes: number, employed = 1): number {
+  // Nobody drives to work yet, so there is no commute to be pleased or cross about.
+  if (employed <= 0) return 0;
+  const rules = APPROVAL.commute;
+  if (minutes <= rules.freeMinutes) return rules.approvalFree;
+  const share = clamp((minutes - rules.freeMinutes) / (rules.fullMinutes - rules.freeMinutes), 0, 1);
+  return round1(rules.approvalFree + (rules.approvalFull - rules.approvalFree) * share);
 }
 
 /** Would the pollution grids show anything at all? A brand-new city skips the work. */
@@ -152,13 +200,18 @@ export interface BuildingHappiness {
 
 export function buildingHappiness(world: TerrainWorld, building: BuildingRecord, pollution = true): BuildingHappiness {
   const grid = pollution && hasPollutionSource(world) ? pollutionGrids(world) : null;
-  return buildingHappinessWithGrid(world, building, grid);
+  const people = populationReport(world);
+  return buildingHappinessWithGrid(world, building, grid, people.commuteMinutes, people.employed);
 }
 
 function buildingHappinessWithGrid(
   world: TerrainWorld,
   building: BuildingRecord,
   grid: PollutionState | null,
+  /** The city's average commute in minutes, read once for the whole report (P-7.5). */
+  commuteMinutes: number,
+  /** How many people actually commute; with none, the commute line is neutral. */
+  employed = 0,
 ): BuildingHappiness {
   const reasons = emptyReasons();
   reasons.taxes = taxApproval(world.economy.taxRates[taxZoneOf(building)]);
@@ -172,6 +225,9 @@ function buildingHappinessWithGrid(
   reasons.health = people > 0 ? healthPenalty(sickInBuilding(world, building.id) / people) : 0;
   // A body nobody has collected for three days costs the home 15 happiness (P-6.8).
   reasons.deathcare = deathcarePenalty(world, building.id);
+  // Good ground is worth real points, and a long drive to work costs them (P-7.5).
+  reasons.landValue = landValueLift(world, building);
+  reasons.commute = commuteCharge(commuteMinutes, employed);
   // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
   // so they are added to the mood rather than to a complaint line.
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
@@ -189,6 +245,8 @@ function buildingHappinessWithGrid(
       reasons.crime +
       reasons.health +
       reasons.deathcare +
+      reasons.landValue +
+      reasons.commute +
       education +
       policyApproval(world) +
       ladder,
@@ -225,6 +283,10 @@ function cacheKey(world: TerrainWorld): string {
   ].join('|');
   // The ladder moves the mood without touching a slider, so the memo has to hear about it.
   const ladderKey = world.economy.warning;
+  // Land value is read by every building and refreshed once a day without a world revision, so the
+  // grid is built here first and the key carries the generation that was actually used.
+  ensureLandValue(world);
+  const landKey = landValueGeneration();
   return [
     world.revision,
     world.buildingRevision,
@@ -241,6 +303,7 @@ function cacheKey(world: TerrainWorld): string {
     world.healthRevision,
     world.educationRevision,
     world.deathcareRevision,
+    landKey,
   ].join(':');
 }
 
@@ -253,6 +316,9 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   if (cache && cache.world === world && cache.key === key) return cache.report;
 
   const grid = hasPollutionSource(world) ? pollutionGrids(world, { rain: false }) : null;
+  // One commute number for the city, and one line per building, so nothing is measured twice.
+  const crowd = populationReport(world);
+  const commuteMinutes = crowd.commuteMinutes;
   const totals = emptyReasons();
   let weight = 0;
   let happiness = 0;
@@ -260,7 +326,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   for (const building of world.buildings) {
     const people = building.residents + building.jobs;
     if (people <= 0) continue;
-    const happinessOf = buildingHappinessWithGrid(world, building, grid);
+    const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed);
     totals.taxes += happinessOf.reasons.taxes * people;
     totals.funding += happinessOf.reasons.funding * people;
     totals.pollution += happinessOf.reasons.pollution * people;
@@ -268,6 +334,8 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.crime += happinessOf.reasons.crime * people;
     totals.health += happinessOf.reasons.health * people;
     totals.deathcare += happinessOf.reasons.deathcare * people;
+    totals.landValue += happinessOf.reasons.landValue * people;
+    totals.commute += happinessOf.reasons.commute * people;
     weight += people;
     happiness += happinessOf.happiness * people;
   }

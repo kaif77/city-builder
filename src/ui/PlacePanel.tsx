@@ -10,6 +10,7 @@ import {
   type PlacedCard,
 } from '../engine/placedBuildings';
 import type { LotEdge } from '../engine/lots';
+import { isLocked } from '../engine/progression';
 import type { ModeId } from '../engine/world';
 
 interface Props {
@@ -29,6 +30,8 @@ interface Props {
   armed: boolean;
   mode: ModeId;
   residents: number;
+  /** Everything the city has unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: string[];
   /** `null` in Sandbox: every card is free there. */
   money: number | null;
   liveLabel: string;
@@ -77,6 +80,7 @@ export function PlacePanel({
   onMove,
   armed,
   mode,
+  unlocked,
   residents,
   money,
   liveLabel,
@@ -154,7 +158,7 @@ export function PlacePanel({
       <div className="place-card-strip">
         <div className={cards.length <= 4 ? 'place-cards centered' : 'place-cards'}>
           {cards.map((entry) => {
-            const locked = !sandbox && residents < entry.unlockResidents;
+            const locked = isLocked(unlocked, `placed:${entry.id}`, entry.unlockResidents, residents, sandbox);
             const isPicked = armed && pickedCardId === entry.id;
             const classes = ['place-card'];
             if (isPicked) classes.push('armed');

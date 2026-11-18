@@ -3,6 +3,7 @@ import budgetConfig from '../data/budget.json';
 import { cityPollutionShare } from './approval';
 import type { BuildingRecord, Demand, DemandTypeId } from './buildings';
 import { EDUCATION_LEVELS, officeDemandBoost } from './education';
+import { landValueOf } from './landValue';
 import { roadBesideCells, serviceCoverage, serviceSupplyCheck, type CoveredPlace } from './services';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
 
@@ -276,6 +277,8 @@ interface HomeBase {
 function homeBase(
   building: BuildingRecord,
   pupilsOf: Map<string, { at: number[]; graduated: number }>,
+  /** The home's own cell on the land-value grid (P-7.2); every home was modest before it. */
+  landValue: number,
 ): HomeBase {
   const residents = Math.max(0, Math.round(building.residents));
   const record = pupilsOf.get(building.id);
@@ -297,8 +300,8 @@ function homeBase(
     adults,
     seniors,
     education: { none: rest, primary, high, university },
-    // The cell's band arrives with the land-value grid (P-7.2); until then every home is modest.
-    wealth: wealthBandOf(0),
+    // Wealth follows the home's own cell on the land-value grid (`land-value.md` §19).
+    wealth: wealthBandOf(landValue),
   };
 }
 
@@ -391,7 +394,7 @@ function solve(world: TerrainWorld): PopulationReport {
 
   const states: HomeState[] = [];
   for (const building of homes) {
-    const base = homeBase(building, pupilsOf);
+    const base = homeBase(building, pupilsOf, landValueOf(world, building));
     const people: HomePeople = {
       buildingId: building.id,
       residents: base.residents,

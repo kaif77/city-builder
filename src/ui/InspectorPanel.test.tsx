@@ -103,6 +103,18 @@ describe('the building inspector (P-6.3)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the ground\'s land value and band when it is given one (P-7.2)', () => {
+    const inspection = inspectionOf();
+    render(<InspectorPanel {...props(inspection)} landValue={72.4} landBand="upscale" />);
+    const band = screen.getByTestId('inspector-land-band');
+    expect(band.textContent).toBe('Land value 72 · upscale');
+  });
+
+  it('leaves the band out when there is no grid yet', () => {
+    render(<InspectorPanel {...props(inspectionOf())} />);
+    expect(screen.queryByTestId('inspector-land-band')).toBeNull();
+  });
+
   it('marks an overloaded building and shows a parking cut when the engine reports one', () => {
     const inspection = {
       ...inspectionOf(),

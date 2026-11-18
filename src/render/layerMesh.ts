@@ -21,6 +21,11 @@ const AMBER = rgbOf('#c9a227');
 const RED = rgbOf('#c0392b');
 const PALE = rgbOf('#e8efd6');
 const DEEP = rgbOf('#7a3b1f');
+// The land-value ramp (map-layers.md, land-value.md §14): slate for cheap ground, green for a good
+// street, gold for the best. Lightness climbs with the value, so it reads without judging hue.
+const SLATE = rgbOf('#5d6b7d');
+const LUSH = rgbOf('#3f9c58');
+const GOLD = rgbOf('#e0c04a');
 
 const LIFT = 0.09;
 
@@ -73,6 +78,17 @@ export function buildLayerMesh(world: TerrainWorld, view: LayerView): MeshData {
             ? [GREEN[0] + (AMBER[0] - GREEN[0]) * (t / 0.6), GREEN[1] + (AMBER[1] - GREEN[1]) * (t / 0.6), GREEN[2] + (AMBER[2] - GREEN[2]) * (t / 0.6)]
             : [AMBER[0] + (RED[0] - AMBER[0]) * ((t - 0.6) / 0.4), AMBER[1] + (RED[1] - AMBER[1]) * ((t - 0.6) / 0.4), AMBER[2] + (RED[2] - AMBER[2]) * ((t - 0.6) / 0.4)];
         quad(x, z, rgb);
+      } else if (view.def.ramp === 'value') {
+        // 0 is cheap ground, 1 is the most desirable: slate → green → gold.
+        const t = Math.min(1, Math.max(0, value));
+        const from = t < 0.6 ? SLATE : LUSH;
+        const to = t < 0.6 ? LUSH : GOLD;
+        const k = t < 0.6 ? t / 0.6 : (t - 0.6) / 0.4;
+        quad(x, z, [
+          from[0] + (to[0] - from[0]) * k,
+          from[1] + (to[1] - from[1]) * k,
+          from[2] + (to[2] - from[2]) * k,
+        ]);
       } else {
         const t = Math.min(1, value);
         quad(x, z, [PALE[0] + (DEEP[0] - PALE[0]) * t, PALE[1] + (DEEP[1] - PALE[1]) * t, PALE[2] + (DEEP[2] - PALE[2]) * t]);

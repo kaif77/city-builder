@@ -96,11 +96,18 @@ function policyFireRisk(world: TerrainWorld): number {
  * This building's chance of catching fire on one game day. Industry burns twice as easily
  * (`fire.industryRisk`), Tough multiplies the lot, and a city policy can cut it. Sandbox: none.
  *
- * `fire.abandonedRisk` is in the data and waits for Phase 7: a building cannot be abandoned yet,
- * the same "Not built yet" rule the crime data keeps.
+ * `fire.abandonedRisk` is read for an abandoned building (P-7.3): an empty, boarded-up block burns
+ * three times as easily as a lived-in one.
  */
 export function fireRiskOf(world: TerrainWorld, building: BuildingRecord): number {
   if (world.meta.mode === 'sandbox') return 0;
+  // P-7.3 switches on the abandoned multiplier fire.md §2 and this file's data have been waiting
+  // for: a boarded-up building is `abandonedRisk` times as likely to catch fire.
+  if (building.state === 'abandoned') {
+    let empty = FIRE.riskPerDay * FIRE.abandonedRisk;
+    if (world.meta.mode === 'tough') empty *= FIRE.modes.tough;
+    return Math.max(0, empty);
+  }
   if (building.state !== 'built') return 0;
   let risk = FIRE.riskPerDay;
   if (building.typeId === 'industry') risk *= FIRE.industryRisk;

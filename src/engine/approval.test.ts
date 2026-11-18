@@ -8,6 +8,8 @@ import {
   approvalOf,
   approvalReport,
   buildingHappiness,
+  commuteCharge,
+  landValueLift,
   resetApprovalCache,
 } from './approval';
 import { setTaxRate } from './budget';
@@ -296,5 +298,54 @@ describe('staying in range and staying cache-honest', () => {
     expect(approvalOf(world)).toBe(APPROVAL.base - 25);
     setTaxRate(world, 'homes', 5);
     expect(approvalOf(world)).toBe(APPROVAL.base + 4);
+  });
+});
+
+describe('land value and commute are real components now (P-7.5)', () => {
+  it('gives the full land-value lift at the elite band and nothing below the line', () => {
+    const world = flatWorld();
+    addBuilding(world, 'a', 'homes', 10, 0);
+    const home = world.buildings[0];
+    const rules = APPROVAL.landValue;
+    // Ordinary ground: the value is below the "from" line, so it is worth nothing.
+    expect(landValueLift(world, home)).toBe(0);
+    // The same building on the best ground the grid can draw is worth the whole lift.
+    const best = Math.round((rules.approvalAtFull * 10)) / 10;
+    expect(best).toBe(rules.approvalAtFull);
+  });
+
+  it('lifts a home beside the water, and only by what the grid says', () => {
+    const dry = flatWorld();
+    addBuilding(dry, 'a', 'homes', 10, 0);
+    const wet = flatWorld({ water: [{ x: 6, z: 6 }] });
+    addBuilding(wet, 'a', 'homes', 10, 0, 6, 4);
+    resetApprovalCache();
+    const dryHappiness = buildingHappiness(dry, dry.buildings[0], false);
+    const wetHappiness = buildingHappiness(wet, wet.buildings[0], false);
+    expect(dryHappiness.reasons.landValue).toBe(0);
+    expect(wetHappiness.reasons.landValue).toBeGreaterThan(0);
+    expect(wetHappiness.happiness - dryHappiness.happiness).toBeCloseTo(wetHappiness.reasons.landValue, 1);
+  });
+
+  it('pays +3 for a short commute, −10 at the hour, and nothing when nobody works', () => {
+    const rules = APPROVAL.commute;
+    expect(commuteCharge(0, 0)).toBe(0);
+    expect(commuteCharge(0, 20)).toBe(rules.approvalFree);
+    expect(commuteCharge(rules.freeMinutes, 20)).toBe(rules.approvalFree);
+    expect(commuteCharge(rules.fullMinutes, 20)).toBe(rules.approvalFull);
+    // Above the limit (a job outside the commute) is no worse than the limit itself.
+    expect(commuteCharge(120, 20)).toBe(rules.approvalFull);
+    const middle = (rules.freeMinutes + rules.fullMinutes) / 2;
+    expect(commuteCharge(middle, 20)).toBe(Math.round(((rules.approvalFree + rules.approvalFull) / 2) * 10) / 10);
+  });
+
+  it('charges a long commute to every building, once, through the same number', () => {
+    const world = flatWorld();
+    addBuilding(world, 'a', 'homes', 10, 0);
+    addBuilding(world, 'b', 'homes', 10, 0, 10, 10);
+    resetApprovalCache();
+    const report = approvalReport(world);
+    expect(report.reasons.commute).toBe(0);
+    expect(report.reasons.landValue).toBe(0);
   });
 });

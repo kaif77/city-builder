@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { ChronicleEntry } from '../engine/chronicle';
 import type { Demand, DemandTypeId } from '../engine/buildings';
 import {
   EDUCATION_TIERS,
@@ -22,11 +23,21 @@ const WORK_TYPES: readonly DemandTypeId[] = ['shops', 'offices', 'industry'];
 interface Props {
   report: PopulationReport;
   demand: Demand;
+  /** The city's short history, newest first (P-7.5). Empty until something worth a line happens. */
+  chronicle?: ChronicleEntry[];
   onClose: () => void;
 }
 
-export function TownsfolkPanel({ report, demand, onClose }: Props) {
+export function TownsfolkPanel({ report, demand, chronicle = [], onClose }: Props) {
   const { t } = useTranslation();
+  // Two of the stored values are themselves locale keys (the stage and the bar), so they are
+  // translated here, once, and never saved as English text.
+  const chronicleVars = (entry: ChronicleEntry): Record<string, string | number> => {
+    const vars = { ...entry.vars };
+    if (typeof vars.stage === 'string') vars.stage = t(vars.stage);
+    if (typeof vars.what === 'string') vars.what = t(vars.what);
+    return vars;
+  };
   const hint = demandHint(demand);
   const outOfWork = report.unemployed;
 
@@ -120,6 +131,23 @@ export function TownsfolkPanel({ report, demand, onClose }: Props) {
           <span className="townsfolk-hint-label">{t('townsfolk.buildNext')}</span>
           <strong>{hint ? t(`demand.type.${hint}`) : t('townsfolk.buildNone')}</strong>
         </div>
+
+        {/* The city chronicle (P-7.5): the handful of days worth remembering, newest first. */}
+        <h3 className="loan-heading">{t('townsfolk.chronicle')}</h3>
+        <ol className="chronicle-list" data-testid="chronicle-list">
+          {chronicle.length === 0 ? (
+            <li className="panel-note" data-testid="chronicle-empty">
+              {t('townsfolk.chronicleEmpty')}
+            </li>
+          ) : (
+            chronicle.map((entry) => (
+              <li key={`${entry.day}-${entry.textKey}-${entry.kind}`} data-testid="chronicle-entry">
+                <span className="chronicle-year">{t('hud.year', { year: entry.year })}</span>
+                <span>{t(entry.textKey, chronicleVars(entry))}</span>
+              </li>
+            ))
+          )}
+        </ol>
 
         <p className="panel-note" data-testid="townsfolk-commute-note">
           {t('townsfolk.commuteNote', { minutes: report.commuteLimitMinutes })}

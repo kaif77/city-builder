@@ -23,6 +23,8 @@ interface Props {
   armed: boolean;
   mode: ModeId;
   residents: number;
+  /** Everything the city has unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: string[];
   liveLabel: string;
   liveAllowed: boolean | null;
   /** The roundabout tool (F-2.3): armed state, cheapest price and the cheapest size's lock. */
@@ -76,6 +78,7 @@ export function RoadPanel({
   armed,
   mode,
   residents,
+  unlocked,
   liveLabel,
   liveAllowed,
   roundaboutArmed,
@@ -246,10 +249,10 @@ export function RoadPanel({
               {types
                 .filter((type) => (type.group ?? '') === group)
                 .map((type) => {
-                  const unlocked = roadUnlocked(type, mode, residents);
+                  const open = roadUnlocked(type, mode, residents, unlocked);
                   const classes = ['terrain-tool', 'road-card'];
                   if (armed && selected === type.id) classes.push('armed');
-                  if (!unlocked) classes.push('locked');
+                  if (!open) classes.push('locked');
                   return (
                     <button
                       key={type.id}
@@ -257,8 +260,8 @@ export function RoadPanel({
                       className={classes.join(' ')}
                       aria-pressed={armed && selected === type.id}
                       data-testid={`road-card-${type.id}`}
-                      data-locked={!unlocked}
-                      title={tooltip(type, unlocked)}
+                      data-locked={!open}
+                      title={tooltip(type, open)}
                       onClick={() => {
                         if (armed && selected === type.id) {
                           setRePicked(type.id);
@@ -276,7 +279,7 @@ export function RoadPanel({
                       <span className="terrain-name">{t(`road.short.${type.id}`)}</span>
                       <span className="road-tile-price">{t('road.tile.price', { cost: money(type.costPerTile) })}</span>
                       {mode === 'sandbox' ? <span className="road-free-tag">{t('road.panel.freeShort')}</span> : null}
-                      {!unlocked ? <span className="terrain-lock">{t('road.panel.lockedShort', { n: type.unlockResidents })}</span> : null}
+                      {!open ? <span className="terrain-lock">{t('road.panel.lockedShort', { n: type.unlockResidents })}</span> : null}
                     </button>
                   );
                 })}

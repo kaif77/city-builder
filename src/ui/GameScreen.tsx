@@ -93,7 +93,23 @@ import {
   switchService,
   type ServiceId,
 } from '../engine/services';
-import { approvalReport } from '../engine/approval';
+import { approvalOf, approvalReport } from '../engine/approval';
+import { visibleAdvisors, worriedAdvisors } from '../engine/advisors';
+import { cityGraphs } from '../engine/graphs';
+import { questsReport } from '../engine/quests';
+import {
+  FEED,
+  emitFeed,
+  feedHistory,
+  feedOf,
+  markFeedRead,
+  setVerbosity,
+  tickerPosts,
+  unreadCount,
+  visiblePosts,
+  type FeedPost,
+  type Verbosity,
+} from '../engine/feed';
 import { BudgetPanel } from './BudgetPanel';
 import { DemandBars } from './DemandBars';
 import { TownsfolkPanel } from './TownsfolkPanel';
@@ -125,6 +141,17 @@ import { loansReport, payOffLoan, planLoan, takeLoanCommand } from '../engine/lo
 import { failureReport } from '../engine/ladder';
 import { policiesReport, policyDef, togglePolicy, useDecree as decreeForToday } from '../engine/policies';
 import { layerView, type LayerId } from '../engine/layers';
+import { bandOf, landValueAtRect, refreshLandValue } from '../engine/landValue';
+import { advanceChronicle, chronicleEntries, chronicleReport, chronicleYear, foundCity, recordStage } from '../engine/chronicle';
+import { advanceBuildingLevels, buildingCondition } from '../engine/levels';
+import {
+  advanceProgression,
+  isUnlocked,
+  progressionOf,
+  stageReport,
+  unlockedNames,
+  type StageDef,
+} from '../engine/progression';
 import {
   PLACE_TOOL,
   placeCommand,
@@ -161,6 +188,12 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import { ToolPanel } from './ToolPanel';
+import { FeedPanel } from './FeedPanel';
+import { AdvisorsPanel } from './AdvisorsPanel';
+import { CityPanel } from './CityPanel';
+import { QuestsPanel } from './QuestsPanel';
+import { LeftRail, type RailPanel } from './LeftRail';
+import { Ticker } from './Ticker';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -211,6 +244,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [inspectId, setInspectId] = useState<string | null>(null);
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
+  /** The celebration card a stage change opens (P-7.4); null when nothing was reached. */
+  const [celebration, setCelebration] = useState<{
+    stage: StageDef;
+    from: StageDef;
+    unlocks: string[];
+  } | null>(null);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [unsavedPrompt, setUnsavedPrompt] = useState(false);
@@ -405,6 +444,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
   const deathcareDayRef = useRef(clockRef.current.day);
+  const landDayRef = useRef(clockRef.current.day);
+  const progressDayRef = useRef(clockRef.current.day);
+  const feedDayRef = useRef(clockRef.current.day);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -541,6 +583,40 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setToastFocus(focus ?? null);
   }, []);
 
+  // --- The city feed (Phase 8) ---------------------------------------------------------------
+  /** A bump so the rail's badge, the ticker and an open feed redraw after a post arrives. */
+  const [, setFeedTick] = useState(0);
+  const bumpFeed = useCallback(() => setFeedTick((value) => value + 1), []);
+  /** Opening the feed clears the badge (spec §2). */
+  const openFeed = useCallback(() => {
+    markFeedRead(world);
+    bumpFeed();
+    setOpenPanel('feed');
+  }, [bumpFeed, world]);
+  const openRailPanel = useCallback(
+    (panel: RailPanel) => {
+      if (panel === 'feed') {
+        openFeed();
+        return;
+      }
+      setOpenPanel((previous) => (previous === panel ? null : panel));
+    },
+    [openFeed],
+  );
+  /** A warning card's Show button flies the camera, the same way a toast's Show does. */
+  const showFeedPost = useCallback((post: FeedPost) => {
+    if (!post.focus) return;
+    setToastFocus(post.focus);
+    setFocusSignal((value) => value + 1);
+  }, []);
+  const changeFeedVerbosity = useCallback(
+    (verbosity: Verbosity) => {
+      setVerbosity(world, verbosity);
+      bumpFeed();
+    },
+    [bumpFeed, world],
+  );
+
   /** The numbers every junction plan needs, read fresh from the world (C-2.3 / F-2.3). */
   const junctionOptions = useCallback(
     () => ({
@@ -654,6 +730,28 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return state ? state.power && state.water : true;
         },
       });
+      // Levels, decline and the abandoned state (P-7.3): the same clock, the same supply check.
+      const levels = advanceBuildingLevels(world, days, {
+        day: clockRef.current.day,
+        active: (building) => {
+          const state = supply.byBuilding[building.id];
+          return state ? state.power && state.water : true;
+        },
+      });
+      if (levels.upgraded.length > 0) {
+        const up = levels.upgraded[0];
+        showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
+        afterHistory();
+      }
+      if (levels.declining.length > 0) {
+        const down = levels.declining[0];
+        showToast(t('toast.declining', { name: t(down.nameKey) }), { x: down.x0, z: down.z0 });
+      }
+      if (levels.abandoned.length > 0) {
+        const gone = levels.abandoned[0];
+        showToast(t('toast.abandoned', { name: t(gone.nameKey) }), { x: gone.x0, z: gone.z0 });
+        afterHistory();
+      }
       // Service buildings (P-6.2) count their construction days down with the same clock.
       const servicesReady = advanceServiceDays(world, days);
       // Crime moves on the same clock (P-6.4): a week to climb when the police cannot help (§4).
@@ -668,26 +766,47 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (fires.started.length > 0) {
         const caught = fires.started[0];
         const building = world.buildings.find((item) => item.id === caught.buildingId);
-        showToast(
-          t('toast.fireStarted', { name: nameOf(caught.buildingId) }),
-          building ? { x: building.x0, z: building.z0 } : null,
-        );
-        if (fires.started.length > 1) showToast(t('toast.fireSpread', { n: fires.started.length - 1 }));
+        // A fire is announced once, by the feed (owner answer 2026-11-18), with Show on the card.
+        emitFeed(world, {
+          trigger: 'fire',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { name: nameOf(caught.buildingId) },
+          focus: building ? { x: building.x0, z: building.z0 } : null,
+        });
+        bumpFeed();
         afterHistory();
       }
       if (fires.out.length > 0) {
-        showToast(t('toast.fireOut', { name: nameOf(fires.out[0].buildingId) }));
+        emitFeed(world, {
+          trigger: 'fireOut',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { name: nameOf(fires.out[0].buildingId) },
+        });
         afterHistory();
       }
       if (fires.ruined.length > 0) {
         const ruin = fires.ruined[0];
-        showToast(t('toast.fireRuin', { name: t(ruin.nameKey ?? 'zone.type.homes') }), { x: ruin.x0, z: ruin.z0 });
+        emitFeed(world, {
+          trigger: 'ruin',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { name: t(ruin.nameKey ?? 'zone.type.homes') },
+          focus: { x: ruin.x0, z: ruin.z0 },
+        });
         afterHistory();
       }
       if (fires.repaired.length > 0) afterHistory();
       if (servicesReady.length > 0) {
         const last = servicesReady[servicesReady.length - 1];
-        showToast(t('toast.serviceReady', { name: t(serviceCard(last.cardId)?.nameKey ?? 'bar.services') }));
+        // A ribbon cutting is city news: one card, from City Hall.
+        emitFeed(world, {
+          trigger: 'ribbonCutting',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { name: t(serviceCard(last.cardId)?.nameKey ?? 'bar.services') },
+        });
         afterHistory();
       }
       // Sewage is the delayed one: 14 days without it empties the homes, never the building.
@@ -719,7 +838,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       return events;
     },
-    [afterHistory, showToast, t, world],
+    [afterHistory, bumpFeed, showToast, t, world],
   );
 
   useEffect(() => {
@@ -736,11 +855,33 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (days <= 0) return;
     budgetDayRef.current = clock.day;
     let closed = null as ReturnType<typeof closeDay>;
+    // The mood goes into the day's record (Phase 8), so the approval graph has a history to draw.
+    const mood = approvalOf(world);
     for (let index = days; index >= 1; index -= 1) {
-      closed = closeDay(world, clock.day - index + 1) ?? closed;
+      closed = closeDay(world, clock.day - index + 1, mood) ?? closed;
     }
     if (!closed) return;
-    showToast(t('toast.balance', { amount: formatMoney(closed.net) }));
+    // City Hall posts the day's books instead of a toast (owner answer 2026-11-18: the feed takes
+    // over the world's announcements, so a day is reported once).
+    emitFeed(world, {
+      trigger: 'dailyBalance',
+      variant: closed.net >= 0 ? 'profit' : 'loss',
+      day: closed.day,
+      minute: clock.minute,
+      vars: { amount: formatMoney(Math.abs(closed.net)) },
+    });
+    // A day that lost a real chunk of mood is worth a citizen's word.
+    const history = world.economy.history;
+    const previousMood = history[history.length - 2]?.approval;
+    if (typeof previousMood === 'number' && typeof mood === 'number' && previousMood - mood >= FEED.approvalDropPoints) {
+      emitFeed(world, {
+        trigger: 'approvalDrop',
+        day: closed.day,
+        minute: clock.minute,
+        vars: { n: Math.round(previousMood - mood) },
+      });
+    }
+    bumpFeed();
     // The failure ladder speaks once per step (P-5.8): its own line, never a game-over screen.
     if (closed.warning.moved === 'first') showToast(t('toast.treasuryEmpty'));
     if (closed.warning.moved === 'second') {
@@ -756,7 +897,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
     }
     afterHistory();
-  }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
+  }, [afterHistory, bumpFeed, clock.day, clock.minute, formatMoney, showToast, t, world]);
 
   // Fire risk rolls once a day (fire.md §2): every built building, one roll, and the city says so.
   useEffect(() => {
@@ -766,13 +907,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const started = rollFires(world, days, { day: clock.day, minute: clock.minute });
     if (started.length === 0) return;
     const building = world.buildings.find((item) => item.id === started[0].buildingId);
-    showToast(
-      t('toast.fireStarted', { name: t(building?.nameKey ?? 'zone.type.homes') }),
-      building ? { x: building.x0, z: building.z0 } : null,
-    );
-    if (started.length > 1) showToast(t('toast.fireSpread', { n: started.length - 1 }));
+    emitFeed(world, {
+      trigger: 'fire',
+      day: clock.day,
+      minute: clock.minute,
+      vars: { name: t(building?.nameKey ?? 'zone.type.homes') },
+      focus: building ? { x: building.x0, z: building.z0 } : null,
+    });
+    bumpFeed();
     afterHistory();
-  }, [afterHistory, clock.day, clock.minute, showToast, t, world]);
+  }, [afterHistory, bumpFeed, clock.day, clock.minute, showToast, t, world]);
 
   /** One run of illness: the clock's days and the test hook both go through here, so the city
    *  always says the same thing when people leave or a clinic fills up. */
@@ -840,6 +984,111 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, showToast, t, world],
   );
 
+  // Stages and unlocks (progression.md §2, §4 and §10): the list only ever grows, and reaching the
+  // next stage opens one celebration card and one feed post — never a second lock.
+  const runProgressionDay = useCallback(() => {
+    const events = advanceProgression(world);
+    const year = chronicleYear(world, clockRef.current.day);
+    if (events.stage && events.from) {
+      setCelebration({
+        stage: events.stage,
+        from: events.from,
+        unlocks: unlockedNames(events.unlocked, 4),
+      });
+      // The celebration card stays; the feed writes the day down for the record (Phase 8).
+      emitFeed(world, {
+        trigger: 'stageChange',
+        day: clockRef.current.day,
+        minute: clockRef.current.minute,
+        vars: { stage: t(events.stage.nameKey) },
+      });
+      // The same day goes in the chronicle (P-7.5), so the card is not the only record.
+      recordStage(world, clockRef.current.day, year, events.stage.nameKey);
+      afterHistory();
+    }
+    // And the ordinary big days: a burst of people, or a bar that moved a long way.
+    const written = advanceChronicle(world, clockRef.current.day, year, world.population, demandFor(world, world.meta.mode));
+    for (const entry of written) {
+      if (entry.kind !== 'arrival') continue;
+      emitFeed(world, {
+        trigger: 'arrival',
+        day: entry.day,
+        minute: clockRef.current.minute,
+        vars: { n: entry.vars.n ?? 0 },
+      });
+    }
+    bumpFeed();
+    return events;
+  }, [afterHistory, bumpFeed, t, world]);
+
+  useEffect(() => {
+    const days = clock.day - progressDayRef.current;
+    if (days <= 0) return;
+    progressDayRef.current = clock.day;
+    runProgressionDay();
+  }, [clock.day, runProgressionDay]);
+
+  // Land value is recomputed once a day (land-value.md §2 and §12). The grid is derived, never
+  // saved, and yesterday's is kept if the solve fails (§15), so the map never goes blank.
+  useEffect(() => {
+    const days = clock.day - landDayRef.current;
+    if (days <= 0) return;
+    landDayRef.current = clock.day;
+    refreshLandValue(world, clock.day);
+    setRevision((value) => value + 1);
+  }, [clock.day, world]);
+
+  /**
+   * The feed's own daily look at the city (Phase 8). Every post here is caused by a real number the
+   * engine already has — a missing utility, the commute, the unemployed, the pupils with no school
+   * — and the engine's cooldowns keep the same subject from repeating day after day.
+   */
+  const runFeedDay = useCallback(
+    (day: number, minute: number) => {
+      const stamp = { day, minute };
+      // The first street and the first zoned land, each said once in a city's life.
+      if (world.roadCells.size > 0) emitFeed(world, { trigger: 'firstRoad', ...stamp, vars: { n: world.roadCells.size } });
+      let zoned = 0;
+      for (const value of world.zones) if (value > 0) zoned += 1;
+      if (zoned > 0) emitFeed(world, { trigger: 'firstZone', ...stamp, vars: { n: zoned } });
+
+      const supply = solveUtilities(world);
+      if (supply.missing.power > 0) emitFeed(world, { trigger: 'noPower', ...stamp, vars: { n: supply.missing.power } });
+      if (supply.missing.water > 0) emitFeed(world, { trigger: 'noWater', ...stamp, vars: { n: supply.missing.water } });
+      if (supply.missing.sewage > 0) emitFeed(world, { trigger: 'sewage', ...stamp, vars: { n: supply.missing.sewage } });
+
+      const people = populationReport(world);
+      if (people.employed > 0 && people.commuteMinutes > FEED.commuteReportMinutes) {
+        emitFeed(world, { trigger: 'commute', ...stamp, vars: { n: Math.round(people.commuteMinutes) } });
+      }
+      if (people.unemployed >= FEED.unemployedReportFrom) {
+        emitFeed(world, { trigger: 'unemployment', ...stamp, vars: { n: people.unemployed } });
+      }
+
+      const school = educationReport(world);
+      const pupils = school.byLevel.reduce((sum, level) => sum + level.pupils, 0);
+      const enrolled = school.byLevel.reduce((sum, level) => sum + level.enrolled, 0);
+      const schoolShort =
+        pupils > 0
+        && enrolled < pupils * FEED.missedSchoolShare;
+      if (schoolShort) {
+        emitFeed(world, { trigger: 'schooling', ...stamp, vars: { n: pupils - enrolled } });
+      }
+
+      // Sandbox says once that it has no money talk (owner answer 2026-11-18).
+      if (world.meta.mode === 'sandbox') emitFeed(world, { trigger: 'sandboxMoney', ...stamp });
+      bumpFeed();
+    },
+    [bumpFeed, world],
+  );
+
+  useEffect(() => {
+    const days = clock.day - feedDayRef.current;
+    if (days <= 0) return;
+    feedDayRef.current = clock.day;
+    runFeedDay(clock.day, clock.minute);
+  }, [clock.day, clock.minute, runFeedDay]);
+
   // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
   useEffect(() => {
     const days = clock.day - deathcareDayRef.current;
@@ -867,12 +1116,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       /** Run real growth for these days (construction, move-in and new starts). */
       grow: (days: number) => advanceBuildingDays(days),
       buildings: () => buildingsSummary(world),
+      /** Levels, decline and abandonment (P-7.3): the real daily pass, not a shortcut. */
+      levels: (days: number) => advanceBuildingDays(days),
+      condition: () => buildingCondition(world),
     };
     holder.__terraLots = hook;
+
+    // The same for stages and unlocks (P-7.4): the real daily pass, celebration card and all.
+    const progressHolder = window as unknown as { __terraProgress?: unknown };
+    const progressHook = {
+      advance: () => runProgressionDay(),
+      state: () => progressionOf(world),
+      stage: () => stageReport(world),
+    };
+    progressHolder.__terraProgress = progressHook;
+
     return () => {
       if (holder.__terraLots === hook) delete holder.__terraLots;
+      if (progressHolder.__terraProgress === progressHook) delete progressHolder.__terraProgress;
     };
-  }, [advanceBuildingDays, advanceLotDays, world]);
+  }, [advanceBuildingDays, advanceLotDays, runProgressionDay, world]);
 
   // A new city starts with no idle lots.
   useEffect(() => {
@@ -882,8 +1145,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     healthDayRef.current = clockRef.current.day;
     educationDayRef.current = clockRef.current.day;
     deathcareDayRef.current = clockRef.current.day;
+    landDayRef.current = clockRef.current.day;
+    progressDayRef.current = clockRef.current.day;
+    feedDayRef.current = clockRef.current.day;
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
-  }, [world]);
+    // A new city's first chronicle line: the day it was founded (P-7.5). An older save gets the
+    // same line when it is opened, and a city that already has one is never given a second.
+    foundCity(world, clockRef.current.day, chronicleYear(world, clockRef.current.day));
+    // The Guide's two starter tips (owner answer 2026-11-18: exactly two). A loaded city that has
+    // already heard them skips both, because the templates are `once`.
+    emitFeed(world, {
+      trigger: 'tip',
+      variant: 'welcome',
+      day: clockRef.current.day,
+      minute: clockRef.current.minute,
+      vars: { name: world.meta.cityName },
+    });
+    emitFeed(world, { trigger: 'tip', variant: 'road', day: clockRef.current.day, minute: clockRef.current.minute });
+    // The badge and the ticker start with the tips already in them, not on the next clock tick.
+    bumpFeed();
+  }, [bumpFeed, world]);
 
   // Test hook for fires, like __terraLots: it starts a real fire (the same guard the disaster
   // Fire tool will use) and runs real minutes, so a browser case never waits for a risk roll.
@@ -897,10 +1178,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return false;
         }
         const building = world.buildings.find((item) => item.id === buildingId);
-        showToast(
-          t('toast.fireStarted', { name: building ? t(building.nameKey) : t('zone.type.homes') }),
-          building ? { x: building.x0, z: building.z0 } : null,
-        );
+        // The same announcement the daily pass makes: one feed card, with Show on it (Phase 8).
+        emitFeed(world, {
+          trigger: 'fire',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { name: building ? t(building.nameKey) : t('zone.type.homes') },
+          focus: building ? { x: building.x0, z: building.z0 } : null,
+        });
+        bumpFeed();
         return true;
       },
       step: (minutes: number) => stepFires(world, minutes, { day: clockRef.current.day }),
@@ -910,7 +1196,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     return () => {
       if (holder.__terraFires === hook) delete holder.__terraFires;
     };
-  }, [showToast, t, world]);
+  }, [bumpFeed, showToast, t, world]);
 
   // Test hook for illness, like __terraFires: it puts real sick people in a building and runs real
   // days of `advanceHealthDays`, so a browser case never waits for a sickness target to fill.
@@ -2314,7 +2600,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const pickRoadType = useCallback(
     (type: RoadType) => {
-      if (type.unlockResidents > world.population && world.meta.mode !== 'sandbox') {
+      if (!isUnlocked(world, `road:${type.id}`, type.unlockResidents)) {
         showToast(t('msg.lock.population', { n: type.unlockResidents }));
         return;
       }
@@ -2923,6 +3209,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const serviceReport =
     openPanel === 'services' || openPanel === 'parks' || inspectId ? cityCoverage(world) : null;
   const inspection = inspectId && serviceReport ? inspectService(world, inspectId, serviceReport) : null;
+  // The ground under an inspected building (P-7.2): one read of the land-value grid.
+  const inspectionLandValue = inspection
+    ? landValueAtRect(world, { x0: inspection.x0, z0: inspection.z0, x1: inspection.x1, z1: inspection.z1 })
+    : null;
+  const inspectionLandBand = inspectionLandValue === null ? null : bandOf(inspectionLandValue);
+  // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
+  const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
+  // The feed's own reads (Phase 8): the cards on show, the history, the badge and the ticker.
+  const feedCards = openPanel === 'feed' ? visiblePosts(world, { day: clock.day, minute: clock.minute }) : [];
+  const feedRows = openPanel === 'feed' ? feedHistory(world) : [];
+  const feedVerbosity = feedOf(world).verbosity;
+  const bellUnread = unreadCount(world);
+  const cityTicker = FEED.ticker ? tickerPosts(world) : [];
+  // The city's stage and how far to the next one (P-7.4), read once for the city card.
+  const stageState = stageReport(world);
   // The city's mood (P-5.4): the real number the fixed 100 used to stand for. Cached per change.
   const approval = approvalReport(world);
   const approvalHint =
@@ -2977,11 +3278,62 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         onBrushWheel={stepBrush}
       />
 
+      {celebration ? (
+        <section className="celebration-card" data-testid="celebration" role="dialog" aria-label={t('stage.celebrate.title')}>
+          <div className="confetti" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <span key={index} style={{ left: `${8 + index * 7}%`, animationDelay: `${index * 0.12}s` }} />
+            ))}
+          </div>
+          <h2 data-testid="celebration-title">
+            {t('stage.celebrate.title')} {t(celebration.stage.nameKey)}
+          </h2>
+          <p data-testid="celebration-body">
+            {t('stage.celebrate.body', { from: t(celebration.from.nameKey), stage: t(celebration.stage.nameKey) })}
+          </p>
+          <p className="zone-note">{t(celebration.stage.examplesKey)}</p>
+          {celebration.unlocks.length > 0 ? (
+            <ul className="celebration-unlocks" data-testid="celebration-unlocks">
+              {celebration.unlocks.map((key) => (
+                <li key={key}>{t(key)}</li>
+              ))}
+            </ul>
+          ) : null}
+          <button type="button" className="primary" data-testid="celebration-close" onClick={() => setCelebration(null)}>
+            {t('common.close')}
+          </button>
+        </section>
+      ) : null}
+
       <header className="topbar">
         <div className="city-card" data-testid="city-card">
           <strong data-testid="city-name">{world.meta.cityName}</strong>
           <span data-testid="year">{t('hud.year', { year })}</span>
           <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+          {/* The stage ladder (P-7.4): where the city is and how far to the next milestone. */}
+          <div className="city-stage" data-testid="city-stage" data-stage={stageState.stage.id}>
+            <span className="city-stage-name" data-testid="city-stage-name">
+              {t(stageState.stage.nameKey)}
+            </span>
+            <span
+              className="stage-bar"
+              data-testid="city-stage-bar"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(stageState.progress * 100)}
+            >
+              <span style={{ width: `${Math.round(stageState.progress * 100)}%` }} />
+            </span>
+            <span className="city-stage-next" data-testid="city-stage-next">
+              {stageState.next
+                ? t('hud.stageNext', {
+                    stage: t(stageState.next.nameKey),
+                    n: numberFormatter.format(stageState.nextThreshold ?? 0),
+                  })
+                : t('hud.stageTop')}
+            </span>
+          </div>
         </div>
         <button
           type="button"
@@ -3022,6 +3374,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
               : t('hud.approvalValue', { value: approval.approval })}
           </span>
         </div>
+        {/* The unread badge (Phase 8): opening the feed clears it. */}
+        <button
+          type="button"
+          className={openPanel === 'feed' ? 'stat bell-stat active' : 'stat bell-stat'}
+          data-testid="feed-bell"
+          data-unread={bellUnread}
+          title={t('feed.bellHint')}
+          aria-label={t('feed.bell')}
+          onClick={openFeed}
+        >
+          <span className="stat-label">{t('feed.bell')}</span>
+          <span className="stat-value bell-count" data-testid="feed-bell-count">
+            {bellUnread > 0 ? (bellUnread > 99 ? '99+' : bellUnread) : t('hud.approvalEmpty')}
+          </span>
+        </button>
         <div className="clock" data-testid="clock">
           {formatClock(clock)}
         </div>
@@ -3057,6 +3424,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         </div>
       </header>
 
+      {/* Phase 8: the city's information column and its headline ticker, both outside the HUD so
+          the building tools and their hotkeys are untouched. */}
+      <LeftRail
+        openPanel={openPanel}
+        unread={bellUnread}
+        worried={worriedAdvisors(world)}
+        onOpen={openRailPanel}
+      />
+      {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} /> : null}
+
       <nav className="bottom-bar" aria-label={t('common.more')}>
         {CATEGORIES.map((category) => (
           <button
@@ -3075,12 +3452,44 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       {inspection ? (
         <InspectorPanel
           inspection={inspection}
+          landValue={inspectionLandValue}
+          landBand={inspectionLandBand}
           sandbox={world.meta.mode === 'sandbox'}
           formatMoney={formatMoney}
           onEquip={equipInspected}
           onSwitch={() => switchPlacedService(inspection.id)}
           onClosePark={() => closePark(inspection.id)}
           onClose={() => setInspectId(null)}
+        />
+      ) : openPanel === 'feed' ? (
+        <FeedPanel
+          cards={feedCards}
+          history={feedRows}
+          verbosity={feedVerbosity}
+          unread={bellUnread}
+          formatMoney={formatMoney}
+          onVerbosity={changeFeedVerbosity}
+          onShow={showFeedPost}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'advisors' ? (
+        <AdvisorsPanel
+          rows={visibleAdvisors(world, feedVerbosity)}
+          verbosity={feedVerbosity}
+          formatMoney={formatMoney}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'quests' ? (
+        <QuestsPanel report={questsReport(world)} formatMoney={formatMoney} onClose={() => setOpenPanel(null)} />
+      ) : openPanel === 'city' && cityView ? (
+        <CityPanel
+          population={cityView.graphs.population}
+          money={cityView.graphs.money}
+          approval={cityView.graphs.approval}
+          chronicle={cityView.report}
+          formatMoney={formatMoney}
+          formatNumber={(value) => numberFormatter.format(Math.round(value))}
+          onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'utilities' ? (
         <UtilityPanel
@@ -3090,6 +3499,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           lineArmed={armedTool === POWER_LINE_TOOL}
           mode={world.meta.mode}
           residents={world.population}
+          unlocked={progressionOf(world).unlocked}
           money={world.treasury}
           waitingForRoad={world.utilities.filter((record) => record.state === 'waitingRoad').length}
           liveLabel={preview?.result.utility ? previewText : preview?.result.line ? previewText : ''}
@@ -3131,7 +3541,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           }}
         />
       ) : openPanel === 'townsfolk' ? (
-        <TownsfolkPanel report={people} demand={demand} onClose={() => setOpenPanel(null)} />
+        <TownsfolkPanel
+          report={people}
+          demand={demand}
+          chronicle={chronicleEntries(world)}
+          onClose={() => setOpenPanel(null)}
+        />
       ) : openPanel === 'budget' ? (
         <BudgetPanel
           rates={world.economy.taxRates}
@@ -3161,14 +3576,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           armed={armedTool === ROAD_TOOL}
           mode={world.meta.mode}
           residents={world.population}
+          unlocked={progressionOf(world).unlocked}
           liveLabel={preview && (preview.result.road || preview.result.junction) ? previewText : ''}
           liveAllowed={preview && (preview.result.road || preview.result.junction) ? preview.result.allowed : null}
           roundaboutArmed={armedTool === ROUNDABOUT_TOOL}
           roundaboutCost={ROUNDABOUT_SIZES[0].cost}
           roundaboutLockedAt={
-            world.meta.mode !== 'sandbox' && world.population < ROUNDABOUT_SIZES[0].unlockResidents
-              ? ROUNDABOUT_SIZES[0].unlockResidents
-              : null
+            isUnlocked(world, `roundabout:${ROUNDABOUT_SIZES[0].id}`, ROUNDABOUT_SIZES[0].unlockResidents)
+              ? null
+              : ROUNDABOUT_SIZES[0].unlockResidents
           }
           onPickRoundabout={pickRoundabout}
           shape={roadShape}
@@ -3194,6 +3610,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           brush={brush}
           mode={world.meta.mode}
           residents={world.population}
+          unlocked={progressionOf(world).unlocked}
           elevation={elevation}
           liveLabel={preview?.result.terrain ? previewText : ''}
           liveAllowed={preview?.result.terrain ? preview.result.allowed : null}
@@ -3228,6 +3645,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           armed={armedTool === SERVICE_PLACE_TOOL}
           mode={world.meta.mode}
           residents={world.population}
+          unlocked={progressionOf(world).unlocked}
           money={world.treasury}
           report={serviceReport ?? cityCoverage(world)}
           records={world.services}
@@ -3259,6 +3677,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           armed={armedTool === PLACE_TOOL && placedCard(placePick.cardId)?.categoryId === openPanel}
           mode={world.meta.mode}
           residents={world.population}
+          unlocked={progressionOf(world).unlocked}
           money={world.treasury}
           liveLabel={preview?.result.place ? placeLabel(preview.result) : ''}
           liveAllowed={preview?.result.place ? preview.result.allowed : null}

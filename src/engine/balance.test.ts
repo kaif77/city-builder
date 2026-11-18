@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import balanceData from '../data/balance.json';
 import { demandFor, growCity } from './buildings';
+import { advanceBuildingLevels } from './levels';
+import { refreshLandValue, landValueReport } from './landValue';
+import { advanceProgression, progressionOf } from './progression';
+import { advanceChronicle, chronicleOf, chronicleYear } from './chronicle';
 import { closeDay } from './budget';
 import { buildLots } from './lots';
 import { zoneCommand, planZoneStroke, zoneValue, type ZonePlanOptions } from './zones';
@@ -87,6 +91,13 @@ describe('a sample city for fifty game years (P-5.8)', () => {
         const closed = closeDay(world, day);
         if (!closed) throw new Error(`the books must close on day ${day}`);
 
+        // P-7.5: the three Phase 7 passes run beside the growth and the books — the daily land
+        // value grid, levels and decline, and the stage/unlock list with the chronicle it writes.
+        refreshLandValue(world, day);
+        advanceBuildingLevels(world, 1, { day, active: () => true });
+        advanceProgression(world);
+        advanceChronicle(world, day, chronicleYear(world, day), world.population, demandFor(world, 'classic'));
+
         const { treasury, net } = closed;
         expect(Number.isFinite(treasury), `treasury on day ${day}`).toBe(true);
         expect(Number.isFinite(net), `net on day ${day}`).toBe(true);
@@ -124,6 +135,22 @@ describe('a sample city for fifty game years (P-5.8)', () => {
       expect(['none', 'first', 'second']).toContain(world.economy.warning);
       // Every service is still standing, so fifty years of their upkeep went through the books.
       expect(world.services).toHaveLength(4);
+
+      // P-7.5: fifty years of the Phase 7 passes left the city readable, never broken.
+      const land = landValueReport(world);
+      expect(Number.isFinite(land.average)).toBe(true);
+      expect(land.average).toBeGreaterThanOrEqual(0);
+      expect(land.average).toBeLessThanOrEqual(balanceData.landValue.max);
+      expect(world.buildings.some((building) => building.level > 1)).toBe(true);
+      const progression = progressionOf(world);
+      expect(progression.unlocked.length).toBeGreaterThan(0);
+      expect(progression.stage).not.toBe('hamlet');
+      expect(chronicleOf(world).entries.length).toBeGreaterThan(0);
+      expect(chronicleOf(world).snapshot?.population).toBe(world.population);
+      // The history keeps the people and the bars with the money (P-7.5).
+      const lastDay = world.economy.history[world.economy.history.length - 1];
+      expect(Number.isFinite(lastDay.population)).toBe(true);
+      expect(Number.isFinite(lastDay.demand?.homes)).toBe(true);
     },
     120_000,
   );

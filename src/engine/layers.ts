@@ -3,6 +3,7 @@ import { crimeReport } from './crime';
 import { educatedAdults, educationCoverage } from './education';
 import { fireReport } from './fire';
 import { healthReport, sickInBuilding } from './health';
+import { ensureLandValue } from './landValue';
 import { parkReport, parksCoverage } from './parks';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
@@ -28,13 +29,14 @@ export type LayerId =
   | 'fire'
   | 'health'
   | 'parks'
-  | 'education';
+  | 'education'
+  | 'landValue';
 
 export interface LayerDef {
   id: LayerId;
   nameKey: string;
   sentenceKey: string;
-  ramp: 'problem' | 'intensity';
+  ramp: 'problem' | 'intensity' | 'value';
   legend: string[];
   buildCategory?: string;
   /** The panel tab the build button opens (the crime layer opens Services on police). */
@@ -260,6 +262,47 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: enrolled,
       total: pupils,
       extra: { graduates: educatedAdults(world), uncovered: pupils - enrolled },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'landValue') {
+    // Land value (P-7.2): the grid is one value per map cell, so it is sampled onto the layer's
+    // coarser tint grid at each tint cell's centre. Nothing is recomputed here — the layer, the
+    // inspector and the building levels all read the one grid.
+    const land = ensureLandValue(world);
+    const step = world.size / res;
+    for (let gz = 0; gz < res; gz += 1) {
+      const cz = Math.min(world.size - 1, Math.floor((gz + 0.5) * step));
+      for (let gx = 0; gx < res; gx += 1) {
+        const cx = Math.min(world.size - 1, Math.floor((gx + 0.5) * step));
+        grid[gz * res + gx] = (land.values[cz * world.size + cx] ?? 0) / 100;
+      }
+    }
+    const upscaleHomes = land.homesByBand.upscale + land.homesByBand.elite;
+    // Pin the most valuable corners of the map, so the player can find them.
+    const wanted = 6;
+    const spots: Array<{ x: number; z: number; value: number }> = [];
+    for (const building of built) {
+      const value = land.byBuilding[building.id] ?? 0;
+      if (value >= 1) spots.push({ x: building.x0, z: building.z0, value });
+    }
+    spots.sort((a, b) => b.value - a.value);
+    for (const spot of spots.slice(0, wanted)) pins.push({ x: spot.x, z: spot.z });
+    return {
+      id,
+      def,
+      n: upscaleHomes,
+      total: land.homes,
+      extra: {
+        average: Math.round(land.average),
+        elite: land.homesByBand.elite,
+        upscale: land.homesByBand.upscale,
+        middle: land.homesByBand.middle,
+      },
       grid,
       res,
       max: 1,

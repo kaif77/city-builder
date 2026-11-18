@@ -220,6 +220,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
   });
 
   test('375 px: the bars and the panel fit the phone with no sideways scrolling', async ({ page }) => {
+
     test.setTimeout(120_000);
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 375, height: 780 });
@@ -266,4 +267,198 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
 
     expect(errors).toEqual([]);
   });
+});
+
+test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () => {
+  test('1440 px: a home levels up on good ground, and loses everything when its power goes', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+
+    const row = await freeRow(page, 8);
+    if (!row) throw new Error('no free row to build on');
+    await centerOn(page, row.x + 4, row.z + 2, 220, 0.36);
+    await layStreet(page, row);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 5, row.z + 2));
+    await page.keyboard.press('Escape');
+    await placeUtility(page, 'windTurbine', [{ x: row.x - 2, z: row.z + 1 }, { x: row.x + 7, z: row.z + 1 }], 'power');
+    await placeUtility(page, 'waterTower', [{ x: row.x + 7, z: row.z + 1 }, { x: row.x + 1, z: row.z + 4 }], 'water');
+
+    await grow(page, 1);
+    await grow(page, 4);
+    await grow(page, 1);
+    // Three more days beside good ground level the first homes up (buildings.md §20).
+    await grow(page, 4);
+    await page.waitForTimeout(400);
+    const levels = await page.evaluate(() => {
+      const world = (window as unknown as {
+        __terra: { world: { buildings: Array<{ state: string; level: number; residents: number }> } };
+      }).__terra.world;
+      return world.buildings.map((building) => ({ state: building.state, level: building.level, residents: building.residents }));
+    });
+    expect(levels.length).toBeGreaterThan(0);
+    expect(Math.max(...levels.map((building) => building.level))).toBeGreaterThan(1);
+
+    // Take the power away: after seven days the buildings decline, after twenty-one they are empty.
+    await page.evaluate(() => {
+      const world = (window as unknown as { __terra: { world: { utilities: unknown[]; touchUtilities?: () => void } } }).__terra.world;
+      world.utilities = [];
+      world.touchUtilities?.();
+    });
+    await grow(page, 8);
+    const declining = await page.evaluate(() =>
+      (window as unknown as { __terraLots: { condition: () => { declining: number } } }).__terraLots.condition(),
+    );
+    expect(declining.declining).toBeGreaterThan(0);
+
+    await grow(page, 14);
+    await page.waitForTimeout(400);
+    const after = await page.evaluate(() =>
+      (window as unknown as { __terraLots: { condition: () => { abandoned: number } } }).__terraLots.condition(),
+    );
+    expect(after.abandoned).toBeGreaterThan(0);
+    // The map still draws the boarded-up block without a single error in the console.
+    await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Phase 7 piece P-7.2: the Land value layer', () => {
+  for (const width of [1440, 375]) {
+    test(`${width} px: the layer opens, shows its average and legend, and fits the screen`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width === 375 ? 780 : 900 });
+      await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+      await page.getByTestId('speed-pause').click();
+
+      // The Layers panel is on I, and Land value is one of its layers.
+      await page.keyboard.press('i');
+      await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'layers');
+      await page.getByTestId('layer-landValue').click();
+      const card = page.getByTestId('layer-card');
+      await expect(card).toHaveAttribute('data-layer', 'landValue');
+
+      // The card says the city's average and offers the four bands in words.
+      await expect(page.getByTestId('layer-headline')).toContainText('Land value averages');
+      await expect(page.getByTestId('layer-legend')).toContainText('Modest land');
+      await expect(page.getByTestId('layer-legend')).toContainText('Elite land');
+      await expect(page.getByTestId('layer-sentence')).toContainText('parks');
+
+      // The panel and its card stay inside the screen at both widths.
+      const box = await page.getByTestId('tool-panel').boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+      const scroll = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        view: window.innerWidth,
+      }));
+      expect(scroll.page).toBeLessThanOrEqual(scroll.view + 1);
+
+      // Picking it twice closes it, and the map keeps drawing either way.
+      await page.getByTestId('layer-landValue').click();
+      await expect(page.getByTestId('layer-card')).toHaveCount(0);
+      await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('Phase 7 piece P-7.4: stages, unlocks and the celebration', () => {
+  for (const width of [1440, 375]) {
+    test(`${width} px: the stage is in the city card, and a new stage opens one celebration`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+      await page.getByTestId('speed-pause').click();
+
+      // A new city starts as a Hamlet, with a bar toward the next stage and no celebration.
+      await expect(page.getByTestId('city-stage-name')).toHaveText('Hamlet');
+      await expect(page.getByTestId('city-stage')).toHaveAttribute('data-stage', 'hamlet');
+      const bar = page.getByTestId('city-stage-bar');
+      await expect(bar).toHaveAttribute('role', 'progressbar');
+      expect(Number(await bar.getAttribute('aria-valuenow'))).toBe(0);
+      await expect(page.getByTestId('celebration')).toHaveCount(0);
+
+      // Growing the city to a hundred people moves it to a Village, once.
+      await page.evaluate(() => {
+        const world = (window as unknown as { __terra: { world: { population: number } } }).__terra.world;
+        world.population = 150;
+        (window as unknown as { __terraProgress: { advance: () => unknown } }).__terraProgress.advance();
+      });
+      await expect(page.getByTestId('city-stage-name')).toHaveText('Village');
+      await expect(page.getByTestId('celebration')).toBeVisible();
+      await expect(page.getByTestId('celebration-title')).toContainText('Village');
+      // No card unlocks between 0 and 150 people, so the card lists nothing that day.
+      await expect(page.getByTestId('celebration-unlocks')).toHaveCount(0);
+
+      await page.getByTestId('celebration-close').click();
+      await expect(page.getByTestId('celebration')).toHaveCount(0);
+
+      // A thousand people is a Town, and that day real cards open: the card names them.
+      await page.evaluate(() => {
+        const world = (window as unknown as { __terra: { world: { population: number } } }).__terra.world;
+        world.population = 1200;
+        (window as unknown as { __terraProgress: { advance: () => unknown } }).__terraProgress.advance();
+      });
+      await expect(page.getByTestId('celebration-title')).toContainText('Town');
+      expect(await page.getByTestId('celebration-unlocks').locator('li').count()).toBeGreaterThan(0);
+      await page.getByTestId('celebration-close').click();
+      await expect(page.getByTestId('celebration')).toHaveCount(0);
+
+      // A second pass the same day changes nothing: the stage is not celebrated twice.
+      await page.evaluate(() => {
+        (window as unknown as { __terraProgress: { advance: () => unknown } }).__terraProgress.advance();
+      });
+      await expect(page.getByTestId('celebration')).toHaveCount(0);
+      const stage = await page.evaluate(
+        () => (window as unknown as { __terraProgress: { stage: () => { stage: { id: string } } } }).__terraProgress.stage().stage.id,
+      );
+      expect(stage).toBe('town');
+
+      // The card still fits the screen with no sideways scrolling.
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      await expect(page.getByTestId('city-card')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('Phase 7 piece P-7.5: the city chronicle', () => {
+  for (const width of [1440, 375]) {
+    test(`${width} px: the Townsfolk panel shows the city's history, and it fits the screen`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+      await page.getByTestId('speed-pause').click();
+
+      await page.getByTestId('population').click();
+      await expect(page.getByTestId('tool-panel')).toBeVisible();
+      const list = page.getByTestId('chronicle-list');
+      await expect(list).toBeVisible();
+      const entries = page.getByTestId('chronicle-entry');
+      expect(await entries.count()).toBeGreaterThan(0);
+      await expect(entries.first()).toContainText('City founded');
+
+      // A new stage writes its own line the moment it is reached.
+      await page.evaluate(() => {
+        const world = (window as unknown as { __terra: { world: { population: number } } }).__terra.world;
+        world.population = 150;
+        (window as unknown as { __terraProgress: { advance: () => unknown } }).__terraProgress.advance();
+      });
+      await page.getByTestId('celebration-close').click();
+      await expect(entries.first()).toContainText('Village');
+
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+    });
+  }
 });

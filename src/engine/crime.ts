@@ -117,6 +117,16 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
   // Where each cell's crime wants to settle today. Only places with people push a cell up.
   const target = new Float32Array(res * res);
   for (const building of world.buildings) {
+    if (building.state === 'abandoned') {
+      // P-7.3: an abandoned building is its own source of crime (the weight has been waiting in
+      // crime.json since P-6.4 for exactly this piece).
+      const x = (building.x0 + building.x1 + 1) / 2;
+      const z = (building.z0 + building.z1 + 1) / 2;
+      const index = cellOf(world, x, z);
+      const points = clamp(weights.abandoned * tough, 0, 100);
+      if (points > target[index]) target[index] = points;
+      continue;
+    }
     if (building.state !== 'built') continue;
     const people = building.residents + building.jobs;
     if (people <= 0) continue;

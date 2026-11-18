@@ -1127,6 +1127,8 @@ test('P-3.7: a default-sized house draws its approved model, a stretched one kee
   );
   expect(built).toHaveLength(1);
   expect(built[0].x1 - built[0].x0 + 1).toBe(2);
-  expect(built[0].floors).toBe(2);
+  // A cottage is two floors at level 1, and the level ladder adds one per level (Phase 7,
+  // levels.ts); four grown days take it to level 2, so it draws three floors of the same model.
+  expect(built[0].floors).toBe(3);
   expect(errors).toEqual([]);
 });

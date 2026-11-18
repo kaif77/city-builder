@@ -27,6 +27,10 @@ const LOOK: Record<string, { wall: string; roof: string; accent: string }> = {
 
 const SCAFFOLD = rgbOf('#d8c9a8');
 const SCAFFOLD_DARK = rgbOf('#b8a684');
+// An abandoned building (P-7.3): grey walls, a dark roof and bare planks over the openings.
+const BOARD_WALL = '#6d6a60';
+const BOARD_ROOF = '#4a4740';
+const BOARD_PLANK = '#8a6d47';
 const WRONG_ZONE = rgbOf('#c75a4a');
 /** The door on the front face, and the step under it: ours, darker than every wall colour. */
 const DOOR = rgbOf('#5a4636');
@@ -191,9 +195,10 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
 
   for (const building of world.buildings) {
     const look = lookFor(building);
-    const wall = rgbOf(look.wall);
-    const roof = rgbOf(look.roof);
-    const accent = rgbOf(look.accent);
+    const abandoned = building.state === 'abandoned';
+    const wall = rgbOf(abandoned ? BOARD_WALL : look.wall);
+    const roof = rgbOf(abandoned ? BOARD_ROOF : look.roof);
+    const accent = rgbOf(abandoned ? BOARD_PLANK : look.accent);
 
     // A small building on a big lot keeps a yard around it: only the tall forms fill the lot.
     // (A 4-cell-wide "detached house" drawn wall to wall read as a barn while playing.)
@@ -239,6 +244,14 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
     }
 
     pushBox(buffers, cx, base, cz, width, height, depth, wall);
+
+    if (abandoned) {
+      // P-7.3: a boarded-up building. Two planks across the street side, so an empty block reads
+      // at a glance and never looks like a working one.
+      pushBox(buffers, cx, base + height * 0.42, cz + depth / 2, width * 0.72, 0.35, 0.22, accent);
+      pushBox(buffers, cx, base + height * 0.6, cz + depth / 2, width * 0.72, 0.35, 0.22, accent);
+      continue;
+    }
 
     if (building.form === 'house') {
       pushGable(buffers, cx, base + height, cz, width + 0.6, depth + 0.6, Math.min(3.2, height * 0.45), roof);

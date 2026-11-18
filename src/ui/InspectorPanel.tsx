@@ -11,6 +11,9 @@ interface Props {
   onSwitch: () => void;
   /** A cemetery can become a memorial park (P-6.8); optional for every other building. */
   onClosePark?: () => void;
+  /** The ground's value and band from the land-value grid (P-7.2); null before it is computed. */
+  landValue?: number | null;
+  landBand?: string | null;
   onClose: () => void;
 }
 
@@ -24,7 +27,17 @@ interface Props {
  * Nothing here computes a rule: every figure is handed in by `inspectService`, which reads the same
  * functions the coverage solve uses.
  */
-export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSwitch, onClosePark, onClose }: Props) {
+export function InspectorPanel({
+  inspection,
+  sandbox,
+  formatMoney,
+  onEquip,
+  onSwitch,
+  onClosePark,
+  landValue,
+  landBand,
+  onClose,
+}: Props) {
   const { t } = useTranslation();
   const stateKey = `service.state.${inspection.blocked === 'ok' ? 'on' : inspection.blocked}`;
   const overloaded = inspection.blocked === 'ok' && inspection.load >= 1;
@@ -81,6 +94,11 @@ export function InspectorPanel({ inspection, sandbox, formatMoney, onEquip, onSw
         {inspection.landValue !== null ? (
           <span className="service-badge" data-testid="inspector-land-value">
             {t('service.inspector.landValue', { n: inspection.landValue })}
+          </span>
+        ) : null}
+        {typeof landValue === 'number' && landBand ? (
+          <span className="service-badge" data-testid="inspector-land-band">
+            {t('service.inspector.landBand', { value: Math.round(landValue), band: t(`land.band.${landBand}`) })}
           </span>
         ) : null}
       </div>

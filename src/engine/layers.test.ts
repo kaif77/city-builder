@@ -10,7 +10,8 @@ import { SERVICES, type ServiceId } from './services';
  *
  * Each service's own test checks that layer's numbers; this file checks the promise every layer
  * keeps: a name, a legend, one plain sentence, a tint grid, and — for the five service layers — a
- * build shortcut that opens Services on the right tab.
+ * build shortcut that opens Services on the right tab (the land-value layer opens Parks, because that
+ * is what raises it).
  */
 
 const english = en as unknown as {
@@ -23,7 +24,7 @@ describe('map layers (map-layers.md)', () => {
     expect(LAYERS.length).toBeGreaterThanOrEqual(11);
     for (const def of LAYERS) {
       expect(layerDef(def.id)?.id).toBe(def.id);
-      expect(['problem', 'intensity']).toContain(def.ramp);
+      expect(['problem', 'intensity', 'value']).toContain(def.ramp);
       expect(def.legend.length, def.id).toBeGreaterThanOrEqual(2);
       const words = english.layer[def.id];
       expect(words?.name, def.id).toBeTruthy();
@@ -49,6 +50,7 @@ describe('map layers (map-layers.md)', () => {
       'education',
       'fire',
       'health',
+      'landValue',
       'parks',
     ]);
     for (const def of serviceLayers) {

@@ -16,7 +16,14 @@ import type { ModeId, TerrainWorld, TileCoord } from './world';
  * model in `population.ts`. `demandFor` stays here as the single seam every caller already uses.
  */
 
-export type BuildingState = 'constructing' | 'built';
+/**
+ * A building's life (buildings.md §20): under construction, working, or abandoned.
+ *
+ * "Declining" is a condition rather than a state: a declining building still stands and still has
+ * its people, so every rule that used to ask `state === 'built'` keeps working, and the decline is
+ * carried by `declining` plus its counters (P-7.3).
+ */
+export type BuildingState = 'constructing' | 'built' | 'abandoned';
 
 export interface BuildingForm {
   nameKey: string;
@@ -69,6 +76,23 @@ export interface BuildingRecord {
    * itself is never demolished.
    */
   noSewageDays: number;
+  /**
+   * P-7.3 counters. They are written by `startBuilding` and by the save loader, so a live building
+   * always has them; they are optional in the type only so an older test fixture stays valid, and
+   * every read treats a missing one as zero.
+   */
+  /** True while a need has gone unmet long enough to show (buildings.md §20). */
+  declining?: boolean;
+  /** Days its next level has been available (3 levels it up). */
+  levelUpDays?: number;
+  /** Days its level's requirement has been lost (14 levels it down). */
+  levelDownDays?: number;
+  /** Days a need has been unmet: 7 marks it Declining, 21 abandons it. */
+  needDays?: number;
+  /** Days it has stood on a zone that is no longer its own (7 abandons it). */
+  wrongZoneDays?: number;
+  /** The day it was abandoned; 0 while it is not. */
+  abandonedDay?: number;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
@@ -173,6 +197,12 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
     paid: 0,
     placedDay: 0,
     noSewageDays: 0,
+    declining: false,
+    levelUpDays: 0,
+    levelDownDays: 0,
+    needDays: 0,
+    wrongZoneDays: 0,
+    abandonedDay: 0,
   };
   world.buildings.push(building);
   for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);
@@ -359,7 +389,8 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
     }
     if (!inside) continue;
     const id = typeof item.id === 'string' && item.id ? item.id : `b${world.nextBuildingId}`;
-    const state: BuildingState = item.state === 'constructing' ? 'constructing' : 'built';
+    const state: BuildingState =
+      item.state === 'constructing' ? 'constructing' : item.state === 'abandoned' ? 'abandoned' : 'built';
     const capacity = Number.isFinite(Number(item.capacity)) ? Number(item.capacity) : 0;
     const building: BuildingRecord = {
       id,
@@ -390,6 +421,14 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
       placedDay: Number.isFinite(Number(item.placedDay)) ? Number(item.placedDay) : 0,
       noSewageDays: Number.isFinite(Number(item.noSewageDays)) ? Number(item.noSewageDays) : 0,
+      // P-7.3 counters. A version 14 city had no levels or decline, so it loads as a healthy city
+      // with level 1 buildings and every counter at zero.
+      declining: item.declining === true,
+      levelUpDays: Number.isFinite(Number(item.levelUpDays)) ? Number(item.levelUpDays) : 0,
+      levelDownDays: Number.isFinite(Number(item.levelDownDays)) ? Number(item.levelDownDays) : 0,
+      needDays: Number.isFinite(Number(item.needDays)) ? Number(item.needDays) : 0,
+      wrongZoneDays: Number.isFinite(Number(item.wrongZoneDays)) ? Number(item.wrongZoneDays) : 0,
+      abandonedDay: Number.isFinite(Number(item.abandonedDay)) ? Number(item.abandonedDay) : 0,
     };
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);

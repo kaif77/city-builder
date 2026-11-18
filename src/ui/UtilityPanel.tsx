@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
 import {
   UTILITY_CATEGORIES,
@@ -16,6 +17,8 @@ interface Props {
   lineArmed: boolean;
   mode: ModeId;
   residents: number;
+  /** Everything the city has unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: string[];
   money: number | null;
   /** Plants built but with no street within one tile, so they cannot run yet. */
   waitingForRoad: number;
@@ -50,6 +53,7 @@ export function UtilityPanel({
   lineArmed,
   mode,
   residents,
+  unlocked,
   money,
   waitingForRoad,
   liveLabel,
@@ -118,7 +122,7 @@ export function UtilityPanel({
       <div className="place-card-strip">
         <div className={cards.length <= 4 ? 'place-cards centered' : 'place-cards'}>
           {cards.map((card) => {
-            const locked = !sandbox && residents < card.unlockResidents;
+            const locked = isLocked(unlocked, `utility:${card.id}`, card.unlockResidents, residents, sandbox);
             const picked = armed && pickedCardId === card.id;
             const classes = ['place-card'];
             if (picked) classes.push('armed');

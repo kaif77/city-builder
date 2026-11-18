@@ -506,14 +506,19 @@ test.describe('Phase 6 — services', () => {
     await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
     await page.waitForTimeout(200);
 
-    // A fire in the first home: the alert names it and offers to fly there.
+    // A fire in the first home: the alert names it and offers to fly there. Since Phase 8 the feed
+    // is the one place a fire is announced (owner answer 2026-11-18), so the card carries Show and
+    // there is no second toast for the same fire.
     const lit = await page.evaluate(() =>
       (window as unknown as { __terraFires: { ignite: (id: string) => boolean } }).__terraFires.ignite('fire-h0'),
     );
     expect(lit).toBe(true);
-    await expect(page.getByTestId('toast')).toContainText('Fire!');
-    await page.getByTestId('toast-show').click();
     await expect(page.getByTestId('toast')).toHaveCount(0);
+    await page.getByTestId('rail-feed').click();
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'feed');
+    await expect(page.getByTestId('feed-post').first()).toContainText('Fire at');
+    await expect(page.getByTestId('feed-show').first()).toBeVisible();
+    await page.getByTestId('panel-close').click();
 
     await page.keyboard.press('i');
     await page.getByTestId('layer-fire').click();

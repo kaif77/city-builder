@@ -96,8 +96,9 @@ test.describe('Phase 5 — the money close', () => {
     await expect(page.getByTestId('day')).toContainText('Day 2', { timeout: 90_000 });
 
     await expect(page.getByTestId('money-value')).not.toHaveText(moneyBefore ?? '', { timeout: 10_000 });
-    const toasts = await page.evaluate(() => (window as unknown as { __toastLog?: string[] }).__toastLog ?? []);
-    expect(toasts.some((text) => text.includes("Yesterday's balance"))).toBe(true);
+    // Since Phase 8 City Hall posts the day's books in the feed rather than in a second toast.
+    await page.getByTestId('rail-feed').click();
+    await expect(page.getByTestId('feed-history')).toContainText('◉');
     expect(errors).toEqual([]);
   });
 
@@ -175,16 +176,17 @@ test.describe('Phase 5 — the money close', () => {
     await expect(page.getByTestId('population')).not.toContainText('0', { timeout: 20_000 });
 
     // Base 50, plus the 5 % tax curve's +4, minus 10 for a city with no sewage works yet
-    // (sewage.md §2). A quiet street is not pollution.
-    await expect(page.getByTestId('approval-value')).toHaveText('44%');
+    // (sewage.md §2), plus the +3 land value a quiet street earns (approval.md §19, Phase 7).
+    // A quiet street is not pollution.
+    await expect(page.getByTestId('approval-value')).toHaveText('47%');
     const title = await page.getByTestId('approval').getAttribute('title');
     expect(title ?? '').toContain('Sewage is not treated');
 
-    // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 14 − 10).
+    // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 14 − 10 + 3 land value).
     await page.getByTestId('money').click();
     await page.getByTestId('budget-tab-taxes').click();
     await page.getByTestId('tax-slider-homes').fill('20');
-    await expect(page.getByTestId('approval-value')).toHaveText('26%');
+    await expect(page.getByTestId('approval-value')).toHaveText('29%');
     await expect(page.getByTestId('approval')).toHaveAttribute('title', /Taxes are too high/);
 
     await page.keyboard.press('m');

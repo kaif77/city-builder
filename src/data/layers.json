@@ -156,6 +156,21 @@
         "layer.education.legend.2",
         "layer.education.legend.3"
       ]
+    },
+    {
+      "id": "landValue",
+      "nameKey": "layer.landValue.name",
+      "sentenceKey": "layer.landValue.sentence",
+      "ramp": "value",
+      "buildCategory": "services",
+      "buildTab": "parks",
+      "buildLabelKey": "layer.landValue.build",
+      "legend": [
+        "layer.landValue.legend.0",
+        "layer.landValue.legend.1",
+        "layer.landValue.legend.2",
+        "layer.landValue.legend.3"
+      ]
     }
   ]
 }

@@ -16,6 +16,8 @@ interface Props {
   brush: BrushState;
   mode: ModeId;
   residents: number;
+  /** Everything the city has unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: string[];
   elevation: boolean;
   liveLabel: string;
   liveAllowed: boolean | null;
@@ -52,6 +54,7 @@ export function TerrainPanel({
   brush,
   mode,
   residents,
+  unlocked,
   elevation,
   liveLabel,
   liveAllowed,
@@ -113,10 +116,10 @@ export function TerrainPanel({
             <h3>{t(`terrain.group.${group}`)}</h3>
             <div className="terrain-tools">
               {TERRAIN_TOOLS.filter((tool) => tool.group === group).map((tool) => {
-                const unlocked = toolUnlocked(tool, mode, residents);
+                const open = toolUnlocked(tool, mode, residents, unlocked);
                 const classes = ['terrain-tool'];
                 if (armedTool === tool.id) classes.push('armed');
-                if (!unlocked) classes.push('locked');
+                if (!open) classes.push('locked');
                 return (
                   <button
                     key={tool.id}
@@ -124,15 +127,15 @@ export function TerrainPanel({
                     className={classes.join(' ')}
                     aria-pressed={armedTool === tool.id}
                     data-testid={`terrain-tool-${tool.id}`}
-                    data-locked={!unlocked}
-                    title={unlocked ? t(tool.labelKey) : t('msg.lock.population', { n: TERRAIN.unlock.hillMountainResidents })}
+                    data-locked={!open}
+                    title={open ? t(tool.labelKey) : t('msg.lock.population', { n: TERRAIN.unlock.hillMountainResidents })}
                     onClick={() => onArm(tool)}
                   >
                     <span className="terrain-glyph" aria-hidden="true">
                       {GLYPH[tool.id]}
                     </span>
                     <span className="terrain-name">{t(tool.labelKey)}</span>
-                    {!unlocked ? (
+                    {!open ? (
                       <span className="terrain-lock">
                         {t('terrain.lockedShort', { n: TERRAIN.unlock.hillMountainResidents })}
                       </span>
