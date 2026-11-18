@@ -13,16 +13,6 @@
     "daysPerCell": 0.03,
     "moveInDays": 1
   },
-  "demand": {
-    "max": 100,
-    "sandbox": { "homes": 100, "shops": 100, "offices": 100, "industry": 100 },
-    "classic": {
-      "homes": { "min": 10, "base": 55, "openJobWeight": 6 },
-      "shops": { "min": 0, "base": 15, "residentWeight": 0.08 },
-      "offices": { "min": 0, "base": 10, "residentWeight": 0.04 },
-      "industry": { "min": 0, "base": 45, "residentWeight": 0.02 }
-    }
-  },
   "types": {
     "homes": {
       "low": { "nameKey": "building.name.house", "form": "house", "floors": 2, "residents": 5, "jobs": 0 },

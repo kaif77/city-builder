@@ -95,6 +95,8 @@ import {
 } from '../engine/services';
 import { approvalReport } from '../engine/approval';
 import { BudgetPanel } from './BudgetPanel';
+import { DemandBars } from './DemandBars';
+import { TownsfolkPanel } from './TownsfolkPanel';
 import { LayersPanel } from './LayersPanel';
 import {
   POWER_LINE_TOOL,
@@ -136,7 +138,8 @@ import {
 } from '../engine/placed';
 import { PLACED_CARDS, cardsInCategory, placedCard, type PlacedCard } from '../engine/placedBuildings';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
-import { bulldozeBuildingCommand, buildingsSummary, growCity } from '../engine/buildings';
+import { bulldozeBuildingCommand, buildingsSummary, demandFor, growCity } from '../engine/buildings';
+import { populationReport } from '../engine/population';
 import {
   DEZONE_TOOL,
   ZONE_DENSITIES,
@@ -2928,6 +2931,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       : approval.gripes.length > 0
         ? approval.gripes.map((gripe) => t(`approval.${gripe.id}`)).join(' · ')
         : `${t('hud.approvalDetail')} ${t('approval.none')}.`;
+  // People and demand (P-7.1): one model, read here and by the growth, so the bars and the panel
+  // can never promise something the city will not do. Both are cached per change.
+  const demand = demandFor(world, world.meta.mode);
+  const people = populationReport(world);
   const layerViewOpen = layerId ? layerView(world, layerId) : null;
   const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
   const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
@@ -2976,10 +2983,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           <span data-testid="year">{t('hud.year', { year })}</span>
           <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
         </div>
-        <div className="stat" data-testid="population">
+        <button
+          type="button"
+          className={openPanel === 'townsfolk' ? 'stat population-stat active' : 'stat population-stat'}
+          data-testid="population"
+          title={t('townsfolk.openHint')}
+          onClick={() => setOpenPanel((previous) => (previous === 'townsfolk' ? null : 'townsfolk'))}
+        >
           <span className="stat-label">{t('hud.population')}</span>
           <span className="stat-value">{numberFormatter.format(stats.population)}</span>
-        </div>
+        </button>
+        <DemandBars demand={demand} />
         <button
           type="button"
           className={openPanel === 'budget' ? 'stat money-stat active' : 'stat money-stat'}
@@ -3116,6 +3130,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             setLayerId(null);
           }}
         />
+      ) : openPanel === 'townsfolk' ? (
+        <TownsfolkPanel report={people} demand={demand} onClose={() => setOpenPanel(null)} />
       ) : openPanel === 'budget' ? (
         <BudgetPanel
           rates={world.economy.taxRates}

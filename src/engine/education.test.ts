@@ -284,7 +284,6 @@ describe('education — what it changes (education.md §2 and §7)', () => {
   it('graduates add office demand and a small approval lift, and both are derived', () => {
     const world = streetWorld();
     home(world, 'h1', 10, 400);
-    const beforeDemand = demandFor(world, 'classic');
     expect(officeDemandBoost(world)).toBe(0);
     expect(educationApprovalBonus(world)).toBe(0);
 
@@ -293,7 +292,10 @@ describe('education — what it changes (education.md §2 and §7)', () => {
     ];
     world.touchEducation();
     expect(officeDemandBoost(world)).toBeGreaterThan(0);
-    expect(demandFor(world, 'classic').offices).toBeGreaterThan(beforeDemand.offices);
+    // P-7.1 keeps the approved rule: offices read 0 % until a high school covers the city (§4), so
+    // graduates alone cannot lift office demand in a town with no school. The boost is still real
+    // and still derived; `population.test.ts` covers the covered case.
+    expect(demandFor(world, 'classic').offices).toBe(0);
     expect(educationApprovalBonus(world)).toBeGreaterThan(0);
     expect(educationApprovalBonus(world)).toBeLessThanOrEqual(EDUCATION.approval.atFull);
 

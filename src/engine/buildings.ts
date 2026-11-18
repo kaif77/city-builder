@@ -1,7 +1,7 @@
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
-import { officeDemandBoost } from './education';
 import { type LotEdge, type ZoneLot, lotsOf } from './lots';
+import { demandFrom } from './population';
 import { zoneValue } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -12,9 +12,8 @@ import type { ModeId, TerrainWorld, TileCoord } from './world';
  * **only while the clock runs**, and becomes a Built L1 building that moves its residents or
  * workers in over one day. Every number lives in `src/data/buildings.json`.
  *
- * Phase 3 carries a small **stand-in for demand** (`population-demand.md` is Phase 7): Sandbox
- * has demand for everything, Classic uses one simple rule per type. Phase 7 replaces
- * `demandFor` and nothing that reads it has to change.
+ * Phase 3 shipped a small stand-in for demand; Phase 7 (P-7.1) replaced it in place with the real
+ * model in `population.ts`. `demandFor` stays here as the single seam every caller already uses.
  */
 
 export type BuildingState = 'constructing' | 'built';
@@ -104,27 +103,12 @@ export function constructionDaysForSize(cells: number, floors: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
-function clamp(value: number): number {
-  return Math.max(0, Math.min(buildingData.demand.max, value));
-}
-
-/** The Phase 3 stand-in demand: Sandbox wants everything, Classic follows one small rule. */
+/**
+ * The four demand bars (`population-demand.md` §2). The formula lives in `population.ts`; this
+ * function is the one seam every caller has used since Phase 3, so it stays and delegates.
+ */
 export function demandFor(world: TerrainWorld, mode: ModeId): Demand {
-  if (mode === 'sandbox') return { ...buildingData.demand.sandbox };
-  const residents = world.population;
-  let jobs = 0;
-  for (const building of world.buildings) jobs += building.jobs;
-  const openJobs = Math.max(0, jobs - residents);
-  const rules = buildingData.demand.classic;
-  // P-6.7: an educated city wants more offices (education.md §2 and §7). With no graduates the
-  // boost is 0, so the Phase 3 stand-in keeps the numbers it always had.
-  const offices = rules.offices.min + rules.offices.base + residents * rules.offices.residentWeight;
-  return {
-    homes: clamp(rules.homes.min + rules.homes.base + openJobs * rules.homes.openJobWeight),
-    shops: clamp(rules.shops.min + rules.shops.base + residents * rules.shops.residentWeight),
-    offices: clamp(offices * (1 + officeDemandBoost(world))),
-    industry: clamp(rules.industry.min + rules.industry.base + residents * rules.industry.residentWeight),
-  };
+  return demandFrom(world, mode);
 }
 
 /** True when a lot already has a grown building on it (its cells are occupied by one). */

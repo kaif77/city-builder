@@ -21,6 +21,33 @@
     "maxSteps": 100,
     "restoreResidentsWithinGameHours": 1
   },
+  "demand": {
+    "_note": "population-demand.md §2, §4, §9 and §17 (Phase 7, P-7.1). The four bars, 0–100. These numbers replace the Phase 3 stand-in that lived in buildings.json — moved here, not copied, so two formulas cannot disagree. One road cell of travel is one minute of commute (metersPerMinute 8 = one 8 m cell per minute), so the approved 60 minutes is 60 road cells, and a home with no street to its job is unemployed. homes.min is the approved 10 % floor that keeps a new city growing. tradeBase is the trade demand the industry bar rises with; Phase 9 fills it. Every number here is a starting value the owner can tune.",
+    "max": 100,
+    "commuteMinutes": 60,
+    "metersPerMinute": 8,
+    "matchPasses": 12,
+    "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 20, "taxWeight": 2, "pollutionWeight": 15 },
+    "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "oversupplyWeight": 30 },
+    "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
+    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40 },
+    "modes": { "tough": -10 }
+  },
+  "population": {
+    "_note": "population-demand.md §2, §19 and §20 (Phase 7, P-7.1). Children are a home's pupils, which education already counts as half its people, so nobody is counted twice; seniorShare is the age mix the aggregate model starts from until the yearly ageing pass lands. Wealth bands read the land-value grid, which arrives in P-7.2, so every home is modest today. jobs.tiers is the §19 job table as data: the first row of a type whose maxLevel reaches the building's level is the education that job asks for.",
+    "seniorShare": 0.12,
+    "wealth": { "middle": 70, "wellOff": 86 },
+    "jobs": {
+      "tiers": [
+        { "typeId": "industry", "maxLevel": 1, "education": "none" },
+        { "typeId": "industry", "maxLevel": 5, "education": "primary" },
+        { "typeId": "shops", "maxLevel": 1, "education": "none" },
+        { "typeId": "shops", "maxLevel": 5, "education": "primary" },
+        { "typeId": "offices", "maxLevel": 2, "education": "high" },
+        { "typeId": "offices", "maxLevel": 5, "education": "university" }
+      ]
+    }
+  },
   "health": {
     "_note": "health.md §2, §4, §9, §10 and §20. Each building's sickness is a share of its people, grown from smog, dirty water, age and uncollected garbage; it moves towards that target over days, never in one jump. Seven uncovered days cost a tenth of the people. Dirty water multiplies the sickness until it is cleaned. The approval charge is PROPOSED.",
     "baseShare": 0.01,

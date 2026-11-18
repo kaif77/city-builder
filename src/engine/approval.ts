@@ -99,11 +99,15 @@ function sampleGrid(state: PollutionState, world: TerrainWorld, grid: Float32Arr
 }
 
 /**
- * The pollution complaint for one building: whichever is worse, the smog it sits in (a home at
- * `smogThreshold` is "in smog" for the air layer) or the noise at its door. The spec gives one
- * −15 line, not two, so the worse of the two is charged once.
+ * The pollution at one building as a share of the full charge: whichever is worse, the smog it
+ * sits in (a home at `smogThreshold` is "in smog" for the air layer) or the noise at its door. The
+ * spec gives one −15 line, not two, so the worse of the two is charged once.
  */
-function pollutionPenalty(state: PollutionState | null, world: TerrainWorld, building: BuildingRecord): number {
+function pollutionShareOf(
+  state: PollutionState | null,
+  world: TerrainWorld,
+  building: BuildingRecord,
+): number {
   if (!state) return 0;
   const x = (building.x0 + building.x1 + 1) / 2;
   const z = (building.z0 + building.z1 + 1) / 2;
@@ -111,10 +115,33 @@ function pollutionPenalty(state: PollutionState | null, world: TerrainWorld, bui
   // A quiet street is not pollution: noise only counts once it passes the annoyance line.
   const above = APPROVAL.pollution.noiseAbove;
   const noise = (sampleGrid(state, world, state.noise, x, z) - above) / (APPROVAL.pollution.noiseFull - above);
-  const worst = clamp(Math.max(air, noise), 0, 1);
-  const penalty = APPROVAL.pollution.approvalAtFull * worst;
+  return clamp(Math.max(air, noise), 0, 1);
+}
+
+/** The pollution complaint for one building, in approval points (0 to `approvalAtFull`). */
+function pollutionPenalty(state: PollutionState | null, world: TerrainWorld, building: BuildingRecord): number {
+  const penalty = APPROVAL.pollution.approvalAtFull * pollutionShareOf(state, world, building);
   // No pollution is 0, not −0 (so the panel and the tests read a plain zero).
   return penalty === 0 ? 0 : round1(penalty);
+}
+
+/**
+ * How dirty the city's air and streets are, 0–1, weighted by the people who live and work there:
+ * the same "worse of smog and noise" rule the approval charge uses, read once for the demand bars
+ * (P-7.1: homes demand falls with pollution). One law, one place — `pollutionShareOf`.
+ */
+export function cityPollutionShare(world: TerrainWorld): number {
+  if (!hasPollutionSource(world)) return 0;
+  const state = pollutionGrids(world, { rain: false });
+  let weight = 0;
+  let total = 0;
+  for (const building of world.buildings) {
+    const people = building.residents + building.jobs;
+    if (people <= 0) continue;
+    total += pollutionShareOf(state, world, building) * people;
+    weight += people;
+  }
+  return weight === 0 ? 0 : clamp(total / weight, 0, 1);
 }
 
 /** One building's happiness and the components that made it (approval.md §19). */

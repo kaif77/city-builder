@@ -1127,7 +1127,56 @@ function gridIndex(res: number, size: number, x: number, z: number): number {
  * ground fades over 200 m; noise comes from **roads by type and industry only** and does not drift.
  * Traffic exhaust and airport/rail noise are Phase 11, so nothing here reads traffic counts.
  */
+let pollutionCache: { world: TerrainWorld; key: string; state: PollutionState } | null = null;
+
+/**
+ * What the grids read, and nothing else: the industry that emits, the roads that make noise, the
+ * trees that soak air up, the plants, and the ground they sit on. Homes and shops moving in do not
+ * change a grid, so a growing city rebuilds this a handful of times a year instead of every day
+ * (the four grids cost about 12 ms on a 64-map sample; P-7.1's daily demand pass reads them).
+ */
+function pollutionKey(world: TerrainWorld, rain: boolean): string {
+  const MOD = 1_000_000_007;
+  let industry = 0;
+  let industryHash = 0;
+  for (const building of world.buildings) {
+    if (building.state !== 'built' || building.typeId !== 'industry') continue;
+    industry += 1;
+    industryHash =
+      (industryHash * 31 + building.x0 * 3 + building.z0 * 5 + building.x1 * 7 + building.z1 * 11) % MOD;
+  }
+  let roadHash = 0;
+  for (const index of world.roadCells) roadHash = (roadHash * 31 + index) % MOD;
+  let treeHash = 0;
+  for (const tree of world.trees) {
+    treeHash = (treeHash * 31 + Math.round(tree.x) * 3 + Math.round(tree.z) * 7) % MOD;
+  }
+  return [
+    world.revision,
+    world.utilityRevision,
+    industry,
+    industryHash,
+    world.roadCells.size,
+    roadHash,
+    world.trees.length,
+    treeHash,
+    rain ? 'rain' : 'dry',
+    world.size,
+  ].join(':');
+}
+
 export function pollutionGrids(world: TerrainWorld, options: { rain?: boolean } = {}): PollutionState {
+  const rain = options.rain ?? false;
+  const key = pollutionKey(world, rain);
+  if (pollutionCache && pollutionCache.world === world && pollutionCache.key === key) {
+    return pollutionCache.state;
+  }
+  const state = buildPollutionGrids(world, rain);
+  pollutionCache = { world, key, state };
+  return state;
+}
+
+function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState {
   const res = Math.min(pollutionData.gridResolution, world.size);
   const n = res * res;
   const air = new Float32Array(n);
@@ -1136,7 +1185,6 @@ export function pollutionGrids(world: TerrainWorld, options: { rain?: boolean } 
   const water = new Float32Array(n);
   const size = world.size;
   const cellMetersAt = (size / res) * CELL_METERS;
-  const rain = options.rain ?? false;
 
   const stamp = (grid: Float32Array, cx: number, cz: number, strength: number, reachMeters: number, driftX = 0) => {
     const reachCells = reachMeters / cellMetersAt;

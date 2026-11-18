@@ -78,6 +78,61 @@
     "play": "Play",
     "utilities": "No utility"
   },
+  "demand": {
+    "title": "What the city wants",
+    "type": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "hint": {
+      "homes": "People want somewhere to live: zone or build houses.",
+      "shops": "There are not enough shops for the people who live here.",
+      "offices": "Educated workers want office jobs. Offices wait for a high school.",
+      "industry": "People without work want industry jobs."
+    },
+    "trend": {
+      "up": "rising",
+      "down": "falling",
+      "flat": "steady"
+    }
+  },
+  "townsfolk": {
+    "title": "Townsfolk",
+    "openHint": "Who lives here, who works, and what the city needs next",
+    "population": "People",
+    "employed": "Employed",
+    "outOfWork": "Out of work",
+    "ages": "Ages",
+    "children": "Children",
+    "adults": "Adults",
+    "seniors": "Seniors",
+    "jobs": "Jobs and the commute",
+    "jobsFilled": "Jobs filled",
+    "jobsValue": "{filled} of {total}",
+    "commute": "Average commute",
+    "commuteValue": "{minutes} min",
+    "commuteNone": "Nobody is working yet",
+    "schooling": "Schooling",
+    "tier": {
+      "none": "No diploma",
+      "primary": "Primary school",
+      "high": "High school",
+      "university": "University"
+    },
+    "wealth": "Wealth",
+    "band": {
+      "modest": "Modest",
+      "middle": "Middle",
+      "wellOff": "Well off"
+    },
+    "buildNext": "What to build next",
+    "buildNone": "Nothing pressing",
+    "commuteNote": "A job more than {minutes} minutes down the road is too far to take, so that person stays out of work.",
+    "ageNote": "Children are the pupils in each home. Seniors are a share of the people for now.",
+    "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer."
+  },
   "approval": {
     "taxes": "Taxes are too high",
     "funding": "Service funding is too low",
