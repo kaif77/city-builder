@@ -50,6 +50,8 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
               collected: view.extra.collected ?? 0,
               days: view.extra.daysLeft ?? -1,
               metres: view.extra.metres ?? 0,
+              average: view.extra.average ?? 0,
+              covered: view.extra.covered ?? 0,
             })}
           </p>
           <p className="zone-note" data-testid="layer-sentence">
@@ -62,7 +64,7 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
           </ul>
           {view.def.buildCategory && onBuild ? (
             <button type="button" className="primary" data-testid="layer-build" onClick={onBuild}>
-              {t('layer.build')}
+              {t(view.def.buildLabelKey ?? 'layer.build')}
             </button>
           ) : null}
         </div>

@@ -1,0 +1,34 @@
+{
+  "_note": "Phase 6, P-6.4 (police.md §2, §4, §9, §12; approval.md §19). A coarse grid of crime, 0-100 per cell, that grows from the city's own trouble and is pushed down by police coverage. Every number here is PROPOSED: the approved specs give the sources, the cap and the 7-day rise, not the sizes.",
+  "gridRes": 128,
+  "weights": {
+    "_note": "Crime points a full cell can gain, out of 100. densityFull is the number of people at which a place counts as full up.",
+    "unemployment": 35,
+    "density": 30,
+    "densityFull": 60,
+    "lowValue": 20,
+    "abandoned": 25,
+    "_abandonedNote": "police.md §2 lists abandoned buildings as a source, but buildings cannot be abandoned until Phase 7 (decline and eviction) gives them that state. The weight is kept here so that piece switches one number on instead of inventing the rule again."
+  },
+  "police": {
+    "_note": "A place that a police building covers loses this share of its crime target. Coverage itself, capacity, reach and farthest-first are the shared service rules (P-6.1), not a second copy.",
+    "cut": 0.85
+  },
+  "daily": {
+    "_note": "Crime moves toward its target by at most this much a day. risePerDay is 100 / 7: switching the police off takes about a week to show (police.md §4), it never jumps.",
+    "risePerDay": 15,
+    "fallPerDay": 9
+  },
+  "modes": {
+    "_note": "police.md §9: Tough grows crime 30 % faster.",
+    "tough": 1.3
+  },
+  "approval": {
+    "_note": "approval.md §19: crime costs the city up to -10 approval, in a straight line with the average crime level.",
+    "atFull": -10
+  },
+  "layer": {
+    "_note": "map-layers.md: a home in a cell at or above highCrime counts as being in high crime for the layer's headline.",
+    "highCrime": 60
+  }
+}

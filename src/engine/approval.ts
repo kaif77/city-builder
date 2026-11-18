@@ -1,6 +1,7 @@
 import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
+import { crimeOfBuilding, crimePenalty } from './crime';
 import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
 import { FAILURE } from './ladder';
@@ -22,20 +23,26 @@ import type { TerrainWorld } from './world';
  * - **taxes** — the building's own zone slider through the approved curve (+6 at 0 %, −25 at 30 %),
  * - **funding cuts** — `budget.json → funding`, −13 when every service is at 0 %,
  * - **pollution** — the Phase 4 air (wind east, fades over 400 m) and noise grids, −15 at full,
- * - **sewage** — −10 while a building has gone without it (`sewage.md` §2).
+ * - **sewage** — −10 while a building has gone without it (`sewage.md` §2),
+ * - **crime** — up to −10 from the crime grid (P-6.4, `approval.md` §19).
  *
- * What is a placeholder until its phase owns it: **commute** (traffic, Phase 11), **crime**,
- * **health** and **land value** (Phases 6–7), service **coverage** bonuses (Phase 6), **decrees**
- * (P-5.6) and **disaster aftermath** (Phase 10). They add nothing today, so a new city's mood is
- * the base plus its tax curve, which is exactly what the player can already change.
+ * What is still a placeholder until its phase owns it: **commute** (traffic, Phase 11), **health**
+ * and **land value** (Phases 6–7), service **coverage** bonuses (Phase 6), **decrees** (P-5.6) and
+ * **disaster aftermath** (Phase 10). They add nothing today.
  *
  * Approval is derived, never stored, and never undoable (approval.md §11).
  */
 
 export const APPROVAL = balance.approval;
 
-export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage';
-export const APPROVAL_REASONS: readonly ApprovalReasonId[] = ['taxes', 'funding', 'pollution', 'sewage'];
+export type ApprovalReasonId = 'taxes' | 'funding' | 'pollution' | 'sewage' | 'crime';
+export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
+  'taxes',
+  'funding',
+  'pollution',
+  'sewage',
+  'crime',
+];
 
 export interface ApprovalGripe {
   id: ApprovalReasonId;
@@ -61,7 +68,7 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 function emptyReasons(): Record<ApprovalReasonId, number> {
-  return { taxes: 0, funding: 0, pollution: 0, sewage: 0 };
+  return { taxes: 0, funding: 0, pollution: 0, sewage: 0, crime: 0 };
 }
 
 /** Would the pollution grids show anything at all? A brand-new city skips the work. */
@@ -126,6 +133,8 @@ function buildingHappinessWithGrid(
   reasons.funding = fundingApproval(world.economy.funding);
   reasons.pollution = pollutionPenalty(grid, world, building);
   reasons.sewage = building.noSewageDays > 0 ? -sewageData.noSewage.happinessPenalty : 0;
+  // Crime is read at the building's own door (P-6.4): a safe street and a rough one differ.
+  reasons.crime = crimePenalty(crimeOfBuilding(world, building.x0, building.x1, building.z0, building.z1));
   // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
   // so they are added to the mood rather than to a complaint line.
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
@@ -137,6 +146,7 @@ function buildingHappinessWithGrid(
       reasons.funding +
       reasons.pollution +
       reasons.sewage +
+      reasons.crime +
       policyApproval(world) +
       ladder,
     APPROVAL.min,
@@ -184,6 +194,7 @@ function cacheKey(world: TerrainWorld): string {
     fundingKey,
     policyKey,
     ladderKey,
+    world.crimeRevision,
   ].join(':');
 }
 
@@ -208,6 +219,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.funding += happinessOf.reasons.funding * people;
     totals.pollution += happinessOf.reasons.pollution * people;
     totals.sewage += happinessOf.reasons.sewage * people;
+    totals.crime += happinessOf.reasons.crime * people;
     weight += people;
     happiness += happinessOf.happiness * people;
   }

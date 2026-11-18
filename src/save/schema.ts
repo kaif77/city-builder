@@ -2,6 +2,7 @@ import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
 import type { SavedEconomy } from '../engine/budget';
+import type { SavedCrime } from '../engine/crime';
 import { defaultCredit } from '../engine/loans';
 import { defaultPolicies } from '../engine/policies';
 import budgetConfig from '../data/budget.json';
@@ -47,6 +48,9 @@ export type SavedPowerLines = unknown[];
 /** Save version 9: the service buildings (Phase 6): schools, clinics, stations, cemeteries, parks. */
 export type SavedServices = unknown[];
 
+/** Save version 10: the crime grid (Phase 6, P-6.4). `null` when the city has no grid yet. */
+export type SavedCrimeGrid = SavedCrime | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -67,6 +71,7 @@ export interface SaveData {
   utilities: SavedUtilities;
   powerLines: SavedPowerLines;
   services: SavedServices;
+  crime: SavedCrimeGrid;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -106,6 +111,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     utilities: [],
     powerLines: [],
     services: [],
+    crime: null,
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

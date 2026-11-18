@@ -212,4 +212,160 @@ test.describe('Phase 6 — services', () => {
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
     expect(errors).toEqual([]);
   });
+
+  test('the Police layer shows crime falling once a station covers the homes', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // A neighbourhood to police, the two plants a station needs to run, and a free spot for the
+    // station. The homes and the plants are seeded because their own flows belong to P-3.4's and
+    // Phase 4's cases; the police post below is built through the real Services panel.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => { id: string } | null;
+            buildings: unknown[];
+            utilities: unknown[];
+            powerLines: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const placed: Array<{ x: number; z: number }> = [];
+      for (const value of w.roadCells) {
+        if (placed.length >= 8) break;
+        const x = value % w.size;
+        const z = Math.floor(value / w.size);
+        const hz = z + 1;
+        if (!w.inBounds(x, hz) || w.occupantAt(x, hz) || w.isWater(x, hz)) continue;
+        if (w.roadCells.has(hz * w.size + x)) continue;
+        w.buildings.push({
+          id: `crime-h${placed.length}`,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'building.name.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: x,
+          z0: hz,
+          x1: x,
+          z1: hz,
+          cells: [{ x, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 40,
+          residents: 40,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'N',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 40;
+        placed.push({ x, z: hz });
+      }
+      const plant = (cardId: string, x0: number, z0: number) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < 2; dz += 1) for (let dx = 0; dx < 2; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId: cardId === 'windTurbine' ? 'power' : 'water',
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + 1,
+          z1: z0 + 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      const first = placed[0];
+
+      // A free 1×2 spot for the police post, beside a street and close to the homes.
+      let post: { x: number; z: number } | null = null;
+      for (let dz = -3; dz <= 3 && !post; dz += 1) {
+        for (let dx = -3; dx <= 3 && !post; dx += 1) {
+          const x = first.x + dx;
+          const z = first.z + dz;
+          if (!w.inBounds(x, z) || !w.inBounds(x, z + 1)) continue;
+          if (w.isWater(x, z) || w.isWater(x, z + 1)) continue;
+          if (w.occupantAt(x, z) || w.occupantAt(x, z + 1)) continue;
+          if (w.roadCells.has(z * w.size + x) || w.roadCells.has((z + 1) * w.size + x)) continue;
+          let touches = false;
+          for (let zz = z - 1; zz <= z + 2 && !touches; zz += 1) {
+            for (let xx = x - 1; xx <= x + 1 && !touches; xx += 1) {
+              if (w.roadCells.has(zz * w.size + xx)) touches = true;
+            }
+          }
+          if (touches) post = { x, z };
+        }
+      }
+      if (post) {
+        // The station runs on a pylon line beside it and a water tower within reach (16 tiles);
+        // a wind turbine reaches only three, which is too short to promise from a free spot.
+        w.powerLines.push({ id: 'l1', cells: [{ x: post.x - 1, z: post.z }], paid: 0, builtDay: 1 });
+        plant('waterTower', post.x + 2, post.z);
+        plant('windTurbine', post.x + 2, post.z + 3);
+        w.touchUtilities();
+      }
+      return { homes: placed.length, post };
+    });
+    expect(seed.homes).toBe(8);
+    expect(seed.post).not.toBeNull();
+
+    // Ten days with no police: crime climbs.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(10));
+    await page.waitForTimeout(250);
+
+    await page.keyboard.press('i');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'layers');
+    await page.getByTestId('layer-crime').click();
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'crime');
+    await expect(page.getByTestId('layer-build')).toHaveText('Build police…');
+    const average = async () => {
+      const text = (await page.getByTestId('layer-headline').textContent()) ?? '';
+      return Number(/average (\d+)/.exec(text)?.[1] ?? -1);
+    };
+    const before = await average();
+    expect(before).toBeGreaterThan(0);
+
+    // The layer's own shortcut opens Services on its police tab, and a post goes down.
+    await page.getByTestId('layer-build').click();
+    await expect(page.getByTestId('service-tab-police')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('service-card-policePost').click();
+    await centerOn(page, seed.post!.x + 1, seed.post!.z + 1, 240);
+    await clickCell(page, seed.post!.x, seed.post!.z);
+    expect(await services(page)).toHaveLength(1);
+
+    // Two days to build, then crime starts to fall inside the post's reach.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(20));
+    await page.waitForTimeout(250);
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-crime').click();
+    const after = await average();
+    expect(after).toBeLessThan(before);
+    expect(errors).toEqual([]);
+  });
 });

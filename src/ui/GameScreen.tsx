@@ -71,6 +71,7 @@ import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
 import { InspectorPanel } from './InspectorPanel';
+import { advanceCrimeDays } from '../engine/crime';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -633,6 +634,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       });
       // Service buildings (P-6.2) count their construction days down with the same clock.
       const servicesReady = advanceServiceDays(world, days);
+      // Crime moves on the same clock (P-6.4): a week to climb when the police cannot help (§4).
+      if (advanceCrimeDays(world, days)) setRevision((value) => value + 1);
       if (servicesReady.length > 0) {
         const last = servicesReady[servicesReady.length - 1];
         showToast(t('toast.serviceReady', { name: t(serviceCard(last.cardId)?.nameKey ?? 'bar.services') }));
@@ -2783,7 +2786,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             setLayerId(null);
           }}
           onBuild={() => {
-            setOpenPanel('utilities');
+            // Utilities layers open the utilities; the crime layer opens Services on police (P-6.4).
+            const category = layerViewOpen?.def.buildCategory;
+            if (category === 'services') {
+              setServiceTab((layerViewOpen?.def.buildTab as ServiceId | undefined) ?? 'police');
+              serviceCardRef.current = null;
+              setServiceCardId(null);
+              setArmedTool(null);
+              setOpenPanel('services');
+            } else {
+              setOpenPanel('utilities');
+            }
             setLayerId(null);
           }}
         />

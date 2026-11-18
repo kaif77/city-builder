@@ -81,6 +81,22 @@
         "layer.dirtyWater.legend.3",
         "layer.dirtyWater.legend.4"
       ]
+    },
+    {
+      "id": "crime",
+      "nameKey": "layer.crime.name",
+      "sentenceKey": "layer.crime.sentence",
+      "ramp": "problem",
+      "buildCategory": "services",
+      "buildTab": "police",
+      "buildLabelKey": "layer.crime.build",
+      "legend": [
+        "layer.crime.legend.0",
+        "layer.crime.legend.1",
+        "layer.crime.legend.2",
+        "layer.crime.legend.3",
+        "layer.crime.legend.4"
+      ]
     }
   ]
 }

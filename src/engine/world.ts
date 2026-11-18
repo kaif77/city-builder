@@ -173,8 +173,14 @@ export class TerrainWorld {
   /** Service buildings (Phase 6): schools, clinics, stations, cemeteries and parks. Saved. */
   services: ServiceRecord[] = [];
   nextServiceId = 1;
+  /**
+   * The crime grid (Phase 6, P-6.4): one 0–100 value per coarse cell (128 × 128 at most). Made on
+   * first use by `crime.ts` and saved with the city. Saved.
+   */
+  crimeGrid: Float32Array | null = null;
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
+  private crimeRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -377,6 +383,15 @@ export class TerrainWorld {
   /** A service building was placed, finished, removed, switched or extended. */
   get serviceRevision(): number {
     return this.serviceRevisionCounter;
+  }
+
+  /** Bumped when the crime grid moves, so the mood and the layer redraw. */
+  get crimeRevision(): number {
+    return this.crimeRevisionCounter;
+  }
+
+  touchCrime(): void {
+    this.crimeRevisionCounter += 1;
   }
 
   touchServices(): void {

@@ -1,4 +1,5 @@
 import layersData from '../data/layers.json';
+import { crimeReport } from './crime';
 import type { TerrainWorld } from './world';
 import { pollutionGrids, solveUtilities } from './utilities';
 
@@ -7,10 +8,11 @@ import { pollutionGrids, solveUtilities } from './utilities';
  *
  * Each layer gives one headline number, a legend, one plain sentence and a grid to tint. Every
  * string is an i18n key in `layers.json`; this file only works out numbers, so the overlay and the
- * card can never disagree. The other thirteen layers belong to Phases 6, 7 and 11.
+ * card can never disagree. Phase 6 adds the crime layer (P-6.4); the remaining layers belong to
+ * Phases 6, 7 and 11.
  */
 
-export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater';
+export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater' | 'crime';
 
 export interface LayerDef {
   id: LayerId;
@@ -19,6 +21,10 @@ export interface LayerDef {
   ramp: 'problem' | 'intensity';
   legend: string[];
   buildCategory?: string;
+  /** The panel tab the build button opens (the crime layer opens Services on police). */
+  buildTab?: string;
+  /** The build button's own wording, when "Build a utility" is not what it builds. */
+  buildLabelKey?: string;
 }
 
 export const LAYERS = layersData.layers as LayerDef[];
@@ -80,6 +86,29 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: unserved.size,
       total: built.length,
       extra: {},
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'crime') {
+    const report = crimeReport(world);
+    const crimeGrid = world.crimeGrid;
+    if (crimeGrid && report.res === res) {
+      for (let index = 0; index < grid.length; index += 1) grid[index] = crimeGrid[index] / 100;
+    }
+    for (const spot of report.worst) {
+      if (pins.length >= 8) break;
+      pins.push({ x: (spot.x / report.res) * world.size, z: (spot.z / report.res) * world.size });
+    }
+    return {
+      id,
+      def,
+      n: report.homesInHighCrime,
+      total: report.homes,
+      extra: { average: Math.round(report.average), covered: Math.round(report.covered * 100) },
       grid,
       res,
       max: 1,

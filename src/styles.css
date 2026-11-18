@@ -2709,3 +2709,9 @@ button.primary:hover:not(:disabled) {
     justify-self: start;
   }
 }
+
+/* Phase 6, P-6.4: the Layers panel gained a seventh card (Police), so its chip row wraps instead
+   of pushing the last card off the panel — it was cut in half at 1440 px and at 375 px. */
+.layers-panel .brush-row {
+  flex-wrap: wrap;
+}

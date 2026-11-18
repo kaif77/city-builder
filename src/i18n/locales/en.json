@@ -82,6 +82,7 @@
     "funding": "Service funding is too low",
     "pollution": "Too much pollution",
     "sewage": "Sewage is not treated",
+    "crime": "Crime is too high",
     "none": "Nobody has a complaint"
   },
   "speed": {
@@ -999,6 +1000,19 @@
         "2": "Dirty",
         "3": "Very dirty",
         "4": "Worst water"
+      }
+    },
+    "crime": {
+      "name": "Police",
+      "sentence": "Build a police post: a station pushes crime down inside its reach, and without one it keeps climbing.",
+      "headline": "{n} of {total} homes sit in high crime · average {average}",
+      "build": "Build police…",
+      "legend": {
+        "0": "Quiet",
+        "1": "Little crime",
+        "2": "Some crime",
+        "3": "Rough area",
+        "4": "High crime"
       }
     }
   },

@@ -181,6 +181,15 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (!Array.isArray(next.services)) next.services = [];
     return next;
   },
+  // 9 -> 10: the crime grid (Phase 6, P-6.4). A version 9 save has no grid, so it loads at zero
+  // crime — the honest reading of a city that was never measured — and the grid is built on the
+  // first day that runs.
+  9: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 10;
+    if (next.crime === undefined) next.crime = null;
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };
