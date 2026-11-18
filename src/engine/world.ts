@@ -17,6 +17,8 @@ import type { DeathWaiting } from './deathcare';
 import type { ChronicleState } from './chronicle';
 import type { FeedState } from './feed';
 import type { ProgressionState } from './progression';
+import type { IndustryState } from './industry';
+import type { TownsState, TradeState } from './region';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -212,6 +214,15 @@ export class TerrainWorld {
    * so a save from before this piece loads with an empty feed.
    */
   feed: FeedState | null = null;
+  /**
+   * Industry chains, goods and the shop shelves (Phase 9). Made on first use, so a save from before
+   * version 17 loads with an empty warehouse.
+   */
+  industry: IndustryState | null = null;
+  /** The city's trade ledger and the contracts the player signed (Phase 9). */
+  trade: TradeState | null = null;
+  /** The neighbour towns, their relationship scores and the deals (Phase 9). */
+  towns: TownsState | null = null;
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;

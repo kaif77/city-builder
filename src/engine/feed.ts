@@ -57,7 +57,8 @@ export type FeedTrigger =
   | 'blockedLot'
   | 'sandboxMoney'
   | 'dealRequest'
-  | 'neighbourNews';
+  | 'neighbourNews'
+  | 'shelvesEmpty';
 
 export interface Persona {
   id: string;
@@ -104,7 +105,7 @@ export function templateById(id: string): FeedTemplate | undefined {
   return TEMPLATE_BY_ID.get(id);
 }
 
-/** The row a trigger and its optional variant pick. `neighbourNews` and `dealRequest` are unbuilt. */
+/** The row a trigger and its optional variant pick. */
 export function templateFor(trigger: FeedTrigger, variant?: string): FeedTemplate | undefined {
   return TEMPLATES.find(
     (entry) => entry.trigger === trigger && (variant === undefined ? entry.variant === undefined : entry.variant === variant),

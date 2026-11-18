@@ -16,6 +16,7 @@ import {
   type PlacedCard,
 } from './placedBuildings';
 import type { LotEdge } from './lots';
+import { industryPlacementRefusal } from './industry';
 import { hasFrontage, zoneValue } from './zones';
 import { buildRefusal } from './ladder';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
@@ -173,6 +174,11 @@ export function planPlacement(
 
   if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
+  }
+  // A specialised industry card needs its resource under the footprint (industry-trade.md §3).
+  const missingResource = industryPlacementRefusal(world, card.id, tiles);
+  if (missingResource) {
+    return { ...plan, reasonKey: missingResource.key, reasonVars: missingResource.vars };
   }
   // The failure ladder speaks here (P-5.8): in the red a new building is refused by name, and a
   // free spot costs nothing so it is never refused.

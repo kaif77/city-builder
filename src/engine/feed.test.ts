@@ -54,10 +54,8 @@ describe('the feed’s data', () => {
       expect(template.likes).toBeGreaterThanOrEqual(0);
     }
     expect(templateById('fireStarted')?.persona).toBe('citizen_ray');
-    expect(TEMPLATES.filter((entry) => entry.built === false).map((entry) => entry.id)).toEqual([
-      'dealRequest',
-      'neighbourNews',
-    ]);
+    // Phase 9 turned the last two on: every template the game knows about is built now.
+    expect(TEMPLATES.filter((entry) => entry.built === false).map((entry) => entry.id)).toEqual([]);
   });
 
   it('picks a variant by its own name, and the plain row when no variant is asked for', () => {
@@ -116,11 +114,12 @@ describe('posting (spec §2 and §4)', () => {
     expect(feedOf(world).posts).toHaveLength(1);
   });
 
-  it('never posts a trigger a later phase owns', () => {
+  it('posts the neighbour and shelf triggers Phase 9 turned on', () => {
     const world = flatWorld({ size: 16 });
-    expect(emitFeed(world, { trigger: 'dealRequest', ...AT, vars: { town: 'Northport' } })).toBeNull();
-    expect(emitFeed(world, { trigger: 'neighbourNews', ...AT, vars: { town: 'Northport' } })).toBeNull();
-    expect(feedOf(world).posts).toEqual([]);
+    expect(emitFeed(world, { trigger: 'dealRequest', ...AT, vars: { town: 'Northport' } })).not.toBeNull();
+    expect(emitFeed(world, { trigger: 'neighbourNews', ...AT, vars: { town: 'Northport' } })).not.toBeNull();
+    expect(emitFeed(world, { trigger: 'shelvesEmpty', ...AT })).not.toBeNull();
+    expect(feedOf(world).posts).toHaveLength(3);
   });
 
   it('posts nothing at all before anything happens', () => {

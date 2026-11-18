@@ -386,6 +386,312 @@
       ]
     },
     {
+      "id": "farmFields",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "low",
+      "nameKey": "industry.card.farmFields",
+      "form": "workshop",
+      "variants": 1,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 4,
+      "pricePerPerson": 100,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#c8b97a",
+          "roof": "#8a7a4a",
+          "accent": "#6f8f4a"
+        }
+      ]
+    },
+    {
+      "id": "foodPlant",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "industry.card.foodPlant",
+      "form": "factory",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 99,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#d8d2c0",
+          "roof": "#7a8a5a",
+          "accent": "#b06a4a"
+        }
+      ]
+    },
+    {
+      "id": "forestryPlot",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "low",
+      "nameKey": "industry.card.forestryPlot",
+      "form": "workshop",
+      "variants": 1,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 4,
+      "pricePerPerson": 98,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#6f8f5a",
+          "roof": "#3f5a3a",
+          "accent": "#8a6a45"
+        }
+      ]
+    },
+    {
+      "id": "sawmill",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "industry.card.sawmill",
+      "form": "factory",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 97,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#c0a37a",
+          "roof": "#6a4a32",
+          "accent": "#8a6a45"
+        }
+      ]
+    },
+    {
+      "id": "oreMine",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "low",
+      "nameKey": "industry.card.oreMine",
+      "form": "workshop",
+      "variants": 1,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 4,
+      "pricePerPerson": 96,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#9a9a94",
+          "roof": "#5a5a55",
+          "accent": "#7a6a55"
+        }
+      ]
+    },
+    {
+      "id": "steelWorks",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "industry.card.steelWorks",
+      "form": "factory",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 95,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#8a8f96",
+          "roof": "#4a4f56",
+          "accent": "#c0703a"
+        }
+      ]
+    },
+    {
+      "id": "oilWell",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "low",
+      "nameKey": "industry.card.oilWell",
+      "form": "workshop",
+      "variants": 1,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 3,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 4,
+      "pricePerPerson": 94,
+      "unlockResidents": 0,
+      "looks": [
+        {
+          "wall": "#8a7f6a",
+          "roof": "#4a4238",
+          "accent": "#3f3f3a"
+        }
+      ]
+    },
+    {
+      "id": "refinery",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "industry.card.refinery",
+      "form": "factory",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 2,
+        "maxW": 4,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 93,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#b8b0a0",
+          "roof": "#5a5a60",
+          "accent": "#c08a3a"
+        }
+      ]
+    },
+    {
+      "id": "generalFactory",
+      "categoryId": "industry",
+      "typeId": "industry",
+      "densityId": "medium",
+      "nameKey": "industry.card.generalFactory",
+      "form": "factory",
+      "variants": 1,
+      "size": {
+        "minW": 3,
+        "minD": 3,
+        "maxW": 4,
+        "maxD": 4
+      },
+      "default": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": {
+        "min": 1,
+        "max": 1,
+        "default": 1
+      },
+      "perCellFloor": 3,
+      "pricePerPerson": 92,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#b0a894",
+          "roof": "#6a5a4a",
+          "accent": "#7a8a9a"
+        }
+      ]
+    },
+    {
       "id": "workshop",
       "categoryId": "industry",
       "typeId": "industry",
@@ -511,6 +817,15 @@
     "officeTower": "us-skyline-tower",
     "workshop": "us-machine-shop",
     "factory": "us-freight-warehouse",
-    "plant": "us-steel-mill"
+    "plant": "us-steel-mill",
+    "farmFields": "us-machine-shop",
+    "foodPlant": "us-freight-warehouse",
+    "forestryPlot": "us-machine-shop",
+    "sawmill": "us-freight-warehouse",
+    "oreMine": "us-machine-shop",
+    "steelWorks": "us-freight-warehouse",
+    "oilWell": "us-machine-shop",
+    "refinery": "us-freight-warehouse",
+    "generalFactory": "us-freight-warehouse"
   }
 }

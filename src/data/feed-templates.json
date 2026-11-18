@@ -1,39 +1,347 @@
 {
-  "_note": "city-info-feed.md §2, §4, §19 and §21. One row per kind of post. `trigger` is what the game calls; `variant` picks one of several rows with the same trigger (a profitable day or a losing one). `severity` is 0 quiet, 1 worth a word, 2 a warning that also gets the screen-reader live region. `cooldownDays` is how long the same row waits before it may post again; a repeat inside the window folds into the earlier card as ×N (§21). `once` rows post at most once per city. `likes` and `reposts` are fixed starting counts (owner answer 2026-11-18: no fake drift). `money` rows are hidden in Sandbox. `built: false` marks a trigger a later phase owns: the row stays in the data so the day it lands it needs no new file.",
+  "_note": "city-info-feed.md \u00a72, \u00a74, \u00a719 and \u00a721. One row per kind of post. `trigger` is what the game calls; `variant` picks one of several rows with the same trigger (a profitable day or a losing one). `severity` is 0 quiet, 1 worth a word, 2 a warning that also gets the screen-reader live region. `cooldownDays` is how long the same row waits before it may post again; a repeat inside the window folds into the earlier card as \u00d7N (\u00a721). `once` rows post at most once per city. `likes` and `reposts` are fixed starting counts (owner answer 2026-11-18: no fake drift). `money` rows are hidden in Sandbox. `built: false` marks a trigger a later phase owns: the row stays in the data so the day it lands it needs no new file.",
   "templates": [
-    { "id": "welcome", "persona": "guide", "trigger": "tip", "variant": "welcome", "severity": 0, "cooldownDays": 0, "once": true, "likes": 12, "reposts": 1, "textKey": "feed.post.welcome", "vars": ["name"] },
-    { "id": "tipRoad", "persona": "guide", "trigger": "tip", "variant": "road", "severity": 0, "cooldownDays": 0, "once": true, "likes": 9, "reposts": 0, "textKey": "feed.post.tipRoad", "vars": [] },
-    { "id": "tipZone", "persona": "guide", "trigger": "tip", "variant": "zone", "severity": 0, "cooldownDays": 0, "once": true, "likes": 8, "reposts": 1, "textKey": "feed.post.tipZone", "vars": [] },
-
-    { "id": "firstRoad", "persona": "cityhall", "trigger": "firstRoad", "severity": 1, "cooldownDays": 0, "once": true, "likes": 34, "reposts": 6, "textKey": "feed.post.firstRoad", "vars": ["n"] },
-    { "id": "firstZone", "persona": "builder", "trigger": "firstZone", "severity": 1, "cooldownDays": 0, "once": true, "likes": 21, "reposts": 2, "textKey": "feed.post.firstZone", "vars": ["n"] },
-
-    { "id": "noPower", "persona": "utilityboard", "trigger": "noPower", "severity": 2, "cooldownDays": 7, "likes": 6, "reposts": 3, "textKey": "feed.post.noPower", "vars": ["n"] },
-    { "id": "noWater", "persona": "utilityboard", "trigger": "noWater", "severity": 2, "cooldownDays": 7, "likes": 5, "reposts": 2, "textKey": "feed.post.noWater", "vars": ["n"] },
-    { "id": "noSewage", "persona": "utilityboard", "trigger": "sewage", "severity": 2, "cooldownDays": 7, "likes": 5, "reposts": 3, "textKey": "feed.post.noSewage", "vars": ["n"] },
-    { "id": "garbage", "persona": "utilityboard", "trigger": "garbage", "severity": 1, "cooldownDays": 7, "likes": 7, "reposts": 2, "textKey": "feed.post.garbage", "vars": ["n"] },
-
-    { "id": "ribbonCutting", "persona": "cityhall", "trigger": "ribbonCutting", "severity": 1, "cooldownDays": 0, "likes": 40, "reposts": 9, "textKey": "feed.post.ribbonCutting", "vars": ["name"] },
-
-    { "id": "dailyProfit", "persona": "cityhall", "trigger": "dailyBalance", "variant": "profit", "severity": 1, "cooldownDays": 1, "money": true, "likes": 18, "reposts": 2, "textKey": "feed.post.dailyProfit", "vars": ["amount"] },
-    { "id": "dailyLoss", "persona": "cityhall", "trigger": "dailyBalance", "variant": "loss", "severity": 1, "cooldownDays": 1, "money": true, "likes": 11, "reposts": 4, "textKey": "feed.post.dailyLoss", "vars": ["amount"] },
-
-    { "id": "stageChange", "persona": "cityhall", "trigger": "stageChange", "severity": 1, "cooldownDays": 0, "likes": 55, "reposts": 14, "textKey": "feed.post.stageChange", "vars": ["stage"] },
-    { "id": "arrival", "persona": "cityhall", "trigger": "arrival", "severity": 0, "cooldownDays": 3, "likes": 24, "reposts": 7, "textKey": "feed.post.arrival", "vars": ["n"] },
-
-    { "id": "approvalDrop", "persona": "citizen_dot", "trigger": "approvalDrop", "severity": 1, "cooldownDays": 7, "likes": 16, "reposts": 5, "textKey": "feed.post.approvalDrop", "vars": ["n"] },
-    { "id": "unemployment", "persona": "citizen_tess", "trigger": "unemployment", "severity": 1, "cooldownDays": 10, "likes": 13, "reposts": 5, "textKey": "feed.post.unemployment", "vars": ["n"] },
-    { "id": "commute", "persona": "citizen_tess", "trigger": "commute", "severity": 1, "cooldownDays": 10, "likes": 10, "reposts": 3, "textKey": "feed.post.commute", "vars": ["n"] },
-    { "id": "schooling", "persona": "citizen_tess", "trigger": "schooling", "severity": 0, "cooldownDays": 10, "likes": 14, "reposts": 2, "textKey": "feed.post.schooling", "vars": ["n"] },
-
-    { "id": "fireStarted", "persona": "citizen_ray", "trigger": "fire", "severity": 2, "cooldownDays": 0, "likes": 7, "reposts": 12, "textKey": "feed.post.fireStarted", "vars": ["name"] },
-    { "id": "fireOut", "persona": "utilityboard", "trigger": "fireOut", "severity": 1, "cooldownDays": 0, "likes": 12, "reposts": 4, "textKey": "feed.post.fireOut", "vars": ["name"] },
-    { "id": "ruin", "persona": "citizen_ray", "trigger": "ruin", "severity": 2, "cooldownDays": 0, "likes": 9, "reposts": 6, "textKey": "feed.post.ruin", "vars": ["name"] },
-
-    { "id": "noRoadLot", "persona": "builder", "trigger": "blockedLot", "severity": 1, "cooldownDays": 10, "likes": 4, "reposts": 1, "textKey": "feed.post.noRoadLot", "vars": ["name"] },
-    { "id": "sandboxMoney", "persona": "cityhall", "trigger": "sandboxMoney", "severity": 0, "cooldownDays": 0, "once": true, "likes": 3, "reposts": 0, "textKey": "feed.post.sandboxMoney", "vars": [] },
-
-    { "id": "dealRequest", "persona": "builder", "trigger": "dealRequest", "severity": 1, "cooldownDays": 0, "built": false, "likes": 8, "reposts": 2, "textKey": "feed.post.dealRequest", "vars": ["town"] },
-    { "id": "neighbourNews", "persona": "cityhall", "trigger": "neighbourNews", "severity": 0, "cooldownDays": 0, "built": false, "likes": 15, "reposts": 4, "textKey": "feed.post.neighbourNews", "vars": ["town"] }
+    {
+      "id": "welcome",
+      "persona": "guide",
+      "trigger": "tip",
+      "variant": "welcome",
+      "severity": 0,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 12,
+      "reposts": 1,
+      "textKey": "feed.post.welcome",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "tipRoad",
+      "persona": "guide",
+      "trigger": "tip",
+      "variant": "road",
+      "severity": 0,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 9,
+      "reposts": 0,
+      "textKey": "feed.post.tipRoad",
+      "vars": []
+    },
+    {
+      "id": "tipZone",
+      "persona": "guide",
+      "trigger": "tip",
+      "variant": "zone",
+      "severity": 0,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 8,
+      "reposts": 1,
+      "textKey": "feed.post.tipZone",
+      "vars": []
+    },
+    {
+      "id": "firstRoad",
+      "persona": "cityhall",
+      "trigger": "firstRoad",
+      "severity": 1,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 34,
+      "reposts": 6,
+      "textKey": "feed.post.firstRoad",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "firstZone",
+      "persona": "builder",
+      "trigger": "firstZone",
+      "severity": 1,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 21,
+      "reposts": 2,
+      "textKey": "feed.post.firstZone",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "noPower",
+      "persona": "utilityboard",
+      "trigger": "noPower",
+      "severity": 2,
+      "cooldownDays": 7,
+      "likes": 6,
+      "reposts": 3,
+      "textKey": "feed.post.noPower",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "noWater",
+      "persona": "utilityboard",
+      "trigger": "noWater",
+      "severity": 2,
+      "cooldownDays": 7,
+      "likes": 5,
+      "reposts": 2,
+      "textKey": "feed.post.noWater",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "noSewage",
+      "persona": "utilityboard",
+      "trigger": "sewage",
+      "severity": 2,
+      "cooldownDays": 7,
+      "likes": 5,
+      "reposts": 3,
+      "textKey": "feed.post.noSewage",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "garbage",
+      "persona": "utilityboard",
+      "trigger": "garbage",
+      "severity": 1,
+      "cooldownDays": 7,
+      "likes": 7,
+      "reposts": 2,
+      "textKey": "feed.post.garbage",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "ribbonCutting",
+      "persona": "cityhall",
+      "trigger": "ribbonCutting",
+      "severity": 1,
+      "cooldownDays": 0,
+      "likes": 40,
+      "reposts": 9,
+      "textKey": "feed.post.ribbonCutting",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "dailyProfit",
+      "persona": "cityhall",
+      "trigger": "dailyBalance",
+      "variant": "profit",
+      "severity": 1,
+      "cooldownDays": 1,
+      "money": true,
+      "likes": 18,
+      "reposts": 2,
+      "textKey": "feed.post.dailyProfit",
+      "vars": [
+        "amount"
+      ]
+    },
+    {
+      "id": "dailyLoss",
+      "persona": "cityhall",
+      "trigger": "dailyBalance",
+      "variant": "loss",
+      "severity": 1,
+      "cooldownDays": 1,
+      "money": true,
+      "likes": 11,
+      "reposts": 4,
+      "textKey": "feed.post.dailyLoss",
+      "vars": [
+        "amount"
+      ]
+    },
+    {
+      "id": "stageChange",
+      "persona": "cityhall",
+      "trigger": "stageChange",
+      "severity": 1,
+      "cooldownDays": 0,
+      "likes": 55,
+      "reposts": 14,
+      "textKey": "feed.post.stageChange",
+      "vars": [
+        "stage"
+      ]
+    },
+    {
+      "id": "arrival",
+      "persona": "cityhall",
+      "trigger": "arrival",
+      "severity": 0,
+      "cooldownDays": 3,
+      "likes": 24,
+      "reposts": 7,
+      "textKey": "feed.post.arrival",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "approvalDrop",
+      "persona": "citizen_dot",
+      "trigger": "approvalDrop",
+      "severity": 1,
+      "cooldownDays": 7,
+      "likes": 16,
+      "reposts": 5,
+      "textKey": "feed.post.approvalDrop",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "unemployment",
+      "persona": "citizen_tess",
+      "trigger": "unemployment",
+      "severity": 1,
+      "cooldownDays": 10,
+      "likes": 13,
+      "reposts": 5,
+      "textKey": "feed.post.unemployment",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "commute",
+      "persona": "citizen_tess",
+      "trigger": "commute",
+      "severity": 1,
+      "cooldownDays": 10,
+      "likes": 10,
+      "reposts": 3,
+      "textKey": "feed.post.commute",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "schooling",
+      "persona": "citizen_tess",
+      "trigger": "schooling",
+      "severity": 0,
+      "cooldownDays": 10,
+      "likes": 14,
+      "reposts": 2,
+      "textKey": "feed.post.schooling",
+      "vars": [
+        "n"
+      ]
+    },
+    {
+      "id": "fireStarted",
+      "persona": "citizen_ray",
+      "trigger": "fire",
+      "severity": 2,
+      "cooldownDays": 0,
+      "likes": 7,
+      "reposts": 12,
+      "textKey": "feed.post.fireStarted",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "fireOut",
+      "persona": "utilityboard",
+      "trigger": "fireOut",
+      "severity": 1,
+      "cooldownDays": 0,
+      "likes": 12,
+      "reposts": 4,
+      "textKey": "feed.post.fireOut",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "ruin",
+      "persona": "citizen_ray",
+      "trigger": "ruin",
+      "severity": 2,
+      "cooldownDays": 0,
+      "likes": 9,
+      "reposts": 6,
+      "textKey": "feed.post.ruin",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "noRoadLot",
+      "persona": "builder",
+      "trigger": "blockedLot",
+      "severity": 1,
+      "cooldownDays": 10,
+      "likes": 4,
+      "reposts": 1,
+      "textKey": "feed.post.noRoadLot",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "sandboxMoney",
+      "persona": "cityhall",
+      "trigger": "sandboxMoney",
+      "severity": 0,
+      "cooldownDays": 0,
+      "once": true,
+      "likes": 3,
+      "reposts": 0,
+      "textKey": "feed.post.sandboxMoney",
+      "vars": []
+    },
+    {
+      "id": "dealRequest",
+      "persona": "builder",
+      "trigger": "dealRequest",
+      "severity": 1,
+      "cooldownDays": 0,
+      "likes": 8,
+      "reposts": 2,
+      "textKey": "feed.post.dealRequest",
+      "vars": [
+        "town"
+      ]
+    },
+    {
+      "id": "neighbourNews",
+      "persona": "cityhall",
+      "trigger": "neighbourNews",
+      "severity": 0,
+      "cooldownDays": 0,
+      "likes": 15,
+      "reposts": 4,
+      "textKey": "feed.post.neighbourNews",
+      "vars": [
+        "town"
+      ]
+    },
+    {
+      "id": "shelvesEmpty",
+      "persona": "utilityboard",
+      "trigger": "shelvesEmpty",
+      "severity": 1,
+      "cooldownDays": 10,
+      "likes": 6,
+      "reposts": 1,
+      "textKey": "feed.post.shelvesEmpty"
+    }
   ]
 }
