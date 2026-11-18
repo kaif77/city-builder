@@ -17,9 +17,15 @@ about 12 ms per call, which the daily demand pass turned into a 50-year test tha
 what the grids read; the 50-year run is 4.2 s). Files: `src/engine/population.ts` (new), `src/engine/buildings.ts`,
 `src/engine/approval.ts`, `src/engine/utilities.ts`, `src/data/{balance,buildings}.json`, `src/ui/DemandBars.tsx`
 (new), `src/ui/TownsfolkPanel.tsx` (new), `src/ui/GameScreen.tsx`, `src/i18n/locales/en.json`, `src/styles.css`,
-`src/engine/population.test.ts` (new, 15 cases), `src/ui/DemandBars.test.tsx` (new, 2 cases), `src/engine/education.test.ts`.
-Verified: lint, `tsc -b`, **1247 unit tests**, the build. **Not verified:** the browser suite and any look at the HUD in a browser. Details and five doubts
-for Claude: `docs/reviews/p-7.1-for-claude-review.md`; added to the Claude test queue.
+`src/engine/population.test.ts` (new, 15 cases), `src/ui/DemandBars.test.tsx` (new, 2 cases), `src/engine/education.test.ts`,
+`tests/e2e/phase7.spec.ts` (new, 2 browser cases: 1440 px and 375 px). The phone rule for the bars
+(`src/styles.css`, `max-width: 480px`) gives them their own row so none hangs off the edge. Verified: lint, `tsc -b`,
+**1247 unit tests**, the build, and `npx playwright test tests/e2e/phase7.spec.ts --workers=1` (2 passed). The two
+browser cases build a street, homes, a wind turbine and a water tower, then check the panel counts the people the
+engine reports. **Not verified:** the rest of the browser suite was not run this session (the six known baseline
+failures still stand, and `p36-hunt.spec.ts` still fails on the same stale expectation that people move in without
+power and water — a baseline failure, not from this piece). Details and five doubts for Claude:
+`docs/reviews/p-7.1-for-claude-review.md`; added to the Claude test queue.
 
 **Phase 7 approved and started (docs only, 2026-11-18):** the owner approved `population-demand`, `land-value`
 and `progression` as written, so every answer they mark PROPOSED is now an approved number (commute 60 minutes,
