@@ -2,6 +2,19 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — P-6.6 illness, treatment and the Health layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Sickness is a share of a building's people** (target = people × share), capped at 25 %, and it walks towards that target over days rather than jumping. | `health.md` §2 gives rates, not counts; a share makes a tower and a cottage age alike while differing in people, and the slow walk is what makes a clinic worth building before a street is empty. |
+| 2 | **The numbers live in `balance.json → health`** and the smog and dirty-water inputs come from the Phase 4 pollution grids at the building's centre. | `health.md` §2 names that file, and the grids already carry the smog threshold the air layer uses; one law for what “in smog” means. |
+| 3 | **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
+| 4 | **Approval reads each building's own sick share**, charged up to −8 when a quarter of its people are ill. | The spec gives the component and not the number (PROPOSED); reading the door matches crime, so a sick street and a healthy one feel different. |
+| 5 | **Illness steps once a game day**, in one shared `advanceHealth` used by the clock and the test hook. | The coverage solve is the expensive part, a day is the spec's own unit, and sharing the path is what makes the leaving alert always accompany the drop (found while testing). |
+| 6 | **A clinic's `capacityUnit: 'perDay'` is read as people covered today**, like every other service card. | The shared solve counts people; inventing a second capacity currency for health would have split the one coverage law. Flagged for Claude in the review note. |
+| 7 | **The queue line is one alert at 95 % load**, not a post per building per day. | `health.md` §6 asks for the post; one alert keeps the toast honest and readable. |
+| 8 | **Save version 12** keeps the sick and their uncovered days per building; a version 11 city loads with nobody ill. | Illness is simulation state, so it belongs in the file; the migration is a `null`, because nobody was ever counted before. |
+
 ## 2026-11-18 — P-6.5 fire, engines and the Firefighters layer
 
 | # | Decision | Why / effect |

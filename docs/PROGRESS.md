@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.5 are built and UNREVIEWED by Claude, P-6.6 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.6 are built and UNREVIEWED by Claude, P-6.7 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,33 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.6 — health and illness (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
+
+- **People get ill.** Each building grows a share of sick people from the smog over it, dirty water, its age and
+  the garbage nobody collects — slowly, over days. **Tough** is 30 % sicker; **Sandbox** never is.
+- **Clinics, medical centres and hospitals treat** through the same road reach and capacity as every other service;
+  the hospital stays locked below 4,000 residents.
+- **Seven bad days cost people.** Sick residents nobody covers for a week lose a tenth of their building's people,
+  announced once with a **Show** button; a covered street keeps everyone.
+- **Dirty water is an epidemic**: sickness triples until the water is clean.
+- **Health is now a real approval charge** (up to −8) with its own complaint, so a sick city is an unhappy one.
+- **The Health layer** (I → Health): “36 of 400 people are ill · 9% of the city”, a four-step legend, one sentence,
+  the worst streets pinned, and **Build health…** that opens Services on its health tab.
+- **“Long lines at the doctor's”** when a clinic is at 95 % of its capacity.
+- **Save version 12** keeps the sick and their uncovered days; a version 11 city loads with nobody ill.
+- **One problem found while testing and fixed**: the health day run by the browser test showed no alert, because the
+  alerts lived only in the clock effect — the clock and the test now share one path.
+
+*Checks*: lint clean · `tsc -b` clean · **1189 unit tests / 67 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **7 passed** with one worker (one new case: a clinic built through the Health layer's own
+button, a home infected, the layer 12 of 160, a covered week costing nobody, then the clinic switched off and people
+leaving) · played at 1440 px and 375 px with an empty console and looked at `docs/reviews/img/p66-*.png`.
+
+*Known limits*: a clinic's “patients a day” is read as people covered today, like every other service; the seven
+uncovered days cost a tenth once and then the counter resets; smog and dirty water come from the Phase 4 pollution
+grids, so a city with no roads or industry only gets the age and garbage inputs; there is no sickness art (the layer
+and the alerts are the feedback).
 
 **P-6.5 — fire and firefighting (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
 
