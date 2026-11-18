@@ -50,10 +50,13 @@ function panelProps(world: ReturnType<typeof worldWithPark>) {
     records: world.services,
     liveLabel: '',
     liveAllowed: null,
+    inspectArmed: false,
     formatMoney: (value: number) => `◉ ${value}`,
     onService: () => undefined,
     onPickCard: () => undefined,
     onSwitch: () => undefined,
+    onInspect: () => undefined,
+    onInspectTool: () => undefined,
     onClose: () => undefined,
   };
 }
@@ -95,6 +98,17 @@ describe('the Services panel (P-6.2)', () => {
     render(<ServicesPanel {...panelProps(world)} report={cityCoverage(world)} />);
     expect(screen.getByTestId('service-state-s1').textContent).toBe('Switched off');
     expect(screen.getByTestId('service-switch-s1').textContent).toBe('Switch on');
+  });
+
+  it('opens a building\u2019s inspector from its row, and arms the inspect tool', () => {
+    const world = worldWithPark();
+    const onInspect = vi.fn();
+    const onInspectTool = vi.fn();
+    render(<ServicesPanel {...panelProps(world)} onInspect={onInspect} onInspectTool={onInspectTool} />);
+    fireEvent.click(screen.getByTestId('service-open-s1'));
+    expect(onInspect).toHaveBeenCalledWith('s1');
+    fireEvent.click(screen.getByTestId('service-inspect-tool'));
+    expect(onInspectTool).toHaveBeenCalledTimes(1);
   });
 
   it('marks a locked card and says the population it waits for', () => {

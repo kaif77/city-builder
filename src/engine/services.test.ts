@@ -9,15 +9,23 @@ import {
   SERVICE_RULES,
   capacityOf,
   cellsOfRect,
+  equipCostStep,
+  equipPrice,
   equipService,
+  equipServiceCommand,
   equipStep,
+  equipUpkeepPercent,
   advanceServiceDays,
   bulldozeServiceCommand,
   cityCoverage,
+  inspectService,
   isLastOfService,
+  parkingOf,
   placeServiceCommand,
   placesOf,
+  planServiceEquip,
   planServicePlacement,
+  serviceAtCell,
   reachAfterParking,
   reachOf,
   roadBeside,
@@ -35,7 +43,7 @@ import {
   switchService,
   type ServiceRecord,
 } from './services';
-import { CELL_METERS, type TerrainWorld } from './world';
+import { CELL_METERS, type ModeId, type TerrainWorld } from './world';
 
 /**
  * The shared service rules (Phase 6, piece P-6.1): `docs/specs/services.md` §17, plus the §19
@@ -532,5 +540,189 @@ describe('placing a service building (P-6.2)', () => {
     expect(fresh.services[0].equipLevel).toBe(SERVICE_RULES.equip.maxSteps);
     expect(fresh.occupantAt(3, 7)?.id).toBe(fresh.services[0].id);
     expect(fresh.nextServiceId).toBe(2);
+  });
+});
+
+/**
+ * P-6.3: the extensions a player buys, the parking a building offers, and the numbers the
+ * inspector explains. Every case runs the same functions the panel's buttons run.
+ */
+
+describe('equip extensions a player buys, and the inspector (P-6.3)', () => {
+  const park = serviceCard('park')!;
+
+  /** A finished park with a street beside it and people in reach. */
+  function builtPark(mode: ModeId = 'classic') {
+    const world = mode === 'sandbox' ? flatWorld({ size: 40, mode: 'sandbox' }) : streetWorld();
+    if (mode === 'sandbox') for (let x = 4; x <= 30; x += 1) world.addRoadCell(x, 9);
+    home(world, 'h1', 5, 10, 300);
+    placeAt(world, 'park', 3, 7, 1);
+    advanceServiceDays(world, SERVICE_RULES.constructionDays);
+    return world;
+  }
+
+  it('prices an extension from the data file and raises the upkeep by the step', () => {
+    const steps = SERVICE_RULES.equip.steps as Array<{ costPercent: number; upkeepPercent: number }>;
+    expect(equipPrice(park, 0)).toBe(Math.round(park.cost * (steps[0].costPercent / 100)));
+    expect(equipPrice(park, 1)).toBe(Math.round(park.cost * (steps[1].costPercent / 100)));
+    expect(equipPrice(park, SERVICE_RULES.equip.maxSteps)).toBe(0);
+    expect(equipCostStep(1).costPercent).toBe(steps[0].costPercent);
+    expect(equipCostStep(0)).toEqual({ costPercent: 0, upkeepPercent: 0 });
+    expect(equipUpkeepPercent(0)).toBe(0);
+    expect(equipUpkeepPercent(1)).toBe(steps[0].upkeepPercent);
+    expect(equipUpkeepPercent(2)).toBe(steps[0].upkeepPercent + steps[1].upkeepPercent);
+  });
+
+  it('buys extensions one at a time: the numbers rise, the money leaves, and one undo takes both back', () => {
+    const world = builtPark();
+    const record = world.services[0];
+    const before = world.treasury!;
+    const reachBefore = cityCoverage(world).byBuilding[record.id].reachMeters;
+    const capacityBefore = serviceCoverage(world, world.services, { supply: () => 'ok' }).byBuilding[record.id]
+      .capacity;
+    const upkeepBefore = serviceUpkeep(record, world.economy.funding);
+
+    const firstPlan = planServiceEquip(world, record.id, { mode: 'classic', money: world.treasury })!;
+    expect(firstPlan.allowed).toBe(true);
+    expect(firstPlan.level).toBe(1);
+    expect(firstPlan.price).toBe(equipPrice(park, 0));
+    const firstCommand = equipServiceCommand(world, firstPlan)!;
+    firstCommand.do();
+
+    expect(record.equipLevel).toBe(1);
+    expect(world.treasury).toBeCloseTo(before - firstPlan.price);
+    // §17: the reach grows by the step, and the park is not short of parking, so nothing cuts it.
+    expect(cityCoverage(world).byBuilding[record.id].reachMeters).toBe(reachOf(park, 1));
+    expect(reachOf(park, 1)).toBeGreaterThan(reachBefore);
+    expect(serviceCoverage(world, world.services, { supply: () => 'ok' }).byBuilding[record.id].capacity).toBe(
+      capacityOf(park, { equipLevel: 1 }),
+    );
+    expect(serviceCoverage(world, world.services, { supply: () => 'ok' }).byBuilding[record.id].capacity).toBeGreaterThan(
+      capacityBefore,
+    );
+    expect(serviceUpkeep(record, world.economy.funding)).toBeGreaterThan(upkeepBefore);
+    expect(serviceUpkeep(record, world.economy.funding)).toBeCloseTo(
+      Math.round(park.upkeep * (1 + equipCostStep(1).upkeepPercent / 100) * 100) / 100,
+    );
+
+    const secondPlan = planServiceEquip(world, record.id, { mode: 'classic', money: world.treasury })!;
+    expect(secondPlan.allowed).toBe(true);
+    expect(secondPlan.price).toBe(equipPrice(park, 1));
+    const secondCommand = equipServiceCommand(world, secondPlan)!;
+    secondCommand.do();
+    expect(record.equipLevel).toBe(2);
+    expect(cityCoverage(world).byBuilding[record.id].reachMeters).toBe(reachOf(park, 2));
+
+    // The third attempt is refused with the spec's own line, and no command is made.
+    const thirdPlan = planServiceEquip(world, record.id, { mode: 'classic', money: world.treasury })!;
+    expect(thirdPlan.allowed).toBe(false);
+    expect(thirdPlan.reasonKey).toBe('msg.services.maxEquip');
+    expect(equipServiceCommand(world, thirdPlan)).toBeNull();
+
+    // Undo puts the level and the money back together, one step at a time.
+    secondCommand.undo();
+    expect(record.equipLevel).toBe(1);
+    expect(world.treasury).toBeCloseTo(before - firstPlan.price);
+    firstCommand.undo();
+    expect(record.equipLevel).toBe(0);
+    expect(world.treasury).toBeCloseTo(before);
+    expect(cityCoverage(world).byBuilding[record.id].reachMeters).toBe(reachBefore);
+  });
+
+  it('extends free in Sandbox, refuses without the money, and never checks the building is running', () => {
+    const sandbox = builtPark('sandbox');
+    expect(sandbox.treasury).toBeNull();
+    const free = planServiceEquip(sandbox, sandbox.services[0].id, { mode: 'sandbox', money: null })!;
+    expect(free.allowed).toBe(true);
+    expect(free.price).toBe(0);
+    equipServiceCommand(sandbox, free)!.do();
+    expect(sandbox.services[0].equipLevel).toBe(1);
+    expect(sandbox.treasury).toBeNull();
+
+    const world = builtPark();
+    const id = world.services[0].id;
+    world.treasury = 10;
+    const poor = planServiceEquip(world, id, { mode: 'classic', money: world.treasury })!;
+    expect(poor.allowed).toBe(false);
+    expect(poor.reasonKey).toBe('msg.money.notEnough');
+
+    // The failure ladder's block covers a purchase too (P-5.8's one refusal for every build).
+    world.economy.warning = 'first';
+    const red = planServiceEquip(world, id, { mode: 'classic', money: 99_999 })!;
+    expect(red.reasonKey).toBe('msg.money.inTheRed');
+    world.economy.warning = 'none';
+
+    // A building still being built, and one switched off, can both be extended.
+    world.services[0].daysLeft = 1;
+    expect(planServiceEquip(world, id, { mode: 'classic', money: 99_999 })!.allowed).toBe(true);
+    world.services[0].daysLeft = 0;
+    world.services[0].switchedOff = true;
+    expect(planServiceEquip(world, id, { mode: 'classic', money: 99_999 })!.allowed).toBe(true);
+    // An id that is not there is simply not planned.
+    expect(planServiceEquip(world, 'nope', { mode: 'classic', money: 99_999 })).toBeNull();
+  });
+
+  it('counts parking from the data and cuts the reach of a station too big to park its staff', () => {
+    // A 2×2 park offers the data file's spaces per tile and needs one per member of staff.
+    const spaces = Math.round(park.w * park.d * SERVICE_RULES.parking.spacesPerTile);
+    expect(parkingOf(park)).toEqual({ spaces, needed: park.staff, short: 0 });
+    const hospital = serviceCard('hospital')!;
+    const tight = parkingOf(hospital);
+    expect(tight.needed).toBe(hospital.staff);
+    expect(tight.short).toBe(hospital.staff - tight.spaces);
+    expect(tight.short).toBeGreaterThan(0);
+
+    const world = streetWorld();
+    const coverage = serviceCoverage(world, [serviceRecord('h1', 'hospital', 3, 7)]).byBuilding.h1;
+    expect(coverage.parking.short).toBeGreaterThan(0);
+    expect(coverage.baseReachMeters).toBe(hospital.reachMeters);
+    expect(coverage.reachMeters).toBe(
+      reachAfterParking(hospital.reachMeters, true),
+    );
+    expect(coverage.reachMeters).toBeLessThan(coverage.baseReachMeters);
+  });
+
+  it('reads a building\u2019s numbers for the inspector out of the same solve the panel uses', () => {
+    const world = builtPark();
+    const record = world.services[0];
+    const report = serviceCoverage(world, world.services, { supply: () => 'ok' });
+    const view = inspectService(world, record.id, report)!;
+
+    expect(view.nameKey).toBe(park.nameKey);
+    expect(view.state).toBe('operating');
+    expect(view.jobs).toBe(park.staff);
+    expect(view.capacity).toBe(report.byBuilding[record.id].capacity);
+    expect(view.served).toBe(report.byBuilding[record.id].served);
+    expect(view.served).toBe(300);
+    expect(view.reachMeters).toBe(report.byBuilding[record.id].reachMeters);
+    expect(view.baseReachMeters).toBe(reachOf(park, 0));
+    expect(view.load).toBe(report.byBuilding[record.id].load);
+    expect(view.parking).toEqual(parkingOf(park));
+    expect(view.cost).toBe(park.cost);
+    expect(view.paid).toBe(park.cost);
+    expect(view.upkeep).toBe(serviceUpkeep(record, world.economy.funding));
+    expect(view.fundingPercent).toBe(100);
+    expect(view.equipLevel).toBe(0);
+    expect(view.maxEquip).toBe(SERVICE_RULES.equip.maxSteps);
+    expect(view.canEquip).toBe(true);
+    expect(view.nextEquipPrice).toBe(equipPrice(park, 0));
+    expect(view.landValue).toBe(park.landValue);
+
+    record.equipLevel = SERVICE_RULES.equip.maxSteps;
+    const maxed = inspectService(world, record.id, report)!;
+    expect(maxed.canEquip).toBe(false);
+    expect(maxed.nextEquipPrice).toBe(0);
+    expect(inspectService(world, 'nope')).toBeNull();
+    expect(inspectService(world, null)).toBeNull();
+  });
+
+  it('finds the service building under a cell, so the inspect tool knows what it clicked', () => {
+    const world = streetWorld();
+    placeAt(world, 'park', 3, 7, 1);
+    const record = world.services[0];
+    expect(serviceAtCell(world, { x: 3, z: 7 })?.id).toBe(record.id);
+    expect(serviceAtCell(world, { x: 4, z: 8 })?.id).toBe(record.id);
+    expect(serviceAtCell(world, { x: 20, z: 20 })).toBeUndefined();
+    expect(serviceAtCell(world, { x: -1, z: 5 })).toBeUndefined();
   });
 });

@@ -34,7 +34,14 @@ import {
   type UtilityPlan,
 } from './utilities';
 import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
-import { SERVICE_PLACE_TOOL, planServicePlacement, type ServicePlan } from './services';
+import {
+  SERVICE_INSPECT_TOOL,
+  SERVICE_PLACE_TOOL,
+  planServicePlacement,
+  serviceAtCell,
+  serviceCard,
+  type ServicePlan,
+} from './services';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 export type { TileCoord } from './world';
@@ -198,6 +205,11 @@ export interface PreviewResult {
     w: number;
     d: number;
     plan: UtilityPlan;
+  };
+  /** Inspect tool (P-6.3): the service building under the pointer, if any. */
+  inspect?: {
+    id: string;
+    nameKey: string;
   };
   /** Services panel: what a school, clinic, station, cemetery or park click would put down. */
   service?: {
@@ -422,6 +434,19 @@ export function previewForTool(
         atLimit: plan.atLimit,
         plan,
       },
+    };
+  }
+
+  if (tool === SERVICE_INSPECT_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const record = serviceAtCell(world, tile);
+    if (!record) return { tool, tiles: [tile], allowed: false, reasonKey: 'msg.services.inspectNone' };
+    return {
+      tool,
+      tiles: [],
+      allowed: true,
+      reasonKey: null,
+      inspect: { id: record.id, nameKey: serviceCard(record.cardId)?.nameKey ?? 'bar.services' },
     };
   }
 

@@ -25,10 +25,14 @@ interface Props {
   records: ServiceRecord[];
   liveLabel: string;
   liveAllowed: boolean | null;
+  /** The inspect tool (P-6.3) is armed: a click on a building opens its inspector. */
+  inspectArmed: boolean;
   formatMoney: (value: number) => string;
   onService: (id: ServiceId) => void;
   onPickCard: (cardId: string) => void;
   onSwitch: (recordId: string) => void;
+  onInspect: (recordId: string) => void;
+  onInspectTool: () => void;
   onClose: () => void;
 }
 
@@ -65,10 +69,13 @@ export function ServicesPanel({
   records,
   liveLabel,
   liveAllowed,
+  inspectArmed,
   formatMoney,
   onService,
   onPickCard,
   onSwitch,
+  onInspect,
+  onInspectTool,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -204,7 +211,15 @@ export function ServicesPanel({
             const coverage = report.byBuilding[record.id];
             return (
               <li key={record.id} className="service-row" data-testid={`service-row-${record.id}`}>
-                <span className="service-row-name">{`${card ? t(card.nameKey) : record.cardId} · `}</span>
+                <button
+                  type="button"
+                  className="service-row-name"
+                  data-testid={`service-open-${record.id}`}
+                  title={t('service.inspect', { name: card ? t(card.nameKey) : record.cardId })}
+                  onClick={() => onInspect(record.id)}
+                >
+                  {card ? t(card.nameKey) : record.cardId}
+                </button>
                 <span className="service-row-state" data-testid={`service-state-${record.id}`}>
                   {coverage && coverage.blocked !== 'ok'
                     ? t(stateKey(coverage.blocked))
@@ -225,6 +240,18 @@ export function ServicesPanel({
           })}
         </ul>
       ) : null}
+
+      <div className="service-footer-row">
+        <button
+          type="button"
+          className={inspectArmed ? 'chip active' : 'chip'}
+          aria-pressed={inspectArmed}
+          data-testid="service-inspect-tool"
+          onClick={onInspectTool}
+        >
+          {t('service.inspectTool')}
+        </button>
+      </div>
 
       <p
         className={liveAllowed === false ? 'terrain-live bad' : liveAllowed ? 'terrain-live ok' : 'terrain-live'}

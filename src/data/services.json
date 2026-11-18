@@ -5,19 +5,25 @@
     "constructionDays": 2,
     "equip": {
       "maxSteps": 2,
+      "_note_steps": "costPercent is a share of the card's own price, charged once when the extension is bought; upkeepPercent is added to the building's daily upkeep for every extension it has.",
       "steps": [
         {
           "reachPercent": 9,
-          "capacityPercent": 15
+          "capacityPercent": 15,
+          "costPercent": 40,
+          "upkeepPercent": 20
         },
         {
           "reachPercent": 18,
-          "capacityPercent": 30
+          "capacityPercent": 30,
+          "costPercent": 40,
+          "upkeepPercent": 20
         }
       ]
     },
     "parking": {
-      "spacesShortReachPercent": 10
+      "spacesShortReachPercent": 10,
+      "spacesPerTile": 3
     },
     "maxSlopePercent": 15
   },

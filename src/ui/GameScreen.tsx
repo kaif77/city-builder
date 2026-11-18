@@ -70,13 +70,19 @@ import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
 import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
+import { InspectorPanel } from './InspectorPanel';
 import {
+  SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
   advanceServiceDays,
   bulldozeServiceCommand,
   cityCoverage,
+  equipServiceCommand,
+  inspectService,
   placeServiceCommand,
+  planServiceEquip,
   planServicePlacement,
+  serviceAtCell,
   serviceCard,
   switchService,
   type ServiceId,
@@ -192,6 +198,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [serviceTab, setServiceTab] = useState<ServiceId>('education');
   const [serviceCardId, setServiceCardId] = useState<string | null>(null);
   const serviceCardRef = useRef<string | null>(null);
+  /** The building the inspector (P-6.3) is explaining, or null. */
+  const [inspectId, setInspectId] = useState<string | null>(null);
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
   const [paused, setPaused] = useState(false);
@@ -996,6 +1004,55 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, showToast, t, world],
   );
 
+  /**
+   * The inspector (P-6.3). It opens from a building's row in the Services panel or from the inspect
+   * tool on the map, and it explains one building; opening it puts any placement card away.
+   */
+  const openInspector = useCallback(
+    (recordId: string) => {
+      serviceCardRef.current = null;
+      setServiceCardId(null);
+      setArmedTool(null);
+      setInspectId(recordId);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** The inspect tool: press it again to put it away. */
+  const toggleInspectTool = useCallback(() => {
+    setArmedTool((current) => (current === SERVICE_INSPECT_TOOL ? null : SERVICE_INSPECT_TOOL));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  /** Buy the next extension of the building on screen: one charge, one undo step. */
+  const equipInspected = useCallback(() => {
+    if (!inspectId) return;
+    const plan = planServiceEquip(world, inspectId, { mode: world.meta.mode, money: world.treasury });
+    if (!plan) {
+      setInspectId(null);
+      return;
+    }
+    if (!plan.allowed) {
+      if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+      return;
+    }
+    const command = equipServiceCommand(world, plan);
+    if (!command) return;
+    busRef.current.execute(command);
+    afterHistory();
+    showToast(
+      plan.price > 0
+        ? t('toast.serviceEquipped', { name: t(plan.card.nameKey), cost: formatMoney(plan.price) })
+        : t('toast.serviceEquippedFree', { name: t(plan.card.nameKey) }),
+    );
+  }, [afterHistory, formatMoney, inspectId, reasonText, showToast, t, world]);
+
+  /** Arming any other tool puts the inspector away, and so does the panel switching. */
+  useEffect(() => {
+    if (armedTool && armedTool !== SERVICE_INSPECT_TOOL) setInspectId(null);
+  }, [armedTool]);
+
   /** One drag of pylons over empty land, priced by the tile (power.md §19). */
   const commitLine = useCallback(
     (tile: TileCoord | null) => {
@@ -1587,6 +1644,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
+      if (tool === SERVICE_INSPECT_TOOL) {
+        const record = serviceAtCell(world, tile);
+        if (!record) {
+          showToast(t('msg.services.inspectNone'));
+          return;
+        }
+        setInspectId(record.id);
+        return;
+      }
       if (tool === POWER_PLACE_TOOL) {
         commitUtility(tile);
         return;
@@ -1775,6 +1841,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const chooseCategory = useCallback((id: string) => {
     setJunctionOpen(null);
+    setInspectId(null);
     setOpenPanel((previous) => (previous === id ? null : id));
     if (id === 'bulldoze') setArmedTool('bulldoze');
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
@@ -2118,6 +2185,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         roadDragRef.current = null;
         trailRef.current = null;
         resetArc();
+        // The inspector is the topmost thing on screen: Esc puts it away first (P-6.3).
+        if (inspectId) {
+          setInspectId(null);
+          if (armedTool === SERVICE_INSPECT_TOOL) setArmedTool(null);
+          return;
+        }
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
@@ -2184,6 +2257,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   }, [
     armedTool,
     openPanel,
+    inspectId,
     paused,
     junctionOpen,
     confirmBox,
@@ -2482,6 +2556,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? moveLabel(preview.result)
       : preview.result.place
       ? placeLabel(preview.result)
+      : preview.result.inspect
+      ? t('service.inspectPill', { name: t(preview.result.inspect.nameKey) })
       : preview.result.service
       ? t('service.pill', {
           name: t(preview.result.service.nameKey),
@@ -2527,6 +2603,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
   // per world revision, so drawing it four times a second costs nothing.
   const utilityReport = solveUtilities(world);
+  // The Services panel and the inspector (P-6.3) read one solve of the city's coverage.
+  const serviceReport =
+    openPanel === 'services' || openPanel === 'parks' || inspectId ? cityCoverage(world) : null;
+  const inspection = inspectId && serviceReport ? inspectService(world, inspectId, serviceReport) : null;
   // The city's mood (P-5.4): the real number the fixed 100 used to stand for. Cached per change.
   const approval = approvalReport(world);
   const approvalHint =
@@ -2660,7 +2740,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         ))}
       </nav>
 
-      {openPanel === 'utilities' ? (
+      {inspection ? (
+        <InspectorPanel
+          inspection={inspection}
+          sandbox={world.meta.mode === 'sandbox'}
+          formatMoney={formatMoney}
+          onEquip={equipInspected}
+          onSwitch={() => switchPlacedService(inspection.id)}
+          onClose={() => setInspectId(null)}
+        />
+      ) : openPanel === 'utilities' ? (
         <UtilityPanel
           category={utilityCategory}
           pickedCardId={utilityCardId}
@@ -2795,14 +2884,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           mode={world.meta.mode}
           residents={world.population}
           money={world.treasury}
-          report={cityCoverage(world)}
+          report={serviceReport ?? cityCoverage(world)}
           records={world.services}
           liveLabel={preview?.result.service ? previewText : ''}
           liveAllowed={preview?.result.service ? preview.result.allowed : null}
+          inspectArmed={armedTool === SERVICE_INSPECT_TOOL}
           formatMoney={formatMoney}
           onService={chooseService}
           onPickCard={pickServiceCard}
           onSwitch={switchPlacedService}
+          onInspect={openInspector}
+          onInspectTool={toggleInspectTool}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel && cardsInCategory(openPanel).length > 0 ? (

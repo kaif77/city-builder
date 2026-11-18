@@ -275,7 +275,8 @@
     },
     "services": {
       "lastOne": "That was the only one of its service: nobody has it now.",
-      "maxEquip": "This building is fully equipped."
+      "maxEquip": "This building is fully equipped.",
+      "inspectNone": "No service building here. Click one of your schools, stations, clinics or parks."
     }
   },
   "demo": {
@@ -596,7 +597,9 @@
     "servicePlaced": "{name} built for {cost}.",
     "servicePlacedFree": "{name} built.",
     "serviceReady": "{name} is ready.",
-    "serviceRemoved": "Service building removed."
+    "serviceRemoved": "Service building removed.",
+    "serviceEquipped": "{name} extended · {cost}",
+    "serviceEquippedFree": "{name} extended"
   },
   "junction": {
     "popover": {
@@ -631,7 +634,8 @@
     "utility": "Utility",
     "powerLine": "Power line",
     "budget": "Budget",
-    "service": "Service building"
+    "service": "Service building",
+    "serviceEquip": "Service extension"
   },
   "road": {
     "help": "How road tools work",
@@ -1210,6 +1214,34 @@
     "police": "Police",
     "fire": "Fire",
     "deathcare": "Deathcare",
-    "parks": "Parks"
+    "parks": "Parks",
+    "inspect": "Inspect {name}",
+    "inspectTool": "Inspect a building",
+    "inspectPick": "Click a service building on the map to see what it does.",
+    "inspectPill": "Inspect {name}",
+    "inspector": {
+      "title": "What this building does",
+      "jobs": "Jobs: {n}",
+      "serves": "Covers {served} of {capacity}",
+      "reach": "Reach {n} m",
+      "reachCut": "Reach {n} m (was {base} m before the parking cut)",
+      "load": "Load {percent}%",
+      "parking": "Parking: {spaces} spaces for {needed} staff cars",
+      "parkingShort": "{n} spaces short — the reach is {percent}% smaller",
+      "parkingOk": "Enough parking",
+      "cost": "Built for {cost}",
+      "paid": "You paid {cost}",
+      "upkeep": "Upkeep {cost} a day at {percent}% funding",
+      "equip": "Extensions {level} of {max}",
+      "equipButton": "Add an extension · {cost}",
+      "equipFree": "Add an extension",
+      "equipNote": "An extension adds {reach}% reach and {capacity}% capacity, and raises its upkeep by {upkeep}%",
+      "engines": "Fire engines: {n}",
+      "landValue": "Land value bonus: {n}",
+      "badge": {
+        "overloaded": "Overloaded",
+        "full": "Fully equipped"
+      }
+    }
   }
 }

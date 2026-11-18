@@ -56,13 +56,18 @@ async function clickCell(page: Page, x: number, z: number) {
 async function services(page: Page) {
   return page.evaluate(() => {
     const world = (window as unknown as {
-      __terra: { world: { services: Array<{ id: string; cardId: string; daysLeft: number; switchedOff: boolean }> } };
+      __terra: {
+        world: {
+          services: Array<{ id: string; cardId: string; daysLeft: number; switchedOff: boolean; equipLevel: number }>;
+        };
+      };
     }).__terra.world;
     return world.services.map((record) => ({
       id: record.id,
       cardId: record.cardId,
       daysLeft: record.daysLeft,
       switchedOff: record.switchedOff,
+      equipLevel: record.equipLevel,
     }));
   });
 }
@@ -147,6 +152,64 @@ test.describe('Phase 6 — services', () => {
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(errors).toEqual([]);
+  });
+
+  test('the inspector explains a park, extensions raise its reach, and Esc puts it away', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+    await page.getByTestId('service-tab-parks').click();
+    await page.getByTestId('service-card-park').click();
+    const spot = await spotBesideRoad(page);
+    expect(spot).not.toBeNull();
+    await centerOn(page, spot!.x + 1, spot!.z + 1, 240);
+    await clickCell(page, spot!.x, spot!.z);
+    const placed = await services(page);
+    expect(placed).toHaveLength(1);
+    const id = placed[0].id;
+
+    // Finish the build, so the inspector explains a working building.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.waitForTimeout(250);
+
+    // Its row in the Services panel opens the inspector.
+    await page.getByTestId(`service-open-${id}`).click();
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
+    await expect(page.getByTestId('inspector-name')).toHaveText('Park');
+    await expect(page.getByTestId('inspector-reach')).toHaveText('Reach 500 m');
+    await expect(page.getByTestId('inspector-equip-level')).toHaveText('Extensions 0 of 2');
+
+    // The first extension: reach and places rise, one undo step buys it back.
+    await page.getByTestId('inspector-equip').click();
+    await expect(page.getByTestId('inspector-reach')).toHaveText('Reach 545 m');
+    await expect(page.getByTestId('inspector-equip-level')).toHaveText('Extensions 1 of 2');
+    expect((await services(page))[0].equipLevel).toBe(1);
+
+    // The second, and then it is fully equipped: no third extension.
+    await page.getByTestId('inspector-equip').click();
+    await expect(page.getByTestId('inspector-reach')).toHaveText('Reach 590 m');
+    await expect(page.getByTestId('inspector-equip')).toBeDisabled();
+    await expect(page.getByTestId('inspector-equip')).toHaveText('This building is fully equipped.');
+    expect((await services(page))[0].equipLevel).toBe(2);
+
+    await page.getByTestId('undo').click();
+    await expect(page.getByTestId('inspector-equip-level')).toHaveText('Extensions 1 of 2');
+    await expect(page.getByTestId('inspector-reach')).toHaveText('Reach 545 m');
+    expect((await services(page))[0].equipLevel).toBe(1);
+
+    // It fits a phone, and Esc puts it away back to the Services panel.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('tool-panel').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
     expect(errors).toEqual([]);
   });
 });
