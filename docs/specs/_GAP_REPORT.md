@@ -8,7 +8,7 @@ Nov 13, 2026 · documentation audit · documentation only, no code changed
 
 ## 2. Features in specs but not built yet
 
-**All 57.** Every spec in [README.md](README.md) is a draft, and none is built. The first to build are the Phase 0 specs: [hud-toolbar](hud-toolbar.md), [bulldoze-undo](bulldoze-undo.md), [languages](languages.md), [saves](saves.md), [day-night](day-night.md), [performance](performance.md).
+**All 57.** Every spec in [README.md](README.md) starts as a draft and is built phase by phase; the per-row Status column in that index is the authority (Phases 0–6 are tested, the Phase 7 specs approved and P-7.1 of them built). Written when all 57 were still drafts. The first to build are the Phase 0 specs: [hud-toolbar](hud-toolbar.md), [bulldoze-undo](bulldoze-undo.md), [languages](languages.md), [saves](saves.md), [day-night](day-night.md), [performance](performance.md).
 
 ## 3. Missing validation rules that are a risk right now (ordered by risk)
 

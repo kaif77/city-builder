@@ -1,6 +1,6 @@
 # Feature Specs — Index
 
-Every feature follows [`/docs/standards/FEATURE_STANDARD.md`](../standards/FEATURE_STANDARD.md) (21 aspects). Phase 0 code exists; specs for later features are still **drafts** waiting for owner approval. "Aspects" counts filled headings; all 57 have 21/21. Specs marked † inherit some aspects from a parent spec by link (e.g. Education → Services); those links count as filled.
+Every feature follows [`/docs/standards/FEATURE_STANDARD.md`](../standards/FEATURE_STANDARD.md) (21 aspects). Specs are approved phase by phase: the Phase 0–7 ones are approved (most of them built and tested), and a spec for a later phase is still a **draft** waiting for owner approval — the per-row Status column is the authority, not this sentence. "Aspects" counts filled headings; all 57 have 21/21. Specs marked † inherit some aspects from a parent spec by link (e.g. Education → Services); those links count as filled.
 
 Status values: draft → approved (owner signed) → built → tested.
 
@@ -38,9 +38,9 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Fire | [fire.md](fire.md) | 6, 10 | approved (2026-11-17, as written) · **built & tested 2026-11-18 for the Phase 6 slice** (risk, engines, water, ruins, layer, save; **spread stays Phase 10** as approved) | 21/21 |
 | Deathcare | [deathcare.md](deathcare.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (deaths, plots, cremation, three-day complaint, flat ground, memorial park, save v14) | 21/21 |
 | Parks & recreation | [parks.md](parks.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (coverage, crowding, land value and cap, trees/fields, generator, memorial park, layer; no save block needed) | 21/21 |
-| Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | draft | 21/21 |
-| Land value | [land-value.md](land-value.md) | 7 | draft | 21/21 |
-| Progression & unlocks | [progression.md](progression.md) | 7 | draft | 21/21 |
+| Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | approved (2026-11-18, as written; references checked and corrected) · **P-7.1 built 2026-11-18** (people, jobs, the four bars, Townsfolk panel; land value, levels and the chronicle still to come) | 21/21 |
+| Land value | [land-value.md](land-value.md) | 7 | approved (2026-11-18, as written; references checked and corrected) | 21/21 |
+| Progression & unlocks | [progression.md](progression.md) | 7 | approved (2026-11-18, as written; references checked and corrected) | 21/21 |
 | City info, advisors & feed | [city-info-feed.md](city-info-feed.md) | 8 | draft | 21/21 |
 | Industry, trade & neighbours | [industry-trade.md](industry-trade.md) | 9 | draft | 21/21 |
 | Disasters | [disasters.md](disasters.md) | 10 | draft | 21/21 |
@@ -67,6 +67,8 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
+
+**Phase 7 note (2026-11-18):** the owner approved `population-demand`, `land-value` and `progression` **as written**, which approves every answer they mark PROPOSED: a 60-minute commute limit, the 10 % homes-demand floor kept for the life of a city, unemployment at −10 approval and 0.25 % of people leaving a day with a 1 % home-loss cap, bands 0–39 / 40–69 / 70–85 / 86–100, seven stages at 0 / 100 / 1,000 / 4,000 / 10,000 / 25,000 / 60,000, no land-buying in v1, Tough thresholds × 1.25, a memorial park worth 2.5 once, the park cap +12 and the 32 m decoration radius. Before approving, every spec-vs-code reference in the three specs was checked; **eight were wrong or pointed at nothing yet** and are fixed: `balance.json → demand` and `balance.json → landValue` do not exist yet (today's demand numbers are `buildings.json → demand`), `stats.history[]` never existed (the record is `budget.economy.history[]`), `msg.lock.reward` is not in `en.json`, `progression.json` is a new file, `unlock{population|stage|reward}` is not a field (the real one is `unlockResidents`), the 32 m radius was credited to `parks.md` §2 instead of `balance.json → parks.decorRadiusMeters`, and the memorial-park line cited an unrecorded chat confirmation instead of DECISIONS 2026-11-18 — P-6.9 #4. Details: DECISIONS 2026-11-18 — Phase 7 approved.
 
 **Phase 4 note (2026-11-17):** the owner approved all six Phase 4 specs as written, with three corrections recorded
 in the specs and in `docs/DECISIONS.md`: **(1)** power, water and sewage **never block building** — they block

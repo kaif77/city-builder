@@ -1,5 +1,38 @@
 # Progress
 
+**P-7.1 people, jobs and the four demand bars (Freebuff, 2026-11-18, UNREVIEWED by Claude; awaiting commit):** the
+Phase 3 demand stand-in is gone. A new `src/engine/population.ts` keeps the city as counts, not citizens: every home's
+people are split into children, adults and seniors with the schooling they finished, every workplace says what jobs
+it offers and what schooling they ask for, and a worker is employed only when a job of their tier is inside the
+approved **60-minute commute** down the streets. `demandFor` was replaced **in place** and now delegates to the new
+model, so growth, the HUD and the 50-year test read the same four bars; its numbers moved out of `buildings.json`
+into a new `balance.json → demand` block (moved, not copied). The top bar has the four bars with their numbers,
+tooltips and trend arrows, and clicking the Population number opens the new **Townsfolk** panel (people, ages,
+employed, out of work, jobs filled, average commute, work per type, schooling, wealth, what to build next). Offices
+now read 0 % until a high school covers the city, as the spec says, and homes never fall below 10 %. **No save change
+and no migration:** every counter is derived, so save version 15 stays waiting for the first piece that really stores
+state. Two real problems were found and fixed while measuring: the job matching first left 436 of 660 workers
+unemployed beside 1,674 open jobs (it now tries the next-nearest workplace in passes), and `pollutionGrids` cost
+about 12 ms per call, which the daily demand pass turned into a 50-year test that could not finish (it is memoised on
+what the grids read; the 50-year run is 4.2 s). Files: `src/engine/population.ts` (new), `src/engine/buildings.ts`,
+`src/engine/approval.ts`, `src/engine/utilities.ts`, `src/data/{balance,buildings}.json`, `src/ui/DemandBars.tsx`
+(new), `src/ui/TownsfolkPanel.tsx` (new), `src/ui/GameScreen.tsx`, `src/i18n/locales/en.json`, `src/styles.css`,
+`src/engine/population.test.ts` (new, 15 cases), `src/ui/DemandBars.test.tsx` (new, 2 cases), `src/engine/education.test.ts`.
+Verified: lint, `tsc -b`, **1247 unit tests**, the build. **Not verified:** the browser suite and any look at the HUD in a browser. Details and five doubts
+for Claude: `docs/reviews/p-7.1-for-claude-review.md`; added to the Claude test queue.
+
+**Phase 7 approved and started (docs only, 2026-11-18):** the owner approved `population-demand`, `land-value`
+and `progression` as written, so every answer they mark PROPOSED is now an approved number (commute 60 minutes,
+homes floor 10 %, unemployment −10 and 0.25 %/day with a 1 % home cap, the four bands, the seven stages, no
+land-buying in v1, Tough × 1.25, memorial park 2.5 once, park cap +12, 32 m decoration radius). Before approval
+every spec-vs-code reference was checked; **eight were wrong or pointed at nothing yet** and are corrected in the
+three specs, with three more made precise, and all of it recorded in DECISIONS 2026-11-18 — Phase 7 approved. The
+only rule-level additions are two REVIEW lines: `land-value.md` §6 cannot name a `{district}` before Phase 13, and
+`population-demand.md` §10's "then weekly" history thinning is not built (the 365-day cap stays). `docs/phases/phase-7.md`
+now holds the plan: **P-7.1 to P-7.6** — the agent's proposal, **not yet agreed by the owner** (what the owner
+approved is the three specs), with **P-7.1 (people, jobs and the four demand bars) next** on the owner's "go".
+**No game code has changed** — the five-line plan was given and the phase waits for the owner's "go".
+
 **Services panel UI (Freebuff, 2026-11-18, UNREVIEWED by Claude; awaiting commit):** at the owner's request the
 Services menu now looks like the Buildings menu: a wide bar above the toolbar, a baked picture on every service
 card (27 PNGs rendered once from our own procedural service art), plain glyphs on the six service tabs, and the
