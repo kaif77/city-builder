@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — P-6.9 parks, land value and the area generator
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The eleven park items stay ordinary service cards**; walking reach, capacity and crowding come from the shared solve unchanged. | `parks.md` §2 asks for exactly the coverage the solve already does, and P-6.7/P-6.8 already proved the farthest-first rule. No second coverage model to keep in step. |
+| 2 | **Land value is a derived per-building number** (`parkLandValue`), capped at **12** (PROPOSED), because the grid arrives with Phase 7. A park adds its card value to every home it covers; the cap stops park spam (`parks.md` §8). | The pattern P-6.6/P-6.7/P-6.8 used. Nothing is stored, so Phase 7 can read the function and later own the grid without a migration. |
+| 3 | **Trees and fields add their own card value within 32 m** and cover nobody (`decoration-surfaces.md` §2's radius). | The §19 table gives them a land value and no places; this keeps field and tree placement meaningful without inventing coverage they do not have. |
+| 4 | **A memorial park gives 2.5, not a park's 5** (owner decision 2026-11-18) and keeps its +5 from `deathcareLandValue`. **Phase 7 must not credit the +5 twice.** | Smaller than a real park, as the owner asked, and one effect instead of two when the grid arrives. |
+| 5 | **The generator fills whole 2×2 blocks** of the drawn area, each a Park card, as one charge and one undo step; a drawn area smaller than 2×2 is refused with `msg.parks.tooSmall`. | `parks.md` §2/§3 gives the words and the size; whole blocks keep every park a legal card footprint, and one command keeps the stroke one undo step. An odd row or column of the drawn area stays empty — noted as a limit. |
+| 6 | **The generator is a drag tool of its own** (`PARK_AREA_TOOL`), armed by a **Fill an area** button in the parks tab, and added to the 3D scene's stroke list. | The zone brush's machinery is the only drag system we have; the scene's hard-coded tool list had to learn the new tool or the drag never started (found by the browser case). |
+| 7 | **A single click with the generator armed says “That area is too small for a park.”** and a click fired by a drag's release is swallowed. | The browser fires a click after every drag; without swallowing it, the click re-planned a 1×1 area and overwrote the real toast. |
+| 8 | **Parks do not affect approval yet.** | `parks.md` §7 lists approval through land value, but approval is derived from its own inputs and the land-value grid is Phase 7's; adding a park approval term now would duplicate a number Phase 7 will own. Recorded here as a deliberate gap. |
+| 9 | **Save stays at version 14.** | Parks are ordinary service records; the land-value bonus is derived. Nothing new to store, so no migration. |
+
 ## 2026-11-18 — P-6.8 deathcare, plots and the memorial park
 
 | # | Decision | Why / effect |

@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.8 are built and UNREVIEWED by Claude, P-6.9 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.9 are built and UNREVIEWED by Claude, P-6.10 (phase finish) next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,36 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.9 — parks, the land-value bonus and the Parks layer (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
+
+- **The eleven park items work.** Their §19 cost, places, reach and land value were already in the data;
+  this piece makes them behave through the shared solve: walking reach, the nearest homes served first,
+  and the farthest homes losing their place when a park is full.
+- **Parks raise land value, up to a cap.** The bonus is derived per building — a park's card value for every
+  home it covers, plus 0.2 or 1 for trees and fields within 32 m — and never goes above 12, so park spam
+  cannot run away. It is the number Phase 7's grid will read; nothing is stored. Approval is untouched.
+- **A memorial park counts as a park** (owner decision): a closed cemetery covers homes with a bonus of 2.5
+  instead of a park's 5, and keeps its own +5; DECISIONS and both specs warn Phase 7 not to credit it twice.
+- **The area generator**: Services → Parks → **Fill an area**, drag over at least 2×2 cells, and the game
+  fills it with parks — one charge, one undo step; a single cell is refused with “That area is too small
+  for a park.”
+- **The Parks layer**: “N of M homes are without a park · land value +X on average”, colour plus legend,
+  one plain sentence, the worst streets pinned, and **Build parks…** opening Services on its parks tab.
+- **Save stays at version 14** — parks are ordinary service records; a version 14 city loads unchanged.
+
+*Checks*: lint clean · `tsc -b` clean · **1224 unit tests / 70 files** (9 new in `parks.test.ts`) ·
+`npm run build` OK · `tests/e2e/phase6.spec.ts` **10 passed** with one worker (new case: pocket park covers
+2 of 4 homes → the Parks layer → layer button opens parks → a drawn 4×4 area builds 4 parks → 375 px) ·
+played at 1440 px and 375 px with an empty console and looked at `docs/reviews/img/p69-*.png`.
+
+*Bugs found while testing (fixed)*: the 3D scene only started a stroke for its hard-coded tool list, so the
+parks drag did nothing until `PARK_AREA_TOOL` joined it; the click the browser fires on release re-ran the
+generator and replaced the “4 parks built” toast with “That area is too small”; the layer headline showed
+`{value}` until the panel's variable list was matched.
+
+*Known limits*: no visitor art or birds (Phase 13); crowds are shown by coverage, not by people on the map;
+a park's tree decoration is art, so the generator places parks, not individual trees.
 
 **P-6.8 — deathcare, plots and the memorial park (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
 
