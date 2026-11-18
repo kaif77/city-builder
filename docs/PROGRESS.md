@@ -1,5 +1,54 @@
 # Progress
 
+**PHASE 9 DONE — industry, trade and the neighbourhood (Freebuff, 2026-11-18, all six pieces; P-9.1 … P-9.6
+UNREVIEWED by Claude; awaiting commit and the owner's "Approve phase 9"):**
+the city now makes goods, sells them, and talks to the towns next door. **P-9.1** nine placed industry cards
+(open fields, food plant, managed wood, sawmill, ore mine, steel works, oil well, refinery, general factory) and
+the five chains in a new `trade.json`; a raw card is refused off its resource, oil yields half because no map has a
+deposit, and ore/oil run out after twenty years. **P-9.2** one warehouse of goods; shops pull two a day, and an
+empty shelf halves shop income and posts "Shelves are empty". **P-9.3** trade over the map edge on the existing
+city-link check: goods sell above a quarter-full warehouse, raw imports are a cost, Tough adds ×1.3 to what the
+city buys, and the Budget overview has a **Trade** line. **P-9.4** three seeded neighbour towns (2–4 in data),
+population, tax, a mood at the 0 / 30 score lines with visible reasons, the cross-border commute, news events, and
+the left rail's **Region** button live at last — Towns, Deals, Industry and Manager tabs, at 1440 px and 375 px.
+**P-9.5** deals every fifteen days with a three-day deadline: Help (+15), Decline (−5), leaving it unanswered
+(−13), a 30 % reserved-capacity cap, 2× base prices, and the player's own ±1 / ±10 contracts with Sell and Hand
+over. **P-9.6** joint projects (15,000 ◉, +10 score, −5 % town commute, +10 % target), the outfall's −8 once, save
+version **17** (`industry`, `trade`, `towns`), this report and the reference comparison.
+**Verified:** lint clean, `tsc -b` clean, **1,402 unit tests in 84 files**, `npm run build` clean, and
+`npx playwright test tests/e2e/phase9.spec.ts --workers=1` **3 passed** (Towns, Deals/Industry/Manager, and the
+375 px fit, every case with an empty console). The five Phase 8 browser cases were re-run after the rail change and
+pass (5 passed).
+**Acceptance checklist:** (1) all four chains plus a general factory, every number in data — done; (2) goods and
+empty shelves with the approved −50 % — done; (3) import/export only with an edge connection, Tough prices,
+a Budget Trade line — done; (4) 2–4 towns with mood, score reasons, commuters, competition and events — done;
+(5) deals with Help/Decline/deadline, the 30 % cap and the approved relationship numbers — done; (6) joint
+projects and the outfall note — done; (7) save 17 with all three blocks and a v16 load — done; (8) the Region screen
+on the rail, feed posts through Phase 8's rules, phone layout — done.
+**Assumed, owner to confirm:** the import 1.5 / export 0.9 multipliers, the quarter-full export line, two goods a
+shop a day, all chain outputs and town targets/tax, the 45-day events, the 60-day project offer, 3 % commuters and
+the 6,000 manager lock. All of it is in `trade.json`.
+**Open issues:** chain art is the existing parametric/approved-model stand-in until Phase 13; the Industry tab sits
+inside the Region panel (the spec names a separate panel); a landlocked city still runs processors on imported raw
+for free at the chain level, although the ledger now charges for it; and the utility report does not yet reflect
+deals or contracts, so a sale reserves and pays but does not drop the shown supply, and a hand-over does not shrink
+the shown shortage. Details:
+`docs/reviews/p-9.{1,2,3,4,5,6}-for-claude-review.md`, `docs/reviews/phase-9-vs-reference.md`; six rows in the
+Claude test queue.
+
+**PHASE 9 FOLLOW-UP — projects, the Deals tab and the review (Freebuff, 2026-11-18, UNREVIEWED by Claude):** a joint
+project now raises **both** growth targets: the town's target on Chip in and our own homes demand by the same 10 %
+while it runs or stands (`jointGrowthPercent`). The **Deals tab works on day one**: town deals and contracts no longer
+need a map-edge road (only goods do), Sell is capped by the real spare, Hand over by the shortage, and two sell
+contracts can no longer promise the same capacity. The review also fixed three money/save gaps: the edge now takes
+sold goods **out of the warehouse** once at the close (`exportSurplus`), a declined project empties the card and can
+come back after 60 days, and save **17 → 18** migrates the old trade shape (drops the unused `balance`/`lastDay`, adds `outfallNoticed`) and cleans junk instead of trusting it (one whole-number contract per resource,
+sanitised reasons/events/projects, a target never below the people, no reused deal ids; the unused trade `balance`
+and `lastDay` fields are gone). **Verified:** lint, `tsc -b`, build all clean; **1,405 unit tests in 84 files** (region now 20, save now 32, including
+the old-shape v17 fixture); `phase9.spec.ts` 3 passed and `phase5.spec.ts` 8 passed, every case with an empty console.
+The money path was reviewed: `tradeParts` now splits the day's trade once for both the quote and the panel, and
+`exportSurplus` is a side effect at the close only, so nothing is counted or sold twice.
+
 **PHASE 8 DONE — the feed and the advisors (Freebuff, 2026-11-18, all five pieces; P-8.1 … P-8.5 UNREVIEWED by Claude; awaiting commit and the owner's "Approve phase 8"):**
 the city talks back. **P-8.1** the mood goes into the day record, three data files land (`personas.json` with the
 spec's twelve names and handles, `feed-templates.json` with 25 templates, `quests.json`), and a new
