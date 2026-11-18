@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.9 are built and UNREVIEWED by Claude, P-6.10 (phase finish) next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.9 are built and UNREVIEWED by Claude; **P-6.10 finished the phase on 2026-11-18** — the phase is waiting for your play and approval. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,46 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**Phase 6 — Services: DONE (built 2026-11-18, UNREVIEWED by Claude; awaiting the owner's play and approval).**
+
+How to play: `npm run dev` and open the printed address (Classic, Green Valley). Services are on **C**;
+**K** opens Parks; map layers on the Layers panel; the Budget panel on **B** has a funding slider per service.
+
+**What the phase added**
+
+- **A shared coverage engine**: capacity in people, three reach modes (`road`, `foot`, `radius`), nearest
+  first and the farthest losing its place, funding that halves capacity at 50 %, extensions, parking, the
+  switch, and a per-building inspector whose numbers come from the same solve.
+- **Six services**: police and a crime grid; firefighters, engines, water and ruins; a sickness model with
+  clinics and hospitals; pupils, terms and graduation; deaths, cemetery plots, crematoria and memorial
+  parks; and eleven park items with a drawn-area generator.
+- **Five service layers** (Crime, Firefighters, Health, Education, Parks), each with a headline, a legend,
+  one plain sentence, pinned worst streets and a build shortcut — the layer list is now complete.
+- **The parks land-value bonus**, capped and derived, ready for Phase 7's grid.
+- **Save versions 9 → 14**, each migrated and tested; a version 8 city still loads.
+- **The 50-year balance test now runs with services** in the sample: ◉ 48.3 M, 825 residents, no warning.
+
+**Acceptance checklist**
+
+- [x] Every Phase 6 spec built and marked **tested** in `docs/specs/README.md` (fire's spread stays Phase 10,
+      as approved; police signals and traffic are Phase 11; the land-value grid is Phase 7).
+- [x] Every rule row in `docs/phases/phase-6.md` has a named test — table in
+      `docs/reviews/phase-6-vs-reference.md` §2. Three gaps found at the finish and closed: the foot reach
+      mode had no test, no single test covered every layer's shape, and the 50-year sample had no services.
+- [x] lint clean · `tsc -b` clean · **1228 unit tests / 72 files** · Phase 6 browser suite **10 passed** ·
+      `npm run build` clean · played at 1440 px and 375 px with an empty console.
+- [x] Reference comparison written: 11 rows equal, 4 above, 1 below (advisors, owned by Phase 8).
+- [ ] **Owner has played the build and approves the phase.**
+
+**Known issues and decisions for you**
+
+1. The **48-million-by-year-50** finding is unchanged with services costed in; it stays your call.
+2. **Advisors and the news feed** do not react to services yet — Phase 8 by spec.
+3. **Land value** is a derived per-building number (cap 12, memorial park 2.5); Phase 7 turns it into a grid
+   and must not credit the memorial park's +5 twice.
+4. **Fire spread** is Phase 10 and **traffic/signals** Phase 11, both by their approved specs.
+5. Parks do **not** touch approval yet (recorded in DECISIONS P-6.9).
 
 **P-6.9 — parks, the land-value bonus and the Parks layer (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
 

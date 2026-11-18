@@ -31,13 +31,13 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Loans & credit rating | [loans-credit.md](loans-credit.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.5; P-5.8 adds the ladder's −1 step) | 21/21 |
 | Approval & happiness | [approval.md](approval.md) | 5 | approved (2026-11-17) · built & tested 2026-11-17 (P-5.4; P-5.8 adds the −3 warning hit) | 21/21 |
 | Policies & decrees | [policies.md](policies.md) | 5 | approved · built & tested (P-5.6, 2026-11-17) | 21/21 |
-| Services (shared) | [services.md](services.md) | 6 | approved (2026-11-17, as written) | 21/21 |
-| Education | [education.md](education.md) † | 6 | approved (2026-11-17, as written) | 21/21 |
-| Health | [health.md](health.md) † | 6 | approved (2026-11-17, as written) | 21/21 |
-| Police & crime | [police.md](police.md) † | 6 | approved (2026-11-17, as written) | 21/21 |
-| Fire | [fire.md](fire.md) | 6, 10 | approved (2026-11-17, as written; spread is Phase 10) | 21/21 |
-| Deathcare | [deathcare.md](deathcare.md) † | 6 | approved (2026-11-17, as written) | 21/21 |
-| Parks & recreation | [parks.md](parks.md) † | 6 | approved (2026-11-17, as written) | 21/21 |
+| Services (shared) | [services.md](services.md) | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (Phase 6 slice: coverage, funding, reach modes, switch, equip, parking, inspector, save; hourly recalculation is Phase 11 and reads fresh on every solve) | 21/21 |
+| Education | [education.md](education.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (levels, terms, library, university lock, Tough/Sandbox, layer, save) | 21/21 |
+| Health | [health.md](health.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (sickness, dirty water, seven-day exodus, approval, layer, save) | 21/21 |
+| Police & crime | [police.md](police.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (grid, coverage, approval, layer, save; signals and patrol routing are Phase 11) | 21/21 |
+| Fire | [fire.md](fire.md) | 6, 10 | approved (2026-11-17, as written) · **built & tested 2026-11-18 for the Phase 6 slice** (risk, engines, water, ruins, layer, save; **spread stays Phase 10** as approved) | 21/21 |
+| Deathcare | [deathcare.md](deathcare.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (deaths, plots, cremation, three-day complaint, flat ground, memorial park, save v14) | 21/21 |
+| Parks & recreation | [parks.md](parks.md) † | 6 | approved (2026-11-17, as written) · **built & tested 2026-11-18** (coverage, crowding, land value and cap, trees/fields, generator, memorial park, layer; no save block needed) | 21/21 |
 | Population, jobs & demand | [population-demand.md](population-demand.md) | 7 | draft | 21/21 |
 | Land value | [land-value.md](land-value.md) | 7 | draft | 21/21 |
 | Progression & unlocks | [progression.md](progression.md) | 7 | draft | 21/21 |

@@ -1,6 +1,6 @@
 # Phase 7 — People and demand
 
-Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **waiting for the owner to approve three specs** (population-demand, land-value, progression) · Plan source: *Agent Build Spec — Original City Builder.md* section 11
 
 **Goal:** Households, jobs, education effect, demand bars, land value, stages and unlocks, chronicle, building levels.
 
@@ -10,11 +10,11 @@ Every spec below must be **approved** before building starts and **tested** befo
 
 | Spec | Status |
 | --- | --- |
-| [population-demand](../specs/population-demand.md) | draft |
-| [land-value](../specs/land-value.md) | draft |
-| [progression](../specs/progression.md) | draft |
-| [buildings](../specs/buildings.md) | draft |
-| [map-layers](../specs/map-layers.md) | draft |
+| [population-demand](../specs/population-demand.md) | **draft — needs the owner's approval** |
+| [land-value](../specs/land-value.md) | **draft — needs the owner's approval** |
+| [progression](../specs/progression.md) | **draft — needs the owner's approval** |
+| [buildings](../specs/buildings.md) | tested (Phase 3 slice; Phase 7 adds levels and decline) |
+| [map-layers](../specs/map-layers.md) | built & tested (Phase 4 utility layers, Phase 6 service layers; Phase 7 adds land value) |
 
 ## Done when
 
