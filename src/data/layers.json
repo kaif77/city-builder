@@ -97,6 +97,21 @@
         "layer.crime.legend.3",
         "layer.crime.legend.4"
       ]
+    },
+    {
+      "id": "fire",
+      "nameKey": "layer.fire.name",
+      "sentenceKey": "layer.fire.sentence",
+      "ramp": "problem",
+      "buildCategory": "services",
+      "buildTab": "fire",
+      "buildLabelKey": "layer.fire.build",
+      "legend": [
+        "layer.fire.legend.0",
+        "layer.fire.legend.1",
+        "layer.fire.legend.2",
+        "layer.fire.legend.3"
+      ]
     }
   ]
 }

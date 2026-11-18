@@ -10,6 +10,7 @@ import type { ZoneLot } from './lots';
 import type { BuildingRecord } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
+import type { FireRecord, RuinRecord } from './fire';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -178,9 +179,13 @@ export class TerrainWorld {
    * first use by `crime.ts` and saved with the city. Saved.
    */
   crimeGrid: Float32Array | null = null;
+  /** Buildings on fire, and the burnt footprints the fire left behind (P-6.5). Saved. */
+  fires: FireRecord[] = [];
+  ruins: RuinRecord[] = [];
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;
+  private fireRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -392,6 +397,14 @@ export class TerrainWorld {
 
   touchCrime(): void {
     this.crimeRevisionCounter += 1;
+  }
+
+  get fireRevision(): number {
+    return this.fireRevisionCounter;
+  }
+
+  touchFires(): void {
+    this.fireRevisionCounter += 1;
   }
 
   touchServices(): void {

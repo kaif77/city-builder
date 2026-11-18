@@ -430,6 +430,27 @@ button.primary:hover:not(:disabled) {
   color: var(--paper);
   font-size: 0.85rem;
   box-shadow: var(--shadow);
+  /* A toast can carry one action (P-6.5's Show button): the words and the button sit in a row
+     with a gap, so the button never covers the last words (it did, before this). */
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(92vw, 32rem);
+}
+
+.toast-action {
+  flex: 0 0 auto;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--paper);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 /* Overlays */

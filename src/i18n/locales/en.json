@@ -19,7 +19,8 @@
     "save": "Save",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "more": "More"
+    "more": "More",
+    "show": "Show"
   },
   "language": {
     "label": "Language",
@@ -278,6 +279,9 @@
       "lastOne": "That was the only one of its service: nobody has it now.",
       "maxEquip": "This building is fully equipped.",
       "inspectNone": "No service building here. Click one of your schools, stations, clinics or parks."
+    },
+    "fire": {
+      "alreadyBurning": "That building is already on fire."
     }
   },
   "demo": {
@@ -600,7 +604,11 @@
     "serviceReady": "{name} is ready.",
     "serviceRemoved": "Service building removed.",
     "serviceEquipped": "{name} extended · {cost}",
-    "serviceEquippedFree": "{name} extended"
+    "serviceEquippedFree": "{name} extended",
+    "fireStarted": "Fire! {name} is burning",
+    "fireSpread": "The fire spread to {n} more buildings",
+    "fireOut": "The fire in {name} is out",
+    "fireRuin": "{name} burned down"
   },
   "junction": {
     "popover": {
@@ -1013,6 +1021,18 @@
         "2": "Some crime",
         "3": "Rough area",
         "4": "High crime"
+      }
+    },
+    "fire": {
+      "name": "Fire",
+      "sentence": "A fire station covers the buildings its engines can reach along the roads; without one, a fire jumps to the neighbours every hour.",
+      "headline": "{n} of {total} buildings are on fire · {uncovered} have no fire station in reach",
+      "build": "Build fire…",
+      "legend": {
+        "0": "Covered by a station",
+        "1": "In reach of an engine",
+        "2": "No station in reach",
+        "3": "On fire"
       }
     }
   },

@@ -13,6 +13,7 @@ import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh } from './buildingMesh';
+import { buildFireMesh } from './fireMesh';
 import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
 import { buildLayerMesh } from './layerMesh';
@@ -64,6 +65,8 @@ interface Props extends SceneHandlers {
   layerId: LayerId | null;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
+  /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
+  focus?: { x: number; z: number; zoom: number; signal: number };
 }
 
 interface SceneHooks {
@@ -71,6 +74,7 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
+  goTo: (x: number, z: number, zoom: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
 }
@@ -169,6 +173,7 @@ export function CityScene(props: Props) {
     setLight: () => {},
     setElevation: () => {},
     goHome: () => {},
+    goTo: () => {},
     hidePreview: () => {},
     refreshPreview: () => {},
   });
@@ -374,6 +379,27 @@ export function CityScene(props: Props) {
       serviceVersion = world.serviceRevision;
       serviceMesh.geometry.dispose();
       serviceMesh.geometry = toGeometry(buildServiceMesh(world));
+      needsDraw = true;
+    };
+
+    // Fire (P-6.5): flames and smoke over what is burning, and a scorched pad where a ruin stands.
+    // One draw call, rebuilt only when a fire starts, goes out or becomes a ruin.
+    const fireMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    const fireMesh = new THREE.Mesh(new THREE.BufferGeometry(), fireMaterial);
+    fireMesh.frustumCulled = false;
+    fireMesh.renderOrder = 6;
+    scene.add(fireMesh);
+    let fireVersion = -1;
+    const syncFires = () => {
+      if (fireVersion === world.fireRevision) return;
+      fireVersion = world.fireRevision;
+      fireMesh.geometry.dispose();
+      fireMesh.geometry = toGeometry(buildFireMesh(world));
       needsDraw = true;
     };
 
@@ -994,6 +1020,10 @@ export function CityScene(props: Props) {
 
     // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
     let flight: { x: number; z: number; zoom: number } | null = null;
+    /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
+    const goTo = (x: number, z: number, zoom: number) => {
+      flight = { x: x * m - half, z: z * m - half, zoom };
+    };
     const onDoubleClick = (event: MouseEvent) => {
       if (propsRef.current.armedTool) return;
       const tile = tileAt(event.clientX, event.clientY);
@@ -1105,6 +1135,7 @@ export function CityScene(props: Props) {
         needsDraw = true;
       },
       goHome,
+      goTo,
       refreshPreview,
       hidePreview: () => {
         hidePreview();
@@ -1135,6 +1166,12 @@ export function CityScene(props: Props) {
       syncLots();
       syncBuildings();
       syncServices();
+      syncFires();
+      if (world.fires.length > 0) {
+        // A slow breath on the flames, so a fire reads as living without costing a frame more.
+        fireMaterial.opacity = 0.78 + 0.14 * Math.sin(now / 120);
+        needsDraw = true;
+      }
       syncUtilities();
       syncLayer();
       if (world.dirtyChunks.size > 0) {
@@ -1233,6 +1270,8 @@ export function CityScene(props: Props) {
       zoneMaterial.dispose();
       lotMarkers.geometry.dispose();
       lotMaterial.dispose();
+      fireMesh.geometry.dispose();
+      fireMaterial.dispose();
       buildingMesh.geometry.dispose();
       buildingMaterial.dispose();
       gridMat.dispose();
@@ -1261,6 +1300,15 @@ export function CityScene(props: Props) {
   useEffect(() => {
     if (props.homeSignal > 0) hooksRef.current.goHome();
   }, [props.homeSignal]);
+
+  const focusX = props.focus?.x;
+  const focusZ = props.focus?.z;
+  const focusZoom = props.focus?.zoom;
+  const focusTick = props.focus?.signal ?? 0;
+  useEffect(() => {
+    if (focusTick <= 0 || focusX === undefined || focusZ === undefined || focusZoom === undefined) return;
+    hooksRef.current.goTo(focusX, focusZ, focusZoom);
+  }, [focusTick, focusX, focusZ, focusZoom]);
 
   useEffect(() => {
     if (props.previewSignal) hooksRef.current.refreshPreview();

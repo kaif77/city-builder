@@ -21,6 +21,22 @@
     "maxSteps": 100,
     "restoreResidentsWithinGameHours": 1
   },
+  "fire": {
+    "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
+    "riskPerDay": 0.0005,
+    "industryRisk": 2,
+    "abandonedRisk": 3,
+    "spreadMeters": 8,
+    "spreadChancePerHour": 0.3,
+    "stormSpread": 0.5,
+    "douseMinutes": 15,
+    "noWaterDouse": 2,
+    "ruinMinutes": 180,
+    "repairDays": 1,
+    "engineKmh": 40,
+    "maxFires": 50,
+    "modes": { "tough": 1.5 }
+  },
   "hud": {
     "updatesPerSecond": 4,
     "labelsHideBelowPx": 900

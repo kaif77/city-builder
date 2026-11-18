@@ -52,6 +52,7 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
               metres: view.extra.metres ?? 0,
               average: view.extra.average ?? 0,
               covered: view.extra.covered ?? 0,
+              uncovered: view.extra.uncovered ?? 0,
             })}
           </p>
           <p className="zone-note" data-testid="layer-sentence">

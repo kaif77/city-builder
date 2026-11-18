@@ -368,4 +368,168 @@ test.describe('Phase 6 — services', () => {
     expect(after).toBeLessThan(before);
     expect(errors).toEqual([]);
   });
+  test('a fire burns in the street, the alert flies there, and a fire house puts it out', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // Four homes beside the street, a water tower and a wind turbine for the fire house, and a free
+    // 2x2 spot for it near the homes. The homes and the plants are seeded because their own flows
+    // belong to P-3.4's and Phase 4's cases; the fire house is built through the real panel.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => { id: string } | null;
+            buildings: unknown[];
+            utilities: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const placed: Array<{ x: number; z: number }> = [];
+      for (const value of w.roadCells) {
+        if (placed.length >= 4) break;
+        const x = value % w.size;
+        const z = Math.floor(value / w.size);
+        const hz = z + 1;
+        if (!w.inBounds(x, hz) || w.occupantAt(x, hz) || w.isWater(x, hz)) continue;
+        if (w.roadCells.has(hz * w.size + x)) continue;
+        w.buildings.push({
+          id: `fire-h${placed.length}`,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'zone.type.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: x,
+          z0: hz,
+          x1: x,
+          z1: hz,
+          cells: [{ x, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 40,
+          residents: 40,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'N',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 40;
+        placed.push({ x, z: hz });
+      }
+      const plant = (cardId: string, x0: number, z0: number) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < 2; dz += 1) for (let dx = 0; dx < 2; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId: cardId === 'windTurbine' ? 'power' : 'water',
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + 1,
+          z1: z0 + 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      const first = placed[0];
+      let spot: { x: number; z: number } | null = null;
+      for (let dz = -3; dz <= 3 && !spot; dz += 1) {
+        for (let dx = -3; dx <= 3 && !spot; dx += 1) {
+          const x = first.x + dx;
+          const z = first.z + dz;
+          if (!w.inBounds(x + 1, z) || !w.inBounds(x, z + 1) || !w.inBounds(x + 1, z + 1)) continue;
+          let free = true;
+          for (let zz = z; zz <= z + 1 && free; zz += 1) {
+            for (let xx = x; xx <= x + 1 && free; xx += 1) {
+              if (w.isWater(xx, zz) || w.occupantAt(xx, zz) || w.roadCells.has(zz * w.size + xx)) free = false;
+            }
+          }
+          if (!free) continue;
+          let touches = false;
+          for (let zz = z - 1; zz <= z + 2 && !touches; zz += 1) {
+            for (let xx = x - 1; xx <= x + 2 && !touches; xx += 1) {
+              if (w.roadCells.has(zz * w.size + xx)) touches = true;
+            }
+          }
+          if (touches) spot = { x, z };
+        }
+      }
+      if (spot) {
+        plant('waterTower', spot.x + 2, spot.z + 2);
+        plant('windTurbine', spot.x + 2, spot.z - 1);
+        w.touchUtilities();
+      }
+      return { homes: placed.length, spot };
+    });
+    expect(seed.homes).toBe(4);
+    expect(seed.spot).not.toBeNull();
+
+    // The Fire layer says nothing is burning and offers its own build button.
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-fire').click();
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'fire');
+    await expect(page.getByTestId('layer-headline')).toContainText('0 of 4');
+    await expect(page.getByTestId('layer-build')).toHaveText('Build fire…');
+
+    // The button opens Services on its fire tab, and a fire house goes down beside the homes.
+    await page.getByTestId('layer-build').click();
+    await expect(page.getByTestId('service-tab-fire')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('service-card-volunteerFireHouse').click();
+    await centerOn(page, seed.spot!.x + 1, seed.spot!.z + 1, 240);
+    await clickCell(page, seed.spot!.x, seed.spot!.z);
+    expect(await services(page)).toHaveLength(1);
+    // Two construction days, then it is open.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.waitForTimeout(200);
+
+    // A fire in the first home: the alert names it and offers to fly there.
+    const lit = await page.evaluate(() =>
+      (window as unknown as { __terraFires: { ignite: (id: string) => boolean } }).__terraFires.ignite('fire-h0'),
+    );
+    expect(lit).toBe(true);
+    await expect(page.getByTestId('toast')).toContainText('Fire!');
+    await page.getByTestId('toast-show').click();
+    await expect(page.getByTestId('toast')).toHaveCount(0);
+
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-fire').click();
+    await expect(page.getByTestId('layer-headline')).toContainText('1 of 4');
+
+    // A day later the engines have put it out and the home is standing.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(1));
+    await page.waitForTimeout(250);
+    const state = await page.evaluate(() => {
+      const hook = window as unknown as { __terraFires: { report: () => { burning: number } } };
+      return hook.__terraFires.report();
+    });
+    expect(state.burning).toBe(0);
+    // The Fire layer is still open, and says the street is quiet again.
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'fire');
+    await expect(page.getByTestId('layer-headline')).toContainText('0 of 4');
+    expect(errors).toEqual([]);
+  });
 });

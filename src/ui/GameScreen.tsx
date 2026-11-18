@@ -72,6 +72,7 @@ import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { advanceCrimeDays } from '../engine/crime';
+import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -210,6 +211,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [history, setHistory] = useState(0);
   const [preview, setPreview] = useState<{ result: PreviewResult; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** Where a toast's Show button flies the camera (P-6.5: the alert for a fire). */
+  const [toastFocus, setToastFocus] = useState<TileCoord | null>(null);
+  const [focusSignal, setFocusSignal] = useState(0);
   const [brush, setBrush] = useState<BrushState>({
     brushKey: TERRAIN.brush.defaultSize,
     strength: TERRAIN.brush.defaultStrength,
@@ -386,6 +390,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
+  const fireDayRef = useRef(clockRef.current.day);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -517,7 +522,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const canUndo = useMemo(() => history >= 0 && busRef.current.canUndo(), [history]);
   const canRedo = useMemo(() => history >= 0 && busRef.current.canRedo(), [history]);
 
-  const showToast = useCallback((text: string) => setToast(text), []);
+  const showToast = useCallback((text: string, focus?: TileCoord | null) => {
+    setToast(text);
+    setToastFocus(focus ?? null);
+  }, []);
 
   /** The numbers every junction plan needs, read fresh from the world (C-2.3 / F-2.3). */
   const junctionOptions = useCallback(
@@ -636,6 +644,33 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       const servicesReady = advanceServiceDays(world, days);
       // Crime moves on the same clock (P-6.4): a week to climb when the police cannot help (§4).
       if (advanceCrimeDays(world, days)) setRevision((value) => value + 1);
+      // Fire burns in minutes, not days (P-6.5): the risk roll happens at midnight, but the same
+      // clock that grows the city lets a fire spread, be reached by the engines, and go out.
+      const fires = stepFires(world, days * MINUTES_PER_DAY, { day: clockRef.current.day });
+      const nameOf = (id: string) => {
+        const building = world.buildings.find((item) => item.id === id);
+        return building ? t(building.nameKey) : t('zone.type.homes');
+      };
+      if (fires.started.length > 0) {
+        const caught = fires.started[0];
+        const building = world.buildings.find((item) => item.id === caught.buildingId);
+        showToast(
+          t('toast.fireStarted', { name: nameOf(caught.buildingId) }),
+          building ? { x: building.x0, z: building.z0 } : null,
+        );
+        if (fires.started.length > 1) showToast(t('toast.fireSpread', { n: fires.started.length - 1 }));
+        afterHistory();
+      }
+      if (fires.out.length > 0) {
+        showToast(t('toast.fireOut', { name: nameOf(fires.out[0].buildingId) }));
+        afterHistory();
+      }
+      if (fires.ruined.length > 0) {
+        const ruin = fires.ruined[0];
+        showToast(t('toast.fireRuin', { name: t(ruin.nameKey ?? 'zone.type.homes') }), { x: ruin.x0, z: ruin.z0 });
+        afterHistory();
+      }
+      if (fires.repaired.length > 0) afterHistory();
       if (servicesReady.length > 0) {
         const last = servicesReady[servicesReady.length - 1];
         showToast(t('toast.serviceReady', { name: t(serviceCard(last.cardId)?.nameKey ?? 'bar.services') }));
@@ -709,6 +744,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     afterHistory();
   }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
 
+  // Fire risk rolls once a day (fire.md §2): every built building, one roll, and the city says so.
+  useEffect(() => {
+    const days = clock.day - fireDayRef.current;
+    if (days <= 0) return;
+    fireDayRef.current = clock.day;
+    const started = rollFires(world, days, { day: clock.day, minute: clock.minute });
+    if (started.length === 0) return;
+    const building = world.buildings.find((item) => item.id === started[0].buildingId);
+    showToast(
+      t('toast.fireStarted', { name: t(building?.nameKey ?? 'zone.type.homes') }),
+      building ? { x: building.x0, z: building.z0 } : null,
+    );
+    if (started.length > 1) showToast(t('toast.fireSpread', { n: started.length - 1 }));
+    afterHistory();
+  }, [afterHistory, clock.day, clock.minute, showToast, t, world]);
+
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
   useEffect(() => {
@@ -739,8 +790,36 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   useEffect(() => {
     lotAgesRef.current = {};
     lotDayRef.current = clockRef.current.day;
+    fireDayRef.current = clockRef.current.day;
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
   }, [world]);
+
+  // Test hook for fires, like __terraLots: it starts a real fire (the same guard the disaster
+  // Fire tool will use) and runs real minutes, so a browser case never waits for a risk roll.
+  useEffect(() => {
+    const holder = window as unknown as { __terraFires?: unknown };
+    const hook = {
+      ignite: (buildingId: string) => {
+        const fire = startFire(world, buildingId, { day: clockRef.current.day, minute: clockRef.current.minute });
+        if (!fire) {
+          showToast(t(ALREADY_BURNING_KEY));
+          return false;
+        }
+        const building = world.buildings.find((item) => item.id === buildingId);
+        showToast(
+          t('toast.fireStarted', { name: building ? t(building.nameKey) : t('zone.type.homes') }),
+          building ? { x: building.x0, z: building.z0 } : null,
+        );
+        return true;
+      },
+      step: (minutes: number) => stepFires(world, minutes, { day: clockRef.current.day }),
+      report: () => fireReport(world),
+    };
+    holder.__terraFires = hook;
+    return () => {
+      if (holder.__terraFires === hook) delete holder.__terraFires;
+    };
+  }, [showToast, t, world]);
 
   const finishStroke = useCallback(
     (tile?: TileCoord | null) => {
@@ -2642,6 +2721,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         clock={clock}
         elevation={elevation}
         homeSignal={homeSignal}
+        focus={
+          toastFocus
+            ? { x: toastFocus.x, z: toastFocus.z, zoom: 180, signal: focusSignal }
+            : undefined
+        }
         layerId={layerId}
         getPreview={getPreview}
         onPreview={handlePreview}
@@ -3032,7 +3116,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       {toast ? (
         <div className="toast" data-testid="toast" role="status">
-          {toast}
+          <span>{toast}</span>
+          {toastFocus ? (
+            <button
+              type="button"
+              className="toast-action"
+              data-testid="toast-show"
+              onClick={() => {
+                setFocusSignal((value) => value + 1);
+                setToast(null);
+              }}
+            >
+              {t('common.show')}
+            </button>
+          ) : null}
         </div>
       ) : null}
 

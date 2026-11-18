@@ -1,5 +1,7 @@
 import layersData from '../data/layers.json';
 import { crimeReport } from './crime';
+import { fireReport } from './fire';
+import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
 import { pollutionGrids, solveUtilities } from './utilities';
 
@@ -12,7 +14,7 @@ import { pollutionGrids, solveUtilities } from './utilities';
  * Phases 6, 7 and 11.
  */
 
-export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater' | 'crime';
+export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater' | 'crime' | 'fire';
 
 export interface LayerDef {
   id: LayerId;
@@ -109,6 +111,43 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: report.homesInHighCrime,
       total: report.homes,
       extra: { average: Math.round(report.average), covered: Math.round(report.covered * 100) },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'fire') {
+    // Burning buildings paint solid red; a building with no fire station in reach is a lighter
+    // warning, and one the engines can reach is left pale (map-layers.md: colour plus hatching).
+    const report = fireReport(world);
+    const coverage = cityCoverage(world);
+    const burning = new Set(world.fires.filter((fire) => !fire.out).map((fire) => fire.buildingId));
+    let covered = 0;
+    for (const building of built) {
+      const reached = (coverage.coveredBy[building.id] ?? []).some(
+        (stationId) => coverage.byBuilding[stationId]?.serviceId === 'fire',
+      );
+      if (reached) covered += 1;
+      paintBuilding(
+        building.x0,
+        building.x1,
+        building.z0,
+        building.z1,
+        burning.has(building.id) ? 1 : reached ? 0.25 : 0.6,
+      );
+    }
+    for (const pin of report.pins) {
+      if (pins.length >= 8) break;
+      pins.push({ x: pin.x, z: pin.z });
+    }
+    return {
+      id,
+      def,
+      n: report.burning,
+      total: report.buildings,
+      extra: { uncovered: report.uncovered, covered },
       grid,
       res,
       max: 1,

@@ -190,6 +190,14 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (next.crime === undefined) next.crime = null;
     return next;
   },
+  // 10 -> 11: fires and ruins (Phase 6, P-6.5). A version 10 save has nothing burning, which is
+  // exactly what a city whose fires were never simulated would say.
+  10: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 11;
+    if (next.fires === undefined) next.fires = null;
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };
