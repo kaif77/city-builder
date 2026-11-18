@@ -21,6 +21,24 @@
     "maxSteps": 100,
     "restoreResidentsWithinGameHours": 1
   },
+  "health": {
+    "_note": "health.md §2, §4, §9, §10 and §20. Each building's sickness is a share of its people, grown from smog, dirty water, age and uncollected garbage; it moves towards that target over days, never in one jump. Seven uncovered days cost a tenth of the people. Dirty water multiplies the sickness until it is cleaned. The approval charge is PROPOSED.",
+    "baseShare": 0.01,
+    "smogShare": 0.08,
+    "dirtyWaterShare": 0.08,
+    "ageSharePerYear": 0.002,
+    "ageShareCap": 0.08,
+    "garbageShare": 0.06,
+    "maxShare": 0.25,
+    "moveSharePerDay": 0.05,
+    "epidemic": 3,
+    "leaveAfterDays": 7,
+    "leaveShare": 0.1,
+    "modes": { "tough": 1.3 },
+    "approval": { "atFull": -8, "sickFull": 0.25 },
+    "queue": { "load": 0.95 },
+    "layer": { "sickPercent": 5 }
+  },
   "fire": {
     "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
     "riskPerDay": 0.0005,

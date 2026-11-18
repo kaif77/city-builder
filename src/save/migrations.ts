@@ -198,6 +198,14 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (next.fires === undefined) next.fires = null;
     return next;
   },
+  // 11 -> 12: who is ill (Phase 6, P-6.6). A version 11 city has nobody ill, which is the honest
+  // reading of a town whose sickness was never simulated.
+  11: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 12;
+    if (next.health === undefined) next.health = null;
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

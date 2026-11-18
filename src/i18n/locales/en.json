@@ -84,7 +84,8 @@
     "pollution": "Too much pollution",
     "sewage": "Sewage is not treated",
     "crime": "Crime is too high",
-    "none": "Nobody has a complaint"
+    "none": "Nobody has a complaint",
+    "health": "Too many people are ill"
   },
   "speed": {
     "pause": "Pause",
@@ -608,7 +609,9 @@
     "fireStarted": "Fire! {name} is burning",
     "fireSpread": "The fire spread to {n} more buildings",
     "fireOut": "The fire in {name} is out",
-    "fireRuin": "{name} burned down"
+    "fireRuin": "{name} burned down",
+    "healthLeft": "People are leaving {name}: nobody has treated them for a week",
+    "healthQueue": "Long lines at the doctor's"
   },
   "junction": {
     "popover": {
@@ -1033,6 +1036,18 @@
         "1": "In reach of an engine",
         "2": "No station in reach",
         "3": "On fire"
+      }
+    },
+    "health": {
+      "name": "Health",
+      "sentence": "A clinic covers the streets its doctors can reach by road; sick people nobody treats for a week start to leave.",
+      "headline": "{n} of {total} people are ill · {share}% of the city",
+      "build": "Build health…",
+      "legend": {
+        "0": "Healthy",
+        "1": "A few ill",
+        "2": "Many ill",
+        "3": "Worst off"
       }
     }
   },

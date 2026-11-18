@@ -204,7 +204,7 @@ describe('grown buildings (P-3.4)', () => {
     const save = { ...createSave(), saveVersion: 4, buildings: buildingsToSave(world) };
     expect(buildingsToSave(world).some((item) => item.state === 'constructing')).toBe(true);
     const loaded = parseSave(serializeSave(save as never));
-    expect(loaded.saveVersion).toBe(11);
+    expect(loaded.saveVersion).toBe(12);
 
     const fresh = streetWorld();
     applySavedBuildings(fresh, loaded.buildings as never);

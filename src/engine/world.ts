@@ -11,6 +11,7 @@ import type { BuildingRecord } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
 import type { FireRecord, RuinRecord } from './fire';
+import type { HealthRecord } from './health';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -182,10 +183,13 @@ export class TerrainWorld {
   /** Buildings on fire, and the burnt footprints the fire left behind (P-6.5). Saved. */
   fires: FireRecord[] = [];
   ruins: RuinRecord[] = [];
+  /** Who is ill in which building, and for how many days nobody has treated them (P-6.6). Saved. */
+  health: HealthRecord[] = [];
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;
   private fireRevisionCounter = 0;
+  private healthRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -405,6 +409,14 @@ export class TerrainWorld {
 
   touchFires(): void {
     this.fireRevisionCounter += 1;
+  }
+
+  get healthRevision(): number {
+    return this.healthRevisionCounter;
+  }
+
+  touchHealth(): void {
+    this.healthRevisionCounter += 1;
   }
 
   touchServices(): void {

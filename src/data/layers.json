@@ -112,6 +112,21 @@
         "layer.fire.legend.2",
         "layer.fire.legend.3"
       ]
+    },
+    {
+      "id": "health",
+      "nameKey": "layer.health.name",
+      "sentenceKey": "layer.health.sentence",
+      "ramp": "problem",
+      "buildCategory": "services",
+      "buildTab": "health",
+      "buildLabelKey": "layer.health.build",
+      "legend": [
+        "layer.health.legend.0",
+        "layer.health.legend.1",
+        "layer.health.legend.2",
+        "layer.health.legend.3"
+      ]
     }
   ]
 }

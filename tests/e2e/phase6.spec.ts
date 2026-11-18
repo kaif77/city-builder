@@ -532,4 +532,181 @@ test.describe('Phase 6 — services', () => {
     await expect(page.getByTestId('layer-headline')).toContainText('0 of 4');
     expect(errors).toEqual([]);
   });
+  test('a clinic covers a sick street, and switching it off lets people leave', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // Four homes beside the street, the plants a clinic needs, and a free 2x2 spot near them.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => { id: string } | null;
+            buildings: unknown[];
+            utilities: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const placed: Array<{ x: number; z: number }> = [];
+      for (const value of w.roadCells) {
+        if (placed.length >= 4) break;
+        const x = value % w.size;
+        const z = Math.floor(value / w.size);
+        const hz = z + 1;
+        if (!w.inBounds(x, hz) || w.occupantAt(x, hz) || w.isWater(x, hz)) continue;
+        if (w.roadCells.has(hz * w.size + x)) continue;
+        w.buildings.push({
+          id: `health-h${placed.length}`,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'zone.type.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: x,
+          z0: hz,
+          x1: x,
+          z1: hz,
+          cells: [{ x, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 40,
+          residents: 40,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'N',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 40;
+        placed.push({ x, z: hz });
+      }
+      const plant = (cardId: string, x0: number, z0: number) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < 2; dz += 1) for (let dx = 0; dx < 2; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId: cardId === 'windTurbine' ? 'power' : 'water',
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + 1,
+          z1: z0 + 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      const first = placed[0];
+      let spot: { x: number; z: number } | null = null;
+      for (let dz = -3; dz <= 3 && !spot; dz += 1) {
+        for (let dx = -3; dx <= 3 && !spot; dx += 1) {
+          const x = first.x + dx;
+          const z = first.z + dz;
+          if (!w.inBounds(x + 1, z) || !w.inBounds(x, z + 1) || !w.inBounds(x + 1, z + 1)) continue;
+          let free = true;
+          for (let zz = z; zz <= z + 1 && free; zz += 1) {
+            for (let xx = x; xx <= x + 1 && free; xx += 1) {
+              if (w.isWater(xx, zz) || w.occupantAt(xx, zz) || w.roadCells.has(zz * w.size + xx)) free = false;
+            }
+          }
+          if (!free) continue;
+          let touches = false;
+          for (let zz = z - 1; zz <= z + 2 && !touches; zz += 1) {
+            for (let xx = x - 1; xx <= x + 2 && !touches; xx += 1) {
+              if (w.roadCells.has(zz * w.size + xx)) touches = true;
+            }
+          }
+          if (touches) spot = { x, z };
+        }
+      }
+      if (spot) {
+        plant('waterTower', spot.x + 2, spot.z + 2);
+        plant('windTurbine', spot.x + 2, spot.z - 1);
+        w.touchUtilities();
+      }
+      return { homes: placed.length, spot };
+    });
+    expect(seed.homes).toBe(4);
+    expect(seed.spot).not.toBeNull();
+
+    // The Health layer says nobody is ill and offers its own build button.
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-health').click();
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'health');
+    await expect(page.getByTestId('layer-headline')).toContainText('0 of 160');
+    await expect(page.getByTestId('layer-build')).toHaveText('Build health…');
+
+    // The button opens Services on its health tab, and a clinic goes down beside the homes.
+    await page.getByTestId('layer-build').click();
+    await expect(page.getByTestId('service-tab-health')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('service-card-clinic').click();
+    await centerOn(page, seed.spot!.x + 1, seed.spot!.z + 1, 240);
+    await clickCell(page, seed.spot!.x, seed.spot!.z);
+    expect(await services(page)).toHaveLength(1);
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.waitForTimeout(200);
+
+    // A sick home: the layer counts the people, and the clinic covers them.
+    const infect = (sick: number, days: number) =>
+      page.evaluate(
+        ([count, uncovered]) =>
+          (window as unknown as { __terraHealth: { infect: (id: string, s: number, d: number) => boolean } })
+            .__terraHealth.infect('health-h0', count, uncovered),
+        [sick, days] as [number, number],
+      );
+    const step = (days: number) =>
+      page.evaluate(
+        (d) => (window as unknown as { __terraHealth: { step: (n: number) => unknown } }).__terraHealth.step(d),
+        days,
+      );
+
+    await infect(12, 0);
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-health').click();
+    await expect(page.getByTestId('layer-headline')).toContainText('12 of 160');
+
+    // Covered: a week with the clinic open costs nobody.
+    await infect(12, 6);
+    await step(1);
+    await page.waitForTimeout(150);
+    await expect(page.getByTestId('toast')).not.toContainText('People are leaving');
+
+    // Switch the clinic off in the Services panel, and the same week starts emptying the street.
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+    await page.getByTestId('service-switch-s1').click();
+    await page.waitForTimeout(150);
+    const populationBefore = await page.evaluate(
+      () => (window as unknown as { __terra: { world: { population: number } } }).__terra.world.population,
+    );
+    await infect(12, 6);
+    await step(1);
+    await expect(page.getByTestId('toast')).toContainText('People are leaving');
+    const populationAfter = await page.evaluate(
+      () => (window as unknown as { __terra: { world: { population: number } } }).__terra.world.population,
+    );
+    expect(populationAfter).toBeLessThan(populationBefore);
+    expect(errors).toEqual([]);
+  });
 });

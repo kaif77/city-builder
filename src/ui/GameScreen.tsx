@@ -73,6 +73,7 @@ import { ServicesPanel } from './ServicesPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { advanceCrimeDays } from '../engine/crime';
 import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
+import { advanceHealthDays, healthReport } from '../engine/health';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -391,6 +392,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
   const fireDayRef = useRef(clockRef.current.day);
+  const healthDayRef = useRef(clockRef.current.day);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -760,6 +762,31 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     afterHistory();
   }, [afterHistory, clock.day, clock.minute, showToast, t, world]);
 
+  /** One run of illness: the clock's days and the test hook both go through here, so the city
+   *  always says the same thing when people leave or a clinic fills up. */
+  const advanceHealth = useCallback(
+    (days: number, day: number) => {
+      const events = advanceHealthDays(world, days, { day });
+      if (events.left.length > 0) {
+        const building = events.left[0];
+        showToast(t('toast.healthLeft', { name: t(building.nameKey) }), { x: building.x0, z: building.z0 });
+        afterHistory();
+      }
+      if (events.queued.length > 0) showToast(t('toast.healthQueue'));
+      return events;
+    },
+    [afterHistory, showToast, t, world],
+  );
+
+  // Illness moves once a day (health.md §2): the sick count grows towards its target and the
+  // seven uncovered days are counted. It is the one place the coverage solve runs for health.
+  useEffect(() => {
+    const days = clock.day - healthDayRef.current;
+    if (days <= 0) return;
+    healthDayRef.current = clock.day;
+    advanceHealth(days, clock.day);
+  }, [advanceHealth, clock.day]);
+
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
   useEffect(() => {
@@ -791,6 +818,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     lotAgesRef.current = {};
     lotDayRef.current = clockRef.current.day;
     fireDayRef.current = clockRef.current.day;
+    healthDayRef.current = clockRef.current.day;
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
   }, [world]);
 
@@ -820,6 +848,33 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (holder.__terraFires === hook) delete holder.__terraFires;
     };
   }, [showToast, t, world]);
+
+  // Test hook for illness, like __terraFires: it puts real sick people in a building and runs real
+  // days of `advanceHealthDays`, so a browser case never waits for a sickness target to fill.
+  useEffect(() => {
+    const holder = window as unknown as { __terraHealth?: unknown };
+    const hook = {
+      infect: (buildingId: string, sick: number, uncoveredDays = 0) => {
+        const others = world.health.filter((record) => record.buildingId !== buildingId);
+        world.health = [
+          ...others,
+          {
+            buildingId,
+            sick: Math.max(0, Math.round(sick)),
+            uncoveredDays: Math.max(0, Math.round(uncoveredDays)),
+          },
+        ];
+        world.touchHealth();
+        return true;
+      },
+      step: (days: number) => advanceHealth(days, clockRef.current.day),
+      report: () => healthReport(world),
+    };
+    holder.__terraHealth = hook;
+    return () => {
+      if (holder.__terraHealth === hook) delete holder.__terraHealth;
+    };
+  }, [advanceHealth, world]);
 
   const finishStroke = useCallback(
     (tile?: TileCoord | null) => {

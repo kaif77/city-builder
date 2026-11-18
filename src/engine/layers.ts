@@ -1,6 +1,7 @@
 import layersData from '../data/layers.json';
 import { crimeReport } from './crime';
 import { fireReport } from './fire';
+import { healthReport, sickInBuilding } from './health';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
 import { pollutionGrids, solveUtilities } from './utilities';
@@ -14,7 +15,16 @@ import { pollutionGrids, solveUtilities } from './utilities';
  * Phases 6, 7 and 11.
  */
 
-export type LayerId = 'power' | 'water' | 'sewage' | 'garbage' | 'air' | 'dirtyWater' | 'crime' | 'fire';
+export type LayerId =
+  | 'power'
+  | 'water'
+  | 'sewage'
+  | 'garbage'
+  | 'air'
+  | 'dirtyWater'
+  | 'crime'
+  | 'fire'
+  | 'health';
 
 export interface LayerDef {
   id: LayerId;
@@ -148,6 +158,33 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: report.burning,
       total: report.buildings,
       extra: { uncovered: report.uncovered, covered },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'health') {
+    // Each building is painted by the share of its people who are ill: pale for a healthy street,
+    // solid red where sickness is worst, and the worst buildings are pinned (map-layers.md).
+    const report = healthReport(world);
+    for (const building of built) {
+      const people = building.residents + building.jobs;
+      if (people <= 0) continue;
+      const share = sickInBuilding(world, building.id) / people;
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, Math.min(1, share / 0.25));
+    }
+    for (const spot of report.worst) {
+      if (pins.length >= 8) break;
+      pins.push({ x: spot.x, z: spot.z });
+    }
+    return {
+      id,
+      def,
+      n: report.sick,
+      total: report.people,
+      extra: { share: Math.round(report.share * 100), worst: report.worst.length },
       grid,
       res,
       max: 1,
