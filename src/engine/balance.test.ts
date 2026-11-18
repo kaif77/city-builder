@@ -5,6 +5,7 @@ import { demandFor, growCity } from './buildings';
 import { closeDay } from './budget';
 import { buildLots } from './lots';
 import { zoneCommand, planZoneStroke, zoneValue, type ZonePlanOptions } from './zones';
+import { placeServiceCommand, planServicePlacement } from './services';
 import { CommandBus } from './commands';
 import type { TerrainWorld } from './world';
 
@@ -44,7 +45,27 @@ function sampleCity(): TerrainWorld {
     for (const band of bands) paint(world, band.x0, z + 1, band.x1, z + 4, band.value);
   }
   buildLots(world);
+  addServices(world);
   return world;
+}
+
+/**
+ * One of each Phase 6 service beside the second street (P-6.10). They are not wired to a plant, so
+ * they stay closed — this sample is about the money they cost and the books they must not break;
+ * every service's coverage has its own tests.
+ */
+function addServices(world: TerrainWorld): void {
+  const cards = ['policePost', 'clinic', 'kindergarten', 'pocketPark'];
+  cards.forEach((cardId, index) => {
+    const plan = planServicePlacement(
+      world,
+      cardId,
+      { x: 20 + index * 6, z: 12 },
+      { mode: 'classic', money: world.treasury, residents: 100000, day: 1 },
+    );
+    if (!plan || !plan.allowed) throw new Error(`${cardId} was refused: ${plan?.reasonKey ?? 'no plan'}`);
+    placeServiceCommand(world, plan, { day: 1 })!.do();
+  });
 }
 
 describe('a sample city for fifty game years (P-5.8)', () => {
@@ -101,6 +122,8 @@ describe('a sample city for fifty game years (P-5.8)', () => {
       // being played — the ladder's warning is the only thing money can ever raise.
       expect(closeDay(world, DAYS + 1)).not.toBeNull();
       expect(['none', 'first', 'second']).toContain(world.economy.warning);
+      // Every service is still standing, so fifty years of their upkeep went through the books.
+      expect(world.services).toHaveLength(4);
     },
     120_000,
   );

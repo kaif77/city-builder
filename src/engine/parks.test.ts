@@ -161,6 +161,35 @@ describe('parks — the §19 cards (parks.md §17)', () => {
   });
 });
 
+describe('parks — the foot reach mode (services.md §2, §19, §17)', () => {
+  it('measures the walk along the streets, not the straight line a radius service would use', () => {
+    const world = flatWorld({ size: 90, mode: 'classic' });
+    for (let x = 2; x <= 40; x += 1) world.addRoadCell(x, 20);
+    for (let z = 5; z <= 19; z += 1) world.addRoadCell(40, z);
+    // Beside the corner: a short walk.
+    const near = home(world, 'near', 38);
+    // Far up the map: 299 m in a straight line from the park, but a 368 m walk down and along.
+    const far = home(world, 'far', 5);
+    far.z0 = 10;
+    far.z1 = 10;
+    far.cells = [{ x: 5, z: 10 }];
+    plant(world, 'coalPlant', 42, 22);
+    plant(world, 'waterTower', 46, 22);
+    const plan = planServicePlacement(
+      world,
+      'pocketPark',
+      { x: 41, z: 20 },
+      { mode: 'classic', money: 100000, residents: 1000, day: 1 },
+    )!;
+    expect(plan.allowed).toBe(true);
+    placeServiceCommand(world, plan, { day: 1 })!.do();
+    advanceServiceDays(world, SERVICE_RULES.constructionDays);
+    const covered = parksCoverage(world).coveredBy;
+    expect((covered[near.id] ?? []).length).toBeGreaterThan(0);
+    expect((covered[far.id] ?? []).length).toBe(0);
+  });
+});
+
 describe('parks — land value and its cap (parks.md §2, §8)', () => {
   it('a covering park adds its card land value, and the cap stops park spam', () => {
     const world = streetWorld();
