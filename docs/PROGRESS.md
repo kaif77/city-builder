@@ -22,7 +22,7 @@ browser case times out on its "is finished" toast, and some Phase 2 road cases h
 under load — all reproduce on the clean baseline. The concurrent Phase 5 approval work is still in progress in
 the working tree and was left untouched apart from one missing JSON comma that blocked all builds.
 
-Last updated: 2026-11-17 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.4 are built and UNREVIEWED by Claude, P-6.5 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
+Last updated: 2026-11-18 (**Phase 5 approved and closed; Phase 6 approved — P-6.1 to P-6.5 are built and UNREVIEWED by Claude, P-6.6 next. Phase 5, for the record, was built end to end: P-5.1 the money engine, P-5.2 the tax sliders, P-5.3 the
 service funding sliders, P-5.4 approval & happiness, P-5.5 loans & credit, P-5.6 policies & decrees, P-5.7 the
 budget panel & charts and P-5.8 the failure ladder & 50-year balance test — green on lint, `tsc -b`, 1111 unit
 tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claude**. P-5.1 to P-5.7 are committed
@@ -30,6 +30,35 @@ tests, the Phase 5 browser cases (8) and the build — and **UNREVIEWED by Claud
 `ed2443e`); **P-5.8 is not yet — it waits for the owner's yes**. The owner approved all four Phase 5 specs as
 written on 2026-11-17. Next: **Phase 6 (Services)**, whose eight specs are still **draft** and must be approved by the owner
 before any of it is built. Claude has still not reviewed any Phase 5 piece.**)
+
+**P-6.5 — fire and firefighting (Freebuff, 2026-11-18, UNREVIEWED by Claude).**
+
+- **Buildings can catch fire.** A built building rolls its own risk once a game day — 0.0005 a day, twice that
+  for industry, 1.5× in **Tough**, and never in **Sandbox**. A city of 3,000 buildings sees about **10–11 fires a
+  week**. The fire-safety policy cuts the chance by 30 %.
+- **A fire empties the building at once** and it works for nobody until the fire is out.
+- **It spreads an hour at a time** to the buildings within 8 m, halved in a storm, and stops spreading once a fire
+  station covers it.
+- **Engines by road time**: the fire is out 15 minutes after the first engine arrives — twice as long with no water
+  in the network — and after **three hours** unextinguished the building is a ruin: scorched ground, broken walls,
+  its lot free and its zone kept.
+- **You see it**: orange flames and smoke over the building, a ruining pad afterwards, and one alert per fire with a
+  **Show** button that flies the camera there.
+- **The Firefighters layer** (I → Fire): how many buildings are on fire, how many no station reaches, a legend, one
+  plain sentence, pins on the fires and a **Build fire…** button that opens Services on its fire tab.
+- **Save version 11** keeps the fires and the ruins; a version 10 save loads with nothing burning.
+- **Two problems found while playing** (both fixed, both tested): a whole day of time in one step ruined buildings
+  the engines would have saved (time now burns in douse-length slices), and the alert's Show button covered the last
+  words of the toast (the toast is a flex row now).
+
+*Checks*: lint clean · `tsc -b` clean · **1177 unit tests / 66 files** · `npm run build` OK ·
+`tests/e2e/phase6.spec.ts` **6 passed** with one worker (one new case: a fire house built through the Fire layer's
+own button, a home lit, the alert and Show, the layer 1 → 0 and the home still standing) · played at 1440 px and
+375 px with an empty console and looked at `docs/reviews/img/p65-*.png`.
+
+*Known limits*: ruins clear the plot at once (Phase 7 can give them a lifetime); abandoned buildings are not a risk
+source yet (the multiplier is in the data, unbuilt); there is no feed panel, so a fire is one toast with Show;
+spread is measured centre to centre, so a diagonal neighbour one cell away never catches.
 
 **P-6.4 — police and crime (Freebuff, 2026-11-17, UNREVIEWED by Claude).**
 

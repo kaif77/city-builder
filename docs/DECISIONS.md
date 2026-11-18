@@ -2,6 +2,20 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — P-6.5 fire, engines and the Firefighters layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The fire numbers live in `balance.json → fire`**, not a data file of their own. | `fire.md` §2 names that file, and the AGENTS rule says balance numbers go there; crime's own file stays as it is. |
+| 2 | **A ruin removes the building and leaves a scorched record** (footprint + day + name); the lot and its zone stay free to grow again. | `fire.md` §20 wants residents gone and the lot cleared; Phase 7 can give ruins a lifetime without re-deriving anything. The renderer draws the footprint as a burnt pad with two broken walls. |
+| 3 | **Engine response is read from each station's own reach and roads**, not from the coverage solve's `coveredBy`. | A burning building has no people left, so it is not a "place" the solve can cover — the station's reach plus `roadDistances` is the honest source, and the road-time rule stays in one place. |
+| 4 | **Water for hydrants is the Phase 4 network's answer**: no tower at all means nobody has water, so the douse doubles. | Water coverage is city-wide once one tower exists; the rule is tested through `douseMinutesFor` instead of a contrived street of dry houses. |
+| 5 | **Fire time burns in slices of at most the douse length (15 minutes).** | Found while playing: one long jump (a whole day in a test, a paused tab) ruined buildings the engines would have saved. Slices keep the order of arrival, douse and ruin correct. |
+| 6 | **The fire-safety policy is read in the risk roll** (`policies.json → effects.fireRisk`, −30 %). | The decree already promised it; leaving it unread would have been a silent lie. |
+| 7 | **A fire is announced as a toast with one action (Show), not a feed panel.** | The game has no feed yet; the toast reuses the Home button's flying camera through a new `focus` prop, so Show really goes there. Phase 10's disasters can grow the same alert. |
+| 8 | **`fire.abandonedRisk` stays unbuilt** until Phase 7 gives buildings an abandoned state. | Same "Not built yet" rule as the crime data's abandoned weight. |
+| 9 | **Save version 11** keeps `fires` and `ruins` in one block; a version 10 save loads with nothing burning. | A fire is an event, so its state is a list of records, not a building flag: nothing else in a save changes. |
+
 ## 2026-11-17 — P-6.4 crime, the police's reach and the Police layer
 
 | # | Decision | Why / effect |
