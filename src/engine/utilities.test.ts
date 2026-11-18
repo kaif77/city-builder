@@ -507,7 +507,7 @@ describe('utilities in saves (save version 7)', () => {
 
     const fresh = flatWorld({ size: 32 });
     const loaded = parseSave(text);
-    expect(loaded.saveVersion).toBe(12);
+    expect(loaded.saveVersion).toBe(13);
     applySavedUtilities(fresh, loaded.utilities);
     applySavedPowerLines(fresh, loaded.powerLines);
     expect(fresh.utilities).toHaveLength(2);
@@ -524,7 +524,7 @@ describe('utilities in saves (save version 7)', () => {
     delete (old as unknown as Record<string, unknown>).utilities;
     delete (old as unknown as Record<string, unknown>).powerLines;
     const loaded = parseSave(JSON.stringify(old));
-    expect(loaded.saveVersion).toBe(12);
+    expect(loaded.saveVersion).toBe(13);
     expect(loaded.utilities).toEqual([]);
     expect(loaded.powerLines).toEqual([]);
   });

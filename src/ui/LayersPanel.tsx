@@ -54,6 +54,7 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
               covered: view.extra.covered ?? 0,
               uncovered: view.extra.uncovered ?? 0,
               share: view.extra.share ?? 0,
+              graduates: view.extra.graduates ?? 0,
             })}
           </p>
           <p className="zone-note" data-testid="layer-sentence">

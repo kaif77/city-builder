@@ -12,6 +12,7 @@ import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
 import type { FireRecord, RuinRecord } from './fire';
 import type { HealthRecord } from './health';
+import type { EducationRecord } from './education';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -185,11 +186,14 @@ export class TerrainWorld {
   ruins: RuinRecord[] = [];
   /** Who is ill in which building, and for how many days nobody has treated them (P-6.6). Saved. */
   health: HealthRecord[] = [];
+  /** Every home's pupils per school level, their term progress and their graduates (P-6.7). Saved. */
+  education: EducationRecord[] = [];
   private utilityRevisionCounter = 0;
   private serviceRevisionCounter = 0;
   private crimeRevisionCounter = 0;
   private fireRevisionCounter = 0;
   private healthRevisionCounter = 0;
+  private educationRevisionCounter = 0;
   private revisionCounter = 0;
   private zoneRevisionCounter = 0;
   private lotRevisionCounter = 0;
@@ -417,6 +421,14 @@ export class TerrainWorld {
 
   touchHealth(): void {
     this.healthRevisionCounter += 1;
+  }
+
+  get educationRevision(): number {
+    return this.educationRevisionCounter;
+  }
+
+  touchEducation(): void {
+    this.educationRevisionCounter += 1;
   }
 
   touchServices(): void {

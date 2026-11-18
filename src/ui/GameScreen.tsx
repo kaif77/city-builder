@@ -74,6 +74,7 @@ import { InspectorPanel } from './InspectorPanel';
 import { advanceCrimeDays } from '../engine/crime';
 import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
 import { advanceHealthDays, healthReport } from '../engine/health';
+import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -393,6 +394,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const budgetDayRef = useRef(clockRef.current.day);
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
+  const educationDayRef = useRef(clockRef.current.day);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -787,6 +789,30 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     advanceHealth(days, clock.day);
   }, [advanceHealth, clock.day]);
 
+  /** One run of school: the clock's days and the test hook both go through here, so a graduation
+   *  is announced the same way however it happened. */
+  const advanceEducation = useCallback(
+    (days: number, day: number) => {
+      const events = advanceEducationDays(world, days, { day });
+      if (events.finished.length > 0) {
+        const graduates = educationReport(world).graduates;
+        showToast(t('toast.educationGraduated', { n: graduates }));
+        afterHistory();
+      }
+      return events;
+    },
+    [afterHistory, showToast, t, world],
+  );
+
+  // Pupils move up a year at a time (education.md §2): every level is covered, a whole term on the
+  // same coverage, and a graduate moves to the next level. Simulation, never an undo step.
+  useEffect(() => {
+    const days = clock.day - educationDayRef.current;
+    if (days <= 0) return;
+    educationDayRef.current = clock.day;
+    advanceEducation(days, clock.day);
+  }, [advanceEducation, clock.day]);
+
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
   useEffect(() => {
@@ -819,6 +845,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     lotDayRef.current = clockRef.current.day;
     fireDayRef.current = clockRef.current.day;
     healthDayRef.current = clockRef.current.day;
+    educationDayRef.current = clockRef.current.day;
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
   }, [world]);
 
@@ -875,6 +902,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (holder.__terraHealth === hook) delete holder.__terraHealth;
     };
   }, [advanceHealth, world]);
+
+  // Test hook for school, like __terraHealth: it moves a home's pupils to one level and runs real
+  // days of `advanceEducationDays`, so a browser case never waits a game year for a term to end.
+  useEffect(() => {
+    const holder = window as unknown as { __terraEdu?: unknown };
+    const hook = {
+      enrol: (buildingId: string, level: number, count: number) =>
+        Boolean(enrolPupils(world, buildingId, level, count)),
+      step: (days: number) => advanceEducation(days, clockRef.current.day),
+      report: () => educationReport(world),
+      coverage: () => {
+        const solved = educationCoverage(world);
+        return { served: solved.served.map((set) => [...set]), library: [...solved.library] };
+      },
+    };
+    holder.__terraEdu = hook;
+    return () => {
+      if (holder.__terraEdu === hook) delete holder.__terraEdu;
+    };
+  }, [advanceEducation, world]);
 
   const finishStroke = useCallback(
     (tile?: TileCoord | null) => {

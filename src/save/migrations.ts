@@ -206,6 +206,15 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     if (next.health === undefined) next.health = null;
     return next;
   },
+  // 12 -> 13: the pupils of every home (Phase 6, P-6.7). A version 12 city has nobody enrolled —
+  // the honest reading of a town whose schools were never simulated — and pupils arrive with the
+  // first residents that next day.
+  12: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 13;
+    if (next.education === undefined) next.education = null;
+    return next;
+  },
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

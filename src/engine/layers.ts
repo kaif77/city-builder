@@ -1,5 +1,6 @@
 import layersData from '../data/layers.json';
 import { crimeReport } from './crime';
+import { educatedAdults, educationCoverage } from './education';
 import { fireReport } from './fire';
 import { healthReport, sickInBuilding } from './health';
 import { cityCoverage } from './services';
@@ -24,7 +25,8 @@ export type LayerId =
   | 'dirtyWater'
   | 'crime'
   | 'fire'
-  | 'health';
+  | 'health'
+  | 'education';
 
 export interface LayerDef {
   id: LayerId;
@@ -185,6 +187,47 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       n: report.sick,
       total: report.people,
       extra: { share: Math.round(report.share * 100), worst: report.worst.length },
+      grid,
+      res,
+      max: 1,
+      pins,
+    };
+  }
+
+  if (id === 'education') {
+    // Each home is painted by the share of its pupils with no place at their own level: pale for a
+    // street whose schools have room, solid blue-grey where children are waiting (map-layers.md).
+    const coverage = educationCoverage(world);
+    const worst: Array<{ id: string; x: number; z: number; uncovered: number }> = [];
+    let pupils = 0;
+    let enrolled = 0;
+    for (const record of world.education) {
+      const building = world.buildings.find((item) => item.id === record.buildingId);
+      if (!building) continue;
+      let here = 0;
+      let missing = 0;
+      for (let level = 0; level < record.at.length; level += 1) {
+        const count = record.at[level] ?? 0;
+        here += count;
+        if (!coverage.served[level]?.has(record.buildingId)) missing += count;
+      }
+      pupils += here;
+      enrolled += here - missing;
+      if (here <= 0) continue;
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, Math.min(1, missing / here));
+      if (missing > 0) worst.push({ id: building.id, x: building.x0, z: building.z0, uncovered: missing });
+    }
+    worst.sort((a, b) => b.uncovered - a.uncovered);
+    for (const spot of worst) {
+      if (pins.length >= 8) break;
+      pins.push({ x: spot.x, z: spot.z });
+    }
+    return {
+      id,
+      def,
+      n: enrolled,
+      total: pupils,
+      extra: { graduates: educatedAdults(world), uncovered: pupils - enrolled },
       grid,
       res,
       max: 1,

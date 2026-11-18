@@ -709,4 +709,175 @@ test.describe('Phase 6 — services', () => {
     expect(populationAfter).toBeLessThan(populationBefore);
     expect(errors).toEqual([]);
   });
+
+  test('the Education layer builds a kindergarten, pupils enrol, a term moves them up, and the layer shows it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
+    await page.getByTestId('speed-pause').click();
+
+    // A street of homes (their own flow belongs to P-3.4), with the power and water a school needs
+    // and a free 2×2 spot beside the road. The kindergarten itself goes down through the panel.
+    const seed = await page.evaluate(() => {
+      const hook = window as unknown as {
+        __terra: {
+          world: {
+            size: number;
+            roadCells: Set<number>;
+            inBounds: (x: number, z: number) => boolean;
+            isWater: (x: number, z: number) => boolean;
+            occupantAt: (x: number, z: number) => { id: string } | null;
+            buildings: unknown[];
+            utilities: unknown[];
+            population: number;
+            nextUtilityId: number;
+            touchUtilities: () => void;
+          };
+        };
+      };
+      const w = hook.__terra.world;
+      const free = (x: number, z: number) =>
+        w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) &&
+        !w.roadCells.has(z * w.size + x);
+      const freeBlock = (x: number, z: number, width: number, height: number) => {
+        for (let dz = 0; dz < height; dz += 1) {
+          for (let dx = 0; dx < width; dx += 1) if (!free(x + dx, z + dz)) return false;
+        }
+        return true;
+      };
+
+      let spot: { x: number; z: number } | null = null;
+      for (const value of w.roadCells) {
+        const rx = value % w.size;
+        const rz = Math.floor(value / w.size);
+        const x = rx;
+        const z = rz + 1;
+        if (!freeBlock(x, z, 2, 2)) continue;
+        if (!freeBlock(x + 3, z, 2, 2) || !freeBlock(x, z + 3, 2, 2)) continue;
+        spot = { x, z };
+        break;
+      }
+      if (!spot) return { spot: null, homes: 0 };
+
+      // Four homes above the street, 200 people each: 100 pupils in every one.
+      let homes = 0;
+      for (let index = 0; index < 4; index += 1) {
+        const hx = spot.x + index * 3;
+        const hz = spot.z - 2;
+        if (!freeBlock(hx, hz, 1, 1)) continue;
+        w.buildings.push({
+          id: `edu-h${index}`,
+          typeId: 'homes',
+          densityId: 'low',
+          nameKey: 'zone.type.homes',
+          form: 'house',
+          zoneValue: 0,
+          x0: hx,
+          z0: hz,
+          x1: hx,
+          z1: hz,
+          cells: [{ x: hx, z: hz }],
+          floors: 1,
+          level: 1,
+          state: 'built',
+          builtDay: 1,
+          daysLeft: 0,
+          moveInLeft: 0,
+          capacity: 200,
+          residents: 200,
+          jobs: 0,
+          placedBy: 'growth',
+          cardId: null,
+          variant: 0,
+          front: 'S',
+          paid: 0,
+          placedDay: 1,
+          noSewageDays: 0,
+        });
+        w.population += 200;
+        homes += 1;
+      }
+
+      const plantAt = (cardId: string, x0: number, z0: number, categoryId: string) => {
+        const cells: Array<{ x: number; z: number }> = [];
+        for (let dz = 0; dz < 2; dz += 1) for (let dx = 0; dx < 2; dx += 1) cells.push({ x: x0 + dx, z: z0 + dz });
+        w.utilities.push({
+          id: `u${w.nextUtilityId}`,
+          cardId,
+          categoryId,
+          nameKey: `utility.${cardId}`,
+          x0,
+          z0,
+          x1: x0 + 1,
+          z1: z0 + 1,
+          cells,
+          state: 'running',
+          daysLeft: 0,
+          builtDay: 1,
+          paid: 0,
+          stored: 0,
+        });
+        w.nextUtilityId += 1;
+      };
+      plantAt('windTurbine', spot.x + 3, spot.z, 'power');
+      plantAt('waterTower', spot.x, spot.z + 3, 'water');
+      w.touchUtilities();
+      return { spot, homes };
+    });
+    expect(seed.homes).toBe(4);
+    expect(seed.spot).not.toBeNull();
+
+    // The Education layer's own button opens Services on its education tab.
+    await page.keyboard.press('i');
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'layers');
+    await page.getByTestId('layer-education').click();
+    await expect(page.getByTestId('layer-card')).toHaveAttribute('data-layer', 'education');
+    await expect(page.getByTestId('layer-build')).toHaveText('Build education…');
+    await expect(page.getByTestId('layer-headline')).toContainText('pupils');
+
+    await page.getByTestId('layer-build').click();
+    await expect(page.getByTestId('service-tab-education')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('service-card-kindergarten').click();
+    await centerOn(page, seed.spot!.x + 1, seed.spot!.z + 1, 240);
+    await clickCell(page, seed.spot!.x, seed.spot!.z);
+    expect(await services(page)).toHaveLength(1);
+
+    // Two days to build, then the homes' children enrol at kindergarten.
+    await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await page.waitForTimeout(250);
+    const report = () =>
+      page.evaluate(() =>
+        (window as unknown as {
+          __terraEdu: { report: () => { pupils: number; enrolled: number; byLevel: Array<{ pupils: number; enrolled: number }> } };
+        }).__terraEdu.report(),
+      );
+    const before = await report();
+    expect(before.byLevel[0].pupils).toBe(400);
+    expect(before.byLevel[0].enrolled).toBe(400);
+    expect(before.enrolled).toBe(400);
+
+    // One school year later the same pupils are at primary age: they finish kindergarten and wait,
+    // because the city has no primary school yet — the layer says so.
+    await page.evaluate(() =>
+      (window as unknown as { __terraEdu: { step: (d: number) => void } }).__terraEdu.step(365),
+    );
+    await page.waitForTimeout(250);
+    const after = await report();
+    expect(after.byLevel[0].pupils).toBe(0);
+    expect(after.byLevel[1].pupils).toBe(400);
+
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-education').click();
+    await expect(page.getByTestId('layer-headline')).toContainText('0 of 400 pupils');
+    await expect(page.getByTestId('layer-legend')).toBeVisible();
+
+    // It fits a phone, with the card and its numbers readable.
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.waitForTimeout(250);
+    const box = await page.getByTestId('tool-panel').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    await expect(page.getByTestId('layer-headline')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

@@ -240,6 +240,11 @@ export interface CoverageOptions {
   /** True when a road cell touches the building. Default: one is looked for in `world`. */
   hasRoad?: (record: ServiceRecord) => boolean;
   funding?: FundingLevels;
+  /**
+   * What the service covers, when it counts something other than people: education weights a home
+   * by the pupils sitting at one level (P-6.7). Default: every home and workplace with somebody in it.
+   */
+  places?: CoveredPlace[];
 }
 
 /** The centre of a rectangle of cells, in cells (a half cell in from the edges). */
@@ -365,10 +370,12 @@ export function serviceCoverage(
   records: ServiceRecord[],
   options: CoverageOptions = {},
 ): ServicesReport {
-  const places: CoveredPlace[] = [];
-  for (const building of world.buildings) {
-    const place = placesOf(building);
-    if (place) places.push(place);
+  const places: CoveredPlace[] = options.places ? options.places.slice() : [];
+  if (!options.places) {
+    for (const building of world.buildings) {
+      const place = placesOf(building);
+      if (place) places.push(place);
+    }
   }
   const people = places.reduce((sum, place) => sum + place.people, 0);
 

@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { crimeOfBuilding, crimePenalty } from './crime';
+import { educationApprovalBonus } from './education';
 import { healthPenalty, sickInBuilding } from './health';
 import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
@@ -145,6 +146,9 @@ function buildingHappinessWithGrid(
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
   // lifts by itself on the first close back out of the red, because it reads the budget's state.
   const ladder = world.economy.warning === 'second' ? FAILURE.secondWarningApproval : 0;
+  // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
+  // to the mood like a policy, and it is always derived from the graduates, never stored.
+  const education = educationApprovalBonus(world);
   const happiness = clamp(
     APPROVAL.base +
       reasons.taxes +
@@ -153,6 +157,7 @@ function buildingHappinessWithGrid(
       reasons.sewage +
       reasons.crime +
       reasons.health +
+      education +
       policyApproval(world) +
       ladder,
     APPROVAL.min,
@@ -202,6 +207,7 @@ function cacheKey(world: TerrainWorld): string {
     ladderKey,
     world.crimeRevision,
     world.healthRevision,
+    world.educationRevision,
   ].join(':');
 }
 

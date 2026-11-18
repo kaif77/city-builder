@@ -39,6 +39,21 @@
     "queue": { "load": 0.95 },
     "layer": { "sickPercent": 5 }
   },
+  "education": {
+    "_note": "education.md §2, §4, §9, §10, §20 and §21. Half of every home's people are pupils (PROPOSED: the spec gives no share); all of them start at kindergarten and move up one level when a covered term ends, so nobody skips primary. A school year is 365 days, a university course 730 (PROPOSED in the spec). A library covering the home speeds every term by 10 %. Tough terms are 1.5x longer. The approval lift and the office-demand boost are PROPOSED.",
+    "pupilShare": 0.5,
+    "levels": [
+      { "id": "preschool", "cardId": "kindergarten", "termDays": 365 },
+      { "id": "primary", "cardId": "primarySchool", "termDays": 365 },
+      { "id": "high", "cardId": "highSchool", "termDays": 365 },
+      { "id": "university", "cardId": "university", "termDays": 730 }
+    ],
+    "library": { "cardId": "library", "speed": 1.1 },
+    "modes": { "toughTermMultiplier": 1.5 },
+    "approval": { "atFull": 4, "educatedFull": 0.25 },
+    "demand": { "officeBoostAtFull": 0.5, "educatedFull": 0.25 },
+    "layer": { "worstShare": 0.5 }
+  },
   "fire": {
     "_note": "fire.md §2, §4, §9 and §20. A fire rolls once per built building per day; engines reach a fire along the roads at engineKmh; a hydrant needs water in the network; three hours unextinguished and the building is a ruin. The abandoned multiplier waits for Phase 7 (no building can be abandoned yet), like the crime data's own note.",
     "riskPerDay": 0.0005,

@@ -127,6 +127,21 @@
         "layer.health.legend.2",
         "layer.health.legend.3"
       ]
+    },
+    {
+      "id": "education",
+      "nameKey": "layer.education.name",
+      "sentenceKey": "layer.education.sentence",
+      "ramp": "problem",
+      "buildCategory": "services",
+      "buildTab": "education",
+      "buildLabelKey": "layer.education.build",
+      "legend": [
+        "layer.education.legend.0",
+        "layer.education.legend.1",
+        "layer.education.legend.2",
+        "layer.education.legend.3"
+      ]
     }
   ]
 }

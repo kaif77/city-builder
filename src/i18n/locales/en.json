@@ -611,7 +611,9 @@
     "fireOut": "The fire in {name} is out",
     "fireRuin": "{name} burned down",
     "healthLeft": "People are leaving {name}: nobody has treated them for a week",
-    "healthQueue": "Long lines at the doctor's"
+    "healthQueue": "Long lines at the doctor's",
+    "educationGraduated": "Pupils are graduating: {n} people in the city have finished university",
+    "educationWaiting": "Some pupils have no school at their level"
   },
   "junction": {
     "popover": {
@@ -1048,6 +1050,18 @@
         "1": "A few ill",
         "2": "Many ill",
         "3": "Worst off"
+      }
+    },
+    "education": {
+      "name": "Education",
+      "sentence": "A school covers the homes its pupils can walk to; children move up a year at a time, and nobody skips primary.",
+      "headline": "{n} of {total} pupils have a school place · {graduates} finished university",
+      "build": "Build education…",
+      "legend": {
+        "0": "Every pupil has a place",
+        "1": "A few pupils wait",
+        "2": "Many pupils wait",
+        "3": "No school at their level"
       }
     }
   },

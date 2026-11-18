@@ -1,5 +1,6 @@
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
+import { officeDemandBoost } from './education';
 import { type LotEdge, type ZoneLot, lotsOf } from './lots';
 import { zoneValue } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
@@ -115,10 +116,13 @@ export function demandFor(world: TerrainWorld, mode: ModeId): Demand {
   for (const building of world.buildings) jobs += building.jobs;
   const openJobs = Math.max(0, jobs - residents);
   const rules = buildingData.demand.classic;
+  // P-6.7: an educated city wants more offices (education.md §2 and §7). With no graduates the
+  // boost is 0, so the Phase 3 stand-in keeps the numbers it always had.
+  const offices = rules.offices.min + rules.offices.base + residents * rules.offices.residentWeight;
   return {
     homes: clamp(rules.homes.min + rules.homes.base + openJobs * rules.homes.openJobWeight),
     shops: clamp(rules.shops.min + rules.shops.base + residents * rules.shops.residentWeight),
-    offices: clamp(rules.offices.min + rules.offices.base + residents * rules.offices.residentWeight),
+    offices: clamp(offices * (1 + officeDemandBoost(world))),
     industry: clamp(rules.industry.min + rules.industry.base + residents * rules.industry.residentWeight),
   };
 }
