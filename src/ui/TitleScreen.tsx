@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cityCount } from '../save/album';
 import type { Language } from '../i18n';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -26,6 +28,17 @@ export function TitleScreen({
   const { t } = useTranslation();
   return (
     <div className="title-screen" data-testid="title-screen">
+  // Continue needs a saved city to open; with none it stays greyed out instead of leading to an empty album.
+  const [hasCities, setHasCities] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    cityCount()
+      .then((count) => alive && setHasCities(count > 0))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
       <div className="title-sky" aria-hidden="true" />
       <div className="title-hills" aria-hidden="true" />
       <main className="title-card">
@@ -40,7 +53,7 @@ export function TitleScreen({
           <button type="button" data-testid="style-test-open" onClick={onStyleTest}>
             {t('title.styleTest')}
           </button>
-          <button type="button" onClick={onContinue} data-testid="title-continue">
+          <button type="button" onClick={onContinue} data-testid="title-continue" disabled={!hasCities}>
             {t('title.continue')}
           </button>
           <button type="button" onClick={onLoadGame} data-testid="title-load">
