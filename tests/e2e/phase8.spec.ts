@@ -68,7 +68,7 @@ test.describe('Phase 8 — the city feed', () => {
     expect(errors).toEqual([]);
   });
 
-  test('five advisors explain their own numbers, and Quests is a greyed shell', async ({ page }) => {
+  test('five advisors explain their own numbers, and the seasonal quest runs', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = collectErrors(page);
     await startCity(page, { mode: 'classic', map: 'green-valley' });
@@ -85,10 +85,14 @@ test.describe('Phase 8 — the city feed', () => {
     await expect(page.getByTestId('advisor-utilities')).toContainText('Nadia Osei');
     await page.getByTestId('panel-close').click();
 
+    // Phase 12 finished the engine (P-12.7): the season's own quest runs, with its goal and clock.
     await openRail(page, 'quests');
-    await expect(page.getByTestId('quests-coming')).toBeVisible();
-    await expect(page.getByTestId('quest-springHomes')).toHaveAttribute('data-built', 'false');
-    await expect(page.getByTestId('quest-locked-springHomes')).toBeVisible();
+    const quest = page.getByTestId('quest-springHomes');
+    await expect(quest).toBeVisible();
+    await expect(quest).toHaveAttribute('data-status', 'active');
+    await expect(page.getByTestId('quest-status-springHomes')).toHaveText('Running');
+    await expect(page.getByTestId('tool-panel')).toContainText('days left');
+    await expect(page.getByTestId('tool-panel')).toContainText('A season lasts');
     expect(errors).toEqual([]);
   });
 

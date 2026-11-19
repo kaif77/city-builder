@@ -145,7 +145,8 @@ test.describe('Phase 6 — services', () => {
     await page.setViewportSize({ width: 375, height: 780 });
     await page.waitForTimeout(250);
     await page.locator('[data-category="parks"]').click();
-    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+    // The Parks button opens a panel that says it is parks (baseline fix, 2026-11-19), not services.
+    await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'parks');
     await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'true');
 
     const box = await page.getByTestId('tool-panel').boundingBox();
