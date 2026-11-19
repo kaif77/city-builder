@@ -15,7 +15,8 @@ import garbageData from '../data/garbage.json';
 /** Cards whose model was built for their own footprint (not shared with another card). */
 const OWN_MODEL_CARDS = [
   'library', 'university', 'hospital', 'policeHQ', 'fireHQ', 'cemetery', 'crematorium', 'carousel',
-  'pettingFarm', 'seasonalMarket', 'solarFarm', 'coalPlant',
+  'pettingFarm', 'seasonalMarket', 'solarFarm', 'coalPlant', 'hydroDam', 'substation', 'artesianWell', 'waterIntake',
+  'waterworks', 'sewageOutfall', 'smallTreatment', 'treatmentPonds', 'recyclingCentre', 'incinerator',
 ];
 const ALL_UTILITY_CARDS = [...powerData.cards, ...waterData.cards, ...sewageData.cards, ...garbageData.cards].map((card) => utilityCard(card.id)!);
 
