@@ -1,6 +1,32 @@
 # Progress
 
-**PHASE 14B — step 3 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; not committed):** the map
+**PHASE 14B — step 4 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; not committed):** a city on
+a custom map, Test play, the wizard's Custom section and the map inside the city save. `generateWorldData` now has the
+**stored-arrays path**: handed a `customMap` it returns `mapWorldInit`'s world — the map's own heights, types, water,
+start and edge links, **aliased not copied**, no trees or scenery generated — and it refuses a size the map does not
+have. The world carries its map (`TerrainWorld.customMap`), so a city built from one is saved with it: **save version
+25** adds `world.customMap` (the `.map` payload, `mapToPayload`/`payloadToMap`) with an identity migration 24 → 25;
+loading builds the city from the map in the save — the library need not still hold it — then the stored ground wins,
+because the city's own terraforming is in the save too. A save naming a map it does not carry and this build does not
+know is refused (§15) instead of crashing. **Test play**: the editor's button is live once the checklist is green and
+drops into the map as it stands (no save first), through the same `GameScreen` with a `testPlay` flag that turns the
+autosave, the city lock and the "saved" chip off (`useCitySave({ persist: false })`), shows a bar saying nothing is
+kept, and returns to the editor with the same map still open; Main menu / New city in a test go straight back rather
+than asking to save. **The wizard's Custom section** lists the library (hidden when empty) with each map's picture,
+name, size and tags; picking one loads it whole, shows it in the big panel, offers exactly its own size, and sends it
+with `NewCityConfig.customMap`; picking a built-in drops it. **Save stores a picture**: the editor draws the map with
+`renderThumbnail` (256 px) and passes it to `saveMap`, so library cards and the wizard show the map, and the loading
+screen shows a custom map's own picture.
+**Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,983 unit tests in 114 files** (12 new: `mapWorld.test.ts` 4,
+wizard 4, `worldState.test.ts` 3 for the custom-map round trip, `MapEditor.test.tsx` 1 for Test play), `npm run build`
+clean. In the browser: the editor opens with Test play correctly disabled on an unfinished map, the wizard renders and
+hides the Custom section while the library is empty, console empty. **Not verified in the browser:** a hand-made map
+played through Test play and back, and the Custom section with a saved map in it — the library in this browser is empty
+and the editor's canvas would not take synthetic pointer input, so getting a checklist-green map by hand was not
+possible this session; both are covered by unit tests and are in the Claude test queue. Review note:
+`docs/reviews/p-14b-4-custom-map-city-for-claude-review.md`.
+
+**PHASE 14B — step 3 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; committed as `efd71f9`):** the map
 editor screen. Main menu → **Map editor** is its own screen: the fourteen Phase 1 terrain tools (all unlocked and
 free), brush S/M/L/XL with strength and soft edge, the **Ground palette** naming each ground and the resource it
 carries (farmland, forest, ore, oil from `trade.json`), **Edges** (road/water link on the outer ring) and **Start**,

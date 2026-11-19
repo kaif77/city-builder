@@ -1,5 +1,8 @@
 import { createClock, sanitizeClock, type ClockState } from '../engine/clock';
 import { generateWorldData } from '../engine/mapGen';
+import { mapWorldInit } from '../engine/mapWorld';
+import type { CustomMap } from '../engine/mapEditor';
+import { mapToPayload, payloadToMap } from './mapFile';
 import { mapById } from '../engine/mapGen';
 import { restoreRoads, saveRoads } from '../engine/roads';
 import { applySavedZones, zonesToSave } from '../engine/zones';
@@ -140,6 +143,9 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
       ...packGround(world),
       trees: packTrees(world),
       scenery: world.scenery.map((item) => ({ ...item })),
+      // A city on a player's map carries the map itself (map-editor.md §10): the arrays are the
+      // ground, so nothing is regenerated on load and the library need not still hold the map.
+      ...(world.customMap ? { customMap: mapToPayload(world.customMap) } : {}),
     },
     roads: saveRoads(world),
     zones: zonesToSave(world),
@@ -189,6 +195,15 @@ function groundFromSave(world: SaveData['world'], size: number): Int16Array | nu
   return heights;
 }
 
+/** The map a save carries, or null. A map it cannot read is treated as absent (§15). */
+function customMapFromSave(save: SaveData): CustomMap | null {
+  const raw = save.world.customMap;
+  if (!raw || typeof raw !== 'object') return null;
+  const read = payloadToMap(raw);
+  if (!read.ok) return null;
+  return read.map.size === save.meta.mapSize ? read.map : null;
+}
+
 /**
  * Build the world a save describes. A save that carries its ground (version 24 and later) uses it
  * exactly; an older save has only `{seed}` and gets its ground regenerated the way that version's
@@ -201,16 +216,22 @@ export function worldFromSave(save: SaveData): LiveCity {
   const styleId = save.meta.styleId ?? 'american-hometown';
   const difficulty = save.meta.difficulty ?? 'casual';
   const startYear = save.meta.startYear ?? 1960;
-  const generated = generateWorldData({
-    mapId,
-    size,
-    cityName: save.meta.name,
-    styleId,
-    mode: save.meta.mode,
-    difficulty,
-    startYear,
-    seed: save.world.seed,
-  });
+  const customMap = customMapFromSave(save);
+  // A city on a player's map is built from the map in the save; a built-in map is regenerated.
+  // A save naming neither is not a city this build can open (§15).
+  if (!customMap && !def) throw new Error(`Unknown map: ${mapId}`);
+  const generated = customMap
+    ? mapWorldInit(customMap, { cityName: save.meta.name, mode: save.meta.mode, styleId, startYear })
+    : generateWorldData({
+        mapId,
+        size,
+        cityName: save.meta.name,
+        styleId,
+        mode: save.meta.mode,
+        difficulty,
+        startYear,
+        seed: save.world.seed,
+      });
   const storedHeights = groundFromSave(save.world, size);
   let init: WorldInit = generated;
 
@@ -238,11 +259,15 @@ export function worldFromSave(save: SaveData): LiveCity {
       scenery,
       start: save.world.start && Number.isFinite(save.world.start.x) ? save.world.start : generated.start,
       edgeConnections: generated.edgeConnections,
+      // The map travels with the city even when the stored ground is what the world plays on.
+      ...(generated.customMap ? { customMap: generated.customMap } : {}),
     };
   }
 
   const world = new TerrainWorld(init);
   world.meta.mapNameKey = def?.nameKey ?? generated.meta.mapNameKey;
+  // The map's own seed, so the city keeps its start money rule and its edges.
+  if (customMap) world.meta.seed = customMap.seed;
   world.meta.difficulty = difficulty;
   world.meta.mode = save.meta.mode;
   world.meta.startYear = startYear;

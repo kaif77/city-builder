@@ -5,6 +5,7 @@ import { generateWorldData } from '../engine/mapGen';
 import { captureSave, saveByteSize, worldFromSave } from './worldState';
 import { CURRENT_SAVE_VERSION, createSave } from './schema';
 import { parseSave, serializeSave } from './save';
+import { createBlankMap, toggleEdge } from '../engine/mapEditor';
 
 function city(size = 128) {
   return buildWorldSync({
@@ -137,4 +138,63 @@ describe('the ground budget', () => {
       expect(raw).toBeLessThan(size * size * 6);
     }
   }, 60000);
+});
+
+describe("a city on a player's own map (map-editor.md §10)", () => {
+  /** A finished map, with a ridge and a pond so the ground is visibly nobody else's. */
+  function playerMap() {
+    const blank = createBlankMap({ name: 'Isle of Grass', size: 128, now: '2026-11-19T00:00:00.000Z' });
+    for (let corner = 0; corner < blank.heights.length; corner += 1) blank.heights[corner] = 5;
+    for (let z = 0; z < blank.size; z += 1) blank.heights[z * (blank.size + 1) + 30] = 11;
+    for (let cell = 0; cell < 60; cell += 1) {
+      blank.water[cell] = 4;
+      blank.types[cell] = 6;
+    }
+    return toggleEdge(blank, 'e', 12, 'road');
+  }
+
+  function islandCity() {
+    const map = playerMap();
+    const world = buildWorldSync({
+      mapId: map.id,
+      size: map.size,
+      cityName: 'Isle City',
+      styleId: 'garden-city',
+      mode: 'classic',
+      difficulty: 'casual',
+      startYear: 1990,
+      customMap: map,
+    });
+    return { map, world };
+  }
+
+  it('writes the map into the city file, so the library is not needed to load it', () => {
+    const { map, world } = islandCity();
+    const save = captureSave(world, createClock({ day: 3 }), { id: 'isle-1', now: '2026-11-19T10:00:00.000Z' });
+    expect(save.world.customMap).toBeTruthy();
+    expect(save.meta.mapId).toBe(map.id);
+    const loaded = worldFromSave(parseSave(serializeSave(save)));
+    expect(loaded.world.meta.mapId).toBe(map.id);
+    expect(loaded.world.meta.cityName).toBe('Isle City');
+    expect(loaded.world.customMap?.name).toBe('Isle of Grass');
+    expect(loaded.world.size).toBe(128);
+    expect(loaded.world.edgeConnections.length).toBe(1);
+  });
+
+  it('keeps the ground the city has, not the map it started from', () => {
+    const { world } = islandCity();
+    // Terraforming inside the city is stored in the save, like any other city's ground.
+    world.heights[7 * world.sizePlus + 7] = 21;
+    const save = captureSave(world, createClock(), { id: 'isle-2', now: '2026-11-19T10:00:00.000Z' });
+    const loaded = worldFromSave(parseSave(serializeSave(save)));
+    expect(loaded.world.heights[7 * loaded.world.sizePlus + 7]).toBeCloseTo(21, 1);
+  });
+
+  it('refuses a save that names a map it does not carry and this build does not have', () => {
+    const { world } = islandCity();
+    const save = captureSave(world, createClock(), { id: 'isle-3', now: '2026-11-19T10:00:00.000Z' });
+    save.meta.mapId = 'a-map-that-is-gone';
+    delete save.world.customMap;
+    expect(() => worldFromSave(save)).toThrow(/Unknown map/);
+  });
 });

@@ -1,6 +1,6 @@
 import balance from '../data/balance.json';
+import stylesData from '../data/styles.json';
 import { edgeCellOf, type CustomMap } from './mapEditor';
-import { DEFAULT_STYLE_ID } from './wizard';
 import type { EdgeConnection, ModeId, WorldInit, WorldMeta } from './world';
 
 /**
@@ -12,6 +12,14 @@ import type { EdgeConnection, ModeId, WorldInit, WorldMeta } from './world';
  *
  * Step 4 builds a city's world from this same function; here it gives the editor its ground.
  */
+
+/**
+ * The style a preview world wears when no city asked for one. Read from the styles data rather than
+ * from the wizard, because `mapGen` imports this module and the wizard imports `mapGen`.
+ */
+const PREVIEW_STYLE_ID = (stylesData.styles as Array<{ id: string }>).some((style) => style.id === 'american-hometown')
+  ? 'american-hometown'
+  : ((stylesData.styles as Array<{ id: string }>)[0]?.id ?? 'american-hometown');
 
 export interface MapWorldOptions {
   cityName?: string;
@@ -29,7 +37,7 @@ export function customMapMeta(map: CustomMap, options: MapWorldOptions = {}): Wo
     size: map.size,
     seed: map.seed,
     cityName: options.cityName ?? '',
-    styleId: options.styleId ?? DEFAULT_STYLE_ID,
+    styleId: options.styleId ?? PREVIEW_STYLE_ID,
     mode: options.mode ?? 'sandbox',
     difficulty: 'casual',
     startYear: options.startYear ?? (balance.game.startYear as number),
@@ -58,5 +66,6 @@ export function mapWorldInit(map: CustomMap, options: MapWorldOptions = {}): Wor
     scenery: [],
     start: { x: map.start.x, z: map.start.z },
     edgeConnections: mapEdgeConnections(map),
+    customMap: map,
   };
 }

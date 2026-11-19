@@ -3,6 +3,7 @@ import mapsData from '../data/maps.json';
 import modesData from '../data/modes.json';
 import stylesData from '../data/styles.json';
 import type { DifficultyId, ModeId } from './world';
+import type { CustomMap } from './mapEditor';
 import { CHALLENGES, CAMPAIGNS, DAILY, dailyDef, scenarioById, stagesOf, type ScenarioDef } from './scenarios';
 
 export type WizardStep = 1 | 2 | 3;
@@ -43,6 +44,10 @@ export interface NewCityConfig {
   scenario?: ScenarioChoice;
   /** The Daily Challenge's UTC date, when that is what is being started. */
   dailyDate?: string;
+  /** A player-made map the city starts on (map-editor.md §7); `mapId` is its id too. */
+  customMap?: CustomMap;
+  /** The library card's picture, so the loading screen can show what is being built. */
+  customThumbnail?: string;
 }
 
 export interface WizardState extends NewCityConfig {
@@ -242,6 +247,16 @@ export function validateSize(mapId: string, size: number): ValidationResult {
     : { ok: false, reasonKey: 'msg.wizard.sizeNotOffered' };
 }
 
+/** The sizes a wizard state offers: a custom map offers exactly its own. */
+export function sizesOf(state: Pick<WizardState, 'mapId' | 'customMap'>): number[] {
+  return state.customMap ? [state.customMap.size] : sizeOptions(state.mapId);
+}
+
+/** Pick a player-made map; its size is the map's own and cannot be chosen again. */
+export function setCustomMap(state: WizardState, map: CustomMap, thumbnail = ''): WizardState {
+  return { ...state, mapId: map.id, customMap: map, customThumbnail: thumbnail, size: map.size };
+}
+
 export function startMoneyForMode(mode: ModeId): number | null {
   return MODES[mode]?.startMoney ?? null;
 }
@@ -279,6 +294,7 @@ export interface StepResult {
 
 export function nextStep(state: WizardState, maps: MapSummary[] = MAP_SUMMARIES): StepResult {
   if (state.step === 1) {
+    if (state.customMap) return { state: { ...state, step: 2, size: state.customMap.size } };
     const lock = mapLock(maps.find((map) => map.id === state.mapId));
     if (lock) return { state, errorKey: lock.reasonKey, errorVars: lock.vars };
     const size = sizeOptions(state.mapId).includes(state.size) ? state.size : defaultSize(state.mapId);
@@ -287,7 +303,11 @@ export function nextStep(state: WizardState, maps: MapSummary[] = MAP_SUMMARIES)
   if (state.step === 2) {
     const name = validateCityName(state.cityName);
     if (!name.ok) return { state, errorKey: name.reasonKey, errorVars: name.vars };
-    const size = validateSize(state.mapId, state.size);
+    const size = state.customMap
+      ? state.size === state.customMap.size
+        ? ({ ok: true } as const)
+        : ({ ok: false, reasonKey: 'msg.wizard.sizeNotOffered' } as const)
+      : validateSize(state.mapId, state.size);
     if (!size.ok) return { state, errorKey: size.reasonKey };
     return { state: { ...state, step: 3, startYear: clampStartYear(state.startYear) } };
   }
@@ -300,7 +320,7 @@ export function previousStep(state: WizardState): WizardState {
 }
 
 export function setMap(state: WizardState, mapId: string): WizardState {
-  return { ...state, mapId, size: defaultSize(mapId) };
+  return { ...state, mapId, size: defaultSize(mapId), customMap: undefined, customThumbnail: undefined };
 }
 
 export function toNewCityConfig(state: WizardState): NewCityConfig {
@@ -314,6 +334,8 @@ export function toNewCityConfig(state: WizardState): NewCityConfig {
     startYear: clampStartYear(state.startYear),
     ...(state.scenario ? { scenario: state.scenario } : {}),
     ...(state.dailyDate ? { dailyDate: state.dailyDate } : {}),
+    ...(state.customMap ? { customMap: state.customMap } : {}),
+    ...(state.customThumbnail ? { customThumbnail: state.customThumbnail } : {}),
   };
 }
 

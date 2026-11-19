@@ -4996,6 +4996,37 @@ button.danger {
   font-size: 0.8rem;
 }
 
+.test-play-bar {
+  position: fixed;
+  bottom: 5.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(92vw, 44rem);
+  padding: 0.35rem 0.6rem 0.35rem 0.9rem;
+  border-radius: 1rem;
+  background: rgba(20, 30, 36, 0.9);
+  color: #cfe7da;
+  font-size: 0.78rem;
+}
+
+.test-play-bar button {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.76rem;
+}
+
+.wizard-custom {
+  margin-top: 1.4rem;
+}
+
+.wizard-custom h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+}
+
 .save-chip {
   position: fixed;
   right: 1rem;

@@ -16,6 +16,8 @@ interface Options {
   /** Changes on every player action and simulation step; a change means the city is dirty. */
   revision: number;
   language?: string;
+  /** Test play keeps nothing: no city lock, no autosave, no writes (map-editor.md §6). */
+  persist?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ interface Options {
  * The hook owns no city state: it reads the world the moment it writes, so a save is always the
  * city as it is now, never a copy from an earlier render.
  */
-export function useCitySave({ world, clock, cityId, revision, language }: Options) {
+export function useCitySave({ world, clock, cityId, revision, language, persist = true }: Options) {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -37,6 +39,10 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
   clockRef.current = clock;
 
   useEffect(() => {
+    if (!persist) {
+      setReadOnly(false);
+      return undefined;
+    }
     const id = tabId.current;
     const hasLock = acquireCityLock(cityId, id);
     setReadOnly(!hasLock);
@@ -48,7 +54,7 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
       window.clearInterval(timer);
       releaseCityLock(cityId, id);
     };
-  }, [cityId]);
+  }, [cityId, persist]);
 
   useEffect(() => {
     const changed = revision !== savedSnapshot.current.revision || clock.day !== savedSnapshot.current.day;
@@ -57,6 +63,7 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
 
   const saveNow = useCallback(
     async (): Promise<SaveOutcome> => {
+      if (!persist) return 'readonly';
       if (readOnly) return 'readonly';
       setSaving(true);
       try {
@@ -74,7 +81,7 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
         setSaving(false);
       }
     },
-    [cityId, language, readOnly, revision],
+    [cityId, language, persist, readOnly, revision],
   );
 
   const saveRef = useRef(saveNow);
@@ -84,7 +91,7 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
 
   // Autosave every `saves.autosaveMinutes` real minutes, and when the tab is closed or hidden.
   useEffect(() => {
-    if (readOnly) return undefined;
+    if (!persist || readOnly) return undefined;
     const period = Math.max(10, savesConfig.autosaveMinutes * 60) * 1000;
     const timer = window.setInterval(() => {
       if (dirtyRef.current) void saveRef.current();
@@ -102,7 +109,7 @@ export function useCitySave({ world, clock, cityId, revision, language }: Option
       window.removeEventListener('pagehide', onHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [readOnly]);
+  }, [persist, readOnly]);
 
   const markSaved = useCallback(() => {
     savedSnapshot.current = { revision, day: clockRef.current.day };

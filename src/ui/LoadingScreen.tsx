@@ -34,7 +34,9 @@ export function LoadingScreen({ config, onReady, onFailed }: Props) {
 
   useEffect(() => {
     let alive = true;
-    void mapThumbnail(config.mapId).then((url) => alive && setThumb(url));
+    // A custom map has no generated look to draw: its library card carries its picture.
+    if (config.customThumbnail) setThumb(config.customThumbnail);
+    else if (!config.customMap) void mapThumbnail(config.mapId).then((url) => alive && setThumb(url));
     const timer = window.setInterval(() => setTip((value) => (value + 1) % TIP_COUNT), TIP_MS);
     const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
     (async () => {

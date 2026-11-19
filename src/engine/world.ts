@@ -10,6 +10,7 @@ import type { ZoneLot } from './lots';
 import type { BuildingRecord } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
+import type { CustomMap } from './mapEditor';
 import type { FireRecord, RuinRecord } from './fire';
 import type { HealthRecord } from './health';
 import type { EducationRecord } from './education';
@@ -105,6 +106,8 @@ export interface WorldInit {
   scenery: SceneryInstance[];
   start: { x: number; z: number };
   edgeConnections?: EdgeConnection[];
+  /** A player-made map, when the ground came from one (map-editor.md §10, Phase 14B). */
+  customMap?: CustomMap;
 }
 
 export interface TerrainTypeDef {
@@ -150,6 +153,11 @@ export class TerrainWorld {
   readonly scenery: SceneryInstance[];
   readonly start: { x: number; z: number };
   readonly edgeConnections: EdgeConnection[];
+  /**
+   * The map this world was made from, when it was a player's own map. The world aliases its arrays,
+   * and a save carries it, so a city built on a custom map still needs no map library on load.
+   */
+  readonly customMap?: CustomMap;
 
   treasury: number | null;
   population = 0;
@@ -342,6 +350,7 @@ export class TerrainWorld {
     this.scenery = init.scenery;
     this.start = init.start;
     this.edgeConnections = init.edgeConnections ?? [];
+    this.customMap = init.customMap;
     this.treasury = startMoneyWithBonus(init.meta.mode, init.meta.startBonus ?? 0);
     this.zones = new Uint8Array(this.size * this.size);
     this.districtCells = new Uint16Array(this.size * this.size);

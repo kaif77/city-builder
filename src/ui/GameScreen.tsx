@@ -364,6 +364,8 @@ interface Props {
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
+  /** A city on the editor's map, played for a look (map-editor.md §6): nothing is saved. */
+  testPlay?: boolean;
 }
 
 const CATEGORIES = categories as Array<{ id: string; labelKey: string; hotkey: string | null }>;
@@ -406,6 +408,7 @@ export function GameScreen({
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
+  testPlay = false,
 }: Props) {
   const { t, i18n } = useTranslation();
   const topbarRef = useRef<HTMLElement>(null);
@@ -495,7 +498,7 @@ export function GameScreen({
   const [homeSignal, setHomeSignal] = useState(0);
   const [stats, setStats] = useState({ money: world.treasury, population: world.population });
   /** Saving (Phase 14): autosave, Ctrl+S, the two-tab lock and the "saved just now" marker. */
-  const citySave = useCitySave({ world, clock, cityId, revision, language });
+  const citySave = useCitySave({ world, clock, cityId, revision, language, persist: !testPlay });
   const saveNowRef = useRef(citySave.saveNow);
   saveNowRef.current = citySave.saveNow;
   const [unsavedTarget, setUnsavedTarget] = useState<'new' | 'exit'>('new');
@@ -4547,24 +4550,33 @@ export function GameScreen({
 
   const requestNewCity = useCallback(() => {
     finishStroke();
+    // Test play has nothing to keep and nowhere to save: leaving it just closes it.
+    if (testPlay) {
+      onExitToTitle();
+      return;
+    }
     if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
       setUnsavedTarget('new');
       setUnsavedPrompt(true);
       return;
     }
     onNewCity();
-  }, [finishStroke, onNewCity, citySave.dirty]);
+  }, [finishStroke, onNewCity, citySave.dirty, testPlay, onExitToTitle]);
 
   /** Leaving for the main menu or the album asks first when the city has unsaved work. */
   const requestExit = useCallback(() => {
     finishStroke();
+    if (testPlay) {
+      onExitToTitle();
+      return;
+    }
     if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
       setUnsavedTarget('exit');
       setUnsavedPrompt(true);
       return;
     }
     onExitToTitle();
-  }, [finishStroke, onExitToTitle, citySave.dirty]);
+  }, [finishStroke, onExitToTitle, citySave.dirty, testPlay]);
 
   /**
    * One badge evaluation pass (achievements.md §2.4/§5): the city's readings go into the player's
@@ -5928,6 +5940,23 @@ export function GameScreen({
             setRevision((value) => value + 1);
           }}
         />
+      ) : null}
+
+      {testPlay ? (
+        <div className="test-play-bar" role="status" data-testid="test-play-bar">
+          <span>{t('editor.testPlayBar')}</span>
+          <button
+            type="button"
+            className="primary"
+            data-testid="test-play-back"
+            onClick={() => {
+              finishStroke();
+              onExitToTitle();
+            }}
+          >
+            {t('editor.testPlayBack')}
+          </button>
+        </div>
       ) : null}
 
       {citySave.readOnly ? (

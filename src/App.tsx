@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { changeLanguage, type Language } from './i18n';
 import type { NewCityConfig } from './engine/wizard';
 import type { ClockState } from './engine/clock';
-import type { TerrainWorld } from './engine/world';
+import { TerrainWorld } from './engine/world';
+import type { CustomMap } from './engine/mapEditor';
+import { mapWorldInit } from './engine/mapWorld';
+import { addStartingRoad } from './engine/cityLink';
 import { loadPreferences, savePreferences, type Preferences } from './prefs';
 import { freshCityId, type CityRecord } from './save/album';
 import { loadProfile } from './engine/profile';
@@ -18,7 +21,9 @@ import { SettingsModal } from './ui/SettingsModal';
 import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
 
-type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor';
+type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor' | 'testplay';
+
+type TestCity = { world: TerrainWorld; runId: number };
 
 interface RunningCity {
   world: TerrainWorld;
@@ -39,6 +44,14 @@ export default function App() {
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  /** The editor's map, kept while a test city plays so going back opens the same map. */
+  const [editorMap, setEditorMap] = useState<CustomMap | null>(null);
+  const [testCity, setTestCity] = useState<TestCity | null>(null);
+
+  const backToEditor = useCallback(() => {
+    setTestCity(null);
+    setScreen('editor');
+  }, []);
 
   useEffect(() => {
     if (preferences.language !== i18n.language) {
@@ -103,11 +116,28 @@ export default function App() {
           onLoadGame={() => setScreen('album')}
           onProfile={() => setProfileOpen(true)}
           onStyleTest={() => setScreen('styles')}
-          onMapEditor={() => setScreen('editor')}
+          onMapEditor={() => {
+            setEditorMap(null);
+            setScreen('editor');
+          }}
           onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : screen === 'editor' ? (
-        <MapEditor onBack={() => setScreen('title')} />
+        <MapEditor
+          initialMap={editorMap ?? undefined}
+          onBack={() => {
+            setEditorMap(null);
+            setScreen('title');
+          }}
+          onTestPlay={(map) => {
+            // Test play builds the city straight from the map's arrays: no generation, no save.
+            const world = new TerrainWorld(mapWorldInit(map, { cityName: map.name, mode: 'sandbox' }));
+            addStartingRoad(world);
+            setEditorMap(map);
+            setTestCity((current) => ({ world, runId: (current?.runId ?? 0) + 1 }));
+            setScreen('testplay');
+          }}
+        />
       ) : screen === 'styles' ? (
         <StyleTestScreen onBack={() => setScreen('title')} />
       ) : screen === 'album' ? (
@@ -137,6 +167,18 @@ export default function App() {
             setWizardError('msg.map.loadFailed');
             setScreen('wizard');
           }}
+        />
+      ) : screen === 'testplay' && testCity ? (
+        <GameScreen
+          key={`test-${testCity.runId}`}
+          world={testCity.world}
+          cityId="test-play"
+          language={preferences.language}
+          onLanguage={handleLanguage}
+          onExitToTitle={backToEditor}
+          onOpenAlbum={backToEditor}
+          onNewCity={backToEditor}
+          testPlay
         />
       ) : city ? (
         <GameScreen

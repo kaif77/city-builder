@@ -135,10 +135,13 @@ The saves work already leaves the two hooks this needs: `world.customMap` is res
    palette naming each resource, the Edges and Start tools with the game's green/red hover preview, the checklist,
    the Details card, the top bar (name, size, Save, Test play, Export, Import, Back), the draft prompt, 1440 and
    375 px.
-4. **A city on a custom map** — `generateWorldData` gains the stored-arrays path; Test play drops into a throwaway
-   Sandbox city and Back discards it; the wizard's map step gains a **Custom** section; the chosen map is copied
-   into the city save (`world.customMap`) so the album, scoring and the ending behave exactly as they do on a
-   built-in map.
+4. **A city on a custom map — BUILT 2026-11-19 (unreviewed by Claude).** `generateWorldData` gained the
+   stored-arrays path (`mapWorldInit`, arrays aliased, no trees or scenery, the map's own size enforced); Test play
+   drops into the map as it stands through `GameScreen testPlay` (no save, no city lock, a bar saying nothing is
+   kept) and Back reopens the same map in the editor; the wizard's map step gained a **Custom** section (the library,
+   hidden when empty, one size, the map sent as `NewCityConfig.customMap`); and the map travels inside the city save
+   (`world.customMap` in save version 25, migration 24 → 25, refused when neither the save nor the build has the
+   map). The editor's Save now stores a 256 px picture. Note: `docs/reviews/p-14b-4-custom-map-city-for-claude-review.md`.
 5. **Closing pass** — a `tests/e2e/phase14b.spec.ts` case at both widths, the play-test-fix loop, the reference
    comparison update, `docs/reviews/p-14.7-map-editor-for-claude-review.md`, a Claude test-queue row, the spec
    marked tested, PROGRESS and DECISIONS entries, and the next-session prompt rewritten.

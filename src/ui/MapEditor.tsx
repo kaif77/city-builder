@@ -28,6 +28,7 @@ import { TerrainWorld } from '../engine/world';
 import { exportMapFile, importMapFile, mapFileName } from '../save/mapFile';
 import { addImportedMap, discardDraft, loadDraft, saveDraft, saveMap, type MapDraft } from '../save/mapLibrary';
 import { EditorScene, type EditorCell } from './EditorScene';
+import { renderThumbnail } from './mapThumbnail';
 
 /**
  * The map editor screen (`map-editor.md` §2, §5, §6).
@@ -42,6 +43,8 @@ interface Props {
   /** A map to open (a library map, or a test); a blank map otherwise. */
   initialMap?: CustomMap;
   onBack: () => void;
+  /** Play the map as it stands, without saving it first (map-editor.md §6). */
+  onTestPlay?: (map: CustomMap) => void;
 }
 
 const GLYPH: Record<string, string> = {
@@ -83,7 +86,7 @@ function download(text: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function MapEditor({ initialMap, onBack }: Props) {
+export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   const { t } = useTranslation();
   const mapRef = useRef<CustomMap>(initialMap ?? createBlankMap());
   const map = mapRef.current;
@@ -351,7 +354,9 @@ export function MapEditor({ initialMap, onBack }: Props) {
       setMessage(refusal);
       return false;
     }
-    const result = await saveMap(mapRef.current);
+    // The card's picture is the map itself, drawn the way the wizard draws a map's look.
+    const thumbnail = renderThumbnail(world, 256);
+    const result = await saveMap(mapRef.current, thumbnail);
     if (!result.ok) {
       setMessage(result.reasonKey);
       return false;
@@ -362,7 +367,16 @@ export function MapEditor({ initialMap, onBack }: Props) {
     flash('editor.saved');
     refresh();
     return true;
-  }, [flash, refresh]);
+  }, [flash, refresh, world]);
+
+  const testPlay = useCallback(() => {
+    const refusal = mapRefusal(mapRef.current);
+    if (refusal) {
+      setMessage(refusal);
+      return;
+    }
+    onTestPlay?.(mapRef.current);
+  }, [onTestPlay]);
 
   const exportNow = useCallback(async () => {
     const refusal = mapRefusal(mapRef.current);
@@ -543,7 +557,13 @@ export function MapEditor({ initialMap, onBack }: Props) {
           <button type="button" className="primary" onClick={() => void saveNow()} data-testid="editor-save">
             {t('editor.save')}
           </button>
-          <button type="button" disabled title={t('editor.testPlaySoon')} data-testid="editor-test-play">
+          <button
+            type="button"
+            disabled={!ready}
+            title={t(ready ? 'editor.testPlayHint' : 'editor.testPlaySoon')}
+            onClick={testPlay}
+            data-testid="editor-test-play"
+          >
             {t('editor.testPlay')}
           </button>
           <button type="button" onClick={() => void exportNow()} data-testid="editor-export">

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
 import { MAP_EDITOR, MAP_START_MONEY, createBlankMap, toggleEdge } from '../engine/mapEditor';
 import { resetMemoryAlbum } from '../save/album';
@@ -139,5 +139,22 @@ describe('the map editor screen (P-14B.3)', () => {
     render(<MapEditor onBack={() => undefined} />);
     fireEvent.click(screen.getByTestId('editor-export'));
     expect(screen.getByTestId('editor-message').textContent).toBe('Add at least one road connection at the map edge.');
+  });
+});
+
+describe('Test play (P-14B.4)', () => {
+  it('is shut until the checklist is green, then plays the map as it stands', () => {
+    const onTestPlay = vi.fn();
+    const unfinished = render(<MapEditor onBack={() => undefined} onTestPlay={onTestPlay} />);
+    expect(screen.getByTestId('editor-test-play')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('editor-test-play'));
+    expect(onTestPlay).not.toHaveBeenCalled();
+    unfinished.unmount();
+
+    render(<MapEditor initialMap={completeMap()} onBack={() => undefined} onTestPlay={onTestPlay} />);
+    expect(screen.getByTestId('editor-test-play')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('editor-test-play'));
+    expect(onTestPlay).toHaveBeenCalledTimes(1);
+    expect(onTestPlay.mock.calls[0][0].name).toBe('Green Hills');
   });
 });

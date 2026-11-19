@@ -363,6 +363,10 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 24 -> 25: a city on a player's own map carries the map (map-editor.md §10). Older saves were
+  // always on a built-in map, so they need nothing added; the step exists so the chain stays
+  // unbroken for every version.
+  24: (save) => ({ ...save, saveVersion: 25 }),
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };
