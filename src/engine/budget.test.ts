@@ -278,7 +278,7 @@ describe('the money block in a save (P-5.1)', () => {
       time: {},
       preferences: { language: 'en' },
     });
-    expect(migrated.saveVersion).toBe(18);
+    expect(migrated.saveVersion).toBe(19);
     const budget = migrated.budget as {
       treasury: number;
       economy: {

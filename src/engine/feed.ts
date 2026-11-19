@@ -58,7 +58,14 @@ export type FeedTrigger =
   | 'sandboxMoney'
   | 'dealRequest'
   | 'neighbourNews'
-  | 'shelvesEmpty';
+  | 'shelvesEmpty'
+  // Phase 10: one post per disaster, and one when the last ruin is cleared.
+  | 'disasterFire'
+  | 'disasterTornado'
+  | 'disasterEarthquake'
+  | 'disasterMeteor'
+  | 'disasterFlood'
+  | 'disasterRecovered';
 
 export interface Persona {
   id: string;

@@ -14,6 +14,7 @@ import { seedProgression, type ProgressionState } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
 import type { IndustryState } from '../engine/industry';
 import type { TownsState, TradeState } from '../engine/region';
+import type { SavedDisasters } from '../engine/disasters';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -94,6 +95,9 @@ export type SavedTrade = TradeState | null;
 /** Save version 17: the neighbour towns, their scores and the deals (Phase 9, P-9.4). */
 export type SavedTowns = TownsState | null;
 
+/** Save version 19: the disasters running, wrecked street tiles, flooded homes (Phase 10). */
+export type SavedDisasterBlock = SavedDisasters | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -125,6 +129,7 @@ export interface SaveData {
   industry: SavedIndustry;
   trade: SavedTrade;
   towns: SavedTowns;
+  disasters: SavedDisasterBlock;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -175,6 +180,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     industry: null,
     trade: null,
     towns: null,
+    disasters: null,
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

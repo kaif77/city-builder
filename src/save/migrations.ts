@@ -265,6 +265,14 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 18 -> 19: the disasters (Phase 10). A version 18 city has nothing wrecked, flooded or warned,
+  // which is the honest reading of a town whose disasters were never simulated.
+  18: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 19;
+    if (next.disasters === undefined) next.disasters = null;
+    return next;
+  },
   // 14 -> 15: levels, decline and the abandoned state (P-7.3), and the stage and unlock list
   // (P-7.4). A version 14 city had no levels beyond the first and no way to decline, so every
   // building loads as a healthy level 1 building with its counters at zero — nothing the player

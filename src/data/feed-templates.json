@@ -342,6 +342,72 @@
       "likes": 6,
       "reposts": 1,
       "textKey": "feed.post.shelvesEmpty"
+    },
+    {
+      "id": "disasterFire",
+      "persona": "cityhall",
+      "trigger": "disasterFire",
+      "severity": 2,
+      "cooldownDays": 10,
+      "vars": [
+        "name"
+      ],
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterFire"
+    },
+    {
+      "id": "disasterTornado",
+      "persona": "citizen_ray",
+      "trigger": "disasterTornado",
+      "severity": 2,
+      "cooldownDays": 10,
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterTornado"
+    },
+    {
+      "id": "disasterEarthquake",
+      "persona": "cityhall",
+      "trigger": "disasterEarthquake",
+      "severity": 2,
+      "cooldownDays": 10,
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterEarthquake"
+    },
+    {
+      "id": "disasterMeteor",
+      "persona": "citizen_tess",
+      "trigger": "disasterMeteor",
+      "severity": 2,
+      "cooldownDays": 10,
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterMeteor"
+    },
+    {
+      "id": "disasterFlood",
+      "persona": "citizen_dot",
+      "trigger": "disasterFlood",
+      "severity": 2,
+      "cooldownDays": 10,
+      "vars": [
+        "n"
+      ],
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterFlood"
+    },
+    {
+      "id": "disasterRecovered",
+      "persona": "cityhall",
+      "trigger": "disasterRecovered",
+      "severity": 1,
+      "cooldownDays": 10,
+      "likes": 12,
+      "reposts": 3,
+      "textKey": "feed.post.disasterRecovered"
     }
   ]
 }
