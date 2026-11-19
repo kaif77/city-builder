@@ -1,6 +1,6 @@
 # Progress
 
-**PHASE 14B — step 4 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; not committed):** a city on
+**PHASE 14B — step 4 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; committed as `0d707da`):** a city on
 a custom map, Test play, the wizard's Custom section and the map inside the city save. `generateWorldData` now has the
 **stored-arrays path**: handed a `customMap` it returns `mapWorldInit`'s world — the map's own heights, types, water,
 start and edge links, **aliased not copied**, no trees or scenery generated — and it refuses a size the map does not
@@ -19,12 +19,13 @@ with `NewCityConfig.customMap`; picking a built-in drops it. **Save stores a pic
 screen shows a custom map's own picture.
 **Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,983 unit tests in 114 files** (12 new: `mapWorld.test.ts` 4,
 wizard 4, `worldState.test.ts` 3 for the custom-map round trip, `MapEditor.test.tsx` 1 for Test play), `npm run build`
-clean. In the browser: the editor opens with Test play correctly disabled on an unfinished map, the wizard renders and
-hides the Custom section while the library is empty, console empty. **Not verified in the browser:** a hand-made map
-played through Test play and back, and the Custom section with a saved map in it — the library in this browser is empty
-and the editor's canvas would not take synthetic pointer input, so getting a checklist-green map by hand was not
-possible this session; both are covered by unit tests and are in the Claude test queue. Review note:
-`docs/reviews/p-14b-4-custom-map-city-for-claude-review.md`.
+clean. **Played in the browser (Playwright against the dev server, 2026-11-19, console empty):** the editor opens with
+Test play disabled on an unfinished map; a road link clicked on the map's border turns the checklist green and Test
+play on; Test play drops into the map as it stands (its own ground, the edge road, Sandbox money, no save, the bar
+saying nothing is kept); **Back to the editor** reopens the same map with the link still there; Save writes the map
+with its picture; and **New city → the wizard's Custom section** lists that map with its picture, selects it into the
+big panel, offers only its 128 × 128 size on step 2 and builds a city on it, whose world carries the map and no trees.
+No browser problems were found. Review note: `docs/reviews/p-14b-4-custom-map-city-for-claude-review.md`.
 
 **PHASE 14B — step 3 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; committed as `efd71f9`):** the map
 editor screen. Main menu → **Map editor** is its own screen: the fourteen Phase 1 terrain tools (all unlocked and
