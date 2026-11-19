@@ -1,0 +1,26 @@
+{
+  "_note": "Districts (Phase 13, `docs/specs/districts.md`). Every number and colour the district rules use lives here: the 64-district cap, the 24-letter name cap, the three brush sizes, the ±5-point tax window, the heritage rules and the Rebuild now price. Owner approved 2026-11-19 (DECISIONS 2026-11-19 — Phase 13). The district manager is designed here but `built` is false: it waits for Phase 13B so the whole-phase build stays honest.",
+  "maxDistricts": 64,
+  "nameMaxChars": 24,
+  "brushSizes": [1, 3, 5],
+  "defaultBrushIndex": 1,
+  "taxRangePoints": 5,
+  "daysPerYear": 365,
+  "heritage": {
+    "minAgeYears": 30,
+    "landValuePercent": 5,
+    "revokeApproval": -3
+  },
+  "rebuild": {
+    "costPercent": 10,
+    "days": 7
+  },
+  "manager": {
+    "built": false,
+    "unlockResidents": 6000,
+    "feePercent": 2,
+    "laterKey": "msg.districts.managerLater"
+  },
+  "cityColor": "#8a94a0",
+  "palette": ["#c8423a", "#2f6fb5", "#3f8f5a", "#c08a2e", "#7a4fa0", "#2f9a9a", "#b5543f", "#5a6b8a"]
+}
