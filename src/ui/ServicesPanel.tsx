@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePanelFold } from './panelFold';
 import { useTranslation } from 'react-i18next';
 import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
@@ -101,6 +102,7 @@ export function ServicesPanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold();
   const sandbox = mode === 'sandbox';
   const def = serviceDef(serviceId);
   const cards = SERVICE_CARDS.filter((card) => card.serviceId === serviceId);
@@ -109,7 +111,9 @@ export function ServicesPanel({
 
   return (
     <section
-      className={fillAreaArmed ? 'tool-panel services-panel filling' : 'tool-panel services-panel'}
+      className={
+        (fillAreaArmed ? 'tool-panel services-panel filling' : 'tool-panel services-panel') + (fold.folded ? ' folded' : '')
+      }
       data-testid="tool-panel"
       data-panel={panelId}
     >
@@ -136,6 +140,17 @@ export function ServicesPanel({
           ))}
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"
@@ -177,7 +192,10 @@ export function ServicesPanel({
                 data-price={sandbox ? 0 : card.cost}
                 data-locked={locked}
                 title={locked ? t('msg.lock.population', { n: card.unlockResidents }) : t(card.nameKey)}
-                onClick={() => onPickCard(card.id)}
+                onClick={() => {
+                  onPickCard(card.id);
+                  fold.foldIfSmall();
+                }}
               >
                 <span className="place-thumb">
                   <img src={`/thumbs/${card.id}.png`} alt="" loading="lazy" />

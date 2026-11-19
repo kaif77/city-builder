@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePanelFold } from './panelFold';
 import { useTranslation } from 'react-i18next';
 import {
   PLACED_CATEGORIES,
@@ -95,6 +96,7 @@ export function PlacePanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold();
   const sandbox = mode === 'sandbox';
   const cards = cardsInCategory(categoryId);
   const category = PLACED_CATEGORIES.find((entry) => entry.id === categoryId);
@@ -110,7 +112,7 @@ export function PlacePanel({
   };
 
   return (
-    <section className="tool-panel place-panel" data-testid="tool-panel" data-panel={categoryId}>
+    <section className={fold.folded ? 'tool-panel place-panel folded' : 'tool-panel place-panel'} data-testid="tool-panel" data-panel={categoryId}>
       <header className="panel-header">
         <div className="place-title">
           <h2>{t(heading ?? 'bar.housing')}</h2>
@@ -135,6 +137,17 @@ export function PlacePanel({
           ))}
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"
@@ -179,7 +192,10 @@ export function PlacePanel({
                 data-locked={locked}
                 data-price={placedPrice(entry, entry.default.w * entry.default.d, entry.floors.default)}
                 title={locked ? t('msg.lock.population', { n: entry.unlockResidents }) : t(entry.nameKey)}
-                onClick={() => onPickCard(entry)}
+                onClick={() => {
+                  onPickCard(entry);
+                  fold.foldIfSmall();
+                }}
               >
                 <span className="place-thumb">
                   {modelId ? (

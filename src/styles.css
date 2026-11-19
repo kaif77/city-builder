@@ -511,6 +511,10 @@ button.speed.active:focus-visible {
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   animation: slide-up 0.2s ease;
+  /* Never taller than the gap between the top bar and the bottom bar; scroll inside instead. */
+  max-height: calc(100vh - 6.6rem - var(--topbar-h, 7rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @keyframes slide-up {
@@ -2766,8 +2770,16 @@ button.speed.active:focus-visible {
    keeps its Close button in reach at the top — on a phone the whole panel would otherwise rise
    off the screen and the button could not be pressed. */
 .budget-panel {
-  max-height: calc(100vh - 10.5rem);
+  max-height: calc(100vh - 6.6rem - var(--topbar-h, 7rem));
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The one-way Sandbox switch is rarely wanted: it sits at the very bottom, not above the tabs. */
+.budget-panel .mode-switch {
+  order: 99;
+  margin-top: 1rem;
 }
 
 .budget-panel .panel-header {
@@ -4345,6 +4357,7 @@ button.speed.active:focus-visible {
 /* Top bar: nothing hides behind the clock; a long label ends in an ellipsis instead. */
 .topbar .stat {
   min-width: 0;
+  flex: none;
   padding: 0.3rem 0.4rem;
 }
 .topbar .clock,
