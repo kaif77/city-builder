@@ -25,5 +25,14 @@
     "buildCostMult": 1.25,
     "unlockAll": false,
     "failureMonths": 6
+  },
+  "scenario": {
+    "id": "scenario",
+    "labelKey": "mode.scenario",
+    "descKey": "mode.scenarioDesc",
+    "startMoney": 100000,
+    "buildCostMult": 1,
+    "unlockAll": false,
+    "failureMonths": null
   }
 }

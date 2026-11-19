@@ -3,8 +3,17 @@ import mapsData from '../data/maps.json';
 import modesData from '../data/modes.json';
 import stylesData from '../data/styles.json';
 import type { DifficultyId, ModeId } from './world';
+import { CHALLENGES, CAMPAIGNS, DAILY, dailyDef, scenarioById, stagesOf, type ScenarioDef } from './scenarios';
 
 export type WizardStep = 1 | 2 | 3;
+/** The wizard's three tabs (game-modes.md §5): free play, campaigns, challenges. */
+export type WizardTab = 'free' | 'scenarios' | 'challenges';
+
+/** What the player picked on the Scenarios or Challenges tab. */
+export interface ScenarioChoice {
+  id: string;
+  kind: 'campaign' | 'challenge';
+}
 
 export interface ModeDef {
   id: ModeId;
@@ -30,10 +39,15 @@ export interface NewCityConfig {
   mode: ModeId;
   difficulty: DifficultyId;
   startYear: number;
+  /** Set when the city starts a campaign or challenge; absent in free play. */
+  scenario?: ScenarioChoice;
+  /** The Daily Challenge's UTC date, when that is what is being started. */
+  dailyDate?: string;
 }
 
 export interface WizardState extends NewCityConfig {
   step: WizardStep;
+  tab: WizardTab;
 }
 
 export const MODES = modesData as Record<ModeId, ModeDef>;
@@ -129,6 +143,7 @@ export function clampStartYear(year: number): number {
 export function defaultWizardState(mapId = MAP_SUMMARIES[0]?.id ?? 'green-valley'): WizardState {
   return {
     step: 1,
+    tab: 'free',
     mapId,
     size: defaultSize(mapId),
     cityName: '',
@@ -137,6 +152,73 @@ export function defaultWizardState(mapId = MAP_SUMMARIES[0]?.id ?? 'green-valley
     difficulty: 'casual',
     startYear: balance.game.startYear,
   };
+}
+
+/** Everything the pickers draw: campaigns and challenges with their own covers and money. */
+export function scenarioChoices(): { campaigns: ScenarioDef[]; challenges: ScenarioDef[] } {
+  return { campaigns: CAMPAIGNS, challenges: CHALLENGES };
+}
+
+/** Switch tabs. Picking a scenario fixes the map, the size and the money. */
+export function setTab(state: WizardState, tab: WizardTab): WizardState {
+  const next: WizardState = { ...state, tab, step: 1 };
+  if (tab === 'free') {
+    const free: WizardState = { ...next };
+    delete free.scenario;
+    delete free.dailyDate;
+    return { ...free, mode: state.mode === 'scenario' ? 'classic' : state.mode };
+  }
+  return next;
+}
+
+/** Choose a campaign or challenge. Its map, size, money and difficulty come from its data. */
+export function selectScenario(state: WizardState, def: ScenarioDef): WizardState {
+  const size = def.size;
+  return {
+    ...state,
+    scenario: { id: def.id, kind: def.kind === 'challenge' ? 'challenge' : 'campaign' },
+    dailyDate: undefined,
+    mode: 'scenario',
+    mapId: def.mapId,
+    size,
+    difficulty: def.difficultyDefault ?? 'casual',
+  };
+}
+
+/** Choose today's Daily Challenge. */
+export function selectDaily(state: WizardState, date: string): WizardState {
+  const def = dailyDef();
+  return {
+    ...state,
+    scenario: undefined,
+    dailyDate: date,
+    mode: 'scenario',
+    mapId: def.mapId,
+    size: def.size,
+    difficulty: 'casual',
+  };
+}
+
+/**
+ * The one mode switch the game allows (game-modes.md §21): Classic → Sandbox, one way, confirmed.
+ * Sandbox → Classic is refused with the spec's own message, and so is every other combination.
+ */
+export function canSwitchMode(from: ModeId, to: ModeId): ValidationResult {
+  if (from === to) return { ok: true };
+  if (from !== 'sandbox' && to === 'sandbox') return { ok: true };
+  return { ok: false, reasonKey: 'msg.modes.noDowngrade' };
+}
+
+/** The money the summary shows: a scenario's own purse, or the mode's. */
+export function startMoneyOf(state: WizardState): number | null {
+  if (state.dailyDate) return DAILY.startMoney;
+  if (state.scenario) return scenarioById(state.scenario.id)?.startMoney ?? startMoneyForMode(state.mode);
+  // Free play still adds the map's hard-map bonus (maps-new-city aspect 8). A scenario brings its own
+  // purse and replaces it the moment it starts, so only this branch reads the bonus.
+  const base = startMoneyForMode(state.mode);
+  if (base === null) return null;
+  const map = (mapsData.maps as Array<{ id: string; startBonus?: number }>).find((item) => item.id === state.mapId);
+  return Math.round(base * (1 + Math.max(0, map?.startBonus ?? 0)));
 }
 
 export interface ValidationResult {
@@ -230,5 +312,13 @@ export function toNewCityConfig(state: WizardState): NewCityConfig {
     mode: state.mode,
     difficulty: state.difficulty,
     startYear: clampStartYear(state.startYear),
+    ...(state.scenario ? { scenario: state.scenario } : {}),
+    ...(state.dailyDate ? { dailyDate: state.dailyDate } : {}),
   };
+}
+
+/** The scenario's stage list, for the wizard's summary (one line per stage). */
+export function scenarioStageCount(id: string): number {
+  const def = scenarioById(id);
+  return def ? stagesOf(def).length : 0;
 }
