@@ -18,6 +18,7 @@ import { buildFireMesh } from './fireMesh';
 import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
+import { bodyGeometry, easeAngle, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
 import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
@@ -52,7 +53,7 @@ const RED = 0xe0453f;
 /** Body colours for private cars (red, teal, mustard, white, silver, green, orange, navy). */
 const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56, 0xe07b39, 0x3d5fa0];
 const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
-const CABIN_GLASS = 0x9db7c7;
+const CABIN_GLASS = 0x7f9fb3;
 const NEUTRAL = 0x8a8f96;
 
 export interface StrokeModifiers {
@@ -753,28 +754,48 @@ export function CityScene(props: Props) {
     };
 
     // ---- Visible traffic (P-11.2) ---------------------------------------
-    // One instanced box for every vehicle body and one for its cabin, so 1,000 cars still cost two
-    // draw calls. The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
+    // Three body shapes (car, bus, truck cab), each an instanced body plus an instanced glass piece,
+    // and shared instanced wheels and lights, so 1,000 vehicles still cost a handful of draw calls.
+    // The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
     const vehicleSim = createVehicleSim();
-    const vehicleBodyGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const vehicleCabinGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12 });
-    const vehicleCabinMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
     const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
-    const vehicleBodies = new THREE.InstancedMesh(vehicleBodyGeo, vehicleBodyMat, maxVehicles);
-    const vehicleCabins = new THREE.InstancedMesh(vehicleCabinGeo, vehicleCabinMat, maxVehicles);
-    for (const mesh of [vehicleBodies, vehicleCabins]) {
+    const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 });
+    const vehicleGlassMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.4 });
+    const vehicleDetailMat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05, vertexColors: true });
+    const vehicleLightMat = new THREE.MeshStandardMaterial({
+      roughness: 0.4,
+      vertexColors: true,
+      emissive: 0x442200,
+    });
+    const vehicleGeos: THREE.BufferGeometry[] = [];
+    const makeInstanced = (geo: THREE.BufferGeometry, mat: THREE.Material, capacity: number) => {
+      vehicleGeos.push(geo);
+      const mesh = new THREE.InstancedMesh(geo, mat, capacity);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.castShadow = shadows;
       mesh.count = 0;
       scene.add(mesh);
-    }
+      return mesh;
+    };
+    const vehicleShapes = (['car', 'bus', 'cab'] as const).map((shape) => ({
+      shape,
+      body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
+      glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
+      lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
+    }));
+    const vehicleWheels = makeInstanced(wheelGeometry(), vehicleDetailMat, maxVehicles * 4);
+    const vehicleAllMeshes = [
+      ...vehicleShapes.flatMap((entry) => [entry.body, entry.glass, entry.lights]),
+      vehicleWheels,
+    ];
     const vehicleColor = new THREE.Color();
     const vehicleQuat = new THREE.Quaternion();
     const vehiclePos = new THREE.Vector3();
     const vehicleScale = new THREE.Vector3();
     const vehicleMatrix = new THREE.Matrix4();
+    const vehicleLocal = new THREE.Vector3();
+    const vehicleYaws = new Map<number, number>();
     const updateVehicles = (dt: number) => {
       stepVehicles(vehicleSim, world, dt, { zoom: rig.zoom });
       const poses = vehiclePoses(
@@ -783,35 +804,54 @@ export function CityScene(props: Props) {
         (x, z) => ({ x: x - half, z: z - half }),
         (x, z) => groundAtScene(x - half, z - half),
       );
-      // Low quality keeps the bodies and drops the cabins (F-2.5's rule, applied to traffic).
-      const cabins = quality === 'low' ? 0 : poses.length;
-      for (let index = 0; index < poses.length; index += 1) {
-        const pose = poses[index];
-        vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw);
+      const counts = { car: 0, bus: 0, cab: 0 };
+      let wheels = 0;
+      const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10);
+      if (vehicleYaws.size > 4 * maxVehicles) vehicleYaws.clear();
+      for (const pose of poses) {
+        // Turn gradually towards the road direction so corners are not a hard snap.
+        const before = vehicleYaws.get(pose.id);
+        const yaw = before === undefined ? pose.yaw : easeAngle(before, pose.yaw, ease);
+        vehicleYaws.set(pose.id, yaw);
+        const entry = vehicleShapes.find((item) => item.shape === shapeOf(pose.kind)) ?? vehicleShapes[0];
+        const index = counts[entry.shape];
+        counts[entry.shape] += 1;
+        vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         vehiclePos.set(pose.x, pose.y, pose.z);
         vehicleScale.set(pose.width, pose.height, pose.length);
         vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
-        vehicleBodies.setMatrixAt(index, vehicleMatrix);
+        entry.body.setMatrixAt(index, vehicleMatrix);
+        entry.glass.setMatrixAt(index, vehicleMatrix);
+        entry.lights.setMatrixAt(index, vehicleMatrix);
         // Private cars get a body colour from a bright palette (the data gives one dark colour per kind).
         const bodyColor = PRIVATE_KINDS.has(pose.kind) ? CAR_PALETTE[pose.id % CAR_PALETTE.length] : pose.color;
         vehicleColor.setHex(bodyColor);
-        vehicleBodies.setColorAt(index, vehicleColor);
-        if (index < cabins) {
-          vehiclePos.y += pose.height * 0.42;
-          vehicleScale.set(pose.width * 0.82, pose.height * 0.42, pose.length * 0.46);
-          vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
-          vehicleCabins.setMatrixAt(index, vehicleMatrix);
-          // Glass: a pale blue-grey, so a cabin reads as windows instead of a second body.
-          vehicleColor.setHex(CABIN_GLASS);
-          vehicleCabins.setColorAt(index, vehicleColor);
+        entry.body.setColorAt(index, vehicleColor);
+        vehicleColor.setHex(CABIN_GLASS);
+        entry.glass.setColorAt(index, vehicleColor);
+        // Four wheels, round whatever the body size.
+        const radius = 0.18 * pose.height + 0.05;
+        vehicleScale.set(0.3, radius, radius);
+        for (const side of [-1, 1]) {
+          for (const end of [-1, 1]) {
+            vehicleLocal.set(side * (pose.width / 2 - 0.12), radius - 0.1, end * pose.length * 0.31);
+            vehicleLocal.applyQuaternion(vehicleQuat).add(vehiclePos);
+            vehicleMatrix.compose(vehicleLocal, vehicleQuat, vehicleScale);
+            vehicleWheels.setMatrixAt(wheels, vehicleMatrix);
+            wheels += 1;
+          }
         }
       }
-      vehicleBodies.count = poses.length;
-      vehicleCabins.count = cabins;
-      vehicleBodies.instanceMatrix.needsUpdate = true;
-      vehicleCabins.instanceMatrix.needsUpdate = true;
-      if (vehicleBodies.instanceColor) vehicleBodies.instanceColor.needsUpdate = true;
-      if (vehicleCabins.instanceColor) vehicleCabins.instanceColor.needsUpdate = true;
+      for (const entry of vehicleShapes) {
+        const count = counts[entry.shape];
+        for (const mesh of [entry.body, entry.glass, entry.lights]) {
+          mesh.count = count;
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      }
+      vehicleWheels.count = wheels;
+      vehicleWheels.instanceMatrix.needsUpdate = true;
       if (poses.length > 0) needsDraw = true;
     };
 
@@ -1659,12 +1699,9 @@ export function CityScene(props: Props) {
       trunks.dispose();
       cones.dispose();
       rounds.dispose();
-      vehicleBodies.dispose();
-      vehicleCabins.dispose();
-      vehicleBodyGeo.dispose();
-      vehicleCabinGeo.dispose();
-      vehicleBodyMat.dispose();
-      vehicleCabinMat.dispose();
+      vehicleAllMeshes.forEach((mesh) => mesh.dispose());
+      vehicleGeos.forEach((geo) => geo.dispose());
+      [vehicleBodyMat, vehicleGlassMat, vehicleDetailMat, vehicleLightMat].forEach((mat) => mat.dispose());
       hatch.dispose();
       badBase.geometry.dispose();
       gridGeometry.dispose();
