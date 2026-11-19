@@ -72,6 +72,10 @@ import { DistrictsPanel } from './DistrictsPanel';
 import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
 import { RegionPanel } from './RegionPanel';
+import { YardPanel } from './YardPanel';
+import { SurfacesPanel } from './SurfacesPanel';
+import { LandmarksPanel } from './LandmarksPanel';
+import { CataloguePanel } from './CataloguePanel';
 import { InspectorPanel } from './InspectorPanel';
 import { advanceIndustryDays, industryReport } from '../engine/industry';
 import {
@@ -116,6 +120,36 @@ import { advanceHealthDays, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
 import { PARK_AREA_TOOL, parkAreaCommand, planParkArea } from '../engine/parks';
+import {
+  DECOR_TABS,
+  DECOR_TOOL,
+  decorCard,
+  decorCardsInTab,
+  decorCommand,
+  planDecorPlacement,
+  removeDecorCommand,
+} from '../engine/decor';
+import {
+  SURFACE_MATERIALS,
+  SURFACE_TOOL,
+  planSurface,
+  surfaceCommand,
+  surfaceStrokeCells,
+  type SurfaceTool,
+} from '../engine/surfaces';
+import {
+  LANDMARK_CARDS,
+  LANDMARK_TOOL,
+  landmarkBuilt,
+  landmarkCommand,
+  planLandmark,
+} from '../engine/landmarks';
+import {
+  markCatalogueSeen,
+  unseenCatalogueCount,
+  type CatalogueEntry,
+} from '../engine/catalogue';
+import { hireManager, managerOf, managerReport, managerShortfall, returnManager } from '../engine/manager';
 import { TransportPanel, type TransportTab } from './TransportPanel';
 import { serviceVehicleReport } from '../engine/serviceVehicles';
 import { trafficAdviceKey, trafficReport } from '../engine/traffic';
@@ -299,6 +333,10 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import { ToolPanel } from './ToolPanel';
+import { CategoryIcon } from './CategoryIcon';
+import { SupplyPanel, type SupplyView } from './SupplyPanel';
+import { buildingSupplyInfo, plantInfo, supplyTargetAt, utilityChecklist } from '../engine/supplyInfo';
+import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
 import { CityPanel } from './CityPanel';
@@ -348,6 +386,8 @@ setUtilityReader((world) => solveUtilities(world));
 
 export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCity }: Props) {
   const { t, i18n } = useTranslation();
+  const topbarRef = useRef<HTMLElement>(null);
+  useTopbarHeight(topbarRef);
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
   const editorRef = useRef<TerrainEditor>(new TerrainEditor(world, busRef.current));
   const [clock, setClock] = useState<ClockState>(() => createClock());
@@ -366,6 +406,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [inspectId, setInspectId] = useState<string | null>(null);
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
+  /** The utilities card: the checklist, or one building's or plant's supply (R1 and R3). */
+  const [supplyView, setSupplyView] = useState<SupplyView | null>(null);
+  // Any tool panel or armed tool takes the screen back from the utilities card.
+  useEffect(() => {
+    if (openPanel || armedTool) setSupplyView(null);
+  }, [openPanel, armedTool]);
   /** Transport (P-11.4): the open tab, a counter that redraws its numbers, and the new line in hand. */
   const [transportTab, setTransportTab] = useState<TransportTab>('bus');
   const [transportTick, setTransportTick] = useState(0);
@@ -852,6 +898,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (!vars) return undefined;
       const out: Record<string, string | number> = { ...vars };
       if (typeof out.name === 'string' && out.name) out.name = t(out.name);
+      // The refusal for a raw industry card off its resource names it by key (`industry.resource.forest`).
+      if (typeof out.resource === 'string' && out.resource.includes('.')) out.resource = t(out.resource);
       if (typeof out.list === 'string') {
         out.list = out.list
           .split(', ')
@@ -1647,7 +1695,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         });
         bumpFeed();
         if (state) rememberScenario(state.id, state.kind, { cleared: true, stars: event.stars ?? 1, score: event.score });
-        setScenarioPopup(state?.kind === 'daily' ? 'cleared' : 'cleared');
+        setScenarioPopup('cleared');
       }
       if (event.kind === 'failed') {
         setScenarioPopup('failed');
@@ -2088,6 +2136,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         utilityCardId: utilityCardRef.current ?? undefined,
         serviceCardId: serviceCardRef.current ?? undefined,
         lineStart: lineStartRef.current,
+        // Phase 13B: the yard piece, the surface stroke in hand and the landmark card.
+        decorCardId: decorCardRef.current ?? undefined,
+        surfaceMaterialId: surfaceMaterialRef.current,
+        surfaceTool: surfaceToolRef.current,
+        surfaceStart: surfaceStartRef.current,
+        surfaceTrail: surfaceTrailRef.current.length > 0 ? surfaceTrailRef.current : null,
+        landmarkCardId: landmarkCardRef.current ?? undefined,
       });
     },
     [controlType, editorOptions, junctionOptions, world],
@@ -2368,6 +2423,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         districtDragRef.current = tile;
         return true;
       }
+      // A surface stroke paints on release too, so a click and a drag both work (P-13.4).
+      if (tool === SURFACE_TOOL) {
+        surfaceStartRef.current = tile;
+        surfaceTrailRef.current = surfaceToolRef.current === 'brush' ? [{ x: tile.x, z: tile.z }] : [];
+        refreshPreviewNow();
+        return true;
+      }
       // A building card: the press is the anchor of the footprint, released to place (P-3.5).
       // Pressing one of your own placed buildings stretches it instead (step 3).
       if (tool === PLACE_TOOL) {
@@ -2446,6 +2508,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         if (last.x !== tile.x || last.z !== tile.z) {
           trail.push({ x: tile.x, z: tile.z });
           refreshPreviewNow();
+        }
+        return;
+      }
+      // The surface brush grows its trail under the pointer; the cells are written on release.
+      if (surfaceStartRef.current) {
+        if (surfaceToolRef.current === 'brush') {
+          const trail = surfaceTrailRef.current;
+          const last = trail[trail.length - 1];
+          if (!last || last.x !== tile.x || last.z !== tile.z) {
+            trail.push({ x: tile.x, z: tile.z });
+            refreshPreviewNow();
+          }
         }
         return;
       }
@@ -2605,6 +2679,20 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** The single-item bulldoze (a click that never becomes a box): a road tile or a scenery item. */
   const bulldozeSingle = useCallback(
     (tile: TileCoord) => {
+      // A yard piece goes back first: it has no occupant and no road, so the road rules below would
+      // tell the player there is nothing here (P-13.4, lifecycle "Removed").
+      const prop = world.decor.find((item) => item.x === tile.x && item.z === tile.z);
+      if (prop && !world.occupantAt(tile.x, tile.z) && !world.roadCells.has(world.cellIndex(tile.x, tile.z))) {
+        const decorCommandToRun = removeDecorCommand(world, prop.id);
+        if (decorCommandToRun) {
+          const card = decorCard(prop.cardId);
+          busRef.current.execute(decorCommandToRun);
+          showToast(t('toast.decorRemoved', { name: t(card?.nameKey ?? 'decor.title') }));
+          afterHistory();
+          refreshPreviewNow();
+          return;
+        }
+      }
       const result = previewForTool('bulldoze', tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
@@ -2761,6 +2849,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     bulldozeBoxRef.current = null;
     zoneDragRef.current = null;
     zoneTrailRef.current = null;
+    surfaceStartRef.current = null;
+    surfaceTrailRef.current = [];
     if (arcStepBack()) return;
     roadDragRef.current = null;
     trailRef.current = null;
@@ -2778,6 +2868,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     bulldozeBoxRef.current = null;
     zoneDragRef.current = null;
     zoneTrailRef.current = null;
+    surfaceStartRef.current = null;
+    surfaceTrailRef.current = [];
     resetArc();
     trailRef.current = null;
     setArmedTool(null);
@@ -2880,6 +2972,245 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     },
     [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
   );
+
+  // --- Catalogue, yard, surfaces and landmarks (Phase 13B) ----------------------------------
+  /** The catalogue overlay (`/`): one search over every card. */
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const [catalogueQuery, setCatalogueQuery] = useState('');
+  /** The yard tab in hand and the piece picked from it; the piece is in a ref too, for the preview. */
+  const [decorTab, setDecorTab] = useState(DECOR_TABS[0].id);
+  const [decorCardId, setDecorCardId] = useState<string | null>(null);
+  const decorCardRef = useRef<string | null>(null);
+  /** The surface material, its colour, the tool and the stroke being painted. */
+  const [surfaceMaterial, setSurfaceMaterial] = useState(SURFACE_MATERIALS[0].id);
+  const surfaceMaterialRef = useRef(SURFACE_MATERIALS[0].id);
+  const [surfaceTool, setSurfaceTool] = useState<SurfaceTool>('brush');
+  const surfaceToolRef = useRef<SurfaceTool>('brush');
+  const surfaceStartRef = useRef<TileCoord | null>(null);
+  const surfaceTrailRef = useRef<TileCoord[]>([]);
+  /** The landmark card in hand, and whether the district names stand over the map. */
+  const [landmarkCardId, setLandmarkCardId] = useState<string | null>(null);
+  const landmarkCardRef = useRef<string | null>(null);
+  const [showDistrictLabels, setShowDistrictLabels] = useState(true);
+
+  /** Pick a yard piece: the same card the plan and the command read, and it is now seen. */
+  const pickDecorCard = useCallback(
+    (cardId: string) => {
+      decorCardRef.current = cardId;
+      setDecorCardId(cardId);
+      setArmedTool(DECOR_TOOL);
+      markCatalogueSeen(world, `decor:${cardId}`);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, world],
+  );
+
+  /** One yard piece, at the tile under the pointer: one charge and one undo step (P-13.4). */
+  const commitDecor = useCallback(
+    (tile: TileCoord) => {
+      const cardId = decorCardRef.current;
+      if (!cardId) {
+        showToast(t('decor.noCard'));
+        return;
+      }
+      const plan = planDecorPlacement(world, cardId, tile, {
+        mode: world.meta.mode,
+        money: world.treasury,
+      });
+      if (!plan) return;
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = decorCommand(world, plan);
+      if (!command) return;
+      busRef.current.execute(command);
+      markCatalogueSeen(world, `decor:${cardId}`);
+      showToast(
+        plan.price > 0
+          ? t('toast.decorPlaced', { name: t(plan.card.nameKey), cost: formatMoney(plan.price) })
+          : t('toast.decorPlacedFree', { name: t(plan.card.nameKey) }),
+      );
+      afterHistory();
+    },
+    [afterHistory, formatMoney, reasonText, showToast, t, world],
+  );
+
+  /** Pick a surface material and colour; the paint tool is already in hand. */
+  const pickSurfaceMaterial = useCallback(
+    (materialId: string) => {
+      surfaceMaterialRef.current = materialId;
+      setSurfaceMaterial(materialId);
+      setArmedTool(SURFACE_TOOL);
+      markCatalogueSeen(world, `surface:${materialId}`);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, world],
+  );
+
+  const pickSurfaceTool = useCallback(
+    (next: SurfaceTool) => {
+      surfaceToolRef.current = next;
+      setSurfaceTool(next);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** One surface stroke: brush, rectangle or fill, charged and undone as one step (P-13.4). */
+  const commitSurface = useCallback(
+    (end: TileCoord | null) => {
+      const start = surfaceStartRef.current;
+      const trail = surfaceTrailRef.current;
+      surfaceStartRef.current = null;
+      surfaceTrailRef.current = [];
+      if (!start) return;
+      const finish = end ?? trail[trail.length - 1] ?? start;
+      const materialId = surfaceMaterialRef.current;
+      const cells = surfaceStrokeCells(world, surfaceToolRef.current, start, finish, trail);
+      const plan = planSurface(world, cells, materialId, {
+        mode: world.meta.mode,
+        colour: 0,
+      });
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        refreshPreviewNow();
+        return;
+      }
+      const command = surfaceCommand(world, plan);
+      if (!command) return;
+      busRef.current.execute(command);
+      showToast(
+        plan.price > 0
+          ? t('toast.surfacePainted', { n: plan.cells.length, cost: formatMoney(plan.price) })
+          : t('toast.surfacePaintedFree', { n: plan.cells.length }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  /** Pick a landmark card, one of each per city. */
+  const pickLandmarkCard = useCallback(
+    (cardId: string) => {
+      landmarkCardRef.current = cardId;
+      setLandmarkCardId(cardId);
+      setArmedTool(LANDMARK_TOOL);
+      markCatalogueSeen(world, `landmark:${cardId}`);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, world],
+  );
+
+  /** Build the landmark: one charge, its whole footprint in one undo step (P-13.3). */
+  const commitLandmark = useCallback(
+    (tile: TileCoord) => {
+      const cardId = landmarkCardRef.current;
+      if (!cardId) {
+        showToast(t('landmark.pick'));
+        return;
+      }
+      const plan = planLandmark(world, cardId, tile, {
+        mode: world.meta.mode,
+        money: world.treasury,
+        residents: world.population,
+      });
+      if (!plan) return;
+      if (!plan.allowed) {
+        if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
+        return;
+      }
+      const command = landmarkCommand(world, plan, clockRef.current.day);
+      if (!command) return;
+      busRef.current.execute(command);
+      markCatalogueSeen(world, `landmark:${cardId}`);
+      showToast(
+        plan.price > 0
+          ? t('toast.landmarkBuilt', { name: t(plan.card.nameKey), cost: formatMoney(plan.price) })
+          : t('toast.landmarkBuiltFree', { name: t(plan.card.nameKey) }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  /**
+   * A catalogue row: mark the card seen, open the panel that owns it and pick the card there, so
+   * the search never becomes a second set of prices and rules.
+   */
+  const openCatalogueEntry = useCallback(
+    (entry: CatalogueEntry) => {
+      markCatalogueSeen(world, entry.id);
+      setCatalogueOpen(false);
+      setCatalogueQuery('');
+      setSupplyView(null);
+      setInspectId(null);
+      if (entry.kind === 'decor') {
+        setDecorTab(decorCard(entry.cardId)?.tabId ?? decorTab);
+        setOpenPanel('yard');
+        pickDecorCard(entry.cardId);
+        return;
+      }
+      if (entry.kind === 'surface') {
+        setOpenPanel('surfaces');
+        pickSurfaceMaterial(entry.cardId);
+        return;
+      }
+      if (entry.kind === 'landmark') {
+        setOpenPanel('landmarks');
+        pickLandmarkCard(entry.cardId);
+        return;
+      }
+      if (entry.kind === 'service') {
+        setServiceTab(entry.category as ServiceId);
+        serviceCardRef.current = entry.cardId;
+        setServiceCardId(entry.cardId);
+        setArmedTool(SERVICE_PLACE_TOOL);
+        setOpenPanel('services');
+        refreshPreviewNow();
+        return;
+      }
+      const card = cardsInCategory(entry.category).find((item) => item.id === entry.cardId);
+      if (!card) return;
+      setPlacePick({ cardId: card.id, floors: card.floors.default, variant: 0, front: null });
+      setArmedTool(PLACE_TOOL);
+      setOpenPanel(entry.category);
+      refreshPreviewNow();
+    },
+    [decorTab, pickDecorCard, pickLandmarkCard, pickSurfaceMaterial, refreshPreviewNow, world],
+  );
+
+  /** The district manager (P-13.4): hire for one district, or take it back at any time. */
+  const hireDistrictManager = useCallback(
+    (districtId: number) => {
+      const result = hireManager(world, districtId, clockRef.current.day);
+      if (!result.ok) {
+        showToast(reasonText(result.reasonKey ?? 'msg.manager.none', result.reasonVars));
+        return;
+      }
+      showToast(
+        t('toast.managerHired', {
+          name: world.districts.find((district) => district.id === districtId)?.name ?? '',
+        }),
+      );
+      afterHistory();
+    },
+    [afterHistory, reasonText, showToast, t, world],
+  );
+
+  const returnDistrictManager = useCallback(() => {
+    const current = managerOf(world);
+    const name = world.districts.find((district) => district.id === current?.districtId)?.name ?? '';
+    const result = returnManager(world);
+    if (!result.ok) {
+      showToast(reasonText(result.reasonKey ?? 'msg.manager.none'));
+      return;
+    }
+    showToast(t('toast.managerReturned', { name }));
+    afterHistory();
+  }, [afterHistory, reasonText, showToast, t, world]);
 
   // --- Districts panel (Phase 13) ----------------------------------------------------------
   const [pendingDistrictDelete, setPendingDistrictDelete] = useState<number | null>(null);
@@ -3086,6 +3417,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         refreshPreviewNow();
         return;
       }
+      if (surfaceStartRef.current) {
+        commitSurface(tile);
+        return;
+      }
       if (parkAreaStartRef.current) {
         commitParkArea(tile);
         return;
@@ -3121,6 +3456,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       commitParkArea,
       commitPlacement,
       commitRoad,
+      commitSurface,
       commitZone,
       finishStroke,
       refreshPreviewNow,
@@ -3328,7 +3664,24 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
+      if (!tool) {
+        // With nothing in hand, a click on a building or a plant tells you what it gets or makes.
+        const target = supplyTargetAt(world, tile);
+        if (!target) {
+          setSupplyView(null);
+          return;
+        }
+        if (target.type === 'building') {
+          const building = world.buildings.find((record) => record.id === target.id);
+          if (building) setSupplyView({ kind: 'building', info: buildingSupplyInfo(world, building) });
+        } else {
+          const record = world.utilities.find((entry) => entry.id === target.id);
+          const info = record ? plantInfo(world, record) : null;
+          if (info) setSupplyView({ kind: 'plant', info });
+        }
+        return;
+      }
+      if (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
       if (tool === DISTRICT_TOOL) return;
       // A parks drag releases into a click; that click must not try the area again (P-6.9).
       if (tool === PARK_AREA_TOOL) {
@@ -3337,6 +3690,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return;
         }
         showToast(reasonText('msg.parks.tooSmall'));
+        return;
+      }
+      if (tool === SURFACE_TOOL) return;
+      if (tool === DECOR_TOOL) {
+        commitDecor(tile);
+        return;
+      }
+      if (tool === LANDMARK_TOOL) {
+        commitLandmark(tile);
         return;
       }
       if (tool === SERVICE_INSPECT_TOOL) {
@@ -3428,7 +3790,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [
       addDraftStop,
       bulldozeSingle,
+      commitDecor,
       commitDisaster,
+      commitLandmark,
       commitRebuildRuin,
       commitService,
       commitUtility,
@@ -3574,6 +3938,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   }, []);
 
   const chooseCategory = useCallback((id: string) => {
+    setSupplyView(null);
     setJunctionOpen(null);
     setInspectId(null);
     setOpenPanel((previous) => (previous === id ? null : id));
@@ -3606,6 +3971,29 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (id === 'parks') setServiceTab('parks');
     }
     if (id === 'layers') setLayerId(null);
+    // The Yard, Surfaces and Landmarks panels (Phase 13B) arm their own tools, so the hover tile
+    // and the pill are ready before the first click.
+    if (id === 'yard') {
+      const cardId = decorCardRef.current ?? decorCardsInTab(decorTab)[0]?.id ?? null;
+      decorCardRef.current = cardId;
+      setDecorCardId(cardId);
+      setArmedTool(cardId ? DECOR_TOOL : null);
+      refreshPreviewNow();
+      return;
+    }
+    if (id === 'surfaces') {
+      setArmedTool(SURFACE_TOOL);
+      refreshPreviewNow();
+      return;
+    }
+    if (id === 'landmarks') {
+      const card = LANDMARK_CARDS.find((entry) => !landmarkBuilt(world, entry.id)) ?? null;
+      landmarkCardRef.current = card?.id ?? null;
+      setLandmarkCardId(card?.id ?? null);
+      setArmedTool(card ? LANDMARK_TOOL : null);
+      refreshPreviewNow();
+      return;
+    }
     // A building category opens its cards and arms the first one, so the outline shows at once.
     if (id === 'services' || id === 'parks') return;
     const cards = cardsInCategory(id);
@@ -3614,7 +4002,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       setArmedTool(PLACE_TOOL);
       refreshPreviewNow();
     }
-  }, [refreshPreviewNow]);
+  }, [decorTab, refreshPreviewNow, world]);
 
   /** A building card: pick it, arm the tool and reset floors, look and front to the card's own (P-3.5). */
   const pickPlaceCard = useCallback(
@@ -3651,6 +4039,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         ...current,
         variant: (((current.variant + direction) % card.variants) + card.variants) % card.variants,
       }));
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** A click on one of the card's swatches picks that look directly (owner answer 6a). */
+  const pickPlaceVariant = useCallback(
+    (index: number) => {
+      const card = placedCard(placePickRef.current.cardId);
+      if (!card || index < 0 || index >= card.variants) return;
+      setPlacePick((current) => ({ ...current, variant: index }));
       refreshPreviewNow();
     },
     [refreshPreviewNow],
@@ -3885,6 +4284,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         setArmedTool(DISTRICT_TOOL);
         return;
       }
+      // `/` opens the catalogue over every card (Phase 13B, owner answer 4a).
+      if (action === 'system.search') {
+        event.preventDefault();
+        setCatalogueOpen((value) => !value);
+        setCatalogueQuery('');
+        return;
+      }
 
       // Road height profile and side treatment (C-2.2.4). They only work while the road tool is armed.
       if (armedTool && isRoadTool(armedTool)) {
@@ -3927,6 +4333,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
       if (action === 'system.cancel') {
         event.preventDefault();
+        // The catalogue overlay is the topmost thing on screen (Phase 13B).
+        if (catalogueOpen) {
+          setCatalogueOpen(false);
+          return;
+        }
         // A building in hand is put back first (P-3.5 step 4).
         if (moveStageRef.current !== 'off') {
           movingIdRef.current = null;
@@ -3971,6 +4382,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         roadDragRef.current = null;
         trailRef.current = null;
         resetArc();
+        if (supplyView) {
+          setSupplyView(null);
+          return;
+        }
         // The inspector is the topmost thing on screen: Esc puts it away first (P-6.3).
         if (inspectId) {
           setInspectId(null);
@@ -4043,7 +4458,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   }, [
     armedTool,
     openPanel,
+    catalogueOpen,
     inspectId,
+    supplyView,
     manageDistrictStyle,
     paused,
     junctionOpen,
@@ -4379,6 +4796,27 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           n: preview.result.line.cells,
           cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.line.price),
         })
+      : preview.result.decor
+      ? t(world.treasury === null ? 'decor.liveFree' : 'decor.live', {
+          name: t(preview.result.decor.nameKey),
+          cost: formatMoney(preview.result.decor.price),
+        })
+      : preview.result.surface
+      ? t(world.treasury === null ? 'surface.liveFree' : 'surface.live', {
+          name: t(preview.result.surface.nameKey),
+          cells: preview.result.surface.cells,
+          count: preview.result.surface.cells,
+          cost: formatMoney(preview.result.surface.price),
+        })
+      : preview.result.landmark
+      ? t(world.treasury === null ? 'landmark.liveFree' : 'landmark.live', {
+          name: t(preview.result.landmark.nameKey),
+          size: t('landmark.size', {
+            w: preview.result.landmark.w,
+            d: preview.result.landmark.d,
+          }),
+          cost: formatMoney(preview.result.landmark.price),
+        })
       : preview.result.zone
       ? zoneLabel(preview.result)
       : preview.result.road
@@ -4415,6 +4853,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
   const regionView = openPanel === 'region' ? regionReport(world) : null;
+  // The district manager (Phase 13B): its report and, only while hired, the shortfall it buys.
+  const managerView = openPanel === 'region' ? managerReport(world, clock.day) : null;
+  /** How many Phase 13B cards the player has not opened yet, for the catalogue button. */
+  const catalogueNewCount = unseenCatalogueCount(world);
+  const managerShort = openPanel === 'region' && managerOf(world) ? managerShortfall(world) : null;
+  // Painted ground, counted only while the Surfaces panel is open (one pass over the material map).
+  const paintedSurfaceCells =
+    openPanel === 'surfaces' && world.surfaces
+      ? world.surfaces.reduce((count, value) => count + (value === 0 ? 0 : 1), 0)
+      : 0;
   // Disasters (Phase 10): the panel's counts, and whether the Sandbox restore is still open.
   const disasterView = openPanel === 'disasters' ? disasterReport(world, { day: clock.day, minute: clock.minute }) : null;
   // Transport (P-11.4): the same report the engine gives the traffic model, and the junction card's arms.
@@ -4489,6 +4937,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         }
         layerId={layerId}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
+        showDistrictLabels={showDistrictLabels}
         getPreview={getPreview}
         onPreview={handlePreview}
         onTileClick={handleTileClick}
@@ -4528,7 +4977,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         </section>
       ) : null}
 
-      <header className="topbar">
+      <header className="topbar" ref={topbarRef}>
         <div className="city-card" data-testid="city-card">
           <strong data-testid="city-name">{world.meta.cityName}</strong>
           <span data-testid="year">{t('hud.year', { year })}</span>
@@ -4583,12 +5032,26 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
               : formatMoney(stats.money)}
           </span>
         </button>
-        <div className="stat utility-stat" data-testid="utility-counter">
+        <button
+          type="button"
+          className={supplyView?.kind === 'checklist' ? 'stat utility-stat bell-stat active' : 'stat utility-stat bell-stat'}
+          data-testid="utility-counter"
+          aria-pressed={supplyView?.kind === 'checklist'}
+          title={t('supply.hud', {
+            power: utilityReport.missing.power,
+            water: utilityReport.missing.water,
+            sewage: utilityReport.missing.sewage,
+          })}
+          onClick={() => {
+            setOpenPanel(null);
+            setSupplyView((current) => (current?.kind === 'checklist' ? null : { kind: 'checklist' }));
+          }}
+        >
           <span className="stat-label">{t('hud.utilities')}</span>
           <span className="stat-value" data-testid="utility-counter-value">
             {utilityReport.missing.total}
           </span>
-        </div>
+        </button>
         <div className="stat" data-testid="approval" title={approvalHint}>
           <span className="stat-label">{t('hud.approval')}</span>
           <span className="stat-value" data-testid="approval-value">
@@ -4653,7 +5116,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         openPanel={openPanel}
         unread={bellUnread}
         worried={worriedAdvisors(world)}
+        catalogueOpen={catalogueOpen}
+        catalogueNewCount={catalogueNewCount}
         onOpen={openRailPanel}
+        onCatalogue={() => {
+          setCatalogueOpen((value) => !value);
+          setCatalogueQuery('');
+        }}
       />
       {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} /> : null}
 
@@ -4682,13 +5151,46 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             data-category={category.id}
             onClick={() => chooseCategory(category.id)}
           >
+            <CategoryIcon id={category.id} />
             <span className="category-label">{t(category.labelKey)}</span>
             {category.hotkey ? <kbd>{bindingForAction(category.hotkey)}</kbd> : null}
           </button>
         ))}
       </nav>
 
-      {inspection ? (
+      {catalogueOpen ? (
+        <CataloguePanel
+          world={world}
+          query={catalogueQuery}
+          onQuery={setCatalogueQuery}
+          formatMoney={formatMoney}
+          onPick={openCatalogueEntry}
+          onClose={() => {
+            setCatalogueOpen(false);
+            setCatalogueQuery('');
+          }}
+        />
+      ) : null}
+
+      {supplyView ? (
+        <SupplyPanel
+          view={supplyView}
+          checklist={utilityChecklist(world)}
+          onClose={() => setSupplyView(null)}
+          onBuild={(kind) => {
+            setSupplyView(null);
+            setUtilityCategory(kind);
+            setArmedTool(null);
+            setOpenPanel('utilities');
+          }}
+          onShow={(kind) => {
+            setSupplyView(null);
+            setArmedTool(null);
+            setLayerId(kind);
+            setOpenPanel('layers');
+          }}
+        />
+      ) : inspection ? (
         <InspectorPanel
           inspection={inspection}
           landValue={inspectionLandValue}
@@ -4730,12 +5232,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           formatNumber={(value) => numberFormatter.format(Math.round(value))}
           onClose={() => setOpenPanel(null)}
         />
-      ) : openPanel === 'region' && regionView && industryView ? (
+      ) : openPanel === 'region' && regionView && industryView && managerView ? (
         <RegionPanel
           report={regionView}
           industry={industryView}
           mode={world.meta.mode}
           residents={world.population}
+          manager={managerView}
+          managerShortfall={managerShort}
+          districts={world.districts.map((district) => ({ id: district.id, name: district.name }))}
+          onHireManager={hireDistrictManager}
+          onReturnManager={returnDistrictManager}
           formatMoney={formatMoney}
           onAccept={handleAcceptDeal}
           onDecline={handleDeclineDeal}
@@ -4821,6 +5328,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         <LayersPanel
           open={layerId}
           view={layerViewOpen}
+          labelsShown={showDistrictLabels}
+          onToggleLabels={() => setShowDistrictLabels((value) => !value)}
           onPick={pickLayer}
           onClose={() => {
             setOpenPanel(null);
@@ -4963,6 +5472,54 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           }}
           onClose={() => setOpenPanel(null)}
         />
+      ) : openPanel === 'yard' ? (
+        <YardPanel
+          tab={decorTab}
+          cardId={decorCardId}
+          armed={armedTool === DECOR_TOOL}
+          mode={world.meta.mode}
+          money={world.treasury}
+          count={world.decor.length}
+          formatMoney={formatMoney}
+          liveLabel={preview?.result.decor ? previewText : ''}
+          liveAllowed={preview?.result.decor ? preview.result.allowed : null}
+          onTab={(tabId) => {
+            setDecorTab(tabId);
+            const first = decorCardsInTab(tabId)[0];
+            if (first) pickDecorCard(first.id);
+          }}
+          onPick={pickDecorCard}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'surfaces' ? (
+        <SurfacesPanel
+          materialId={surfaceMaterial}
+          tool={surfaceTool}
+          armed={armedTool === SURFACE_TOOL}
+          mode={world.meta.mode}
+          money={world.treasury}
+          paintedCells={paintedSurfaceCells}
+          formatMoney={formatMoney}
+          liveLabel={preview?.result.surface ? previewText : ''}
+          liveAllowed={preview?.result.surface ? preview.result.allowed : null}
+          onMaterial={pickSurfaceMaterial}
+          onTool={pickSurfaceTool}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'landmarks' ? (
+        <LandmarksPanel
+          cardId={landmarkCardId}
+          armed={armedTool === LANDMARK_TOOL}
+          mode={world.meta.mode}
+          money={world.treasury}
+          residents={world.population}
+          builtIds={world.landmarks.map((record) => record.cardId)}
+          formatMoney={formatMoney}
+          liveLabel={preview?.result.landmark ? previewText : ''}
+          liveAllowed={preview?.result.landmark ? preview.result.allowed : null}
+          onPick={pickLandmarkCard}
+          onClose={() => setOpenPanel(null)}
+        />
       ) : openPanel === 'zones' ? (
         <ZonePanel
           picked={zonePick}
@@ -5016,6 +5573,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onMove={toggleMove}
           onFloors={stepPlaceFloors}
           onVariant={cyclePlaceVariant}
+          onVariantPick={pickPlaceVariant}
           onRotateFront={rotatePlaceFront}
           armed={armedTool === PLACE_TOOL && placedCard(placePick.cardId)?.categoryId === openPanel}
           mode={world.meta.mode}

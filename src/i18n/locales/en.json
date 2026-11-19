@@ -93,7 +93,7 @@
     "armTool": "Try the hover preview",
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
     "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
-    "moreTitle": "More",
+    "moreTitle": "Other views",
     "openDistricts": "Districts",
     "openLayers": "Layers"
   },
@@ -449,6 +449,26 @@
     },
     "scenario": {
       "locked": "This scenario doesn't allow that."
+    },
+    "decor": {
+      "taken": "Something already stands on this cell.",
+      "limit": "Decoration limit reached: {max} pieces."
+    },
+    "surface": {
+      "already": "These cells already have this surface.",
+      "blocked": "Nothing here can be painted.",
+      "unknown": "Pick a surface first.",
+      "onRoad": "Roads have their own surface. Use Roads → Surface.",
+      "water": "Water cannot be painted.",
+      "onBuilding": "A building stands here. Paint the ground around it."
+    },
+    "landmarks": {
+      "onlyOne": "This city already has its landmark."
+    },
+    "manager": {
+      "already": "One manager serves the whole city. Take the current one back first.",
+      "none": "No manager hired.",
+      "sandbox": "Sandbox needs no manager: power and water cost nothing here."
     }
   },
   "demo": {
@@ -781,7 +801,7 @@
     "utilityPlaced": "{name} placed",
     "powerLine": "Power line: {n} pylons",
     "sewageEmpty": "Homes emptied: no sewage for {n} of them",
-    "utilityWaiting": "A new building is waiting for its utility",
+    "utilityWaiting": "A new building is waiting for its utility. Click “No utility” at the top for the checklist.",
     "utilityNoRoad": "{name} needs a road beside it to run",
     "balance": "Yesterday's balance: {amount}",
     "loanTaken": "The bank lent you {amount}.",
@@ -811,7 +831,17 @@
     "educationGraduated": "Pupils are graduating: {n} people in the city have finished university",
     "educationWaiting": "Some pupils have no school at their level",
     "parksFilled": "{count} parks built for {cost}",
-    "parksFilledFree": "{count} parks built"
+    "parksFilledFree": "{count} parks built",
+    "decorPlaced": "{name} placed · {cost}",
+    "decorPlacedFree": "{name} placed",
+    "decorRemoved": "{name} removed · {cost} back",
+    "decorRemovedFree": "{name} removed",
+    "surfacePainted": "{n} cells painted · {cost}",
+    "surfacePaintedFree": "{n} cells painted",
+    "landmarkBuilt": "{name} built · {cost}",
+    "landmarkBuiltFree": "{name} built",
+    "managerHired": "A manager now runs {name}.",
+    "managerReturned": "The manager has gone. {name} runs itself again."
   },
   "junction": {
     "popover": {
@@ -850,7 +880,11 @@
     "powerLine": "Power line",
     "budget": "Budget",
     "service": "Service building",
-    "serviceEquip": "Service extension"
+    "serviceEquip": "Service extension",
+    "decor": "Yard piece",
+    "decorRemove": "Yard piece removed",
+    "surface": "Surface painted",
+    "landmark": "Landmark"
   },
   "road": {
     "help": "How road tools work",
@@ -1061,6 +1095,7 @@
     "variantRow": "Look",
     "variantPrev": "Previous look",
     "variantNext": "Next look",
+    "variantValue": "Look {{n}} of {{total}}",
     "frontValue": "Front: {side}",
     "frontAuto": "Auto",
     "side": {
@@ -1139,6 +1174,47 @@
     "pill": "{name} {w} x {d} · {cost}",
     "linePill": "Power line · {n} pylons · {cost}",
     "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet"
+  },
+  "supply": {
+    "title": "Utilities checklist",
+    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage never blocks.",
+    "none": "Nothing is built yet. Place a few buildings and this list will tell you what they need.",
+    "kind": {
+      "power": "Power",
+      "water": "Water",
+      "sewage": "Sewage",
+      "garbage": "Garbage"
+    },
+    "why": {
+      "power": "Needs a power plant with a road or a power line to it.",
+      "water": "Needs a water source with a road to it.",
+      "sewage": "Needs an outfall or a treatment plant with a road to it.",
+      "garbage": "Needs a landfill or a plant close by road."
+    },
+    "missingN": "{n} without",
+    "fine": "Everyone is served",
+    "next": "Do this next",
+    "build": "Build",
+    "show": "Show on map",
+    "allGood": "Every building has what it needs.",
+    "inactive": "This building is switched off: it has no power or no water.",
+    "connected": "Connected",
+    "notReached": "Not reached. The nearest plant is {n} tiles away.",
+    "noSource": "No plant of this kind is running yet.",
+    "state": {
+      "constructing": "Under construction",
+      "waitingRoad": "Waiting for a road",
+      "running": "Running"
+    },
+    "unit": {
+      "power": "Rated {n} MW",
+      "water": "Rated {n} thousand m³ a day",
+      "sewage": "Rated {n} thousand m³ a day",
+      "garbage": "Rated {n} tonnes a day"
+    },
+    "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
+    "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
+    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist."
   },
   "layer": {
     "list": "Map layers",
@@ -1299,6 +1375,12 @@
         "2": "Slow",
         "3": "Jammed"
       }
+    },
+    "labels": {
+      "title": "District names",
+      "sentence": "A name stands over each district, from the medium zoom out. Switch it off when the map gets busy.",
+      "on": "Shown",
+      "off": "Hidden"
     }
   },
   "stage": {
@@ -1883,8 +1965,23 @@
     "manager": {
       "title": "District manager",
       "locked": "Unlocks at {n} residents.",
-      "note": "Districts arrive with their own phase. Nothing here yet.",
-      "progress": "{n} of {target}"
+      "progress": "{n} of {target}",
+      "note": "A manager runs one district for you: it buys that district’s power and water shortfall at the market price, and takes its fee every 30 days. It does not change service funding.",
+      "buyNote": "The manager buys the district’s power and water shortfall at the market price, every day that there is one.",
+      "fee": "Fee: {percent} % of the district’s taxes every {days} days, at least {min}.",
+      "pick": "Pick the district the manager should run.",
+      "noDistricts": "Make a district first: a manager serves one district.",
+      "hire": "Hire for {name}",
+      "hired": "A manager runs {name}.",
+      "nextFee": "Next fee in {n} days.",
+      "lastFee": "The last fee was charged on day {day}.",
+      "noFeeYet": "No fee has been charged yet.",
+      "return": "Take the manager back",
+      "returned": "The manager has gone. The district runs itself again.",
+      "shortfall": "Today the manager is buying {power} power and {water} water shortfalls.",
+      "covered": "The manager buys that district’s power and water shortfall only.",
+      "sandbox": "A manager is free in Sandbox and charges no fee.",
+      "none": "No manager hired."
     },
     "unit": {
       "power": "MW",
@@ -2281,5 +2378,162 @@
       "taxCap": "Charter cap: no tax slider may go above {value}%.",
       "forcedDisasters": "Storm season: a disaster strikes every {hours} game hours."
     }
+  },
+  "decor": {
+    "title": "Yard",
+    "subtitle": "Small things that make a street feel lived in. Every piece lifts the value of the land around it.",
+    "hotkey": "V",
+    "note": "A yard piece snaps to the grid: one piece to a cell.",
+    "pick": "Pick a piece, then click a tile.",
+    "live": "{name} · {cost}",
+    "liveFree": "{name} · free",
+    "count": "{n} pieces placed",
+    "limitNote": "{n} of {max}",
+    "bonus": "+{value} land value within {radius} m",
+    "noCard": "Pick a yard piece first.",
+    "item": {
+      "flowerBed": "Flower Bed",
+      "shrub": "Shrub",
+      "hedge": "Hedge",
+      "planter": "Planter",
+      "rockGarden": "Rock Garden",
+      "bench": "Bench",
+      "picnicTable": "Picnic Table",
+      "parasol": "Parasol",
+      "pergola": "Pergola",
+      "gazebo": "Gazebo",
+      "birdBath": "Bird Bath",
+      "fountain": "Fountain",
+      "pond": "Pond",
+      "waterfall": "Waterfall",
+      "lampPost": "Lamp Post",
+      "festoonLights": "Festoon Lights",
+      "globeLight": "Globe Light",
+      "fireBasket": "Fire Basket",
+      "swing": "Swing Set",
+      "slide": "Slide",
+      "sandbox": "Sandpit",
+      "climbingFrame": "Climbing Frame",
+      "skateRamp": "Skate Ramp",
+      "marketStall": "Market Stall",
+      "kiosk": "Kiosk",
+      "newsStand": "News Stand",
+      "bikeRack": "Bike Rack",
+      "binPost": "Litter Bin",
+      "busShelter": "Bus Shelter",
+      "phoneBox": "Phone Box",
+      "noticeBoard": "Notice Board",
+      "flagPole": "Flag Pole"
+    },
+    "tab": {
+      "garden": "Garden",
+      "seating": "Seating",
+      "water": "Water",
+      "lighting": "Lighting",
+      "play": "Play",
+      "market": "Market",
+      "utility": "Street"
+    }
+  },
+  "surface": {
+    "title": "Surfaces",
+    "subtitle": "Paint the ground with a material. Surfaces are a look only: they never change value, taxes or growth.",
+    "toolLabel": "Tool",
+    "materialLabel": "Material",
+    "pick": "Pick a material, then paint.",
+    "note": "A whole stroke is one undo step.",
+    "live": "{name} · {cells} cells · {cost}",
+    "liveFree": "{name} · {cells} cells · free",
+    "perTile": "{cost} a cell",
+    "colour": "Colour {n}",
+    "tool": {
+      "brush": "Brush",
+      "rect": "Rectangle",
+      "fill": "Fill"
+    },
+    "hint": {
+      "brush": "Click a cell, or drag across the ground, to paint every cell the pointer touches.",
+      "rect": "Press one corner, drag to the other, and let go.",
+      "fill": "Click a cell to repaint every connected cell that shares its surface. One fill stops at {max} cells."
+    },
+    "material": {
+      "lawn": "Lawn",
+      "sand": "Sand",
+      "asphalt": "Asphalt",
+      "brick": "Brick",
+      "tiles": "Tiles",
+      "decking": "Decking",
+      "stone": "Stone",
+      "sports": "Sports"
+    },
+    "count_one": "{count} cell painted",
+    "count_other": "{count} cells painted",
+    "live_one": "{name} · {cells} cell · {cost}",
+    "live_other": "{name} · {cells} cells · {cost}",
+    "liveFree_one": "{name} · {cells} cell · free",
+    "liveFree_other": "{name} · {cells} cells · free"
+  },
+  "landmark": {
+    "title": "Landmarks",
+    "subtitle": "One of each per city. A landmark pays no tax and needs no road, but the whole city feels it.",
+    "hotkey": "N",
+    "pick": "Pick a landmark, then click the map.",
+    "note": "The card is anchored at the tile you click and claims its whole footprint. It cannot be stretched.",
+    "built": "Built",
+    "one": "One per city",
+    "size": "{w} × {d} cells",
+    "unlock": "Unlocks at {n} residents",
+    "taxFree": "Pays no tax · needs no road",
+    "live": "{name} · {size} · {cost}",
+    "liveFree": "{name} · {size} · free",
+    "count": "{n} of {max} landmarks built",
+    "bonus": {
+      "approval": "Approval +{n}",
+      "landValue": "Land value +{n} within {radius} m",
+      "shop": "Shops earn +{n} %",
+      "none": "No city-wide bonus"
+    },
+    "monument": {
+      "name": "Founders' Monument",
+      "desc": "A stone column on a quiet lawn, where the first settlers are remembered."
+    },
+    "courthouse": {
+      "name": "Clock Dome Courthouse",
+      "desc": "A brick courthouse under a white dome. The square around it is worth more."
+    },
+    "depot": {
+      "name": "Rail Depot",
+      "desc": "A brick station with a long platform roof. Freight brings shoppers to the whole city."
+    },
+    "theater": {
+      "name": "Marquee Theater",
+      "desc": "A main-street picture house with a lit marquee that turns heads at dusk."
+    },
+    "stadium": {
+      "name": "Hometown Stadium",
+      "desc": "A small ballpark with wooden stands and floodlights. The city comes out to cheer."
+    }
+  },
+  "catalogue": {
+    "title": "Find a card",
+    "subtitle": "Every building, service, landmark, yard piece and surface, in one list.",
+    "placeholder": "Search every card…",
+    "idle": "Type a name to search.",
+    "empty": "No card matches “{query}”.",
+    "new": "New",
+    "newCount": "{n} new",
+    "hotkey": "/",
+    "open": "Search",
+    "free": "free",
+    "close": "Close",
+    "kind": {
+      "placed": "Building",
+      "service": "Service",
+      "landmark": "Landmark",
+      "decor": "Yard",
+      "surface": "Surface"
+    },
+    "results_one": "{count} card",
+    "results_other": "{count} cards"
   }
 }

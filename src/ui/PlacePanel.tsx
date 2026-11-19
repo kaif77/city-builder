@@ -23,6 +23,8 @@ interface Props {
   front: LotEdge | null;
   onFloors: (direction: 1 | -1) => void;
   onVariant: (direction: 1 | -1) => void;
+  /** A click on one of the card's look swatches (owner answer 6a); the stepper stays for the keyboard. */
+  onVariantPick: (index: number) => void;
   onRotateFront: () => void;
   /** True while a building is in hand (the Move button's two steps, P-3.5 step 4). */
   moving: boolean;
@@ -75,6 +77,7 @@ export function PlacePanel({
   front,
   onFloors,
   onVariant,
+  onVariantPick,
   onRotateFront,
   moving,
   onMove,
@@ -282,6 +285,27 @@ export function PlacePanel({
             >
               ▶
             </button>
+            {card.looks.length > 1 ? (
+              <div className="brush-row" role="group" aria-label={t('place.variantRow')}>
+                {card.looks.map((look, index) => (
+                  <button
+                    key={look.wall + look.roof + index}
+                    type="button"
+                    className={variant === index ? 'chip active' : 'chip'}
+                    aria-pressed={variant === index}
+                    aria-label={t('place.variantValue', { n: index + 1, total: card.looks.length })}
+                    data-testid={`place-look-${index}`}
+                    onClick={() => onVariantPick(index)}
+                  >
+                    <span
+                      className="surface-swatch small"
+                      aria-hidden="true"
+                      style={{ background: look.wall }}
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
           <button type="button" className="chip" data-testid="place-front" onClick={onRotateFront}>
             {t('place.frontValue', {

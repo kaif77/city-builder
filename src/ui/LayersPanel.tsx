@@ -4,6 +4,9 @@ import { LAYERS, type LayerId, type LayerView } from '../engine/layers';
 interface Props {
   open: LayerId | null;
   view: LayerView | null;
+  /** District names (Phase 13B, owner answer 18a): the switch that draws them over the map. */
+  labelsShown: boolean;
+  onToggleLabels: () => void;
   onPick: (id: LayerId) => void;
   onClose: () => void;
   onBuild?: () => void;
@@ -14,7 +17,7 @@ interface Props {
  * open layer's card underneath — a headline number, a legend in words and one sentence that says
  * what to do about it. Phase 4 owns the six utility layers; the rest arrive with their phases.
  */
-export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
+export function LayersPanel({ open, view, labelsShown, onToggleLabels, onPick, onClose, onBuild }: Props) {
   const { t } = useTranslation();
   return (
     <section className="tool-panel layers-panel" data-testid="tool-panel" data-panel="layers">
@@ -24,6 +27,21 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
           {t('common.close')}
         </button>
       </header>
+
+      <div className="brush-row" role="group" aria-label={t('layer.labels.title')}>
+        <button
+          type="button"
+          className={labelsShown ? 'chip active' : 'chip'}
+          aria-pressed={labelsShown}
+          data-testid="layer-labels"
+          onClick={onToggleLabels}
+        >
+          {t('layer.labels.title')} · {labelsShown ? t('layer.labels.on') : t('layer.labels.off')}
+        </button>
+      </div>
+      <p className="zone-note" data-testid="layer-labels-note">
+        {t('layer.labels.sentence')}
+      </p>
 
       <div className="brush-row" role="group" aria-label={t('layer.list')}>
         {LAYERS.map((layer) => (

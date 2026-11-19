@@ -10,6 +10,7 @@ import {
   type TownReport,
 } from '../engine/region';
 import type { ModeId } from '../engine/world';
+import { MANAGER_RULES, type ManagerReport, type ShortfallCount } from '../engine/manager';
 
 /**
  * The Region panel (R) — Phase 9, pieces P-9.4 to P-9.6.
@@ -30,6 +31,12 @@ interface Props {
   industry: IndustryReport;
   mode: ModeId;
   residents: number;
+  /** The district manager (Phase 13B): its state, what it buys, and the districts it may serve. */
+  manager: ManagerReport;
+  managerShortfall: ShortfallCount | null;
+  districts: Array<{ id: number; name: string }>;
+  onHireManager: (districtId: number) => void;
+  onReturnManager: () => void;
   formatMoney: (value: number) => string;
   onAccept: (dealId: string) => void;
   onDecline: (dealId: string) => void;
@@ -39,7 +46,6 @@ interface Props {
   onClose: () => void;
 }
 
-const MANAGER_UNLOCK = 6000;
 /** The approved joint-project growth share, shown on every project card (spec §2). */
 const PROJECT_GROWTH = JOINT_PROJECT.growthPercent;
 
@@ -179,6 +185,11 @@ export function RegionPanel({
   industry,
   mode,
   residents,
+  manager,
+  managerShortfall,
+  districts,
+  onHireManager,
+  onReturnManager,
   formatMoney,
   onAccept,
   onDecline,
@@ -363,20 +374,85 @@ export function RegionPanel({
       {tab === 'manager' ? (
         <div className="region-body" data-testid="region-manager">
           <h3 className="loan-heading">{t('region.manager.title')}</h3>
-          {residents < MANAGER_UNLOCK ? (
+          {!manager.unlocked ? (
             <>
               <p className="zone-note" data-testid="manager-locked">
-                {t('region.manager.locked', { n: MANAGER_UNLOCK.toLocaleString('en-US') })}
+                {t('region.manager.locked', { n: MANAGER_RULES.unlockResidents.toLocaleString('en-US') })}
               </p>
               <p className="zone-note" data-testid="manager-progress">
                 {t('region.manager.progress', {
                   n: residents.toLocaleString('en-US'),
-                  target: MANAGER_UNLOCK.toLocaleString('en-US'),
+                  target: MANAGER_RULES.unlockResidents.toLocaleString('en-US'),
                 })}
               </p>
             </>
+          ) : manager.hired ? (
+            <>
+              <p className="zone-note" data-testid="manager-hired">
+                {t('region.manager.hired', { name: manager.districtName ?? '' })}
+              </p>
+              <p className="zone-note" data-testid="manager-fee">
+                {t('region.manager.fee', {
+                  percent: manager.feePercent,
+                  days: MANAGER_RULES.periodDays,
+                  min: formatMoney(MANAGER_RULES.minFee),
+                })}
+              </p>
+              <p className="zone-note" data-testid="manager-next-fee">
+                {t('region.manager.nextFee', { n: manager.nextFeeIn })}
+              </p>
+              <p className="zone-note">{t('region.manager.covered', { name: manager.districtName ?? '' })}</p>
+              {managerShortfall ? (
+                <p className="zone-note" data-testid="manager-shortfall">
+                  {t('region.manager.shortfall', {
+                    power: managerShortfall.powerShort,
+                    water: managerShortfall.waterShort,
+                  })}
+                </p>
+              ) : null}
+              <button type="button" data-testid="manager-return" onClick={onReturnManager}>
+                {t('region.manager.return')}
+              </button>
+            </>
           ) : (
-            <p className="zone-note">{t('region.manager.note')}</p>
+            <>
+              <p className="zone-note" data-testid="manager-note">{t('region.manager.note')}</p>
+              <p className="zone-note" data-testid="manager-buy-note">{t('region.manager.buyNote')}</p>
+              <p className="zone-note">
+                {t('region.manager.fee', {
+                  percent: manager.feePercent,
+                  days: MANAGER_RULES.periodDays,
+                  min: formatMoney(MANAGER_RULES.minFee),
+                })}
+              </p>
+              {sandbox ? (
+                <p className="zone-note" data-testid="manager-sandbox">
+                  {t('region.manager.sandbox')}
+                </p>
+              ) : districts.length === 0 ? (
+                <p className="zone-note" data-testid="manager-no-districts">
+                  {t('region.manager.noDistricts')}
+                </p>
+              ) : (
+                <>
+                  <p className="zone-note">{t('region.manager.pick')}</p>
+                  <div className="region-actions">
+                    {districts.map((district) => (
+                      <button
+                        key={district.id}
+                        type="button"
+                        className="primary"
+                        data-testid={`manager-hire-${district.id}`}
+                        disabled={sandbox}
+                        onClick={() => onHireManager(district.id)}
+                      >
+                        {t('region.manager.hire', { name: district.name })}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
           )}
         </div>
       ) : null}
