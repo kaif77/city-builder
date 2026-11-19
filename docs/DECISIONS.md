@@ -1,5 +1,107 @@
 # Decisions
 
+## 2026-11-19 — Phase 14 built: the saves, the album, the ending and the badges; the map editor carried to 14B
+
+**Owner:** "Approve Phase 13, go" — the two words the stop rule was waiting for. The eleven PROPOSED numbers in
+`achievements.md` and `map-editor.md` were waiting for "a yes with the spec"; this "go" is taken as that yes, and
+is listed under **Assumed, owner to confirm** below so nothing is decided silently.
+
+**Built this session (P-14.1 to P-14.6):**
+
+1. **The ground is in the save (version 24).** `world` now stores `heights` (16-bit corner heights in cm), `types`
+   (a byte a cell), `water` (16-bit levels, `-32768` = none), `start`, the trees still standing and the scenery, plus
+   `customMap` reserved for 14B. The arrays are base64 of little-endian bytes (`src/save/bytes.ts`), so a cell costs
+   5 bytes on disk as `map-editor.md` §10 says. Migration 23 → 24 regenerates the ground of a `{seed}`-only save,
+   which is correct because nothing was ever stored before. Tests read `CURRENT_SAVE_VERSION`.
+2. **A live world from a save.** `captureSave(world, clock)` writes every subsystem; `worldFromSave(save)` rebuilds
+   the ground, roads, zones, districts, utilities, services, buildings and all twelve later blocks, in dependency
+   order. Before this nothing built a world from a `SaveData` at all.
+3. **The album** (`src/save/album.ts`): one IndexedDB database, cards (thumbnail, name, mode, map, people, money,
+   day), Play / Rename / Duplicate / Export / Delete, a storage meter, an in-memory fallback when IndexedDB is
+   missing, and last-3 autosaves per city.
+4. **Autosave and the safety net** (`src/ui/useCitySave.ts`): every real minute while dirty, on `pagehide`, Ctrl/⌘+S,
+   a "saved just now" chip, the unsaved-changes prompt on leaving, a two-tab write lock with a read-only banner
+   (`src/save/tabLock.ts`), and a 256 × 160 top-down thumbnail drawn at save time.
+5. **`.city` export/import** (`src/save/cityFile.ts`): gzipped when the browser can, plain JSON otherwise; a duplicate
+   import always gets a new id; `badFile` and `tooNew` refuse the rest.
+6. **The ending** (`src/engine/cityEnding.ts`): approval below `modes.json → failureApproval` (35) on a month's last
+   day counts; 12 in Classic, 6 in Tough; the takeover screen offers Main menu or Sandbox. The run of months is
+   saved (`approvalRun`). Sandbox, scenarios and an empty city can never end this way.
+7. **Achievements** (`src/data/achievements.json`, `src/engine/achievements.ts`, profile v2): 14 badges, one pure
+   evaluation pass, progress that never falls, ranks at 0 / 5 / 10 / 13, the popup (silent, `soundKey` in data), the
+   feed post, the Profile screen, and the sandbox rule. The Car-free target sits inside the engine's share cap, which
+   moved from a hard-coded 0.5 into `traffic.json → shareCap` so the rule lives in data.
+
+**Not built — Phase 14B: the map editor (`map-editor.md`).** It is a screen of its own on the terrain engine with a
+`.map` format, a 50-map library, edge links, a start cell, test play, city → map and the wizard's Custom section: a
+full session at this bar, like 13B and 11B before it. The phase file carries its step list. Nothing of it was
+half-built.
+
+**Assumed, owner to confirm (recorded, not asked again):**
+
+- The owner's "go" also signs the **eleven PROPOSED numbers** (Hour Planner's one-minute counter, Debt Free counting
+  early payoffs only, the 5-second popup, the 128-cell default map, resize keeping the middle, cut cells not
+  undoable, the 100-step undo, map edits affecting only new cities, no `startBonus` on custom maps, custom maps
+  counting for badges, the four map sources).
+- **Main menu → Continue opens the album** with the newest city first, rather than jumping straight into the last
+  city. It is one click more and never plays the wrong city.
+- **A Sandbox city never raises the numbers stats** (population, treasury, transit share) rather than raising them and
+  hiding the badge afterwards. The effect the spec asks for is the same; this is harder to exploit by hand.
+- **The album's thumbnail is a top-down map drawing** (ground, water, roads, buildings), not a perspective render of
+  the 3D scene: it is cheap, deterministic, and ours.
+- **`approvalRun` and `ending` live at the top level of the save**, not inside the world block, because they are the
+  city's state rather than its ground.
+- **The city is taken over at most once**; choosing Sandbox clears the ending and the run so the city can continue.
+
+## 2026-11-19 — Phase 14 spec pass: two spec corrections and all 16 answers (recommended)
+
+**Owner:** "Fix the two spec problems and then take 'all recommended' for the 16 Phase 14 questions … Don't build
+until I write 'Approve phase 13'."
+
+No approved number is re-opened. `saves` and `game-modes` stay approved and untouched apart from the terrain note;
+`achievements` and `map-editor` were drafts, were completed to 21 aspects the same day, and every question below is
+answered. Nothing is built until "Approve phase 13" and "go".
+
+**Two spec corrections (owner-requested):**
+
+1. **Map file sizes were overstated** in `map-editor.md` by four to six times. A cell costs 5 bytes on disk (height
+   2 + type 1 + water 2): 80 KB / 320 KB / 720 KB raw at 128 / 256 / 384, about 0.1 / 0.4 / 0.9 MB as base64 JSON,
+   less gzipped. The 1 / 3 / 6 MB caps stay as ceilings (answer 5). The editor's **memory** figure was right and is
+   now labelled as memory (32-bit arrays, about 1.3 MB at 384²).
+2. **`saves.md` gained the terrain-storage note**: `world` stores the city's own heights, types and water (16-bit)
+   from Phase 14 on, plus `customMap` for a player-made map, because the seed alone loses terraforming. A v23 save
+   with only `{seed}` regenerates its ground exactly as today, which is correct because nothing was ever stored
+   before. The 3 MB budget covers 0.7 MB of terrain at 384², and the round-trip test now names the ground.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — a city can become a map**: heights, ground types and water only; roads, buildings, districts and money dropped; edges guessed from the roads that touch the border; the city's own start cell is the new map's start. | Reuses a city the player likes, and costs almost nothing because the editor already draws those three arrays. |
+| 2 | **2a — resources are ground types**, not a second layer: farmland → `farmland`, forest → `forest-floor`, ore → `rock`, oil → `gravel`. | `trade.json` already maps them that way and `industry.ts` already refuses a raw card off its ground, so a resource layer would duplicate a rule that works. |
+| 3 | **3a — a custom map travels inside the city save** (`world.customMap`). | Deleting a map from the library can never break a city, and an exported city brings its ground with it. |
+| 4 | **4a — start money in the editor**, clamped to 20,000–200,000 ◉ for Classic and Tough; empty uses the mode's base; Sandbox ignores it. | Lets a hard map be hard for its own reason without handing out a free economy. |
+| 5 | **5a — map file caps stay 1 / 3 / 6 MB** for 128 / 256 / 384. | Real files are 0.1 / 0.4 / 0.9 MB, so the caps are a safety net, not a limit the player meets. |
+| 6 | **6a — the map library holds 50 maps**, and a map a city is playing cannot be deleted (`msg.editor.mapInUse`, naming the city). | Keeps the list light; deleting the ground under a city is the one unrecoverable mistake here. |
+| 7 | **7a — Test play is a throwaway Sandbox city**, discarded when you go back to the editor. | Keeps the editor's own state clean; a test that leaves a save behind would clutter the album. |
+| 8 | **8a — a one-minute draft of unsaved editor work**, offered on the next visit ("Continue your unsaved map?"). | A closed tab costs at most a minute, the same promise the city autosave makes. |
+| 9 | **9a — Sandbox earns only the "made it" badges**: First Plan, Hour Planner, World Traveller, Big Map, Many Pens. Population, treasury, car-free and campaign rows do not count. | A free-money Sandbox city must not earn the numbers badges; a Sandbox player still keeps a record of what they built. One `sandbox` flag per badge in `achievements.json`. |
+| 10 | **10a — Many Pens targets 3 styles**, down from 7. | Only four styles exist (`styles.json`); the ten later ones are Phase 15 art. Seven could never be reached. The target can be raised in data later. |
+| 11 | **11a — Car-free targets 40 % transit share at 20,000 people**, down from 60 %. | `traffic.ts` caps the bus share at 0.5, so 60 % was impossible without changing approved Phase 11 balance. 40 % is hard and reachable. |
+| 12 | **12a — ranks by badges earned**: Councillor 0, Deputy Mayor 5, Mayor 10, Governor 13, in `achievements.json → ranks`. | Simple, visible progress, retunable in data without code. |
+| 13 | **13a — Survivor is deferred** to after v1 with outbreak mode; the MVP ships **14 badges**. | Outbreak mode is out of the MVP (DECISIONS 2026-11-17); a badge nobody can earn would be a false promise. |
+| 14 | **14a — badge popups are silent in Phase 14**, with a `soundKey` in data for Phase 15's audio. | There is no audio system yet; a `soundKey` means the sound lands later without touching the engine. |
+| 15 | **15a — badges are checked every game day, on save and when a scenario ends.** | No per-frame cost, and no badge the player would notice being late. |
+| 16 | **16a — a Classic or Tough city ends when approval is below 35 % on a month's last day for 12 months in a row (Classic) or 6 (Tough).** The screen names the reason and offers Main menu or Classic → Sandbox. | `failureMonths` has been data since Phase 5 and never read; 35 % sits on the existing warning ladder, so a struggling player sees it coming. |
+
+**Assumed, owner to confirm (recorded, not asked again):** a custom map counts for badges exactly like a built-in
+map of the same size; editing a map after a city started affects only new cities; a city's map is copied into its
+save at creation, not re-read on load. All three follow from answers 3 and 7 and are written in the two specs.
+
+**Still PROPOSED, not part of the 16** (listed at the end of each spec's Open questions and in
+`docs/phases/phase-14.md`, for a one-line sign-off with the spec): Hour Planner's one-minute counter; Debt Free
+counting early payoffs only; the badge popup's 5 seconds; the 128-cell default map; resize keeping the middle;
+cut cells not being undoable; the 100-step undo; map edits affecting only new cities; no `startBonus` on custom
+maps; custom maps counting for badges; and the four map sources.
+
 ## 2026-11-19 — Phase 13B player-facing half: six answers, a smaller manager and no decor rotation
 
 **Owner:** "Answer every Phase 13B question with the recommended option (1a through 6a), but take 5c so the

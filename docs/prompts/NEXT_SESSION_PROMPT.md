@@ -1,83 +1,61 @@
-# PHASE 13 IS BUILT — PLAY IT, THEN PHASE 14, SAVES AND MODES (written 2026-11-19, after Phase 13B was built)
+# CONTINUE PHASE 14B — the map editor (written 2026-11-19)
 
 Paste this into a new session:
 
 ---
 
 You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
-Read `AGENTS.md`, then the five most recent entries of `docs/PROGRESS.md`, then `docs/phases/phase-13.md`
-and `docs/phases/phase-14.md`, then this whole message before you touch code. There is no `CLAUDE.md` in this
-repo; `AGENTS.md` is the master instruction file.
+Read `AGENTS.md`, then the five most recent entries of `docs/PROGRESS.md`, then `docs/phases/phase-14.md`
+(its **Phase 14B** section), `docs/specs/README.md` and `docs/specs/map-editor.md` in full. Also read
+`docs/specs/saves.md` §10 and §21 (a custom map travels inside a city save) and
+`docs/DECISIONS.md` **2026-11-19 — Phase 14 built**. There is no `CLAUDE.md`; `AGENTS.md` is the master
+instruction file.
 
-## Where we are
+## Where the work stopped
 
-**Phase 13 and Phase 13B are built and green as of 2026-11-19:** city styles, districts, the building catalogue
-with its five landmarks, decoration and surfaces, the district manager, the three district-policy effects and
-district names on the map. Everything is **unreviewed by Claude** and **nothing has been committed since Phase 6**,
-so the first thing the owner may want is a commit series.
+Phase 14's saves, album, autosave, export/import, the Classic/Tough ending and the achievements are
+**built, tested and green** (1,898 unit tests, 3 browser cases, lint / tsc / build clean) but **unreviewed
+by Claude and uncommitted**. What is left of Phase 14 is **one piece: the map editor** (`map-editor.md`,
+approved 2026-11-19). Nothing of it was started.
 
-Last verified numbers (2026-11-19): `npm run lint` clean, `npx tsc -b` clean, `npx vitest run` **1,763 passed in
-103 files**, `npm run build` clean, and `npx playwright test tests/e2e/phase13b.spec.ts tests/e2e/phase13.spec.ts
---workers=1` **4 passed** at 1440 px and 375 px with an empty console.
+## What to build, in order (the step list is in `docs/phases/phase-14.md`)
 
-The owner still owes two words: **"Approve phase 13"** after playing it. Do not start Phase 14 on this session's
-own authority.
+1. `src/save/mapFile.ts` + `src/engine/mapEditor.ts`: the `.map` object, the four checklist rules, start
+   money clamped to 20,000–200,000, resize keeping the middle, the 100-step undo, city → map conversion,
+   and tests for every §3 validation row and every §17 row.
+2. The map library in the album's own database (`customMaps` store): 50 maps, a map a city is playing
+   cannot be deleted, one-minute drafts offered on the next visit, corrupt entries skipped.
+3. The editor screen on the Phase 1 terrain engine: tools, the Ground palette naming each resource,
+   Edges and Start with the green/red preview, the checklist, Details, Save / Test play / Export /
+   Import / Back, at 1440 px and 375 px.
+4. Test play (a throwaway Sandbox city built from stored arrays, discarded on back), the wizard's
+   **Custom** section, and `world.customMap` inside a city save (the save shape already reserves it).
+5. Closing pass: a `tests/e2e/phase14b.spec.ts` case, the play-test at both widths, the reference
+   comparison update, a review note, a queue row, and `map-editor.md` marked tested.
 
-## Stop rule before you build Phase 14
+## Rules that still hold
 
-Phase 14 uses four specs. Read `docs/specs/README.md` and each one, and **stop and name any that is not
-"approved"**:
-
-| Spec | Status today |
-| --- | --- |
-| [`saves.md`](../specs/saves.md) | approved |
-| [`game-modes.md`](../specs/game-modes.md) | **draft** |
-| [`achievements.md`](../specs/achievements.md) | **draft** |
-| [`map-editor.md`](../specs/map-editor.md) | **draft** |
-
-Three of the four are drafts, so the first job of the next session is a **draft-completion pass**: read them
-against the engine, fill the 21 aspects, mark every unknown number PROPOSED, and send the owner **one numbered
-list of questions** with a recommended first option each. Wait for the answers, record them in
-`docs/DECISIONS.md` and the phase file, give the owner a 5-line plan and ask for **"go"** before any code.
-
-## What Phase 14 must build (plain language)
-
-- **Saves:** the Album (several cities), autosave, export and import of a save file, and migrations that keep
-  every older version loadable. Save version is **23** today; tests must read `CURRENT_SAVE_VERSION`, never a
-  hard-coded number.
-- **Modes:** Classic, Sandbox and Tough finished end to end (Tough's tuning lives in data, not code), plus the
-  Classic → Sandbox switch that already exists.
-- **Achievements & profile:** the profile that already keeps campaign stars, challenge clears, the daily best and
-  the streak grows achievements with their own data file, notices and badges.
-- **Map editor:** the approved map-editor spec (draft today) — terrains, start money, entrance roads, saving a
-  map the wizard can offer.
-
-Nothing here is approved yet: no code until the spec pass is answered and "go" is given.
-
-## Open items carried out of Phase 13B (also in `docs/PROGRESS.md`)
-
-1. **Hiring the manager** needs 6,000 residents and is unit-tested only; no browser case hires one. A dev-panel
-   shortcut to set population would make that testable.
-2. **Surface colour choice, decor row/scatter/copy/eyedropper/size, stored decor rotation, the circle and line
-   surface tools, the full decor library and post-MVP catalogue cards** were moved to **13C** with the owner's
-   words (answers 1a, 2a and 14a). None of them is promised by a card in the current build.
-3. **Landmark art** is code-drawn (`landmarkMesh.ts`). The five approved `us-*` landmark models exist and were
-   not used; that is a review question in `docs/reviews/p-13.3-catalogue-for-claude-review.md`.
-4. **The manager buys one market lot per unserved building**, because the utility report counts buildings rather
-   than units (`docs/reviews/p-13.5-carried-items-for-claude-review.md`).
-5. The **recorded baseline browser failures** stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
-   `phase6.spec.ts:540`). The whole browser suite has not been re-run since Phase 12; run it before calling any
-   phase done.
-6. Nothing since Phase 6 is committed. Suggested order is in the Phase 13B report; the owner says "yes" per commit.
-
-## Finishing steps for the session
-
-- Tests for every rule, variant and lifecycle transition a spec names, plus a browser case at 1440 px and 375 px
-  with an empty console.
-- `npm run lint`, `npx tsc -b`, `npx vitest run`, `npm run build`, and the phase's browser case with `--workers=1`.
-- The reference comparison (`docs/standards/REFERENCE_COMPARISON.md` → `docs/reviews/phase-14-vs-reference.md`).
-- A `docs/reviews/<piece>-for-claude-review.md` note per piece, a `CLAUDE_TEST_QUEUE.md` row per piece, an
-  "unreviewed by Claude" mark in `docs/PROGRESS.md`, and the phase file ticked.
-- One "Phase 14 done" report, `docs/specs/README.md` statuses updated, and this file copied to
-  `docs/prompts/old/` and rewritten for Phase 15 **before** the session ends.
+- Two tabs, autosave, the album and the ground-in-the-save work are done: build on `captureSave` /
+  `worldFromSave`, do not duplicate them.
+- `CURRENT_SAVE_VERSION` is **24**; tests read it, never a literal. A new save field needs its migration.
+- Every player-facing string is an i18n key; the map's name and description are the player's own text.
+- The editor's own tools need the green/red hover preview with a reason on red.
+- `docs/reviews/` note per piece, a `CLAUDE_TEST_QUEUE.md` row, `PROGRESS.md` marked "unreviewed by
+  Claude", `REFERENCE_COMPARISON.md` filled.
 - **Never commit or push** until the owner says "yes" for that commit.
+
+## Open items carried in
+
+- **Nothing since Phase 6 is committed** except the card-model, water/treatment and landmark batches; the
+  owner says "yes" per commit and a commit series is the first thing they may want.
+- Phase 13 and Phase 14 are unreviewed by Claude; the Claude test queue has the rows.
+- The recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
+  `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12.
+- The district manager and the four water/treatment cards still lack a played browser case.
+- **Assumed, owner to confirm** in DECISIONS 2026-11-19 — Phase 14 built: "go" signed the eleven PROPOSED
+  numbers; Continue opens the album; a Sandbox city never raises the numbers stats; the album thumbnail
+  is a top-down drawing; `ending` / `approvalRun` sit at the top level of the save; a city is taken over
+  at most once.
+
+**Ask for the 5-line plan and the owner's "go" before coding.** End the session with the **"Phase 14B
+done"** report, the spec statuses updated, and this file rewritten for Phase 15.

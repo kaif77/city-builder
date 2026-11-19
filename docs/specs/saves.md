@@ -44,11 +44,13 @@ Same for all; scenarios store progress.
 ## 10. Data & saving
 Top-level: `{saveVersion, gameVersion, meta{}, world{}, roads{}, zones{}, buildings[], budget{}, loans[], …}`; compressed (zstd/gzip in a worker).
 
+**The ground is part of the save (added 2026-11-19, Phase 14).** Today `world` holds only `{seed}` and the terrain is regenerated from the map id, size and seed. That loses every terraforming stroke, so from Phase 14 on `world` also stores the city's own ground: `heights` (16-bit per corner), `types` (one byte a cell) and `water` (16-bit a cell), plus `customMap` when the city stands on a player-made map (see `map-editor.md` §10). A 384² city's arrays are about 0.7 MB raw and compress well inside the 3 MB budget in §12. Migration: a save that has only `{seed}` gets its ground regenerated exactly as today, which is correct because nothing was ever stored before version 24; the version bump and its migration land with this work, and tests read `CURRENT_SAVE_VERSION` instead of a literal.
+
 ## 11. Undo/redo
 Not applicable - deleting asks for confirmation; Export is the backup.
 
 ## 12. Performance
-Autosave ≤ 150 ms main-thread time (serialisation in a worker); 3,000-building save ≤ 3 MB.
+Autosave ≤ 150 ms main-thread time (serialisation in a worker); 3,000-building save ≤ 3 MB **including the ground** (0.7 MB of terrain at 384² leaves room for the rest).
 
 ## 13. Platforms & inputs
 All browsers; Safari storage quota handled.
@@ -63,7 +65,8 @@ Corrupt save: keep the file, offer to load the latest autosave; report to crash 
 Thumbnails rendered at save time (256×160).
 
 ## 17. Testing
-- Given a city, When saved and loaded, Then the state is identical (round-trip).
+- Given a city, When saved and loaded, Then the state is identical (round-trip), **including the ground** — a hill raised and a pond dug before saving are there after loading, at all three sizes.
+- Given a v23 save with only `world.seed`, When loaded, Then its ground is regenerated exactly as that version's map made it and the city plays unchanged.
 - Per saveVersion fixture (variants), Given an old save, Then it loads after migration.
 - Validation rows each tested.
 - Given a crash mid-write, Then the previous save is intact.
