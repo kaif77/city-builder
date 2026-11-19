@@ -1980,7 +1980,6 @@
       "returned": "The manager has gone. The district runs itself again.",
       "shortfall": "Today the manager is buying {power} power and {water} water shortfalls.",
       "covered": "The manager buys that district’s power and water shortfall only.",
-      "sandbox": "A manager is free in Sandbox and charges no fee.",
       "none": "No manager hired."
     },
     "unit": {
@@ -2481,7 +2480,7 @@
     "note": "The card is anchored at the tile you click and claims its whole footprint. It cannot be stretched.",
     "built": "Built",
     "one": "One per city",
-    "size": "{w} × {d} cells",
+    "size": "Footprint {w} × {d}",
     "unlock": "Unlocks at {n} residents",
     "taxFree": "Pays no tax · needs no road",
     "live": "{name} · {size} · {cost}",

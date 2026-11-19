@@ -133,7 +133,6 @@ export function LandmarksPanel({
       >
         {!armed ? t('landmark.pick') : liveLabel || t('landmark.note')}
       </p>
-      <p className="zone-note">{t('landmark.note')}</p>
     </section>
   );
 }

@@ -374,7 +374,12 @@ export function RegionPanel({
       {tab === 'manager' ? (
         <div className="region-body" data-testid="region-manager">
           <h3 className="loan-heading">{t('region.manager.title')}</h3>
-          {!manager.unlocked ? (
+          {sandbox ? (
+            // Hiring is refused in Sandbox, so neither the 6,000 gate nor a fee is shown there.
+            <p className="zone-note" data-testid="manager-sandbox">
+              {t('msg.manager.sandbox')}
+            </p>
+          ) : !manager.unlocked ? (
             <>
               <p className="zone-note" data-testid="manager-locked">
                 {t('region.manager.locked', { n: MANAGER_RULES.unlockResidents.toLocaleString('en-US') })}
@@ -425,11 +430,7 @@ export function RegionPanel({
                   min: formatMoney(MANAGER_RULES.minFee),
                 })}
               </p>
-              {sandbox ? (
-                <p className="zone-note" data-testid="manager-sandbox">
-                  {t('region.manager.sandbox')}
-                </p>
-              ) : districts.length === 0 ? (
+              {districts.length === 0 ? (
                 <p className="zone-note" data-testid="manager-no-districts">
                   {t('region.manager.noDistricts')}
                 </p>
@@ -443,7 +444,6 @@ export function RegionPanel({
                         type="button"
                         className="primary"
                         data-testid={`manager-hire-${district.id}`}
-                        disabled={sandbox}
                         onClick={() => onHireManager(district.id)}
                       >
                         {t('region.manager.hire', { name: district.name })}
@@ -457,7 +457,7 @@ export function RegionPanel({
         </div>
       ) : null}
 
-      {sandbox ? <p className="zone-note">{t('region.sandbox')}</p> : null}
+      {sandbox && tab !== 'manager' ? <p className="zone-note">{t('region.sandbox')}</p> : null}
     </section>
   );
 }

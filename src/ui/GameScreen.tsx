@@ -4796,6 +4796,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           n: preview.result.line.cells,
           cost: world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.line.price),
         })
+      : !preview.result.allowed &&
+          (preview.result.decor || preview.result.surface || preview.result.landmark)
+        ? reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
       : preview.result.decor
       ? t(world.treasury === null ? 'decor.liveFree' : 'decor.live', {
           name: t(preview.result.decor.nameKey),

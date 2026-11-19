@@ -48,6 +48,9 @@ test.describe('Phase 13B — catalogue, landmarks, yard and surfaces', () => {
       await page.mouse.click(point.x, point.y);
       await expect(page.getByTestId('landmarks-count')).toContainText('1 of 5');
       await expect(page.getByTestId('landmark-card-monument')).toHaveAttribute('data-built', 'true');
+      // The pointer is still on the tile: the red pill names the reason, not the card again.
+      await expect(page.getByTestId('landmark-card-monument')).toBeVisible();
+      await expect(page.getByTestId('landmarks-live')).toContainText('already has its landmark');
       await page.keyboard.press('Control+z');
       await expect(page.getByTestId('landmarks-count')).toContainText('0 of 5');
     });

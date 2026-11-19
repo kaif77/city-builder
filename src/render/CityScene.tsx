@@ -584,20 +584,37 @@ export function CityScene(props: Props) {
       }
       const half = (world.size * world.cellMeters) / 2;
       for (const label of districtLabels(world)) {
+        // The name is measured first, so a short name gets a small chip instead of a wide empty
+        // slab: the sprite is then scaled by the chip's own proportions (Phase 13B play-test).
+        const text = label.name.slice(0, 24);
+        const font = '600 56px system-ui, -apple-system, Segoe UI, sans-serif';
+        const pad = 34;
+        const measure = document.createElement('canvas').getContext('2d');
+        if (!measure) continue;
+        measure.font = font;
+        const textWidth = Math.ceil(measure.measureText(text).width);
         const canvas = document.createElement('canvas');
-        canvas.width = 512;
+        canvas.width = Math.max(160, textWidth + pad * 2);
         canvas.height = 128;
         const ctx = canvas.getContext('2d');
         if (!ctx) continue;
-        ctx.fillStyle = 'rgba(18,22,28,0.74)';
-        ctx.fillRect(0, 0, 512, 128);
+        const radius = 26;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, canvas.width, 128, radius);
+        ctx.fillStyle = 'rgba(18,22,28,0.78)';
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(0, 0, canvas.width, 128, radius);
+        ctx.clip();
         ctx.fillStyle = label.color;
-        ctx.fillRect(0, 112, 512, 16);
+        ctx.fillRect(0, 112, canvas.width, 16);
+        ctx.restore();
         ctx.fillStyle = '#f4f1e8';
-        ctx.font = '600 52px system-ui, -apple-system, Segoe UI, sans-serif';
+        ctx.font = font;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label.name.slice(0, 24), 256, 58);
+        ctx.fillText(text, canvas.width / 2, 56);
         const texture = new THREE.CanvasTexture(canvas);
         texture.colorSpace = THREE.SRGBColorSpace;
         const material = new THREE.SpriteMaterial({
@@ -613,7 +630,8 @@ export function CityScene(props: Props) {
           world.surfaceHeightAt(label.x, label.z) + 18,
           label.z * world.cellMeters - half,
         );
-        sprite.scale.set(0.26, 0.065, 1);
+        const height = 0.042;
+        sprite.scale.set((height * canvas.width) / 128, height, 1);
         sprite.renderOrder = 20;
         labelGroup.add(sprite);
       }

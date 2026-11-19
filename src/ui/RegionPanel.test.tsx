@@ -108,6 +108,17 @@ describe('the Region panel', () => {
     expect(screen.getByTestId('contract-power').textContent).toContain('Short 0');
   });
 
+  it('tells a Sandbox player the manager is unnecessary, with no gate and no fee', () => {
+    const world = worldWithOffer();
+    render(<RegionPanel {...props(world)} mode="sandbox" />);
+    fireEvent.click(screen.getByTestId('region-tab-manager'));
+    expect(screen.getByTestId('manager-sandbox').textContent).toContain('Sandbox needs no manager');
+    expect(screen.queryByTestId('manager-locked')).toBeNull();
+    expect(screen.queryByTestId('manager-progress')).toBeNull();
+    // The generic trade note belongs to the other tabs, not this one.
+    expect(screen.queryByText(/trade and joint projects/)).toBeNull();
+  });
+
   it('reads the chain report and keeps the manager locked below six thousand people', () => {
     const world = worldWithOffer();
     const p = props(world);

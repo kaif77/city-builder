@@ -32,6 +32,11 @@ function panelProps(overrides: Partial<Parameters<typeof LandmarksPanel>[0]> = {
 }
 
 describe('the Landmarks panel (P-13.3)', () => {
+  it('prints the placement hint once, not twice', () => {
+    render(<LandmarksPanel {...panelProps({ cardId: 'monument', armed: true })} />);
+    expect(screen.getAllByText(/anchored at the tile you click/)).toHaveLength(1);
+  });
+
   it('shows the five approved cards with their price and size', () => {
     render(<LandmarksPanel {...panelProps()} />);
     expect(LANDMARK_CARDS).toHaveLength(5);
