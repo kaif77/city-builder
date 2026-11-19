@@ -107,3 +107,4 @@ geometry built at runtime from the numbers in the data files, so there is nothin
 The approved American Hometown models (`src/data/americanModels.json`, approved 2026-11-14) were **not**
 replaced or altered by this phase. Building thumbnails under `public/thumbs/` stay the ones the earlier
 phase baked from those models.
+| Landmark cards wired to their models (2026-11-20): Founders' Monument, Clock Dome Courthouse, Rail Depot, Marquee Theater (Hometown Stadium was already mapped) | `src/data/cardModels.json`, `src/render/landmarkMesh.ts`, thumbs `public/thumbs/{monument,courthouse,depot,theater}.png` | Models approved 2026-11-14 (already listed above); thumbnails baked from them by `scripts/gen-thumbs.mjs` | Ours (4BEX) | No new art; the old box shapes stay in `landmarkMesh.ts` only as a fallback. |
