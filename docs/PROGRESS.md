@@ -1,5 +1,42 @@
 # Progress
 
+**PHASE 10 DONE — disasters (Freebuff, 2026-11-18, all six pieces; P-10.1 … P-10.6 UNREVIEWED by Claude; awaiting
+commit and the owner's "Approve phase 10"):**
+the city can now burn down, shake, flood and take a meteor. **P-10.1** fire spreads with the approved east wind
+(east 100 %, sides 65 %, west 35 %), at most two new ignitions an hour, and the Fire tool works in every mode,
+Sandbox included; every ruin carries its rebuild price and a disaster costs the city 10 approval for three days.
+**P-10.2** a new `src/engine/disasters.ts` and `src/data/disasters.json`: tornado (32 m path, half of it ruined),
+earthquake (300 m, 35 % ruin, a quarter of the streets wrecked, 2 secondary fires), meteor (10-second shadow, then
+a 40 m crater), flood (water within 96 m, low homes closed 3 days and reopened with their people), the Classic switch
+(off by default) and Tough's 50 %-a-year roll with a 120-day gap. **P-10.3** clear every ruin at 400 each, rebuild one
+ruin at half its price, repair every wrecked street tile at 60 — and a wrecked tile really closes the road walk, so
+coverage and engines go round it; Sandbox keeps a one-game-hour restore. **P-10.4** the rail's **Disasters** panel
+(five cards, counts, random switch, aftermath prices, restore) with the green/red disaster footprint, the tornado drag
+trail, an alert card (Show/Pause/Dismiss) and the 375 px layout. **P-10.5** the hidden developer panel (Ctrl+Shift+D):
+add money, skip a day, spawn each disaster, next random now, unlock everything, live ruins/wrecked/fires and a real FPS
+count. **P-10.6** six feed templates through Phase 8's rules, save version **19** with its 18 → 19 migration, every
+string an i18n key, this report and the reference comparison.
+**Verified:** lint clean, `tsc -b` clean, **1,426 unit tests in 85 files** green, `npm run build` clean,
+`npx playwright test tests/e2e/phase10.spec.ts --workers=1` **3 passed** (fire panel + alert + feed card, earthquake +
+Repair the streets, 375 px fit + Ctrl+Shift+D, every case with an empty console), plus a live pass in the preview
+(Sandbox city: quake alert, 10 wrecked tiles, Repair the streets to zero, console empty).
+**Whole browser suite** (after `npm run build`): **153 passed, 8 failed, 18 skipped (22.4 min)** — **seven of the
+eight are the recorded baseline** (two `p36-hunt`, the two `phase0` parks-category cases, the Phase 2 side-treatment
+case 908, `phase2.spec.ts:1504`, and the Phase 3 "is finished" toast); the eighth was this phase's own repair case,
+whose assertion matched "0 wrecked" inside "10 wrecked" — the test was fixed (it now counts the number) and re-runs
+green alone and with the suite file.
+**Acceptance checklist:** (1) fire spreads between neighbours with a direction and a limit — done; (2) tornado,
+earthquake, meteor and flood with their warning, damage and aftermath — done; (3) aftermath tools with data prices,
+plus the free Sandbox restore — done; (4) developer hooks — done; (5) feed through Phase 8's rules, i18n everywhere,
+375 px — done; (6) specs marked tested, reference comparison written (4 equal, 5 above, 0 below) — done.
+**Assumed, owner to confirm:** the crater is damage only (cleared rubble frees the ground); a saved meteor warning
+lands on the first day played; the Sandbox restore also puts back anything built inside its hour; the tornado's 50 % /
+25 % shares are mine (the spec gives none). All four are in DECISIONS.
+**Open issues:** the seven recorded baseline browser failures still stand (see the whole-suite line above); disaster art is the Phase 6 fire models plus the ruin
+stand-in until Phase 13; the Disasters panel covers the lower map while open (the tool stays armed after Close).
+Nothing is committed. Details: `docs/reviews/p-10.{1,2,3,4,5,6}-for-claude-review.md`,
+`docs/reviews/phase-10-vs-reference.md`; six rows added to the Claude test queue.
+
 **PHASE 9 DONE — industry, trade and the neighbourhood (Freebuff, 2026-11-18, all six pieces; P-9.1 … P-9.6
 UNREVIEWED by Claude; awaiting commit and the owner's "Approve phase 9"):**
 the city now makes goods, sells them, and talks to the towns next door. **P-9.1** nine placed industry cards

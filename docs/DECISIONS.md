@@ -2,6 +2,53 @@
 
 Important choices and why, newest first.
 
+## 2026-11-18 — Phase 10 answers and build (disasters)
+
+**Owner:** "Answer every Phase 10 question with the recommended option (1a through 20a) … take this as my go for the
+whole phase and build every piece without stopping to ask." Every recommended default below is approved; no approved
+number was re-opened.
+
+| # | Answer (owner, 2026-11-18) | Why / effect |
+| --- | --- | --- |
+| 1 | **A new left-rail button "Disasters" with its own panel.** | A disaster is neither money nor a service; the rail had room. `DisasterPanel.tsx`, rail glyph **D**. |
+| 2 | **The manual tool is free.** | A Sandbox tester must never be blocked; the damage is the cost. |
+| 3 | **Classic: random disasters off by default**, with a switch in the panel. | The spec's §9 table. Saved per city (`classicRandom`). |
+| 4 | **Tough: one 50 % roll a year** (`toughPerYear` 0.5), so about one disaster every two years. | The spec's §8 ceiling. |
+| 5 | **No random disaster starts while a meteor warning is live**; manual ones may overlap. | Keeps a Tough city survivable; the spec's §4 still allows two at once when the player asks. |
+| 6 | **Flood is in v1** and only fires where water is within 96 m. | It is in the approved §19 table and Green Valley has a river. |
+| 7 | **Earthquake: 35 % ruin chance inside 300 m, one street tile in four wrecked, 2 secondary fires.** | Big and visible, most of the city standing. All in `disasters.json`. |
+| 8 | **Meteor: everything inside 40 m is ruined.** | The spec's crater; a bare crater is ground again once cleared. |
+| 9 | **Tornado: the player drags the path; a click walks 32 m east; half of what it crosses is ruined.** | The spec's §19 row, with the approved wind as the default direction. |
+| 10 | **A wrecked street tile is closed**: road walks, coverage and fire-engine routes go round it until it is repaired. | Makes the repair worth its price; `services.roadDistances` skips `world.wreckedCells`. |
+| 11 | **Prices: 400 ◉ per ruin cleared, 60 ◉ per wrecked tile, rebuilding one ruin at 50 % of what it cost (1,000 for a grown one).** | Cheap enough to recover, dear enough to feel. |
+| 12 | **Only a ruin on a zoned lot comes back by itself**, through Phase 3's ordinary growth after the lot is cleared; nothing else clears itself. | Reuses the growth rules instead of adding a second one. |
+| 13 | **The heritage-district 50 % restore is deferred to Phase 13** and marked REVIEW in `disasters.md` §4. | Districts do not exist yet. |
+| 14 | **Sandbox keeps the one-game-hour restore** (one snapshot per disaster, taken before it runs). | It is the only undo a disaster gets. |
+| 15 | **Fire spreads with the wind:** east 100 % of the approved rate, north/south 65 %, west 35 %. | The pollution wind already blows east; a direction the player can see without relearning the rule. |
+| 16 | **A burning building lights at most 2 neighbours an hour**; the 50-fire cap stays. | Stops one match taking a whole city. |
+| 17 | **One severity-2 feed card per disaster with Show, plus a "recovered" card when the last ruin goes; the alert card pauses the game on its Pause button.** | Phase 8's feed rules; the alert carries Show, Pause and Dismiss. |
+| 18 | **Developer panel (Ctrl+Shift+D): add 10,000 ◉, skip a day, spawn any of the five, next random now, unlock everything, live ruins/wrecked/fires/FPS.** | The spec's §16/§17 testing needs, plus AGENTS.md's own dev-panel rule. |
+| 19 | **Disaster posts live in `feed-templates.json`** at severity 2 and a 10-day cooldown, with their own `disasters.json → feed` numbers. | The same data-driven rule every Phase 8 post follows. |
+| 20 | **Save version 19** holds `disasters` (active warnings, wrecked tiles, closed homes, the dip, the random day and the Classic switch); version 18 loads with an empty block. | One migration; tested with a v18 fixture. |
+
+| # | Assumed, owner to confirm | Why |
+| --- | --- | --- |
+| 1 | The crater is visual damage only: once the rubble is cleared the ground can be built on again. Nothing is permanently blocked. | Blocking every planner was out of proportion for one disaster; the cleared lot matches §21. |
+| 2 | A meteor warning saved mid-shadow lands on the first day played after a reload. | Ten real seconds cannot survive a reload; landing at once is the honest reading. |
+| 3 | The Sandbox restore rewrites the whole building list from its snapshot, so anything built inside that hour is put back too. | It is a one-hour "as it was", not a selective undo. |
+| 4 | A tornado's death toll is `tornado.ruinChance` 0.5, its road damage `wreckChance` 0.25. | The spec says "ruins along a path" without a share. |
+
+## 2026-11-18 — Disasters approved; Phase 10 starts (whole-phase mode)
+
+**Owner:** "Approve docs/specs/disasters.md as written, record it in DECISIONS.md and mark it approved in the spec
+file and docs/specs/README.md, then give me every Phase 10 question in one numbered list … and stop for my go."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`disasters.md` is approved as written (2026-11-18).** Every number it marks PROPOSED is signed off with it: tornado 32 m, earthquake radius 300 m, meteor crater 40 m with a 10 s shadow, flood's 3 closed days, approval −10 for 3 days, the Sandbox 1-hour restore, and "some ruins rebuild by themselves". | The spec was the only thing blocking Phase 10 (its 21 aspects were already filled). Marked approved in the spec header, its §18 and the index. |
+| 2 | **`fire.md` needs no new approval.** It was approved as written 2026-11-17 and its Phase 6 slice is built; Phase 10 only adds the half the spec keeps for it — spread, the disaster tool and ruin cleanup — at the approved 8 m / 30 %-an-hour / 3-hour-ruin numbers. | Avoids re-opening a number the owner already signed, which AGENTS.md forbids. Any change to those numbers would need a new answer, so they are listed as confirmations, not questions. |
+| 3 | **No code is written until the owner answers the Phase 10 question list and says "go".** The list covers every PROPOSED number the build still needs (disaster prices, damage shares, random rates), both open questions in `disasters.md`, the wind direction for spread, and the aftermath and developer-panel rules. | Whole-phase mode, step 1: every open question in one list, then one "go" covers all pieces. Answers are recorded here and in `docs/phases/phase-10.md` before building. |
+
 ## 2026-11-18 — Phase 9 follow-up (joint projects, the Deals tab and the review)
 
 **Owner:** "Finish the joint-project rule so both city growth targets actually rise, and make the Deals tab usable
