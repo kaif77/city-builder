@@ -1,4 +1,5 @@
 import balance from '../data/balance.json';
+import disasterData from '../data/disasters.json';
 import type { BuildingRecord } from './buildings';
 import { activePolicyIds, policyDef } from './policies';
 import {
@@ -55,6 +56,8 @@ export interface RuinRecord {
   day: number;
   /** What burned down, so the alert can name it. */
   nameKey?: string;
+  /** What rebuilding this one costs (Phase 10): half of what it cost, or the grown flat price. */
+  rebuildCost?: number;
 }
 
 export interface FireEvents {
@@ -182,12 +185,14 @@ export function douseMinutesFor(world: TerrainWorld, buildingId: string): number
 export function startFire(
   world: TerrainWorld,
   buildingId: string,
-  options: { day: number; minute?: number },
+  options: { day: number; minute?: number; force?: boolean },
 ): FireRecord | null {
   const building = world.buildings.find((record) => record.id === buildingId);
   if (!building || building.state !== 'built') return null;
   if (isBurning(world, buildingId)) return null;
-  if (world.meta.mode === 'sandbox') return null;
+  // Phase 10: the disaster Fire tool works in every mode, Sandbox included (`force`), while the
+  // daily risk roll still never catches in a Sandbox.
+  if (world.meta.mode === 'sandbox' && !options.force) return null;
   if (world.fires.length >= FIRE.maxFires) return null;
   const fire: FireRecord = {
     buildingId,
@@ -241,15 +246,33 @@ export function rollFires(
   return started;
 }
 
-/** Neighbours within `fire.spreadMeters` of this building's centre. */
-function neighboursOf(world: TerrainWorld, building: BuildingRecord): BuildingRecord[] {
+/**
+ * How much a burning building pushes the fire towards a neighbour (Phase 10, `disasters.json →
+ * wind`). The city's wind blows east (`pollution.json`), so a neighbour to the east catches at the
+ * approved rate, one to the north or south at `wind.side` of it and one to the west at `wind.west`.
+ * The chance itself stays the approved `fire.spreadChancePerHour`.
+ */
+function windWeight(from: { x: number; z: number }, to: { x: number; z: number }): number {
+  const dx = to.x - from.x;
+  if (dx > 0.5) return disasterData.wind.east;
+  if (dx < -0.5) return disasterData.wind.west;
+  return disasterData.wind.side;
+}
+
+/** Neighbours within `fire.spreadMeters` of this building's centre, with the wind's weight. */
+function neighboursOf(
+  world: TerrainWorld,
+  building: BuildingRecord,
+): Array<{ building: BuildingRecord; weight: number }> {
   const from = centreOf(building);
   const reachCells = FIRE.spreadMeters / CELL_METERS;
-  const found: BuildingRecord[] = [];
+  const found: Array<{ building: BuildingRecord; weight: number }> = [];
   for (const other of world.buildings) {
     if (other.id === building.id || other.state !== 'built') continue;
     const to = centreOf(other);
-    if (Math.hypot(to.x - from.x, to.z - from.z) <= reachCells + 1e-9) found.push(other);
+    if (Math.hypot(to.x - from.x, to.z - from.z) <= reachCells + 1e-9) {
+      found.push({ building: other, weight: windWeight(from, to) });
+    }
   }
   return found;
 }
@@ -330,6 +353,11 @@ function stepSlice(
         z1: building.z1,
         day: options.day,
         nameKey: building.nameKey,
+        // Phase 10: what rebuilding it will cost (disasters.md §2, §21).
+        rebuildCost:
+          building.paid > 0
+            ? Math.max(0, Math.round(building.paid * disasterData.prices.rebuildShare))
+            : disasterData.prices.grownRebuild,
       };
       world.ruins.push(ruin);
       world.buildings = world.buildings.filter((record) => record.id !== building.id);
@@ -360,13 +388,17 @@ function stepSlice(
     while (fire.sinceRoll >= MINUTES_PER_HOUR) {
       fire.sinceRoll -= MINUTES_PER_HOUR;
       if (covered) continue;
-      const chance =
-        FIRE.spreadChancePerHour * (options.rain ? FIRE.stormSpread : 1);
-      for (const other of neighboursOf(world, building)) {
-        if (isBurning(world, other.id)) continue;
-        if (random() >= chance) continue;
-        const caught = startFire(world, other.id, { day: options.day, minute: 0 });
+      const base = FIRE.spreadChancePerHour * (options.rain ? FIRE.stormSpread : 1);
+      // Phase 10: one burning building lights at most `limits.spreadPerHour` neighbours an hour, so
+      // a single match cannot take a whole city in one night.
+      let lit = 0;
+      for (const neighbour of neighboursOf(world, building)) {
+        if (lit >= disasterData.limits.spreadPerHour) break;
+        if (isBurning(world, neighbour.building.id)) continue;
+        if (random() >= Math.min(1, base * neighbour.weight)) continue;
+        const caught = startFire(world, neighbour.building.id, { day: options.day, minute: 0 });
         if (caught) {
+          lit += 1;
           events.started.push(caught);
           events.spread.push(caught);
         }
