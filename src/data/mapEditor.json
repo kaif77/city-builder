@@ -5,6 +5,16 @@
   "nameMax": 48,
   "descriptionMax": 280,
   "maxTags": 3,
+  "tags": [
+    "map.tag.river",
+    "map.tag.flat",
+    "map.tag.farmland",
+    "map.tag.hills",
+    "map.tag.forest",
+    "map.tag.coast",
+    "map.tag.beach",
+    "map.tag.lakes"
+  ],
   "libraryCap": 50,
   "startMoney": {
     "min": 20000,

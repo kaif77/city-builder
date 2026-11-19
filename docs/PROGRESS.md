@@ -1,5 +1,25 @@
 # Progress
 
+**PHASE 14B — step 3 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; not committed):** the map
+editor screen. Main menu → **Map editor** is its own screen: the fourteen Phase 1 terrain tools (all unlocked and
+free), brush S/M/L/XL with strength and soft edge, the **Ground palette** naming each ground and the resource it
+carries (farmland, forest, ore, oil from `trade.json`), **Edges** (road/water link on the outer ring) and **Start**,
+Undo/Redo, the four-row **checklist**, the **Details** card (name 48, description 280, three tags, start money clamped
+to 20,000–200,000), and the top bar: Back, name, size 128/256/384, Save, Test play (disabled until step 4), Export,
+Import, Details. Save writes to the map library, Export writes a `.map` file, Import reads one into the library; a
+closing tab loses at most a minute through the draft prompt. The ground is drawn with the game's own chunk, water and
+skirt builders from a world that **aliases the map's arrays**, so a stroke writes the map itself; a stroke undoes as
+one step because the terrain editor keeps the values it found. Layout checked at 1440 and 375 px
+(`docs/reviews/img/map-editor-1440.png`, `map-editor-375.png`).
+**Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,971 unit tests in 113 files** (10 new UI, 3 new engine),
+`npm run build` clean; in the browser the editor opens from the menu, a Hill stamp lands and Undo becomes live, the
+draft prompt offers stored work, console empty. Not yet: a hand-drawn brush stroke, edges/start by mouse, resize, and
+the save/export/import round trip in the browser (unit-tested only). Review note:
+`docs/reviews/p-14b-3-editor-screen-for-claude-review.md`. **Fixed after the owner's first look (2026-11-19):** the
+hover marker no longer draws a big translucent cream quad that read as a pale rectangle (it is a one-cell fill plus a
+brush-sized green/red outline), and the start-money field no longer snaps to 20,000 while typing — it keeps what you
+type and clamps visibly when you leave the field, and it can be emptied (placeholder: the mode's own).
+
 **PHASE 14B — step 2 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; nothing committed for it yet):**
 the map library. `src/save/mapLibrary.ts` keeps the player's maps in the album's own database, in a `customMaps`
 store beside the cities (the database moved to version 2 and creates both stores, so a version-1 album upgrades on

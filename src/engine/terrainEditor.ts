@@ -89,6 +89,25 @@ export class TerrainEditor {
     return this.spent;
   }
 
+  /**
+   * What the stroke that just finished found before it wrote, so a caller with its own history (the
+   * map editor) can record the same step. Empty until a stroke ends; cleared when the next begins.
+   */
+  get strokeBefore(): {
+    heights: ReadonlyMap<number, number>;
+    types: ReadonlyMap<number, number>;
+    water: ReadonlyMap<number, number>;
+  } {
+    return this.committed;
+  }
+
+  /** What the last committed stroke changed, kept past the stroke's own scratch maps. */
+  private committed: {
+    heights: Map<number, number>;
+    types: Map<number, number>;
+    water: Map<number, number>;
+  } = { heights: new Map(), types: new Map(), water: new Map() };
+
   begin(toolId: TerrainToolId, tile: TileCoord, options: EditorOptions): EditorResult {
     if (this.active) this.finish();
     this.resetStroke();
@@ -504,6 +523,7 @@ export class TerrainEditor {
     const spent = this.spent;
     const occupants = this.occupants;
     const toolId = this.toolId;
+    this.committed = { heights: beforeHeights, types: beforeTypes, water: beforeWater };
     this.resetStroke();
     if (beforeHeights.size === 0 && beforeWater.size === 0 && beforeTypes.size === 0 && spent === 0) return;
 

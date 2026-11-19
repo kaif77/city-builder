@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CommandBus } from './commands';
+import { TerrainEditor } from './terrainEditor';
+import { TerrainWorld } from './world';
+import { mapWorldInit } from './mapWorld';
 import {
   MAP_EDITOR,
   MapHistory,
@@ -9,6 +13,9 @@ import {
   edgeAt,
   edgeCellOf,
   edgeCells,
+  groundCells,
+  groundPalette,
+  paintGround,
   freshMapId,
   isMapSize,
   mapRefusal,
@@ -343,5 +350,77 @@ describe('city → map (§21, answer 1)', () => {
     // Two cells on the north border and one on the west border; the road inside the map is dropped.
     expect(edgeCells(map).map((edge) => `${edge.side}:${edge.cell}`).sort()).toEqual(['n:0', 'n:4', 'w:0']);
     expect(edgeCells(map).every((edge) => edge.kind === 'road')).toBe(true);
+  });
+});
+
+describe('the Ground palette (map-editor.md §2.5)', () => {
+  it('names the resource each ground carries, in our own words', () => {
+    const rows = groundPalette();
+    expect(rows).toHaveLength(10);
+    const byId = new Map(rows.map((row) => [row.typeId, row]));
+    expect(byId.get('farmland')).toMatchObject({ resource: 'farmland', resourceNameKey: 'industry.resource.farmland' });
+    expect(byId.get('forest-floor')).toMatchObject({ resource: 'forest', resourceNameKey: 'industry.resource.forest' });
+    expect(byId.get('rock')).toMatchObject({ resource: 'ore', resourceNameKey: 'industry.resource.ore' });
+    expect(byId.get('gravel')).toMatchObject({ resource: 'oil', resourceNameKey: 'industry.resource.oil' });
+    expect(byId.get('grass')?.resource).toBeNull();
+    expect(byId.get('snow')?.resource).toBeNull();
+  });
+
+  it('paints only the brush footprint, one ground at a time', () => {
+    const map = createBlankMap();
+    const count = paintGround(map, { x: 20, z: 20 }, 3, 'S', false);
+    expect(count).toBe(1);
+    expect(map.types[20 * map.size + 20]).toBe(3);
+    expect(map.types.filter((type) => type === 3)).toHaveLength(1);
+    // Soft edges drop the rim, so a soft brush covers no more than a hard one.
+    expect(groundCells({ x: 40, z: 40 }, 'XL', true).length).toBeLessThan(
+      groundCells({ x: 40, z: 40 }, 'XL', false).length,
+    );
+  });
+
+  it('stops at the map edge and refuses a ground index that does not exist', () => {
+    const map = createBlankMap();
+    paintGround(map, { x: 0, z: 0 }, 7, 'XL', false);
+    expect(map.types[0]).toBe(7);
+    expect(paintGround(map, { x: 4, z: 4 }, 99, 'M', false)).toBe(0);
+  });
+});
+
+describe('a stroke the terrain editor wrote, recorded by the map history (§11)', () => {
+  it('undoes and redoes a raise, and the world sees it because the arrays are the map’s own', () => {
+    const map = createBlankMap();
+    const world = new TerrainWorld(mapWorldInit(map));
+    expect(world.heights).toBe(map.heights);
+    expect(world.types).toBe(map.types);
+    const editor = new TerrainEditor(world, new CommandBus());
+    const history = new MapHistory(map);
+    const before = map.heights[64 * (map.size + 1) + 64];
+    expect(editor.begin('raise', { x: 64, z: 64 }, { brushKey: 'M', strength: 80, soft: false })).toMatchObject({
+      ok: true,
+    });
+    editor.tick({ x: 64, z: 64 }, 0.2);
+    editor.finish();
+    expect(map.heights[64 * (map.size + 1) + 64]).not.toBe(before);
+    expect(history.record(editor.strokeBefore)).toBe(true);
+    expect(history.undoCount).toBe(1);
+    expect(history.undo()).toBe(true);
+    expect(map.heights[64 * (map.size + 1) + 64]).toBeCloseTo(before, 5);
+    expect(world.cornerHeight(64, 64)).toBeCloseTo(before, 5);
+    expect(history.redo()).toBe(true);
+    expect(map.heights[64 * (map.size + 1) + 64]).not.toBeCloseTo(before, 5);
+  });
+
+  it('records a dug pond as ground and water in one step', () => {
+    const map = createBlankMap();
+    const world = new TerrainWorld(mapWorldInit(map));
+    const editor = new TerrainEditor(world, new CommandBus());
+    const history = new MapHistory(map);
+    editor.begin('pond', { x: 30, z: 30 }, { brushKey: 'M', strength: 50, soft: false });
+    editor.tick({ x: 30, z: 30 }, 0.2);
+    editor.finish();
+    expect(history.record(editor.strokeBefore)).toBe(true);
+    expect(Number.isFinite(map.water[30 * map.size + 30])).toBe(true);
+    history.undo();
+    expect(map.water[30 * map.size + 30]).toBe(-Infinity);
   });
 });

@@ -1,8 +1,9 @@
 import mapConfig from '../data/mapEditor.json';
 import modesData from '../data/modes.json';
+import tradeData from '../data/trade.json';
 import { MAX_UNDO_STEPS } from './commands';
-import { TERRAIN, type EdgeConnection, type ModeId } from './world';
-import { slopeTier } from './terrainTools';
+import { TERRAIN, TERRAIN_TYPES, type EdgeConnection, type ModeId, type TileCoord } from './world';
+import { brushCells, brushWeight, slopeTier } from './terrainTools';
 
 /**
  * The map editor's model (`map-editor.md` §2, §3, §11, §21).
@@ -370,6 +371,70 @@ interface MapStep {
   start?: { before: { x: number; z: number }; after: { x: number; z: number } };
 }
 
+/** The cells a Ground brush covers: the game's square brush, its rim dropped when soft (§2.5). */
+export function groundCells(center: TileCoord, brushKey: string, soft = true): TileCoord[] {
+  const cells = brushCells(center, brushKey);
+  if (!soft) return cells;
+  return cells.filter((cell) => brushWeight(cell, center, brushKey, true) >= 0.5);
+}
+
+/**
+ * Paint ground (and so the resource it carries, §2.5). The map's own `types` is written in place, so
+ * the world the editor draws aliases it; the caller has already told the history what was there.
+ * Returns how many cells changed.
+ */
+export function paintGround(
+  map: CustomMap,
+  center: TileCoord,
+  groundIndex: number,
+  brushKey: string,
+  soft = true,
+): number {
+  if (groundIndex < 0 || groundIndex >= TERRAIN_TYPES.length) return 0;
+  let painted = 0;
+  for (const cell of groundCells(center, brushKey, soft)) {
+    if (cell.x < 0 || cell.z < 0 || cell.x >= map.size || cell.z >= map.size) continue;
+    const index = cell.z * map.size + cell.x;
+    if (map.types[index] === groundIndex) continue;
+    map.types[index] = groundIndex;
+    painted += 1;
+  }
+  if (painted > 0) map.updatedAt = stamp();
+  return painted;
+}
+
+/** One row of the Ground palette: the ground, and the resource an industry reads from it. */
+export interface GroundPaletteRow {
+  index: number;
+  typeId: string;
+  nameKey: string;
+  color: string;
+  /** `trade.json`'s resource key, or null for ground no industry reads. */
+  resource: string | null;
+  resourceNameKey: string | null;
+}
+
+interface ResourceRow {
+  nameKey: string;
+  terrain: string[];
+}
+
+/** The palette, in `terrain.json`'s ground order, each ground naming its resource in our words. */
+export function groundPalette(): GroundPaletteRow[] {
+  const resources = tradeData.resources as Record<string, ResourceRow>;
+  return TERRAIN_TYPES.map((type, index) => {
+    const carrier = Object.entries(resources).find(([, row]) => row.terrain.includes(type.id));
+    return {
+      index,
+      typeId: type.id,
+      nameKey: type.nameKey,
+      color: type.color,
+      resource: carrier ? carrier[0] : null,
+      resourceNameKey: carrier ? carrier[1].nameKey : null,
+    };
+  });
+}
+
 /**
  * Undo for the editor (`map-editor.md` §11): one stroke is one step, and a stroke records only the
  * corners and cells it touched — a 384² map's 100 steps would otherwise hold 100 copies of 0.7 MB.
@@ -410,6 +475,40 @@ export class MapHistory {
   touchCorner(index: number): void {
     if (!this.open || this.open.corners.has(index)) return;
     this.open.corners.set(index, this.map.heights[index]);
+  }
+
+  /** Seed a step with a value from before a stroke, for a stroke another editor applied. */
+  pickCorner(index: number, before: number): void {
+    if (!this.open || this.open.corners.has(index)) return;
+    this.open.corners.set(index, before);
+  }
+
+  /** Seed a cell with the ground type and water it had before a stroke another editor applied. */
+  pickCell(index: number, beforeType: number, beforeWater: number): void {
+    if (!this.open || this.open.cells.has(index)) return;
+    this.open.cells.set(index, [beforeType, beforeWater]);
+  }
+
+  /**
+   * Record a stroke the terrain editor already wrote: the values it kept from before the stroke are
+   * the step's before-side, and the map holds the after-side. One stroke is one step (§11).
+   */
+  record(before: {
+    heights: ReadonlyMap<number, number>;
+    types: ReadonlyMap<number, number>;
+    water: ReadonlyMap<number, number>;
+  }): boolean {
+    this.begin();
+    for (const [index, value] of before.heights) this.pickCorner(index, value);
+    // Water and ground change separately: a dug pond changes water only, so walk both lists.
+    for (const index of new Set([...before.types.keys(), ...before.water.keys()])) {
+      this.pickCell(
+        index,
+        before.types.get(index) ?? this.map.types[index],
+        before.water.get(index) ?? this.map.water[index],
+      );
+    }
+    return this.commit();
   }
 
   /** Call before writing a cell's ground type or water level. */

@@ -12,12 +12,13 @@ import { worldFromSave } from './save/worldState';
 import { AlbumScreen } from './ui/AlbumScreen';
 import { GameScreen } from './ui/GameScreen';
 import { LoadingScreen } from './ui/LoadingScreen';
+import { MapEditor } from './ui/MapEditor';
 import { NewCityWizard } from './ui/NewCityWizard';
 import { SettingsModal } from './ui/SettingsModal';
 import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
 
-type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album';
+type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor';
 
 interface RunningCity {
   world: TerrainWorld;
@@ -102,8 +103,11 @@ export default function App() {
           onLoadGame={() => setScreen('album')}
           onProfile={() => setProfileOpen(true)}
           onStyleTest={() => setScreen('styles')}
+          onMapEditor={() => setScreen('editor')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
+      ) : screen === 'editor' ? (
+        <MapEditor onBack={() => setScreen('title')} />
       ) : screen === 'styles' ? (
         <StyleTestScreen onBack={() => setScreen('title')} />
       ) : screen === 'album' ? (

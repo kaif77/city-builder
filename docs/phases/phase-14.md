@@ -109,6 +109,12 @@ this bar, not a tail on the saves work. Nothing of it was half-built. Its steps,
 3. **The editor screen** — the Phase 1 terrain tools, the Ground palette naming each resource, the Edges and Start
    tools with the green/red preview, the checklist, Details, Save / Test play / Export / Import / Back, 1440 and
    375 px.
+   **BUILT 2026-11-19** — `src/ui/MapEditor.tsx` + `src/ui/EditorScene.tsx` (the game's own chunks, water and skirt,
+   the start flag, edge stubs and the cell under the pointer), `src/engine/mapWorld.ts` (a world aliasing the map's
+   arrays), `paintGround`/`groundPalette`/`MapHistory.record` in `mapEditor.ts`, `strokeBefore` in
+   `terrainEditor.ts`, the menu entry and a screen route. Save / Export / Import are wired to the library and the
+   `.map` file; **Test play is disabled until step 4**. 10 UI tests, 3 engine tests, screenshots at both widths.
+   Note: the game has no paint-ground tool, so `paintGround` is editor-only.
 4. **Test play and the wizard** — a throwaway Sandbox city built from stored arrays, back to the editor discarding
    it, the wizard's Custom section, and a city on a custom map carrying `world.customMap` inside its save.
 5. **Closing pass** — browser case, play-test, reference comparison, review note, queue row, spec marked tested.

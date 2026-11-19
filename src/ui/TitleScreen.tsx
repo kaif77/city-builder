@@ -12,6 +12,7 @@ interface Props {
   onLoadGame: () => void;
   onProfile: () => void;
   onStyleTest: () => void;
+  onMapEditor: () => void;
   onOpenSettings: () => void;
 }
 
@@ -23,11 +24,10 @@ export function TitleScreen({
   onLoadGame,
   onProfile,
   onStyleTest,
+  onMapEditor,
   onOpenSettings,
 }: Props) {
   const { t } = useTranslation();
-  return (
-    <div className="title-screen" data-testid="title-screen">
   // Continue needs a saved city to open; with none it stays greyed out instead of leading to an empty album.
   const [hasCities, setHasCities] = useState(true);
   useEffect(() => {
@@ -39,6 +39,8 @@ export function TitleScreen({
       alive = false;
     };
   }, []);
+  return (
+    <div className="title-screen" data-testid="title-screen">
       <div className="title-sky" aria-hidden="true" />
       <div className="title-hills" aria-hidden="true" />
       <main className="title-card">
@@ -52,6 +54,9 @@ export function TitleScreen({
           </button>
           <button type="button" data-testid="style-test-open" onClick={onStyleTest}>
             {t('title.styleTest')}
+          </button>
+          <button type="button" data-testid="map-editor-open" onClick={onMapEditor}>
+            {t('title.mapEditor')}
           </button>
           <button type="button" onClick={onContinue} data-testid="title-continue" disabled={!hasCities}>
             {t('title.continue')}
