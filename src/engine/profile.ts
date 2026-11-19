@@ -7,8 +7,11 @@
  * "junk loads as empty, never throws" rule the saves follow.
  */
 
+import achievementsData from '../data/achievements.json';
+
 export const PROFILE_KEY = 'terranova.profile.v1';
-export const PROFILE_VERSION = 1;
+/** Version 2 adds the stat block and the badge records (achievements.md §10); the key stays. */
+export const PROFILE_VERSION = 2;
 
 export interface CampaignRecord {
   stars: number;
@@ -26,18 +29,63 @@ export interface DailyRecord {
   lastDate: string | null;
 }
 
+export interface ProfileStats {
+  /** The best ever seen, never a falling number. */
+  bestPopulation: number;
+  peakTreasury: number;
+  minutesPlayed: number;
+  oldestCityDay: number;
+  biggestMap: number;
+  mapsPlayed: string[];
+  stylesUsed: string[];
+  loansRepaidEarly: number;
+  citiesSaved: number;
+  maxTransitShare: number;
+}
+
+export interface AchievementRecord {
+  unlockedOn: string;
+  progress: number;
+}
+
 export interface Profile {
   version: number;
   campaigns: Record<string, CampaignRecord>;
   challenges: Record<string, CampaignRecord>;
   daily: DailyRecord;
+  /** Version 2: the running bests every badge reads. */
+  stats: ProfileStats;
+  /** Version 2: `{ id: { unlockedOn, progress } }`, never unset once earned. */
+  achievements: Record<string, AchievementRecord>;
 }
 
 /** The daily keeps the last six days, as the spec asks (replay the last 6 days). */
 export const KEEP_DAYS = 6;
 
+export function emptyStats(): ProfileStats {
+  return {
+    bestPopulation: 0,
+    peakTreasury: 0,
+    minutesPlayed: 0,
+    oldestCityDay: 0,
+    biggestMap: 0,
+    mapsPlayed: [],
+    stylesUsed: [],
+    loansRepaidEarly: 0,
+    citiesSaved: 0,
+    maxTransitShare: 0,
+  };
+}
+
 export function emptyProfile(): Profile {
-  return { version: PROFILE_VERSION, campaigns: {}, challenges: {}, daily: { best: {}, streak: 0, lastDate: null } };
+  return {
+    version: PROFILE_VERSION,
+    campaigns: {},
+    challenges: {},
+    daily: { best: {}, streak: 0, lastDate: null },
+    stats: emptyStats(),
+    achievements: {},
+  };
 }
 
 function storageLike(): Storage | null {
@@ -106,7 +154,63 @@ export function sanitizeProfile(raw: unknown): Profile {
       streak: Number.isFinite(Number(dailyRaw.streak)) ? Math.max(0, Math.floor(Number(dailyRaw.streak))) : 0,
       lastDate: typeof dailyRaw.lastDate === 'string' ? dailyRaw.lastDate : null,
     },
+    // A version 1 profile has neither block: it loads with empty ones and keeps its stars.
+    stats: readStats(entry.stats),
+    achievements: readAchievements(entry.achievements),
   };
+}
+
+function wholeNumber(value: unknown, fallback = 0): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : fallback;
+}
+
+function readSet(value: unknown, limit = 64): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !item) continue;
+    if (!out.includes(item)) out.push(item.slice(0, 64));
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export function readStats(raw: unknown): ProfileStats {
+  const empty = emptyStats();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return empty;
+  const item = raw as Record<string, unknown>;
+  const share = Number(item.maxTransitShare);
+  return {
+    bestPopulation: wholeNumber(item.bestPopulation),
+    peakTreasury: wholeNumber(item.peakTreasury),
+    minutesPlayed: wholeNumber(item.minutesPlayed),
+    oldestCityDay: wholeNumber(item.oldestCityDay),
+    biggestMap: wholeNumber(item.biggestMap),
+    mapsPlayed: readSet(item.mapsPlayed),
+    stylesUsed: readSet(item.stylesUsed),
+    loansRepaidEarly: wholeNumber(item.loansRepaidEarly),
+    citiesSaved: wholeNumber(item.citiesSaved),
+    maxTransitShare: Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 0,
+  };
+}
+
+function readAchievements(raw: unknown): Record<string, AchievementRecord> {
+  const out: Record<string, AchievementRecord> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  // A badge id this build no longer knows is dropped (achievements.md §4); a new one starts at 0.
+  const known = new Set((achievementsData.badges as Array<{ id: string }>).map((badge) => badge.id));
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!known.has(id)) continue;
+    if (!value || typeof value !== 'object') continue;
+    const item = value as Record<string, unknown>;
+    const progress = Number(item.progress);
+    out[id] = {
+      unlockedOn: typeof item.unlockedOn === 'string' ? item.unlockedOn : '',
+      progress: Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0,
+    };
+  }
+  return out;
 }
 
 /** Forget the days older than the last six, counted back from `today`. */

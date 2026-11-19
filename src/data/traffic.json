@@ -1,5 +1,6 @@
 {
   "_note": "Traffic rules and numbers (traffic.md, approved 2026-11-19). Every speed, share, price and threshold the traffic, vehicle, control and bus code uses lives here; nothing of it is hard-coded. Speeds are km/h and set both the visual pace of a vehicle and the free-flow cost of a road cell (a street's cell is one minute, the unit the approved commute table already uses).",
+  "shareCap": 0.5,
   "speeds": {
     "street": 40,
     "oneWay1": 45,

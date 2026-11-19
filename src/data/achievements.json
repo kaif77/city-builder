@@ -1,0 +1,152 @@
+{
+  "_note": "achievements.md §2 (one row per badge), §9 (sandbox), §19 (targets answered 2026-11-19). metric names a stat in the profile's stats block, or campaigns.cleared / campaigns.stars. scope 'any' means one city of any mode; 'mode' means Classic, Tough or a scenario. sandbox says whether a Sandbox city's record counts: only the 'made it' badges do. soundKey waits for Phase 15's audio (answer 14a).",
+  "badges": [
+    {
+      "id": "first-plan",
+      "nameKey": "achievement.firstPlan.name",
+      "descKey": "achievement.firstPlan.desc",
+      "metric": "citiesSaved",
+      "target": 1,
+      "scope": "any",
+      "sandbox": true,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "small-town",
+      "nameKey": "achievement.smallTown.name",
+      "descKey": "achievement.smallTown.desc",
+      "metric": "bestPopulation",
+      "target": 500,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "growing-city",
+      "nameKey": "achievement.growingCity.name",
+      "descKey": "achievement.growingCity.desc",
+      "metric": "bestPopulation",
+      "target": 2000,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "metropolis",
+      "nameKey": "achievement.metropolis.name",
+      "descKey": "achievement.metropolis.desc",
+      "metric": "bestPopulation",
+      "target": 10000,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "story-finished",
+      "nameKey": "achievement.storyFinished.name",
+      "descKey": "achievement.storyFinished.desc",
+      "metric": "campaigns.cleared",
+      "target": 1,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "three-stars",
+      "nameKey": "achievement.threeStars.name",
+      "descKey": "achievement.threeStars.desc",
+      "metric": "campaigns.stars",
+      "target": 3,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "deep-pockets",
+      "nameKey": "achievement.deepPockets.name",
+      "descKey": "achievement.deepPockets.desc",
+      "metric": "peakTreasury",
+      "target": 500000,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "hour-planner",
+      "nameKey": "achievement.hourPlanner.name",
+      "descKey": "achievement.hourPlanner.desc",
+      "metric": "minutesPlayed",
+      "target": 60,
+      "scope": "any",
+      "sandbox": true,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "many-pens",
+      "nameKey": "achievement.manyPens.name",
+      "descKey": "achievement.manyPens.desc",
+      "metric": "stylesUsed",
+      "target": 3,
+      "scope": "any",
+      "sandbox": true,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "world-traveller",
+      "nameKey": "achievement.worldTraveller.name",
+      "descKey": "achievement.worldTraveller.desc",
+      "metric": "mapsPlayed",
+      "target": 3,
+      "scope": "any",
+      "sandbox": true,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "hundred-days",
+      "nameKey": "achievement.hundredDays.name",
+      "descKey": "achievement.hundredDays.desc",
+      "metric": "oldestCityDay",
+      "target": 100,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "big-map",
+      "nameKey": "achievement.bigMap.name",
+      "descKey": "achievement.bigMap.desc",
+      "metric": "biggestMap",
+      "target": 384,
+      "scope": "any",
+      "sandbox": true,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "car-free",
+      "nameKey": "achievement.carFree.name",
+      "descKey": "achievement.carFree.desc",
+      "metric": "maxTransitShare",
+      "target": 0.4,
+      "requires": { "metric": "bestPopulation", "target": 20000 },
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    },
+    {
+      "id": "debt-free",
+      "nameKey": "achievement.debtFree.name",
+      "descKey": "achievement.debtFree.desc",
+      "metric": "loansRepaidEarly",
+      "target": 3,
+      "scope": "mode",
+      "sandbox": false,
+      "soundKey": "ui.badge"
+    }
+  ],
+  "ranks": [
+    { "id": "councillor", "badges": 0, "nameKey": "rank.councillor" },
+    { "id": "deputy-mayor", "badges": 5, "nameKey": "rank.deputyMayor" },
+    { "id": "mayor", "badges": 10, "nameKey": "rank.mayor" },
+    { "id": "governor", "badges": 13, "nameKey": "rank.governor" }
+  ]
+}

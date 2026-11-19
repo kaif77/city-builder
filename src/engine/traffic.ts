@@ -19,6 +19,7 @@
  */
 import { CELL_METERS, type TerrainWorld } from './world';
 import balance from '../data/balance.json';
+import trafficConfig from '../data/traffic.json';
 import { populationReport } from './population';
 
 /** The approved demand numbers, read straight from the data so this module never depends on load order. */
@@ -132,7 +133,9 @@ export function trafficReport(world: TerrainWorld): TrafficReport {
 function solve(world: TerrainWorld): TrafficReport {
   const people = populationReport(world);
   const bus = transitReport(world);
-  const busShare = Math.min(0.5, bus.share);
+  // The cap is data (`traffic.json → shareCap`), because the Car-free badge's target must stay
+  // inside it (achievements.md §19).
+  const busShare = Math.min(trafficConfig.shareCap, bus.share);
   const tough = world.meta.mode === 'tough' ? TRAFFIC_RULES.trips.toughTripFactor : 1;
 
   // Every drivable cell, with its capacity after the junction controls.

@@ -71,7 +71,9 @@ export type FeedTrigger =
   // Phase 11: a new bus line, a jam and a neighbourhood with no way out.
   | 'busLine'
   | 'jam'
-  | 'disconnected';
+  | 'disconnected'
+  // Phase 14: one post per badge earned (achievements.md §6).
+  | 'achievement';
 
 export interface Persona {
   id: string;

@@ -468,6 +468,19 @@
       "likes": 41,
       "reposts": 9,
       "textKey": "feed.post.scenarioCleared"
+    },
+    {
+      "id": "achievement",
+      "persona": "cityhall",
+      "trigger": "achievement",
+      "severity": 1,
+      "cooldownDays": 0,
+      "vars": [
+        "badge"
+      ],
+      "likes": 18,
+      "reposts": 3,
+      "textKey": "feed.post.achievement"
     }
   ]
 }
