@@ -20,6 +20,7 @@ import type { TrafficControl } from '../engine/trafficControl';
 import type { ScenarioState } from '../engine/scenarios';
 import type { QuestState } from '../engine/quests';
 import type { SavedDistricts } from '../engine/districts';
+import type { DifficultyId, WorldEnding } from '../engine/world';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -37,11 +38,34 @@ export interface SaveMeta {
   money: number;
   day: number;
   lastSaved: string;
+  /** The city's look (Phase 14 round trip; absent in saves before it). */
+  styleId?: string;
+  /** The scenario difficulty (Phase 14; absent in free-play saves before it). */
+  difficulty?: DifficultyId;
+  /** The year the city starts in (Phase 14; absent before it). */
+  startYear?: number;
 }
 
+/**
+ * Save version 24: the city's own ground (saves.md §10). Before it the block held only `seed` and a
+ * loaded city got its terrain regenerated, which silently lost every terraforming stroke. The arrays
+ * are base64 of 16-bit heights (corners), 8-bit ground types and 16-bit water levels (cells); see
+ * `bytes.ts`. `trees` packs the trees still standing, because roads and buildings remove them.
+ */
 export interface SavedWorld {
   seed: number;
+  heights?: string;
+  types?: string;
+  water?: string;
+  start?: { x: number; z: number };
+  trees?: { cells: string; look: string };
+  scenery?: unknown[];
+  /** A player-made map's arrays travel inside the city save (map-editor.md §10, Phase 14B). */
+  customMap?: unknown;
 }
+
+/** Save version 24: a city that was voted out. Null while the city is playing. */
+export type SavedEnding = WorldEnding;
 
 /** Save version 2: the road graph (nodes + edges). Version 1 had only a flat tile list. */
 export type SavedRoads = SavedRoadNetwork;
@@ -172,6 +196,9 @@ export interface SaveData {
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
+  ending: SavedEnding | null;
+  /** The run of low-approval months the failure ladder has counted (game-modes.md §19). */
+  approvalRun: number;
   preferences: { language: string };
 }
 
@@ -252,6 +279,8 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     // Kept empty for older save files; the live list is `budget.economy.loans` since P-5.5.
     loans: [],
     time: createClock(),
+    ending: null,
+    approvalRun: 0,
     preferences: { language: overrides.language ?? 'en' },
   };
 }

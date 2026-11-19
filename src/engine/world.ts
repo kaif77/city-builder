@@ -85,6 +85,17 @@ export interface EdgeConnection {
   labelKey: string;
 }
 
+/**
+ * A city that stopped being a city: approval below the mode's floor on the last day of the month for
+ * `months` months in a row (game-modes.md §19, answer 16a). Saved in version 24 so a reloaded city
+ * still shows its takeover screen rather than quietly playing on.
+ */
+export interface WorldEnding {
+  kind: 'takeover';
+  day: number;
+  months: number;
+}
+
 export interface WorldInit {
   meta: WorldMeta;
   heights: Float32Array;
@@ -282,6 +293,16 @@ export class TerrainWorld {
    */
   chronicle: ChronicleState | null = null;
 
+  /**
+   * Set when the city is voted out (Phase 14, answer 16a). Null while the city is playing; once set,
+   * the game shows the takeover screen and stops the clock.
+   */
+  ending: WorldEnding | null = null;
+  /**
+   * Months in a row, up to this one, in which the month's last day found approval below the mode's
+   * floor (Phase 14, answer 16a). Saved, so a reload never resets a city's run of bad months.
+   */
+  lowApprovalMonths = 0;
   /**
    * The city feed (Phase 8): the last posts, their cooldowns and the read marker. Made on first use,
    * so a save from before this piece loads with an empty feed.

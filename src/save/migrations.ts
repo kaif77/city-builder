@@ -265,6 +265,17 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 23 -> 24: the city's own ground and the takeover ending (Phase 14). A version 23 city stored only
+  // `world.seed`, so its ground is regenerated exactly as that version's map made it — correct,
+  // because nothing was ever stored before, so no terraforming stroke can be lost by this step.
+  23: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 24;
+    if (!next.world || typeof next.world !== 'object') next.world = { seed: 12345 };
+    if (next.ending === undefined) next.ending = null;
+    if (typeof next.approvalRun !== 'number') next.approvalRun = 0;
+    return next;
+  },
   // 22 -> 23: decoration, surfaces, landmarks, the manager and the seen list (Phase 13B). A version
   // 22 city has none of the five, which is exactly what it was: nothing it built, zoned or painted
   // changes, and the badge list starts empty.

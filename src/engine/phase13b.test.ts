@@ -53,7 +53,7 @@ import type { ZoneLot } from './lots';
 import { previewForTool } from './preview';
 import { LABEL_RULES, districtLabels, labelsVisibleAt } from '../render/districtLabels';
 import { applyMigrations } from '../save/migrations';
-import { createSave } from '../save/schema';
+import { CURRENT_SAVE_VERSION, createSave } from '../save/schema';
 import { flatWorld } from '../test/worlds';
 
 const options = { mode: 'classic' as const, money: 100000 };
@@ -301,7 +301,7 @@ describe('catalogue search and the New badge', () => {
 describe('save version 23', () => {
   it('creates the five new blocks and migrates a version 22 city', () => {
     const save = createSave();
-    expect(save.saveVersion).toBe(23);
+    expect(save.saveVersion).toBe(CURRENT_SAVE_VERSION);
     expect(save.decor).toBeNull();
     expect(save.surfaces).toBeNull();
     expect(save.landmarks).toBeNull();
@@ -309,7 +309,7 @@ describe('save version 23', () => {
     expect(save.catalogueSeen).toEqual([]);
     const old = { ...createSave(), saveVersion: 22, decor: undefined, surfaces: undefined } as Record<string, unknown>;
     const migrated = applyMigrations(old);
-    expect(migrated.saveVersion).toBe(23);
+    expect(migrated.saveVersion).toBe(CURRENT_SAVE_VERSION);
     expect(migrated.decor).toBeNull();
     expect(migrated.catalogueSeen).toEqual([]);
   });
