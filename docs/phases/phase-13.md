@@ -87,7 +87,7 @@ unlocks are 6,000 / 8,000 / 9,000 / 12,000 / 15,000 residents.
       bonuses the other engines read.
 - [x] `src/engine/catalogue.ts` — one searchable index over placed, service, landmark, decor and surface
       cards, plus the saved seen list behind the New badge (landmarks, yard pieces and surfaces, answer 3a).
-- [x] `CataloguePanel` (opened with `/` or the top bar's Search button), the Landmarks panel (N), and the
+- [x] `CataloguePanel` (opened with `/` or the left rail's search button), the Landmarks panel (N), and the
       swatch strip in `PlacePanel`. The building cards' looks are already swatch-based through the card's
       own `looks`; the strip reads them and shows the one in hand.
 - [x] `src/render/landmarkMesh.ts` draws the five own-shape landmarks; no new model file was added.
@@ -149,8 +149,8 @@ funding sentence); 6a search covers name and category, no empty filters.
 
 ## 13B built — what shipped (2026-11-19)
 
-- **On screen:** the `/` catalogue overlay (search, the New badge, prices read from each system), the top bar's
-  Search button with a count of unseen cards, the **Landmarks** panel (N) with five cards, the **Yard** panel (V)
+- **On screen:** the `/` catalogue overlay (search, the New badge, prices read from each system), the left rail's
+  search button with a count of unseen cards, the **Landmarks** panel (N) with five cards, the **Yard** panel (V)
   with seven tabs and 32 pieces, the **Surfaces** panel with eight materials × three colours and the three tools,
   the green/red hover preview for all three, and the Region panel's **Manager** tab (hire / fee / shortfall /
   take back). District names now float on the map from the medium zoom, switched in Layers.
@@ -159,7 +159,7 @@ funding sentence); 6a search covers name and category, no empty filters.
   minimum; surfaces cosmetic, one number a cell.
 - **Save:** version 23 already carried the five blocks from the engine session; nothing new was added in the
   player-facing half (no decor rotation — owner's words), so a v22 city still loads and a v23 city round-trips.
-- **Checks:** `npm run lint` clean, `npx tsc -b` clean, **1,763 unit tests in 103 files**, `npm run build` clean,
+- **Checks:** `npm run lint` clean, `npx tsc -b` clean, **1,764 unit tests in 103 files**, `npm run build` clean,
   and `npx playwright test tests/e2e/phase13b.spec.ts tests/e2e/phase13.spec.ts --workers=1` **4 passed**
   (1440 px and 375 px, empty console in every case).
 - **Moved to 13C:** surface colour picking, decor row/scatter/copy/eyedropper/size, decor rotation (stored), the
@@ -171,3 +171,14 @@ funding sentence); 6a search covers name and category, no empty filters.
   built over a yard prop now displaces and refunds it, with undo putting both back.
 - **Not checked by eye:** the frames were not reviewed on screen; the browser cases drive the real build and
   assert the counts and console only.
+
+## Play-test pass after the commits (2026-11-19)
+
+Played at 1440 x 900 and 375 x 740. One real bug fixed: **no press started a district paint** — `DISTRICT_TOOL`
+was missing from `CityScene`'s stroke list and from its released-over-a-panel abort list, so a district could
+not be painted at all; the browser case had only asked for the word "tiles". The catalogue button moved from
+the top bar (which overflowed at 1440 px) to the left rail; the Yard tab keys, the "1 card"/"1 cell" plurals,
+the Fill cap hint, the fill-on-a-road reason and the Sandbox manager message were corrected; the landmark undo
+record now reports what was paid after a displaced prop's refund, and a hand-edited save cannot stack two
+props on one tile. Checks after the pass: lint clean, `tsc -b` clean, **1,764 unit tests in 103 files**, build
+clean, 4 browser cases passed. Details: `docs/reviews/phase-13b-playtest.md`.

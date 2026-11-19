@@ -22,6 +22,11 @@ CityRT analysis guide (the catalogue and decoration numbers), and compared with 
   map**, and the **manager exists**.
 - Landmark sizes now match the approved table (1×1 · 3×3 · 4×2 · 2×3 · 5×5), so the footprint a player sees is
   the one the spec promised.
+- **District painting works.** The play-test found that no press ever started a district stroke (`DISTRICT_TOOL`
+  was missing from the scene's stroke list), so the district tools were dead in the committed build. Fixed, and
+  the browser case now demands a non-zero tile count instead of the word "tiles".
+- **The catalogue is reachable without a keyboard.** It moved from the overflowing top bar to the left rail,
+  which turns into a row at phone width, so a 375 px player can open `/` with a thumb.
 
 ## Remaining "below" rows and why they are not fixed here
 

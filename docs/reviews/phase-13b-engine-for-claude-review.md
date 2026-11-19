@@ -19,21 +19,27 @@ Owner answers: every question 1a–19a (DECISIONS 2026-11-19 — Phase 13B). Not
 
 ## Verified
 
-`npx tsc -b` clean; `npx vitest run src/engine/phase13b.test.ts` 17 passed; the full suite was run and the
-three regressions it found (save version, the district-policy refusal, the history round trip) were fixed —
-see PROGRESS for the final numbers.
+`npx tsc -b --force` clean; `npm run lint` clean; `npx vitest run` **1,764 passed in 103 files**;
+`npm run build` clean; `npx playwright test tests/e2e/phase13.spec.ts tests/e2e/phase13b.spec.ts` **4 passed**
+at 1440 x 900 and 375 x 740 with an empty console.
 
-## Not built yet (the player-facing half)
+## Player-facing half (built after this note, then played at 1440 and 375)
 
-- The `/` catalogue overlay and the swatch strip on the placed cards.
-- The Yard panel and its brush, the Surfaces panel and its brush / rectangle / fill tools, and the previews
-  for both.
-- Landmark cards in a panel and their mesh in the scene.
-- The manager section of the Region panel.
-- District name sprites and the Layers switch.
+The `/` catalogue overlay (search, the New badge, the count on the left rail), the Landmarks (N), Yard (V) and
+Surfaces panels with their previews, the landmark / decor / surface meshes, the manager section of Region, the
+district name sprites and the Layers switch now exist and were played. `docs/reviews/phase-13b-playtest.md` has
+the frames and the findings; this note keeps the engine review.
 
-The engines are complete and tested; the panels and the input wiring are the next session's work, and until
-they exist none of the five pieces is reachable in play.
+## Fresh-eyes pass over this code (2026-11-19)
+
+| File | Found | Done |
+| --- | --- | --- |
+| `landmarks.ts` | `moneyDelta` said `-plan.price` while the step charges `price − refund` when a prop is displaced | `-charge`, with a test on the undo record |
+| `surfaces.ts` | A fill starting on a road returned `[]`, losing the named reason | Returns the pressed cell alone; the plan reports `msg.surface.onRoad` |
+| `decor.ts` | A hand-edited save could stack two props on one tile | The loader skips an occupied tile |
+| `manager.ts` | Sandbox hire answered with `msg.policies.sandbox` ("No policies in Sandbox") | `msg.manager.sandbox` |
+| `decor.ts` / `landmarks.ts` fields | One `Float32Array(size²)` allocation per call | Left as is: both are read only by `computeLandValue`, itself a full-grid pass |
+| `surfaces.ts` fill cap | A fill stops at 4,096 cells (`surfaces.json`) and said nothing about it | The Fill hint names the cap, read from the data file |
 
 ## Judgement calls worth a second look
 
