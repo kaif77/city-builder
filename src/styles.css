@@ -607,9 +607,14 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   gap: 0.6rem;
   max-width: min(92vw, 32rem);
+  /* A toast is news, not a wall: the map under it stays clickable (it swallowed junction clicks
+     at phone width). Its own action button still takes clicks. */
+  pointer-events: none;
 }
 
 .toast-action {
+  /* The one part of a toast that still takes a click. */
+  pointer-events: auto;
   flex: 0 0 auto;
   padding: 0.28rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.45);
@@ -713,6 +718,19 @@ button.primary:hover:not(:disabled) {
   .topbar .clock {
     font-size: 0.9rem;
     padding: 0.2rem 0.45rem;
+  }
+
+  /* The wrapped bar covers a third of a phone screen. Its read-only parts (the city card, the
+     stage bar, the demand meters) must not eat map taps; every control still takes its own. */
+  .topbar {
+    pointer-events: none;
+  }
+
+  .topbar button,
+  .topbar a,
+  .topbar input,
+  .topbar select {
+    pointer-events: auto;
   }
 }
 

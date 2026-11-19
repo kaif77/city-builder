@@ -15,6 +15,8 @@ import type { ModeId } from '../engine/world';
 
 interface Props {
   serviceId: ServiceId;
+  /** What the panel calls itself: `parks` when the Parks button opened it, else `services`. */
+  panelId?: string;
   pickedCardId: string | null;
   armed: boolean;
   mode: ModeId;
@@ -75,6 +77,7 @@ function stateKey(blocked: string): string {
  */
 export function ServicesPanel({
   serviceId,
+  panelId = 'services',
   pickedCardId,
   armed,
   mode,
@@ -108,7 +111,7 @@ export function ServicesPanel({
     <section
       className={fillAreaArmed ? 'tool-panel services-panel filling' : 'tool-panel services-panel'}
       data-testid="tool-panel"
-      data-panel="services"
+      data-panel={panelId}
     >
       <header className="panel-header">
         <div className="place-title">

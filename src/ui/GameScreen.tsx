@@ -3182,6 +3182,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       const action = actionForEvent(event);
       if (!action) return;
+      // M belongs to the Budget panel, but the armed road tool keeps it for its side treatment
+      // (C-2.2.4), the same way V keeps the height profile.
+      if (action === 'tools.budget' && armedTool && isRoadTool(armedTool)) {
+        event.preventDefault();
+        cycleRoadSide();
+        return;
+      }
       // I opens the layers panel (map-layers.md): one panel, one open layer at a time.
       if (action === 'tools.budget') {
         event.preventDefault();
@@ -4183,6 +4190,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ) : openPanel === 'services' || openPanel === 'parks' ? (
         <ServicesPanel
           serviceId={openPanel === 'parks' ? 'parks' : serviceTab}
+          panelId={openPanel === 'parks' ? 'parks' : 'services'}
           pickedCardId={serviceCardId}
           armed={armedTool === SERVICE_PLACE_TOOL}
           mode={world.meta.mode}
