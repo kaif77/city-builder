@@ -1,0 +1,56 @@
+{
+  "_note": "Bus numbers (public-transport.md, approved 2026-11-19). Bus is the only mode Phase 11 v1 builds; tram and metro keep their approved rows in the spec for Phase 11B, and their numbers live here already so nothing has to move later. Fare default 2 coins a ride and the elasticity (+10 % fare ≈ −4 % riders) are the owner's answer 11a.",
+  "modes": {
+    "bus": {
+      "capacity": 60,
+      "stopCost": 350,
+      "stopUpkeep": 10,
+      "vehicleCostPerDay": 80,
+      "defaultFare": 2,
+      "minFare": 0,
+      "maxFare": 9,
+      "unlockResidents": 1000,
+      "speedKph": 40,
+      "dwellMinutes": 0.5,
+      "tripsPerVehiclePerDay": 10,
+      "walkRadiusMeters": 320,
+      "facilityRadiusMeters": 400
+    },
+    "tram": {
+      "capacity": 180,
+      "stopCost": 1200,
+      "stopUpkeep": 30,
+      "vehicleCostPerDay": 200,
+      "defaultFare": 2,
+      "minFare": 0,
+      "maxFare": 9,
+      "unlockResidents": 4000,
+      "speedKph": 40,
+      "dwellMinutes": 0.4,
+      "tripsPerVehiclePerDay": 12,
+      "walkRadiusMeters": 320,
+      "facilityRadiusMeters": 400
+    },
+    "metro": {
+      "capacity": 800,
+      "stopCost": 13000,
+      "stopUpkeep": 200,
+      "vehicleCostPerDay": 600,
+      "defaultFare": 2,
+      "minFare": 0,
+      "maxFare": 9,
+      "unlockResidents": 10000,
+      "speedKph": 70,
+      "dwellMinutes": 0.3,
+      "tripsPerVehiclePerDay": 16,
+      "walkRadiusMeters": 480,
+      "facilityRadiusMeters": 560
+    }
+  },
+  "fareElasticity": { "perTenPercent": -4 },
+  "demandShare": 0.35,
+  "maxLines": 50,
+  "maxVehiclesPerLine": 40,
+  "minStops": 2,
+  "colors": ["#2f7fd6", "#d6473f", "#2f9e64", "#c9821f", "#7a4fbf", "#1f9ea8", "#b0447a", "#5c6b7a"]
+}
