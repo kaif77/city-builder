@@ -334,6 +334,17 @@
     "blocked": "Can't build here"
   },
   "msg": {
+    "editor": {
+      "needsEdge": "Add at least one road connection at the map edge.",
+      "nameEmpty": "Give the map a name.",
+      "needsStart": "Put the start marker on dry, gentle ground.",
+      "badSize": "Pick 128, 256 or 384 cells.",
+      "badFile": "That file isn't a map.",
+      "libraryFull": "Your map list is full. Delete a map first.",
+      "mapInUse": "A city is playing this map. Delete that city first.",
+      "confirmDelete": "Delete {name}? This can't be undone.",
+      "resizeCuts": "A smaller map drops the cells outside it. They can't be undone."
+    },
     "deathcare": {
       "flat": "Cemeteries need flat ground."
     },

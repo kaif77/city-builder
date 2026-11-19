@@ -1,5 +1,18 @@
 # Progress
 
+**PHASE 14B — step 1 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; nothing committed):** the map
+editor's model and its file. `src/engine/mapEditor.ts` holds a custom map (heights a corner, ground types and water a
+cell, the four start conditions), the blank 128 map, middle-keeping resize, start money clamped to 20,000–200,000 with
+the mode's base when it is empty, the four-row checklist and the refusal for each §3 row, the border-link toggle stored
+as fractions, a start "dry and gentle" test using the game's own slope tiers, city → map (ground and water only, edges
+guessed from border roads) and a 100-step undo that records only the corners and cells a stroke touched. `src/save/
+mapFile.ts` writes and reads the `.map` file (gzip where the browser can, plain JSON otherwise) with `badFile` /
+`tooNew`, a built-in id refused, wrong array lengths refused, and unknown tags or out-of-range heights fixed with one
+warning. Numbers live in `src/data/mapEditor.json`; the §3 messages are in `en.json` under `msg.editor`.
+**Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,940 unit tests in 111 files** (39 new: `mapEditor.test.ts`
+23 and `mapFormat.test.ts` 16) and `npm run build` clean. Not built yet: the library (rows 10 and the delete rules),
+the screen (UI rows), a city on a custom map (rows 11–12) — steps 2–4.
+
 **PHASE 14 — P-14.1 … P-14.6 BUILT AND GREEN; the map editor moved to 14B (Freebuff, 2026-11-19; UNREVIEWED by Claude; nothing committed):** the owner's **"Approve Phase 13, go"** arrived; "go" is taken as the yes for the eleven PROPOSED numbers, listed under "Assumed, owner to confirm" in DECISIONS.
 **Saves work end to end.** `captureSave(world, clock)` writes every subsystem and `worldFromSave(save)` rebuilds a live city — nothing built a world from a `SaveData` before this. The city's **ground is in the save** (save version **24**): heights as 16-bit centimetres a corner, ground types a byte a cell, water 16-bit a cell (`-32768` = none), the trees still standing, the scenery and the start cell, base64 of little-endian bytes so a cell costs 5 bytes on disk. Migration 23 → 24 regenerates the ground of a `{seed}`-only save, which is correct because nothing was ever stored before. `ending` and `approvalRun` ride in version 24 too.
 **The album** (`src/save/album.ts`): one IndexedDB database, cards (thumbnail, name, mode, map, people, money, day), Play / Rename / Duplicate / Export / Delete, a storage meter, an in-memory fallback, last-3 autosaves. **Autosave** every real minute while dirty and on `pagehide`, Ctrl/⌘+S, "saved just now", the unsaved-changes prompt on leaving, a **two-tab write lock** with a read-only banner, and a 256 × 160 top-down thumbnail drawn at save time. **`.city` export/import** is gzipped where the browser can, gives a duplicate import a new id, and refuses the rest with `badFile` / `tooNew`. Title Continue, Load Game and the pause menu's Load are no longer placeholders.

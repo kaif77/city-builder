@@ -99,6 +99,9 @@ this bar, not a tail on the saves work. Nothing of it was half-built. Its steps,
 1. **`src/save/mapFile.ts` and `src/engine/mapEditor.ts`** — the `.map` object (sizes corrected to 80 / 320 / 720 KB
    raw), the four checklist rules (name, edge road, dry start, size), start-money clamping, resize keeping the middle,
    the 100-step undo, city → map conversion. Tests for every §3 validation row and every §17 row.
+   **BUILT 2026-11-19** — `src/engine/mapEditor.ts`, `src/save/mapFile.ts`, `src/data/mapEditor.json` and
+   `src/engine/mapEditor.test.ts` + `src/save/mapFormat.test.ts` (39 cases); `bytes.ts` gained the gzip helpers.
+   Rows 10 (library cap), 11 and 12 (a city on a custom map) and the UI rows belong to steps 2–4.
 2. **The map library** — a `customMaps` store in the album's own database, the 50-map cap, a map in use refusing
    deletion, one-minute drafts, corrupt entries skipped.
 3. **The editor screen** — the Phase 1 terrain tools, the Ground palette naming each resource, the Edges and Start
@@ -110,6 +113,31 @@ this bar, not a tail on the saves work. Nothing of it was half-built. Its steps,
 
 The saves work already leaves the two hooks this needs: `world.customMap` is reserved in the save shape and
 `generateWorldData` is the only place that turns a map into a `WorldInit`.
+
+### The 5-line plan (written 2026-11-19, waiting for the owner's "go")
+
+1. **Map model and the `.map` file** — `src/engine/mapEditor.ts` + `src/save/mapFile.ts`: a map made from the four
+   ground arrays, the four checklist rules (name, road edge, dry start, size), start money clamped to
+   20,000–200,000, resize keeping the middle, 100-step undo, city → map, and the pack/unpack of a `.map` (16-bit
+   heights, a byte a type, 16-bit water, edges as fractions, thumbnail). Every §3 refusal and every §17 row tested.
+2. **The library** — a `customMaps` store in the album's database: save/load/delete with its confirmations, 50-map
+   cap, a map a city is playing refuses deletion (the album knows which `mapId` each city uses), corrupt entries
+   skipped, and the one-minute draft offered on the next visit.
+3. **The editor screen** — menu → **Map editor**: the Phase 1 terrain tools drawn on the same chunks, the Ground
+   palette naming each resource, the Edges and Start tools with the game's green/red hover preview, the checklist,
+   the Details card, the top bar (name, size, Save, Test play, Export, Import, Back), the draft prompt, 1440 and
+   375 px.
+4. **A city on a custom map** — `generateWorldData` gains the stored-arrays path; Test play drops into a throwaway
+   Sandbox city and Back discards it; the wizard's map step gains a **Custom** section; the chosen map is copied
+   into the city save (`world.customMap`) so the album, scoring and the ending behave exactly as they do on a
+   built-in map.
+5. **Closing pass** — a `tests/e2e/phase14b.spec.ts` case at both widths, the play-test-fix loop, the reference
+   comparison update, `docs/reviews/p-14.7-map-editor-for-claude-review.md`, a Claude test-queue row, the spec
+   marked tested, PROGRESS and DECISIONS entries, and the next-session prompt rewritten.
+
+The eight PROPOSED numbers of `map-editor.md` (128-cell default, middle-keeping resize, cut cells gone, 100-step
+undo, edits affect new cities only, no `startBonus`, custom maps counting for badges, the four map sources) were
+recorded as signed by the owner's 2026-11-19 "go" in DECISIONS, so nothing here is waiting on a new answer.
 
 ## 5-line plan
 

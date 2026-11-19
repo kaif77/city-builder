@@ -87,3 +87,32 @@ export function metersToCentimetres(value: number): number {
 export function centimetresToMeters(value: number): number {
   return value / 100;
 }
+
+/**
+ * gzip for the exported files (`.city` and `.map`). The browser's own streams when they exist, and
+ * null when they do not, so the caller writes plain JSON and every test environment round-trips.
+ */
+export function hasCompression(): boolean {
+  return typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
+}
+
+export async function gzipText(text: string): Promise<Uint8Array | null> {
+  if (!hasCompression()) return null;
+  try {
+    const bytes = new TextEncoder().encode(text);
+    const stream = new Blob([bytes as unknown as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+export async function gunzipText(bytes: Uint8Array): Promise<string | null> {
+  if (!hasCompression()) return null;
+  try {
+    const stream = new Blob([bytes as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+  } catch {
+    return null;
+  }
+}
