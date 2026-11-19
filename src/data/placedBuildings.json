@@ -818,14 +818,14 @@
     "workshop": "us-machine-shop",
     "factory": "us-freight-warehouse",
     "plant": "us-steel-mill",
-    "farmFields": "us-machine-shop",
+    "farmFields": "us-plowland-farm",
     "foodPlant": "us-freight-warehouse",
-    "forestryPlot": "us-machine-shop",
-    "sawmill": "us-freight-warehouse",
-    "oreMine": "us-machine-shop",
-    "steelWorks": "us-freight-warehouse",
-    "oilWell": "us-machine-shop",
-    "refinery": "us-freight-warehouse",
+    "forestryPlot": "us-timberline-plot",
+    "sawmill": "us-cedar-creek-sawmill",
+    "oreMine": "us-ironstone-mine",
+    "steelWorks": "us-anvil-steel-works",
+    "oilWell": "us-prairie-oil-well",
+    "refinery": "us-harbor-point-refinery",
     "generalFactory": "us-freight-warehouse"
   }
 }

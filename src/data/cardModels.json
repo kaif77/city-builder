@@ -32,6 +32,16 @@
     "pettingFarm": "us-willow-bend-farm",
     "seasonalMarket": "us-harvest-market",
     "solarFarm": "us-sunfield-solar-farm",
-    "coalPlant": "us-iron-ridge-coal-plant"
+    "coalPlant": "us-iron-ridge-coal-plant",
+    "hydroDam": "us-stillwater-dam",
+    "substation": "us-gridline-substation",
+    "artesianWell": "us-springhead-well",
+    "waterIntake": "us-riverbank-intake",
+    "waterworks": "us-clearwell-waterworks",
+    "sewageOutfall": "us-headwall-outfall",
+    "smallTreatment": "us-neighbourhood-treatment",
+    "treatmentPonds": "us-lagoon-ponds",
+    "recyclingCentre": "us-second-life-recycling",
+    "incinerator": "us-cinder-hill-incinerator"
   }
 }

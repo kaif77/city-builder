@@ -908,7 +908,7 @@
         "Grey concrete",
         "Cool concrete"
       ],
-      "approved": null,
+      "approved": "2026-11-19",
       "description": "Concrete gravity dam with a railed crest, five spillway piers and gates, a powerhouse with penstocks, a transformer and reservoir water behind. No text, no logos."
     },
     {
@@ -925,7 +925,7 @@
         "Green-grey",
         "Warm grey"
       ],
-      "approved": null,
+      "approved": "2026-11-19",
       "description": "Fenced switchyard with two finned transformers, a steel gantry with insulator strings and a small control hut. No text, no logos."
     },
     {
@@ -942,7 +942,7 @@
         "Slate roof",
         "Brown roof"
       ],
-      "approved": null,
+      "approved": "2026-11-19",
       "description": "Stone wellhouse with a pitched roof, a spout into a stone basin, a horizontal pressure tank, pipes and a picket fence. No text, no logos."
     },
     {
@@ -959,8 +959,229 @@
         "Blue roof",
         "Brown roof"
       ],
-      "approved": null,
+      "approved": "2026-11-19",
       "description": "Concrete intake with a steel trash screen at the river's edge, a pump house, a jetty with a small crane and pipes running inland. No text, no logos."
+    },
+    {
+      "id": "us-clearwell-waterworks",
+      "name": "Clearwell Waterworks",
+      "category": "utilities",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue band",
+        "Teal band"
+      ],
+      "approved": "2026-11-19",
+      "description": "Water treatment works with three filter basins, a round clarifier, a tall storage tank, a chemical building and a fenced yard. No text, no logos."
+    },
+    {
+      "id": "us-headwall-outfall",
+      "name": "Mill Creek Outfall",
+      "category": "utilities",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey concrete",
+        "Cool concrete"
+      ],
+      "approved": "2026-11-19",
+      "description": "Concrete headwall with a big outfall pipe and flap gate, a screening chamber with a grated walkway, riprap and a control kiosk at the river's edge. No text, no logos."
+    },
+    {
+      "id": "us-neighbourhood-treatment",
+      "name": "Neighbourhood Treatment Works",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey",
+        "Cool grey"
+      ],
+      "approved": "2026-11-19",
+      "description": "Two round clarifiers with sweep arms, a frothing aeration basin, an operations building and a blower shed. No text, no logos."
+    },
+    {
+      "id": "us-lagoon-ponds",
+      "name": "Lagoon Treatment Ponds",
+      "category": "utilities",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Green water",
+        "Teal water"
+      ],
+      "approved": "2026-11-19",
+      "description": "Three earth-bermed lagoons with floating aerators, outlet weirs, a pump kiosk, reeds and a fence. No text, no logos."
+    },
+    {
+      "id": "us-second-life-recycling",
+      "name": "Second Life Recycling Centre",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Green hall",
+        "Teal hall"
+      ],
+      "approved": "2026-11-19",
+      "description": "Sorting hall with a sawtooth roof and roll-up tipping doors, coloured bale stacks, skips, bottle banks, a baler, a weighbridge and a truck. No text, no symbols. No text, no logos."
+    },
+    {
+      "id": "us-cinder-hill-incinerator",
+      "name": "Cinder Hill Waste-to-Energy Plant",
+      "category": "utilities",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey and brick",
+        "Slate"
+      ],
+      "approved": "2026-11-19",
+      "description": "Tipping hall with a ramp, a taller boiler house, a flue-gas train, one tall stack with a plume, a turbine shed and trucks. No text, no logos."
+    },
+    {
+      "id": "us-ironstone-mine",
+      "name": "Ironstone Ore Mine",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Timber frame",
+        "Blue frame"
+      ],
+      "approved": "2026-11-19",
+      "description": "Steel headframe with two winding wheels, an engine house, an ore hopper and conveyor, a stockpile, an adit portal with a rail and cart, spoil heaps. No text, no logos."
+    },
+    {
+      "id": "us-prairie-oil-well",
+      "name": "Prairie Oil Well",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Yellow jacks",
+        "Red jacks"
+      ],
+      "approved": "2026-11-19",
+      "description": "Two nodding pumpjacks, two storage tanks with a catwalk, a pump house, flowlines, a gravel pad and a pickup. No text, no logos."
+    },
+    {
+      "id": "us-timberline-plot",
+      "name": "Timberline Forestry Plot",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Spruce green",
+        "Pine green"
+      ],
+      "approved": "2026-11-19",
+      "description": "Planted rows of tall conifers and seedlings, a logging track, a log deck, a log truck, a ranger cabin and a fire lookout tower. No text, no logos."
+    },
+    {
+      "id": "us-plowland-farm",
+      "name": "Plowland Farm Fields",
+      "category": "industry",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red barn",
+        "Green barn"
+      ],
+      "approved": "2026-11-19",
+      "description": "Patchwork crop fields with furrows and golden wheat, a hedgerow and gate, a small barn with a silo, a windmill pump, a tractor and hay rolls. No text, no logos."
+    },
+    {
+      "id": "us-cedar-creek-sawmill",
+      "name": "Cedar Creek Sawmill",
+      "category": "industry",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brown shed",
+        "Green shed"
+      ],
+      "approved": "2026-11-19",
+      "description": "Long gabled mill shed, log deck and ramp, debarker, chip cyclone, kiln-dried lumber stacks, a loader and a truck. No text, no logos."
+    },
+    {
+      "id": "us-harbor-point-refinery",
+      "name": "Harbor Point Refinery",
+      "category": "industry",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red bands",
+        "Gold bands"
+      ],
+      "approved": "2026-11-19",
+      "description": "Three distillation columns, two spherical tanks, floating-roof tanks, a pipe rack, a flare stack, a control building and a truck loading rack. No text, no logos."
+    },
+    {
+      "id": "us-anvil-steel-works",
+      "name": "Anvil Steel Works",
+      "category": "industry",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brick furnace",
+        "Slate furnace"
+      ],
+      "approved": "2026-11-19",
+      "description": "Arc-furnace shed with a glowing door, baghouse filters, a cooling tower, a rolling-mill shed with a crane gantry, scrap and billet yards. No text, no logos."
     }
   ]
 }
