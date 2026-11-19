@@ -13,6 +13,10 @@ import { serializeSave } from './save';
 
 export const ALBUM_DB = 'terranova.album';
 export const ALBUM_STORE = 'cities';
+/** The map library's store, in the same database (map-editor.md §2.11, §10). */
+export const ALBUM_MAPS_STORE = 'customMaps';
+/** Version 2 adds the map library; opening an older version from another tab would hide both. */
+export const ALBUM_DB_VERSION = 2;
 
 export interface CityCard {
   id: string;
@@ -67,14 +71,16 @@ function openDatabase(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     let request: IDBOpenDBRequest;
     try {
-      request = indexedDB.open(ALBUM_DB, 1);
+      request = indexedDB.open(ALBUM_DB, ALBUM_DB_VERSION);
     } catch {
       resolve(null);
       return;
     }
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(ALBUM_STORE)) db.createObjectStore(ALBUM_STORE, { keyPath: 'id' });
+      for (const store of [ALBUM_STORE, ALBUM_MAPS_STORE]) {
+        if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: 'id' });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -89,7 +95,12 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T | null> {
   });
 }
 
-function withStore<T>(
+/**
+ * Run something against one of the album database's stores. The map library shares this, so the
+ * browser's quota (and Safari's private mode) is asked about once for cities, maps and the draft.
+ */
+export function withAlbumStore<T>(
+  storeName: string,
   mode: IDBTransactionMode,
   run: (store: IDBObjectStore) => Promise<T>,
   fallback: () => Promise<T>,
@@ -100,7 +111,7 @@ function withStore<T>(
       return fallback();
     }
     try {
-      const store = db.transaction(ALBUM_STORE, mode).objectStore(ALBUM_STORE);
+      const store = db.transaction(storeName, mode).objectStore(storeName);
       return await run(store);
     } catch {
       memoryOnly = true;
@@ -109,6 +120,14 @@ function withStore<T>(
       db.close();
     }
   });
+}
+
+function withStore<T>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => Promise<T>,
+  fallback: () => Promise<T>,
+): Promise<T> {
+  return withAlbumStore(ALBUM_STORE, mode, run, fallback);
 }
 
 export function albumIsMemoryOnly(): boolean {

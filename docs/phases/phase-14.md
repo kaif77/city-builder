@@ -104,6 +104,8 @@ this bar, not a tail on the saves work. Nothing of it was half-built. Its steps,
    Rows 10 (library cap), 11 and 12 (a city on a custom map) and the UI rows belong to steps 2–4.
 2. **The map library** — a `customMaps` store in the album's own database, the 50-map cap, a map in use refusing
    deletion, one-minute drafts, corrupt entries skipped.
+   **BUILT 2026-11-19** — `src/save/mapLibrary.ts` and `src/save/mapLibrary.test.ts` (15 cases); the album database
+   went to version 2 so it creates both stores (a version-1 database upgrades on open).
 3. **The editor screen** — the Phase 1 terrain tools, the Ground palette naming each resource, the Edges and Start
    tools with the green/red preview, the checklist, Details, Save / Test play / Export / Import / Back, 1440 and
    375 px.

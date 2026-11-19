@@ -342,6 +342,7 @@
       "badFile": "That file isn't a map.",
       "libraryFull": "Your map list is full. Delete a map first.",
       "mapInUse": "A city is playing this map. Delete that city first.",
+      "mapInUseNames": "A city is playing this map: {cities}. Delete that city first.",
       "confirmDelete": "Delete {name}? This can't be undone.",
       "resizeCuts": "A smaller map drops the cells outside it. They can't be undone."
     },

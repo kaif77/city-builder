@@ -1,5 +1,18 @@
 # Progress
 
+**PHASE 14B — step 2 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; nothing committed for it yet):**
+the map library. `src/save/mapLibrary.ts` keeps the player's maps in the album's own database, in a `customMaps`
+store beside the cities (the database moved to version 2 and creates both stores, so a version-1 album upgrades on
+open). Cards carry the name, description, tags, size, last size, start money, source, date and thumbnail, newest
+first. **50 maps** (`mapEditor.json → libraryCap`): a new map and an import are refused at the cap, while overwriting
+an existing map is always allowed. **Deleting** asks first (the message is in the file) and is refused while a city
+plays the map, with the cities' names returned for the message. **Importing** always lands under a fresh id and gains
+" (copy)", " (copy 2)" when the name is taken. **A corrupt entry** is skipped with one console warning and the rest of
+the list still opens; **a corrupt draft** is dropped rather than offered. The **one-minute draft** is saved, offered
+next visit and discarded on request, and never appears in the map list.
+**Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,955 unit tests in 112 files** (15 new), `npm run build`
+clean. Not built yet: the editor screen (step 3) and a city on a custom map (step 4).
+
 **PHASE 14B — step 1 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; nothing committed):** the map
 editor's model and its file. `src/engine/mapEditor.ts` holds a custom map (heights a corner, ground types and water a
 cell, the four start conditions), the blank 128 map, middle-keeping resize, start money clamped to 20,000–200,000 with
