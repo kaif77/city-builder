@@ -299,7 +299,8 @@ export function roadDistances(world: TerrainWorld, start: TileCoord[], limitMete
   for (const cell of start) {
     if (!world.inBounds(cell.x, cell.z)) continue;
     const index = world.cellIndex(cell.x, cell.z);
-    if (!world.roadCells.has(index) || distances.has(index)) continue;
+    // A wrecked tile is closed until it is repaired (disasters.md §2, Phase 10).
+    if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
     distances.set(index, 0);
     queue.push({ x: cell.x, z: cell.z, d: 0 });
   }
@@ -313,7 +314,7 @@ export function roadDistances(world: TerrainWorld, start: TileCoord[], limitMete
       const z = current.z + dz;
       if (!world.inBounds(x, z)) continue;
       const index = world.cellIndex(x, z);
-      if (!world.roadCells.has(index) || distances.has(index)) continue;
+      if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
       const d = current.d + CELL_METERS;
       if (d > limit + 1e-9) continue;
       distances.set(index, d);

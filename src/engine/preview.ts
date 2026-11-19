@@ -43,6 +43,7 @@ import {
   type ServicePlan,
 } from './services';
 import { PARK_AREA_TOOL, planParkArea } from './parks';
+import { DISASTER_TOOL, REBUILD_RUIN_TOOL, disasterPlan, ruinAt, type DisasterKind } from './disasters';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 export type { TileCoord } from './world';
@@ -94,6 +95,9 @@ export interface PreviewOptions {
   zoneBrush?: ZoneBrush;
   /** The freehand trail so far, so the hover shows the line being dragged. */
   zoneTiles?: TileCoord[];
+  /** The disasters panel: which disaster is picked, and a tornado's trail so far (Phase 10). */
+  disasterKind?: DisasterKind;
+  disasterPath?: TileCoord[] | null;
   /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
   profile?: RoadProfile;
   levelOffset?: number;
@@ -238,6 +242,12 @@ export interface PreviewResult {
     existing: number;
     plan: LinePlan;
   };
+  /** The disasters panel: what the click would do and how many buildings it would touch. */
+  disaster?: {
+    kind: string;
+    radiusMeters: number;
+    affected: number;
+  };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
     deleting: boolean;
@@ -329,6 +339,39 @@ export function previewForTool(
       reasonVars: hover.reasonVars,
       badTiles: hover.badTiles,
       junction: hover.info ?? undefined,
+    };
+  }
+
+  // Phase 10: the one-ruin rebuild is a map click, so its hover is the ruin's own footprint.
+  if (tool === REBUILD_RUIN_TOOL) {
+    const found = tile ? ruinAt(world, tile) : null;
+    const tiles = found
+      ? [
+          { x: found.ruin.x0, z: found.ruin.z0 },
+          { x: found.ruin.x1, z: found.ruin.z1 },
+        ]
+      : tile
+        ? [{ x: tile.x, z: tile.z }]
+        : [];
+    return {
+      tool,
+      tiles,
+      allowed: Boolean(found),
+      reasonKey: tile ? (found ? null : 'msg.disasters.noRuins') : 'msg.place.offMap',
+    };
+  }
+
+  // Phase 10: a disaster's footprint is its own shape — a circle's outline, a path or one building.
+  if (tool === DISASTER_TOOL) {
+    const plan = disasterPlan(world, options.disasterKind ?? 'fire', tile, options.disasterPath ?? []);
+    return {
+      tool,
+      tiles: plan.tiles,
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      targetNameKey: plan.nameKey,
+      disaster: { kind: options.disasterKind ?? 'fire', radiusMeters: plan.radiusMeters, affected: plan.affected },
     };
   }
 

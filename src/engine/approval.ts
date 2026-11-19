@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { crimeOfBuilding, crimePenalty } from './crime';
+import { disasterApprovalHit } from './disasters';
 import { deathcarePenalty } from './deathcare';
 import { educationApprovalBonus } from './education';
 import { healthPenalty, sickInBuilding } from './health';
@@ -49,7 +50,8 @@ export type ApprovalReasonId =
   | 'health'
   | 'deathcare'
   | 'landValue'
-  | 'commute';
+  | 'commute'
+  | 'disaster';
 export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'taxes',
   'funding',
@@ -60,6 +62,7 @@ export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'deathcare',
   'landValue',
   'commute',
+  'disaster',
 ];
 
 export interface ApprovalGripe {
@@ -96,6 +99,7 @@ function emptyReasons(): Record<ApprovalReasonId, number> {
     deathcare: 0,
     landValue: 0,
     commute: 0,
+    disaster: 0,
   };
 }
 
@@ -228,6 +232,8 @@ function buildingHappinessWithGrid(
   // Good ground is worth real points, and a long drive to work costs them (P-7.5).
   reasons.landValue = landValueLift(world, building);
   reasons.commute = commuteCharge(commuteMinutes, employed);
+  // A disaster's aftermath costs everyone 10 points for three days (disasters.md §7, Phase 10).
+  reasons.disaster = disasterApprovalHit(world);
   // Policies and running decrees are worth flat points to everyone (P-5.6). They are not a gripe,
   // so they are added to the mood rather than to a complaint line.
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
@@ -336,6 +342,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.deathcare += happinessOf.reasons.deathcare * people;
     totals.landValue += happinessOf.reasons.landValue * people;
     totals.commute += happinessOf.reasons.commute * people;
+    totals.disaster += happinessOf.reasons.disaster * people;
     weight += people;
     happiness += happinessOf.happiness * people;
   }
