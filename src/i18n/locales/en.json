@@ -145,7 +145,8 @@
     "crime": "Crime is too high",
     "none": "Nobody has a complaint",
     "health": "Too many people are ill",
-    "deathcare": "People are not being laid to rest"
+    "deathcare": "People are not being laid to rest",
+    "disaster": "A disaster has hit the city"
   },
   "speed": {
     "pause": "Pause",
@@ -360,6 +361,16 @@
     },
     "trade": {
       "noConnection": "Connect a highway, railway or port to the map edge."
+    },
+    "disasters": {
+      "off": "Disasters are turned off for this city.",
+      "noTarget": "Nothing to burn here.",
+      "noWater": "A flood needs water nearby.",
+      "noRuins": "No ruins to clear.",
+      "noWrecked": "No wrecked streets to repair.",
+      "restoreClosed": "The city can no longer be put back.",
+      "fireLimit": "The city already has as many fires as it can handle.",
+      "unknown": "That disaster is gone."
     }
   },
   "demo": {
@@ -1501,7 +1512,8 @@
       "city": "City",
       "region": "Region",
       "soon": "Arrives in a later phase",
-      "worried": "{n} advisors are worried"
+      "worried": "{n} advisors are worried",
+      "disasters": "Disasters"
     },
     "role": {
       "guide": "Guide",
@@ -1541,7 +1553,13 @@
       "sandboxMoney": "Sandbox city: no taxes, no upkeep, no bills. Build what you like.",
       "dealRequest": "{town} would like to talk about a deal.",
       "neighbourNews": "Word from {town} travels fast these days.",
-      "shelvesEmpty": "The shops are running on empty shelves. Nobody can buy what nobody made."
+      "shelvesEmpty": "The shops are running on empty shelves. Nobody can buy what nobody made.",
+      "disasterFire": "Fire on {name}. Crews are on the way.",
+      "disasterTornado": "A tornado has cut through the city. Keep clear of the ruins.",
+      "disasterEarthquake": "An earthquake has shaken the city. Streets are broken and fires have started.",
+      "disasterMeteor": "A meteor has landed. The crater will take work to clear.",
+      "disasterFlood": "The water is up. {n} buildings are closed for three days.",
+      "disasterRecovered": "The last ruin is cleared. The city is whole again."
     }
   },
   "advisor": {
@@ -1808,5 +1826,76 @@
       "chains": "Chains"
     },
     "tab": "Industry"
+  },
+  "disaster": {
+    "title": "Disasters",
+    "subtitle": "Rare events that test a city. Pick one, then click the map.",
+    "counts": "{ruins} ruins · {wrecked} wrecked streets · {closed} closed",
+    "randomOn": "Random disasters can strike this city.",
+    "randomOff": "Random disasters are off for this city.",
+    "randomTough": "Tough cities are hit by chance, about once every two years.",
+    "randomToggle": "Random disasters",
+    "kind": {
+      "fire": "Fire",
+      "tornado": "Tornado",
+      "earthquake": "Earthquake",
+      "meteor": "Meteor",
+      "flood": "Flood"
+    },
+    "intro": {
+      "fire": "Sets one building alight. It spreads to its neighbours.",
+      "tornado": "Drag a path: about half of what it crosses is ruined.",
+      "earthquake": "Shakes everything within 300 m, wrecks streets and starts fires.",
+      "meteor": "A shadow warns for 10 seconds, then a 40 m crater lands.",
+      "flood": "Closes low buildings beside water for three days."
+    },
+    "aftermath": "Aftermath",
+    "clear": "Clear the rubble",
+    "clearValue": "{n} ruins · {price}",
+    "clearEmpty": "No ruins",
+    "repair": "Repair the streets",
+    "repairValue": "{n} tiles · {price}",
+    "repairEmpty": "No wrecked streets",
+    "rebuild": "Rebuild one ruin",
+    "rebuildHint": "Click a ruin on the map to clear it.",
+    "restore": "Restore the city",
+    "restoreHint": "Sandbox only: put the city back within one game hour.",
+    "restoreClosed": "The hour for putting the city back has passed.",
+    "alertTitle": "{name}!",
+    "alertShow": "Show",
+    "alertPause": "Pause",
+    "alertDismiss": "Dismiss",
+    "alertBody": {
+      "fire": "{name} is on fire.",
+      "tornado": "A tornado cut through the city.",
+      "earthquake": "An earthquake shook the city.",
+      "meteor": "A meteor struck the city.",
+      "flood": "{n} buildings are closed by the flood."
+    },
+    "warnMeteor": "A meteor’s shadow is over the city. It lands in {seconds} s.",
+    "pill": {
+      "fire": "Set {name} on fire",
+      "tornado": "Tornado path here · {n} buildings",
+      "earthquake": "Earthquake here · {n} buildings in 300 m",
+      "meteor": "Meteor here · {n} buildings in 40 m",
+      "flood": "Flood here · {n} buildings in reach"
+    },
+    "toastClear": "{n} ruins cleared · {price}",
+    "toastRepair": "{n} street tiles repaired · {price}",
+    "toastRebuild": "{name} cleared · {price}",
+    "toastRestore": "The city is back as it was.",
+    "restoreNoSnapshot": "No disaster to put back yet."
+  },
+  "dev": {
+    "title": "Developer",
+    "subtitle": "Testing tools. A normal game never shows this panel.",
+    "money": "Add money",
+    "skipDay": "Skip a day",
+    "spawn": "Spawn a disaster",
+    "next": "Next random disaster now",
+    "counts": "Ruins {ruins} · Wrecked {wrecked} · Fires {fires} · FPS {fps}",
+    "unlock": "Unlock everything",
+    "hint": "Ctrl+Shift+D opens and closes this panel.",
+    "nextNone": "Nothing rolled — no random disaster this time."
   }
 }

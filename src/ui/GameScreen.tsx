@@ -87,6 +87,30 @@ import {
 } from '../engine/region';
 import { advanceCrimeDays } from '../engine/crime';
 import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
+import {
+  DISASTERS,
+  DISASTER_TOOL,
+  REBUILD_RUIN_TOOL,
+  advanceDisasterDays,
+  canRestore,
+  clearRuins,
+  disasterReport,
+  impactMeteor,
+  maybeRandomDisaster,
+  pendingMeteor,
+  rebuildRuin,
+  repairStreets,
+  restoreCity,
+  ruinAt,
+  runDisaster,
+  setClassicRandom,
+  snapshotCity,
+  type DisasterKind,
+  type DisasterResult,
+} from '../engine/disasters';
+import { seedProgression } from '../engine/progression';
+import { DisasterPanel } from './DisasterPanel';
+import { DeveloperPanel } from './DeveloperPanel';
 import { advanceHealthDays, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
@@ -274,6 +298,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   /** Where a toast's Show button flies the camera (P-6.5: the alert for a fire). */
   const [toastFocus, setToastFocus] = useState<TileCoord | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
+  /** Disasters (Phase 10): the picked disaster, its tornado trail, the alert card, the dev panel. */
+  const [disasterKind, setDisasterKind] = useState<DisasterKind | null>(null);
+  const disasterKindRef = useRef<DisasterKind | null>(null);
+  disasterKindRef.current = disasterKind;
+  const disasterPathRef = useRef<TileCoord[]>([]);
+  const disasterJustCommittedRef = useRef(false);
+  const meteorTimerRef = useRef<number | null>(null);
+  const [disasterAlert, setDisasterAlert] = useState<{
+    kind: DisasterKind;
+    x: number;
+    z: number;
+    text: string;
+  } | null>(null);
+  const [devOpen, setDevOpen] = useState(false);
+  const [devSpawn, setDevSpawn] = useState<DisasterKind | null>(null);
   const [brush, setBrush] = useState<BrushState>({
     brushKey: TERRAIN.brush.defaultSize,
     strength: TERRAIN.brush.defaultStrength,
@@ -754,6 +793,291 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setStats({ money: world.treasury, population: world.population });
   }, [world]);
 
+  // --- Disasters (Phase 10) -------------------------------------------------------------------
+  /** A bump so the panel's counts and the map redraw after a disaster. */
+  const [, setDisasterTick] = useState(0);
+  const bumpDisaster = useCallback(() => setDisasterTick((value) => value + 1), []);
+
+  /** The feed row a disaster posts through (Phase 8's rules, one row per disaster). */
+  const disasterTrigger = useCallback(
+    (kind: DisasterKind): 'disasterFire' | 'disasterTornado' | 'disasterEarthquake' | 'disasterMeteor' | 'disasterFlood' => {
+      if (kind === 'fire') return 'disasterFire';
+      if (kind === 'tornado') return 'disasterTornado';
+      if (kind === 'earthquake') return 'disasterEarthquake';
+      if (kind === 'meteor') return 'disasterMeteor';
+      return 'disasterFlood';
+    },
+    [],
+  );
+
+  /** One card in the feed for what just happened, stamped with the game's own time and place. */
+  const postDisaster = useCallback(
+    (kind: DisasterKind, result: DisasterResult, tile: TileCoord) => {
+      const vars: Record<string, string | number> =
+        kind === 'fire'
+          ? { name: t(result.nameKey ?? 'disaster.kind.fire') }
+          : kind === 'flood'
+            ? { n: result.closed.length }
+            : {};
+      emitFeed(world, {
+        trigger: disasterTrigger(kind),
+        day: clockRef.current.day,
+        minute: clockRef.current.minute,
+        vars,
+        focus: { x: tile.x, z: tile.z },
+      });
+      bumpFeed();
+    },
+    [bumpFeed, disasterTrigger, t, world],
+  );
+
+  const alertText = useCallback(
+    (kind: DisasterKind, result: DisasterResult): string => {
+      if (kind === 'fire') {
+        return t('disaster.alertBody.fire', { name: t(result.nameKey ?? 'disaster.kind.fire') });
+      }
+      if (kind === 'flood') return t('disaster.alertBody.flood', { n: result.closed.length });
+      return t(`disaster.alertBody.${kind}`);
+    },
+    [t],
+  );
+
+  /**
+   * Run the picked disaster at a cell. Damage is applied in one tick; a meteor only warns here and
+   * lands ten seconds later. Sandbox keeps one snapshot first, for its one-hour restore.
+   */
+  const commitDisaster = useCallback(
+    (tile: TileCoord | null, path: TileCoord[] = []) => {
+      const kind = disasterKindRef.current;
+      if (!kind) return;
+      if (!tile) {
+        showToast(t('msg.place.offMap'));
+        return;
+      }
+      const day = clockRef.current.day;
+      const minute = clockRef.current.minute;
+      if (world.meta.mode === 'sandbox') snapshotCity(world, { day, minute });
+      const result = runDisaster(world, kind, tile, { day, minute, path });
+      if (!result.ok) {
+        if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+        return;
+      }
+      setRevision((value) => value + 1);
+      bumpDisaster();
+      afterHistory();
+
+      if (result.warning) {
+        const warning = result.warning;
+        setDisasterAlert({
+          kind,
+          x: tile.x,
+          z: tile.z,
+          text: t('disaster.warnMeteor', { seconds: DISASTERS.meteor.warnSeconds }),
+        });
+        if (meteorTimerRef.current !== null) window.clearTimeout(meteorTimerRef.current);
+        // The shadow is real time, not game time, so the warning is the same at every speed.
+        meteorTimerRef.current = window.setTimeout(() => {
+          meteorTimerRef.current = null;
+          const hit = impactMeteor(world, warning.id, { day: clockRef.current.day });
+          if (!hit.ok) return;
+          postDisaster('meteor', hit, tile);
+          setDisasterAlert({ kind: 'meteor', x: tile.x, z: tile.z, text: t('disaster.alertBody.meteor') });
+          setRevision((value) => value + 1);
+          bumpDisaster();
+          afterHistory();
+        }, DISASTERS.meteor.warnSeconds * 1000);
+        return;
+      }
+
+      postDisaster(kind, result, tile);
+      setDisasterAlert({ kind, x: tile.x, z: tile.z, text: alertText(kind, result) });
+    },
+    [afterHistory, alertText, bumpDisaster, postDisaster, reasonText, showToast, t, world],
+  );
+
+  // The meteor's timer must not outlive the screen.
+  useEffect(() => () => {
+    if (meteorTimerRef.current !== null) window.clearTimeout(meteorTimerRef.current);
+  }, []);
+
+  /** Picking a card arms the map tool; picking the same card again puts it away. */
+  const pickDisaster = useCallback(
+    (kind: DisasterKind) => {
+      setDevSpawn(null);
+      if (disasterKindRef.current === kind && armedRef.current === DISASTER_TOOL) {
+        disasterKindRef.current = null;
+        setDisasterKind(null);
+        setArmedTool(null);
+        refreshPreviewNow();
+        return;
+      }
+      disasterKindRef.current = kind;
+      setDisasterKind(kind);
+      setArmedTool(DISASTER_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  /** "Clear the rubble": every ruin at once, one price (sandbox clears free). */
+  const handleClearRuins = useCallback(() => {
+    const result = clearRuins(world, { day: clockRef.current.day, free: world.meta.mode === 'sandbox' });
+    if (!result.ok) {
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      return;
+    }
+    showToast(
+      t('disaster.toastClear', {
+        n: result.count,
+        price: result.price > 0 ? formatMoney(result.price) : t('road.panel.freeShort'),
+      }),
+    );
+    if (world.ruins.length === 0) {
+      emitFeed(world, {
+        trigger: 'disasterRecovered',
+        day: clockRef.current.day,
+        minute: clockRef.current.minute,
+        focus: null,
+      });
+      bumpFeed();
+    }
+    setRevision((value) => value + 1);
+    bumpDisaster();
+    afterHistory();
+    refreshPreviewNow();
+  }, [afterHistory, bumpDisaster, bumpFeed, formatMoney, reasonText, refreshPreviewNow, showToast, t, world]);
+
+  /** "Repair the streets": every wrecked tile, one price. */
+  const handleRepairStreets = useCallback(() => {
+    const result = repairStreets(world, { free: world.meta.mode === 'sandbox' });
+    if (!result.ok) {
+      if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      return;
+    }
+    showToast(
+      t('disaster.toastRepair', {
+        n: result.count,
+        price: result.price > 0 ? formatMoney(result.price) : t('road.panel.freeShort'),
+      }),
+    );
+    setRevision((value) => value + 1);
+    bumpDisaster();
+    afterHistory();
+    refreshPreviewNow();
+  }, [afterHistory, bumpDisaster, formatMoney, reasonText, refreshPreviewNow, showToast, t, world]);
+
+  /** Classic's own random-disaster switch (disasters.md §9). */
+  const toggleRandomDisasters = useCallback(() => {
+    setClassicRandom(world, !(world.disasters?.classicRandom ?? false));
+    setRevision((value) => value + 1);
+    bumpDisaster();
+  }, [bumpDisaster, world]);
+
+  /** "Rebuild one ruin": arm the map click, then clear the ruin under the pointer. */
+  const armRebuildRuin = useCallback(() => {
+    disasterKindRef.current = null;
+    setDisasterKind(null);
+    setArmedTool(REBUILD_RUIN_TOOL);
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  const commitRebuildRuin = useCallback(
+    (tile: TileCoord) => {
+      const found = ruinAt(world, tile);
+      if (!found) {
+        showToast(t('msg.disasters.noRuins'));
+        return;
+      }
+      const result = rebuildRuin(world, found.index, { free: world.meta.mode === 'sandbox' });
+      if (!result.ok) {
+        if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+        return;
+      }
+      showToast(
+        t('disaster.toastRebuild', {
+          name: t(found.ruin.nameKey ?? 'zone.type.homes'),
+          price: result.price > 0 ? formatMoney(result.price) : t('road.panel.freeShort'),
+        }),
+      );
+      setRevision((value) => value + 1);
+      bumpDisaster();
+      afterHistory();
+    },
+    [afterHistory, bumpDisaster, formatMoney, reasonText, showToast, t, world],
+  );
+
+  /** Sandbox's one-hour "put the city back" (disasters.md §11). */
+  const handleRestoreCity = useCallback(() => {
+    const result = restoreCity(world, { day: clockRef.current.day, minute: clockRef.current.minute });
+    if (!result.ok) {
+      showToast(t('disaster.restoreClosed'));
+      return;
+    }
+    showToast(t('disaster.toastRestore'));
+    setRevision((value) => value + 1);
+    bumpDisaster();
+    afterHistory();
+  }, [afterHistory, bumpDisaster, showToast, t, world]);
+
+  // The developer panel's hotkey (AGENTS.md): Ctrl+Shift+D, nowhere in the normal game.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.shiftKey && (event.key === 'D' || event.key === 'd')) {
+        event.preventDefault();
+        setDevOpen((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // --- The developer panel (Ctrl+Shift+D) ------------------------------------------------------
+  const devMoney = useCallback(() => {
+    if (world.treasury === null) return;
+    world.treasury += 10_000;
+    setStats({ money: world.treasury, population: world.population });
+    setRevision((value) => value + 1);
+  }, [world]);
+
+  const devSkipDay = useCallback(() => {
+    // One game day, whatever the speed or pause: the day pass reads the jump from the clock.
+    setClock((current) => ({ ...current, day: current.day + 1 }));
+    setRevision((value) => value + 1);
+  }, []);
+
+  /** Spawning from the panel arms the same tool a player would use, at the picked disaster. */
+  const devSpawnDisaster = useCallback(
+    (kind: DisasterKind) => {
+      setDevSpawn(kind);
+      disasterKindRef.current = kind;
+      setDisasterKind(kind);
+      setArmedTool(DISASTER_TOOL);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow],
+  );
+
+  const devNextRandom = useCallback(() => {
+    // The roll is thrown here, not by the clock, so a tester can see one at once.
+    const result = maybeRandomDisaster(world, { day: clockRef.current.day, minute: clockRef.current.minute });
+    if (!result) {
+      // Nothing rolled: say so rather than pretending a disaster happened.
+      showToast(t('dev.nextNone'));
+      return;
+    }
+    postDisaster(result.kind, result, { x: result.x, z: result.z });
+    setDisasterAlert({ kind: result.kind, x: result.x, z: result.z, text: alertText(result.kind, result) });
+    setRevision((value) => value + 1);
+    bumpDisaster();
+    afterHistory();
+  }, [afterHistory, alertText, bumpDisaster, postDisaster, showToast, t, world]);
+
+  const devUnlock = useCallback(() => {
+    world.progression = seedProgression(60_000, world.meta.mode);
+    setRevision((value) => value + 1);
+  }, [world]);
+
+
   /**
    * 60-day idle decay (zoning.md §8): a waiting lot that sees no growth goes back to unzoned,
    * counting only while the clock runs. Every lot that passes the limit on the same day is one
@@ -859,6 +1183,27 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         afterHistory();
       }
       if (fires.repaired.length > 0) afterHistory();
+      // Disasters (Phase 10): flooded buildings reopen, the approval dip ticks down, a random one
+      // may strike — and a meteor saved mid-warning lands now instead of hanging forever.
+      const warning = pendingMeteor(world);
+      if (warning) {
+        const hit = impactMeteor(world, warning.id, { day: clockRef.current.day });
+        if (hit.ok) {
+          postDisaster('meteor', hit, { x: warning.x, z: warning.z });
+          setDisasterAlert({ kind: 'meteor', x: warning.x, z: warning.z, text: alertText('meteor', hit) });
+        }
+      }
+      const disasterDays = advanceDisasterDays(world, days, {
+        day: clockRef.current.day,
+        minute: clockRef.current.minute,
+        onRandom: (result) => {
+          postDisaster(result.kind, result, { x: result.x, z: result.z });
+          setDisasterAlert({ kind: result.kind, x: result.x, z: result.z, text: alertText(result.kind, result) });
+          bumpDisaster();
+        },
+      });
+      if (disasterDays.reopened.length > 0) afterHistory();
+      bumpDisaster();
       if (servicesReady.length > 0) {
         const last = servicesReady[servicesReady.length - 1];
         // A ribbon cutting is city news: one card, from City Hall.
@@ -899,7 +1244,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       return events;
     },
-    [afterHistory, bumpFeed, showToast, t, world],
+    [afterHistory, alertText, bumpDisaster, bumpFeed, postDisaster, showToast, t, world],
   );
 
   useEffect(() => {
@@ -1449,6 +1794,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         mode: world.meta.mode,
         residents: world.population,
         day: clockRef.current.day,
+        // Phase 10: the disaster's own footprint, including a tornado's trail so far.
+        disasterKind: disasterKindRef.current ?? undefined,
+        disasterPath: disasterPathRef.current.length > 0 ? disasterPathRef.current : null,
         // A bulldoze box or a zone rectangle previews the whole footprint; a plain hover
         // has no start and stays one tile.
         dragStart: zoneDragRef.current ?? bulldozeBoxRef.current,
@@ -1723,6 +2071,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         refreshPreviewNow();
         return true;
       }
+      // A disaster is a press: a tornado collects the path it is dragged over (Phase 10).
+      if (tool === DISASTER_TOOL) {
+        disasterPathRef.current = [tile];
+        refreshPreviewNow();
+        return true;
+      }
       // A zone brush works out its cells while dragging and writes them on release, as one
       // undo step: a rectangle, a whole block (one click) or a freehand trail (P-3.1, P-3.2).
       // The parks generator drags out an area and fills it on release (P-6.9, parks.md §2).
@@ -1819,6 +2173,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       // A zone rectangle does its work on release; the pointer moves only redraw the preview.
       if (zoneDragRef.current) return;
+      // A disaster's trail grows under the pointer; nothing is applied until the release.
+      if (armedRef.current === DISASTER_TOOL) {
+        const trail = disasterPathRef.current;
+        const last = trail[trail.length - 1];
+        if (last && (last.x !== tile.x || last.z !== tile.z) && trail.length < DISASTERS.tornado.maxPathCells) {
+          trail.push({ x: tile.x, z: tile.z });
+          refreshPreviewNow();
+        }
+        return;
+      }
       // A placement outline grows on release too: the pointer only moves the green footprint.
       if (placeDragRef.current) return;
       // The pencil Curve: remember every tile the pointer is over, so the trail becomes the road.
@@ -2287,6 +2651,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
 
   const onStrokeEnd = useCallback(
     (tile: TileCoord | null) => {
+      if (armedRef.current === DISASTER_TOOL) {
+        const path = disasterPathRef.current;
+        disasterPathRef.current = [];
+        // The click that follows this release must not run the disaster twice.
+        disasterJustCommittedRef.current = true;
+        const start = path[0] ?? tile;
+        commitDisaster(start, disasterKindRef.current === 'tornado' ? path : []);
+        refreshPreviewNow();
+        return;
+      }
       if (parkAreaStartRef.current) {
         commitParkArea(tile);
         return;
@@ -2310,7 +2684,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (roadDragRef.current) commitRoad(tile);
       else finishStroke(tile);
     },
-    [commitBulldoze, commitLine, commitParkArea, commitPlacement, commitRoad, commitZone, finishStroke],
+    [
+      commitBulldoze,
+      commitDisaster,
+      commitLine,
+      commitParkArea,
+      commitPlacement,
+      commitRoad,
+      commitZone,
+      finishStroke,
+      refreshPreviewNow,
+    ],
   );
 
   const handleTileClick = useCallback(
@@ -2333,6 +2717,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return;
         }
         setInspectId(record.id);
+        return;
+      }
+      if (tool === DISASTER_TOOL) {
+        if (disasterJustCommittedRef.current) {
+          disasterJustCommittedRef.current = false;
+          return;
+        }
+        commitDisaster(tile);
+        return;
+      }
+      if (tool === REBUILD_RUIN_TOOL) {
+        commitRebuildRuin(tile);
         return;
       }
       if (tool === POWER_PLACE_TOOL) {
@@ -2388,7 +2784,19 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       // the plain click reachable if a tool ever calls it directly.
       bulldozeSingle(tile);
     },
-    [bulldozeSingle, commitService, commitUtility, junctionOptions, preview, reasonText, showToast, t, world],
+    [
+      bulldozeSingle,
+      commitDisaster,
+      commitRebuildRuin,
+      commitService,
+      commitUtility,
+      junctionOptions,
+      preview,
+      reasonText,
+      showToast,
+      t,
+      world,
+    ],
   );
 
   /** Utilities (P-4.2): pick a tab, clear the pick, put the old tool away. */
@@ -3245,6 +3653,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       ? placeLabel(preview.result)
       : preview.result.inspect
       ? t('service.inspectPill', { name: t(preview.result.inspect.nameKey) })
+      : preview.result.disaster
+      ? t(`disaster.pill.${preview.result.disaster.kind}`, {
+          n: preview.result.disaster.affected,
+          name: t(preview.result.targetNameKey ?? 'disaster.kind.fire'),
+        })
       : preview.result.parksArea
       ? t('service.parksPill', {
           n: preview.result.parksArea.blocks,
@@ -3310,6 +3723,9 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
   const regionView = openPanel === 'region' ? regionReport(world) : null;
+  // Disasters (Phase 10): the panel's counts, and whether the Sandbox restore is still open.
+  const disasterView = openPanel === 'disasters' ? disasterReport(world, { day: clock.day, minute: clock.minute }) : null;
+  const restoreAvailable = canRestore(world, { day: clock.day, minute: clock.minute });
   const industryView = openPanel === 'region' ? industryReport(world, clock.day) : null;
   // The feed's own reads (Phase 8): the cards on show, the history, the badge and the ticker.
   const feedCards = openPanel === 'feed' ? visiblePosts(world, { day: clock.day, minute: clock.minute }) : [];
@@ -3598,6 +4014,23 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onChipIn={handleChipIn}
           onDeclineProject={handleDeclineProject}
           onContract={handleContract}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'disasters' && disasterView ? (
+        <DisasterPanel
+          report={disasterView}
+          pickedKind={disasterKind}
+          mode={world.meta.mode}
+          money={world.treasury}
+          canRestore={restoreAvailable}
+          hasSnapshot={Boolean(world.disasters?.restore)}
+          formatMoney={formatMoney}
+          onPick={pickDisaster}
+          onToggleRandom={toggleRandomDisasters}
+          onClear={handleClearRuins}
+          onRepair={handleRepairStreets}
+          onRebuild={armRebuildRuin}
+          onRestore={handleRestoreCity}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'utilities' ? (
@@ -3890,6 +4323,56 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             {t('common.cancel')}
           </button>
         </div>
+      ) : null}
+
+      {disasterAlert ? (
+        <section
+          className="disaster-alert"
+          data-testid="disaster-alert"
+          role="alert"
+          data-kind={disasterAlert.kind}
+        >
+          <strong data-testid="disaster-alert-title">
+            {t('disaster.alertTitle', { name: t(`disaster.kind.${disasterAlert.kind}`) })}
+          </strong>
+          <span data-testid="disaster-alert-body">{disasterAlert.text}</span>
+          <div className="disaster-alert-actions">
+            <button
+              type="button"
+              data-testid="disaster-alert-show"
+              onClick={() => {
+                setToastFocus({ x: disasterAlert.x, z: disasterAlert.z });
+                setFocusSignal((value) => value + 1);
+              }}
+            >
+              {t('disaster.alertShow')}
+            </button>
+            <button type="button" data-testid="disaster-alert-pause" onClick={() => setPaused(true)}>
+              {t('disaster.alertPause')}
+            </button>
+            <button type="button" data-testid="disaster-alert-dismiss" onClick={() => setDisasterAlert(null)}>
+              {t('disaster.alertDismiss')}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {devOpen ? (
+        <DeveloperPanel
+          mode={world.meta.mode}
+          money={world.treasury}
+          ruins={world.ruins.length}
+          wrecked={disasterReport(world).wrecked}
+          fires={world.fires.filter((fire) => !fire.out).length}
+          spawned={devSpawn}
+          formatMoney={formatMoney}
+          onMoney={devMoney}
+          onSkipDay={devSkipDay}
+          onSpawn={devSpawnDisaster}
+          onNextRandom={devNextRandom}
+          onUnlock={devUnlock}
+          onClose={() => setDevOpen(false)}
+        />
       ) : null}
 
       {toast ? (

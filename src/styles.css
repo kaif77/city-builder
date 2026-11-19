@@ -3631,3 +3631,105 @@ button.primary:hover:not(:disabled) {
   font-size: 0.68rem;
   padding: 0.1rem 0.45rem;
 }
+
+/* Disasters (Phase 10) */
+.disaster-counts {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.disaster-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.disaster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
+  cursor: pointer;
+}
+.disaster-card.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: rgba(194, 90, 60, 0.1);
+}
+.disaster-intro {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+.disaster-aftermath {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.disaster-alert {
+  position: fixed;
+  z-index: 32;
+  top: 4.6rem;
+  right: 1rem;
+  width: min(88vw, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid var(--accent-deep);
+  background: #2b1a16;
+  color: var(--paper);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+.disaster-alert strong {
+  font-size: 0.95rem;
+}
+.disaster-alert span {
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.disaster-alert-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.disaster-alert-actions button {
+  padding: 0.28rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--paper);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.dev-panel {
+  left: 1rem;
+  right: auto;
+  bottom: 5.4rem;
+  transform: none;
+  width: min(88vw, 340px);
+  border: 1px dashed var(--accent-deep);
+}
+.dev-counts {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.5rem;
+}
+.dev-actions,
+.dev-spawn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+.dev-spawn button.active {
+  border-color: var(--accent);
+  background: rgba(194, 90, 60, 0.12);
+}

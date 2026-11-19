@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
  * bar keeps every building tool; the column never opens a build panel.
  */
 
-export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region';
+export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region' | 'disasters';
 
 interface Props {
   openPanel: string | null;
@@ -23,6 +23,8 @@ const BUTTONS: Array<{ id: RailPanel; labelKey: string; glyph: string; testId: s
   { id: 'city', labelKey: 'feed.rail.city', glyph: 'C', testId: 'rail-city' },
   // Phase 9: the region is a real screen now — the towns, the deals and the trade.
   { id: 'region', labelKey: 'feed.rail.region', glyph: 'R', testId: 'rail-region' },
+  // Phase 10: the disasters, with their warnings and their aftermath tools.
+  { id: 'disasters', labelKey: 'feed.rail.disasters', glyph: 'D', testId: 'rail-disasters' },
 ];
 
 export function LeftRail({ openPanel, unread, worried, onOpen }: Props) {
