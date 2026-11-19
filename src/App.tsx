@@ -2,8 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { changeLanguage, type Language } from './i18n';
 import type { NewCityConfig } from './engine/wizard';
+import type { ClockState } from './engine/clock';
 import type { TerrainWorld } from './engine/world';
 import { loadPreferences, savePreferences, type Preferences } from './prefs';
+import { freshCityId, type CityRecord } from './save/album';
+import { loadProfile } from './engine/profile';
+import { ProfileScreen } from './ui/ProfileScreen';
+import { worldFromSave } from './save/worldState';
+import { AlbumScreen } from './ui/AlbumScreen';
 import { GameScreen } from './ui/GameScreen';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { NewCityWizard } from './ui/NewCityWizard';
@@ -11,7 +17,15 @@ import { SettingsModal } from './ui/SettingsModal';
 import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
 
-type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles';
+type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album';
+
+interface RunningCity {
+  world: TerrainWorld;
+  clock: ClockState | null;
+  id: string;
+  /** Bumped to remount the game screen when a different city starts in the same session. */
+  runId: number;
+}
 
 export default function App() {
   const { i18n } = useTranslation();
@@ -19,8 +33,11 @@ export default function App() {
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [config, setConfig] = useState<NewCityConfig | null>(null);
-  const [world, setWorld] = useState<{ world: TerrainWorld; id: number } | null>(null);
+  const [cityId, setCityId] = useState<string>(() => freshCityId());
+  const [city, setCity] = useState<RunningCity | null>(null);
   const [wizardError, setWizardError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     if (preferences.language !== i18n.language) {
@@ -43,22 +60,58 @@ export default function App() {
     setScreen('wizard');
   }, []);
 
+  const startNewCity = useCallback(() => {
+    setCityId(freshCityId());
+    setLoadError(null);
+  }, []);
+
+  const playRecord = useCallback(
+    (record: CityRecord) => {
+      // A record whose save cannot be read is offered its latest autosave (saves.md §15).
+      const source = record.save ?? record.autosaves[0]?.save;
+      if (!source) {
+        setLoadError('msg.save.badFile');
+        setScreen('album');
+        return;
+      }
+      try {
+        const live = worldFromSave(source);
+        setCityId(record.id);
+        setCity((current) => ({ world: live.world, clock: live.clock, id: record.id, runId: (current?.runId ?? 0) + 1 }));
+        setLoadError(null);
+        setScreen('game');
+      } catch {
+        setLoadError('msg.save.badFile');
+        setScreen('album');
+      }
+    },
+    [],
+  );
+
   return (
     <>
       {screen === 'title' ? (
         <TitleScreen
           language={preferences.language}
           onLanguage={handleLanguage}
-          onNewCity={openWizard}
+          onNewCity={() => {
+            startNewCity();
+            openWizard();
+          }}
+          onContinue={() => setScreen('album')}
+          onLoadGame={() => setScreen('album')}
+          onProfile={() => setProfileOpen(true)}
           onStyleTest={() => setScreen('styles')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : screen === 'styles' ? (
         <StyleTestScreen onBack={() => setScreen('title')} />
+      ) : screen === 'album' ? (
+        <AlbumScreen onPlay={playRecord} onBack={() => setScreen('title')} />
       ) : screen === 'wizard' ? (
         <NewCityWizard
-          initialError={wizardError}
-          onCancel={() => setScreen(world ? 'game' : 'title')}
+          initialError={wizardError ?? loadError}
+          onCancel={() => setScreen(city ? 'game' : 'title')}
           onBuild={(next) => {
             setConfig(next);
             setScreen('loading');
@@ -68,7 +121,12 @@ export default function App() {
         <LoadingScreen
           config={config}
           onReady={(built) => {
-            setWorld((current) => ({ world: built, id: (current?.id ?? 0) + 1 }));
+            setCity((current) => ({
+              world: built,
+              clock: null,
+              id: cityId,
+              runId: (current?.runId ?? 0) + 1,
+            }));
             setScreen('game');
           }}
           onFailed={() => {
@@ -76,16 +134,23 @@ export default function App() {
             setScreen('wizard');
           }}
         />
-      ) : world ? (
+      ) : city ? (
         <GameScreen
-          key={world.id}
-          world={world.world}
+          key={city.runId}
+          world={city.world}
+          cityId={city.id}
+          initialClock={city.clock ?? undefined}
           language={preferences.language}
           onLanguage={handleLanguage}
           onExitToTitle={() => setScreen('title')}
-          onNewCity={openWizard}
+          onOpenAlbum={() => setScreen('album')}
+          onNewCity={() => {
+            startNewCity();
+            openWizard();
+          }}
         />
       ) : null}
+      {profileOpen ? <ProfileScreen profile={loadProfile()} onClose={() => setProfileOpen(false)} /> : null}
       {settingsOpen ? (
         <SettingsModal
           language={preferences.language}

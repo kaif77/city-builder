@@ -6,11 +6,23 @@ interface Props {
   language: Language;
   onLanguage: (language: Language) => void;
   onNewCity: () => void;
+  onContinue: () => void;
+  onLoadGame: () => void;
+  onProfile: () => void;
   onStyleTest: () => void;
   onOpenSettings: () => void;
 }
 
-export function TitleScreen({ language, onLanguage, onNewCity, onStyleTest, onOpenSettings }: Props) {
+export function TitleScreen({
+  language,
+  onLanguage,
+  onNewCity,
+  onContinue,
+  onLoadGame,
+  onProfile,
+  onStyleTest,
+  onOpenSettings,
+}: Props) {
   const { t } = useTranslation();
   return (
     <div className="title-screen" data-testid="title-screen">
@@ -28,8 +40,15 @@ export function TitleScreen({ language, onLanguage, onNewCity, onStyleTest, onOp
           <button type="button" data-testid="style-test-open" onClick={onStyleTest}>
             {t('title.styleTest')}
           </button>
-          <button type="button" disabled>{t('title.continue')}</button>
-          <button type="button" disabled>{t('title.loadGame')}</button>
+          <button type="button" onClick={onContinue} data-testid="title-continue">
+            {t('title.continue')}
+          </button>
+          <button type="button" onClick={onLoadGame} data-testid="title-load">
+            {t('title.loadGame')}
+          </button>
+          <button type="button" onClick={onProfile} data-testid="title-profile">
+            {t('pause.profile')}
+          </button>
           <button type="button" onClick={onOpenSettings} data-testid="open-settings">
             {t('title.settings')}
           </button>

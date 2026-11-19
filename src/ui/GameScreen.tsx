@@ -59,6 +59,14 @@ import { TERRAIN, type TerrainWorld } from '../engine/world';
 import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
+import { TakeoverScreen } from './TakeoverScreen';
+import { BadgePopup } from './BadgePopup';
+import { ProfileScreen } from './ProfileScreen';
+import { useCitySave } from './useCitySave';
+import { checkCityEnding } from '../engine/cityEnding';
+import { evaluateAchievements, recordCityStats, recordCitiesSaved, recordLoanRepaid, badgeById } from '../engine/achievements';
+import type { Profile } from '../engine/profile';
+import { cityCount } from '../save/album';
 import { RoadPanel } from './RoadPanel';
 import { DEFAULT_SURFACE } from '../render/roadLook';
 import { RoundaboutPopover } from './RoundaboutPopover';
@@ -347,9 +355,14 @@ import type { Language } from '../i18n';
 
 interface Props {
   world: TerrainWorld;
+  /** The album id this city is saved under (Phase 14). */
+  cityId: string;
+  /** The clock a loaded city was saved with; a new city starts its own. */
+  initialClock?: ClockState;
   language: Language;
   onLanguage: (language: Language) => void;
   onExitToTitle: () => void;
+  onOpenAlbum: () => void;
   onNewCity: () => void;
 }
 
@@ -384,13 +397,22 @@ setTrafficReader((world) => trafficReport(world));
 setCoverageReader((world) => cityCoverage(world));
 setUtilityReader((world) => solveUtilities(world));
 
-export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCity }: Props) {
+export function GameScreen({
+  world,
+  cityId,
+  initialClock,
+  language,
+  onLanguage,
+  onExitToTitle,
+  onOpenAlbum,
+  onNewCity,
+}: Props) {
   const { t, i18n } = useTranslation();
   const topbarRef = useRef<HTMLElement>(null);
   useTopbarHeight(topbarRef);
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
   const editorRef = useRef<TerrainEditor>(new TerrainEditor(world, busRef.current));
-  const [clock, setClock] = useState<ClockState>(() => createClock());
+  const [clock, setClock] = useState<ClockState>(() => initialClock ?? createClock());
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   /** Utilities (P-4.2): the open tab and the picked card, and the power-line drag. */
@@ -472,6 +494,17 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [elevation, setElevation] = useState(false);
   const [homeSignal, setHomeSignal] = useState(0);
   const [stats, setStats] = useState({ money: world.treasury, population: world.population });
+  /** Saving (Phase 14): autosave, Ctrl+S, the two-tab lock and the "saved just now" marker. */
+  const citySave = useCitySave({ world, clock, cityId, revision, language });
+  const saveNowRef = useRef(citySave.saveNow);
+  saveNowRef.current = citySave.saveNow;
+  const [unsavedTarget, setUnsavedTarget] = useState<'new' | 'exit'>('new');
+
+  /** Badges (Phase 14): the profile, the popup queue and the real-minutes counter Hour Planner reads. */
+  const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [badgeQueue, setBadgeQueue] = useState<string[]>([]);
+  const playedMinutesRef = useRef(0);
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -792,6 +825,16 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     setToast(text);
     setToastFocus(focus ?? null);
   }, []);
+
+  /** Save the live city (Ctrl+S and the pause menu's Save), and say what happened. */
+  const performSave = useCallback(() => {
+    void saveNowRef.current().then((outcome) => {
+      showToast(
+        t(outcome === 'readonly' ? 'msg.save.readOnly' : outcome === 'saved' ? 'msg.saved' : 'msg.save.noSpace'),
+      );
+    });
+  }, [showToast, t]);
+
 
   // --- The city feed (Phase 8) ---------------------------------------------------------------
   /** A bump so the rail's badge, the ticker and an open feed redraw after a post arrives. */
@@ -1474,6 +1517,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const mood = approvalOf(world);
     for (let index = days; index >= 1; index -= 1) {
       closed = closeDay(world, clock.day - index + 1, mood) ?? closed;
+    }
+    // The failure ladder's last step (game-modes.md §19, answer 16a): a month's last day under
+    // 35 % approval counts, and enough months in a row end the city.
+    const ending = checkCityEnding(world, clock.day - 1, mood);
+    if (ending) {
+      setRevision((value) => value + 1);
+      setPaused(true);
     }
     if (!closed) return;
     // City Hall posts the day's books instead of a toast (owner answer 2026-11-18: the feed takes
@@ -3885,6 +3935,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         return;
       }
       showToast(t('toast.loanPaidOff', { amount: formatMoney(result.saved ?? 0) }));
+      // Debt Free counts early payoffs only (achievements.md §19, PROPOSED 9): this path always
+      // pays the fee, so a loan left to its final day never raises the counter.
+      const repaid = recordLoanRepaid(loadProfile());
+      saveProfile(repaid);
+      setProfile(repaid);
       setBudgetTick((value) => value + 1);
       afterHistory();
     },
@@ -4227,6 +4282,12 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      // Ctrl/⌘+S saves the city (saves.md §2), whatever else is open (saves.md §5).
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        performSave();
+        return;
+      }
       if (unsavedPrompt) return;
       // A building card's own keys (P-3.5 step 3): [ ] floors, Tab look, R front. Handled before
       // the hotkey table because Tab is unbound and [ ] / R belong to other tools otherwise.
@@ -4481,16 +4542,87 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     stepPlaceFloors,
     cyclePlaceVariant,
     rotatePlaceFront,
+    performSave,
   ]);
 
   const requestNewCity = useCallback(() => {
     finishStroke();
-    if (changedRef.current || busRef.current.undoCount > 0) {
+    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+      setUnsavedTarget('new');
       setUnsavedPrompt(true);
       return;
     }
     onNewCity();
-  }, [finishStroke, onNewCity]);
+  }, [finishStroke, onNewCity, citySave.dirty]);
+
+  /** Leaving for the main menu or the album asks first when the city has unsaved work. */
+  const requestExit = useCallback(() => {
+    finishStroke();
+    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+      setUnsavedTarget('exit');
+      setUnsavedPrompt(true);
+      return;
+    }
+    onExitToTitle();
+  }, [finishStroke, onExitToTitle, citySave.dirty]);
+
+  /**
+   * One badge evaluation pass (achievements.md §2.4/§5): the city's readings go into the player's
+   * bests, the pass unlocks what was reached, and each new badge gets its card and its feed post.
+   */
+  const checkBadges = useCallback(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const share = trafficReport(world).bus.share;
+    const folded = recordCityStats(loadProfile(), world, {
+      day: clockRef.current.day,
+      transitShare: share,
+      sandbox: world.meta.mode === 'sandbox',
+      minutes: playedMinutesRef.current,
+      styles: [world.styleId],
+    });
+    playedMinutesRef.current = 0;
+    void cityCount().then((count) => {
+      const result = evaluateAchievements(recordCitiesSaved(folded, count), today);
+      saveProfile(result.profile);
+      setProfile(result.profile);
+      if (result.unlocked.length === 0) return;
+      setBadgeQueue((queue) => [...queue, ...result.unlocked]);
+      for (const id of result.unlocked) {
+        const badge = badgeById(id);
+        if (!badge) continue;
+        emitFeed(world, {
+          trigger: 'achievement',
+          day: clockRef.current.day,
+          minute: clockRef.current.minute,
+          vars: { badge: t(badge.nameKey) },
+        });
+      }
+      bumpFeed();
+    });
+  }, [bumpFeed, t, world]);
+
+  // Hour Planner's clock: one minute of real play while the city is running, never while paused.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!pausedRef.current) playedMinutesRef.current += 1;
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const badgeDayRef = useRef(clock.day);
+  useEffect(() => {
+    if (clock.day <= badgeDayRef.current) return;
+    badgeDayRef.current = clock.day;
+    checkBadges();
+  }, [checkBadges, clock.day]);
+
+  // A save is the second of the three moments the spec names (answer 15a).
+  const savedAtSeenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!citySave.lastSavedAt || citySave.lastSavedAt === savedAtSeenRef.current) return;
+    savedAtSeenRef.current = citySave.lastSavedAt;
+    checkBadges();
+  }, [checkBadges, citySave.lastSavedAt]);
 
   const handlePreview = useCallback((result: PreviewResult | null, x: number, y: number) => {
     // Remember the front on screen, so R turns from it rather than from a fixed side.
@@ -5780,15 +5912,55 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         </div>
       ) : null}
 
+      {world.ending ? (
+        <TakeoverScreen
+          ending={world.ending}
+          cityName={world.meta.cityName}
+          onMainMenu={onExitToTitle}
+          onSandbox={() => {
+            world.ending = null;
+            world.lowApprovalMonths = 0;
+            switchToSandbox();
+            setPaused(false);
+            setRevision((value) => value + 1);
+          }}
+        />
+      ) : null}
+
+      {citySave.readOnly ? (
+        <p className="read-only-banner" role="status" data-testid="read-only-banner">
+          {t('msg.save.readOnlyBanner')}
+        </p>
+      ) : null}
+
+      {citySave.lastSavedAt && !citySave.dirty ? (
+        <span className="save-chip" data-testid="save-chip">
+          {t('msg.savedJustNow')}
+        </span>
+      ) : null}
+
       {paused ? (
         <PauseMenu
           onResume={() => setPaused(false)}
-          onSave={() => showToast(t('msg.saved'))}
+          onSave={performSave}
+          onLoad={onOpenAlbum}
+          onProfile={() => {
+            setPaused(false);
+            setProfileOpen(true);
+          }}
           onSettings={() => setSettingsOpen(true)}
-          onMainMenu={onExitToTitle}
+          onMainMenu={requestExit}
           onNewCity={requestNewCity}
+          saving={citySave.saving}
         />
       ) : null}
+
+      {profileOpen ? <ProfileScreen profile={profile} onClose={() => setProfileOpen(false)} /> : null}
+
+      <BadgePopup
+        queue={badgeQueue}
+        onDismiss={(id) => setBadgeQueue((queue) => queue.filter((item) => item !== id))}
+      />
 
       {unsavedPrompt ? (
         <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">
@@ -5799,7 +5971,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
               <button type="button" onClick={() => setUnsavedPrompt(false)} data-testid="unsaved-cancel">
                 {t('common.cancel')}
               </button>
-              <button type="button" onClick={onNewCity} data-testid="unsaved-discard">
+              <button
+                type="button"
+                data-testid="unsaved-discard"
+                onClick={() => {
+                  setUnsavedPrompt(false);
+                  if (unsavedTarget === 'new') onNewCity();
+                  else onExitToTitle();
+                }}
+              >
                 {t('msg.save.dontSave')}
               </button>
               <button
@@ -5807,8 +5987,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
                 className="primary"
                 data-testid="unsaved-save"
                 onClick={() => {
-                  showToast(t('msg.saved'));
-                  onNewCity();
+                  setUnsavedPrompt(false);
+                  void saveNowRef.current().then(() => {
+                    if (unsavedTarget === 'new') onNewCity();
+                    else onExitToTitle();
+                  });
                 }}
               >
                 {t('common.save')}

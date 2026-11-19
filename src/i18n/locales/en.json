@@ -12,6 +12,125 @@
     "settings": "Settings",
     "footer": "An original city-builder made by 4BEX."
   },
+  "achievement": {
+    "earned": "Badge earned",
+    "earnedOn": "Earned {date}",
+    "progress": "{value} of {target} {unit}",
+    "progressShare": "{value} of {target} of all trips",
+    "nextRank": "{n} more badges to {rank}",
+    "topRank": "The highest rank there is",
+    "nextUp": "Next up: {badge}",
+    "totalBadges": "Badges",
+    "totalMinutes": "Minutes played",
+    "totalPeople": "Most people",
+    "totalCities": "Cities saved",
+    "totalStars": "Stars earned",
+    "mapsPlayed": "Maps played",
+    "noMaps": "None yet",
+    "sandboxNote": "Sandbox cities don't count for this one.",
+    "firstPlan": {
+      "name": "First Plan",
+      "desc": "Save your first city."
+    },
+    "smallTown": {
+      "name": "Small Town",
+      "desc": "500 people call your city home."
+    },
+    "growingCity": {
+      "name": "Growing City",
+      "desc": "2,000 people call your city home."
+    },
+    "metropolis": {
+      "name": "Metropolis",
+      "desc": "10,000 people call your city home."
+    },
+    "storyFinished": {
+      "name": "Story Finished",
+      "desc": "Finish a campaign."
+    },
+    "threeStars": {
+      "name": "Three Stars",
+      "desc": "Clear a campaign with all three stars."
+    },
+    "deepPockets": {
+      "name": "Deep Pockets",
+      "desc": "Hold 500,000 coins at once."
+    },
+    "hourPlanner": {
+      "name": "Hour Planner",
+      "desc": "Play for a whole hour."
+    },
+    "manyPens": {
+      "name": "Many Pens",
+      "desc": "Build districts in three different styles."
+    },
+    "worldTraveller": {
+      "name": "World Traveller",
+      "desc": "Build on three different maps."
+    },
+    "hundredDays": {
+      "name": "Hundred Days",
+      "desc": "Keep a city going for 100 days."
+    },
+    "bigMap": {
+      "name": "Big Map",
+      "desc": "Build a city on a 384-cell map."
+    },
+    "carFree": {
+      "name": "Car-free",
+      "desc": "20,000 people with two in five trips on the bus."
+    },
+    "debtFree": {
+      "name": "Debt Free",
+      "desc": "Pay off three loans early."
+    },
+    "unit": {
+      "citiesSaved": "cities",
+      "bestPopulation": "people",
+      "peakTreasury": "coins",
+      "minutesPlayed": "minutes",
+      "stylesUsed": "styles",
+      "mapsPlayed": "maps",
+      "oldestCityDay": "days",
+      "biggestMap": "cells",
+      "maxTransitShare": "trips",
+      "loansRepaidEarly": "loans",
+      "campaigns": {
+        "cleared": "campaigns",
+        "stars": "stars"
+      }
+    }
+  },
+  "rank": {
+    "councillor": "Councillor",
+    "deputyMayor": "Deputy Mayor",
+    "mayor": "Mayor",
+    "governor": "Governor"
+  },
+  "ending": {
+    "title": "The city has been taken over",
+    "body": "{city} spent {months} months in a row with approval under 35 %. The council has taken the running of the city out of your hands.",
+    "hint": "You can start again from the main menu, or keep this city as a Sandbox city and build without failure.",
+    "continueSandbox": "Keep it as a Sandbox city"
+  },
+  "album": {
+    "title": "Your cities",
+    "meter": "{n} saves, {size} of about {quota}",
+    "meterUnknown": "the space this browser allows",
+    "empty": "No cities yet. Build one and it will appear here.",
+    "memoryOnly": "This browser isn't letting the game keep saves. Export your city before you close the tab.",
+    "import": "Import a city",
+    "imported": "Imported {name} — it's in your list.",
+    "exported": "City exported.",
+    "duplicated": "Made a copy: {name}",
+    "play": "Play",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "export": "Export",
+    "delete": "Delete",
+    "day": "Day {day}",
+    "people": "{n} people"
+  },
   "common": {
     "back": "Back",
     "close": "Close",
@@ -199,6 +318,7 @@
     "continue": "Continue",
     "save": "Save",
     "load": "Load",
+    "profile": "Profile",
     "settings": "Settings",
     "mainMenu": "Main menu",
     "newCity": "New city"
@@ -322,9 +442,12 @@
       "unsavedPrompt": "Save your city?",
       "newCityPrompt": "Save your city first?",
       "newCityHint": "Starting a new city closes this one.",
-      "dontSave": "Don't save"
+      "dontSave": "Don't save",
+      "readOnly": "Another tab is playing this city, so this tab is read-only.",
+      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved."
     },
     "saved": "Saved",
+    "savedJustNow": "Saved just now",
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
@@ -1762,7 +1885,8 @@
       "jam": "{n} streets are busy tonight. A wider road or a bus line would give people a way round.",
       "disconnected": "Some homes have no street at all. Their people cannot reach a job until one is built.",
       "scenarioStage": "Stage cleared in {stage}. The council has more to ask of you.",
-      "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it."
+      "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it.",
+      "achievement": "{badge} earned."
     }
   },
   "advisor": {
