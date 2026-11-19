@@ -1,5 +1,24 @@
 # Progress
 
+**BASELINE BROWSER FIXES — play-test and four regressions fixed (Freebuff, 2026-11-19, UNREVIEWED by Claude):**
+the recorded baseline named seven failures across the browser suite; only **four** were in `phase0.spec.ts` and
+`phase2.spec.ts`, and all four were real product bugs, now fixed: (1–2) the **Parks** category opened a panel that
+called itself `services`, so the panel id never matched the button — `ServicesPanel` now takes its own `panelId`
+(`parks` when the Parks button opened it); (3) **M** could not cycle the road's side treatment because Phase 5's
+Budget panel claims `m` first — the armed road tool now keeps `M`, the same way it keeps `V` for the height
+profile; (4) the phone-width roundabout case: at 375 px the top bar wraps into a 241 px block and the toast banner
+sat on the junction, and both swallowed the tap — toasts are now click-through except their own action button,
+and the wrapped top bar's read-only parts (city card, stage bar, demand meters) pass taps to the map while every
+control still takes its own. **Play-tested in the running build:** Ctrl+Shift+D → Skip a day moved Day 1 → Day 2
+while running and Day 2 → Day 3 with the clock frozen (paused), exactly one day each time; with 50 fires in the
+city the Fire tool refused with "The city already has as many fires as it can handle.", raised no alert and charged
+no approval dip, and clearing the fires let the same click start a real fire with its alert and 3-day dip.
+**Verified:** lint clean, `tsc -b` clean, **1,427 unit tests in 85 files** green, `npm run build` clean,
+`tests/e2e/phase0.spec.ts` **10 passed**, `tests/e2e/phase2.spec.ts` **59 passed / 6 skipped** with one 30 s timeout
+that ran beside the unit suite and passes in 5.4 s alone (a load flake, not a regression), `tests/e2e/phase10.spec.ts`
+**3 passed**. The other baseline names (two `p36-hunt`, the Phase 3 "is finished" toast, `phase6.spec.ts:540`) were
+not touched. Details: `docs/reviews/2026-11-19-baseline-browser-fixes.md`; queue row added.
+
 **PHASE 10 DONE — disasters (Freebuff, 2026-11-18, all six pieces; P-10.1 … P-10.6 UNREVIEWED by Claude; awaiting
 commit and the owner's "Approve phase 10"):**
 the city can now burn down, shake, flood and take a meteor. **P-10.1** fire spreads with the approved east wind
