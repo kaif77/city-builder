@@ -19,6 +19,7 @@ import type { FeedState } from './feed';
 import type { ProgressionState } from './progression';
 import type { IndustryState } from './industry';
 import type { TownsState, TradeState } from './region';
+import type { DisasterState } from './disasters';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough';
 export type DifficultyId = 'casual' | 'advanced';
@@ -190,6 +191,18 @@ export class TerrainWorld {
   /** Buildings on fire, and the burnt footprints the fire left behind (P-6.5). Saved. */
   fires: FireRecord[] = [];
   ruins: RuinRecord[] = [];
+  /**
+   * The disasters (Phase 10): what is running, the wrecked street tiles, the flooded buildings, the
+   * approval dip and the Sandbox restore snapshot. Made on first use, so a save from before version
+   * 19 loads with no disaster. Saved.
+   */
+  disasters: DisasterState | null = null;
+  /**
+   * The cell indices of the wrecked street tiles, kept beside the saved list so a road walk can ask
+   * in constant time (a wrecked tile is closed until it is repaired, `disasters.md` §2). Rebuilt
+   * from `disasters.wrecked` on load; never saved on its own.
+   */
+  readonly wreckedCells = new Set<number>();
   /** Who is ill in which building, and for how many days nobody has treated them (P-6.6). Saved. */
   health: HealthRecord[] = [];
   /** Every home's pupils per school level, their term progress and their graduates (P-6.7). Saved. */
