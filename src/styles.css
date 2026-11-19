@@ -4939,7 +4939,7 @@ button.danger {
 .badge-popup {
   position: fixed;
   left: 1rem;
-  bottom: 1rem;
+  bottom: 5.6rem; /* clear of the bottom tool bar */
   z-index: 60;
   display: flex;
   align-items: center;
@@ -4969,7 +4969,9 @@ button.danger {
 
 .read-only-banner {
   position: fixed;
-  top: 0.4rem;
+  /* Below the top bar and the headline ticker, so it never hides the city name. */
+  top: calc(var(--topbar-h, 4rem) + 2.8rem);
+  pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
   z-index: 70;
