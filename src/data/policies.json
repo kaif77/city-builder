@@ -40,8 +40,7 @@
       "effects": { "landValue": 5 },
       "blocksHighDensity": true,
       "conflictsWith": ["highDensityZoning"],
-      "built": false,
-      "laterKey": "policy.later.districts"
+      "built": true
     },
     {
       "id": "smokeDetectors",
@@ -66,8 +65,7 @@
       "costOnce": 0,
       "unlockResidents": 500,
       "effects": { "crime": -15 },
-      "built": false,
-      "laterKey": "policy.later.crime"
+      "built": true
     },
     {
       "id": "petFriendlyParks",
@@ -92,8 +90,7 @@
       "costOnce": 0,
       "unlockResidents": 2000,
       "effects": { "shopIncome": 10, "noise": 10 },
-      "built": false,
-      "laterKey": "policy.later.districts"
+      "built": true
     },
     {
       "id": "cleanupDay",

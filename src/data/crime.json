@@ -10,6 +10,10 @@
     "abandoned": 25,
     "_abandonedNote": "police.md §2 lists abandoned buildings as a source, but buildings cannot be abandoned until Phase 7 (decline and eviction) gives them that state. The weight is kept here so that piece switches one number on instead of inventing the rule again."
   },
+  "watch": {
+    "_note": "Phase 13B, owner answer 17a: a district running the neighbourhood-watch policy has its crime target cut by this percent. Read by crime.ts from the district's own policy list.",
+    "cut": 15
+  },
   "police": {
     "_note": "A place that a police building covers loses this share of its crime target. Coverage itself, capacity, reach and farthest-first are the shared service rules (P-6.1), not a second copy.",
     "cut": 0.85

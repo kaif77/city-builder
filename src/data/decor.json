@@ -1,0 +1,59 @@
+{
+  "_note": "Phase 13B decoration (docs/specs/decoration-surfaces.md §18, owner answers 10a-12a 2026-11-19). Decor snaps to the tile grid, one item per cell, and is worth +0.5 land value within 32 m capped at +5 per cell. Prices and heights are PROPOSED starting values the owner can tune; nothing here lives in code.",
+  "rules": {
+    "landValuePerItem": 0.5,
+    "radiusMeters": 32,
+    "landValueCap": 5,
+    "maxSlopePercent": 25,
+    "maxItems": 50000
+  },
+  "tabs": [
+    { "id": "garden", "nameKey": "decor.tab.garden" },
+    { "id": "seating", "nameKey": "decor.tab.seating" },
+    { "id": "water", "nameKey": "decor.tab.water" },
+    { "id": "lighting", "nameKey": "decor.tab.lighting" },
+    { "id": "play", "nameKey": "decor.tab.play" },
+    { "id": "market", "nameKey": "decor.tab.market" },
+    { "id": "utility", "nameKey": "decor.tab.utility" }
+  ],
+  "items": [
+    { "id": "flowerBed", "tabId": "garden", "nameKey": "decor.item.flowerBed", "price": 25, "height": 0.4, "color": "#c95f7a" },
+    { "id": "shrub", "tabId": "garden", "nameKey": "decor.item.shrub", "price": 30, "height": 0.8, "color": "#4f7f45" },
+    { "id": "hedge", "tabId": "garden", "nameKey": "decor.item.hedge", "price": 45, "height": 1.0, "color": "#3f6f3a" },
+    { "id": "planter", "tabId": "garden", "nameKey": "decor.item.planter", "price": 60, "height": 0.9, "color": "#8a6a45" },
+    { "id": "rockGarden", "tabId": "garden", "nameKey": "decor.item.rockGarden", "price": 80, "height": 0.5, "color": "#9a9a92" },
+
+    { "id": "bench", "tabId": "seating", "nameKey": "decor.item.bench", "price": 35, "height": 0.6, "color": "#8a5a3a" },
+    { "id": "picnicTable", "tabId": "seating", "nameKey": "decor.item.picnicTable", "price": 55, "height": 0.8, "color": "#a4713a" },
+    { "id": "parasol", "tabId": "seating", "nameKey": "decor.item.parasol", "price": 70, "height": 2.2, "color": "#c4553f" },
+    { "id": "pergola", "tabId": "seating", "nameKey": "decor.item.pergola", "price": 180, "height": 2.6, "color": "#7d6a55" },
+    { "id": "gazebo", "tabId": "seating", "nameKey": "decor.item.gazebo", "price": 320, "height": 3.2, "color": "#d8d2c0" },
+
+    { "id": "birdBath", "tabId": "water", "nameKey": "decor.item.birdBath", "price": 45, "height": 0.9, "color": "#b8bfc7" },
+    { "id": "fountain", "tabId": "water", "nameKey": "decor.item.fountain", "price": 240, "height": 1.6, "color": "#8fb5c9" },
+    { "id": "pond", "tabId": "water", "nameKey": "decor.item.pond", "price": 300, "height": 0.2, "color": "#4f86a8" },
+    { "id": "waterfall", "tabId": "water", "nameKey": "decor.item.waterfall", "price": 420, "height": 2.4, "color": "#7fb0c9" },
+
+    { "id": "lampPost", "tabId": "lighting", "nameKey": "decor.item.lampPost", "price": 40, "height": 3.4, "color": "#5a5a55" },
+    { "id": "festoonLights", "tabId": "lighting", "nameKey": "decor.item.festoonLights", "price": 90, "height": 3.0, "color": "#e5c05a" },
+    { "id": "globeLight", "tabId": "lighting", "nameKey": "decor.item.globeLight", "price": 75, "height": 2.8, "color": "#e8e2cf" },
+    { "id": "fireBasket", "tabId": "lighting", "nameKey": "decor.item.fireBasket", "price": 65, "height": 1.0, "color": "#c0703a" },
+
+    { "id": "swing", "tabId": "play", "nameKey": "decor.item.swing", "price": 110, "height": 2.4, "color": "#c4553f" },
+    { "id": "slide", "tabId": "play", "nameKey": "decor.item.slide", "price": 95, "height": 2.2, "color": "#3f7f9e" },
+    { "id": "sandbox", "tabId": "play", "nameKey": "decor.item.sandbox", "price": 70, "height": 0.4, "color": "#c8b97a" },
+    { "id": "climbingFrame", "tabId": "play", "nameKey": "decor.item.climbingFrame", "price": 150, "height": 2.8, "color": "#7a8a6a" },
+    { "id": "skateRamp", "tabId": "play", "nameKey": "decor.item.skateRamp", "price": 260, "height": 1.4, "color": "#9a9aa2" },
+
+    { "id": "marketStall", "tabId": "market", "nameKey": "decor.item.marketStall", "price": 140, "height": 2.4, "color": "#c48f2f" },
+    { "id": "kiosk", "tabId": "market", "nameKey": "decor.item.kiosk", "price": 210, "height": 2.8, "color": "#3f8f5a" },
+    { "id": "newsStand", "tabId": "market", "nameKey": "decor.item.newsStand", "price": 120, "height": 2.2, "color": "#4b7fbf" },
+    { "id": "bikeRack", "tabId": "market", "nameKey": "decor.item.bikeRack", "price": 60, "height": 1.0, "color": "#5a6b8a" },
+
+    { "id": "binPost", "tabId": "utility", "nameKey": "decor.item.binPost", "price": 35, "height": 1.2, "color": "#5a6a5a" },
+    { "id": "busShelter", "tabId": "utility", "nameKey": "decor.item.busShelter", "price": 190, "height": 2.6, "color": "#7f9bb5" },
+    { "id": "phoneBox", "tabId": "utility", "nameKey": "decor.item.phoneBox", "price": 110, "height": 2.6, "color": "#b5543f" },
+    { "id": "noticeBoard", "tabId": "utility", "nameKey": "decor.item.noticeBoard", "price": 80, "height": 1.8, "color": "#8a6a45" },
+    { "id": "flagPole", "tabId": "utility", "nameKey": "decor.item.flagPole", "price": 130, "height": 6.0, "color": "#c8d0d8" }
+  ]
+}
