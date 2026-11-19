@@ -245,5 +245,10 @@
       ],
       "unlock": { "mode": "start", "population": 0 }
     }
-  ]
+  ],
+  "ladder": {
+    "_note": "Owner-approved 2026-11-19 (DECISIONS 2026-11-19 — Phase 13): the first four styles are free from the start (American Hometown is the main look); every style added after them unlocks 2,000 residents further on. `shipsAtLaunch` is how many of the styles array ships in v1, so adding a later style is a data-only change.",
+    "freeAtStart": 4,
+    "stepResidents": 2000
+  }
 }

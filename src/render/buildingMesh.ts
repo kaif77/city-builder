@@ -1,5 +1,6 @@
 import { buildingWrongZone, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
+import { styleLook } from '../engine/styles';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 import { appendBakedModel, bakedModel, rgbOf } from './buildingModels';
@@ -36,13 +37,17 @@ const WRONG_ZONE = rgbOf('#c75a4a');
 const DOOR = rgbOf('#5a4636');
 const DOOR_STEP = rgbOf('#b9ad9a');
 
-/** A placed building's own look (its card and variant), or the zone's colour when it grew. */
+/**
+ * A placed building's own look (the card and variant the player picked), a grown building's
+ * district style pen (Phase 13), or the zone's own colour when a building has neither.
+ */
 function lookFor(building: BuildingRecord): { wall: string; roof: string; accent: string } {
   if (building.cardId) {
     const card = placedCard(building.cardId);
     const looks = card?.looks;
     if (looks && looks.length > 0) return looks[building.variant % looks.length];
   }
+  if (building.styleId) return styleLook(building.styleId, building.typeId);
   return LOOK[building.typeId] ?? LOOK.homes;
 }
 
