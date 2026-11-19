@@ -86,12 +86,33 @@ export function releaseCityLock(cityId: string, tabId: string): void {
   }
 }
 
-/** A per-tab id that lasts as long as the page does. */
-export function makeTabId(): string {
+const TAB_ID_KEY = 'terranova.tabId';
+
+function freshTabId(): string {
   try {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   } catch {
     // Fall through.
   }
   return `tab-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+/**
+ * A per-tab id. It is kept in session storage, which survives a reload of the same tab but is not
+ * shared between tabs, so reloading never locks a tab out of the city it was just playing (the
+ * unmount that would release the lock does not run on a reload).
+ */
+export function makeTabId(): string {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const kept = sessionStorage.getItem(TAB_ID_KEY);
+      if (kept) return kept;
+      const made = freshTabId();
+      sessionStorage.setItem(TAB_ID_KEY, made);
+      return made;
+    }
+  } catch {
+    // Session storage blocked: a new id each load, and a stale lock expires on its own.
+  }
+  return freshTabId();
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   acquireCityLock,
   lockIsStale,
+  makeTabId,
   parseLock,
   refreshCityLock,
   releaseCityLock,
@@ -55,5 +56,16 @@ describe('the two-tab lock (saves.md §4)', () => {
     acquireCityLock('city', 'tab-a', 1000);
     releaseCityLock('city', 'tab-b');
     expect(acquireCityLock('city', 'tab-b', 1001)).toBe(false);
+  });
+
+  it('keeps the same tab id across a reload, so the reloaded tab reclaims its own lock', () => {
+    sessionStorage.clear();
+    const before = makeTabId();
+    expect(makeTabId()).toBe(before);
+    acquireCityLock('city', before, 1000);
+    // After a reload the old page never released the lock, but the id is the same.
+    expect(acquireCityLock('city', makeTabId(), 1001)).toBe(true);
+    sessionStorage.clear();
+    expect(makeTabId()).not.toBe(before);
   });
 });
