@@ -1,6 +1,7 @@
 import loansConfig from '../data/loans.json';
 import type { Command } from './commands';
 import type { ModeId, TerrainWorld } from './world';
+import { loansBlocked } from './scenarioRules';
 
 /**
  * Loans and the credit rating (Phase 5, piece P-5.5).
@@ -191,6 +192,8 @@ export function planLoan(world: TerrainWorld, sizeId: string): LoanPlan {
   const plan: LoanPlan = { ...base, total, daily: round2(total / size.termDays) };
   // Sandbox never lends: its money is not a number (game-modes.md).
   if (world.treasury === null) return { ...plan, reasonKey: 'msg.loans.sandbox' };
+  // A challenge may close the bank entirely (Phase 12, the `noLoans` rule).
+  if (loansBlocked(world)) return { ...plan, reasonKey: 'msg.scenario.locked' };
   if (world.economy.loans.length >= loansConfig.maxActive) {
     return { ...plan, reasonKey: 'msg.loans.max', reasonVars: { n: loansConfig.maxActive } };
   }

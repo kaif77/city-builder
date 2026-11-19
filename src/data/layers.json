@@ -171,6 +171,20 @@
         "layer.landValue.legend.2",
         "layer.landValue.legend.3"
       ]
+    },
+    {
+      "id": "traffic",
+      "nameKey": "layer.traffic.name",
+      "sentenceKey": "layer.traffic.sentence",
+      "ramp": "problem",
+      "buildCategory": "transport",
+      "buildLabelKey": "layer.traffic.build",
+      "legend": [
+        "layer.traffic.legend.0",
+        "layer.traffic.legend.1",
+        "layer.traffic.legend.2",
+        "layer.traffic.legend.3"
+      ]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_SAVE_VERSION } from '../save/schema';
 import { CommandBus } from './commands';
 import { flatWorld } from '../test/worlds';
 import { LOT_RULES, ageLots, lotsOf } from './lots';
@@ -204,7 +205,7 @@ describe('grown buildings (P-3.4)', () => {
     const save = { ...createSave(), saveVersion: 4, buildings: buildingsToSave(world) };
     expect(buildingsToSave(world).some((item) => item.state === 'constructing')).toBe(true);
     const loaded = parseSave(serializeSave(save as never));
-    expect(loaded.saveVersion).toBe(19);
+    expect(loaded.saveVersion).toBe(CURRENT_SAVE_VERSION);
 
     const fresh = streetWorld();
     applySavedBuildings(fresh, loaded.buildings as never);

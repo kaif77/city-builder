@@ -55,11 +55,18 @@ export function LayersPanel({ open, view, onPick, onClose, onBuild }: Props) {
               uncovered: view.extra.uncovered ?? 0,
               share: view.extra.share ?? 0,
               graduates: view.extra.graduates ?? 0,
+              busy: view.extra.busy ?? 0,
+              parking: view.extra.parking ?? 0,
             })}
           </p>
           <p className="zone-note" data-testid="layer-sentence">
             {t(view.def.sentenceKey)}
           </p>
+          {view.adviceKey ? (
+            <p className="zone-note" data-testid="layer-advice">
+              {t(view.adviceKey)}
+            </p>
+          ) : null}
           <ul className="layer-legend" data-testid="layer-legend">
             {view.def.legend.map((key) => (
               <li key={key}>{t(key)}</li>

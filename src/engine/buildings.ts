@@ -93,6 +93,14 @@ export interface BuildingRecord {
   wrongZoneDays?: number;
   /** The day it was abandoned; 0 while it is not. */
   abandonedDay?: number;
+  /**
+   * The style pen of the district it was started in (Phase 13, `city-styles.md` §10). Optional so
+   * every older save and fixture loads unchanged; a missing one means the map's own style.
+   */
+  styleId?: string;
+  /** A Rebuild now order: the style it will become, and the days of re-skinning left (P-13.2). */
+  restyleTo?: string | null;
+  restyleDays?: number;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
@@ -169,6 +177,12 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
   world.nextBuildingId += 1;
   const cells: TileCoord[] = lot.cells.map((cell) => ({ ...cell }));
   const isHome = lot.typeId === 'homes';
+  // The district's style pen decides how this building will look (P-13.1). Read straight from the
+  // world so buildings.ts needs no import from districts.ts (which imports this file's type).
+  const centreX = Math.floor((lot.x0 + lot.x1) / 2);
+  const centreZ = Math.floor((lot.z0 + lot.z1) / 2);
+  const districtId = world.districtCells[world.cellIndex(centreX, centreZ)] ?? 0;
+  const districtStyle = districtId ? world.districts.find((district) => district.id === districtId)?.styleId : undefined;
   const building: BuildingRecord = {
     id,
     typeId: lot.typeId,
@@ -181,6 +195,7 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
     x1: lot.x1,
     z1: lot.z1,
     cells,
+    styleId: districtStyle ?? world.styleId,
     floors: def.floors,
     level: 1,
     state: 'constructing',
@@ -429,6 +444,10 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       needDays: Number.isFinite(Number(item.needDays)) ? Number(item.needDays) : 0,
       wrongZoneDays: Number.isFinite(Number(item.wrongZoneDays)) ? Number(item.wrongZoneDays) : 0,
       abandonedDay: Number.isFinite(Number(item.abandonedDay)) ? Number(item.abandonedDay) : 0,
+      // Phase 13: a save from before version 22 has no style, so it reads as the map's own look.
+      styleId: typeof item.styleId === 'string' && item.styleId ? item.styleId : undefined,
+      restyleTo: typeof item.restyleTo === 'string' && item.restyleTo ? item.restyleTo : null,
+      restyleDays: Number.isFinite(Number(item.restyleDays)) ? Number(item.restyleDays) : 0,
     };
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);

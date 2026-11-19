@@ -237,6 +237,32 @@ export function togglePolicy(world: TerrainWorld, id: string): PolicyResult {
 }
 
 /**
+ * Switch one of a district's own policies on or off (Phase 13, `districts.md` §2). The city-wide
+ * rows go through `togglePolicy`; this one only touches a `scope: 'district'` row and keeps the
+ * same guards — Sandbox, a row whose systems do not exist yet, and its population gate.
+ */
+export function toggleDistrictPolicy(world: TerrainWorld, districtId: number, id: string): PolicyResult {
+  const def = policyDef(id);
+  if (!def || def.kind !== 'policy') return { ok: false, reasonKey: 'msg.policies.unknown' };
+  if (def.scope !== 'district') return { ok: false, reasonKey: 'msg.policies.cityOnly' };
+  const key = String(districtId);
+  const state = world.economy.policies;
+  const current = state.districts[key] ?? [];
+  const on = current.includes(id);
+  if (!on) {
+    if (sandbox(world)) return { ok: false, reasonKey: 'msg.policies.sandbox' };
+    if (!def.built) return { ok: false, reasonKey: def.laterKey ?? 'msg.policies.later' };
+    if (!policyUnlocked(world, def)) {
+      return { ok: false, reasonKey: 'msg.lock.population', reasonVars: { n: def.unlockResidents } };
+    }
+  } else if (sandbox(world)) {
+    return { ok: false, reasonKey: 'msg.policies.sandbox' };
+  }
+  state.districts[key] = on ? current.filter((entry) => entry !== id) : [...current, id];
+  return { ok: true, on: !on };
+}
+
+/**
  * Use a decree: pay it once, put its effect in force for the day, and start its cooldown.
  * A decree is not undoable once used (§11), so this moves the treasury directly, like the close.
  */

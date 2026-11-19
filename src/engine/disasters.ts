@@ -805,6 +805,27 @@ function randomTarget(world: TerrainWorld, kind: DisasterKind, random: () => num
 }
 
 /**
+ * A disaster the scenario asks for (Phase 12, the `forcedDisasters` challenge rule): one is picked
+ * and run at once, with no weather roll and no gap, because the challenge itself is the schedule.
+ * The main use of the same helpers keeps the pick and the target exactly as fair as a random one.
+ */
+export function forceScenarioDisaster(
+  world: TerrainWorld,
+  options: { day: number; minute?: number; random?: () => number },
+): DisasterResult | null {
+  const random = options.random ?? Math.random;
+  if (!randomSlotOpen(world)) return null;
+  const kind = pickRandomKind(world, random);
+  if (!kind) return null;
+  const tile = randomTarget(world, kind, random);
+  if (!tile) return null;
+  const result = runDisaster(world, kind, tile, { day: options.day, minute: options.minute, random });
+  if (!result.ok) return null;
+  disastersOf(world).lastRandomDay = options.day;
+  return result;
+}
+
+/**
  * One roll of the random schedule: `random.toughPerYear` a year, never two inside
  * `random.minGapDays`, and never while a meteor is still waiting to land.
  */

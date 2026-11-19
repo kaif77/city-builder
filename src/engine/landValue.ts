@@ -3,6 +3,7 @@ import servicesData from '../data/services.json';
 import type { BuildingRecord } from './buildings';
 import { crimeRes, ensureCrimeGrid } from './crime';
 import { parkLandValue } from './parks';
+import { heritageFactorAt } from './heritage';
 import { cityCoverage } from './services';
 import { pollutionGrids, solveUtilities } from './utilities';
 import { CELL_METERS, type TerrainWorld } from './world';
@@ -266,7 +267,10 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
     if (state === 'abandoned') bad += rules.abandoned.value;
     if (garbage.has(building.id)) bad += rules.garbage.value;
     const bonus = cappedBonus(good) + bad;
-    const buildingValue = clamp(values[cellOf(world, building)] + bonus, 0, rules.max);
+    const cell = cellOf(world, building);
+    // A heritage district is worth +5 % to its buildings (Phase 13, `districts.md` §2).
+    const heritage = heritageFactorAt(world, cell % size, Math.floor(cell / size));
+    const buildingValue = clamp((values[cell] + bonus) * heritage, 0, rules.max);
     paintBuilding(world, values, building, buildingValue);
     byBuilding[building.id] = round1(buildingValue);
     if (building.typeId === 'homes') {

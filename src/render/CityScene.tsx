@@ -11,6 +11,7 @@ import { previewFrame } from './previewFrame';
 import { detectQuality } from './quality';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
+import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh } from './buildingMesh';
 import { buildFireMesh } from './fireMesh';
@@ -18,6 +19,14 @@ import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
 import { buildLayerMesh } from './layerMesh';
 import { layerView, type LayerId } from '../engine/layers';
+import { junctionAtCell, nodeCell } from '../engine/trafficControl';
+import {
+  VEHICLE_RULES,
+  createVehicleSim,
+  stepVehicles,
+  vehiclePoses,
+  vehicleTotals,
+} from '../engine/vehicles';
 import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/utilities';
 import { lotsOf } from '../engine/lots';
 import { PLACE_TOOL } from '../engine/placed';
@@ -64,6 +73,8 @@ interface Props extends SceneHandlers {
   homeSignal: number;
   /** Which map layer is open (Phase 4), or null for none. */
   layerId: LayerId | null;
+  /** Draw the district overlay (Phase 13): on while the Districts panel or brush is in use. */
+  showDistricts?: boolean;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
@@ -307,6 +318,31 @@ export function CityScene(props: Props) {
     zoneOverlay.renderOrder = 3;
     zoneOverlay.frustumCulled = false;
     scene.add(zoneOverlay);
+    // Districts: one flat, see-through overlay in each district's own colour (Phase 13).
+    const districtMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    const districtOverlay = new THREE.Mesh(new THREE.BufferGeometry(), districtMaterial);
+    districtOverlay.renderOrder = 3;
+    districtOverlay.frustumCulled = false;
+    scene.add(districtOverlay);
+    let districtVersion = -1;
+    const syncDistricts = () => {
+      districtOverlay.visible = propsRef.current.showDistricts === true;
+      if (!districtOverlay.visible) return;
+      if (districtVersion === world.districtRevision) return;
+      districtVersion = world.districtRevision;
+      districtOverlay.geometry.dispose();
+      districtOverlay.geometry = toGeometry(buildDistrictMesh(world));
+      needsDraw = true;
+    };
+
     let zoneVersion = -1;
     const syncZones = () => {
       // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
@@ -469,6 +505,66 @@ export function CityScene(props: Props) {
       // Low quality keeps the plain lamp posts and drops the kerb walls and bay ticks (F-2.5).
       roadMesh.geometry = toGeometry(buildRoadMesh(world, quality === 'low' ? 'low' : 'high'));
       needsDraw = true;
+    };
+
+    // ---- Visible traffic (P-11.2) ---------------------------------------
+    // One instanced box for every vehicle body and one for its cabin, so 1,000 cars still cost two
+    // draw calls. The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
+    const vehicleSim = createVehicleSim();
+    const vehicleBodyGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const vehicleCabinGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12 });
+    const vehicleCabinMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
+    const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
+    const vehicleBodies = new THREE.InstancedMesh(vehicleBodyGeo, vehicleBodyMat, maxVehicles);
+    const vehicleCabins = new THREE.InstancedMesh(vehicleCabinGeo, vehicleCabinMat, maxVehicles);
+    for (const mesh of [vehicleBodies, vehicleCabins]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.castShadow = shadows;
+      mesh.count = 0;
+      scene.add(mesh);
+    }
+    const vehicleColor = new THREE.Color();
+    const vehicleQuat = new THREE.Quaternion();
+    const vehiclePos = new THREE.Vector3();
+    const vehicleScale = new THREE.Vector3();
+    const vehicleMatrix = new THREE.Matrix4();
+    const updateVehicles = (dt: number) => {
+      stepVehicles(vehicleSim, world, dt, { zoom: rig.zoom });
+      const poses = vehiclePoses(
+        world,
+        vehicleSim,
+        (x, z) => ({ x: x - half, z: z - half }),
+        (x, z) => groundAtScene(x - half, z - half),
+      );
+      // Low quality keeps the bodies and drops the cabins (F-2.5's rule, applied to traffic).
+      const cabins = quality === 'low' ? 0 : poses.length;
+      for (let index = 0; index < poses.length; index += 1) {
+        const pose = poses[index];
+        vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw);
+        vehiclePos.set(pose.x, pose.y, pose.z);
+        vehicleScale.set(pose.width, pose.height, pose.length);
+        vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
+        vehicleBodies.setMatrixAt(index, vehicleMatrix);
+        vehicleColor.setHex(pose.color);
+        vehicleBodies.setColorAt(index, vehicleColor);
+        if (index < cabins) {
+          vehiclePos.y += pose.height * 0.42;
+          vehicleScale.set(pose.width * 0.82, pose.height * 0.42, pose.length * 0.46);
+          vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
+          vehicleCabins.setMatrixAt(index, vehicleMatrix);
+          vehicleColor.setHex(pose.color).multiplyScalar(1.25);
+          vehicleCabins.setColorAt(index, vehicleColor);
+        }
+      }
+      vehicleBodies.count = poses.length;
+      vehicleCabins.count = cabins;
+      vehicleBodies.instanceMatrix.needsUpdate = true;
+      vehicleCabins.instanceMatrix.needsUpdate = true;
+      if (vehicleBodies.instanceColor) vehicleBodies.instanceColor.needsUpdate = true;
+      if (vehicleCabins.instanceColor) vehicleCabins.instanceColor.needsUpdate = true;
+      if (poses.length > 0) needsDraw = true;
     };
 
     const rebuildChunk = (index: number) => {
@@ -1116,6 +1212,14 @@ export function CityScene(props: Props) {
       },
       world,
       rig,
+      /** How many cars and buses are on screen (browser tests, and the developer panel one day). */
+      vehicles: () => vehicleTotals(vehicleSim),
+      /** Which junction sits on a cell (browser tests of the control card). */
+      junctionAt: (cx: number, cz: number) => {
+        const nodeId = junctionAtCell(world, world.cellIndex(cx, cz));
+        const cell = nodeId ? nodeCell(world, nodeId) : null;
+        return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
+      },
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
@@ -1166,6 +1270,7 @@ export function CityScene(props: Props) {
 
       syncRoads();
       syncZones();
+      syncDistricts();
       syncLots();
       syncBuildings();
       syncServices();
@@ -1177,6 +1282,7 @@ export function CityScene(props: Props) {
       }
       syncUtilities();
       syncLayer();
+      updateVehicles(dt);
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -1266,11 +1372,19 @@ export function CityScene(props: Props) {
       trunks.dispose();
       cones.dispose();
       rounds.dispose();
+      vehicleBodies.dispose();
+      vehicleCabins.dispose();
+      vehicleBodyGeo.dispose();
+      vehicleCabinGeo.dispose();
+      vehicleBodyMat.dispose();
+      vehicleCabinMat.dispose();
       hatch.dispose();
       badBase.geometry.dispose();
       gridGeometry.dispose();
       zoneOverlay.geometry.dispose();
       zoneMaterial.dispose();
+      districtOverlay.geometry.dispose();
+      districtMaterial.dispose();
       lotMarkers.geometry.dispose();
       lotMaterial.dispose();
       fireMesh.geometry.dispose();

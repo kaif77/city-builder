@@ -2,9 +2,9 @@ import { useTranslation } from 'react-i18next';
 import type { QuestsReport } from '../engine/quests';
 
 /**
- * The quests shell (`city-info-feed.md` §2, §20) — Phase 8. The panel and the data shape exist;
- * the engine that offers, tracks and completes a quest is Phase 12's, so every row is greyed and
- * the panel says so in plain words rather than pretending a goal can be reached.
+ * The seasonal quests (`city-info-feed.md` §2, §20) — Phase 8 built the shell, Phase 12 the engine.
+ * One quest runs at a time, the one whose season it is; the panel says what to do, whether it is
+ * done and how long the season has left. A season that passed without the goal reads Expired.
  */
 
 interface Props {
@@ -25,21 +25,21 @@ export function QuestsPanel({ report, formatMoney, onClose }: Props) {
         </button>
       </header>
       <p className="panel-note">{t('quests.subtitle')}</p>
-      <p className="zone-note" data-testid="quests-coming">
-        {t('quests.coming')}
-      </p>
 
       <div className="quest-rows">
         {report.rows.map((quest) => (
-          <div key={quest.id} className="quest-row locked" data-testid={`quest-${quest.id}`} data-built={quest.built}>
+          <div
+            key={quest.id}
+            className={`quest-row quest-${quest.status}`}
+            data-testid={`quest-${quest.id}`}
+            data-status={quest.status}
+          >
             <div className="quest-head">
               <strong className="quest-name">{t(quest.nameKey)}</strong>
               <span className="quest-season">{t(`quests.season.${quest.season}`)}</span>
-              {!report.enabled ? (
-                <span className="quest-locked" data-testid={`quest-locked-${quest.id}`}>
-                  {t('quests.coming')}
-                </span>
-              ) : null}
+              <span className="quest-status" data-testid={`quest-status-${quest.id}`}>
+                {t(`quests.status.${quest.status}`)}
+              </span>
             </div>
             <p className="quest-goal">{t(quest.goalKey)}</p>
             <div className="quest-reward">
@@ -49,7 +49,9 @@ export function QuestsPanel({ report, formatMoney, onClose }: Props) {
           </div>
         ))}
       </div>
-      <p className="panel-note">{t('quests.seasonLength', { days: report.seasonDays })}</p>
+      <p className="panel-note">
+        {t('quests.seasonLength', { days: report.seasonDays })} · {t('quests.daysLeft', { days: report.daysLeft })}
+      </p>
     </section>
   );
 }

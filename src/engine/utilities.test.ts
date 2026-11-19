@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_SAVE_VERSION } from '../save/schema';
 import { CommandBus } from './commands';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
@@ -507,7 +508,7 @@ describe('utilities in saves (save version 7)', () => {
 
     const fresh = flatWorld({ size: 32 });
     const loaded = parseSave(text);
-    expect(loaded.saveVersion).toBe(19);
+    expect(loaded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     applySavedUtilities(fresh, loaded.utilities);
     applySavedPowerLines(fresh, loaded.powerLines);
     expect(fresh.utilities).toHaveLength(2);
@@ -524,7 +525,7 @@ describe('utilities in saves (save version 7)', () => {
     delete (old as unknown as Record<string, unknown>).utilities;
     delete (old as unknown as Record<string, unknown>).powerLines;
     const loaded = parseSave(JSON.stringify(old));
-    expect(loaded.saveVersion).toBe(19);
+    expect(loaded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     expect(loaded.utilities).toEqual([]);
     expect(loaded.powerLines).toEqual([]);
   });

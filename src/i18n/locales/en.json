@@ -48,6 +48,46 @@
     "districts": "Districts",
     "layers": "Layers"
   },
+  "district": {
+    "title": "Districts",
+    "list": "Your districts",
+    "empty": "No districts yet. Paint one, give it a name, and it appears here.",
+    "city": "City",
+    "cityNote": "Unpainted land belongs to the City and uses the map's own style.",
+    "newDistrict": "New district",
+    "name": "Name",
+    "namePlaceholder": "Name this district",
+    "rename": "Rename",
+    "color": "Colour",
+    "style": "Style pen",
+    "stylesTitle": "Styles",
+    "styleHint": "Pick a pen, then paint. New buildings in the district use it.",
+    "taxes": "Taxes",
+    "taxHint": "Each slider moves within 5 points of the city rate.",
+    "policies": "District policies",
+    "heritage": "Historic district",
+    "makeHeritage": "Make historic",
+    "revokeHeritage": "Revoke historic status",
+    "heritageNote": "Buildings here cannot be bulldozed, and land here is worth 5 % more.",
+    "rebuild": "Rebuild now",
+    "rebuildNote": "Re-skins this district's buildings over 7 days for 10 % of their value.",
+    "brush": "Brush",
+    "brushSize": "Size {n}",
+    "delete": "Delete district",
+    "deleteConfirm": "Delete {name}? Its tiles go back to the City.",
+    "mergeConfirm": "{name} already exists. Merge this district into it?",
+    "population": "{n} people",
+    "jobs": "{n} jobs",
+    "cells": "{n} tiles",
+    "hideNames": "Hide names",
+    "showNames": "Show names",
+    "hint": "Paint tiles with the district brush. Click a district card to edit it.",
+    "manager": "District manager",
+    "managerLocked": "Unlocks at 6,000 residents.",
+    "managerLater": "District policies arrive with their own systems in a later update.",
+    "lockedStyle": "Locked",
+    "close": "Close"
+  },
   "panel": {
     "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
@@ -217,6 +257,7 @@
       "unknown": "That loan is not here any more."
     },
     "policies": {
+      "cityOnly": "That policy belongs to a district, not the whole city.",
       "cooldown": "Available again in {days} days.",
       "conflict": "{a} and {b} work against each other.",
       "district": "District policies arrive with the districts update.",
@@ -233,6 +274,19 @@
     "city": {
       "nameEmpty": "Give your city a name.",
       "nameLong": "That name is too long ({max} letters max)."
+    },
+    "districts": {
+      "nameEmpty": "Give the district a name.",
+      "nameLong": "District names are 24 letters max.",
+      "nameTaken": "Another district already has that name.",
+      "tooMany": "You've reached 64 districts.",
+      "unknown": "That district no longer exists.",
+      "mergeSame": "A district cannot merge into itself.",
+      "already": "Every one of those tiles is already in this district.",
+      "heritageNeedBuilding": "Point at an old building to start a historic district.",
+      "tooYoung": "Only buildings 30+ years old can start a historic district.",
+      "managerLater": "The district manager arrives in a later update.",
+      "styleLocked": "That style isn't unlocked yet."
     },
     "wizard": {
       "sizeNotOffered": "This map does not offer that size.",
@@ -371,6 +425,30 @@
       "restoreClosed": "The city can no longer be put back.",
       "fireLimit": "The city already has as many fires as it can handle.",
       "unknown": "That disaster is gone."
+    },
+    "transit": {
+      "needsRoad": "Stops go along a road.",
+      "needsStop": "Click a bus stop on the map.",
+      "twoStops": "A line needs at least 2 stops.",
+      "stopHere": "There is already a stop here.",
+      "stopGone": "A stop is gone: the line passes by.",
+      "noRoute": "No road joins these stops.",
+      "tooManyLines": "The city already has as many bus lines as it can run.",
+      "tooSteep": "Too steep for trams.",
+      "sameLevel": "Tracks at the same depth must meet at a station."
+    },
+    "control": {
+      "needsJunction": "Traffic control stands on a junction.",
+      "needsArms": "This junction has too few arms for that.",
+      "onBridge": "Traffic control can't stand on a bridge.",
+      "already": "That is already here.",
+      "taken": "This arm already carries a control."
+    },
+    "modes": {
+      "noDowngrade": "A Sandbox city can't become Classic."
+    },
+    "scenario": {
+      "locked": "This scenario doesn't allow that."
     }
   },
   "demo": {
@@ -482,7 +560,20 @@
     "mapArrowHint": "Use the arrows, swipe the picture or pick a card below.",
     "mapCount": "{current} of {total}",
     "prevMap": "Previous map",
-    "nextMap": "Next map"
+    "nextMap": "Next map",
+    "tabFree": "Free play",
+    "tabScenarios": "Scenarios",
+    "tabChallenges": "Challenges",
+    "scenariosTitle": "Campaigns",
+    "scenariosHint": "A campaign is three stages. Each stage has goals, a deadline and an optional bonus goal.",
+    "challengesTitle": "Challenges",
+    "challengesHint": "One rule or one crisis, and a shorter run. The Daily Challenge is the same city for everyone today.",
+    "scenarioMeta": "{stages} stages · {money} Coins",
+    "dailyPlay": "Play today's Daily Challenge",
+    "dailyToday": "Seed date: {date}",
+    "dailyStreak": "Streak: {streak} days",
+    "dailyBest": "today's best {score}",
+    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak."
   },
   "map": {
     "greenValley": {
@@ -543,7 +634,14 @@
     "tough": "Tough",
     "sandboxDesc": "Unlimited money, no locks and free terrain edits.",
     "classicDesc": "100,000 Coins and the normal rules.",
-    "toughDesc": "50,000 Coins and terrain edits cost 1.5× more."
+    "toughDesc": "50,000 Coins and terrain edits cost 1.5× more.",
+    "scenario": "Scenario",
+    "scenarioDesc": "A story campaign, a challenge, or the Daily Challenge.",
+    "switchHint": "You can turn this Classic city into a Sandbox city. That cannot be undone.",
+    "switchWarn": "Sandbox means unlimited money and no failure. The city keeps everything it built, but it can never become Classic again.",
+    "switchButton": "Turn this city into Sandbox",
+    "switchConfirm": "Yes, make it Sandbox",
+    "switched": "This city is a Sandbox city now."
   },
   "difficulty": {
     "casual": "Casual",
@@ -646,6 +744,10 @@
   },
   "toast": {
     "undo": "Undone",
+    "busStop": "Bus stop built · {price}",
+    "busLine": "Bus line opened",
+    "busLineDeleted": "Bus line closed",
+    "busStopRemoved": "Stop taken off the line",
     "undone": "Undone: {name}",
     "redo": "Redone",
     "terrainChanged": "Land changed",
@@ -737,6 +839,8 @@
     "zone": "Zone",
     "dezone": "Zone cleared",
     "zoneDecay": "Idle lot cleared",
+    "district": "District painted",
+    "districtCleared": "District cleared",
     "place": "Building",
     "stretch": "Stretch",
     "wing": "Wing",
@@ -1183,6 +1287,18 @@
         "2": "Upscale land",
         "3": "Elite land"
       }
+    },
+    "traffic": {
+      "name": "Traffic",
+      "sentence": "Every street is coloured by how busy it is in the rush hour. Busy streets slow the trip to work down.",
+      "headline": "The commute averages {average} min · {n} of {total} streets are busy",
+      "build": "Open transport…",
+      "legend": {
+        "0": "Clear",
+        "1": "Busy",
+        "2": "Slow",
+        "3": "Jammed"
+      }
     }
   },
   "stage": {
@@ -1559,7 +1675,12 @@
       "disasterEarthquake": "An earthquake has shaken the city. Streets are broken and fires have started.",
       "disasterMeteor": "A meteor has landed. The crater will take work to clear.",
       "disasterFlood": "The water is up. {n} buildings are closed for three days.",
-      "disasterRecovered": "The last ruin is cleared. The city is whole again."
+      "disasterRecovered": "The last ruin is cleared. The city is whole again.",
+      "busLine": "New bus line open. If it runs where people live, they will leave the car at home.",
+      "jam": "{n} streets are busy tonight. A wider road or a bus line would give people a way round.",
+      "disconnected": "Some homes have no street at all. Their people cannot reach a job until one is built.",
+      "scenarioStage": "Stage cleared in {stage}. The council has more to ask of you.",
+      "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it."
     }
   },
   "advisor": {
@@ -1607,13 +1728,12 @@
   "quests": {
     "title": "Quests",
     "subtitle": "Seasonal goals with a small reward.",
-    "coming": "The engine that offers and tracks these arrives in a later phase. The goals below are the shape it will use, and no reward can be claimed yet.",
     "seasonLength": "A season lasts {days} days.",
     "status": {
-      "offered": "Offered",
-      "active": "Active",
+      "offered": "Coming up",
+      "active": "Running",
       "done": "Done",
-      "expired": "Expired"
+      "expired": "Missed"
     },
     "reward": "Reward {amount}",
     "season": {
@@ -1641,7 +1761,9 @@
       "name": "A green winter",
       "goal": "Put a park within reach of every home.",
       "reward": "A parks grant for the new year."
-    }
+    },
+    "toastPaid": "Quest done: {amount} Coins added.",
+    "daysLeft": "{days} days left in this season"
   },
   "city": {
     "title": "The city",
@@ -1897,5 +2019,267 @@
     "unlock": "Unlock everything",
     "hint": "Ctrl+Shift+D opens and closes this panel.",
     "nextNone": "Nothing rolled — no random disaster this time."
+  },
+  "traffic": {
+    "panel": {
+      "title": "Transport",
+      "tab": {
+        "bus": "Bus",
+        "controls": "Controls"
+      },
+      "close": "Close",
+      "placeStop": "Place a bus stop",
+      "newLine": "New line",
+      "claim": "Click each stop in order, then press Finish.",
+      "finish": "Finish line",
+      "cancel": "Cancel",
+      "stops": "Bus stops",
+      "lines": "Bus lines",
+      "noLines": "No bus lines yet. Place two stops and press New line.",
+      "coverage": "{percent} % of residents have a stop within a short walk.",
+      "riders": "{n} riders a day",
+      "stopPrice": "{cost} a stop",
+      "stop": "Stop {n}"
+    },
+    "line": {
+      "name": "Line {n}",
+      "buses": "Buses",
+      "fare": "Fare",
+      "headway": "Every {minutes} min",
+      "riders": "{n} riders a day",
+      "load": "{percent} % full",
+      "fares": "{amount} a day in fares",
+      "cost": "{amount} a day to run",
+      "waiting": "{n} waiting now",
+      "status": {
+        "active": "Running",
+        "paused": "Paused",
+        "suspended": "Not running",
+        "draft": "Needs stops"
+      },
+      "pause": "Pause line",
+      "resume": "Resume line",
+      "delete": "Delete line",
+      "removeStop": "Take off the line",
+      "freeFare": "Free"
+    },
+    "control": {
+      "signal": "Signal",
+      "stop": "Stop sign",
+      "giveWay": "Give-way sign",
+      "noLeftTurn": "No left turn",
+      "remove": "Remove",
+      "heading": "Traffic control",
+      "pick": "Click a junction on the map to set what stands on its arms.",
+      "none": "Nothing here yet.",
+      "signals": "{n} signals",
+      "stops": "{n} stop signs",
+      "giveWays": "{n} give-way signs",
+      "set": "Set",
+      "arm": "Arm {n}",
+      "vehicles": "Service vehicles",
+      "response": "{minutes} min",
+      "hint": "Each arm carries one control. Remove puts it back the way it was."
+    },
+    "layer": {
+      "name": "Traffic",
+      "clear": "Clear",
+      "busy": "Busy",
+      "slow": "Slow",
+      "jammed": "Jammed",
+      "headline": "The commute to work",
+      "average": "{minutes} min average",
+      "busyStreets": "{percent} % of streets busy",
+      "free": "Free"
+    },
+    "advice": {
+      "clear": "Traffic is flowing well.",
+      "busy": "Some streets are getting busy. A wider road or a bus line would help.",
+      "jammed": "Traffic is jammed. Widen the road or give people another way to travel.",
+      "parking": "Parking is short. Curbside parking and parking lots will help.",
+      "disconnected": "Some homes have no street, so their people cannot reach work."
+    },
+    "kind": {
+      "sedan": "Sedan",
+      "hatchback": "Hatchback",
+      "suv": "SUV",
+      "sports": "Sports car",
+      "van": "Van",
+      "truck": "Truck",
+      "police": "Police car",
+      "fire": "Fire engine",
+      "ambulance": "Ambulance",
+      "garbage": "Garbage truck",
+      "hearse": "Hearse"
+    }
+  },
+  "scenario": {
+    "card": {
+      "stage": "Stage {current} of {total}",
+      "holding": "holding… {hours} h to go",
+      "bonus": "Optional goals",
+      "stars": "{stars} of 3 stars",
+      "hoursLeft": "{hours} h left",
+      "overtime": "Past the deadline: this stage can still be won, but its star is gone.",
+      "brief": "Read the brief"
+    },
+    "popup": {
+      "begin": "Begin",
+      "continue": "Close",
+      "later": "Decide later",
+      "stageOf": "Stage {current} of {total}",
+      "deadline": "{hours} game hours to finish it",
+      "forkTitle": "A fork in the road",
+      "forkMoney": "+{amount} Coins",
+      "forkLocked": "This choice is saved and cannot be changed.",
+      "cleared": "Cleared",
+      "clearedText": "The city's yours, keep playing.",
+      "keepPlaying": "Keep playing",
+      "freePlay": "Leave and keep the city",
+      "failed": "Out of time",
+      "failedText": "The stage gave you {hours} game hours and they ran out. Try again from the start.",
+      "retry": "Try again",
+      "dailyDone": "Today's challenge is done",
+      "score": "Score: {score}"
+    },
+    "toast": {
+      "overtime": "The deadline passed: this stage can still be won, but its star is gone.",
+      "freePlay": "You are playing this city as free play now."
+    },
+    "title": "Scenarios",
+    "goal": {
+      "populationAtLeast": "Grow to {value} residents",
+      "treasuryAtLeast": "Hold {value} Coins in the treasury",
+      "netPerDayAtLeast": "Earn {value} Coins a day",
+      "debtBelow": "Owe no more than {value} Coins",
+      "approvalAtLeast": "Reach {value}% approval",
+      "trafficJamBelow": "Keep jammed streets under {value}%",
+      "waterOkFor": "Give every home clean water",
+      "noAbandoned": "Let no building stand abandoned",
+      "avgTaxAtMost": "Keep the average tax at or below {value}%",
+      "serviceCoverageAtLeast": "Cover {value}% of homes with {service}",
+      "budgetPositiveFor": "Keep the day in the black"
+    },
+    "daily": {
+      "name": "The Daily Tide",
+      "desc": "One city, the same for everyone today. Grow it, keep it happy and finish it before the day runs out."
+    },
+    "riverBend": {
+      "name": "River Bend",
+      "desc": "A single street by a river wants to become a town. Steady hands, small purses.",
+      "cover": "RB",
+      "s1": {
+        "title": "The first street",
+        "intro": "The council has one road, a small purse and a river between two hills. Give people a reason to stay."
+      },
+      "s2": {
+        "title": "Crossing town",
+        "intro": "Word got out. Families are coming, and a town that cannot read or learn will not keep them."
+      },
+      "s3": {
+        "title": "The mill",
+        "intro": "The mill wants the north bank. Factories pay, and factories need people."
+      },
+      "fork": {
+        "prompt": "The mill owner and the resort developer both want the riverbank. Only one can have it.",
+        "mill": {
+          "label": "Back the mill",
+          "desc": "Industry, jobs and a bigger purse.",
+          "intro": "The mill is yours. Smoke on the north bank, wages on both."
+        },
+        "resort": {
+          "title": "The river resort",
+          "label": "Back the resort",
+          "desc": "Cleaner air, more visitors, more money now.",
+          "intro": "The resort is yours. Boats on the water and money at the door."
+        }
+      }
+    },
+    "harbourWatch": {
+      "name": "Harbour Watch",
+      "desc": "Ships are coming. Keep the docks calm, the streets clear and the night watch awake.",
+      "cover": "HW",
+      "s1": {
+        "title": "The ship arrives",
+        "intro": "The first ship docks this week. A port with nobody watching it becomes a port nobody visits."
+      },
+      "s2": {
+        "title": "Dock crowd",
+        "intro": "Stevedores, carts and shoppers share one road. Somebody has to keep it moving."
+      },
+      "s3": {
+        "title": "Night watch",
+        "intro": "The harbour never sleeps. Neither can the watch, and neither can the town behind it."
+      },
+      "fork": {
+        "prompt": "The harbour board offers you a choice: a bigger watch, or a festival to bring the crowds back.",
+        "patrol": {
+          "label": "Fund the night patrol",
+          "desc": "Safer streets, no extra money.",
+          "intro": "The night patrol walks the docks. Lanterns on every corner."
+        },
+        "festival": {
+          "label": "Hold the harbour festival",
+          "desc": "A purse now, a busier town after.",
+          "intro": "The festival is on. Music, lamps and crowds on the quay."
+        }
+      }
+    },
+    "highPlains": {
+      "name": "High Plains",
+      "desc": "Dry ground and hard winters. Water, wind and patience build this one.",
+      "cover": "HP",
+      "s1": {
+        "title": "Dry land",
+        "intro": "The wells are shallow and the wind is constant. Water first, everything else after."
+      },
+      "s2": {
+        "title": "Windbreak",
+        "intro": "The town is growing where nothing grew before. Keep it fed and keep it sheltered."
+      },
+      "s3": {
+        "title": "Skyline",
+        "intro": "Half the plains are watching now. Show them a city, not a camp."
+      },
+      "fork": {
+        "prompt": "The bank offers a loan to grow fast, and the farmers ask you to keep the town small and steady.",
+        "growth": {
+          "label": "Grow fast",
+          "desc": "Money now, more mouths to feed.",
+          "intro": "The loan is signed. Cranes on the skyline before the snow."
+        },
+        "steady": {
+          "label": "Keep it steady",
+          "desc": "No debt, no promises.",
+          "intro": "You promised the farmers slow growth. The town breathes easier."
+        }
+      }
+    },
+    "noCredit": {
+      "name": "No Credit",
+      "desc": "The bank has closed its doors to this town. Every coin has to be earned.",
+      "cover": "NC"
+    },
+    "rushHour": {
+      "name": "Rush Hour",
+      "desc": "A busy town with one road in. Keep the traffic moving.",
+      "cover": "RH"
+    },
+    "flatPurse": {
+      "name": "Flat Purse",
+      "desc": "Taxes are capped by the charter. Build a town that pays for itself at a low rate.",
+      "cover": "FP"
+    },
+    "stormSeason": {
+      "name": "Storm Season",
+      "desc": "The sky has it in for this valley. Build back every time it hits.",
+      "cover": "SS"
+    },
+    "rule": {
+      "noLoans": "No loans: the bank will not lend in this challenge.",
+      "jamWatch": "The traffic report is watched: keep jammed streets under the goal line.",
+      "taxCap": "Charter cap: no tax slider may go above {value}%.",
+      "forcedDisasters": "Storm season: a disaster strikes every {hours} game hours."
+    }
   }
 }

@@ -408,6 +408,66 @@
       "likes": 12,
       "reposts": 3,
       "textKey": "feed.post.disasterRecovered"
+    },
+    {
+      "id": "busLine",
+      "persona": "advisor_transport",
+      "trigger": "busLine",
+      "severity": 1,
+      "cooldownDays": 1,
+      "likes": 26,
+      "reposts": 5,
+      "textKey": "feed.post.busLine"
+    },
+    {
+      "id": "jam",
+      "persona": "advisor_transport",
+      "trigger": "jam",
+      "severity": 2,
+      "cooldownDays": 5,
+      "vars": [
+        "n"
+      ],
+      "likes": 18,
+      "reposts": 4,
+      "textKey": "feed.post.jam"
+    },
+    {
+      "id": "disconnected",
+      "persona": "citizen_ray",
+      "trigger": "disconnected",
+      "severity": 2,
+      "cooldownDays": 5,
+      "likes": 15,
+      "reposts": 3,
+      "textKey": "feed.post.disconnected"
+    },
+    {
+      "id": "scenarioStage",
+      "persona": "cityhall",
+      "trigger": "scenarioStage",
+      "severity": 1,
+      "cooldownDays": 0,
+      "vars": [
+        "stage"
+      ],
+      "likes": 22,
+      "reposts": 4,
+      "textKey": "feed.post.scenarioStage"
+    },
+    {
+      "id": "scenarioCleared",
+      "persona": "cityhall",
+      "trigger": "scenarioCleared",
+      "severity": 2,
+      "cooldownDays": 0,
+      "once": true,
+      "vars": [
+        "stars"
+      ],
+      "likes": 41,
+      "reposts": 9,
+      "textKey": "feed.post.scenarioCleared"
     }
   ]
 }

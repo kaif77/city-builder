@@ -15,6 +15,11 @@ import { defaultPolicies } from '../engine/policies';
 import type { IndustryState } from '../engine/industry';
 import type { TownsState, TradeState } from '../engine/region';
 import type { SavedDisasters } from '../engine/disasters';
+import type { TransitState } from '../engine/transit';
+import type { TrafficControl } from '../engine/trafficControl';
+import type { ScenarioState } from '../engine/scenarios';
+import type { QuestState } from '../engine/quests';
+import type { SavedDistricts } from '../engine/districts';
 import budgetConfig from '../data/budget.json';
 
 export const CURRENT_SAVE_VERSION = savesConfig.currentVersion;
@@ -98,6 +103,21 @@ export type SavedTowns = TownsState | null;
 /** Save version 19: the disasters running, wrecked street tiles, flooded homes (Phase 10). */
 export type SavedDisasterBlock = SavedDisasters | null;
 
+/** Save version 20: the bus stops and bus lines (Phase 11, P-11.4). */
+export type SavedTransit = TransitState | null;
+
+/** Save version 20: signals, stop signs, give-way signs and no-left-turns (P-11.3). */
+export type SavedTrafficControls = TrafficControl[] | null;
+
+/** Save version 21: the campaign, challenge or daily the city is playing (Phase 12). */
+export type SavedScenario = ScenarioState | null;
+
+/** Save version 21: the quest season and the rewards already paid (Phase 12, P-12.7). */
+export type SavedQuests = QuestState | null;
+
+/** Save version 22: the named districts and the cell each belongs to (Phase 13, P-13.2). */
+export type SavedDistrictBlock = SavedDistricts | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -130,6 +150,13 @@ export interface SaveData {
   trade: SavedTrade;
   towns: SavedTowns;
   disasters: SavedDisasterBlock;
+  transit: SavedTransit;
+  trafficControls: SavedTrafficControls;
+  scenario: SavedScenario;
+  quests: SavedQuests;
+  districts: SavedDistrictBlock;
+  /** Parking counts per building (P-11.2); the cars themselves are redrawn from the flows. */
+  parkedCars: Record<string, number>;
   budget: SavedBudget;
   loans: unknown[];
   time: ClockState;
@@ -181,6 +208,12 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     trade: null,
     towns: null,
     disasters: null,
+    transit: null,
+    trafficControls: null,
+    scenario: null,
+    quests: null,
+    districts: null,
+    parkedCars: {},
     budget: {
       treasury: overrides.money ?? 100000,
       economy: {

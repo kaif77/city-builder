@@ -10,8 +10,10 @@ import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
 import { FAILURE } from './ladder';
 import { ensureLandValue, landValueGeneration, landValueOf } from './landValue';
+import { trafficReport } from './traffic';
 import { populationReport } from './population';
 import { policyApproval } from './policies';
+import { heritageApprovalPenalty } from './districts';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
@@ -242,6 +244,8 @@ function buildingHappinessWithGrid(
   // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
   // to the mood like a policy, and it is always derived from the graduates, never stored.
   const education = educationApprovalBonus(world);
+  // Revoking a heritage district costs everyone 3 points for that one day (Phase 13).
+  const heritage = heritageApprovalPenalty(world);
   const happiness = clamp(
     APPROVAL.base +
       reasons.taxes +
@@ -255,6 +259,7 @@ function buildingHappinessWithGrid(
       reasons.commute +
       education +
       policyApproval(world) +
+      heritage +
       ladder,
     APPROVAL.min,
     APPROVAL.max,
@@ -310,6 +315,10 @@ function cacheKey(world: TerrainWorld): string {
     world.educationRevision,
     world.deathcareRevision,
     landKey,
+    world.roads.version,
+    world.transitVersion,
+    world.trafficControlVersion,
+    world.wreckedCells.size,
   ].join(':');
 }
 
@@ -324,7 +333,10 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const grid = hasPollutionSource(world) ? pollutionGrids(world, { rain: false }) : null;
   // One commute number for the city, and one line per building, so nothing is measured twice.
   const crowd = populationReport(world);
-  const commuteMinutes = crowd.commuteMinutes;
+  // The reported commute is the **congested** one (traffic.md §2; DECISIONS 2026-11-19, answer 4a). The
+  // job model above keeps its free-flow measure, so a jam makes people crosser without costing a job.
+  const traffic = crowd.employed > 0 ? trafficReport(world) : null;
+  const commuteMinutes = traffic && traffic.roadCells > 0 ? traffic.commuteMinutes : crowd.commuteMinutes;
   const totals = emptyReasons();
   let weight = 0;
   let happiness = 0;

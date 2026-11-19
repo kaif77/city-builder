@@ -8,6 +8,7 @@ import { parkReport, parksCoverage } from './parks';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
 import { pollutionGrids, solveUtilities } from './utilities';
+import { trafficAdviceKey, trafficLayerValue, trafficReport } from './traffic';
 
 /**
  * The Phase 4 map layers (map-layers.md): Power, Water, Sewage, Garbage, Smog and Dirty water.
@@ -30,7 +31,8 @@ export type LayerId =
   | 'health'
   | 'parks'
   | 'education'
-  | 'landValue';
+  | 'landValue'
+  | 'traffic';
 
 export interface LayerDef {
   id: LayerId;
@@ -66,6 +68,8 @@ export interface LayerView {
   max: number;
   /** Cells to pin as the worst spots. */
   pins: Array<{ x: number; z: number }>;
+  /** An extra line of advice (the traffic layer's own), as an i18n key. */
+  adviceKey?: string;
 }
 
 const EMPTY = new Float32Array(0);
@@ -335,6 +339,50 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
       res,
       max: 1,
       pins,
+    };
+  }
+
+  if (id === 'traffic') {
+    // Traffic (P-11.6): every road cell is tinted from clear to jammed, and the worst cells are
+    // pinned. The layer is rebuilt only when the open layer redraws, so it always shows today's flows.
+    const report = trafficReport(world);
+    const toGrid = (x: number, z: number) => {
+      const gx = Math.min(res - 1, Math.max(0, Math.floor((x / world.size) * res)));
+      const gz = Math.min(res - 1, Math.max(0, Math.floor((z / world.size) * res)));
+      return gz * res + gx;
+    };
+    for (const index of world.roadCells) {
+      const { x, z } = world.cellFromIndex(index);
+      grid[toGrid(x, z)] = Math.max(0, trafficLayerValue(world, index));
+    }
+    if (report.worst) {
+      const spot = world.cellFromIndex(report.worst.cell);
+      pins.push({ x: spot.x, z: spot.z });
+    }
+    for (const [cell, factor] of report.factors) {
+      if (pins.length >= 8) break;
+      if (factor < 1.6) continue;
+      const spot = world.cellFromIndex(cell);
+      pins.push({ x: spot.x, z: spot.z });
+    }
+    return {
+      id,
+      def,
+      // "busy" is what the legend shows (clear → busy → slow → jammed), so the headline counts the
+      // same cells the player can see tinted. Jammed cells stay in `extra` for a reader that wants them.
+      n: report.busyCells,
+      total: report.roadCells,
+      extra: {
+        average: Math.round(report.commuteMinutes * 10) / 10,
+        busy: Math.round(report.busyShare * 100),
+        jammed: report.jammedCells,
+        parking: report.parking.short,
+      },
+      grid,
+      res,
+      max: 1,
+      pins,
+      adviceKey: trafficAdviceKey(report),
     };
   }
 

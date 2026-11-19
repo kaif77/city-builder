@@ -14,6 +14,7 @@ import {
   type LoanRecord,
 } from './loans';
 import { advanceWarning, type WarningDay } from './ladder';
+import { taxCapOf } from './scenarioRules';
 import { serviceCard, serviceDef, serviceUpkeep } from './services';
 import {
   defaultPolicies,
@@ -21,9 +22,9 @@ import {
   loadPolicies,
   policiesDailyCost,
   policiesToSave,
-  policyTaxShift,
   type PolicyState,
 } from './policies';
+import { districtIdOfBuilding, effectiveTaxRate } from './districts';
 import { demandFor, type BuildingRecord, type Demand } from './buildings';
 import { shopIncomeShare } from './industry';
 import { exportSurplus, tradeNet } from './region';
@@ -142,9 +143,6 @@ export interface TaxBreakdown {
  * multiplier, the tax base and the slider's points. A building still going up pays nothing.
  */
 export function collectTaxes(world: TerrainWorld): TaxBreakdown {
-  const rates = world.economy.taxRates;
-  // A running Tax Holiday takes points off every slider for its one day (policies.md §19).
-  const shift = policyTaxShift(world);
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
   // Empty shelves halve what the shops pay (spec §8, approved): one shared warehouse for the city.
   const shopShare = shopIncomeShare(world);
@@ -152,7 +150,9 @@ export function collectTaxes(world: TerrainWorld): TaxBreakdown {
     if (building.state === 'constructing') continue;
     const zone = taxZoneOf(building);
     const people = building.typeId === 'homes' ? building.residents : building.jobs;
-    const rate = Math.min(budgetConfig.taxes.maxRate, Math.max(0, rates[zone] + shift));
+    // The city rate, the district's own points and any running Tax Holiday, in one place: the rate
+    // the district panel shows is the rate this charges (P-13.2, `districts.md` §8).
+    const rate = effectiveTaxRate(world, zone, districtIdOfBuilding(world, building));
     if (people <= 0 || rate <= 0) continue;
     const share = zone === 'shops' ? shopShare : 1;
     byZone[zone] += people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * share;
@@ -354,7 +354,10 @@ export function taxAngers(rate: number): boolean {
 
 /** Set one slider. The value is rounded and kept inside the approved 0–30 range. */
 export function setTaxRate(world: TerrainWorld, zone: TaxZone, rate: number): number {
-  const next = clampRate(rate, world.economy.taxRates[zone]);
+  // A challenge may cap every slider by its charter (Phase 12, the `taxCap` rule).
+  const cap = taxCapOf(world);
+  const wanted = cap === null ? rate : Math.min(cap, rate);
+  const next = clampRate(wanted, world.economy.taxRates[zone]);
   world.economy.taxRates[zone] = next;
   return next;
 }

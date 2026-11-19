@@ -25,7 +25,7 @@ export function ToolPanel({ categoryId, armed, onArm, onClose, onOpenPanel }: Pr
         <div className="panel-body">
           <p className="panel-title">{t('panel.moreTitle')}</p>
           <div className="panel-actions">
-            <button type="button" onClick={() => onOpenPanel('districts')}>
+            <button type="button" data-testid="panel-open-districts" onClick={() => onOpenPanel('districts')}>
               {t('panel.openDistricts')}
             </button>
             <button type="button" onClick={() => onOpenPanel('layers')}>

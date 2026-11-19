@@ -265,6 +265,35 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 21 -> 22: the districts (Phase 13, P-13.2). A version 21 city has no named districts, so every
+  // cell belongs to the City and nothing it built changes; the district block is the only new field.
+  21: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 22;
+    if (next.districts === undefined) next.districts = null;
+    return next;
+  },
+  // 20 -> 21: the scenario runner and the quest season (Phase 12). A version 20 city is playing
+  // free play and has earned no quest reward, which is exactly what it was doing; nothing it
+  // built, spent or unlocked changes.
+  20: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 21;
+    if (next.scenario === undefined) next.scenario = null;
+    if (next.quests === undefined) next.quests = null;
+    return next;
+  },
+  // 19 -> 20: traffic control, buses and parking counts (Phase 11). A version 19 city has no stops, no
+  // lines and no signals, which is exactly what a city that never had them looks like; the traffic
+  // flows themselves are never saved, so nothing else has to move.
+  19: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 20;
+    if (next.transit === undefined) next.transit = null;
+    if (next.trafficControls === undefined) next.trafficControls = null;
+    if (next.parkedCars === undefined) next.parkedCars = {};
+    return next;
+  },
   // 18 -> 19: the disasters (Phase 10). A version 18 city has nothing wrecked, flooded or warned,
   // which is the honest reading of a town whose disasters were never simulated.
   18: (save) => {

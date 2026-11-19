@@ -57,6 +57,8 @@ export type FeedTrigger =
   | 'blockedLot'
   | 'sandboxMoney'
   | 'dealRequest'
+  | 'scenarioStage'
+  | 'scenarioCleared'
   | 'neighbourNews'
   | 'shelvesEmpty'
   // Phase 10: one post per disaster, and one when the last ruin is cleared.
@@ -65,7 +67,11 @@ export type FeedTrigger =
   | 'disasterEarthquake'
   | 'disasterMeteor'
   | 'disasterFlood'
-  | 'disasterRecovered';
+  | 'disasterRecovered'
+  // Phase 11: a new bus line, a jam and a neighbourhood with no way out.
+  | 'busLine'
+  | 'jam'
+  | 'disconnected';
 
 export interface Persona {
   id: string;

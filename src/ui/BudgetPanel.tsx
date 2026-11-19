@@ -49,10 +49,14 @@ interface Props {
   onPayOff: (loanId: string) => void;
   onTogglePolicy: (id: string) => void;
   onUseDecree: (id: string) => void;
+  /** Classic → Sandbox, one way (game-modes.md §21). Only offered in Classic. */
+  onSwitchToSandbox?: () => void;
   onClose: () => void;
 }
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'policies';
+
+
 
 /**
  * The Budget panel (P-5.2 taxes, P-5.3 funding, P-5.5 loans). The panel only reports the pick; the
@@ -81,12 +85,15 @@ export function BudgetPanel({
   onPayOff,
   onTogglePolicy,
   onUseDecree,
+  onSwitchToSandbox,
   onClose,
 }: Props) {
   const { t } = useTranslation();
   // The panel opens on the summary (budget-taxes §5), which is the tax tab in Sandbox because a
   // Sandbox city has no money to summarise.
   const [tab, setTab] = useState<Tab>('overview');
+  /** The one-way switch asks once (§11): the first press only shows what it will do. */
+  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   const sandbox = mode === 'sandbox' || money === null;
   const angry = TAX_ZONES.some((zone) => taxAngers(rates[zone]));
   const grumbles = grumbling(funding);
@@ -106,6 +113,26 @@ export function BudgetPanel({
           {t('common.close')}
         </button>
       </header>
+
+      {mode === 'classic' && onSwitchToSandbox ? (
+        <div className="mode-switch" data-testid="mode-switch">
+          <p className="panel-note">{t(confirmingSwitch ? 'mode.switchWarn' : 'mode.switchHint')}</p>
+          {confirmingSwitch ? (
+            <div className="chip-row">
+              <button type="button" className="danger" onClick={onSwitchToSandbox} data-testid="mode-switch-confirm">
+                {t('mode.switchConfirm')}
+              </button>
+              <button type="button" onClick={() => setConfirmingSwitch(false)} data-testid="mode-switch-cancel">
+                {t('common.cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmingSwitch(true)} data-testid="mode-switch-button">
+              {t('mode.switchButton')}
+            </button>
+          )}
+        </div>
+      ) : null}
 
       <div className="budget-tabs" role="tablist">
         {tabs.map((entry) => (

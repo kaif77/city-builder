@@ -20,8 +20,13 @@ import type { ProgressionState } from './progression';
 import type { IndustryState } from './industry';
 import type { TownsState, TradeState } from './region';
 import type { DisasterState } from './disasters';
+import type { TransitState } from './transit';
+import type { TrafficControl } from './trafficControl';
+import type { ScenarioState } from './scenarios';
+import type { QuestState } from './quests';
+import type { DistrictRecord } from './districts';
 
-export type ModeId = 'sandbox' | 'classic' | 'tough';
+export type ModeId = 'sandbox' | 'classic' | 'tough' | 'scenario';
 export type DifficultyId = 'casual' | 'advanced';
 
 export interface TileCoord {
@@ -168,6 +173,14 @@ export class TerrainWorld {
   readonly buildingCells = new Map<number, Occupant>();
   /** Zone bytes: 0 = unzoned, otherwise `(typeIndex + 1) << 4 | densityIndex` (zones.ts). */
   readonly zones: Uint8Array;
+  /**
+   * Districts (Phase 13): one district number per cell, 0 for the City's own unpainted land, plus
+   * the district records themselves. Always allocated, so every read is cheap; saved in version 22.
+   */
+  districts: DistrictRecord[] = [];
+  readonly districtCells: Uint16Array;
+  nextDistrictId = 1;
+  private districtRevisionCounter = 0;
   /** Lots worked out from the zone bytes (lots.ts). Rebuilt only when something they read changes. */
   lots: ZoneLot[] = [];
   lotsDirty = true;
@@ -203,6 +216,32 @@ export class TerrainWorld {
    * from `disasters.wrecked` on load; never saved on its own.
    */
   readonly wreckedCells = new Set<number>();
+  /**
+   * Bus stops and lines (Phase 11, P-11.4). Made on first use, so a save from before version 20 loads
+   * with no bus. Saved.
+   */
+  transit: TransitState | null = null;
+  /** Bumped on every bus edit, so the traffic model knows its report is stale. Not saved. */
+  transitVersion = 0;
+  /** Signals, stop signs, give-way signs and no-left-turns (Phase 11, P-11.3). Saved. */
+  trafficControls: TrafficControl[] | null = null;
+  /** Bumped on every control edit, so the traffic model knows its report is stale. Not saved. */
+  trafficControlVersion = 0;
+  /**
+   * How many cars are parked at each building's kerb (Phase 11, P-11.2). Only counts are kept; the
+   * cars themselves are drawn from the flows. Saved.
+   */
+  parkedCars: Record<string, number> = {};
+  /**
+   * The campaign, challenge or Daily Challenge the city is playing (Phase 12). Null in free play,
+   * which is every city built before version 21. Saved.
+   */
+  scenario: ScenarioState | null = null;
+  /**
+   * The seasonal quest engine (Phase 12, P-12.7): the season and the rewards already paid. Made on
+   * first use, so a save from before it needs no migration step of its own. Saved.
+   */
+  quests: QuestState | null = null;
   /** Who is ill in which building, and for how many days nobody has treated them (P-6.6). Saved. */
   health: HealthRecord[] = [];
   /** Every home's pupils per school level, their term progress and their graduates (P-6.7). Saved. */
@@ -263,6 +302,7 @@ export class TerrainWorld {
     this.edgeConnections = init.edgeConnections ?? [];
     this.treasury = startMoneyWithBonus(init.meta.mode, init.meta.startBonus ?? 0);
     this.zones = new Uint8Array(this.size * this.size);
+    this.districtCells = new Uint16Array(this.size * this.size);
     this.chunkCells = TERRAIN.canvas.chunkCells;
     this.chunksPerSide = Math.ceil(this.size / this.chunkCells);
     for (const item of this.scenery) {
@@ -405,6 +445,19 @@ export class TerrainWorld {
   touchZoneRevision(): void {
     this.zoneRevisionCounter += 1;
     this.invalidateLots();
+  }
+
+  /**
+   * The district overlay changes only when a district does, so painting a district does not rebuild
+   * the whole zone overlay and vice versa (Phase 13).
+   */
+  get districtRevision(): number {
+    return this.districtRevisionCounter;
+  }
+
+  touchDistricts(): void {
+    this.districtRevisionCounter += 1;
+    this.touch();
   }
 
   /** The lots changed (or might have): the next read works them out again. */
@@ -798,6 +851,8 @@ export class TerrainWorld {
 
 export function startMoneyForMode(mode: ModeId): number | null {
   if (mode === 'sandbox') return null;
+  // A scenario replaces its purse the moment it starts (`scenarios.ts → startScenario`); until
+  // then it reads as a Classic city so nothing in the world builder has to know about scenarios.
   return mode === 'tough' ? balance.startMoney.tough : balance.startMoney.classic;
 }
 

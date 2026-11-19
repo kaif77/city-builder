@@ -1,6 +1,7 @@
 import buildingData from '../data/buildings.json';
 import garbageData from '../data/garbage.json';
 import pollutionData from '../data/pollution.json';
+import trafficData from '../data/traffic.json';
 import powerData from '../data/power.json';
 import sewageData from '../data/sewage.json';
 import waterData from '../data/water.json';
@@ -9,7 +10,8 @@ import { fundingShare } from './funding';
 import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
-import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
+import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+import { congestionVersion, publishedCongestion } from './congestionState';
 
 /**
  * Utilities (Phase 4): power, water, sewage, garbage and the pollution grids.
@@ -158,7 +160,7 @@ export interface UtilityPlan {
 }
 
 export interface UtilityPlaceOptions {
-  mode: 'sandbox' | 'classic' | 'tough';
+  mode: ModeId;
   money: number | null;
   residents: number;
   day: number;
@@ -438,7 +440,7 @@ export function planPowerLine(
   world: TerrainWorld,
   a: TileCoord,
   b: TileCoord,
-  options: { mode: 'sandbox' | 'classic' | 'tough'; money: number | null },
+  options: { mode: ModeId; money: number | null },
 ): LinePlan {
   const cells = lineCells(a, b);
   const free = options.mode === 'sandbox' || options.money === null;
@@ -1162,6 +1164,7 @@ function pollutionKey(world: TerrainWorld, rain: boolean): string {
     treeHash,
     rain ? 'rain' : 'dry',
     world.size,
+    congestionVersion(world),
   ].join(':');
 }
 
@@ -1250,6 +1253,20 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
     const z = (index - x) / size;
     const g = gridIndex(res, size, x, z);
     noise[g] += strength;
+  }
+  // Phase 11: a busy street is louder than an empty one and its cars add exhaust. Only the traffic
+  // model knows how busy it is; it leaves that answer in `congestionState`, so this pass never
+  // imports the traffic model back (that would be a circle through population).
+  const levels = trafficData.levels;
+  for (const index of world.roadCells) {
+    const factor = publishedCongestion(world, index);
+    if (factor < levels.busy) continue;
+    const jammed = factor >= levels.jammed;
+    const x = index % size;
+    const z = (index - x) / size;
+    const g = gridIndex(res, size, x, z);
+    noise[g] += jammed ? trafficData.noise.jammed : trafficData.noise.busy;
+    air[g] += jammed ? trafficData.exhaust.jammed : trafficData.exhaust.busy;
   }
   // Three blur passes spread each road's noise over the neighbouring cells; the decay is the spec's.
   const spread = Math.max(1, Math.round(pollutionData.noise.decayMeters / cellMetersAt / 3));

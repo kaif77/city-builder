@@ -68,6 +68,7 @@ import { SettingsModal } from './SettingsModal';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
+import { DistrictsPanel } from './DistrictsPanel';
 import { UtilityPanel } from './UtilityPanel';
 import { ServicesPanel } from './ServicesPanel';
 import { RegionPanel } from './RegionPanel';
@@ -115,6 +116,39 @@ import { advanceHealthDays, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
 import { PARK_AREA_TOOL, parkAreaCommand, planParkArea } from '../engine/parks';
+import { TransportPanel, type TransportTab } from './TransportPanel';
+import { serviceVehicleReport } from '../engine/serviceVehicles';
+import { trafficAdviceKey, trafficReport } from '../engine/traffic';
+import { JunctionControlCard, type CardArm } from './JunctionControlCard';
+import {
+  BUS_STOP_TOOL,
+  LINE_PICK_TOOL,
+  addStop,
+  createLine,
+  deleteLine,
+  planStop,
+  removeStop,
+  setLineFare,
+  setLinePaused,
+  setLineVehicles,
+  stopAtCell,
+  stopById,
+  stopIsGone,
+  transitEditCommand,
+  transitReport,
+  transitState,
+} from '../engine/transit';
+import {
+  TRAFFIC_CONTROL_TOOL,
+  armsOf,
+  controlCommand,
+  controlTotals,
+  controlPrice,
+  controlsOf,
+  junctionAtCell,
+  planControl,
+  type ControlType,
+} from '../engine/trafficControl';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -134,7 +168,24 @@ import {
 import { approvalOf, approvalReport } from '../engine/approval';
 import { visibleAdvisors, worriedAdvisors } from '../engine/advisors';
 import { cityGraphs } from '../engine/graphs';
-import { questsReport } from '../engine/quests';
+import { advanceQuests, questsReport } from '../engine/quests';
+import {
+  advanceScenario,
+  chooseFork,
+  scenarioById,
+  scenarioReport,
+  setApprovalReader,
+  setCoverageReader,
+  setNetReader,
+  setTrafficReader,
+  setUtilityReader,
+  startScenario,
+  utcDateOf,
+} from '../engine/scenarios';
+import { loadProfile, recordDaily, recordScenario, saveProfile } from '../engine/profile';
+import { canSwitchMode } from '../engine/wizard';
+import { ScenarioObjectiveCard, ScenarioOverlay, type ScenarioPopup } from './ScenarioPanel';
+import { forceScenarioDisaster } from '../engine/disasters';
 import {
   FEED,
   emitFeed,
@@ -164,6 +215,7 @@ import {
   type UtilityCategoryId,
 } from '../engine/utilities';
 import {
+  budgetForecast,
   budgetMonths,
   budgetOverview,
   closeDay,
@@ -202,6 +254,27 @@ import {
   stretchTarget,
 } from '../engine/placed';
 import { PLACED_CARDS, cardsInCategory, placedCard, type PlacedCard } from '../engine/placedBuildings';
+import {
+  advanceDistrictDays,
+  brushCells,
+  createDistrict,
+  deleteDistrict,
+  declareHeritage,
+  DISTRICT_RULES,
+  DISTRICT_TOOL,
+  districtCommand,
+  districtIdAt,
+  planDistrictStroke,
+  rebuildNow,
+  renameDistrict,
+  revokeHeritage,
+  setDistrictColor,
+  setDistrictStyle,
+  setDistrictTax,
+  type TaxZoneId,
+} from '../engine/districts';
+import { toggleDistrictPolicy } from '../engine/policies';
+import { STYLES } from '../engine/styles';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
 import { bulldozeBuildingCommand, buildingsSummary, demandFor, growCity } from '../engine/buildings';
 import { populationReport } from '../engine/population';
@@ -262,6 +335,17 @@ function straighten(start: TileCoord, tile: TileCoord): TileCoord {
   return Math.abs(tile.x - start.x) >= Math.abs(tile.z - start.z) ? { x: tile.x, z: start.z } : { x: start.x, z: tile.z };
 }
 
+/**
+ * The scenario runner needs five city readings it must not import (each one would make a circle:
+ * traffic → pollution → traffic, coverage → services → …). The screen hands the real functions
+ * over once, at module load, so `scenarios.ts` stays a leaf module a test can drive on its own.
+ */
+setApprovalReader(approvalOf);
+setNetReader((world) => budgetForecast(world).net);
+setTrafficReader((world) => trafficReport(world));
+setCoverageReader((world) => cityCoverage(world));
+setUtilityReader((world) => solveUtilities(world));
+
 export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCity }: Props) {
   const { t, i18n } = useTranslation();
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
@@ -282,6 +366,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [inspectId, setInspectId] = useState<string | null>(null);
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
+  /** Transport (P-11.4): the open tab, a counter that redraws its numbers, and the new line in hand. */
+  const [transportTab, setTransportTab] = useState<TransportTab>('bus');
+  const [transportTick, setTransportTick] = useState(0);
+  const [linePicking, setLinePicking] = useState(false);
+  const [lineDraft, setLineDraft] = useState<string[]>([]);
+  const lineDraftRef = useRef<string[]>([]);
+  /** Traffic control (P-11.3): the control picked and the junction card that is open. */
+  const [controlType, setControlType] = useState<ControlType>('signal');
+  const [controlCard, setControlCard] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   /** The celebration card a stage change opens (P-7.4); null when nothing was reached. */
   const [celebration, setCelebration] = useState<{
     stage: StageDef;
@@ -489,11 +582,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const [zoneBrush, setZoneBrush] = useState<ZoneBrush>('rect');
   const zoneBrushRef = useRef(zoneBrush);
   zoneBrushRef.current = zoneBrush;
+  // Districts (Phase 13): which district the brush paints (null = the City's own land) and the
+  // brush size. A press-and-release paints one square; each stroke is one undo step.
+  const [districtId, setDistrictId] = useState<number | null>(null);
+  const districtIdRef = useRef<number | null>(districtId);
+  districtIdRef.current = districtId;
+  const [districtBrush, setDistrictBrush] = useState<number>(DISTRICT_RULES.brushSizes[DISTRICT_RULES.defaultBrushIndex]);
+  const districtBrushRef = useRef(districtBrush);
+  districtBrushRef.current = districtBrush;
+  const districtDragRef = useRef<TileCoord | null>(null);
   /** Idle days per lot, and the last day the lots were counted (P-3.3 decay). */
   const lotAgesRef = useRef<LotAges>({});
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
   const regionDayRef = useRef(clockRef.current.day);
+  const trafficDayRef = useRef(clockRef.current.day);
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
@@ -501,6 +604,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const landDayRef = useRef(clockRef.current.day);
   const progressDayRef = useRef(clockRef.current.day);
   const feedDayRef = useRef(clockRef.current.day);
+  /** The scenario runner's clock, in game hours (Phase 12). */
+  const scenarioHourRef = useRef(clockRef.current.day * 24 + Math.floor(clockRef.current.minute / 60));
+  const questDayRef = useRef(clockRef.current.day);
+  const [scenarioPopup, setScenarioPopup] = useState<ScenarioPopup>(null);
+  /** Bumped whenever the runner moves, so the card redraws. */
+  const [scenarioTick, setScenarioTick] = useState(0);
+  const [, setScenarioPersist] = useState(0);
   /** Bumped when a slider moves, so the panel redraws the money and mood numbers. */
   const [, setBudgetTick] = useState(0);
   /** Clock progress in days (whole day plus the part of the day gone), for continuous growth. */
@@ -1286,6 +1396,25 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     bumpRegion();
   }, [bumpFeed, bumpRegion, clock.day, clock.minute, showToast, t, world]);
 
+  // Traffic (Phase 11): once a game day the city says when the streets are jammed, or when a
+  // neighbourhood has no way out. The same report the layer and approval read, so the words match.
+  useEffect(() => {
+    const days = clock.day - trafficDayRef.current;
+    if (days <= 0) return;
+    trafficDayRef.current = clock.day;
+    const report = trafficReport(world);
+    const advice = trafficAdviceKey(report);
+    if (report.failedTrips > 0) {
+      emitFeed(world, { trigger: 'disconnected', day: clock.day, minute: clock.minute });
+      bumpFeed();
+    } else if (advice === 'jammed' || advice === 'busy') {
+      // The same line the traffic layer gives, so the post and the card never disagree, and a
+      // single busy cell is not enough to make the city complain.
+      emitFeed(world, { trigger: 'jam', day: clock.day, minute: clock.minute, vars: { n: report.busyCells } });
+      bumpFeed();
+    }
+  }, [bumpFeed, clock.day, clock.minute, world]);
+
   // The money close runs at midnight (budget-taxes §2): taxes in, upkeep out, one post per day. A
   // Sandbox city has no treasury, so `closeDay` returns null and nothing is charged.
   useEffect(() => {
@@ -1464,7 +1593,147 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     if (days <= 0) return;
     progressDayRef.current = clock.day;
     runProgressionDay();
-  }, [clock.day, runProgressionDay]);
+    // Districts take one day too: a Rebuild now finishes, and a heritage revocation's hit lapses.
+    advanceDistrictDays(world, clock.day);
+    afterHistory();
+  }, [afterHistory, clock.day, runProgressionDay, world]);
+
+  // --- Scenarios (Phase 12) ------------------------------------------------------------------
+  /** Save a finished campaign or challenge in the player's profile, once, and never lose a star. */
+  const rememberScenario = useCallback(
+    (defId: string, kind: 'campaign' | 'challenge' | 'daily', result: { cleared: boolean; stars: number; score?: number }) => {
+      const profile = loadProfile();
+      const date = utcDateOf(new Date());
+      const next =
+        kind === 'daily'
+          ? recordDaily(profile, world.scenario?.daily?.date ?? date, result.score ?? 0, date)
+          : recordScenario(profile, { id: defId, kind }, result);
+      saveProfile(next);
+      setScenarioPersist((value) => value + 1);
+    },
+    [world],
+  );
+
+  /**
+   * One game hour of the scenario runner: goals, holds, deadlines, the fork and the two endings.
+   * The clock is the only thing that can move it, so a paused city never loses a stage to time.
+   */
+  useEffect(() => {
+    const hour = clock.day * 24 + Math.floor(clock.minute / 60);
+    const previous = scenarioHourRef.current;
+    if (hour <= previous) return;
+    scenarioHourRef.current = hour;
+    if (!world.scenario) return;
+    const result = advanceScenario(world, Math.min(48, hour - previous));
+    if (result.events.length === 0) return;
+    for (const event of result.events) {
+      if (event.kind === 'stageCleared') {
+        const def = scenarioById(world.scenario?.id ?? '');
+        emitFeed(world, {
+          trigger: 'scenarioStage',
+          day: clock.day,
+          minute: clock.minute,
+          vars: { stage: t(def?.nameKey ?? 'scenario.title') },
+        });
+        bumpFeed();
+      }
+      if (event.kind === 'campaignCleared') {
+        const state = world.scenario;
+        emitFeed(world, {
+          trigger: 'scenarioCleared',
+          day: clock.day,
+          minute: clock.minute,
+          vars: { stars: event.stars ?? 1 },
+        });
+        bumpFeed();
+        if (state) rememberScenario(state.id, state.kind, { cleared: true, stars: event.stars ?? 1, score: event.score });
+        setScenarioPopup(state?.kind === 'daily' ? 'cleared' : 'cleared');
+      }
+      if (event.kind === 'failed') {
+        setScenarioPopup('failed');
+      }
+      if (event.kind === 'starLost') {
+        showToast(t('scenario.toast.overtime'));
+      }
+      if (event.kind === 'forcedDisaster') {
+        const hit = forceScenarioDisaster(world, { day: clock.day, minute: clock.minute });
+        if (hit) postDisaster(hit.kind, hit, { x: hit.x, z: hit.z });
+      }
+    }
+    const state = world.scenario;
+    if (state?.forkOpen) setScenarioPopup('fork');
+    setScenarioTick((value) => value + 1);
+    setRevision((value) => value + 1);
+    afterHistory();
+  }, [afterHistory, bumpFeed, clock.day, clock.minute, postDisaster, rememberScenario, showToast, t, world]);
+
+  // The quests' own day (Phase 12): the season may turn and a met goal pays once.
+  useEffect(() => {
+    const days = clock.day - questDayRef.current;
+    if (days <= 0) return;
+    questDayRef.current = clock.day;
+    for (let index = 1; index <= days; index += 1) {
+      const result = advanceQuests(world, clock.day - days + index);
+      if (result.paid) {
+        showToast(t('quests.toastPaid', { amount: formatMoney(result.paid.reward) }));
+        afterHistory();
+      }
+    }
+    setScenarioTick((value) => value + 1);
+  }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
+
+  /** A scenario begins its story on the screen the city opens on. */
+  useEffect(() => {
+    if (world.scenario && world.scenario.status === 'playing') setScenarioPopup('intro');
+    // Only on mount: the later stages open their own popups from the runner's events.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleScenarioFork = useCallback(
+    (optionId: string) => {
+      if (!chooseFork(world, optionId)) return;
+      setScenarioPopup('intro');
+      setScenarioTick((value) => value + 1);
+      afterHistory();
+    },
+    [afterHistory, world],
+  );
+
+  /** Retry the same scenario from the start, on the same map and difficulty. */
+  const retryScenario = useCallback(() => {
+    const state = world.scenario;
+    if (!state) return;
+    startScenario(world, state.id, {
+      day: clockRef.current.day,
+      date: state.daily?.date,
+      difficulty: world.meta.difficulty,
+    });
+    setScenarioPopup('intro');
+    setScenarioTick((value) => value + 1);
+    afterHistory();
+  }, [afterHistory, world]);
+
+  /** Classic → Sandbox, one way and never undoable (game-modes.md §21). */
+  const switchToSandbox = useCallback(() => {
+    if (!canSwitchMode(world.meta.mode, 'sandbox').ok) {
+      showToast(t('msg.modes.noDowngrade'));
+      return;
+    }
+    world.meta.mode = 'sandbox';
+    world.treasury = null;
+    setRevision((value) => value + 1);
+    setScenarioTick((value) => value + 1);
+    showToast(t('mode.switched'));
+  }, [showToast, t, world]);
+
+  /** Leave the scenario and keep the city as free play (game-modes.md §2). */
+  const leaveScenario = useCallback(() => {
+    world.scenario = null;
+    world.meta.mode = 'classic';
+    setScenarioPopup(null);
+    setScenarioTick((value) => value + 1);
+    showToast(t('scenario.toast.freePlay'));
+  }, [showToast, t, world]);
 
   // Land value is recomputed once a day (land-value.md §2 and §12). The grid is derived, never
   // saved, and yesterday's is kept if the solve fails (§15), so the map never goes blank.
@@ -1797,6 +2066,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         // Phase 10: the disaster's own footprint, including a tornado's trail so far.
         disasterKind: disasterKindRef.current ?? undefined,
         disasterPath: disasterPathRef.current.length > 0 ? disasterPathRef.current : null,
+        // Phase 11: the control the junction card would put on an arm.
+        controlType,
         // A bulldoze box or a zone rectangle previews the whole footprint; a plain hover
         // has no start and stays one tile.
         dragStart: zoneDragRef.current ?? bulldozeBoxRef.current,
@@ -1804,6 +2075,8 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         zoneValue: zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId),
         zoneBrush: zoneBrushRef.current,
         zoneTiles: zoneTrailRef.current ?? undefined,
+        districtBrush: districtBrushRef.current,
+        districtId: districtIdRef.current ?? 0,
         cardId: placePickRef.current.cardId,
         placeStart: placeDragRef.current,
         floors: placePickRef.current.floors,
@@ -1817,7 +2090,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         lineStart: lineStartRef.current,
       });
     },
-    [editorOptions, junctionOptions, world],
+    [controlType, editorOptions, junctionOptions, world],
   );
 
   /** Put a picked-up building down at the click, charging the move fee when its people came along. */
@@ -2088,6 +2361,11 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       if (tool && isZoneTool(tool)) {
         zoneDragRef.current = tile;
         if (zoneBrushRef.current === 'paint') zoneTrailRef.current = [tile];
+        return true;
+      }
+      // The district brush paints on release, so a click and a drag both work (P-13.2).
+      if (tool === DISTRICT_TOOL) {
+        districtDragRef.current = tile;
         return true;
       }
       // A building card: the press is the anchor of the footprint, released to place (P-3.5).
@@ -2577,6 +2855,153 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [afterHistory, reasonText, showToast, t, world],
   );
 
+  /** Let go of a district stroke: one square of tiles, one undo step (P-13.2). */
+  const commitDistrict = useCallback(
+    (tile: TileCoord | null) => {
+      const start = districtDragRef.current;
+      districtDragRef.current = null;
+      if (!start) return;
+      const end = tile ?? start;
+      const target = districtIdRef.current ?? 0;
+      const plan = planDistrictStroke(world, brushCells(end.x, end.z, districtBrushRef.current), target);
+      if (!plan.allowed) {
+        if (plan.reasonKey && plan.reasonKey !== 'msg.districts.already') showToast(reasonText(plan.reasonKey));
+        refreshPreviewNow();
+        return;
+      }
+      const command = districtCommand(world, plan);
+      if (!command) return;
+      busRef.current.execute(command);
+      showToast(
+        t(target === 0 ? 'cmd.districtCleared' : 'cmd.district'),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  // --- Districts panel (Phase 13) ----------------------------------------------------------
+  const [pendingDistrictDelete, setPendingDistrictDelete] = useState<number | null>(null);
+  // `history` moves whenever anything in the city changed, so it is what the unlock list and the
+  // population follow; the memo keeps the callbacks below stable between those changes.
+  const districtStyleContext = useMemo(() => {
+    void history;
+    return { mode: world.meta.mode, residents: world.population, unlocked: progressionOf(world).unlocked };
+  }, [world, history]);
+
+  const districtAfter = useCallback(() => {
+    afterHistory();
+    refreshPreviewNow();
+  }, [afterHistory, refreshPreviewNow]);
+
+  const districtToast = useCallback(
+    (result: { ok: boolean; reasonKey?: string; reasonVars?: Record<string, string | number> }) => {
+      if (!result.ok && result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
+      return result.ok;
+    },
+    [reasonText, showToast],
+  );
+
+  const makeDistrict = useCallback(
+    (name: string) => {
+      const result = createDistrict(world, { name }, districtStyleContext);
+      if (!districtToast(result)) return;
+      if (result.district) setDistrictId(result.district.id);
+      setArmedTool(DISTRICT_TOOL);
+      districtAfter();
+    },
+    [districtAfter, districtStyleContext, districtToast, world],
+  );
+
+  const renameSelectedDistrict = useCallback(
+    (id: number, name: string) => {
+      if (districtToast(renameDistrict(world, id, name))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
+  const pickDistrictColor = useCallback(
+    (id: number, color: string) => {
+      if (districtToast(setDistrictColor(world, id, color))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
+  const manageDistrictStyle = useCallback(
+    (id: number, styleId: string) => {
+      if (districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) districtAfter();
+    },
+    [districtAfter, districtStyleContext, districtToast, world],
+  );
+
+  const pickDistrictStyle = useCallback(
+    (id: number, styleId: string) => {
+      if (districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) districtAfter();
+    },
+    [districtAfter, districtStyleContext, districtToast, world],
+  );
+
+  const shiftDistrictTax = useCallback(
+    (id: number, zone: TaxZoneId, points: number) => {
+      if (districtToast(setDistrictTax(world, id, zone, points))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
+  const flipDistrictPolicy = useCallback(
+    (id: number, policyId: string) => {
+      if (districtToast(toggleDistrictPolicy(world, id, policyId))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
+  const declareSelectedHeritage = useCallback(
+    (id: number) => {
+      // The 30-year rule is checked on the oldest building standing in the district (districts.md §3).
+      const occupants = world.buildings.filter((building) => districtIdAt(world, Math.floor((building.x0 + building.x1) / 2), Math.floor((building.z0 + building.z1) / 2)) === id);
+      const oldest = occupants.reduce<typeof occupants[number] | null>((best, building) => {
+        if (!best) return building;
+        return building.builtDay < best.builtDay ? building : best;
+      }, null);
+      const result = declareHeritage(world, id, { building: oldest, day: clock.day });
+      if (districtToast(result)) districtAfter();
+    },
+    [clock.day, districtAfter, districtToast, world],
+  );
+
+  const revokeSelectedHeritage = useCallback(
+    (id: number) => {
+      if (districtToast(revokeHeritage(world, id, clock.day))) districtAfter();
+    },
+    [clock.day, districtAfter, districtToast, world],
+  );
+
+  const rebuildDistrict = useCallback(
+    (id: number) => {
+      if (districtToast(rebuildNow(world, id, { money: world.treasury }))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
+  const removeDistrict = useCallback(
+    (id: number) => {
+      const district = world.districts.find((entry) => entry.id === id);
+      if (!district) return;
+      if (pendingDistrictDelete !== id) {
+        setPendingDistrictDelete(id);
+        showToast(t('district.deleteConfirm', { name: district.name }));
+        return;
+      }
+      setPendingDistrictDelete(null);
+      if (deleteDistrict(world, id).ok) {
+        setDistrictId(null);
+        districtAfter();
+      }
+    },
+    [districtAfter, pendingDistrictDelete, showToast, t, world],
+  );
+
   /** Let go of a footprint: one building, one charge, one undo step (P-3.5). */
   const commitPlacement = useCallback(
     (tile: TileCoord | null) => {
@@ -2665,6 +3090,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         commitParkArea(tile);
         return;
       }
+      if (districtDragRef.current) {
+        commitDistrict(tile);
+        return;
+      }
       if (zoneDragRef.current) {
         commitZone(tile);
         return;
@@ -2687,6 +3116,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     [
       commitBulldoze,
       commitDisaster,
+      commitDistrict,
       commitLine,
       commitParkArea,
       commitPlacement,
@@ -2697,10 +3127,209 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     ],
   );
 
+  // ---- Transport (P-11.4) and traffic control (P-11.3) -------------------
+
+  /** The Bus tool: one click puts a stop on a road cell, charged and undoable as one step. */
+  const placeBusStop = useCallback(
+    (tile: TileCoord) => {
+      const plan = planStop(world, tile, {
+        money: world.treasury,
+        mode: world.meta.mode,
+        residents: world.population,
+      });
+      if (!plan.allowed) {
+        showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad'));
+        return;
+      }
+      const command = transitEditCommand(world, 'traffic.panel.placeStop', () => {
+        if (!addStop(world, tile, clockRef.current.day)) return;
+        if (world.treasury !== null) world.treasury -= plan.cost;
+      });
+      busRef.current.push(command);
+      afterHistory();
+      setTransportTick((value) => value + 1);
+      showToast(t('toast.busStop', { price: plan.cost > 0 ? formatMoney(plan.cost) : t('road.panel.freeShort') }));
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+  );
+
+  const toggleStopTool = useCallback(() => {
+    setArmedTool((current) => (current === BUS_STOP_TOOL ? null : BUS_STOP_TOOL));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  const cancelNewLine = useCallback(() => {
+    lineDraftRef.current = [];
+    setLineDraft([]);
+    setLinePicking(false);
+    setArmedTool((current) => (current === LINE_PICK_TOOL ? null : current));
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  /** "New line": the next clicks on stops add them to a draft, in order. */
+  const openNewLine = useCallback(() => {
+    lineDraftRef.current = [];
+    setLineDraft([]);
+    setLinePicking(true);
+    setArmedTool(LINE_PICK_TOOL);
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  const addDraftStop = useCallback(
+    (tile: TileCoord) => {
+      const stop = stopAtCell(world, world.cellIndex(tile.x, tile.z));
+      if (!stop) {
+        showToast(t('msg.transit.needsStop'));
+        return;
+      }
+      if (lineDraftRef.current.includes(stop.id)) {
+        showToast(t('msg.transit.stopHere'));
+        return;
+      }
+      const next = [...lineDraftRef.current, stop.id];
+      lineDraftRef.current = next;
+      setLineDraft(next);
+      refreshPreviewNow();
+    },
+    [refreshPreviewNow, showToast, t, world],
+  );
+
+  const finishLine = useCallback(() => {
+    const stopIds = lineDraftRef.current;
+    if (stopIds.length < 2) {
+      showToast(t('msg.transit.twoStops'));
+      return;
+    }
+    const command = transitEditCommand(world, 'traffic.panel.newLine', () => {
+      createLine(world, stopIds, clockRef.current.day);
+    });
+    busRef.current.push(command);
+    afterHistory();
+    setTransportTick((value) => value + 1);
+    emitFeed(world, { trigger: 'busLine', day: clockRef.current.day, minute: clockRef.current.minute });
+    bumpFeed();
+    showToast(t('toast.busLine'));
+    lineDraftRef.current = [];
+    setLineDraft([]);
+    setLinePicking(false);
+    setArmedTool((current) => (current === LINE_PICK_TOOL ? null : current));
+    refreshPreviewNow();
+  }, [afterHistory, bumpFeed, refreshPreviewNow, showToast, t, world]);
+
+  const changeLine = useCallback(
+    (run: () => void) => {
+      const command = transitEditCommand(world, 'traffic.panel.lines', run);
+      busRef.current.push(command);
+      afterHistory();
+      setTransportTick((value) => value + 1);
+    },
+    [afterHistory, world],
+  );
+
+  const stepLineVehicles = useCallback(
+    (lineId: string, delta: number) => {
+      const line = transitState(world).lines.find((row) => row.id === lineId);
+      if (!line) return;
+      changeLine(() => setLineVehicles(world, lineId, line.vehicles + delta));
+    },
+    [changeLine, world],
+  );
+
+  const stepLineFare = useCallback(
+    (lineId: string, delta: number) => {
+      const line = transitState(world).lines.find((row) => row.id === lineId);
+      if (!line) return;
+      changeLine(() => setLineFare(world, lineId, line.fare + delta));
+    },
+    [changeLine, world],
+  );
+
+  const pauseLine = useCallback(
+    (lineId: string, paused: boolean) => changeLine(() => setLinePaused(world, lineId, paused)),
+    [changeLine, world],
+  );
+
+  const removeLine = useCallback(
+    (lineId: string) => {
+      changeLine(() => deleteLine(world, lineId));
+      showToast(t('toast.busLineDeleted'));
+    },
+    [changeLine, showToast, t, world],
+  );
+
+  /** "Take off the line": drop the first stop that is missing or whose road has gone. */
+  const removeGoneStop = useCallback(
+    (lineId: string) => {
+      const line = transitState(world).lines.find((row) => row.id === lineId);
+      if (!line) return;
+      const gone = line.stops.find((id) => {
+        const stop = stopById(world, id);
+        return !stop || stopIsGone(world, stop);
+      });
+      if (!gone) return;
+      changeLine(() => removeStop(world, gone));
+      showToast(t('toast.busStopRemoved'));
+    },
+    [changeLine, showToast, t, world],
+  );
+
+  const toggleControlTool = useCallback(() => {
+    setArmedTool((current) => (current === TRAFFIC_CONTROL_TOOL ? null : TRAFFIC_CONTROL_TOOL));
+    setControlCard(null);
+    refreshPreviewNow();
+  }, [refreshPreviewNow]);
+
+  /** A click on a junction with the control tool open: its card, beside the pointer. */
+  const openControlCard = useCallback(
+    (tile: TileCoord) => {
+      const nodeId = junctionAtCell(world, world.cellIndex(tile.x, tile.z));
+      if (!nodeId) {
+        setControlCard(null);
+        showToast(t('msg.control.needsJunction'));
+        return;
+      }
+      setControlCard({
+        nodeId,
+        x: preview?.x ?? window.innerWidth / 2,
+        y: preview?.y ?? window.innerHeight / 2,
+      });
+    },
+    [preview, showToast, t, world],
+  );
+
+  /** Set one control on one arm, or take it off. One undo step, and the layer redraws at once. */
+  const applyControl = useCallback(
+    (edgeId: string, control: ControlType | null) => {
+      const card = controlCard;
+      if (!card) return;
+      if (control) {
+        const plan = planControl(world, card.nodeId, edgeId, control, {
+          money: world.treasury,
+          mode: world.meta.mode,
+          residents: world.population,
+        });
+        if (!plan.allowed) {
+          showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction'));
+          return;
+        }
+      }
+      // Setting costs the control's price; Remove gives it back. Sandbox moves no money.
+      busRef.current.execute(
+        controlCommand(world, card.nodeId, edgeId, control, { mode: world.meta.mode }),
+      );
+      afterHistory();
+      setTransportTick((value) => value + 1);
+      setRevision((value) => value + 1);
+    },
+    [afterHistory, controlCard, reasonText, showToast, world],
+  );
+
   const handleTileClick = useCallback(
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool || isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
+      if (tool === DISTRICT_TOOL) return;
       // A parks drag releases into a click; that click must not try the area again (P-6.9).
       if (tool === PARK_AREA_TOOL) {
         if (parkAreaJustCommittedRef.current) {
@@ -2733,6 +3362,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       }
       if (tool === POWER_PLACE_TOOL) {
         commitUtility(tile);
+        return;
+      }
+      if (tool === BUS_STOP_TOOL) {
+        placeBusStop(tile);
+        return;
+      }
+      if (tool === LINE_PICK_TOOL) {
+        addDraftStop(tile);
+        return;
+      }
+      if (tool === TRAFFIC_CONTROL_TOOL) {
+        openControlCard(tile);
         return;
       }
       // A service card is one click: what the green footprint promised is what gets built.
@@ -2785,12 +3426,15 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       bulldozeSingle(tile);
     },
     [
+      addDraftStop,
       bulldozeSingle,
       commitDisaster,
       commitRebuildRuin,
       commitService,
       commitUtility,
       junctionOptions,
+      openControlCard,
+      placeBusStop,
       preview,
       reasonText,
       showToast,
@@ -2937,8 +3581,18 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
     if (id === 'roads') setArmedTool((current) => (current === ROAD_TOOL ? current : ROAD_TOOL));
     // The zone brush is ready with its panel too, so the green square shows at once (P-3.1).
-          if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
+    if (id === 'zones') setArmedTool((current) => (isZoneTool(current) ? current : ZONE_TOOL));
+    // Districts open with their brush in hand, so the coloured overlay and the hover square show.
+    if (id === 'districts') setArmedTool(DISTRICT_TOOL);
     // Utilities and Layers open their own panels and arm nothing until a card is picked.
+    // Transport (Phase 11) opens its panel and arms nothing until a button is pressed.
+    if (id === 'transport') {
+      setArmedTool(null);
+      setControlCard(null);
+      lineDraftRef.current = [];
+      setLineDraft([]);
+      setLinePicking(false);
+    }
     if (id === 'utilities') {
       utilityCardRef.current = null;
       setUtilityCardId(null);
@@ -3076,6 +3730,21 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   // Closing the Zones panel puts the zone brush away, like every other panel's tool.
   useEffect(() => {
     if (openPanel !== 'zones' && isZoneTool(armedTool)) setArmedTool(null);
+    if (openPanel !== 'districts' && armedTool === DISTRICT_TOOL) setArmedTool(null);
+  }, [openPanel, armedTool]);
+
+  // Closing the Transport panel puts its tools and the line in hand away, like every other panel.
+  useEffect(() => {
+    if (
+      openPanel !== 'transport' &&
+      (armedTool === BUS_STOP_TOOL || armedTool === LINE_PICK_TOOL || armedTool === TRAFFIC_CONTROL_TOOL)
+    ) {
+      setArmedTool(null);
+      setControlCard(null);
+      lineDraftRef.current = [];
+      setLineDraft([]);
+      setLinePicking(false);
+    }
   }, [openPanel, armedTool]);
 
   // The parks generator belongs to the Services (parks) panel like every other card tool.
@@ -3180,6 +3849,14 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           return;
         }
       }
+      // Ctrl/⌘ + 1…9 picks a style pen for the district in hand (city-styles.md §5).
+      const penDigit = event.ctrlKey || event.metaKey ? Number(event.key) : Number.NaN;
+      const pen = Number.isInteger(penDigit) ? STYLES[penDigit - 1] : undefined;
+      if (pen) {
+        event.preventDefault();
+        if (districtIdRef.current !== null) manageDistrictStyle(districtIdRef.current, pen.id);
+        return;
+      }
       const action = actionForEvent(event);
       if (!action) return;
       // M belongs to the Budget panel, but the armed road tool keeps it for its side treatment
@@ -3199,6 +3876,13 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
         event.preventDefault();
         setOpenPanel((previous) => (previous === 'layers' ? null : 'layers'));
         setLayerId(null);
+        return;
+      }
+      // X opens the Districts panel and puts the district brush in hand (Phase 13, districts.md §5).
+      if (action === 'tools.districts') {
+        event.preventDefault();
+        setOpenPanel((previous) => (previous === 'districts' ? null : 'districts'));
+        setArmedTool(DISTRICT_TOOL);
         return;
       }
 
@@ -3360,6 +4044,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
     armedTool,
     openPanel,
     inspectId,
+    manageDistrictStyle,
     paused,
     junctionOpen,
     confirmBox,
@@ -3732,6 +4417,25 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
   const regionView = openPanel === 'region' ? regionReport(world) : null;
   // Disasters (Phase 10): the panel's counts, and whether the Sandbox restore is still open.
   const disasterView = openPanel === 'disasters' ? disasterReport(world, { day: clock.day, minute: clock.minute }) : null;
+  // Transport (P-11.4): the same report the engine gives the traffic model, and the junction card's arms.
+  const transitView = openPanel === 'transport' ? transitReport(world) : null;
+  const transportStops = world.transit?.stops ?? [];
+  const controlCounts = controlTotals(world);
+  const serviceVehicleView = openPanel === 'transport' ? serviceVehicleReport(world) : { rows: [], pickupMinutes: null };
+  const controlArmsView: CardArm[] = controlCard
+    ? armsOf(world, controlCard.nodeId).map((arm) => ({
+        id: arm.id,
+        typeId: arm.typeId,
+        nameKey: roadType(arm.typeId)?.nameKey,
+        reasonKey:
+          planControl(world, controlCard.nodeId, arm.id, controlType, {
+            money: world.treasury,
+            mode: world.meta.mode,
+            residents: world.population,
+          }).reasonKey ?? null,
+      }))
+    : [];
+  const draftStopMap = new Map(transportStops.map((stop) => [stop.id, stop]));
   const restoreAvailable = canRestore(world, { day: clock.day, minute: clock.minute });
   const industryView = openPanel === 'region' ? industryReport(world, clock.day) : null;
   // The feed's own reads (Phase 8): the cards on show, the history, the badge and the ticker.
@@ -3784,6 +4488,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             : undefined
         }
         layerId={layerId}
+        showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
         getPreview={getPreview}
         onPreview={handlePreview}
         onTileClick={handleTileClick}
@@ -3952,6 +4657,22 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
       />
       {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} /> : null}
 
+      {/* Phase 12: the scenario's objective card and the story, fork and ending popups. */}
+      <ScenarioObjectiveCard
+        key={`scenario-${scenarioTick}`}
+        report={scenarioReport(world)}
+        onContinue={() => setScenarioPopup(world.scenario?.forkOpen ? 'fork' : 'intro')}
+      />
+      <ScenarioOverlay
+        report={scenarioReport(world)}
+        popup={scenarioPopup}
+        formatMoney={formatMoney}
+        onFork={handleScenarioFork}
+        onContinue={() => setScenarioPopup(null)}
+        onRetry={retryScenario}
+        onFreePlay={leaveScenario}
+      />
+
       <nav className="bottom-bar" aria-label={t('common.more')}>
         {CATEGORIES.map((category) => (
           <button
@@ -3998,7 +4719,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'quests' ? (
-        <QuestsPanel report={questsReport(world)} formatMoney={formatMoney} onClose={() => setOpenPanel(null)} />
+        <QuestsPanel report={questsReport(world, clock.day)} formatMoney={formatMoney} onClose={() => setOpenPanel(null)} />
       ) : openPanel === 'city' && cityView ? (
         <CityPanel
           population={cityView.graphs.population}
@@ -4038,6 +4759,37 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onRepair={handleRepairStreets}
           onRebuild={armRebuildRuin}
           onRestore={handleRestoreCity}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'transport' && transitView ? (
+        <TransportPanel
+          key={transportTick}
+          tab={transportTab}
+          report={transitView}
+          stops={transportStops}
+          controls={controlCounts}
+          response={serviceVehicleView}
+          mode={world.meta.mode}
+          residents={world.population}
+          money={world.treasury}
+          armedStop={armedTool === BUS_STOP_TOOL}
+          armedControl={armedTool === TRAFFIC_CONTROL_TOOL}
+          linePicking={linePicking}
+          draft={lineDraft}
+          draftReady={lineDraft.length >= 2}
+          pickedStops={draftStopMap}
+          formatMoney={formatMoney}
+          onTab={setTransportTab}
+          onPlaceStop={toggleStopTool}
+          onNewLine={openNewLine}
+          onFinishLine={finishLine}
+          onCancelLine={cancelNewLine}
+          onPlaceControl={toggleControlTool}
+          onVehicles={stepLineVehicles}
+          onFare={stepLineFare}
+          onPause={pauseLine}
+          onDelete={removeLine}
+          onRemoveGoneStop={removeGoneStop}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'utilities' ? (
@@ -4083,6 +4835,10 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
               setServiceCardId(null);
               setArmedTool(null);
               setOpenPanel('services');
+            } else if (category === 'transport') {
+              setArmedTool(null);
+              setControlCard(null);
+              setOpenPanel('transport');
             } else {
               setOpenPanel('utilities');
             }
@@ -4117,6 +4873,7 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onPayOff={payOff}
           onTogglePolicy={changePolicy}
           onUseDecree={useDecreeToday}
+          onSwitchToSandbox={switchToSandbox}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'roads' ? (
@@ -4168,6 +4925,42 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
           onBrush={changeBrush}
           onToggleElevation={() => setElevation((value) => !value)}
           onClearTarget={() => setTargetHeight(null)}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'districts' ? (
+        <DistrictsPanel
+          world={world}
+          selectedId={districtId}
+          brushSize={districtBrush}
+          styleContext={districtStyleContext}
+          armed={armedTool === DISTRICT_TOOL}
+          liveLabel={
+            preview?.result.district
+              ? t('district.cells', { n: preview.result.district.cells })
+              : ''
+          }
+          liveAllowed={preview?.result.district ? preview.result.allowed : null}
+          formatMoney={formatMoney}
+          onSelect={(id) => {
+            setDistrictId(id);
+            setArmedTool(DISTRICT_TOOL);
+            refreshPreviewNow();
+          }}
+          onNew={makeDistrict}
+          onRename={renameSelectedDistrict}
+          onColor={pickDistrictColor}
+          onStyle={pickDistrictStyle}
+          onTax={shiftDistrictTax}
+          onPolicy={flipDistrictPolicy}
+          onHeritage={declareSelectedHeritage}
+          onRevokeHeritage={revokeSelectedHeritage}
+          onRebuild={rebuildDistrict}
+          onDelete={removeDistrict}
+          onBrush={setDistrictBrush}
+          onArm={() => {
+            setArmedTool(DISTRICT_TOOL);
+            refreshPreviewNow();
+          }}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'zones' ? (
@@ -4275,6 +5068,30 @@ export function GameScreen({ world, language, onLanguage, onExitToTitle, onNewCi
             }
           }}
           onClose={() => setJunctionOpen(null)}
+        />
+      ) : null}
+
+      {controlCard ? (
+        <JunctionControlCard
+          arms={controlArmsView}
+          controls={controlsOf(world).filter((row) => row.nodeId === controlCard.nodeId)}
+          picked={controlType}
+          prices={
+            Object.fromEntries(
+              (['signal', 'stop', 'giveWay', 'noLeftTurn'] as ControlType[]).map((control) => {
+                const price = controlPrice(world, control);
+                return [control, price > 0 ? formatMoney(price) : t('road.panel.freeShort')];
+              }),
+            ) as Record<ControlType, string>
+          }
+          x={controlCard.x}
+          y={controlCard.y}
+          onPick={(control) => {
+            setControlType(control);
+            refreshPreviewNow();
+          }}
+          onSet={applyControl}
+          onClose={() => setControlCard(null)}
         />
       ) : null}
 

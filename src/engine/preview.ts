@@ -34,6 +34,8 @@ import {
   type UtilityPlan,
 } from './utilities';
 import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
+import { heritageAt } from './heritage';
+import { brushCells, DISTRICT_TOOL, planDistrictStroke } from './districts';
 import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
@@ -43,6 +45,16 @@ import {
   type ServicePlan,
 } from './services';
 import { PARK_AREA_TOOL, planParkArea } from './parks';
+import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopAtCell } from './transit';
+import {
+  TRAFFIC_CONTROL_TOOL,
+  armsOf,
+  junctionAtCell,
+  nodeCell,
+  planControl,
+  controlsAt,
+  type ControlType,
+} from './trafficControl';
 import { DISASTER_TOOL, REBUILD_RUIN_TOOL, disasterPlan, ruinAt, type DisasterKind } from './disasters';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
@@ -93,11 +105,16 @@ export interface PreviewOptions {
   zoneValue?: number;
   /** Which zone brush is active (P-3.2): rectangle, whole block, or freehand line. */
   zoneBrush?: ZoneBrush;
+  /** The district brush (Phase 13): the square size and the district it paints (0 clears). */
+  districtBrush?: number;
+  districtId?: number;
   /** The freehand trail so far, so the hover shows the line being dragged. */
   zoneTiles?: TileCoord[];
   /** The disasters panel: which disaster is picked, and a tornado's trail so far (Phase 10). */
   disasterKind?: DisasterKind;
   disasterPath?: TileCoord[] | null;
+  /** The traffic-control tool: what would be put on the arm (P-11.3). */
+  controlType?: ControlType;
   /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
   profile?: RoadProfile;
   levelOffset?: number;
@@ -248,6 +265,24 @@ export interface PreviewResult {
     radiusMeters: number;
     affected: number;
   };
+  /** The traffic-control tool: the junction under the pointer and its arms. */
+  control?: {
+    nodeId: string;
+    arms: number;
+    controls: number;
+  };
+  /** The bus-stop tool: the stop's price and whether it may stand here. */
+  busStop?: {
+    price: number;
+    mode: 'bus';
+  };
+  /** District brush (Phase 13): which district the hover would paint and how many tiles. */
+  district?: {
+    id: number;
+    cells: number;
+    already: number;
+    brushSize: number;
+  };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
     deleting: boolean;
@@ -339,6 +374,60 @@ export function previewForTool(
       reasonVars: hover.reasonVars,
       badTiles: hover.badTiles,
       junction: hover.info ?? undefined,
+    };
+  }
+
+  // Phase 11: the bus-stop tool (P-11.4) and the new-line stop picker. Both stand on road cells.
+  if (tool === BUS_STOP_TOOL) {
+    const plan = planStop(world, tile, {
+      money: options.money === undefined ? world.treasury : options.money,
+      mode: options.mode ?? world.meta.mode,
+      residents: options.residents ?? world.population,
+    });
+    return {
+      tool,
+      tiles: tile ? [{ x: tile.x, z: tile.z }] : [],
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey ?? null,
+      busStop: { price: plan.cost, mode: 'bus' },
+    };
+  }
+
+  if (tool === LINE_PICK_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const cell = world.cellIndex(tile.x, tile.z);
+    const stop = stopAtCell(world, cell);
+    return {
+      tool,
+      tiles: [{ x: tile.x, z: tile.z }],
+      allowed: Boolean(stop),
+      reasonKey: stop ? null : 'msg.transit.needsStop',
+    };
+  }
+
+  // Phase 11: traffic control is placed on a junction, one arm at a time (P-11.3).
+  if (tool === TRAFFIC_CONTROL_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const cell = world.cellIndex(tile.x, tile.z);
+    const nodeId = junctionAtCell(world, cell);
+    const junctionTile = nodeId ? nodeCell(world, nodeId) : null;
+    const tiles = junctionTile !== null ? [world.cellFromIndex(junctionTile)] : [{ x: tile.x, z: tile.z }];
+    if (!nodeId) return { tool, tiles, allowed: false, reasonKey: 'msg.control.needsJunction' };
+    const control = options.controlType ?? 'signal';
+    const arms = armsOf(world, nodeId);
+    const controlOptions = {
+      money: options.money === undefined ? world.treasury : options.money,
+      mode: options.mode ?? world.meta.mode,
+      residents: options.residents ?? world.population,
+    };
+    const plans = arms.map((arm) => planControl(world, nodeId, arm.id, control, controlOptions));
+    const first = plans.find((plan) => plan.allowed) ?? plans[0];
+    return {
+      tool,
+      tiles,
+      allowed: plans.some((plan) => plan.allowed),
+      reasonKey: plans.some((plan) => plan.allowed) ? null : (first?.reasonKey ?? 'msg.control.needsJunction'),
+      control: { nodeId, arms: arms.length, controls: controlsAt(world, nodeId).length },
     };
   }
 
@@ -593,6 +682,21 @@ export function previewForTool(
     };
   }
 
+  // The district brush paints a square of cells with a district's number (Phase 13, P-13.2).
+  if (tool === DISTRICT_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const size = Math.max(1, options.districtBrush ?? 1);
+    const id = options.districtId ?? 0;
+    const plan = planDistrictStroke(world, brushCells(tile.x, tile.z, size), id);
+    return {
+      tool,
+      tiles: plan.cells.length > 0 ? plan.cells : brushCells(tile.x, tile.z, size).filter((cell) => world.inBounds(cell.x, cell.z)),
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey ?? null,
+      district: { id, cells: plan.cells.length, already: plan.already, brushSize: size },
+    };
+  }
+
   if (isZoneTool(tool)) {
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
     const kind = tool === DEZONE_TOOL ? 'dezone' : 'zone';
@@ -687,7 +791,8 @@ export function previewForTool(
       }
       return { tool, tiles, allowed: false, reasonKey: 'msg.bulldoze.nothing' };
     }
-    if (occupant.protected) {
+    // A building inside a heritage district is protected too (Phase 13, `districts.md` §4).
+    if (occupant.protected || (occupant.kind === 'building' && heritageAt(world, tile.x, tile.z))) {
       return {
         tool,
         tiles,

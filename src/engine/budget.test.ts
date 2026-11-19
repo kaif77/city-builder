@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_SAVE_VERSION } from '../save/schema';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import {
@@ -278,7 +279,7 @@ describe('the money block in a save (P-5.1)', () => {
       time: {},
       preferences: { language: 'en' },
     });
-    expect(migrated.saveVersion).toBe(19);
+    expect(migrated.saveVersion).toBe(CURRENT_SAVE_VERSION);
     const budget = migrated.budget as {
       treasury: number;
       economy: {
