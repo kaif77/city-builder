@@ -1,5 +1,77 @@
 # Decisions
 
+## 2026-11-19 — Phase 13B player-facing half: six answers, a smaller manager and no decor rotation
+
+**Owner:** "Answer every Phase 13B question with the recommended option (1a through 6a), but take 5c so the
+manager only buys the shortfall and takes its fee, and skip storing decor rotation in v1."
+
+These settle the questions the player-facing half raised; no approved Phase 13B number is re-opened.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — surfaces paint the material's first colour only in v1.** The card shows that one colour; choosing among the three colours waits for 13C, with the extra saved number per cell it needs. | Keeps the save at one number per cell, as 19a approved, and never shows a swatch the player cannot use. |
+| 2 | **2a — decor v1 is single placement on the grid, with bulldoze removal.** Row, scatter, copy, eyedropper, size and height move to 13C. | The common case lands now; the second editor gets its own session and tests. |
+| 3 | **3a — the New badge covers every 13B card**: 5 landmarks, 32 decor items and 8 surfaces. A badge clears when its panel opens or the card is placed. | A badge means "new in your game", and the decor tabs are new too. |
+| 4 | **4a — the manager is hired in Region → Manager**, which already exists with its 6,000-resident note. | All the city's money stays in one panel. |
+| 5 | **5c — the manager buys the district's power/water shortfall and takes its fee; it does not promise funding.** The card and the manager screen say only what the map does. | City funding is per service, not per district; a faithful per-district pass was the biggest item on the list, so it is dropped rather than half-built. This overrides 16a's funding sentence. |
+| 6 | **6a — `/` searches name and category over every card**; no Stretchable / Ready-made / Auto filters, because no card in the game carries those traits yet. | Three switches that filter nothing would be the same false promise as a fake bonus. |
+
+**Assumed, owner to confirm (recorded, not asked again):** decor **rotation is not stored in v1** (owner's
+words), so Q/E rotation waits for 13C with the rest of the decor editor. Because of that the save keeps the
+version-23 decor record exactly as built (`{id, cardId, x, z}`) and needs no 24th version.
+
+## 2026-11-19 — Phase 13B: every answer 1a–19a, and the go for the whole phase
+
+**Owner:** "Answer every Phase 13B question with the recommended option (1a through 19a), record the answers in
+DECISIONS.md and docs/phases/phase-13.md, give me the 5-line plan, then take that as my go for the whole phase."
+
+No approved Phase 13 number is re-opened. The two approved specs (`building-catalog.md`,
+`decoration-surfaces.md`) already carry their numbers; these answers settle only what the build had to choose.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — landmark cards show approval and shop-income bonuses, not tourism.** | No tourism engine exists. A card that promises tourists would be a lie on screen. |
+| 2 | **2a — one of each landmark per city.** | A monument is a city's monument; a second copy is refused with `msg.landmarks.onlyOne`. |
+| 3 | **3a — a Landmarks tab of its own on the bar, with the five cards.** | `categories.json` already carries the unused `landmarks` row; the cards need their own shelf. |
+| 4 | **4a — `/` opens one search overlay over every card in the game.** | The player learns one search, not eight filters. Esc closes it. |
+| 5 | **5a — the "New" badge reads a saved seen list** (`world.catalogueSeen`), marked read when the card is opened or placed. | A badge that resets every session is decoration; a saved one tells the player what changed in their city. |
+| 6 | **6a — the variant row stays a stepper and gains a swatch strip of the card's own looks.** | The existing `place-variant-*` behaviour is kept; the swatches make the looks visible before placing. |
+| 7 | **7a — post-MVP cards are data only and reuse the approved American models or their parametric form.** | AGENTS.md and the brief: no new 3D models without an owner-approved preview sheet. |
+| 8 | **8a — catalogue prices and sizes read the existing card functions** (`placedPrice`, `serviceCard.cost`, `decor` item price, surface price per tile). | The search can never quote a price the command does not charge. |
+| 9 | **9a — landmark unlocks follow the tabled ladder** (6,000 / 8,000 / 9,000 / 12,000 / 15,000 residents). | Keeps landmarks as a mid-game decision, not a day-one purchase. |
+| 10 | **10a — decor snaps to the tile grid, one item per cell**, as `decoration-surfaces.md` §18 says, overriding §2's older free-placement sentence. | One rule for the brush, the preview and the save; the spec's §2 line is corrected to match. |
+| 11 | **11a — decor is worth +0.5 land value per item within 32 m, capped at +5 per cell.** | The approved number, on the already-built 32 m radius. |
+| 12 | **12a — 32 starter items across 7 tabs at the tabled prices.** | Roughly four a tab as the brief asks; 32 rather than 35 because three suggested items duplicated park cards already in the game. |
+| 13 | **13a — 8 surface materials, 3 colours each, one price per tile as tabled.** | Lawn 10 · Sand 15 · Asphalt 20 · Brick 30 · Tiles 35 · Decking 35 · Stone 40 · Sports 60. |
+| 14 | **14a — the surface tools are brush, rectangle and fill only.** | The approved §18 list; a line tool would be a fourth thing nobody asked for. |
+| 15 | **15a — surfaces are cosmetic: they never change land value or the economy.** | The spec gives them no bonus; decor is where the bonus lives. |
+| 16 | **16a — the district manager costs 2 % of that district's taxes every 30 days (minimum 200), buys its power/water shortfall at the market price, holds the district's service funding at 100 %, and can be taken back at any time.** | `districts.json → manager` already holds the unlock and the fee; the rest is a convenience, not a second economy. |
+| 17 | **17a — the three policy effects act inside their own district**: high-rise ban +5 land value and no high-density growth; neighbourhood watch −15 % crime; night shop hours +10 % shop income and +10 % noise. | A district policy that changed the whole city would make the district boundary meaningless. |
+| 18 | **18a — district names are drawn as sprites above the ground, at most 64, shown from the medium zoom and switched in the Layers panel.** | `districts.md` §12's own limit; sprites keep 64 labels cheap. |
+| 19 | **19a — save version 23 carries decor, surfaces, landmarks, the manager and the seen list in one migration.** | One bump for one phase, as every earlier phase did; a version 22 city loads with none of the five and nothing it built changes. |
+
+**Go:** the owner's message above is the go for the whole phase (catalogue, decor & surfaces, manager, the three policy hooks,
+district labels). Build order: catalogue → decor & surfaces → manager → policy hooks → labels.
+
+## 2026-11-19 — Phase 12 verification: the purse rule, and what a finished run leaves behind
+
+**Why this entry exists.** The verification pass (see `docs/reviews/2026-11-19-phase-12-cleared-and-daily-verify.md`)
+found one rule the wizard was getting wrong and one question this pass could not settle alone.
+
+1. **A map's hard-map start bonus is a free-play rule.** The wizard's summary briefly showed the mode's base
+   purse on maps that pay a bonus (Tough on Twin Lakes read ◉ 50,000 while the city really started with
+   55,000). Fixed: free play adds `map.startBonus`; a scenario shows and starts with its own purse, because a
+   campaign's money is part of its difficulty. Not a new number — restoring the rule `startMoneyWithBonus`
+   already had, and the test is `wizardScenario.test.ts` "free play keeps the map's start bonus".
+2. **"Keep playing" after a clear: open.** The city carries on and the card goes away, but `world.meta.mode`
+   still reads `scenario`. Nothing breaks (that row has no failure rule and Classic's economy), yet the Budget
+   panel's mode line no longer describes the city. Two options for the owner: leave it (a finished story is
+   still a story) or switch the mode to `classic` on "Keep playing". **Assumed for now: leave it**, because the
+   change would alter what the Budget panel says about a city the owner may still think of as the campaign's.
+3. **A saved scenario is not loaded into play.** `applySavedScenario` exists and is tested, but no code builds
+   a live `TerrainWorld` from a `SaveData` yet — that is the Save/Load work of Phase 14 — so spec §15's
+   "unknown scenario id shows a notice" cannot happen until then. Recorded, not built.
+
 Important choices and why, newest first.
 
 ## 2026-11-19 — Phase 13 (part): styles and districts approved, and every answer
@@ -1826,3 +1898,8 @@ whole-phase rule, never silently.
   residents by decade, homes by era and old-timers are not built; they need their own piece if the owner wants them.
 - **A building's level is read from its own cell's band at the moment it grows**, so a park built beside an old home
   raises its ceiling but not its level until the next good day.
+
+## 2026-11-19 — Card models replace placeholder boxes (batch 1)
+- Owner approved batch 1 (library, university, hospital, police HQ) from the preview sheet. New models are listed in `americanModels.json` with `approved: null` until the owner approves; only approved ones are mapped in `cardModels.json` (a test now fails if a mapped model has no approval date). The box stays as the fallback for unmapped cards.
+- Models are built at the card's own footprint size (`services.json`), at most 5,000 triangles. The MVP test rule "exactly five per category" became "at least five", since services now has more.
+- Large facades use the shared window-grid texture (`facadeBox`) instead of one window object per window, to stay inside the triangle budget; trees are kept few for the same reason.

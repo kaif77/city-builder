@@ -72,6 +72,8 @@ own font; no download is required for Phase 0.
 | Asset | Where | Source | Licence | Notes |
 | --- | --- | --- | --- | --- |
 | American Hometown buildings: all 40 MVP buildings (homes, shops, offices, industry, services, utilities, landmarks, parks) (status per model in `src/data/americanModels.json`) | `src/models/american/*.ts`, parts kit `src/models/kit.ts`, list `src/data/americanModels.json` | Built in code by the AI agent (Three.js geometry) | Ours (4BEX) | No downloaded models or images. Textures (wood boards, shingles, brick, concrete, checker floor, painted steel, gravel, chain-link, brick facades with window grids, glass curtain walls, corrugated metal, board-and-batten, and lit-window glow maps) are drawn in code on a canvas. The generic parked car, bins, street lamp, trees, pumps, carts, trucks, pickups, oil drums, smoke puffs, fire engine, patrol car, ambulance, school bus, playground, locomotive, coach, park furniture (benches, picnic tables, grills, bandstand) and blank sign boards (no text, no brands, no badges) are ours too. |
+| Card models, batch 1 (2026-11-19): Reedline Library, Founders' Quad University, Mercy Ridge Hospital, Precinct Headquarters (owner-approved 2026-11-19) | `src/models/american/{reedLibrary,quadHall,countyHospital,precinctHeadquarters}.ts`, mapped in `src/data/cardModels.json`, thumbs in `public/thumbs/` | Built in code by the AI agent (Three.js, parts kit `kit.ts`) | Ours (4BEX) | Same code-drawn textures as the 40 MVP models; no downloads. The hospital uses a blue accent and never a red cross; no text, logos or badges. |
+| Card models, batch 2 (2026-11-19): Central Fire Command, Rest Hill Cemetery, Quiet Grove Crematorium, Painted Pony Carousel (owner-approved 2026-11-19) | `src/models/american/{fireCommand,restHillCemetery,quietGroveCrematorium,paintedPonyCarousel}.ts`, mapped in `src/data/cardModels.json` | Built in code by the AI agent (Three.js, parts kit `kit.ts`) | Ours (4BEX) | No downloads. Cemetery stones carry no names or religious symbols; crematorium shows no smoke; carousel roof is twelve coloured cone slices (no texture). |
 | Utility art (P-4.2 … P-4.4): wind turbine, solar farm, coal plant, gas plant, hydro dam, substation, water tower, artesian well, water intake, waterworks, sewage outfall, small treatment plant, treatment ponds, sewage treatment plant, landfill, recycling centre, incinerator, power-line pylons, and the red "no supply" badge | `src/render/utilityMesh.ts` | Built in code by the AI agent (Three.js box and cylinder geometry, no textures) | Ours (4BEX) | Flat colours in one merged vertex-coloured buffer, like the Phase 3 placeholder building art. No downloaded files. Phase 13 replaces them with the model set. |
 | Models in the city (P-3.7) | `src/render/buildingModels.ts` (bake adapter), `src/data/placedBuildings.json` (`cardModels`) | Ours (4BEX) | Ours (4BEX) | The twelve models above, drawn in game at their card's default size through a read-only bake into the merged vertex-coloured buffer. No new art: no downloaded files, and the models are only read, never edited. Flat colours only until the Phase 13 atlas. |
 
@@ -87,5 +89,20 @@ own font; no download is required for Phase 0.
 The styles and districts pieces added **no art files**. Every colour a district or a style shows is read from
 `src/data/districts.json` and `src/data/styles.json` (our own palettes), and both overlays
 (`src/render/districtMesh.ts`, the style palette path in `src/render/buildingMesh.ts`) are drawn in code
-from those numbers. No image, model, sound or font was downloaded, traced or copied. Phase 13B's decor props
-and surface textures will be logged here item by item as they are built.
+from those numbers. No image, model, sound or font was downloaded, traced or copied.
+
+## Phase 13B (2026-11-19) — code-drawn props, surfaces and landmarks
+
+**No art file was added and none was downloaded, traced or copied.** Every new shape is our own
+geometry built at runtime from the numbers in the data files, so there is nothing to licence:
+
+| Asset | Where | Licence | Notes |
+| --- | --- | --- | --- |
+| 32 yard props (bench, hedge, fountain, lamp post, swing, market stall…) | `src/render/decorMesh.ts` | Ours (4BEX) | One merged mesh of boxes and cylinders; each prop's height and colour come from `src/data/decor.json`, its price too. No model files. |
+| 8 surface materials × 3 colours | `src/render/surfaceMesh.ts`, `src/data/surfaces.json` | Ours (4BEX) | Flat quads a cell, coloured from our own hex palette. No texture files. |
+| 5 landmarks (monument, courthouse, depot, theater, stadium) | `src/render/landmarkMesh.ts` | Ours (4BEX) | Own simple buildings chosen by each card's `form` in `src/data/landmarks.json`; no new model files and no lettering on any sign. |
+| District name labels | `src/render/districtLabels.ts` + `CityScene.tsx` | Ours (4BEX) | Canvas-drawn text using the system font, in the district's own colour. No font file is shipped. |
+
+The approved American Hometown models (`src/data/americanModels.json`, approved 2026-11-14) were **not**
+replaced or altered by this phase. Building thumbnails under `public/thumbs/` stay the ones the earlier
+phase baked from those models.

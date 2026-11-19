@@ -1,85 +1,83 @@
-# PHASE 13B — the building catalogue, and decoration & surfaces (written 2026-11-19, after Phase 13's styles + districts were built)
+# PHASE 13 IS BUILT — PLAY IT, THEN PHASE 14, SAVES AND MODES (written 2026-11-19, after Phase 13B was built)
 
 Paste this into a new session:
 
 ---
 
 You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
-Read `AGENTS.md`, then `CLAUDE.md`, then the five most recent entries of `docs/PROGRESS.md`, then
-`docs/phases/phase-13.md` and this whole message before you touch code.
+Read `AGENTS.md`, then the five most recent entries of `docs/PROGRESS.md`, then `docs/phases/phase-13.md`
+and `docs/phases/phase-14.md`, then this whole message before you touch code. There is no `CLAUDE.md` in this
+repo; `AGENTS.md` is the master instruction file.
 
 ## Where we are
 
-**Phase 13 is half built.** The styles and districts pieces (P-13.1, P-13.2) shipped on 2026-11-19 and are
-green: 1,598 unit tests, lint, tsc, build, and two browser cases at 1440 px and 375 px. The owner approved
-`districts.md`, `building-catalog.md` and `decoration-surfaces.md` **as written** on 2026-11-19, so all four
-specs in this phase are approved and **no new approval is needed to build what they describe**.
+**Phase 13 and Phase 13B are built and green as of 2026-11-19:** city styles, districts, the building catalogue
+with its five landmarks, decoration and surfaces, the district manager, the three district-policy effects and
+district names on the map. Everything is **unreviewed by Claude** and **nothing has been committed since Phase 6**,
+so the first thing the owner may want is a commit series.
 
-What is left is **Phase 13B**, two pieces:
+Last verified numbers (2026-11-19): `npm run lint` clean, `npx tsc -b` clean, `npx vitest run` **1,763 passed in
+103 files**, `npm run build` clean, and `npx playwright test tests/e2e/phase13b.spec.ts tests/e2e/phase13.spec.ts
+--workers=1` **4 passed** at 1440 px and 375 px with an empty console.
 
-- **P-13.3 Building catalogue** — `docs/specs/building-catalog.md`: the search panel (`/`), the "New"
-  badge, the variant rows, and the **five landmark cards with their city-wide bonuses**. The 40 MVP
-  buildings already exist; do **not** add new 3D models (each needs its own owner-approved preview sheet).
-- **P-13.4 Decoration & surfaces** — `docs/specs/decoration-surfaces.md`: the ~35-item starter decor set
-  (about 4 a tab) plus 8 surface materials, the yard decor tabs, decor snapped to the tile grid, the
-  +0.5 / 32 m / cap +5 land-value bonus, and a surface brush with brush + rectangle + fill.
+The owner still owes two words: **"Approve phase 13"** after playing it. Do not start Phase 14 on this session's
+own authority.
 
-Also still owed from Phase 13 (do these first, they are small):
-1. **The district manager** — designed in `districts.md` §2 (6,000 residents, 2 % fee), `built: false` in
-   `src/data/districts.json → manager`.
-2. **The three district-policy effects** — `highRiseBan`, `neighbourhoodWatch`, `nightShopHours` are
-   `built: false` in `src/data/policies.json`; their rows already show in the district card. Give each its
-   real hook (land value, crime, shop income) or leave it out — but do not ship a row that promises
-   something the map does not do.
-3. **District map labels** — names float on the map in the reference; ours only lists them in the panel.
-   `districts.md` §5/§12 mention it. Pick it up if the catalogue work finishes cleanly.
+## Stop rule before you build Phase 14
 
-## Before you build — the stop rule
+Phase 14 uses four specs. Read `docs/specs/README.md` and each one, and **stop and name any that is not
+"approved"**:
 
-**Do not write code until the owner has approved the plan you send back.** Read the two specs against the
-code, then send **one numbered list** of every question, one answer needed per number, with your
-recommendation first (`Recommended:`). If the specs truly leave nothing open, say so and ask for
-"Approve phase 13B" instead. Then wait.
+| Spec | Status today |
+| --- | --- |
+| [`saves.md`](../specs/saves.md) | approved |
+| [`game-modes.md`](../specs/game-modes.md) | **draft** |
+| [`achievements.md`](../specs/achievements.md) | **draft** |
+| [`map-editor.md`](../specs/map-editor.md) | **draft** |
 
-`AGENTS.md` also says: **never commit or push** unless the owner says "yes" per commit.
+Three of the four are drafts, so the first job of the next session is a **draft-completion pass**: read them
+against the engine, fill the 21 aspects, mark every unknown number PROPOSED, and send the owner **one numbered
+list of questions** with a recommended first option each. Wait for the answers, record them in
+`docs/DECISIONS.md` and the phase file, give the owner a 5-line plan and ask for **"go"** before any code.
 
-## Scope, and the honest answer about size
+## What Phase 14 must build (plain language)
 
-Four pieces in one session was not realistic in Phase 13 and it is not realistic here either. Say plainly,
-in plain words, how far you can get and what would move to **13C** (likely: the full decor library, the
-surface line/circle brushes, catalogue badges for buildings nobody has yet). Then build without stopping.
+- **Saves:** the Album (several cities), autosave, export and import of a save file, and migrations that keep
+  every older version loadable. Save version is **23** today; tests must read `CURRENT_SAVE_VERSION`, never a
+  hard-coded number.
+- **Modes:** Classic, Sandbox and Tough finished end to end (Tough's tuning lives in data, not code), plus the
+  Classic → Sandbox switch that already exists.
+- **Achievements & profile:** the profile that already keeps campaign stars, challenge clears, the daily best and
+  the streak grows achievements with their own data file, notices and badges.
+- **Map editor:** the approved map-editor spec (draft today) — terrains, start money, entrance roads, saving a
+  map the wizard can offer.
 
-## Non-negotiables (from AGENTS.md)
+Nothing here is approved yet: no code until the spec pass is answered and "go" is given.
 
-- Money is **Coins ◉**; every number lives in a data file under `src/data/`; every player-facing string is
-  an i18n key in `src/i18n/locales/en.json` — `src/i18n/noLiteralText.test.ts` fails the build on literal
-  JSX text, and note that it also trips on a stray `>` … `<` in a `.tsx` expression.
-- Pure engine functions, state in the world, one undo step per player action, and saves that survive a
-  version bump (bump `saves.json → currentVersion`, add the migration, keep old saves loadable — the
-  version is **22** today, and tests that hard-code it must read `CURRENT_SAVE_VERSION`).
-- Nothing may throw on screen; a refusal is a badge/toast with its own key.
-- Check `/docs/phases/phase-13.md` for the full per-piece definition of done: tests for every rule and
-  variant, a play-test at 1440 px and 375 px with an empty console, `npm run lint`, `npx tsc -b`,
-  `npx vitest run`, `npm run build`, a browser case with `--workers=1`, a
-  `docs/reviews/<piece>-for-claude-review.md` note, a `CLAUDE_TEST_QUEUE.md` row, and "unreviewed by
-  Claude" in `PROGRESS.md`.
+## Open items carried out of Phase 13B (also in `docs/PROGRESS.md`)
 
-## Useful starting points
+1. **Hiring the manager** needs 6,000 residents and is unit-tested only; no browser case hires one. A dev-panel
+   shortcut to set population would make that testable.
+2. **Surface colour choice, decor row/scatter/copy/eyedropper/size, stored decor rotation, the circle and line
+   surface tools, the full decor library and post-MVP catalogue cards** were moved to **13C** with the owner's
+   words (answers 1a, 2a and 14a). None of them is promised by a card in the current build.
+3. **Landmark art** is code-drawn (`landmarkMesh.ts`). The five approved `us-*` landmark models exist and were
+   not used; that is a review question in `docs/reviews/p-13.3-catalogue-for-claude-review.md`.
+4. **The manager buys one market lot per unserved building**, because the utility report counts buildings rather
+   than units (`docs/reviews/p-13.5-carried-items-for-claude-review.md`).
+5. The **recorded baseline browser failures** stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
+   `phase6.spec.ts:540`). The whole browser suite has not been re-run since Phase 12; run it before calling any
+   phase done.
+6. Nothing since Phase 6 is committed. Suggested order is in the Phase 13B report; the owner says "yes" per commit.
 
-- `src/engine/districts.ts`, `src/engine/styles.ts`, `src/engine/heritage.ts` — the shape a new engine
-  piece should follow (data-first, refusal keys, save block, busy-free pure functions).
-- `src/engine/policies.ts` — where a policy's `built` flag lives, and `toggleDistrictPolicy`.
-- `src/engine/landValue.ts` — where the decor bonus plugs in (it already multiplies by `heritageFactorAt`).
-- `src/ui/DistrictsPanel.tsx` — the panel to copy for the catalogue and the decor tabs (including its
-  phone `max-height`/`overflow-y` rule; the 375 px play-test caught an unreachable panel once already).
-- `src/engine/preview.ts` — the brush tool to copy for the surface brush (`DISTRICT_TOOL` is the newest
-  example); `src/render/districtMesh.ts` for a code-drawn overlay.
-- `tests/e2e/phase13.spec.ts` — the two-viewport browser case to copy.
+## Finishing steps for the session
 
-## Finish with
-
-ONE report headed **"Phase 13B done"**: what shipped, what moved to 13C and why, every check you ran with
-its real result, everything you assumed and want confirmed, and the open issues. Mark the specs tested in
-`docs/specs/README.md`, write `docs/reviews/phase-13b-vs-reference.md`, tick `docs/phases/phase-13.md`,
-and copy this prompt to `docs/prompts/old/` before rewriting `NEXT_SESSION_PROMPT.md` for the next phase.
-Then list the suggested commits and wait for a "yes" per commit.
+- Tests for every rule, variant and lifecycle transition a spec names, plus a browser case at 1440 px and 375 px
+  with an empty console.
+- `npm run lint`, `npx tsc -b`, `npx vitest run`, `npm run build`, and the phase's browser case with `--workers=1`.
+- The reference comparison (`docs/standards/REFERENCE_COMPARISON.md` → `docs/reviews/phase-14-vs-reference.md`).
+- A `docs/reviews/<piece>-for-claude-review.md` note per piece, a `CLAUDE_TEST_QUEUE.md` row per piece, an
+  "unreviewed by Claude" mark in `docs/PROGRESS.md`, and the phase file ticked.
+- One "Phase 14 done" report, `docs/specs/README.md` statuses updated, and this file copied to
+  `docs/prompts/old/` and rewritten for Phase 15 **before** the session ends.
+- **Never commit or push** until the owner says "yes" for that commit.

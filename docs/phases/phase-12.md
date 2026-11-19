@@ -46,3 +46,16 @@ Daily Challenge with its seed, local best and streak; and the scenario side of C
 - Whether control pricing stays (now built, #5) and whether service rules read congested travel time (#9).
 - The recorded baseline browser failures listed in PROGRESS.md; nothing since Phase 6 is committed; no sound.
 - The quests panel is no longer a greyed shell (P-12.7 finished it).
+
+## Verification pass (2026-11-19, after the done report)
+
+| Item | Result |
+| --- | --- |
+| Campaign played to the **Cleared** screen | ☑ ★☆☆, profile and feed written, both buttons live |
+| Daily Challenge played to its **score** screen | ☑ ★★☆, Score 1,786, best/streak/date stored |
+| Whole browser suite | ☑ 162 passed / 7 failed / 18 skipped; 4 baseline, 3 ours — all 3 fixed |
+| Simplification pass (behaviour unchanged) | ☑ dead event kind, no-op clone, dead ternaries, unused goal vars, two dead keys |
+| Re-check after the edits | ☑ lint, `tsc -b`, 146 unit tests, 4 browser cases |
+
+Details: `docs/reviews/2026-11-19-phase-12-cleared-and-daily-verify.md`. Open, not fixed: loading a save into
+play (Phase 14), the city's mode after "Keep playing" (owner's word).
