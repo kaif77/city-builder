@@ -6,7 +6,8 @@
     "startMoney": null,
     "buildCostMult": 0,
     "unlockAll": true,
-    "failureMonths": null
+    "failureMonths": null,
+    "failureApproval": null
   },
   "classic": {
     "id": "classic",
@@ -15,7 +16,8 @@
     "startMoney": 100000,
     "buildCostMult": 1,
     "unlockAll": false,
-    "failureMonths": 12
+    "failureMonths": 12,
+    "failureApproval": 35
   },
   "tough": {
     "id": "tough",
@@ -24,7 +26,8 @@
     "startMoney": 50000,
     "buildCostMult": 1.25,
     "unlockAll": false,
-    "failureMonths": 6
+    "failureMonths": 6,
+    "failureApproval": 35
   },
   "scenario": {
     "id": "scenario",
@@ -33,6 +36,7 @@
     "startMoney": 100000,
     "buildCostMult": 1,
     "unlockAll": false,
-    "failureMonths": null
+    "failureMonths": null,
+    "failureApproval": null
   }
 }
