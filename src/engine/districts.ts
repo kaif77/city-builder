@@ -4,6 +4,7 @@ import type { BuildingRecord } from './buildings';
 import type { Command } from './commands';
 import { districtIdOfRect, HERITAGE_RULES } from './heritage';
 import { policyTaxShift } from './policies';
+import { managerDay, managerShortfall } from './manager';
 import { styleById, styleRefusal, type StyleContext } from './styles';
 import type { TerrainWorld, TileCoord } from './world';
 
@@ -438,6 +439,12 @@ export function rebuildNow(world: TerrainWorld, id: number, ctx?: { money?: numb
  * N+1, and the pass at the start of N+2 ends it. (`world.day` is the day the pass has just entered.)
  */
 export function advanceDistrictDays(world: TerrainWorld, day: number): { restyled: number } {
+  // The district manager's day: the shortfall it buys and the fee it charges every 30 days.
+  if (world.manager) {
+    const shortfall = managerShortfall(world);
+    const tax = world.economy.history.at(-1)?.districtTax?.[world.manager.districtId] ?? 0;
+    managerDay(world, day, { districtTax: tax, ...shortfall });
+  }
   for (const district of world.districts) {
     if (district.revokedOn >= 0 && day > district.revokedOn + 1) district.revokedOn = -1;
   }

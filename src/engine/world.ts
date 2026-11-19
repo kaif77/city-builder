@@ -25,6 +25,9 @@ import type { TrafficControl } from './trafficControl';
 import type { ScenarioState } from './scenarios';
 import type { QuestState } from './quests';
 import type { DistrictRecord } from './districts';
+import type { DecorItem } from './decor';
+import type { LandmarkRecord } from './landmarks';
+import type { ManagerState } from './manager';
 
 export type ModeId = 'sandbox' | 'classic' | 'tough' | 'scenario';
 export type DifficultyId = 'casual' | 'advanced';
@@ -180,6 +183,24 @@ export class TerrainWorld {
   districts: DistrictRecord[] = [];
   readonly districtCells: Uint16Array;
   nextDistrictId = 1;
+  /** One prop per cell on the tile grid (Phase 13B). Saved. */
+  decor: DecorItem[] = [];
+  nextDecorId = 1;
+  /**
+   * The painted ground material per cell (Phase 13B): 0 is the ground's own, 1–8 a material from
+   * `surfaces.json`. Allocated lazily so a city that never paints one saves nothing. Saved.
+   */
+  surfaces: Uint8Array | null = null;
+  /** The five landmark cards, one of each at most (Phase 13B). Saved. */
+  landmarks: LandmarkRecord[] = [];
+  nextLandmarkId = 1;
+  /** The district manager, when one is hired (Phase 13B). Saved. */
+  manager: ManagerState | null = null;
+  /** Cards the player has already seen, behind the catalogue's New badge (Phase 13B). Saved. */
+  catalogueSeen: string[] = [];
+  private decorRevisionCounter = 0;
+  private surfaceRevisionCounter = 0;
+  private landmarkRevisionCounter = 0;
   private districtRevisionCounter = 0;
   /** Lots worked out from the zone bytes (lots.ts). Rebuilt only when something they read changes. */
   lots: ZoneLot[] = [];
@@ -457,6 +478,33 @@ export class TerrainWorld {
 
   touchDistricts(): void {
     this.districtRevisionCounter += 1;
+    this.touch();
+  }
+
+  get decorRevision(): number {
+    return this.decorRevisionCounter;
+  }
+
+  touchDecor(): void {
+    this.decorRevisionCounter += 1;
+    this.touch();
+  }
+
+  get surfaceRevision(): number {
+    return this.surfaceRevisionCounter;
+  }
+
+  touchSurfaces(): void {
+    this.surfaceRevisionCounter += 1;
+    this.touch();
+  }
+
+  get landmarkRevision(): number {
+    return this.landmarkRevisionCounter;
+  }
+
+  touchLandmarks(): void {
+    this.landmarkRevisionCounter += 1;
     this.touch();
   }
 

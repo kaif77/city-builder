@@ -145,8 +145,9 @@ describe('a city policy (P-5.6)', () => {
       reasonKey: 'policy.later.services',
     });
     expect(togglePolicy(world, 'freeTransit').reasonKey).toBe('policy.later.transit');
-    // A district row has no district to belong to until Phase 7.
-    expect(togglePolicy(world, 'highRiseBan').reasonKey).toBe('policy.later.districts');
+    // A district row is switched from its own district, never from the city list (Phase 13B made
+    // the three district rows live, so the answer is the scope refusal, not the later note).
+    expect(togglePolicy(world, 'highRiseBan').reasonKey).toBe('msg.policies.district');
   });
 
   it('drops a policy the data does not have', () => {

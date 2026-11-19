@@ -118,6 +118,13 @@ export type SavedQuests = QuestState | null;
 /** Save version 22: the named districts and the cell each belongs to (Phase 13, P-13.2). */
 export type SavedDistrictBlock = SavedDistricts | null;
 
+/** Save version 23: the tile-grid props, painted ground and landmark cards (Phase 13B). */
+export type SavedDecorBlock = unknown[] | null;
+export type SavedSurfaceBlock = { res: number; cells: number[] } | null;
+export type SavedLandmarkBlock = unknown[] | null;
+/** Save version 23: the district manager and the catalogue's seen list (Phase 13B). */
+export type SavedManagerBlock = unknown | null;
+
 /** Save version 8: the money block gains the tax rates, funding and warning stage (Phase 5). */
 export interface SavedBudget {
   treasury: number;
@@ -155,6 +162,11 @@ export interface SaveData {
   scenario: SavedScenario;
   quests: SavedQuests;
   districts: SavedDistrictBlock;
+  decor: SavedDecorBlock;
+  surfaces: SavedSurfaceBlock;
+  landmarks: SavedLandmarkBlock;
+  manager: SavedManagerBlock;
+  catalogueSeen: string[];
   /** Parking counts per building (P-11.2); the cars themselves are redrawn from the flows. */
   parkedCars: Record<string, number>;
   budget: SavedBudget;
@@ -213,6 +225,11 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     scenario: null,
     quests: null,
     districts: null,
+    decor: null,
+    surfaces: null,
+    landmarks: null,
+    manager: null,
+    catalogueSeen: [],
     parkedCars: {},
     budget: {
       treasury: overrides.money ?? 100000,

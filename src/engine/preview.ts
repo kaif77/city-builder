@@ -45,6 +45,15 @@ import {
   type ServicePlan,
 } from './services';
 import { PARK_AREA_TOOL, planParkArea } from './parks';
+import { DECOR_TOOL, planDecorPlacement } from './decor';
+import {
+  SURFACE_TOOL,
+  planSurface,
+  surfaceMaterialByNumber,
+  surfaceStrokeCells,
+  type SurfaceTool,
+} from './surfaces';
+import { LANDMARK_TOOL, planLandmark } from './landmarks';
 import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopAtCell } from './transit';
 import {
   TRAFFIC_CONTROL_TOOL,
@@ -115,6 +124,16 @@ export interface PreviewOptions {
   disasterPath?: TileCoord[] | null;
   /** The traffic-control tool: what would be put on the arm (P-11.3). */
   controlType?: ControlType;
+  /** Decoration (Phase 13B): the picked yard card. */
+  decorCardId?: string;
+  /** Surfaces (Phase 13B): the material, the tool and the stroke the pointer is drawing. */
+  surfaceMaterialId?: string;
+  surfaceTool?: SurfaceTool;
+  /** Which of the material's three colours is picked. */
+  surfaceStart?: TileCoord | null;
+  surfaceTrail?: TileCoord[] | null;
+  /** Landmarks (Phase 13B): the picked landmark card. */
+  landmarkCardId?: string;
   /** Height profile, its level offset, the steep override and the side treatment (C-2.2.4). */
   profile?: RoadProfile;
   levelOffset?: number;
@@ -176,6 +195,19 @@ export interface PreviewResult {
   terrain?: TerrainPreview;
   /** Cost, length and grade when the road tool is armed. */
   road?: RoadPreviewInfo;
+  /** A decor card's hover: what one click would place, and what it costs. */
+  decor?: { cardId: string; nameKey: string; price: number; x: number; z: number };
+  /** A surface stroke: the material, the tool, how many cells it would paint and the price. */
+  surface?: {
+    material: number;
+    nameKey: string;
+    colourIndex: number;
+    tool: SurfaceTool;
+    cells: number;
+    price: number;
+  };
+  /** A landmark card's hover: its footprint, name and price. */
+  landmark?: { cardId: string; nameKey: string; w: number; d: number; price: number };
   /** What a bulldoze click or box would remove and give back when the pointer is over a road. */
   bulldoze?: {
     typeId: string | null;
@@ -694,6 +726,78 @@ export function previewForTool(
       allowed: plan.allowed,
       reasonKey: plan.reasonKey ?? null,
       district: { id, cells: plan.cells.length, already: plan.already, brushSize: size },
+    };
+  }
+
+  // Decoration (Phase 13B): a prop snaps to the tile under the pointer, one per cell.
+  if (tool === DECOR_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const plan = planDecorPlacement(world, options.decorCardId ?? '', tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+    });
+    if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
+    return {
+      tool,
+      tiles: [{ x: plan.x, z: plan.z }],
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      decor: { cardId: plan.card.id, nameKey: plan.card.nameKey, price: plan.price, x: plan.x, z: plan.z },
+    };
+  }
+
+  // Surfaces (Phase 13B): the brush, rectangle and fill tools share one plan.
+  if (tool === SURFACE_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const materialId = options.surfaceMaterialId ?? '';
+    const paintTool = options.surfaceTool ?? 'brush';
+    const start = options.surfaceStart ?? tile;
+    const cells = surfaceStrokeCells(world, paintTool, start, tile, options.surfaceTrail ?? []);
+    const plan = planSurface(world, cells, materialId, { mode: options.mode ?? world.meta.mode });
+    const def = surfaceMaterialByNumber(plan.material)?.material;
+    return {
+      tool,
+      tiles:
+        plan.cells.length > 0
+          ? plan.cells
+          : cells.filter((cell) => world.inBounds(cell.x, cell.z)),
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      surface: {
+        material: plan.material,
+        nameKey: def?.nameKey ?? 'surface.unknown',
+        colourIndex: plan.colourIndex,
+        tool: paintTool,
+        cells: plan.cells.length,
+        price: plan.price,
+      },
+    };
+  }
+
+  // Landmarks (Phase 13B): the card's footprint, anchored at its top-left cell.
+  if (tool === LANDMARK_TOOL) {
+    if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
+    const plan = planLandmark(world, options.landmarkCardId ?? '', tile, {
+      mode: options.mode ?? world.meta.mode,
+      money: options.money === undefined ? world.treasury : options.money,
+      residents: options.residents ?? world.population,
+    });
+    if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
+    return {
+      tool,
+      tiles: plan.tiles.filter((cell) => world.inBounds(cell.x, cell.z)),
+      allowed: plan.allowed,
+      reasonKey: plan.reasonKey,
+      reasonVars: plan.reasonVars,
+      landmark: {
+        cardId: plan.card.id,
+        nameKey: plan.card.nameKey,
+        w: plan.card.w,
+        d: plan.card.d,
+        price: plan.price,
+      },
     };
   }
 

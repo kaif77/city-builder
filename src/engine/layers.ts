@@ -7,7 +7,7 @@ import { ensureLandValue } from './landValue';
 import { parkReport, parksCoverage } from './parks';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
-import { pollutionGrids, solveUtilities } from './utilities';
+import { pollutionGrids, ROAD_NONE, ROAD_SHORT, solveUtilities } from './utilities';
 import { trafficAdviceKey, trafficLayerValue, trafficReport } from './traffic';
 
 /**
@@ -97,6 +97,13 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
 
   if (id === 'power' || id === 'water' || id === 'sewage') {
     const unserved = new Set(report[id].unserved);
+    // Roads first, so a building painted after them stays on top: green = supply arrives, amber = the
+    // network is short, red = a road beside a building that no source reaches (power and water).
+    for (const [index, status] of report[id].roads ?? []) {
+      const x = index % world.size;
+      const z = (index - x) / world.size;
+      paintBuilding(x, x, z, z, status === ROAD_NONE ? 0.95 : status === ROAD_SHORT ? 0.5 : 0.1);
+    }
     for (const building of built) {
       const missing = unserved.has(building.id);
       paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.35);

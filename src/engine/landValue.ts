@@ -4,6 +4,8 @@ import type { BuildingRecord } from './buildings';
 import { crimeRes, ensureCrimeGrid } from './crime';
 import { parkLandValue } from './parks';
 import { heritageFactorAt } from './heritage';
+import { decorLandValueField } from './decor';
+import { landmarkLandValueField } from './landmarks';
 import { cityCoverage } from './services';
 import { pollutionGrids, solveUtilities } from './utilities';
 import { CELL_METERS, type TerrainWorld } from './world';
@@ -205,6 +207,20 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
   const nearWater = nearCells(world, waterCells(world), waterReach);
   const nearHighway = nearCells(world, highwayCells(world), highwayReach);
   const decor = decorField(world);
+  // Phase 13B: props and landmarks add their own field, and a district's high-rise ban is worth +5
+  // to its ground (owner answer 17a). A night-shop district pays for its extra noise here.
+  const planted = decorLandValueField(world);
+  const landmarkField = landmarkLandValueField(world);
+  const noiseWeight = rules.pollution.noiseWeight;
+  const districtBonus = (index: number): number => {
+    const id = world.districtCells[index] ?? 0;
+    if (!id) return 0;
+    const policies = world.economy.policies.districts[String(id)] ?? [];
+    let bonus = 0;
+    if (policies.includes('highRiseBan')) bonus += 5;
+    if (policies.includes('nightShopHours')) bonus += 10 * noiseWeight;
+    return bonus;
+  };
   // The cells a building stands on take their decorations through `parkLandValue` in the second
   // pass, so they are skipped in the first one and nothing is counted twice.
   const builtCells = new Set<number>();
@@ -229,7 +245,8 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
       let value = rules.base;
       const isWater = world.isWater(x, z);
       if (!isWater && nearWater[index]) value += rules.water.value;
-      if (!builtCells.has(index)) value += decor[index];
+      if (!builtCells.has(index)) value += decor[index] + planted[index] + landmarkField[index];
+      value += districtBonus(index);
       const gi = coarseIndex(pollution.res, size, x, z);
       value += Math.max(0, pollution.air[gi] ?? 0) * rules.pollution.airWeight;
       value += Math.max(0, pollution.noise[gi] ?? 0) * rules.pollution.noiseWeight;

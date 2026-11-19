@@ -30,6 +30,17 @@ export function heritageFactorAt(world: TerrainWorld, x: number, z: number): num
   return heritageAt(world, x, z) ? 1 + HERITAGE_RULES.landValuePercent / 100 : 1;
 }
 
+/**
+ * True when the district covering a cell has one of its own policies switched on (Phase 13B).
+ * Read straight off the saved policy state, so a district rule can be asked from an engine that
+ * must not import `policies.ts` (which reads `districts.ts`).
+ */
+export function districtPolicyOn(world: TerrainWorld, x: number, z: number, policyId: string): boolean {
+  const id = districtIdAt(world, x, z);
+  if (!id) return false;
+  return (world.economy.policies.districts[String(id)] ?? []).includes(policyId);
+}
+
 /** The district number of a building, read at its centre cell. */
 export function districtIdOfRect(
   world: TerrainWorld,

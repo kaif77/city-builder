@@ -423,7 +423,7 @@ describe('districts — save version 22', () => {
 
     const fresh = createSave();
     expect(fresh.districts).toBeNull();
-    expect(fresh.saveVersion).toBe(22);
+    expect(fresh.saveVersion).toBe(23);
 
     const world = flatWorld();
     const district = withDistrict(world, 'Old Town');

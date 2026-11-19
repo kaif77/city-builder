@@ -265,6 +265,19 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
     }
     return next;
   },
+  // 22 -> 23: decoration, surfaces, landmarks, the manager and the seen list (Phase 13B). A version
+  // 22 city has none of the five, which is exactly what it was: nothing it built, zoned or painted
+  // changes, and the badge list starts empty.
+  22: (save) => {
+    const next: RawSave = { ...save };
+    next.saveVersion = 23;
+    if (next.decor === undefined) next.decor = null;
+    if (next.surfaces === undefined) next.surfaces = null;
+    if (next.landmarks === undefined) next.landmarks = null;
+    if (next.manager === undefined) next.manager = null;
+    if (!Array.isArray(next.catalogueSeen)) next.catalogueSeen = [];
+    return next;
+  },
   // 21 -> 22: the districts (Phase 13, P-13.2). A version 21 city has no named districts, so every
   // cell belongs to the City and nothing it built changes; the district block is the only new field.
   21: (save) => {

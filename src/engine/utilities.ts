@@ -512,7 +512,17 @@ export interface KindReport {
   unserved: string[];
   /** Connected networks (power/water only). */
   networks: number;
+  /**
+   * Power and water: how each road cell stands (`ROAD_OK` reached with enough supply, `ROAD_SHORT` reached
+   * but the network is short, `ROAD_NONE` a road beside a building that no source reaches). Cells with
+   * nothing to say are absent. The map layer paints it so a player sees WHERE supply stops.
+   */
+  roads?: Map<number, number>;
 }
+
+export const ROAD_OK = 0;
+export const ROAD_SHORT = 1;
+export const ROAD_NONE = 2;
 
 export interface BuildingSupply {
   power: boolean;
@@ -874,11 +884,32 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
     }
   }
 
+  // How each road cell stands, for the map layer: reached + enough, reached + short, or unreached.
+  const roads = new Map<number, number>();
+  const shortRoots = new Set<number>();
+  for (const [root, list] of byRoot) {
+    let need = 0;
+    for (const entry of list) need += demandPowerOrWater(entry.building, categoryId);
+    if ((supplyByRoot.get(root) ?? 0) + 1e-9 < need) shortRoots.add(root);
+  }
+  for (let index = 0; index < n; index += 1) {
+    if (!isCell[index]) continue;
+    const root = dsu.find(index);
+    if (fieldFor(root).has(index)) roads.set(index, shortRoots.has(root) ? ROAD_SHORT : ROAD_OK);
+  }
+  for (const entry of entries) {
+    if (entry.root >= 0 && Number.isFinite(entry.d)) continue;
+    for (const index of ringCells(world, entry.building)) {
+      if (isCell[index] && !roads.has(index)) roads.set(index, ROAD_NONE);
+    }
+  }
+
   return {
     supply: Math.round(supply * 100) / 100,
     demand: Math.round(demand * 100) / 100,
     unserved,
     networks: new Set(entries.filter((entry) => entry.root >= 0).map((entry) => entry.root)).size,
+    roads,
   };
 }
 

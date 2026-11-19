@@ -136,6 +136,16 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
     let points =
       unemployment * weights.unemployment + density * weights.density + (1 - value) * weights.lowValue;
     if (position?.police) points *= 1 - CRIME.police.cut;
+    // A neighbourhood watch cuts crime inside its own district (Phase 13B, owner answer 17a).
+    const bx = Math.floor((building.x0 + building.x1) / 2);
+    const bz = Math.floor((building.z0 + building.z1) / 2);
+    const districtId = world.districtCells[world.cellIndex(bx, bz)] ?? 0;
+    if (
+      districtId > 0 &&
+      (world.economy.policies.districts[String(districtId)] ?? []).includes('neighbourhoodWatch')
+    ) {
+      points *= 1 - CRIME.watch.cut / 100;
+    }
     points = clamp(points * tough, 0, 100);
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;

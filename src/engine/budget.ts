@@ -28,6 +28,13 @@ import { districtIdOfBuilding, effectiveTaxRate } from './districts';
 import { demandFor, type BuildingRecord, type Demand } from './buildings';
 import { shopIncomeShare } from './industry';
 import { exportSurplus, tradeNet } from './region';
+import { landmarkShopFactor } from './landmarks';
+
+/** A district's own policy is on (read straight off the saved state, so no import circle). */
+function districtHasPolicy(world: TerrainWorld, districtId: number, id: string): boolean {
+  if (!districtId) return false;
+  return (world.economy.policies.districts[String(districtId)] ?? []).includes(id);
+}
 import type { TerrainWorld } from './world';
 
 /**
@@ -111,6 +118,8 @@ export interface DayRecord {
    * piece has none, and the graph simply starts on the first day played after it. No save bump.
    */
   approval?: number;
+  /** The tax each district paid at this close (Phase 13B), keyed by district number. Optional. */
+  districtTax?: Record<number, number>;
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -136,6 +145,8 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 export interface TaxBreakdown {
   byZone: Record<TaxZone, number>;
   total: number;
+  /** What each district paid, keyed by district number (0 is the City). Phase 13B. */
+  byDistrict: Record<number, number>;
 }
 
 /**
@@ -144,6 +155,9 @@ export interface TaxBreakdown {
  */
 export function collectTaxes(world: TerrainWorld): TaxBreakdown {
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
+  const byDistrict: Record<number, number> = {};
+  // A landmark depot and the district's night-shop policy both lift shop income (Phase 13B).
+  const landmarkFactor = landmarkShopFactor(world);
   // Empty shelves halve what the shops pay (spec §8, approved): one shared warehouse for the city.
   const shopShare = shopIncomeShare(world);
   for (const building of world.buildings) {
@@ -154,12 +168,17 @@ export function collectTaxes(world: TerrainWorld): TaxBreakdown {
     // the district panel shows is the rate this charges (P-13.2, `districts.md` §8).
     const rate = effectiveTaxRate(world, zone, districtIdOfBuilding(world, building));
     if (people <= 0 || rate <= 0) continue;
-    const share = zone === 'shops' ? shopShare : 1;
-    byZone[zone] += people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * share;
+    const districtId = districtIdOfBuilding(world, building);
+    const nightFactor = zone === 'shops' && districtHasPolicy(world, districtId, 'nightShopHours') ? 1.1 : 1;
+    const share = zone === 'shops' ? shopShare * landmarkFactor * nightFactor : 1;
+    const paid =
+      people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * share;
+    byZone[zone] += paid;
+    byDistrict[districtId] = round2((byDistrict[districtId] ?? 0) + paid);
   }
   for (const zone of TAX_ZONES) byZone[zone] = round2(byZone[zone]);
   const total = round2(TAX_ZONES.reduce((sum, zone) => sum + byZone[zone], 0));
-  return { byZone, total };
+  return { byZone, total, byDistrict };
 }
 
 export interface UpkeepBreakdown {
@@ -290,7 +309,8 @@ export interface BudgetDay {
  */
 export function closeDay(world: TerrainWorld, day: number, approval: number | null = null): BudgetDay | null {
   if (world.treasury === null) return null;
-  const income = collectTaxes(world).total;
+  const taxes = collectTaxes(world);
+  const income = taxes.total;
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
@@ -315,6 +335,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
     net: round2(income - dayExpenses + trade),
     treasury,
     trade,
+    districtTax: { ...taxes.byDistrict },
     // The people and the four bars go with the money (P-7.5), read from the one model each.
     population: world.population,
     demand: { ...demandFor(world, world.meta.mode) },
@@ -544,6 +565,10 @@ function loadHistory(raw: unknown): DayRecord[] {
       // A record from before Phase 8 has no mood. It is left out, not loaded as zero, so the graph
       // can tell "nobody knew" from "the city was furious".
       ...(Number.isFinite(Number(entry.approval)) ? { approval: Math.round(Number(entry.approval)) } : {}),
+      // Phase 13B's per-district taxes, kept so the manager reads the same number after a reload.
+      ...(entry.districtTax && typeof entry.districtTax === 'object'
+        ? { districtTax: { ...(entry.districtTax as Record<number, number>) } }
+        : {}),
     });
   }
   records.sort((a, b) => a.day - b.day);

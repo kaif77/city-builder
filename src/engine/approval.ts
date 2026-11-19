@@ -14,6 +14,7 @@ import { trafficReport } from './traffic';
 import { populationReport } from './population';
 import { policyApproval } from './policies';
 import { heritageApprovalPenalty } from './districts';
+import { landmarkApproval } from './landmarks';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
@@ -260,7 +261,8 @@ function buildingHappinessWithGrid(
       education +
       policyApproval(world) +
       heritage +
-      ladder,
+      ladder +
+      landmarkApproval(world),
     APPROVAL.min,
     APPROVAL.max,
   );

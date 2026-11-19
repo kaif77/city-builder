@@ -1,5 +1,7 @@
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
+import { decorCard } from './decor';
+import { districtPolicyOn } from './heritage';
 import { type LotEdge, type ZoneLot, lotsOf } from './lots';
 import { demandFrom } from './population';
 import { zoneValue } from './zones';
@@ -155,6 +157,13 @@ export function lotHasBuilding(world: TerrainWorld, lot: ZoneLot): boolean {
 export function lotReadyToGrow(world: TerrainWorld, lot: ZoneLot, demand: Demand): boolean {
   if (lot.state !== 'waiting' || !lot.frontage) return false;
   if (lotHasBuilding(world, lot)) return false;
+  // A district's high-rise ban refuses high-density growth inside it (Phase 13B, answer 17a), so
+  // the policy's land-value bonus is paid for with the towers the district gives up.
+  if (lot.densityId === 'high') {
+    const cx = Math.floor((lot.x0 + lot.x1) / 2);
+    const cz = Math.floor((lot.z0 + lot.z1) / 2);
+    if (districtPolicyOn(world, cx, cz, 'highRiseBan')) return false;
+  }
   const type = lot.typeId as DemandTypeId;
   return (demand[type] ?? 0) > 0;
 }
@@ -176,6 +185,19 @@ export function startBuilding(world: TerrainWorld, lot: ZoneLot): BuildingRecord
   const id = `b${world.nextBuildingId}`;
   world.nextBuildingId += 1;
   const cells: TileCoord[] = lot.cells.map((cell) => ({ ...cell }));
+  // Decor standing where the building grows is displaced and its price refunded
+  // (`decoration-surfaces.md` §4). Sandbox refunds nothing, because nothing was paid.
+  const displaced = world.decor.filter((item) => cells.some((cell) => cell.x === item.x && cell.z === item.z));
+  if (displaced.length > 0) {
+    const refund = displaced.reduce((sum, item) => sum + (decorCard(item.cardId)?.price ?? 0), 0);
+    const gone = new Set(displaced.map((item) => item.id));
+    world.decor = world.decor.filter((item) => !gone.has(item.id));
+    if (world.treasury !== null && refund > 0) {
+      world.treasury = Math.round((world.treasury + refund) * 100) / 100;
+    }
+    world.markCellsDirty(displaced.map((item) => ({ x: item.x, z: item.z })));
+    world.touchDecor();
+  }
   const isHome = lot.typeId === 'homes';
   // The district's style pen decides how this building will look (P-13.1). Read straight from the
   // world so buildings.ts needs no import from districts.ts (which imports this file's type).
