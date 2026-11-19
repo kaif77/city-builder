@@ -29,6 +29,14 @@ export function CataloguePanel({ world, query, onQuery, formatMoney, onPick, onC
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+  // Esc closes the search even while the text box has focus (the game's own Esc ignores typing).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const results = searchCatalogue(query, (key) => t(key));
   const newCount = results.filter((entry) => isCatalogueNew(world, entry)).length;
