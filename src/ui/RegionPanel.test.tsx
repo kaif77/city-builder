@@ -5,6 +5,7 @@ import { createI18n } from '../i18n';
 import { industryReport } from '../engine/industry';
 import { ensureTowns, ensureTrade, regionReport } from '../engine/region';
 import { RegionPanel } from './RegionPanel';
+import { managerReport, type ManagerReport } from '../engine/manager';
 
 /**
  * The Region panel (Phase 9): the town cards, the deal buttons, the player's contract steppers,
@@ -35,12 +36,17 @@ function worldWithOffer() {
   return world;
 }
 
-function props(world: ReturnType<typeof worldWithOffer>) {
+function props(world: ReturnType<typeof worldWithOffer>, overrides: { manager?: ManagerReport } = {}) {
   return {
     report: regionReport(world),
     industry: industryReport(world, 1),
     mode: 'classic' as const,
     residents: 0,
+    manager: overrides.manager ?? managerReport(world, 1),
+    managerShortfall: null,
+    districts: [],
+    onHireManager: vi.fn(),
+    onReturnManager: vi.fn(),
     formatMoney: (value: number) => `◉ ${value}`,
     onAccept: vi.fn(),
     onDecline: vi.fn(),
@@ -50,6 +56,17 @@ function props(world: ReturnType<typeof worldWithOffer>) {
     onClose: vi.fn(),
   };
 }
+
+/** A hired manager, handed straight in: the hire rule itself is `phase13b.test.ts`'s job. */
+const HIRED: ManagerReport = {
+  hired: true,
+  unlocked: true,
+  districtId: 1,
+  districtName: 'Old Town',
+  feePercent: 2,
+  nextFeeIn: 12,
+  lastFeeDay: -1,
+};
 
 describe('the Region panel', () => {
   it('shows a card per town with its mood and score', () => {
@@ -100,5 +117,29 @@ describe('the Region panel', () => {
     expect(screen.getByTestId('chain-farming')).toBeTruthy();
     fireEvent.click(screen.getByTestId('region-tab-manager'));
     expect(screen.getByTestId('manager-locked').textContent).toContain('6,000');
+  });
+
+  it('shows a hired manager’s district and fee, and takes it back', () => {
+    const world = worldWithOffer();
+    const p = props(world, { manager: HIRED });
+    render(<RegionPanel {...p} />);
+    fireEvent.click(screen.getByTestId('region-tab-manager'));
+    expect(screen.getByTestId('manager-hired').textContent).toContain('Old Town');
+    expect(screen.getByTestId('manager-fee').textContent).toContain('2 %');
+    expect(screen.getByTestId('manager-next-fee').textContent).toContain('12');
+    fireEvent.click(screen.getByTestId('manager-return'));
+    expect(p.onReturnManager).toHaveBeenCalled();
+  });
+
+  it('offers a hire button per district once the manager is unlocked', () => {
+    const world = worldWithOffer();
+    const p = props(world, {
+      manager: { hired: false, unlocked: true, districtId: null, districtName: null, feePercent: 2, nextFeeIn: 0, lastFeeDay: -1 },
+    });
+    const withDistricts = { ...p, districts: [{ id: 3, name: 'Harbour' }] };
+    render(<RegionPanel {...withDistricts} />);
+    fireEvent.click(screen.getByTestId('region-tab-manager'));
+    fireEvent.click(screen.getByTestId('manager-hire-3'));
+    expect(withDistricts.onHireManager).toHaveBeenCalledWith(3);
   });
 });

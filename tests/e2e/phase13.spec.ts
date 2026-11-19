@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
 
 /**
  * Phase 13 — city styles and districts (`docs/specs/city-styles.md` §5, §17;
@@ -39,12 +39,12 @@ test.describe('Phase 13 — districts and styles', () => {
     await expect(page.getByTestId('district-card')).toBeVisible();
 
     await test.step('paint on the map', async () => {
-    // Paint one square on the map: the district owns tiles afterwards.
-    const canvas = page.locator('[data-testid="city-canvas"] canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('no canvas');
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByTestId('district-card')).toContainText('tiles');
+      // Paint one square on the map: the district owns tiles afterwards. The card covers the middle
+      // of the map, so paint a cell in the clear strip beside it.
+      await centerOn(page, 25, 25, 320, 0.45);
+      const spot = await cellPoint(page, 45, 25);
+      await page.mouse.click(spot.x, spot.y);
+      await expect(page.getByTestId('district-card')).toContainText(/[1-9]\d* tiles/);
     });
 
     // The tax slider stops at +5 points from the city rate.

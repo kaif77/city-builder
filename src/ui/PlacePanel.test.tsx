@@ -18,6 +18,7 @@ const baseProps = {
   front: null,
   onFloors: () => undefined,
   onVariant: () => undefined,
+  onVariantPick: () => undefined,
   onRotateFront: () => undefined,
   moving: false,
   onMove: () => undefined,
@@ -61,6 +62,15 @@ describe('Buildings panel (P-3.5 step 3)', () => {
     expect(screen.getByTestId('place-floors-up').hasAttribute('disabled')).toBe(true);
     rerender(<PlacePanel {...baseProps} floors={1} onFloors={onFloors} />);
     expect(screen.getByTestId('place-floors-down').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows one swatch a look and picks it directly (owner 6a)', () => {
+    const onVariantPick = vi.fn();
+    render(<PlacePanel {...baseProps} onVariantPick={onVariantPick} />);
+    expect(screen.getByTestId('place-look-0').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('place-look-2').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByTestId('place-look-2'));
+    expect(onVariantPick).toHaveBeenCalledWith(2);
   });
 
   it('cycles the card\'s looks and turns the front', () => {
