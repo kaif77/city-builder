@@ -17,6 +17,10 @@ import { buildBuildingMesh } from './buildingMesh';
 import { buildFireMesh } from './fireMesh';
 import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
+import { buildDecorMesh } from './decorMesh';
+import { buildSurfaceMesh } from './surfaceMesh';
+import { buildLandmarkMesh } from './landmarkMesh';
+import { districtLabels, labelsVisibleAt } from './districtLabels';
 import { buildLayerMesh } from './layerMesh';
 import { layerView, type LayerId } from '../engine/layers';
 import { junctionAtCell, nodeCell } from '../engine/trafficControl';
@@ -31,6 +35,8 @@ import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/uti
 import { lotsOf } from '../engine/lots';
 import { PLACE_TOOL } from '../engine/placed';
 import { PARK_AREA_TOOL } from '../engine/parks';
+import { SURFACE_TOOL } from '../engine/surfaces';
+import { DISTRICT_TOOL } from '../engine/districts';
 import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
@@ -43,6 +49,10 @@ import {
 
 const GREEN = 0x2fbf62;
 const RED = 0xe0453f;
+/** Body colours for private cars (red, teal, mustard, white, silver, green, orange, navy). */
+const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56, 0xe07b39, 0x3d5fa0];
+const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
+const CABIN_GLASS = 0x9db7c7;
 const NEUTRAL = 0x8a8f96;
 
 export interface StrokeModifiers {
@@ -75,6 +85,8 @@ interface Props extends SceneHandlers {
   layerId: LayerId | null;
   /** Draw the district overlay (Phase 13): on while the Districts panel or brush is in use. */
   showDistricts?: boolean;
+  /** Draw the district name labels (Phase 13B): the Layers panel's switch, from the medium zoom. */
+  showDistrictLabels?: boolean;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
@@ -233,7 +245,7 @@ export function CityScene(props: Props) {
     sun.castShadow = shadows;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.6;
+    sun.shadow.normalBias = 0.25;
     scene.add(sun, sun.target);
     /** Keep the sun's shadow box around what the camera is looking at. */
     const fitShadow = (x: number, y: number, z: number, zoom: number) => {
@@ -379,8 +391,87 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
 
+    // Rise-in: a building or service that has just been finished grows up out of the ground. The
+    // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
+    // squashes anything inside them towards the ground for the first 0.8 s.
+    const RISE_SLOTS = 8;
+    const RISE_SECONDS = 1.2;
+    const riseClock = { value: 0 };
+    interface Rise {
+      box: THREE.Vector4;
+      info: THREE.Vector2;
+    }
+    const makeRise = () => ({
+      clock: riseClock,
+      slots: Array.from({ length: RISE_SLOTS }, (): Rise => ({ box: new THREE.Vector4(0, 0, 0, 0), info: new THREE.Vector2(0, -100) })),
+      next: 0,
+      known: null as Set<string> | null,
+    });
+    type RiseState = ReturnType<typeof makeRise>;
+    const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uRiseBox = { value: state.slots.map((slot) => slot.box) };
+        shader.uniforms.uRiseInfo = { value: state.slots.map((slot) => slot.info) };
+        shader.uniforms.uRiseTime = state.clock;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform vec4 uRiseBox[${RISE_SLOTS}];
+            uniform vec2 uRiseInfo[${RISE_SLOTS}];
+            uniform float uRiseTime;`,
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            for (int i = 0; i < ${RISE_SLOTS}; i++) {
+              float p = (uRiseTime - uRiseInfo[i].y) / ${RISE_SECONDS.toFixed(2)};
+              if (p >= 0.0 && p < 1.0 && position.x >= uRiseBox[i].x && position.x <= uRiseBox[i].z && position.z >= uRiseBox[i].y && position.z <= uRiseBox[i].w) {
+                float e = 1.0 + 2.70158 * pow(p - 1.0, 3.0) + 1.70158 * pow(p - 1.0, 2.0);
+                transformed.y = uRiseInfo[i].x + (transformed.y - uRiseInfo[i].x) * max(e, 0.02);
+              }
+            }`,
+          );
+      };
+    };
+    /** Compare the finished records with the last pass and start a rise for each new one. */
+    const noteRises = (
+      state: RiseState,
+      records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
+    ) => {
+      // A site and the finished building share an id; the key tells them apart, so finishing rises too.
+      const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
+      const ids = new Set(records.map(keyOf));
+      if (state.known) {
+        const half = (world.size * world.cellMeters) / 2;
+        for (const record of records) {
+          if (state.known.has(keyOf(record))) continue;
+          let base = Infinity;
+          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
+            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
+              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
+            }
+          }
+          const slot = state.slots[state.next % RISE_SLOTS];
+          state.next += 1;
+          slot.box.set(
+            record.x0 * world.cellMeters - half - 0.1,
+            record.z0 * world.cellMeters - half - 0.1,
+            (record.x1 + 1) * world.cellMeters - half + 0.1,
+            (record.z1 + 1) * world.cellMeters - half + 0.1,
+          );
+          slot.info.set(base, riseClock.value);
+        }
+      }
+      state.known = ids;
+    };
+    const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
+    const buildingRise = makeRise();
+    const serviceRise = makeRise();
+
     // Grown buildings (P-3.4): one merged mesh, one draw call, rebuilt only when one changes.
     const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applyRise(buildingMaterial, buildingRise);
     const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
     buildingMesh.castShadow = true;
     buildingMesh.receiveShadow = true;
@@ -390,6 +481,7 @@ export function CityScene(props: Props) {
     const syncBuildings = () => {
       if (buildingVersion === world.buildingRevision) return;
       buildingVersion = world.buildingRevision;
+      noteRises(buildingRise, world.buildings);
       buildingMesh.geometry.dispose();
       buildingMesh.geometry = toGeometry(buildBuildingMesh(world));
       needsDraw = true;
@@ -405,6 +497,7 @@ export function CityScene(props: Props) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
+    applyRise(serviceMaterial, serviceRise);
     const serviceMesh = new THREE.Mesh(new THREE.BufferGeometry(), serviceMaterial);
     serviceMesh.castShadow = true;
     serviceMesh.receiveShadow = true;
@@ -414,8 +507,116 @@ export function CityScene(props: Props) {
     const syncServices = () => {
       if (serviceVersion === world.serviceRevision) return;
       serviceVersion = world.serviceRevision;
+      noteRises(serviceRise, world.services);
       serviceMesh.geometry.dispose();
       serviceMesh.geometry = toGeometry(buildServiceMesh(world));
+      needsDraw = true;
+    };
+
+    // Painted ground (Phase 13B): one flat square a cell, a hair above the terrain. It sits under
+    // the zone and district overlays, so a painted yard still reads through a layer.
+    const surfaceMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const paintedMesh = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial);
+    paintedMesh.receiveShadow = true;
+    paintedMesh.frustumCulled = false;
+    scene.add(paintedMesh);
+    let surfaceVersion = -1;
+    const syncSurfaces = () => {
+      if (surfaceVersion === world.surfaceRevision) return;
+      surfaceVersion = world.surfaceRevision;
+      paintedMesh.geometry.dispose();
+      paintedMesh.geometry = toGeometry(buildSurfaceMesh(world));
+      needsDraw = true;
+    };
+
+    // Yard props (Phase 13B): one merged mesh of our own simple shapes.
+    const decorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), decorMaterial);
+    decorMesh.castShadow = true;
+    decorMesh.receiveShadow = true;
+    decorMesh.frustumCulled = false;
+    scene.add(decorMesh);
+    let decorVersion = -1;
+    const syncDecor = () => {
+      if (decorVersion === world.decorRevision) return;
+      decorVersion = world.decorRevision;
+      decorMesh.geometry.dispose();
+      decorMesh.geometry = toGeometry(buildDecorMesh(world));
+      needsDraw = true;
+    };
+
+    // Landmarks (Phase 13B): five own-shape buildings, one merged mesh.
+    const landmarkMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const landmarkMesh = new THREE.Mesh(new THREE.BufferGeometry(), landmarkMaterial);
+    landmarkMesh.castShadow = true;
+    landmarkMesh.receiveShadow = true;
+    landmarkMesh.frustumCulled = false;
+    scene.add(landmarkMesh);
+    let landmarkVersion = -1;
+    const syncLandmarks = () => {
+      if (landmarkVersion === world.landmarkRevision) return;
+      landmarkVersion = world.landmarkRevision;
+      landmarkMesh.geometry.dispose();
+      landmarkMesh.geometry = toGeometry(buildLandmarkMesh(world));
+      needsDraw = true;
+    };
+
+    // District names (Phase 13B): one sprite a district, at most 64, from the medium zoom out.
+    // Sprites keep 64 labels cheap and always facing the camera, whatever way it is turned.
+    const labelGroup = new THREE.Group();
+    labelGroup.renderOrder = 20;
+    scene.add(labelGroup);
+    let labelVersion = -1;
+    const syncLabels = () => {
+      if (labelVersion === world.districtRevision) return;
+      labelVersion = world.districtRevision;
+      for (const child of [...labelGroup.children]) {
+        labelGroup.remove(child);
+        const sprite = child as THREE.Sprite;
+        sprite.material.map?.dispose();
+        sprite.material.dispose();
+      }
+      const half = (world.size * world.cellMeters) / 2;
+      for (const label of districtLabels(world)) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+        ctx.fillStyle = 'rgba(18,22,28,0.74)';
+        ctx.fillRect(0, 0, 512, 128);
+        ctx.fillStyle = label.color;
+        ctx.fillRect(0, 112, 512, 16);
+        ctx.fillStyle = '#f4f1e8';
+        ctx.font = '600 52px system-ui, -apple-system, Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label.name.slice(0, 24), 256, 58);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          sizeAttenuation: false,
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.position.set(
+          label.x * world.cellMeters - half,
+          world.surfaceHeightAt(label.x, label.z) + 18,
+          label.z * world.cellMeters - half,
+        );
+        sprite.scale.set(0.26, 0.065, 1);
+        sprite.renderOrder = 20;
+        labelGroup.add(sprite);
+      }
       needsDraw = true;
     };
 
@@ -427,6 +628,30 @@ export function CityScene(props: Props) {
       opacity: 0.9,
       depthWrite: false,
     });
+    // The flames lick and sway, the smoke billows: moved in the vertex shader from a time uniform,
+    // so a fire costs no extra geometry rebuilds. fx = (kind, phase, height along the flame).
+    const fireTime = { value: 0 };
+    fireMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uFireTime = fireTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aFx;\nuniform float uFireTime;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (aFx.x < 0.5) {
+            float k = aFx.z;
+            float t = uFireTime * 7.0 + aFx.y * 5.0;
+            transformed.x += (sin(t) * 0.5 + sin(t * 2.3) * 0.25) * k;
+            transformed.z += cos(t * 1.7) * 0.4 * k;
+            transformed.y += ((sin(t * 1.9) * 0.5 + 0.5) * 1.6 - 0.8) * k;
+          } else if (aFx.x < 1.5) {
+            float t = uFireTime * 1.1 + aFx.y;
+            transformed.y += sin(t) * 1.8 + 1.2;
+            transformed.x += sin(t * 0.6) * 2.2;
+            transformed.z += cos(t * 0.5) * 1.4;
+          }`,
+        );
+    };
     const fireMesh = new THREE.Mesh(new THREE.BufferGeometry(), fireMaterial);
     fireMesh.frustumCulled = false;
     fireMesh.renderOrder = 6;
@@ -436,7 +661,9 @@ export function CityScene(props: Props) {
       if (fireVersion === world.fireRevision) return;
       fireVersion = world.fireRevision;
       fireMesh.geometry.dispose();
-      fireMesh.geometry = toGeometry(buildFireMesh(world));
+      const fireData = buildFireMesh(world);
+      fireMesh.geometry = toGeometry(fireData);
+      fireMesh.geometry.setAttribute('aFx', new THREE.BufferAttribute(fireData.fx, 3));
       needsDraw = true;
     };
 
@@ -547,14 +774,17 @@ export function CityScene(props: Props) {
         vehicleScale.set(pose.width, pose.height, pose.length);
         vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
         vehicleBodies.setMatrixAt(index, vehicleMatrix);
-        vehicleColor.setHex(pose.color);
+        // Private cars get a body colour from a bright palette (the data gives one dark colour per kind).
+        const bodyColor = PRIVATE_KINDS.has(pose.kind) ? CAR_PALETTE[pose.id % CAR_PALETTE.length] : pose.color;
+        vehicleColor.setHex(bodyColor);
         vehicleBodies.setColorAt(index, vehicleColor);
         if (index < cabins) {
           vehiclePos.y += pose.height * 0.42;
           vehicleScale.set(pose.width * 0.82, pose.height * 0.42, pose.length * 0.46);
           vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
           vehicleCabins.setMatrixAt(index, vehicleMatrix);
-          vehicleColor.setHex(pose.color).multiplyScalar(1.25);
+          // Glass: a pale blue-grey, so a cabin reads as windows instead of a second body.
+          vehicleColor.setHex(CABIN_GLASS);
           vehicleCabins.setColorAt(index, vehicleColor);
         }
       }
@@ -1028,7 +1258,9 @@ export function CityScene(props: Props) {
       refreshPreview();
     };
 
+    let downAt = { x: 0, y: 0 };
     const onPointerDown = (event: PointerEvent) => {
+      downAt = { x: event.clientX, y: event.clientY };
       last = { x: event.clientX, y: event.clientY };
       velocity = { x: 0, z: 0 };
       readMods(event);
@@ -1058,7 +1290,9 @@ export function CityScene(props: Props) {
           tool === PLACE_TOOL ||
           tool === POWER_LINE_TOOL ||
           tool === POWER_PLACE_TOOL ||
-          tool === PARK_AREA_TOOL)
+          tool === PARK_AREA_TOOL ||
+          tool === SURFACE_TOOL ||
+          tool === DISTRICT_TOOL)
       ) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
@@ -1088,6 +1322,8 @@ export function CityScene(props: Props) {
             propsRef.current.armedTool === POWER_PLACE_TOOL ||
             propsRef.current.armedTool === POWER_LINE_TOOL ||
             propsRef.current.armedTool === PARK_AREA_TOOL ||
+            propsRef.current.armedTool === SURFACE_TOOL ||
+            propsRef.current.armedTool === DISTRICT_TOOL ||
             isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {
@@ -1109,8 +1345,16 @@ export function CityScene(props: Props) {
 
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
+      // With nothing in hand a plain click asks "what is this?" (the supply card), unless the pointer
+      // was dragged to pan the map.
+      if (!tool) {
+        if (dragging !== 'none' || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
+        const tile = tileAt(event.clientX, event.clientY);
+        if (tile) propsRef.current.onTileClick(tile, readMods(event));
+        return;
+      }
       // A bulldoze drag ends through the stroke path, so the click that follows must not act again.
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze' || tool === POWER_LINE_TOOL) return;
+      if (isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze' || tool === POWER_LINE_TOOL) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };
@@ -1184,21 +1428,35 @@ export function CityScene(props: Props) {
     window.addEventListener('blur', onBlur);
 
     // ---- Lighting by time of day -----------------------------------------
+    // Light changes smoothly through dawn and dusk (it used to jump), and the night is a readable
+    // blue moonlight instead of near black.
+    const smooth = (from: number, to: number, value: number) => {
+      const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    const nightColor = new THREE.Color(0x2c3f5e);
+    const dayColor = new THREE.Color(0xa9cfe0);
+    const warmColor = new THREE.Color(0xd9a77c);
+    const mixed = new THREE.Color();
     const setLight = (clock: ClockState) => {
       const preset = clock.fixedPreset;
       const minute = clock.minute;
-      let dark = preset === 'night' || (!preset && (minute < 330 || minute >= 1230));
-      let warm = preset === 'evening' || (!preset && minute >= 1080 && minute < 1230);
-      if (!clock.cycleOn && preset) {
-        dark = preset === 'night';
-        warm = preset === 'evening';
+      let day: number;
+      let warmth: number;
+      if (preset) {
+        day = preset === 'night' ? 0 : preset === 'evening' ? 0.55 : 1;
+        warmth = preset === 'evening' ? 1 : 0;
+      } else {
+        day = smooth(300, 420, minute) * (1 - smooth(1080, 1260, minute));
+        // Warm light at both ends of the day, strongest at sunset.
+        warmth = Math.max(smooth(1020, 1140, minute) * (1 - smooth(1140, 1260, minute)), smooth(300, 360, minute) * (1 - smooth(360, 450, minute)));
       }
-      const color = dark ? 0x223046 : warm ? 0xd9b08a : 0xa9cfe0;
-      (scene.background as THREE.Color).setHex(color);
-      scene.fog?.color.setHex(color);
-      sun.intensity = dark ? 0.4 : warm ? 1.8 : 2.6;
-      sun.color.setHex(warm ? 0xffc890 : 0xfff0d2);
-      hemi.intensity = dark ? 0.35 : 0.75;
+      mixed.copy(nightColor).lerp(dayColor, day).lerp(warmColor, warmth * 0.75);
+      (scene.background as THREE.Color).copy(mixed);
+      scene.fog?.color.copy(mixed);
+      sun.intensity = 0.7 + 1.9 * day - 0.7 * warmth * day;
+      sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
+      hemi.intensity = 0.55 + 0.2 * day;
       needsDraw = true;
     };
 
@@ -1221,6 +1479,8 @@ export function CityScene(props: Props) {
         return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
       },
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      /** The district name sprites: how many stand in the scene, and whether they are shown. */
+      districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
       center: (cx: number, cz: number, zoom?: number, lift = 0) => {
@@ -1262,6 +1522,8 @@ export function CityScene(props: Props) {
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       waterTime.value = (now / 1000) % 1000;
+      riseClock.value = now / 1000;
+      if (riseActive(buildingRise) || riseActive(serviceRise)) needsDraw = true;
 
       if (dragging === 'stroke' && strokeTile) {
         propsRef.current.onStrokeTick(strokeTile, dt, { ...mods });
@@ -1274,10 +1536,17 @@ export function CityScene(props: Props) {
       syncLots();
       syncBuildings();
       syncServices();
+      syncSurfaces();
+      syncDecor();
+      syncLandmarks();
+      syncLabels();
+      // The labels are a switch in the Layers panel and only appear from the medium zoom out.
+      labelGroup.visible = propsRef.current.showDistrictLabels === true && labelsVisibleAt(rig.zoom);
       syncFires();
       if (world.fires.length > 0) {
         // A slow breath on the flames, so a fire reads as living without costing a frame more.
         fireMaterial.opacity = 0.78 + 0.14 * Math.sin(now / 120);
+        fireTime.value = (now / 1000) % 1000;
         needsDraw = true;
       }
       syncUtilities();
