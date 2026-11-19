@@ -2,6 +2,152 @@
 
 Important choices and why, newest first.
 
+## 2026-11-19 — Phase 13 (part): styles and districts approved, and every answer
+
+**Owner:** "All recommended — that's my approval of the three draft specs and my go for the whole phase.
+First tell me in plain words whether all four pieces are realistic in one session and what to cut or move
+to a Phase 13B if not, then record everything and build without stopping."
+
+**Plain answer given:** all four in one session is not realistic at this project's bar; styles + districts
+were built now, and the building catalogue + decoration/surfaces moved to **Phase 13B**. Details in
+`docs/phases/phase-13.md`.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`districts`, `building-catalog` and `decoration-surfaces` are approved (2026-11-19)**, and every `PROPOSED` number in them is signed off with them. | AGENTS.md forbids building on a draft; `city-styles` was already approved. |
+| 2 | **Four looks free at the start** (American Hometown, Garden City, Lankan Fort Town, Tropical Coast); every style added after them unlocks **2,000 residents** further on. | `styles.json → ladder`. Proved by `styles.test.ts` with a gated pen, because no shipped style is locked today. |
+| 3 | **Per-district taxes move within ±5 points of the city rate**, and the district rate is still capped by `budget.json → taxes.maxRate`. | `districts.ts → effectiveTaxRate`; `collectTaxes` calls it, so the panel and the charge share one function. |
+| 4 | **Heritage: 30-year rule, +5 % land value to its buildings, −3 approval for the whole of the day after a revocation, buildings inside cannot be bulldozed.** | `heritage.ts` (read by land value, the bulldozer and the panel), `districts.ts` for the lifecycle, `approval.ts` for the hit. |
+| 5 | **Rebuild now costs 10 % of each building's price and takes 7 game days**; Sandbox is free. | `rebuildNow` marks each building `restyleTo`; `advanceDistrictDays` applies it on the daily pass. |
+| 6 | **The district manager is designed, not built** (2 % fee, 6,000 residents). | It is a convenience robot, not core; it waits in Phase 13B with its own session. |
+| 7 | **District policies are stored and switchable, with their effects waiting.** `highRiseBan`, `neighbourhoodWatch` and `nightShopHours` stay `built: false`. | Their effects need the land-value, crime and shop-income hooks; a policy that promises something the map does not do is a lie on screen (`policies.ts` header rule). |
+| 8 | **Save version 22** stores the districts block (`districts[]`, `nextId`, cells as `index, id` pairs). A version 21 city loads with the City's own land and nothing else changed. | `schema.ts`, `migrations.ts`, `districts.test.ts`. Cells are packed, so a 384² map stays a small file. |
+| 9 | **A grown building takes the style pen of the district it was started in**; a player-placed building keeps the card variant it was given. | `startBuilding` reads `world.districtCells` directly (no import circle), `buildingMesh.ts → lookFor`. Style changes therefore never repaint a finished building; only Rebuild now does. |
+| 10 | **The district brush is a press-and-release square** of 1, 3 or 5 cells, one undo step each, and paints over any land (roads, water and buildings included — a district is a boundary, not a footprint). | Same input path as the zone brush, so Esc, right-click and the hover preview behave as every other tool. |
+| 11 | **Two districts renamed to the same name are refused** (`msg.districts.nameTaken`) and merged only through `mergeDistricts`, which the panel reaches by renaming into an existing name after the owner's confirmation. | Spec §21 allows a merge; refusing first keeps a typo from deleting a neighbourhood. |
+| 12 | **The district panel scrolls inside itself on a phone** (`max-height: calc(100vh - 8.6rem)`). | Play-test found the panel's lower buttons unreachable at 375 px — a real bug, fixed and re-tested. |
+
+### Assumed, owner to confirm (Phase 13)
+
+1. **The heritage penalty covers one whole day** (`revokedOn` holds the day of the revocation and the
+   daily pass clears it once the day after has begun), because approval has no clock of its own.
+2. **District painting is free** — the spec gives the brush no price, so none was invented.
+3. **A style's palette reaches grown buildings only**; plazas, kerbs and street furniture keep their
+   Phase 2.5 colours until the art pass in Phase 15.
+4. **The 64-district cap counts districts, not cells**, and a deleted district's number is never reused.
+
+## 2026-11-19 — Phase 12: game-modes approved, and every answer (scenarios)
+
+**Owner:** "Approve game-modes.md, but first write the missing star, failure and daily-score rules from
+questions 6, 7 and 9 into the spec as PROPOSED so the approved spec is complete. Then use the recommended
+option for every question, record it all, and take that as my go for the whole phase."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`game-modes.md` is approved (2026-11-19)**, after the star, failure and daily-score rules were written into §2 as PROPOSED and signed off with the spec. | The header said draft and AGENTS.md forbids building on a draft. The three rules are now §2's own headings; the spec is marked tested in `docs/specs/README.md`. |
+| 2 | **Classic → Sandbox is allowed, one way, with a confirmation**; the city is then marked Sandbox. Sandbox → Classic is refused with `msg.modes.noDowngrade`. | `canSwitchMode` in `wizard.ts`; the Budget panel offers the switch only in Classic, twice-pressed, and sets `treasury = null`. |
+| 3 | **3 campaigns of 3 stages, each with one fork; 4 challenges; one Daily Challenge.** | `scenarios.json`. Start money 60,000 (River Bend), 90,000 (Harbour Watch), 120,000 (High Plains). |
+| 4 | **Advanced = build prices ×0.7, no hints, strict deadlines.** Casual never fails. | `scenarios.json → difficulties`. A missed Casual deadline costs the par mark and the third star, nothing else. |
+| 5 | **Stars: ★ clear, ★★ every bonus goal, ★★★ every stage inside its `parHours`.** | `starsOf`. Each stage carries its own par hours, so "quick" is measured per stage. |
+| 6 | **The daily score is 100 a goal + 50 a bonus + population ÷ 10 + 2 an hour left + treasury ÷ 1,000 + 250 a star**, rounded down, never negative. | `scenarios.json → scoring`; `scoreOf` is the only place it is computed. |
+| 7 | **The daily seeds from the UTC date**, so every player gets the same city today; the reset is shown as the player's own date. Replays of the last six days raise that day's local best and never the streak; a streak counts a finished run on the day itself. | `utcDateOf`, `seedFromDate`, `profile.ts`. The alternative (local date) would give two players in different time zones different cities, which the spec forbids. |
+| 8 | **The Daily Challenge is the same for everyone in its goals, and it is Casual** (soft deadline) because it is one attempt a day. | `scenarios.json → daily`. |
+| 9 | **Scenario rules change other systems by name, not by a copy of their numbers.** `noLoans` refuses every loan in `planLoan`; `taxCap` clamps `setTaxRate`; `forcedDisasters` asks the screen to run one every N hours; `jamWatch` is the goal only. | `src/engine/scenarioRules.ts` imports nothing but the data, so `loans.ts` and `budget.ts` can read it without a cycle. |
+| 10 | **The runner borrows five city readings instead of importing them.** `GameScreen` hands `scenarios.ts` the approval, net, traffic, coverage and utility functions once, at module load (`setApprovalReader` …). | traffic → pollution → traffic and coverage → services → … would be circles. The runner stays a leaf a unit test drives on its own (all 29 cases do). |
+| 11 | **The runner is called once per game hour**, so "holding… 4 h to go" is game hours and a paused clock cannot lose a stage. | The effect keys on `clock.day * 24 + floor(minute / 60)` and catches up at most 48 hours per call. |
+| 12 | **The fork is offered after `fork.stage` and patches the stage that follows**, keeps its money, and cannot be chosen twice. | `chooseFork`; the branch's `stagePatch` replaces the default stage id and intro. |
+| 13 | **The quests shell is finished**: one season every 30 days, the active quest's reward paid once, a season that turned unpaid reads Expired. | `quests.ts`; `quests.json` is now `enabled: true` with `goalType`/`goalValue`. The Phase 8 shell test was replaced by the engine's own 7 cases. |
+| 14 | **Campaign and challenge records live in browser storage, not the city save.** | `profile.ts` (`terranova.profile.v1`): stars, clears, daily bests (last six days) and the streak. A city save carries only the runner itself. |
+| 15 | **Save version 21** stores `scenario` and `quests`; a version 20 file loads as free play with nothing paid. | `schema.ts`, `migrations.ts`, `scenarioSave.test.ts`. An unknown scenario id on load leaves the city as Classic (spec §15). |
+| 16 | **The wizard has three tabs** (Free play / Scenarios / Challenges); picking a scenario fixes map, size, difficulty and money, and hides the free-play modes. | `wizard.ts` (`setTab`, `selectScenario`, `selectDaily`, `startMoneyOf`), `NewCityWizard.tsx`. |
+| 17 | **A scenario city keeps `meta.mode = 'scenario'`**; Classic rules apply to its money (no Sandbox freebies, loans and funding as usual) and only the runner's own rule changes anything else. | `ModeId` gained `'scenario'`; `modes.json` gained its row; `startMoneyForMode` still answers Classic, and `startScenario` replaces the purse. |
+| 18 | **Below 720 px the objective card sits above the bottom bar** (`bottom: 6.2rem`), measured at 740 px tall. | Play-test found an 11 px overlap with the bottom bar at 375 px; fixed and re-measured (card bottom 641, bar top 655). |
+
+### Assumed, owner to confirm (Phase 12)
+
+1. **A scenario's heart is its money rule, not a second economy**: a campaign uses Classic's taxes, funding
+   and loans unless its rule says otherwise, and only its purse and goals differ.
+2. **The Daily Challenge's goal set is one fixed list** (`scenarios.json → daily.goals`) rather than a
+   rotating list of goals per day; only the map seed changes with the date. This keeps today's page honest
+   about what the day asks for, and a rotating goal list can come in Phase 14 with the modes polish.
+3. **A cleared campaign's city keeps playing as free play when the player chooses "Keep playing"**, and its
+   profile record keeps the best stars ever earned.
+4. **Par hours are hard numbers in data** (72 / 132 / 192 for River Bend and so on) rather than a formula on
+   the stage's deadline, so a designer can tune one stage without touching the others.
+
+## 2026-11-19 — Phase 11 v1, the playable half (P-11.2 … P-11.6)
+
+Built on the approved specs and the 1a–16a answers; no new owner question was needed. These are the choices the
+specs did not spell out, recorded so Claude's review and the owner both see them.
+
+| # | Choice | Why |
+| --- | --- | --- |
+| 1 | **Vehicles are a window, not a second simulation.** `src/engine/vehicles.ts` samples the flows `traffic.ts` already works out, gives each car a short random route along the road cells, and moves it in **real seconds**, whatever the game speed. | The player must see a jam even when the clock is paused or at 4×; the numbers the economy uses still come from the traffic model only. A route that loses its road is dropped (traffic.md §4). |
+| 2 | **Cars are two instanced boxes** (body and cabin), buses the same box in their line's colour. No models, wheels or glass in v1. | One draw call for a thousand vehicles keeps the 60 FPS bar; the detailed three-LOD models are art work for Phase 13. Recorded in ASSETS.md. |
+| 3 | **The car kind list is filtered by what the city owns**: fire engines only with a fire station, police cars with a police post, ambulances with a clinic, hearses with a deathcare building, garbage trucks only with a landfill, vans and trucks only where there are shops or industry. | Otherwise a village draws an ambulance it has never built. The weights themselves stay exactly as `traffic.json` has them. |
+| 4 | **Traffic control changes capacity, not a timetable.** This is the P-11.1 assumption confirmed in play: a signal multiplies the junction cell's capacity by 1.35 per arm, a stop sign by 0.75, a give-way by 0.85 and a no-left-turn by 0.8, floored at 0.2. The card and the preview read the same `planControl` refusals. | One model, no second clock, and the traffic layer shows the difference at once. A real 30 s green/red cycle remains the alternative Claude may prefer. |
+| 5 | **Controls cost their `junctions.md` §19 prices — signal 800◉, each sign 50◉ — and Remove refunds the arm's own price in full.** Signals and no-left-turns unlock at 1,000 residents; Sandbox is free. | Owner asked for the prices on 2026-11-19, after the v1 report. `traffic.json → controls.costs / unlocks` holds the numbers; `planControl` refuses with `msg.place.money` or `msg.lock.population`; `controlCommand` charges on Set, refunds on Remove and is one undo step, with undo/redo restoring the exact treasury. |
+| 6 | **Bus stops and lines are one undo step each** (`transitEditCommand` snapshots the transit state and the treasury), including vehicle/fare steppers, pause and delete. | public-transport.md §11 asks for undoable line edits; the generic command keeps them exact. |
+| 7 | **The new-line flow is "New line → click stops in order → Finish"**, shown as numbered chips in the panel. A stop already on the draft, or a cell with no stop, is refused with the spec's own message. | Matches the spec's §5 and fits 375 px without a map overlay. |
+| 8 | **Traffic noise and exhaust are read through `congestionState`.** The traffic solve publishes each cell's BPR factor into a WeakMap; the pollution pass reads it. | Importing `traffic.ts` from `utilities.ts` would be a circle (traffic → population → pollution → traffic). The cost is one day's lag at most: the noise term follows the last solve. |
+| 9 | **Service response times are displayed, not enforced.** The Transport panel's Controls tab shows the average congested drive (fire, police, ambulance, garbage) from `serviceVehicleReport`; the fire/police/health rules themselves still use road reach as before. Garbage pickup time is reported the same way. | Reading `travelMinutes` inside `fire.ts` would add a traffic import to the service rules and a second source of refusal; the visible number satisfies P-11.5 without changing a balance the owner has played. |
+| 10 | **The traffic layer is an eighth layer** (road cells tinted clear → jammed, a commute headline, the advice line from `traffic.adviceKey`, and a build button that opens Transport). | map-layers.md's shape was already in `layers.json`; the advice line is the layer's own row from traffic.md §2. |
+| 11 | **Feed posts:** one on a new bus line, one on the first day a jam exists, one when a home has no street. Daily, through the Phase 8 rules (cooldowns 1 / 5 / 5 days). | traffic.md §4 and §6 ask for the disconnected post; the jam post is the layer's advice made social. |
+
+## 2026-11-19 — Phase 11 specs approved, and Phase 11 scope
+
+**Owner:** "Before I approve the three Phase 11 specs, tell me in plain words whether this whole phase is
+realistic as one piece, and if not what to cut for v1. Then approve them as written (or as we agree), record it in
+DECISIONS.md and docs/specs/README.md, and give me every Phase 11 question in one numbered list."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`traffic.md`, `public-transport.md` and `external-transport.md` are approved as written (2026-11-19).** Every PROPOSED number in the three specs is signed off with them (list in `docs/specs/README.md`, Phase 11 note). The specs are marked approved in their headers, their §18 and the index. | The spec headers said draft and AGENTS.md forbids building on a draft spec; nothing else was blocking Phase 11. Approving "as written" does not approve a schedule, so nothing is silently dropped. |
+| 2 | **The phase is too big for one build, so it is split: Phase 11 v1 and Phase 11B.** v1 = the traffic model and the travel time every other system reads, visible vehicles and parking, traffic control (signals, stop, give-way, no-left-turn), buses, service vehicles, the traffic layer, the save, feed and tests. **Phase 11B** = tram, metro, rail, harbour, airport, taxis, bikes and footpaths. | Phase 9 and Phase 10 each took six pieces; Phase 11 as written is roughly three of those, and the last third (external transport) depends on art and edge connections that nothing else is waiting for. The cut is question 1 of the 2026-11-19 list and the owner's answer replaces this row. |
+| 3 | **The commute becomes real, and the free-flow model stays the one that decides jobs.** `population.ts` keeps its 60-minute, one-cell-a-minute check for *which* job a person can reach; the reported commute that approval, the advisor, the Townsfolk panel and the feed read becomes the congested travel time from the traffic model. | A jam that appeared at 8 a.m. must not put half the city out of work at 9 a.m.; that would be a city-ending spiral from a number the player cannot fix quickly. Marked as the recommended default until the owner answers question 5. |
+
+### Answers (owner, 2026-11-19): every question answered with the recommended option, 1a through 16a
+
+| # | Answer | Effect |
+| --- | --- | --- |
+| 1 | **1a — split the phase.** v1 = traffic, vehicles, traffic control, buses; Phase 11B = tram, metro, rail, harbour, airport, taxis, bikes, footpaths | The specs stay approved in full; only the build schedule moves. |
+| 2 | **2a — 1,000 vehicles near, fewer zoomed out**, the cap in data | Keeps the 60 FPS bar settable without a code change. |
+| 3 | **3a — BPR, time × (1 + 0.15 (flow/cap)⁴)** | The approved curve; jams stay mild until a road really fills. |
+| 4 | **4a — a jam does not cost anyone a job.** Jobs keep using free-flow distance; the reported commute uses congested time | No city-ending spiral from one bad morning. |
+| 5 | **5a — speeds in data:** street 40, one-way 50, avenue/boulevard 60, four-lane 60, highway 90 km/h | Bigger roads feel worth their price. |
+| 6 | **6a — curbside spaces per road type plus lots; a shortage adds walking minutes and a small approval dip** | The spec's rule, cheapest version. |
+| 7 | **7a — fixed 30 s signal cycle in game time, on any junction with 3+ arms** | Approved number, no hidden adaptive logic. |
+| 8 | **8a — no junction on a bridge span in v1** (closes the Phase 2 REVIEW line) | One rule the player can see. |
+| 9 | **9a — click a junction, one card lists its arms with toggles** (signal / stop / give-way / no-left-turn) plus Remove | One place to learn, fits 375 px. |
+| 10 | **10a — bus stop 350 ◉, 80 ◉ a day a bus, 60 riders, unlock 1,000 residents, bus lanes pass queues** | As written. |
+| 11 | **11a — fare 2 ◉ a ride; +10 % fare ≈ −4 % riders** | Makes the fare stepper meaningful. |
+| 12 | **12a — Transport panel with Bus and Lines, a full line card; no separate Control-centre screen in v1** | The card is where the game happens. |
+| 13 | **13a — service vehicles appear (garbage trucks, and fire / police / ambulance response times read travel time)** | Traffic must hurt something visible. |
+| 14 | **14a — busy streets add a small noise and exhaust term to the existing layers** | A jam costs happiness, not only time. |
+| 15 | **15a — Tough trips × 1.2 as written, and short trips walk** | Small cities do not look like car parks. |
+| 16 | **16a — save version 20 stores parking counts and bus lines; flows are recomputed hourly; traffic is an 8th map layer; clicking a car shows its route** | Matches the spec's own wording. |
+
+**Go:** "take that as my go for the whole phase" (owner, 2026-11-19) — every piece P-11.1 … P-11.6 builds without
+further questions.
+
+### Assumed, owner to confirm (engine half, 2026-11-19)
+
+- **A street cell is one free-flow minute and a faster road costs proportionally less** (`cellMinutes =
+  40 ÷ speed`), so a highway cell is 0.44 min. It keeps the approved 60-minute limit and the approval table
+  working unchanged; the alternative was absolute kilometres, which would have made every commute 12 minutes and
+  the −10 end of the table unreachable.
+- **Speeds per type** follow answer 5a as: one-way 45/50, main street 50, boulevard/four-lane 60, avenue 70,
+  highway 90, ramp 60, the people-only paving 4 and closed to cars.
+- **A signal raises a junction's throughput instead of running a timetable** (× 1.35 per arm), a stop sign lowers
+  it (× 0.75), a give-way sign × 0.85 and a no-left-turn × 0.8, floored at 0.2. This is how "traffic obeys the
+  control" was implemented in the flow model; a real 30-second green/red cycle would be the alternative and is
+  not built.
+- **Every car commuter needs one kerb space.** Parking turns a shortage into up to 10 walking minutes and a
+  2-point approval dip in the report; nothing reads that dip yet (P-11.5 will).
+- **Bus market numbers**: 35 % of the people near a line ride it, a bus does 10 loaded runs a day, a stop costs
+  10 a day to keep, fare elasticity −4 % riders per +10 % fare (answer 11a). Every one is in `transit.json`.
+- **A trip of 12 cells or less is walked** (about 100 m), so a corner shop never draws a car.
+
 ## 2026-11-18 — Phase 10 answers and build (disasters)
 
 **Owner:** "Answer every Phase 10 question with the recommended option (1a through 20a) … take this as my go for the

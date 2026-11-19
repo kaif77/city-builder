@@ -1,6 +1,6 @@
 # Rail, Harbour, Airport, Taxis & Bikes
 
-Status: draft · Phase: 11 (later part) · Owner sign-off: ☐ · Related: [public-transport](public-transport.md), [industry-trade](industry-trade.md), [tourism](tourism.md)
+Status: approved (2026-11-19, as written) · Phase: 11 (later part) · Owner sign-off: ☑ 2026-11-19 · Related: [public-transport](public-transport.md), [industry-trade](industry-trade.md), [tourism](tourism.md)
 
 ## 1. Purpose
 Connect the city to the outside world and add more ways to get around: passenger and cargo trains, ships, planes, taxis and bikes.
@@ -67,7 +67,9 @@ Original trains, ships, planes, stations; 3 LODs.
 One test per validation row and per variant row (spawn, route, deliver).
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved (2026-11-19, as written) — every PROPOSED number in it is signed off with the approval. Owner
+sign-off ☑ 2026-11-19. The spec is approved in full; its build moves to **Phase 11B** unless the owner chooses the
+whole phase at once (question 1 of the 2026-11-19 list).
 
 ## 19. Variants
 

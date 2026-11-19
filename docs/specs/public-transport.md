@@ -1,6 +1,6 @@
 # Public Transport: Bus, Tram, Metro
 
-Status: draft · Phase: 11 · Owner sign-off: ☐ · Related: [traffic](traffic.md), [external-transport](external-transport.md), [budget-taxes](budget-taxes.md)
+Status: approved (2026-11-19, as written) · Phase: 11 · Owner sign-off: ☑ 2026-11-19 · Related: [traffic](traffic.md), [external-transport](external-transport.md), [budget-taxes](budget-taxes.md)
 
 ## 1. Purpose
 Transit moves many people with less traffic. Players draw lines, place stops and balance ridership against cost.
@@ -77,7 +77,9 @@ Buses, trams, metro trains, stops, stations (original designs); 3 LODs.
 - Given Pause line, Then its vehicles return to depot and its expenses stop.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved (2026-11-19, as written) — every PROPOSED number in it is signed off with the approval. Owner
+sign-off ☑ 2026-11-19. The spec is approved in full; which of its modes **Phase 11 builds now** and which wait for
+Phase 11B is recorded in `docs/phases/phase-11.md`.
 
 ## 19. Variants
 

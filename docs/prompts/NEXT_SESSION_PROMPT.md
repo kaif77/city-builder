@@ -1,73 +1,85 @@
-# Next session — Phase 11 (traffic and public transport), whole-phase mode
+# PHASE 13B — the building catalogue, and decoration & surfaces (written 2026-11-19, after Phase 13's styles + districts were built)
 
-Written 2026-11-18, after Phase 10 (disasters) was built by Freebuff and left uncommitted, waiting for the owner's
-"Approve phase 10". **Do not start Phase 11 until the owner writes "Approve phase 10".**
+Paste this into a new session:
 
-You are the builder for **Phase 11 — TRAFFIC, TRANSIT AND EXTERNAL TRANSPORT**, in **WHOLE-PHASE MODE** (the rule is in
-AGENTS.md), of our original browser city-builder (Terra Nova; money is Coins ◉). The owner is not a programmer: explain
-in plain language, keep replies short.
+---
 
-## STEP A — read (no code yet)
-AGENTS.md (whole-phase rule, the Claude-only phase rule, the Freebuff hand-off rule, the reference-comparison rule);
-the Agent Build Spec section on traffic and transit and the phase list; `docs/phases/phase-11.md` (write it if it does
-not exist); `docs/specs/README.md` and **every spec the phase file names** — today `traffic.md`, `public-transport.md`
-and `external-transport.md`; the newest sections of `docs/DECISIONS.md` (2026-11-18, Phase 10 is newest); the top of
-`docs/PROGRESS.md` (the "PHASE 10 DONE" block); `docs/reviews/phase-10-vs-reference.md`; the Phase 10 review notes.
-Then the code Phase 11 grows: `src/engine/{roads,roadGraph,roadCurve,services,population,fire,region}.ts`,
-`src/render/CityScene.tsx` and `roadMesh.ts`, `src/ui/GameScreen.tsx`, `src/i18n/locales/en.json`, `docs/ASSETS.md`.
+You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
+Read `AGENTS.md`, then `CLAUDE.md`, then the five most recent entries of `docs/PROGRESS.md`, then
+`docs/phases/phase-13.md` and this whole message before you touch code.
 
-⚠️ **Phase 11 is a Claude-only phase in AGENTS.md.** The Freebuff hand-off rule (owner, 2026-11-15) lets a non-Claude
-builder work on it; if this session runs on a non-Claude model, it must (a) read the matching spec and the latest
-DECISIONS entry first, (b) write tests for every rule it touches, and (c) mark the change "unreviewed by Claude" in
-PROGRESS.md. Do not skip those three.
+## Where we are
 
-## STEP B — stop if a spec is not approved
-`traffic.md`, `public-transport.md` and `external-transport.md` are **drafts** today. If any spec the phase file names
-is still marked draft when you read it, say so in one line, name it, and wait: the owner will approve it. Do not build a
-phase on a draft spec. Never delete owner-written spec text; mark doubts with "REVIEW:" and the reason.
+**Phase 13 is half built.** The styles and districts pieces (P-13.1, P-13.2) shipped on 2026-11-19 and are
+green: 1,598 unit tests, lint, tsc, build, and two browser cases at 1440 px and 375 px. The owner approved
+`districts.md`, `building-catalog.md` and `decoration-surfaces.md` **as written** on 2026-11-19, so all four
+specs in this phase are approved and **no new approval is needed to build what they describe**.
 
-## STEP C — questions first, all in one list, then the owner's "go" for the whole phase
-Ask every open question for every piece in ONE numbered list: each with 2–3 options, a recommended default and a
-plain-words reason. Include every PROPOSED number, every REVIEW line and everything carried over at the foot of this
-prompt. Then stop. On the answers: record them in `docs/DECISIONS.md` and the phase file, give the 5-line plan, and
-treat "go" as the go for every piece.
+What is left is **Phase 13B**, two pieces:
 
-## STEP D — what Phase 11 must deliver (from the phase file and the specs; confirm against them)
-- **Traffic the player can see:** cars on the roads, congestion growing with the city, and a travel time that the
-  commute, the services and the economy all read (the Phase 7 commute placeholder and the Phase 6 hourly recalculation
-  are waiting for this).
-- **Signals, stop and give-way signs and no-left-turn**, placed and removed from the road panel, refusing where they make
-  no sense (the Phase 2 specs left these rows here).
-- **Public transport:** bus stops and routes, and the modes the approved spec lists, with coverage like other services.
-- **External transport:** rail, harbour, airport, taxi and bikes — whichever the approved spec keeps for v1.
-- **Everything through the existing rules:** all numbers in data, every string an i18n key, saves versioned with a
-  migration, phone layout at 375 px, and the feed posts a new event deserves.
+- **P-13.3 Building catalogue** — `docs/specs/building-catalog.md`: the search panel (`/`), the "New"
+  badge, the variant rows, and the **five landmark cards with their city-wide bonuses**. The 40 MVP
+  buildings already exist; do **not** add new 3D models (each needs its own owner-approved preview sheet).
+- **P-13.4 Decoration & surfaces** — `docs/specs/decoration-surfaces.md`: the ~35-item starter decor set
+  (about 4 a tab) plus 8 surface materials, the yard decor tabs, decor snapped to the tile grid, the
+  +0.5 / 32 m / cap +5 land-value bonus, and a surface brush with brush + rectangle + fill.
 
-## STEP E — for every piece, without stopping to ask
-Tests for every rule, variant and transition; the play-test-fix loop in the running game (1440 px and 375 px, console
-empty); lint, `npx tsc -b`, `npx vitest run`, the browser suite with `--workers=1` after `npm run build`; a
-`docs/reviews/<piece>-for-claude-review.md` note; a CLAUDE_TEST_QUEUE row; "unreviewed by Claude" in PROGRESS.md; the
-row ticked in `docs/phases/phase-11.md`. If a failure cannot be fixed after 3 honest attempts, or a spec turns out
-wrong, stop and write it up.
+Also still owed from Phase 13 (do these first, they are small):
+1. **The district manager** — designed in `districts.md` §2 (6,000 residents, 2 % fee), `built: false` in
+   `src/data/districts.json → manager`.
+2. **The three district-policy effects** — `highRiseBan`, `neighbourhoodWatch`, `nightShopHours` are
+   `built: false` in `src/data/policies.json`; their rows already show in the district card. Give each its
+   real hook (land value, crime, shop income) or leave it out — but do not ship a row that promises
+   something the map does not do.
+3. **District map labels** — names float on the map in the reference; ours only lists them in the panel.
+   `districts.md` §5/§12 mention it. Pick it up if the catalogue work finishes cleanly.
 
-## STEP F — finish with ONE "Phase 11 done" report
-How to play it, what was built, the acceptance checklist, an "Assumed, owner to confirm" list, open issues, and the
-suggested commits in order (small, by piece, code and data first, docs after). Write
-`docs/reviews/phase-11-vs-reference.md` and fix every "below" row inside the approved specs; mark each spec **tested**
-in `docs/specs/README.md`; then rewrite this file as the whole-phase prompt for Phase 12 (copy this one to
-`docs/prompts/old/2026-11-18-phase-11-whole-phase.md` first). Never commit or push: the owner says "yes" for each
-commit. Do not start Phase 12 until the owner writes "Approve phase 11".
+## Before you build — the stop rule
 
-## Carried over from Phase 10 (also in docs/PROGRESS.md)
-- Nothing from Phase 7, 8, 9 or 10 is committed; P-7.2 … P-10.6 are waiting in the Claude test queue.
-- The whole browser suite at the end of Phase 10: **153 passed / 8 failed / 18 skipped**; seven failures are the
-  recorded baseline (two `p36-hunt`, two `phase0` parks-category cases, `phase2.spec.ts:908`, `phase2.spec.ts:1504`,
-  the Phase 3 "is finished" toast). Fix those before blaming Phase 11.
-- Phase 10's open issues: disaster art is the Phase 6 fire models plus the ruin stand-in until Phase 13; the Disasters
-  panel covers the lower map while open (the tool stays armed after Close); the Sandbox restore rewrites the whole
-  building list from its snapshot.
-- Phase 9's open issues: chain art is a parametric stand-in until Phase 13; the Industry tab lives inside the Region
-  panel; a joint project lifts both growth targets but the city has no stored target of its own.
-- Still open from Phase 7: the commute's free end pays +3 (approved, kept) — **Phase 11 owns the real commute**, so its
-  numbers will finally move; the elite land-value band (86) needs water + a park + all three services on one cell.
-- No sound yet (owner answer 18 of Phase 8); quests are a greyed shell until Phase 12.
+**Do not write code until the owner has approved the plan you send back.** Read the two specs against the
+code, then send **one numbered list** of every question, one answer needed per number, with your
+recommendation first (`Recommended:`). If the specs truly leave nothing open, say so and ask for
+"Approve phase 13B" instead. Then wait.
+
+`AGENTS.md` also says: **never commit or push** unless the owner says "yes" per commit.
+
+## Scope, and the honest answer about size
+
+Four pieces in one session was not realistic in Phase 13 and it is not realistic here either. Say plainly,
+in plain words, how far you can get and what would move to **13C** (likely: the full decor library, the
+surface line/circle brushes, catalogue badges for buildings nobody has yet). Then build without stopping.
+
+## Non-negotiables (from AGENTS.md)
+
+- Money is **Coins ◉**; every number lives in a data file under `src/data/`; every player-facing string is
+  an i18n key in `src/i18n/locales/en.json` — `src/i18n/noLiteralText.test.ts` fails the build on literal
+  JSX text, and note that it also trips on a stray `>` … `<` in a `.tsx` expression.
+- Pure engine functions, state in the world, one undo step per player action, and saves that survive a
+  version bump (bump `saves.json → currentVersion`, add the migration, keep old saves loadable — the
+  version is **22** today, and tests that hard-code it must read `CURRENT_SAVE_VERSION`).
+- Nothing may throw on screen; a refusal is a badge/toast with its own key.
+- Check `/docs/phases/phase-13.md` for the full per-piece definition of done: tests for every rule and
+  variant, a play-test at 1440 px and 375 px with an empty console, `npm run lint`, `npx tsc -b`,
+  `npx vitest run`, `npm run build`, a browser case with `--workers=1`, a
+  `docs/reviews/<piece>-for-claude-review.md` note, a `CLAUDE_TEST_QUEUE.md` row, and "unreviewed by
+  Claude" in `PROGRESS.md`.
+
+## Useful starting points
+
+- `src/engine/districts.ts`, `src/engine/styles.ts`, `src/engine/heritage.ts` — the shape a new engine
+  piece should follow (data-first, refusal keys, save block, busy-free pure functions).
+- `src/engine/policies.ts` — where a policy's `built` flag lives, and `toggleDistrictPolicy`.
+- `src/engine/landValue.ts` — where the decor bonus plugs in (it already multiplies by `heritageFactorAt`).
+- `src/ui/DistrictsPanel.tsx` — the panel to copy for the catalogue and the decor tabs (including its
+  phone `max-height`/`overflow-y` rule; the 375 px play-test caught an unreachable panel once already).
+- `src/engine/preview.ts` — the brush tool to copy for the surface brush (`DISTRICT_TOOL` is the newest
+  example); `src/render/districtMesh.ts` for a code-drawn overlay.
+- `tests/e2e/phase13.spec.ts` — the two-viewport browser case to copy.
+
+## Finish with
+
+ONE report headed **"Phase 13B done"**: what shipped, what moved to 13C and why, every check you ran with
+its real result, everything you assumed and want confirmed, and the open issues. Mark the specs tested in
+`docs/specs/README.md`, write `docs/reviews/phase-13b-vs-reference.md`, tick `docs/phases/phase-13.md`,
+and copy this prompt to `docs/prompts/old/` before rewriting `NEXT_SESSION_PROMPT.md` for the next phase.
+Then list the suggested commits and wait for a "yes" per commit.

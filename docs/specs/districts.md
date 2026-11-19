@@ -1,6 +1,6 @@
 # Districts
 
-Status: draft · Phase: 13 · Owner sign-off: ☐ · Related: [city-styles](city-styles.md), [policies](policies.md), [budget-taxes](budget-taxes.md), [buildings](buildings.md)
+Status: approved (2026-11-19) · Phase: 13 (built 2026-11-19, Phase 13 slice) · Owner sign-off: ☑ 2026-11-19 · Related: [city-styles](city-styles.md), [policies](policies.md), [budget-taxes](budget-taxes.md), [buildings](buildings.md)
 
 ## 1. Purpose
 Districts are named areas the player paints. Each district can have its own style pen, tax rates, policies and a heritage status, so neighbourhoods feel different and can be managed separately.
@@ -78,7 +78,7 @@ Style icons; heritage plaque prop.
 - Given 5,999 residents, Then District manager is locked ("Unlocks at 6,000 residents"); Given 6,000 and a named district handed over, Then shortages in that district are bought automatically and the fee is charged.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved** 2026-11-19 and **built** for the Phase 13 slice the same day (`src/engine/districts.ts`, `src/engine/heritage.ts`, `DistrictsPanel.tsx`, save v22). The district manager (§2, 6,000 residents, 2 % fee) is designed but **not built**: it moves to Phase 13B with its own session (DECISIONS 2026-11-19 — Phase 13 #6). The three district policy rows are stored and switchable, but their effects wait for their systems (#7).
 
 ## 19. Variants
 
@@ -109,6 +109,6 @@ Two districts merge if renamed to the same name (confirmation). Style change on 
 District-specific budgets for services.
 
 ## Open questions
-1. Per-district tax limit ±5 points?
-2. Heritage +5 % land value and 30-year rule?
-3. District manager in v1? Fee 2 % of district taxes (PROPOSED)?
+1. ~~Per-district tax limit ±5 points?~~ — **approved 2026-11-19**, built (`districts.json → taxRangePoints`, `setDistrictTax`, `effectiveTaxRate`).
+2. ~~Heritage +5 % land value and 30-year rule?~~ — **approved 2026-11-19**, built (`heritage.ts`, `buildingAgeYears`, `heritageFactorAt`).
+3. ~~District manager in v1? Fee 2 % of district taxes (PROPOSED)?~~ — **design approved, build deferred to Phase 13B** (DECISIONS 2026-11-19 — Phase 13 #6). `districts.json → manager` holds the numbers with `built: false`.

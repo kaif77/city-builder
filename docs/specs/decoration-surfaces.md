@@ -1,6 +1,6 @@
 # Decoration & Surfaces
 
-Status: draft · Phase: 13 · Owner sign-off: ☐ · Related: [parks](parks.md), [land-value](land-value.md), [photo-mode](photo-mode.md)
+Status: approved (2026-11-19) · Phase: 13B (not built yet) · Owner sign-off: ☑ 2026-11-19 · Related: [parks](parks.md), [land-value](land-value.md), [photo-mode](photo-mode.md)
 
 ## 1. Purpose
 Let players add personality: paths, plazas, fences, benches, lamps, fountains, garden beds, and paint ground surfaces (paving, gravel, lawn). Decorations give a small land-value bonus.
@@ -65,7 +65,7 @@ Original props per style; 3 LODs; surface textures; licences logged.
 - Given a building growing on decor, Then decor removed with refund.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved 2026-11-19** with four owner answers, and **not built**: the piece moved to **Phase 13B** (DECISIONS 2026-11-19 — Phase 13). Answers: a **starter set** of about 4 items a tab plus 8 surfaces (~35 items, not the 139 in §19) with the full library after the MVP; decor **snaps to the tile grid** (rotate still works); the land-value bonus stays **+0.5 per item within 32 m, cap +5 a cell**; surfaces get **brush + rectangle + fill** in v1, with circle and line later.
 
 ## 19. Variants
 
@@ -95,4 +95,4 @@ Path decor connects into walkable paths for pedestrians.
 Custom textures upload.
 
 ## Open questions
-1. Decor bonus values?
+1. ~~Decor bonus values?~~ — **approved 2026-11-19**: +0.5 per decor item within 32 m, capped at +5 per cell, read by the existing `landValue` engine and `parks.decorRadiusMeters`.
