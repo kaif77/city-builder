@@ -11,13 +11,16 @@ import powerData from '../data/power.json';
 import waterData from '../data/water.json';
 import sewageData from '../data/sewage.json';
 import garbageData from '../data/garbage.json';
+import landmarkData from '../data/landmarks.json';
 
 /** Cards whose model was built for their own footprint (not shared with another card). */
 const OWN_MODEL_CARDS = [
   'library', 'university', 'hospital', 'policeHQ', 'fireHQ', 'cemetery', 'crematorium', 'carousel',
   'pettingFarm', 'seasonalMarket', 'solarFarm', 'coalPlant', 'hydroDam', 'substation', 'artesianWell', 'waterIntake',
   'waterworks', 'sewageOutfall', 'smallTreatment', 'treatmentPonds', 'recyclingCentre', 'incinerator',
+  'monument', 'courthouse', 'depot', 'theater',
 ];
+const LANDMARK_CARDS = landmarkData.cards;
 const ALL_UTILITY_CARDS = [...powerData.cards, ...waterData.cards, ...sewageData.cards, ...garbageData.cards].map((card) => utilityCard(card.id)!);
 
 const fakeWorld = (records: unknown[], roads: number[] = []) =>
@@ -37,7 +40,7 @@ describe('card models (services, parks, utilities)', () => {
     for (const [card, model] of Object.entries(cardModels.cards)) {
       expect(entries.get(model)?.approved, `${card} → ${model}`).toBeTruthy();
     }
-    const sizes = new Map<string, { w: number; d: number }>([...SERVICE_CARDS, ...ALL_UTILITY_CARDS].map((card) => [card.id, card]));
+    const sizes = new Map<string, { w: number; d: number }>([...SERVICE_CARDS, ...ALL_UTILITY_CARDS, ...LANDMARK_CARDS].map((card) => [card.id, card]));
     for (const card of OWN_MODEL_CARDS) {
       const entry = entries.get(cardModels.cards[card as keyof typeof cardModels.cards]);
       const size = sizes.get(card);
@@ -48,7 +51,7 @@ describe('card models (services, parks, utilities)', () => {
 
   it('every card with its own model stays inside its footprint', () => {
     for (const id of OWN_MODEL_CARDS) {
-      const card = [...SERVICE_CARDS, ...ALL_UTILITY_CARDS].find((item) => item.id === id)!;
+      const card = [...SERVICE_CARDS, ...ALL_UTILITY_CARDS, ...LANDMARK_CARDS].find((item) => item.id === id)!;
       const target = { positions: [] as number[], normals: [] as number[], colors: [] as number[], indices: [] as number[] };
       const world = fakeWorld([], [0 * 8 + 6]);
       expect(appendCardModel(target, world, 32, card.id, { x0: 1, z0: 1, x1: card.w, z1: card.d }, 0), card.id).toBe(true);

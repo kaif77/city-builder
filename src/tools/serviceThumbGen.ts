@@ -1,8 +1,10 @@
 // Developer tool: bake the game's own service art into card thumbnails (not part of the game).
 // Open /service-thumb-gen.html on the dev server. scripts/gen-thumbs.mjs reads the PNGs from here.
 import * as THREE from 'three';
-import { SERVICE_CARDS, type ServiceCard, type ServiceRecord } from '../engine/services';
+import { SERVICE_CARDS, type ServiceRecord } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
+import landmarkData from '../data/landmarks.json';
+import { buildLandmarkMesh } from '../render/landmarkMesh';
 import { buildServiceMesh } from '../render/serviceMesh';
 import type { MeshData } from '../render/terrainMesh';
 
@@ -24,7 +26,7 @@ function toGeometry(data: MeshData): THREE.BufferGeometry {
   return geometry;
 }
 
-function shoot(card: ServiceCard): string {
+function shoot(card: { id: string; w: number; d: number; serviceId?: string }, landmark = false): string {
   const record = {
     id: card.id,
     cardId: card.id,
@@ -45,7 +47,13 @@ function shoot(card: ServiceCard): string {
     services: [record],
     cellHeight: () => 0,
   } as unknown as TerrainWorld;
-  const geometry = toGeometry(buildServiceMesh(world));
+  const landmarkWorld = {
+    size: 1,
+    cellMeters: CELL_METERS,
+    landmarks: [{ id: card.id, cardId: card.id, x0: 0, z0: 0, x1: card.w - 1, z1: card.d - 1, builtDay: 0, paid: 0 }],
+    cellHeight: () => 0,
+  } as unknown as TerrainWorld;
+  const geometry = toGeometry(landmark ? buildLandmarkMesh(landmarkWorld) : buildServiceMesh(world));
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#c6dff0');
@@ -87,6 +95,8 @@ function shoot(card: ServiceCard): string {
 function main(): void {
   const out: Record<string, string> = {};
   for (const card of SERVICE_CARDS) out[card.id] = shoot(card);
+  // Landmark ids never clash with service ids except `stadium`, whose service thumbnail is kept.
+  for (const card of landmarkData.cards) if (!(card.id in out)) out[card.id] = shoot(card, true);
   (window as unknown as { __serviceThumbs: Record<string, string> }).__serviceThumbs = out;
   const sheet = document.getElementById('sheet');
   if (sheet) sheet.dataset.ready = 'true';

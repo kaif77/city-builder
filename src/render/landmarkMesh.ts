@@ -1,12 +1,13 @@
 import { landmarkCard, type LandmarkRecord } from '../engine/landmarks';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { appendCardModel } from './cardModel';
 import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
 /**
- * Phase 13B art: the five landmarks. Every shape is our own simple geometry, merged into one
- * buffer like the service buildings, and chosen from the card's `form` in `landmarks.json`. No new
- * 3D model files: the owner's rule is that a new model needs its own approved preview sheet.
+ * Phase 13B art: the five landmarks. Each card draws its approved American Hometown model
+ * (`cardModels.json`); the shapes below are the fallback. Every shape is our own simple geometry,
+ * merged into one buffer like the service buildings, and chosen from the card's `form`.
  */
 
 const STONE = rgbOf('#b9b4a8');
@@ -22,6 +23,8 @@ function drawLandmark(world: TerrainWorld, buffers: Buffers, half: number, recor
   const card = landmarkCard(record.cardId);
   if (!card) return;
   const ground = world.cellHeight(record.x0, record.z0);
+  // The approved model, where the card has one, replaces the simple shapes below (kept as fallback).
+  if (appendCardModel(buffers, world, half, record.cardId, record, ground)) return;
   const pad = 0.18;
   const x0 = record.x0 + pad;
   const z0 = record.z0 + pad;

@@ -148,3 +148,49 @@ test('the utility cards with their own models place, finish and draw without con
   }
   expect(errors).toEqual([]);
 });
+
+const LANDMARKS = [
+  { id: 'monument', w: 1, d: 1 },
+  { id: 'courthouse', w: 3, d: 3 },
+  { id: 'depot', w: 4, d: 2 },
+  { id: 'theater', w: 2, d: 3 },
+  { id: 'stadium', w: 5, d: 5 },
+];
+
+test('the five landmark cards place and draw their approved models without console errors', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await startCity(page, { mode: 'sandbox', map: 'green-valley', keepStartingRoad: true });
+  await page.getByTestId('speed-pause').click();
+  for (const card of LANDMARKS) {
+    if (!(await page.getByTestId(`landmark-card-${card.id}`).isVisible())) {
+      await page.keyboard.press('n');
+      await expect(page.getByTestId(`landmark-card-${card.id}`)).toBeVisible();
+    }
+    let placed = false;
+    for (let attempt = 0; attempt < 8 && !placed; attempt += 1) {
+      const at = await spot(page, card.w, card.d, attempt);
+      if (!at) break;
+      await page.getByTestId(`landmark-card-${card.id}`).click();
+      await centerOn(page, at.x + card.w / 2, at.z + card.d / 2, 240);
+      const point = await cellPoint(page, at.x, at.z);
+      await page.mouse.click(point.x, point.y);
+      await page.waitForTimeout(150);
+      placed = await page.evaluate(
+        (id) => (window as unknown as { __terra: { world: { landmarks: Array<{ cardId: string }> } } }).__terra.world.landmarks.some((r) => r.cardId === id),
+        card.id,
+      );
+    }
+    expect(placed, card.id).toBe(true);
+  }
+  await page.getByTestId('landmarks-close').click();
+  for (const card of LANDMARKS) {
+    const rec = await page.evaluate(
+      (id) => (window as unknown as { __terra: { world: { landmarks: Array<{ cardId: string; x0: number; z0: number; x1: number; z1: number }> } } }).__terra.world.landmarks.find((r) => r.cardId === id),
+      card.id,
+    );
+    await centerOn(page, (rec!.x0 + rec!.x1) / 2 + 0.5, (rec!.z0 + rec!.z1) / 2 + 0.5, 150, 0);
+    await page.screenshot({ path: `test-results/landmark-${card.id}.png` });
+  }
+  expect(errors).toEqual([]);
+});
