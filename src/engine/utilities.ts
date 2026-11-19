@@ -258,7 +258,11 @@ export function planUtilityPlacement(
     const first = blocked[0];
     const occupant = world.occupantAt(first.x, first.z);
     const name = occupant?.nameKey ?? 'map.blocker.road';
-    const more = blocked.length - 1;
+    // "and N more" counts other things in the way, not the other tiles of the same building.
+    const things = new Set(
+      blocked.map((cell) => world.occupantKeyAt(cell.x, cell.z) ?? 'road'),
+    );
+    const more = things.size - 1;
     return {
       ...plan,
       reasonKey: more > 0 ? 'msg.place.blockedMore' : 'msg.place.blocked',

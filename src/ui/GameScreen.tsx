@@ -4899,6 +4899,9 @@ export function GameScreen({
           n: preview.result.disaster.affected,
           name: t(preview.result.targetNameKey ?? 'disaster.kind.fire'),
         })
+      : !preview.result.allowed &&
+          (preview.result.parksArea || preview.result.service || preview.result.utility || preview.result.line)
+        ? reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
       : preview.result.parksArea
       ? t('service.parksPill', {
           n: preview.result.parksArea.blocks,
