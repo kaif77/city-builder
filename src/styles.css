@@ -693,7 +693,7 @@ button.speed.active:focus-visible {
 
 /* B-08 (P-3.6): the top bar used to scroll sideways under ~820 px and hid Undo/Redo/Home.
    It now wraps onto a second row, so every control stays on screen without scrolling. */
-@media (max-width: 820px) {
+@media (max-width: 1180px) {
   .topbar {
     flex-wrap: wrap;
     overflow: visible;
@@ -738,7 +738,7 @@ button.speed.active:focus-visible {
 }
 
 /* The toast sits below the top bar; the bar is taller once it wraps (B-08). */
-@media (max-width: 820px) {
+@media (max-width: 1180px) {
   .toast {
     top: calc(var(--topbar-h, 7rem) + 2.2rem);
     max-width: calc(100vw - 1rem);
@@ -4356,6 +4356,7 @@ button.speed.active:focus-visible {
 /* Bottom bar and left rail icons. */
 .category-icon {
   display: block;
+  flex: none;
   flex: none;
 }
 .category {
