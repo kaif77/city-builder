@@ -42,7 +42,7 @@ const builds = new Map<string, number>();
 const textureColours = new Map<string, [number, number, number] | null>();
 
 /**
- * The average colour of a model's canvas texture, sampled at 8 × 8. Only in the browser: in tests
+ * The average colour of a model's canvas texture, sampled at 61 × 61 (a coarse 8 × 8 sample of a window-grid facade landed only on glass and baked it navy). Only in the browser: in tests
  * there is no canvas, the kit returns no texture, and the material's own colour is used instead.
  */
 function averageTextureColour(texture: THREE.Texture): [number, number, number] | null {
@@ -53,12 +53,12 @@ function averageTextureColour(texture: THREE.Texture): [number, number, number] 
   if (image && image.width && image.height && typeof document !== 'undefined') {
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = 8;
-      canvas.height = 8;
+      canvas.width = 61;
+      canvas.height = 61;
       const context = canvas.getContext('2d');
       if (context) {
-        context.drawImage(image, 0, 0, 8, 8);
-        const data = context.getImageData(0, 0, 8, 8).data;
+        context.drawImage(image, 0, 0, 61, 61);
+        const data = context.getImageData(0, 0, 61, 61).data;
         let r = 0;
         let g = 0;
         let b = 0;

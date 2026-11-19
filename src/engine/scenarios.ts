@@ -166,8 +166,6 @@ export interface ScenarioState {
   daily?: { date: string; seed: number; score: number };
 }
 
-const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-
 /**
  * The UTC date a daily is played on, `YYYY-MM-DD`. Every player in the world gets the same one,
  * which is the only way "same seed for everyone" can be true (owner answer 2026-11-19).
@@ -248,11 +246,9 @@ export function startCostMult(difficulty: DifficultyId): number {
 /** The stage definitions of a running scenario, after its fork patch. */
 export function currentStages(def: ScenarioDef, state: ScenarioState): ScenarioStageDef[] {
   return stagesOf(def).map((stage, index) => {
-    if (state.stageIds[index] !== stage.id && index === forkTargetIndex(def)) {
-      const option = def.fork?.options.find((item) => item.id === state.fork);
-      if (option?.stagePatch) return { ...stage, ...option.stagePatch } as ScenarioStageDef;
-    }
-    return stage;
+    if (index !== forkTargetIndex(def)) return stage;
+    const option = def.fork?.options.find((item) => item.id === state.fork);
+    return option?.stagePatch ? ({ ...stage, ...option.stagePatch } as ScenarioStageDef) : stage;
   });
 }
 
@@ -489,9 +485,7 @@ export function scoreOf(
 ): number {
   const stage = stageOfRun(def, state).stage;
   const goalsMet = stage.goals.length;
-  const bonusesMet = (stage.bonuses ?? []).length > 0
-    ? state.bonuses.filter((key) => key.startsWith(`${state.stage}:`)).length
-    : 0;
+  const bonusesMet = state.bonuses.filter((key) => key.startsWith(`${state.stage}:`)).length;
   const hoursLeft = stage.hours ? Math.max(0, stage.hours - state.hours) : 0;
   const population = Math.max(0, world.population);
   const treasury = Math.max(0, world.treasury ?? 0);
@@ -510,7 +504,7 @@ export function scoreOf(
 // ---------------------------------------------------------------------------
 
 export interface ScenarioEvent {
-  kind: 'stageCleared' | 'campaignCleared' | 'failed' | 'goalLost' | 'starLost' | 'forcedDisaster';
+  kind: 'stageCleared' | 'campaignCleared' | 'failed' | 'starLost' | 'forcedDisaster';
   stageIndex: number;
   stars?: number;
   score?: number;
@@ -704,5 +698,4 @@ export function applySavedScenario(world: TerrainWorld, raw: unknown): void {
         }
       : {}),
   };
-  if (!world.scenario.stageIds.length) world.scenario = clone(world.scenario);
 }

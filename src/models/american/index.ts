@@ -29,6 +29,22 @@ import { buildPocketPark, VARIANTS as pocketVariants } from './pocketPark';
 import { buildRailDepot, VARIANTS as depotVariants } from './railDepot';
 import { buildRanchBungalow, VARIANTS as ranchVariants } from './ranchBungalow';
 import { buildRoadsidePlaza, VARIANTS as plazaVariants } from './roadsidePlaza';
+import { buildCountyHospital, VARIANTS as hospitalVariants } from './countyHospital';
+import { buildPrecinctHeadquarters, VARIANTS as precinctVariants } from './precinctHeadquarters';
+import { buildQuadHall, VARIANTS as quadVariants } from './quadHall';
+import { buildReedLibrary, VARIANTS as libraryVariants } from './reedLibrary';
+import { buildFireCommand, VARIANTS as fireCommandVariants } from './fireCommand';
+import { buildPaintedPonyCarousel, VARIANTS as carouselVariants } from './paintedPonyCarousel';
+import { buildQuietGroveCrematorium, VARIANTS as crematoriumVariants } from './quietGroveCrematorium';
+import { buildRestHillCemetery, VARIANTS as cemeteryVariants } from './restHillCemetery';
+import { buildHarvestMarket, VARIANTS as marketSquareVariants } from './harvestMarket';
+import { buildIronRidgeCoalPlant, VARIANTS as coalVariants } from './ironRidgeCoalPlant';
+import { buildSunfieldSolarFarm, VARIANTS as solarVariants } from './sunfieldSolarFarm';
+import { buildWillowBendFarm, VARIANTS as petFarmVariants } from './willowBendFarm';
+import { buildGridlineSubstation, VARIANTS as substationVariants } from './gridlineSubstation';
+import { buildRiverbankIntake, VARIANTS as intakeVariants } from './riverbankIntake';
+import { buildSpringheadWell, VARIANTS as wellVariants } from './springheadWell';
+import { buildStillwaterDam, VARIANTS as damVariants } from './stillwaterDam';
 import { buildSavingsBank, VARIANTS as bankVariants } from './savingsBank';
 import { buildSewagePlant, VARIANTS as sewageVariants } from './sewagePlant';
 import { buildSheriffOffice, VARIANTS as sheriffVariants } from './sheriffOffice';
@@ -86,5 +102,21 @@ export const americanModels: Record<string, ModelDef> = {
   'us-playground': { build: buildPlaygroundPark, variants: playgroundVariants.length },
   'us-town-green': { build: buildTownGreen, variants: greenVariants.length },
   'us-picnic-grove': { build: buildPicnicGrove, variants: groveVariants.length },
+  'us-reed-library': { build: buildReedLibrary, variants: libraryVariants.length },
+  'us-quad-hall': { build: buildQuadHall, variants: quadVariants.length },
+  'us-county-hospital': { build: buildCountyHospital, variants: hospitalVariants.length },
+  'us-precinct-headquarters': { build: buildPrecinctHeadquarters, variants: precinctVariants.length },
+  'us-fire-command': { build: buildFireCommand, variants: fireCommandVariants.length },
+  'us-rest-hill-cemetery': { build: buildRestHillCemetery, variants: cemeteryVariants.length },
+  'us-quiet-grove-crematorium': { build: buildQuietGroveCrematorium, variants: crematoriumVariants.length },
+  'us-painted-pony-carousel': { build: buildPaintedPonyCarousel, variants: carouselVariants.length },
+  'us-willow-bend-farm': { build: buildWillowBendFarm, variants: petFarmVariants.length },
+  'us-harvest-market': { build: buildHarvestMarket, variants: marketSquareVariants.length },
+  'us-sunfield-solar-farm': { build: buildSunfieldSolarFarm, variants: solarVariants.length },
+  'us-iron-ridge-coal-plant': { build: buildIronRidgeCoalPlant, variants: coalVariants.length },
+  'us-stillwater-dam': { build: buildStillwaterDam, variants: damVariants.length },
+  'us-gridline-substation': { build: buildGridlineSubstation, variants: substationVariants.length },
+  'us-springhead-well': { build: buildSpringheadWell, variants: wellVariants.length },
+  'us-riverbank-intake': { build: buildRiverbankIntake, variants: intakeVariants.length },
   'us-ball-field': { build: buildBallField, variants: ballFieldVariants.length },
 };

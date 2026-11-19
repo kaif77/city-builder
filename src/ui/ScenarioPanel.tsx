@@ -58,7 +58,7 @@ export function ScenarioObjectiveCard({ report, onContinue }: Pick<Props, 'repor
             <span className="scenario-tick" aria-hidden="true">
               {goal.met && !goal.holdLeft ? '✓' : '○'}
             </span>
-            <span className="scenario-goal-text">{t(`scenario.goal.${goal.def.type}`, goalVars(goal, def))}</span>
+            <span className="scenario-goal-text">{t(`scenario.goal.${goal.def.type}`, goalVars(goal))}</span>
             {goal.met && goal.holdLeft !== null && goal.holdLeft > 0 ? (
               <span className="scenario-hold" data-testid={`scenario-hold-${index}`}>
                 {t('scenario.card.holding', { hours: Math.ceil(goal.holdLeft) })}
@@ -73,7 +73,7 @@ export function ScenarioObjectiveCard({ report, onContinue }: Pick<Props, 'repor
           {bonus.map((goal, index) => (
             <li key={`${stage.id}-bonus-${index}`} className={goal.met ? 'scenario-bonus met' : 'scenario-bonus'}>
               <span aria-hidden="true">{goal.met ? '★' : '☆'}</span>
-              <span>{t(`scenario.goal.${goal.def.type}`, goalVars(goal, def))}</span>
+              <span>{t(`scenario.goal.${goal.def.type}`, goalVars(goal))}</span>
             </li>
           ))}
         </ul>
@@ -102,13 +102,9 @@ export function ScenarioObjectiveCard({ report, onContinue }: Pick<Props, 'repor
   );
 }
 
-function goalVars(goal: ScenarioReport['goals'][number], def: ScenarioReport['def']): Record<string, string | number> {
-  const vars: Record<string, string | number> = {
-    value: goal.def.value,
-    n: Math.round(goal.reading),
-  };
+function goalVars(goal: ScenarioReport['goals'][number]): Record<string, string | number> {
+  const vars: Record<string, string | number> = { value: goal.def.value };
   if (goal.def.service) vars.service = goal.def.service;
-  if (def.hours) vars.hours = def.hours;
   return vars;
 }
 

@@ -1,5 +1,6 @@
 import { solveUtilities } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
+import { appendCardModel } from './cardModel';
 import type { MeshData } from './terrainMesh';
 
 /**
@@ -70,12 +71,14 @@ export function box(
   const bx = x1 * CELL_METERS - half;
   const az = z0 * CELL_METERS - half;
   const bz = z1 * CELL_METERS - half;
-  pushQuad(buffers, [ax, y1, az], [bx, y1, az], [bx, y1, bz], [ax, y1, bz], top);
-  pushQuad(buffers, [ax, y0, bz], [bx, y0, bz], [bx, y0, az], [ax, y0, az], rgb);
-  pushQuad(buffers, [ax, y0, az], [bx, y0, az], [bx, y1, az], [ax, y1, az], rgb);
-  pushQuad(buffers, [bx, y0, bz], [ax, y0, bz], [ax, y1, bz], [bx, y1, bz], rgb);
-  pushQuad(buffers, [ax, y0, bz], [ax, y0, az], [ax, y1, az], [ax, y1, bz], rgb);
-  pushQuad(buffers, [bx, y0, az], [bx, y0, bz], [bx, y1, bz], [bx, y1, az], rgb);
+  // Corners are listed so the computed normal points OUT of the box (they used to point in, which
+  // culled the top and the walls from the camera and left every plant and service looking hollow).
+  pushQuad(buffers, [ax, y1, az], [ax, y1, bz], [bx, y1, bz], [bx, y1, az], top);
+  pushQuad(buffers, [ax, y0, bz], [ax, y0, az], [bx, y0, az], [bx, y0, bz], rgb);
+  pushQuad(buffers, [ax, y0, az], [ax, y1, az], [bx, y1, az], [bx, y0, az], rgb);
+  pushQuad(buffers, [bx, y0, bz], [bx, y1, bz], [ax, y1, bz], [ax, y0, bz], rgb);
+  pushQuad(buffers, [ax, y0, bz], [ax, y1, bz], [ax, y1, az], [ax, y0, az], rgb);
+  pushQuad(buffers, [bx, y0, az], [bx, y1, az], [bx, y1, bz], [bx, y0, bz], rgb);
 }
 
 export function emptyBuffers(): Buffers {
@@ -104,6 +107,7 @@ function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: 
           : 'garbage'
   ] ?? CATEGORY_RGB.power;
   const ground = world.cellHeight(record.x0, record.z0);
+  if (appendCardModel(buffers, world, half, card, record, ground)) return;
   const pad = 0.12;
   const x0 = record.x0 + pad;
   const z0 = record.z0 + pad;

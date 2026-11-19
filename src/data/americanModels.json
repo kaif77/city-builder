@@ -689,6 +689,278 @@
       ],
       "approved": "2026-11-14",
       "description": "Sandlot baseball diamond with a chain-link backstop, two small bleachers, players' benches, a low outfield fence with foul poles and two light poles. No text, no logos."
+    },
+    {
+      "id": "us-reed-library",
+      "name": "Reedline Library",
+      "category": "services",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brick",
+        "Grey stone"
+      ],
+      "approved": "2026-11-19",
+      "description": "Brick reading hall with a stone portico, tall arched-head windows, a cupola, a book-return box and a reading garden. No text, no logos."
+    },
+    {
+      "id": "us-quad-hall",
+      "name": "Founders' Quad University",
+      "category": "services",
+      "footprint": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brick",
+        "Grey stone"
+      ],
+      "approved": "2026-11-19",
+      "description": "Three-storey main hall with a clock tower and columned entrance, two wings and a front quad with a fountain. No text, no logos."
+    },
+    {
+      "id": "us-county-hospital",
+      "name": "Mercy Ridge Hospital",
+      "category": "services",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 4,
+      "triangleBudget": 5000,
+      "variants": [
+        "Sand",
+        "Grey"
+      ],
+      "approved": "2026-11-19",
+      "description": "Four-storey ward block with a glass entrance atrium, treatment wing with ambulance bay, rooftop helipad and car park. Blue accent, never a red cross. No text, no logos."
+    },
+    {
+      "id": "us-precinct-headquarters",
+      "name": "Precinct Headquarters",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Taupe",
+        "Slate"
+      ],
+      "approved": "2026-11-19",
+      "description": "Three-storey stone-and-brick headquarters with a glass entrance tower, garage wing, radio mast and fenced patrol-car yard. No text, no logos, no badges."
+    },
+    {
+      "id": "us-fire-command",
+      "name": "Central Fire Command",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Brown brick"
+      ],
+      "approved": "2026-11-19",
+      "description": "Three-storey red-brick headquarters with three engine doors, hose tower, steel drill tower and two engines. No text, no logos, no badges."
+    },
+    {
+      "id": "us-rest-hill-cemetery",
+      "name": "Rest Hill Cemetery",
+      "category": "services",
+      "footprint": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey stone",
+        "Slate"
+      ],
+      "approved": "2026-11-19",
+      "description": "Fenced burial ground with a stone gate, a small chapel with a cupola, plain headstones, a gravel path, benches and cypress trees. No names, no religious symbols. No text, no logos."
+    },
+    {
+      "id": "us-quiet-grove-crematorium",
+      "name": "Quiet Grove Crematorium",
+      "category": "services",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey brick",
+        "Warm brick"
+      ],
+      "approved": "2026-11-19",
+      "description": "Low brick chapel building with a columned porch, a tall chimney stack, a memorial garden with a reflecting pool and a plain van. No text, no symbols, no smoke. No text, no logos."
+    },
+    {
+      "id": "us-painted-pony-carousel",
+      "name": "Painted Pony Carousel",
+      "category": "parks",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 0,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red",
+        "Teal"
+      ],
+      "approved": "2026-11-19",
+      "description": "Round open pavilion with a striped cone roof, eight painted ponies on brass poles, a ticket booth, fence, benches and lamps. No text, no brands. No text, no logos."
+    },
+    {
+      "id": "us-willow-bend-farm",
+      "name": "Willow Bend Petting Farm",
+      "category": "parks",
+      "footprint": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red barn",
+        "Green barn"
+      ],
+      "approved": "2026-11-19",
+      "description": "Gambrel-roof barn with a hayloft door, a fenced paddock with sheep and goats, hay bales, a pond and a scarecrow. No text, no brands. No text, no logos."
+    },
+    {
+      "id": "us-harvest-market",
+      "name": "Harvest Square Seasonal Market",
+      "category": "parks",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red",
+        "Teal"
+      ],
+      "approved": "2026-11-19",
+      "description": "Paved square with four striped-canopy stalls, produce crates, pumpkins, a string-light pole and a flower cart. No text, no brands. No text, no logos."
+    },
+    {
+      "id": "us-sunfield-solar-farm",
+      "name": "Sunfield Solar Farm",
+      "category": "utilities",
+      "footprint": {
+        "w": 4,
+        "d": 4
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue",
+        "Deep blue"
+      ],
+      "approved": "2026-11-19",
+      "description": "Five rows of tilted panels on steel posts, a control building, inverters, a transformer and a fenced yard. No text, no logos."
+    },
+    {
+      "id": "us-iron-ridge-coal-plant",
+      "name": "Iron Ridge Coal Plant",
+      "category": "utilities",
+      "footprint": {
+        "w": 4,
+        "d": 3
+      },
+      "floors": 4,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brick",
+        "Slate"
+      ],
+      "approved": "2026-11-19",
+      "description": "Boiler house and turbine hall, two banded smoke stacks with plumes, a coal heap and conveyor, a wagon siding, a transformer yard and a pylon. No text, no logos."
+    },
+    {
+      "id": "us-stillwater-dam",
+      "name": "Stillwater Hydro Dam",
+      "category": "utilities",
+      "footprint": {
+        "w": 5,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Grey concrete",
+        "Cool concrete"
+      ],
+      "approved": null,
+      "description": "Concrete gravity dam with a railed crest, five spillway piers and gates, a powerhouse with penstocks, a transformer and reservoir water behind. No text, no logos."
+    },
+    {
+      "id": "us-gridline-substation",
+      "name": "Gridline Substation",
+      "category": "utilities",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Green-grey",
+        "Warm grey"
+      ],
+      "approved": null,
+      "description": "Fenced switchyard with two finned transformers, a steel gantry with insulator strings and a small control hut. No text, no logos."
+    },
+    {
+      "id": "us-springhead-well",
+      "name": "Springhead Artesian Well",
+      "category": "utilities",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Slate roof",
+        "Brown roof"
+      ],
+      "approved": null,
+      "description": "Stone wellhouse with a pitched roof, a spout into a stone basin, a horizontal pressure tank, pipes and a picket fence. No text, no logos."
+    },
+    {
+      "id": "us-riverbank-intake",
+      "name": "Riverbank Water Intake",
+      "category": "utilities",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue roof",
+        "Brown roof"
+      ],
+      "approved": null,
+      "description": "Concrete intake with a steel trash screen at the river's edge, a pump house, a jetty with a small crane and pipes running inland. No text, no logos."
     }
   ]
 }

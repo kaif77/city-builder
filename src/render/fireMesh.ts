@@ -14,6 +14,8 @@ import type { MeshData } from './terrainMesh';
 const FLAME = rgbOf('#ff7a1a');
 const FLAME_CORE = rgbOf('#ffd24a');
 const SMOKE = rgbOf('#5d5a57');
+const SMOKE_LIGHT = rgbOf('#8a8581');
+const FLAME_DEEP = rgbOf('#e8431c');
 const SCORCH = rgbOf('#3a3230');
 const CHARRED = rgbOf('#4a413c');
 
@@ -22,9 +24,22 @@ interface Buffers {
   normals: number[];
   colors: number[];
   indices: number[];
+  /** Per vertex: kind (0 flame, 1 smoke, 2 ruin), a phase for the wobble, and the height along a flame. */
+  fx: number[];
 }
 
-function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], rgb: readonly [number, number, number]) {
+/** What the next triangles are: set before a push so the shader can move flames and smoke. */
+let fxKind = 2;
+let fxPhase = 0;
+
+function pushTriangle(
+  buffers: Buffers,
+  a: number[],
+  b: number[],
+  c: number[],
+  rgb: readonly [number, number, number],
+  heights: readonly [number, number, number] = [0, 0, 0],
+) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const nx = ab[1] * ac[2] - ab[2] * ac[1];
@@ -33,7 +48,8 @@ function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], r
   const length = Math.hypot(nx, ny, nz);
   if (length < 1e-6) return;
   const normal = [nx / length, ny / length, nz / length];
-  for (const point of [a, b, c]) {
+  for (const [index, point] of [a, b, c].entries()) {
+    buffers.fx.push(fxKind, fxPhase, heights[index]);
     buffers.positions.push(point[0], point[1], point[2]);
     buffers.normals.push(normal[0], normal[1], normal[2]);
     buffers.colors.push(rgb[0], rgb[1], rgb[2]);
@@ -98,7 +114,7 @@ function pushFlame(
     [cx - half, y, cz + half],
   ];
   for (let index = 0; index < 4; index += 1) {
-    pushTriangle(buffers, base[index], base[(index + 1) % 4], tip, rgb);
+    pushTriangle(buffers, base[index], base[(index + 1) % 4], tip, rgb, [0, 0, 1]);
   }
 }
 
@@ -110,8 +126,10 @@ function hashOf(id: string): number {
 }
 
 /** The flames, smoke and ruins, merged into one buffer. */
-export function buildFireMesh(world: TerrainWorld): MeshData {
-  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
+export type FireMeshData = MeshData & { fx: Float32Array };
+
+export function buildFireMesh(world: TerrainWorld): FireMeshData {
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], fx: [] };
   const half = (world.size * world.cellMeters) / 2;
 
   for (const fire of world.fires) {
@@ -130,23 +148,36 @@ export function buildFireMesh(world: TerrainWorld): MeshData {
     const seed = hashOf(building.id);
     const spanX = (building.x1 - building.x0 + 1) * CELL_METERS;
     const spanZ = (building.z1 - building.z0 + 1) * CELL_METERS;
-    // Wide and tall enough to read from the air (the first pass was too small to see at city zoom).
-    const width = Math.min(spanX, spanZ) * 0.95;
-    pushFlame(buffers, cx - width * 0.24, base + height * 0.6, cz, width, height * 1.1 + 5 + seed * 3, FLAME);
-    pushFlame(buffers, cx + width * 0.28, base + height * 0.4, cz + width * 0.15, width * 0.75, height * 0.8 + 4, FLAME);
-    pushFlame(
-      buffers,
-      cx + width * 0.02,
-      base + height * 0.45,
-      cz - width * 0.12,
-      width * 0.5,
-      height * 0.9 + 3,
-      FLAME_CORE,
-    );
-    pushBox(buffers, cx, base + height + 7, cz, width * 0.85, 3, width * 0.85, SMOKE);
-    pushBox(buffers, cx + width * 0.2, base + height + 11.5, cz + width * 0.15, width * 0.65, 2.4, width * 0.65, SMOKE);
+    // Several narrow tongues of three colours spread over the roof, each with its own phase, so the
+    // fire reads as one living blaze from the air instead of two big wedges.
+    const span = Math.min(spanX, spanZ);
+    const roof = base + height * 0.7;
+    const tongues = 7;
+    fxKind = 0;
+    for (let index = 0; index < tongues; index += 1) {
+      const angle = (index / tongues) * Math.PI * 2 + seed * 6.28;
+      const ring = index === 0 ? 0 : span * 0.26;
+      const tx = cx + Math.cos(angle) * ring * (spanX / span);
+      const tz = cz + Math.sin(angle) * ring * (spanZ / span);
+      const lively = 0.7 + 0.6 * hashOf(`${building.id}:${index}`);
+      fxPhase = seed * 6.28 + index * 1.7;
+      const colour = index % 3 === 0 ? FLAME_CORE : index % 3 === 1 ? FLAME : FLAME_DEEP;
+      pushFlame(buffers, tx, roof - (index === 0 ? 0 : 1.2), tz, span * (index === 0 ? 0.34 : 0.24), (4.5 + height * 0.55) * lively, colour);
+    }
+    fxKind = 1;
+    const puffs = [
+      { up: 9, dx: 0, dz: 0, size: 0.5, tone: SMOKE },
+      { up: 14, dx: 0.12, dz: 0.08, size: 0.62, tone: SMOKE_LIGHT },
+      { up: 20, dx: 0.22, dz: 0.14, size: 0.74, tone: SMOKE_LIGHT },
+    ];
+    puffs.forEach((puff, index) => {
+      fxPhase = seed * 6.28 + index * 2.3;
+      pushBox(buffers, cx + span * puff.dx, base + height + puff.up, cz + span * puff.dz, span * puff.size, 3 + index, span * puff.size, puff.tone);
+    });
   }
 
+  fxKind = 2;
+  fxPhase = 0;
   for (const ruin of world.ruins) {
     const cx = ((ruin.x0 + ruin.x1 + 1) / 2) * CELL_METERS - half;
     const cz = ((ruin.z0 + ruin.z1 + 1) / 2) * CELL_METERS - half;
@@ -170,5 +201,6 @@ export function buildFireMesh(world: TerrainWorld): MeshData {
     normals: new Float32Array(buffers.normals),
     colors: new Float32Array(buffers.colors),
     indices: new Uint32Array(buffers.indices),
+    fx: new Float32Array(buffers.fx),
   };
 }
