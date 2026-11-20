@@ -15,15 +15,21 @@ const FPS_WINDOW_MS = 1000;
 /**
  * Counts frames between whole seconds and reports a smoothed-enough FPS. Nothing is drawn here;
  * the HUD reads `fps` and the auto-drop reads the same number.
+ *
+ * A reading appears after `minWindowMs` (a quarter second), not after a full second: the counter
+ * used to sit at 0 for the first second of every city, which read as "no frames at all".
  */
 export class FpsMeter {
   private windowStart: number | null = null;
   private frames = 0;
   private current = 0;
 
-  constructor(private readonly windowMs = FPS_WINDOW_MS) {}
+  constructor(
+    private readonly windowMs = FPS_WINDOW_MS,
+    private readonly minWindowMs = 250,
+  ) {}
 
-  /** One frame at `now` (ms, monotonic). Returns the latest whole-second FPS. */
+  /** One frame at `now` (ms, monotonic). Returns the latest FPS estimate. */
   tick(now: number): number {
     if (this.windowStart === null) {
       this.windowStart = now;
@@ -37,8 +43,11 @@ export class FpsMeter {
       this.frames = 0;
       return this.current;
     }
-    if (elapsed >= this.windowMs) {
+    // A provisional reading as soon as there are enough frames to mean anything.
+    if (elapsed >= this.minWindowMs) {
       this.current = Math.round((this.frames * 1000) / elapsed);
+    }
+    if (elapsed >= this.windowMs) {
       this.frames = 0;
       this.windowStart = now;
     }

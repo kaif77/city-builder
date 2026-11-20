@@ -15,6 +15,13 @@ describe('the frame-rate counter and the auto-drop', () => {
     expect(meter.fps).toBeLessThan(65);
   });
 
+  it('shows a reading within a quarter second, not 0 for the first second', () => {
+    const meter = new FpsMeter(1000);
+    meter.tick(0);
+    for (let frame = 1; frame <= 20; frame += 1) meter.tick(frame * 16.7);
+    expect(meter.fps).toBeGreaterThan(40);
+  });
+
   it('reads a stop in the window as no reading, not as 0 FPS', () => {
     const meter = new FpsMeter(1000);
     meter.tick(0);
