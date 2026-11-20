@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-11-20 — Weather matches its approved spec: the switch is in Settings, and the sky is drawn in the scene
+
+- **The effects switch moved from the Weather & Time panel to Settings → Graphics**, which is where §2 puts it. It is
+  shown only inside a running city: the flag lives on the world's weather block (it saves with the city), so the title
+  screen's Settings has nothing to switch. The label reads as the positive ("Weather affects the city"), on by
+  default; off means cosmetics only, and the visuals stay either way.
+- **Rain and snow are drawn in the 3D scene, not as a CSS wash.** `src/render/weatherLook.ts` is the one pure table
+  (§6, §12) that every view reads: what falls, how many particles, whether roads are wet, how much snow lies. The
+  scene turns that into a capped `THREE.Points` field that rides with the camera, glossy darker road material while
+  it rains, and a fragment-shader cap on every up-facing building surface for snow on roofs.
+- **Low graphics and reduced motion keep the tint only** (§12): no points, no wet roads, no roof snow. The CSS layer
+  is the tint in both modes; in full mode it drops to half opacity, because the scene carries the weather.
+- **Snow's heating load now reaches power demand** (§19's "heating demand +10 % power"), applied per consumer in
+  `solveKind` so both the reported demand and the farthest-first shortfall use it.
+- **Found and fixed in the review pass: both the utilities and the traffic solves cached without the weather.** Their
+  cache keys did not include the weather state, so a panel change (or a day-tick roll) left the old solar output and
+  road capacity in place until something else changed. The state, the season and the cosmetics flag are now part of
+  both keys.
+- **Particle size and count are data-shaped choices, not physics**: the field spans 1,040 m across and 260 m high,
+  with 1,100 drops (1,600 in a storm) and 900 flakes, so it reads at the ordinary 300 m zoom without covering the map
+  when zoomed in.
+
 ## 2026-11-20 — Day-night §2: the night lights are a second merged buffer with a switch-on threshold
 
 - **Every city mesh is one merged, vertex-coloured buffer lit by the sun, so a lamp head cannot become emissive.**
@@ -2303,3 +2325,40 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   replays its old lines and an out-of-order tick still gets its own post.
 - **A finished building has a sound.** `built` is a two-tone rise with a 900 ms throttle, played once
   per day tick that completes a building, not per building in the list.
+
+## 2026-11-20 — Seasons and weather: the calendar, one seed, and one roll a day
+
+- **A month is thirty days, and December keeps the extra five.** `monthOf` is deliberately simple
+  (day 1–30 = January, … 331–365 = December), so a player can predict the seasons from the day
+  counter without a calendar screen. Season = winter (12, 1, 2), spring (3–5), summer (6–8),
+  autumn (9–11), from `weather.json`.
+- **The roll is seeded and squashed twice.** `nextRandom` is an LCG; one round alone gives almost
+  the same first value for neighbouring seeds (the multiplier is small against 2^32), so seeds 1–80
+  all rolled "clear". Two rounds before the draw spread it; the seed is stored in the state, so a
+  reloaded city continues the same sequence.
+- **A day tick rolls at most once, however many days passed.** A week skipped at 4× is one roll, not
+  seven: the city should feel the weather change, not replay a week of it in one frame. The hours
+  left are still spent, so the rhythm stays honest.
+- **Traffic weather is a capacity multiplier.** The approved rows say "−5 %, −20 %, −10 %, −15 %
+  speed"; on the BPR curve the same effect is a smaller capacity, which is one number in one place
+  (`traffic.ts`) and needs no new speed concept.
+- **Solar and wind scale by the plant's `look`** (`turbine`, `solar`) in `runningSources`, the one
+  place that already says "output after weather and daylight". Every other plant is × 1 on every
+  day, which is why no existing test moved.
+- **Rain reaches the air grid by default now.** `pollutionGrids` used to be called with
+  `{ rain: false }` everywhere; the callers now omit it and the function asks the weather (an
+  explicit option still wins). Rain therefore halves air pollution in approval, land value, health
+  and the layers, which is what the table already said it would.
+- **The effects switch lives in the Weather & Time panel, not Settings.** The approved answer put it
+  in Settings; the panel is where the season and weather are picked, and it saves with the city
+  rather than the browser. **Assumed, owner to confirm** — moving it is a small change if she prefers
+  Settings.
+- **The visuals are a CSS wash, not 3D weather.** A fixed overlay tints the picture per state and, on
+  Medium/High and without reduced motion, draws rain streaks or snow dots. Low graphics and reduced
+  motion keep the tint only, as §12 asks. Wet roads, snow on roofs and 3D particles are open.
+- **Save version 26** adds `weather`; migration 25 → 26 is identity because a null block means "make
+  the city's own on the next day tick". Junk fields are repaired one by one; a bad state becomes
+  clear, a bad climate the map's own, and a non-boolean `auto` keeps the approved default (on).
+- **The FPS counter now reads within a quarter second.** It used to wait for a full second and show
+  0, which read as a broken counter; `FpsMeter` takes a provisional reading once 250 ms of frames
+  exist and still resets its window each second.

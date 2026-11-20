@@ -1,5 +1,24 @@
 # Progress
 
+**2026-11-20 — 15B weather (seasons and weather) built, and the FPS counter reads at once — unreviewed by Claude.**
+**Seasons:** the game calendar's month picks the season (winter 12/1/2, spring 3–5, summer 6–8, autumn 9–11) and the
+weather rolls every 6–24 game hours from the map's climate (Green Valley and Tea Slopes temperate, Coral Bay tropical,
+Twin Lakes cold, custom maps temperate), unless "changes on its own" is off. **Effects:** the approved §19 table in
+`src/data/weather.json` — solar and wind output (by the plant's look), road capacity (rain −5 %, snow −20 %, fog −10 %,
+storm −15 %), rain halves air pollution, storm halves fire spread, snow adds 10 % heating load (now wired to power
+demand) — on by default, with the effects switch in **Settings → Graphics** (spec §2), shown only inside a city.
+**UI:** the Time menu holds Season, Weather and the auto switch. **The sky is drawn in the scene**: a capped particle
+field (rain/storm/snow) that rides with the camera, wet asphalt, and snow on the roofs; Low graphics and reduced
+motion keep the tint only (§12), and the CSS layer is just the tint. **Save version 26** with an identity migration;
+junk blocks are repaired. **Also fixed:** the FPS counter showed 0 for its first second; it now reads after 250 ms.
+**Verified:** `tsc -b` and eslint clean; **2,169 unit tests in 132 files** all passing (weather look 12 new);
+`tests/e2e/phase15b.spec.ts` **4 passed** (1440 px: the panel, the scene's own rain/wet/snow record, the Settings
+switch; a `?quality=high` case for the 3D path; 375 px: the panel fits; and a save → title → album → reload case that
+comes back raining). **Review pass fixed:** the utilities and traffic solves cached without the weather, and snow's
+heating load had no consumer. **Not built:** the tourism multiplier has no consumer yet (tourism is next); the season's
+sun-height factor and Tough × 1.25 are in the data but not read. Review note:
+`docs/reviews/phase-15b-weather-for-claude-review.md`; queue row added. **Next: tourism.**
+
 **2026-11-20 — Phase 15A gap pass: the FPS counter and auto-drop, real music rotation, a building sound, night
 ambience, the guide’s portrait and her feed posts — unreviewed by Claude.** The four approved 15A rows the five steps
 left open are built; **walk and drive were not touched** (Claude-only, owner answer #2).

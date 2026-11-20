@@ -56,7 +56,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Walk mode | [walk-mode.md](walk-mode.md) | 15B | approved 2026-11-19 | 21/21 |
 | Drive mode | [drive-mode.md](drive-mode.md) | 15B | approved 2026-11-19 | 21/21 |
 | Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | after v1 | draft (excluded from MVP; reaffirmed 2026-11-17) | 21/21 |
-| Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15B | approved 2026-11-19 | 21/21 |
+| Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15B | **built 2026-11-20, unreviewed**: calendar seasons, the per-map climate, the seeded 6–24 hour roll, every §19 multiplier wired to power (snow's heating load included), traffic, pollution and fire, the Weather & Time panel, the effects switch in Settings, rain/snow particles with wet roads and snow on roofs in the scene, tint only on Low graphics and reduced motion, and save 26. Not built: the tourism consumer, season sun height, Tough strength, forced scenario weather, ploughed roads | 21/21 |
 | Tourism | [tourism.md](tourism.md) | 15B | approved 2026-11-19 | 21/21 |
 | Tutorial / first steps | [tutorial.md](tutorial.md) | 15A | **built 2026-11-20, unreviewed**: ten data steps and signal hooks, the card, Show me, hide/restart, June Pell's drawn portrait and her ten feed posts. The ten-step browser playthrough is not automated | 21/21 |
 | Audio | [audio.md](audio.md) | 15A | **built 2026-11-20, unreviewed**: four channels and their defaults, F2, autoplay unlock, hidden-tab fade, code-made effects (eight, a finished building included), city-air ambience with a night filter, three music loops with a mix by city size and hour. Not listened to by ear | 21/21 |

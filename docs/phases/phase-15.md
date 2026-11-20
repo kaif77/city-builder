@@ -55,6 +55,15 @@ Step 5 added photo mode, the time-of-day options and reduced motion; its night w
 (day-night §2) were built the same day and are noted in
 [`docs/reviews/phase-15a-step5-night-lights-for-claude-review.md`](../reviews/phase-15a-step5-night-lights-for-claude-review.md).
 
+## 15B steps
+
+| Step | What | Status |
+| --- | --- | --- |
+| 1 | Seasons and weather: data, engine, effects, panel, save 26 | **done 2026-11-20, unreviewed by Claude** — rain/snow particles, wet roads and roof snow are built; the effects switch is in Settings; the season sun height, Tough × 1.25 and forced scenario weather are still open |
+| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | not started |
+| 3 | Walk mode | Claude-only, not started |
+| 4 | Drive mode | Claude-only, not started |
+
 ## Specs used in this phase
 
 Every spec below must be **approved** before building starts and **tested** before its half is done.
