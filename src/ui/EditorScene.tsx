@@ -136,7 +136,9 @@ export function EditorScene(props: EditorSceneProps) {
     const pennantMaterial = new THREE.MeshStandardMaterial({ color: 0xd9542f, roughness: 0.6 });
     const roadStubMaterial = new THREE.MeshStandardMaterial({ color: 0x5b5b58, roughness: 0.9 });
     const waterStubMaterial = new THREE.MeshStandardMaterial({ color: 0x3f7fa8, roughness: 0.4 });
-    let markerSignature = '';
+    let lastEdges: EditorSceneProps['edges'] | null = null;
+    let lastStartX = Number.NaN;
+    let lastStartZ = Number.NaN;
 
     const cellCenter = (x: number, z: number) => ({
       x: (x + 0.5) * m - half,
@@ -145,7 +147,6 @@ export function EditorScene(props: EditorSceneProps) {
     });
 
     const rebuildMarkers = () => {
-      markerSignature = JSON.stringify([stateRef.current.edges, stateRef.current.start]);
       for (const child of [...markerGroup.children]) {
         child.traverse((node) => {
           if (node instanceof THREE.Mesh) {
@@ -214,7 +215,7 @@ export function EditorScene(props: EditorSceneProps) {
       previewGroup.position.set(at.x, at.y + 0.25, at.z);
       previewFill.scale.set(m * 0.94, m * 0.94, 1);
       previewOutline.scale.set(cells * m * 0.94, cells * m * 0.94, 1);
-      const tint = allowed === false ? 0xb03a3a : allowed === true ? 0x2f8f46 : 0x2f8f46;
+      const tint = allowed === false ? 0xb03a3a : 0x2f8f46;
       previewMaterial.color.set(tint);
       previewMaterial.opacity = allowed === null ? 0.18 : 0.34;
       outlineMaterial.color.set(tint);
@@ -283,7 +284,6 @@ export function EditorScene(props: EditorSceneProps) {
       return { x, z };
     };
 
-    let lastTick = performance.now();
     let tickCell: EditorCell | null = null;
 
     const onPointerMove = (event: PointerEvent) => {
@@ -317,11 +317,7 @@ export function EditorScene(props: EditorSceneProps) {
       stateRef.current.onCursor(cell);
       if (holding && cell) {
         tickCell = cell;
-        const now = performance.now();
-        const dt = Math.min(0.25, (now - lastTick) / 1000);
-        lastTick = now;
         stateRef.current.onTick(cell);
-        void dt;
       }
     };
 
@@ -346,7 +342,6 @@ export function EditorScene(props: EditorSceneProps) {
       if (!cell) return;
       holding = true;
       tickCell = cell;
-      lastTick = performance.now();
       stateRef.current.onDown(cell);
     };
 
@@ -395,7 +390,14 @@ export function EditorScene(props: EditorSceneProps) {
         for (const index of world.dirtyChunks) rebuildChunk(index);
         world.dirtyChunks.clear();
       }
-      if (JSON.stringify([stateRef.current.edges, stateRef.current.start]) !== markerSignature) rebuildMarkers();
+      // The props keep their identity between frames, so identity is enough to spot a change.
+      const { edges, start } = stateRef.current;
+      if (edges !== lastEdges || start.x !== lastStartX || start.z !== lastStartZ) {
+        lastEdges = edges;
+        lastStartX = start.x;
+        lastStartZ = start.z;
+        rebuildMarkers();
+      }
       updatePreview();
       applyCamera();
       renderer.render(scene, camera);

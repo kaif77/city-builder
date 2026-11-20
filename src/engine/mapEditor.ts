@@ -78,11 +78,6 @@ export function isMapSize(size: number): boolean {
   return MAP_SIZES.includes(size);
 }
 
-/** The refusal for a size the editor does not offer, or null when it is one of the three. */
-export function sizeRefusal(size: number): string | null {
-  return isMapSize(size) ? null : 'msg.editor.badSize';
-}
-
 /**
  * A new map: a flat plain at the middle height, no water, no edge links, one start cell in the
  * middle and the name "Untitled Map" (§2.2). Throws for a size the editor does not offer; the
@@ -209,23 +204,33 @@ export interface ChecklistRow {
   messageKey: string;
 }
 
-/** The four rows of the checklist panel, in the order the panel shows them (§2.9). */
-export function checklist(map: CustomMap): ChecklistRow[] {
-  const name = map.name.trim();
+/**
+ * The four start conditions, each tested once. The checklist shows them in §2.9's order and a refusal
+ * picks the first blocked one in §3's order, so neither can drift from the other.
+ */
+function mapRules(map: CustomMap): ChecklistRow[] {
   return [
-    { id: 'name', ok: name.length > 0, messageKey: 'msg.editor.nameEmpty' },
+    { id: 'name', ok: map.name.trim().length > 0, messageKey: 'msg.editor.nameEmpty' },
     { id: 'start', ok: startIsBuildable(map), messageKey: 'msg.editor.needsStart' },
     { id: 'edge', ok: hasRoadEdge(map), messageKey: 'msg.editor.needsEdge' },
     { id: 'size', ok: isMapSize(map.size), messageKey: 'msg.editor.badSize' },
   ];
 }
 
+/** The four rows of the checklist panel, in the order the panel shows them (§2.9). */
+export function checklist(map: CustomMap): ChecklistRow[] {
+  return mapRules(map);
+}
+
+const REFUSAL_ORDER: ChecklistId[] = ['size', 'name', 'edge', 'start'];
+
 /** The first thing blocking a save or an export, in the table's order, or null when all pass. */
 export function mapRefusal(map: CustomMap): string | null {
-  if (!isMapSize(map.size)) return 'msg.editor.badSize';
-  if (map.name.trim().length === 0) return 'msg.editor.nameEmpty';
-  if (!hasRoadEdge(map)) return 'msg.editor.needsEdge';
-  if (!startIsBuildable(map)) return 'msg.editor.needsStart';
+  const rules = new Map(mapRules(map).map((row) => [row.id, row]));
+  for (const id of REFUSAL_ORDER) {
+    const row = rules.get(id);
+    if (row && !row.ok) return row.messageKey;
+  }
   return null;
 }
 
@@ -469,12 +474,6 @@ export class MapHistory {
 
   begin(): void {
     this.open = { corners: new Map(), cells: new Map() };
-  }
-
-  /** Call before writing a corner's height. */
-  touchCorner(index: number): void {
-    if (!this.open || this.open.corners.has(index)) return;
-    this.open.corners.set(index, this.map.heights[index]);
   }
 
   /** Seed a step with a value from before a stroke, for a stroke another editor applied. */

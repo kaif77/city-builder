@@ -14,6 +14,7 @@ import {
 } from '../save/album';
 import { cityFileName, exportCityFile, importCityFile } from '../save/cityFile';
 import { freshCityId } from '../save/album';
+import { downloadText } from './downloadFile';
 import type { CityRecord } from '../save/album';
 
 interface Props {
@@ -25,18 +26,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function download(text: string, filename: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 /** The city album (saves.md §2/§5): every saved city, with its card and its five actions. */
@@ -96,7 +85,7 @@ export function AlbumScreen({ onPlay, onBack }: Props) {
     const record = await loadCity(card.id);
     if (!record) return;
     const text = await exportCityFile(record);
-    download(text, cityFileName(record.name));
+    downloadText(text, cityFileName(record.name));
     setMessage(t('album.exported'));
   };
 

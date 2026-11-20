@@ -21,7 +21,6 @@ import {
   mapRefusal,
   mapSlopePercent,
   resizeMap,
-  sizeRefusal,
   startIsBuildable,
   startMoneyFor,
   toggleEdge,
@@ -66,8 +65,8 @@ describe('a new map (map-editor.md §2.2, §17)', () => {
   });
 
   it('refuses a size the editor does not offer', () => {
-    expect(sizeRefusal(128)).toBeNull();
-    expect(sizeRefusal(200)).toBe('msg.editor.badSize');
+    expect(isMapSize(128)).toBe(true);
+    expect(isMapSize(200)).toBe(false);
     expect(isMapSize(384)).toBe(true);
     expect(() => createBlankMap({ size: 200 })).toThrow(RangeError);
     expect(resizeMap(createBlankMap(), 500)).toEqual({ ok: false, reasonKey: 'msg.editor.badSize' });
@@ -211,10 +210,9 @@ describe('resizing keeps the middle and cuts the outside for good (§2.3, §4, �
     const map = createBlankMap({ size: 384 });
     raise(map, 0, 0, 40);
     const history = new MapHistory(map);
-    history.begin();
-    history.touchCorner(0);
+    const before = map.heights[0];
     map.heights[0] = 90;
-    history.commit();
+    history.record({ heights: new Map([[0, before]]), types: new Map(), water: new Map() });
     expect(history.undoCount).toBe(1);
 
     const smaller = resizeMap(map, 256);
@@ -236,13 +234,17 @@ describe('undo and redo (§11)', () => {
     const corner = 5 * 33 + 5;
     const cell = 5 * 32 + 5;
 
-    history.begin();
-    history.touchCorner(corner);
-    history.touchCell(cell);
+    const before = { height: map.heights[corner], type: map.types[cell], water: map.water[cell] };
     map.heights[corner] = 15;
     map.types[cell] = 3;
     map.water[cell] = 6;
-    expect(history.commit()).toBe(true);
+    expect(
+      history.record({
+        heights: new Map([[corner, before.height]]),
+        types: new Map([[cell, before.type]]),
+        water: new Map([[cell, before.water]]),
+      }),
+    ).toBe(true);
     expect(history.undoCount).toBe(1);
 
     history.undo();
@@ -262,10 +264,7 @@ describe('undo and redo (§11)', () => {
     history.begin();
     history.commit();
     expect(history.undoCount).toBe(0);
-    history.begin();
-    history.touchCorner(0);
-    void map.heights[0];
-    expect(history.commit()).toBe(false);
+    expect(history.record({ heights: new Map([[0, map.heights[0]]]), types: new Map(), water: new Map() })).toBe(false);
     expect(history.undoCount).toBe(0);
   });
 
@@ -295,10 +294,9 @@ describe('undo and redo (§11)', () => {
     const map = createBlankMap({ size: 128 });
     const history = new MapHistory(map);
     for (let step = 0; step < 105; step += 1) {
-      history.begin();
-      history.touchCorner(0);
+      const before = map.heights[0];
       map.heights[0] = step;
-      history.commit();
+      history.record({ heights: new Map([[0, before]]), types: new Map(), water: new Map() });
     }
     expect(history.undoCount).toBe(100);
     for (let step = 0; step < 100; step += 1) expect(history.undo()).toBe(true);
@@ -310,16 +308,14 @@ describe('undo and redo (§11)', () => {
   it('a new step clears the redo stack', () => {
     const map = createBlankMap({ size: 128 });
     const history = new MapHistory(map);
-    history.begin();
-    history.touchCorner(0);
+    const first = map.heights[0];
     map.heights[0] = 2;
-    history.commit();
+    history.record({ heights: new Map([[0, first]]), types: new Map(), water: new Map() });
     history.undo();
     expect(history.canRedo).toBe(true);
-    history.begin();
-    history.touchCorner(1);
+    const second = map.heights[1];
     map.heights[1] = 3;
-    history.commit();
+    history.record({ heights: new Map([[1, second]]), types: new Map(), water: new Map() });
     expect(history.canRedo).toBe(false);
   });
 });

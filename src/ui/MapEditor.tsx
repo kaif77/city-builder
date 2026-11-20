@@ -28,6 +28,7 @@ import { TerrainWorld } from '../engine/world';
 import { exportMapFile, importMapFile, mapFileName } from '../save/mapFile';
 import { addImportedMap, discardDraft, loadDraft, saveDraft, saveMap, type MapDraft } from '../save/mapLibrary';
 import { EditorScene, type EditorCell } from './EditorScene';
+import { downloadText } from './downloadFile';
 import { renderThumbnail } from './mapThumbnail';
 
 /**
@@ -74,17 +75,12 @@ function borderSide(cell: EditorCell, size: number): MapSide | null {
   return null;
 }
 
-function download(text: string, filename: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+/** One dialog at a time, so Esc can never close the wrong one and no two can be open together (§5). */
+type EditorDialog =
+  | { kind: 'details' }
+  | { kind: 'draft'; draft: MapDraft }
+  | { kind: 'resize'; size: number }
+  | { kind: 'leave' };
 
 export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   const { t } = useTranslation();
@@ -106,10 +102,11 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   const [cursor, setCursor] = useState<EditorCell | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [draft, setDraft] = useState<MapDraft | null>(null);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [resizeTo, setResizeTo] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<EditorDialog | null>(null);
+  const draft = dialog?.kind === 'draft' ? dialog.draft : null;
+  const detailsOpen = dialog?.kind === 'details';
+  const resizeTo = dialog?.kind === 'resize' ? dialog.size : null;
+  const leaveOpen = dialog?.kind === 'leave';
   const [savedAt, setSavedAt] = useState<string | null>(null);
   /** The money field's own text: free while typing, clamped when the field is left (§3). */
   const [moneyText, setMoneyText] = useState(() => (map.startMoney === null ? '' : String(map.startMoney)));
@@ -131,6 +128,8 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
 
   const markDirty = useCallback(() => {
     dirtyRef.current = true;
+    // Editing again means "Saved just now" is no longer true.
+    setSavedAt(null);
   }, []);
 
   // The draft of unfinished work: offered on the next visit, written every minute (§2.11, §15).
@@ -139,7 +138,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
     let alive = true;
     loadDraft()
       .then((found) => {
-        if (alive && found) setDraft(found);
+        if (alive && found) setDialog({ kind: 'draft', draft: found });
       })
       .catch(() => undefined);
     return () => {
@@ -148,11 +147,14 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   }, [initialMap]);
 
   useEffect(() => {
+    // A draft belongs to a new map. Editing a saved library map must not leave a draft that would be
+    // offered back when the player opens the editor for something else (§15).
+    if (initialMap) return;
     const timer = window.setInterval(() => {
       if (dirtyRef.current && !holdingRef.current) void saveDraft(mapRef.current);
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [initialMap]);
 
   const acceptDraft = useCallback(() => {
     if (!draft) return;
@@ -162,13 +164,13 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
     setSceneKey((key) => key + 1);
     setMoneyText(draft.map.startMoney === null ? '' : String(draft.map.startMoney));
     dirtyRef.current = true;
-    setDraft(null);
+    setDialog(null);
     refresh();
   }, [draft, refresh]);
 
   const rejectDraft = useCallback(() => {
     void discardDraft();
-    setDraft(null);
+    setDialog(null);
   }, []);
 
   // ---- The map's four conditions and the two markers ---------------------
@@ -316,7 +318,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   const applyResize = useCallback(
     (size: number) => {
       const result = resizeMap(map, size);
-      setResizeTo(null);
+      setDialog(null);
       if (!result.ok) {
         setMessage(result.reasonKey);
         return;
@@ -340,7 +342,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
     (size: number) => {
       if (size === map.size) return;
       if (size < map.size) {
-        setResizeTo(size);
+        setDialog({ kind: 'resize', size });
         return;
       }
       applyResize(size);
@@ -385,7 +387,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
       return;
     }
     const text = await exportMapFile(mapRef.current);
-    download(text, mapFileName(mapRef.current.name));
+    downloadText(text, mapFileName(mapRef.current.name));
     flash('editor.exported');
   }, [flash]);
 
@@ -398,10 +400,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
         setMessage('msg.editor.badFile');
         return;
       }
-      if (new TextEncoder().encode(text).length > MAP_EDITOR.maxFileBytes['384']) {
-        setMessage('msg.editor.badFile');
-        return;
-      }
+      // The file's own size cap lives in `importMapFile`, so it is checked once, in one place.
       const read = await importMapFile(text);
       if (!read.ok) {
         setMessage(read.reasonKey);
@@ -418,7 +417,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
   );
 
   const leave = useCallback(() => {
-    if (dirtyRef.current) setLeaveOpen(true);
+    if (dirtyRef.current) setDialog({ kind: 'leave' });
     else onBack();
   }, [onBack]);
 
@@ -445,15 +444,10 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
           holdingRef.current = false;
           editor.finish();
           refresh();
-        } else if (detailsOpen) {
-          setDetailsOpen(false);
-        } else if (draft) {
-          rejectDraft();
-        } else if (resizeTo !== null) {
-          setResizeTo(null);
-        } else if (leaveOpen) {
-          // Esc cancels the leave prompt, as it cancels every other one (§5).
-          setLeaveOpen(false);
+        } else if (dialog) {
+          // Esc closes whichever dialog is open; the draft prompt also discards its draft (§5).
+          if (dialog.kind === 'draft') rejectDraft();
+          else setDialog(null);
         } else if (!typing) {
           leave();
         }
@@ -477,7 +471,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, saveNow, editor, refresh, detailsOpen, draft, resizeTo, leaveOpen, leave, rejectDraft, tool, moveStart]);
+  }, [undo, redo, saveNow, editor, refresh, dialog, leave, rejectDraft, tool, moveStart]);
 
   const edgeRows = edgeCells(map);
   const allowed =
@@ -575,7 +569,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
           <button type="button" onClick={() => fileRef.current?.click()} data-testid="editor-import">
             {t('editor.import')}
           </button>
-          <button type="button" onClick={() => setDetailsOpen(true)} data-testid="editor-details-open">
+          <button type="button" onClick={() => setDialog({ kind: 'details' })} data-testid="editor-details-open">
             {t('editor.details')}
           </button>
         </div>
@@ -784,7 +778,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
         <section className="editor-details" role="dialog" aria-modal="true" aria-label={t('editor.details')} data-testid="editor-details">
           <header>
             <h2>{t('editor.details')}</h2>
-            <button type="button" onClick={() => setDetailsOpen(false)} aria-label={t('editor.cancel')}>
+            <button type="button" onClick={() => setDialog(null)} aria-label={t('editor.cancel')}>
               ✕
             </button>
           </header>
@@ -870,7 +864,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
             <button type="button" className="primary" onClick={() => applyResize(resizeTo)} data-testid="editor-resize-confirm">
               {t('editor.continue')}
             </button>
-            <button type="button" onClick={() => setResizeTo(null)}>
+            <button type="button" onClick={() => setDialog(null)}>
               {t('editor.cancel')}
             </button>
           </div>
@@ -904,7 +898,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
             >
               {t('editor.discard')}
             </button>
-            <button type="button" onClick={() => setLeaveOpen(false)}>
+            <button type="button" onClick={() => setDialog(null)}>
               {t('editor.cancel')}
             </button>
           </div>

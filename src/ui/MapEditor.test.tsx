@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
 import { MAP_EDITOR, MAP_START_MONEY, createBlankMap, toggleEdge } from '../engine/mapEditor';
 import { resetMemoryAlbum } from '../save/album';
-import { resetMemoryMaps } from '../save/mapLibrary';
+import { discardDraft, loadDraft, resetMemoryMaps } from '../save/mapLibrary';
 import { MapEditor } from './MapEditor';
 
 /**
@@ -153,6 +153,39 @@ describe('the map editor screen (P-14B.3)', () => {
     render(<MapEditor onBack={() => undefined} />);
     fireEvent.click(screen.getByTestId('editor-export'));
     expect(screen.getByTestId('editor-message').textContent).toBe('Add at least one road connection at the map edge.');
+  });
+});
+
+describe('the editor keeps its safety net honest (2026-11-19 fixes)', () => {
+  it('stops saying the map is saved once it is edited again', async () => {
+    render(<MapEditor initialMap={completeMap()} onBack={() => undefined} />);
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('editor-save'));
+    expect(await screen.findByText('Saved just now')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('editor-details-open'));
+    fireEvent.change(screen.getByTestId('editor-name'), { target: { value: 'Renamed Hills' } });
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+  });
+
+  it('writes a one-minute draft for a new map but never for a saved library map', async () => {
+    vi.useFakeTimers();
+    try {
+      const fresh = render(<MapEditor onBack={() => undefined} />);
+      fireEvent.click(screen.getByTestId('editor-details-open'));
+      fireEvent.change(screen.getByTestId('editor-name'), { target: { value: 'Drafty Hills' } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await loadDraft()).not.toBeNull();
+      fresh.unmount();
+      await discardDraft();
+
+      render(<MapEditor initialMap={completeMap()} onBack={() => undefined} />);
+      fireEvent.click(screen.getByTestId('editor-details-open'));
+      fireEvent.change(screen.getByTestId('editor-name'), { target: { value: 'Edited Library Hills' } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await loadDraft()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
