@@ -162,12 +162,64 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   return geometry;
 }
 
+/** How many footprints can be growing at once, and how long one takes. */
+const RISE_SLOTS = 8;
+const RISE_SECONDS = 1.2;
+
+interface RiseSlot {
+  /** x0, z0, x1, z1 of the footprint, in the scene's centred metres. */
+  box: THREE.Vector4;
+  /** The ground under it, and when it started. */
+  info: THREE.Vector2;
+}
+
+interface RiseState {
+  clock: { value: number };
+  slots: RiseSlot[];
+  next: number;
+  known: Set<string> | null;
+}
+
+/**
+ * The rise-in squash, shared by a mesh of walls and its night lights so the two never part: anything
+ * inside a new footprint grows up out of the ground for RISE_SECONDS. `margin` widens the footprint
+ * for a buffer whose vertices sit a little outside the walls (the window panes do).
+ */
+function addRiseShader(
+  shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string },
+  state: RiseState,
+  margin = 0,
+): void {
+  shader.uniforms.uRiseBox = { value: state.slots.map((slot) => slot.box) };
+  shader.uniforms.uRiseInfo = { value: state.slots.map((slot) => slot.info) };
+  shader.uniforms.uRiseTime = state.clock;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform vec4 uRiseBox[${RISE_SLOTS}];
+      uniform vec2 uRiseInfo[${RISE_SLOTS}];
+      uniform float uRiseTime;`,
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      for (int i = 0; i < ${RISE_SLOTS}; i++) {
+        float p = (uRiseTime - uRiseInfo[i].y) / ${RISE_SECONDS.toFixed(2)};
+        if (p >= 0.0 && p < 1.0 && position.x >= uRiseBox[i].x - ${margin.toFixed(2)} && position.x <= uRiseBox[i].z + ${margin.toFixed(2)} && position.z >= uRiseBox[i].y - ${margin.toFixed(2)} && position.z <= uRiseBox[i].w + ${margin.toFixed(2)}) {
+          float e = 1.0 + 2.70158 * pow(p - 1.0, 3.0) + 1.70158 * pow(p - 1.0, 2.0);
+          transformed.y = uRiseInfo[i].x + (transformed.y - uRiseInfo[i].x) * max(e, 0.02);
+        }
+      }`,
+    );
+}
+
 /**
  * The night lights (day-night §2): lamps, lamp posts and lit windows, drawn unlit so the sun cannot
  * darken them. Each panel carries its own switch-on point in `aGlow`, and the clock's strength
  * fades it in — that is what lights a street's windows one by one through dusk.
  */
-function makeNightMaterial(strength: { value: number }): THREE.MeshBasicMaterial {
+function makeNightMaterial(strength: { value: number }, rise?: RiseState): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -185,7 +237,13 @@ function makeNightMaterial(strength: { value: number }): THREE.MeshBasicMaterial
         '#include <dithering_fragment>',
         '#include <dithering_fragment>\ngl_FragColor.a *= vOn;\nif (gl_FragColor.a < 0.01) discard;',
       );
+    // A window pane stands 5 cm proud of its wall, so the rise box is widened for it: the panes then
+    // grow with their walls instead of hanging above a half-built building.
+    if (rise) addRiseShader(shader, rise, 0.25);
   };
+  // Three caches a shader program by this key, and both night materials come from this one
+  // function, so without it the buildings' material would reuse the road's program (no rise).
+  material.customProgramCacheKey = () => (rise ? 'night-rise' : 'night');
   return material;
 }
 
@@ -349,12 +407,65 @@ export function CityScene(props: Props) {
     const skirt = new THREE.Mesh(toGeometry(buildSkirtMesh(world)), skirtMaterial);
     scene.add(skirt);
 
-    // Night lights: one unlit mesh each for the road, the decor and the buildings, all sharing a
-    // material so the clock moves them together.
+    // Rise-in: a building or service that has just been finished grows up out of the ground. The
+    // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
+    // squashes anything inside them towards the ground for the first 1.2 s.
+    const riseClock = { value: 0 };
+    const makeRise = (): RiseState => ({
+      clock: riseClock,
+      slots: Array.from(
+        { length: RISE_SLOTS },
+        (): RiseSlot => ({ box: new THREE.Vector4(0, 0, 0, 0), info: new THREE.Vector2(0, -100) }),
+      ),
+      next: 0,
+      known: null,
+    });
+    const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
+      material.onBeforeCompile = (shader) => addRiseShader(shader, state);
+    };
+    /** Compare the finished records with the last pass and start a rise for each new one. */
+    const noteRises = (
+      state: RiseState,
+      records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
+    ) => {
+      // A site and the finished building share an id; the key tells them apart, so finishing rises too.
+      const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
+      const ids = new Set(records.map(keyOf));
+      if (state.known) {
+        const half = (world.size * world.cellMeters) / 2;
+        for (const record of records) {
+          if (state.known.has(keyOf(record))) continue;
+          let base = Infinity;
+          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
+            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
+              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
+            }
+          }
+          const slot = state.slots[state.next % RISE_SLOTS];
+          state.next += 1;
+          slot.box.set(
+            record.x0 * world.cellMeters - half - 0.1,
+            record.z0 * world.cellMeters - half - 0.1,
+            (record.x1 + 1) * world.cellMeters - half + 0.1,
+            (record.z1 + 1) * world.cellMeters - half + 0.1,
+          );
+          slot.info.set(base, riseClock.value);
+        }
+      }
+      state.known = ids;
+    };
+    const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
+    const buildingRise = makeRise();
+    const serviceRise = makeRise();
+
+    // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
+    // clock's material; the buildings get their own copy that also grows with the rise, so the lit
+    // windows climb with their walls instead of hanging above a half-built building.
     const nightStrength = { value: 0 };
     const nightMaterial = makeNightMaterial(nightStrength);
-    const makeNightMesh = () => {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), nightMaterial);
+    const buildingNightMaterial = makeNightMaterial(nightStrength, buildingRise);
+    const makeNightMesh = (material = nightMaterial) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.frustumCulled = false;
       mesh.renderOrder = 2;
       scene.add(mesh);
@@ -452,83 +563,110 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
 
-    // Rise-in: a building or service that has just been finished grows up out of the ground. The
-    // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
-    // squashes anything inside them towards the ground for the first 0.8 s.
-    const RISE_SLOTS = 8;
-    const RISE_SECONDS = 1.2;
-    const riseClock = { value: 0 };
-    interface Rise {
-      box: THREE.Vector4;
-      info: THREE.Vector2;
-    }
-    const makeRise = () => ({
-      clock: riseClock,
-      slots: Array.from({ length: RISE_SLOTS }, (): Rise => ({ box: new THREE.Vector4(0, 0, 0, 0), info: new THREE.Vector2(0, -100) })),
-      next: 0,
-      known: null as Set<string> | null,
+    // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
+    // clock's material; the buildings get their own copy that also grows with the rise, so the lit
+    // windows climb with their walls instead of hanging above a half-built building.
+    const nightStrength = { value: 0 };
+    const nightMaterial = makeNightMaterial(nightStrength);
+    const buildingNightMaterial = makeNightMaterial(nightStrength, buildingRise);
+    const makeNightMesh = (material = nightMaterial) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      return mesh;
+    };
+
+    // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
+    const roadMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
-    type RiseState = ReturnType<typeof makeRise>;
-    const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
-      material.onBeforeCompile = (shader) => {
-        shader.uniforms.uRiseBox = { value: state.slots.map((slot) => slot.box) };
-        shader.uniforms.uRiseInfo = { value: state.slots.map((slot) => slot.info) };
-        shader.uniforms.uRiseTime = state.clock;
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            '#include <common>',
-            `#include <common>
-            uniform vec4 uRiseBox[${RISE_SLOTS}];
-            uniform vec2 uRiseInfo[${RISE_SLOTS}];
-            uniform float uRiseTime;`,
-          )
-          .replace(
-            '#include <begin_vertex>',
-            `#include <begin_vertex>
-            for (int i = 0; i < ${RISE_SLOTS}; i++) {
-              float p = (uRiseTime - uRiseInfo[i].y) / ${RISE_SECONDS.toFixed(2)};
-              if (p >= 0.0 && p < 1.0 && position.x >= uRiseBox[i].x && position.x <= uRiseBox[i].z && position.z >= uRiseBox[i].y && position.z <= uRiseBox[i].w) {
-                float e = 1.0 + 2.70158 * pow(p - 1.0, 3.0) + 1.70158 * pow(p - 1.0, 2.0);
-                transformed.y = uRiseInfo[i].x + (transformed.y - uRiseInfo[i].x) * max(e, 0.02);
-              }
-            }`,
-          );
-      };
+    const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+    const roadNight = makeNightMesh();
+    // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
+    const zoneMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    const zoneOverlay = new THREE.Mesh(new THREE.BufferGeometry(), zoneMaterial);
+    zoneOverlay.renderOrder = 3;
+    zoneOverlay.frustumCulled = false;
+    scene.add(zoneOverlay);
+    // Districts: one flat, see-through overlay in each district's own colour (Phase 13).
+    const districtMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    const districtOverlay = new THREE.Mesh(new THREE.BufferGeometry(), districtMaterial);
+    districtOverlay.renderOrder = 3;
+    districtOverlay.frustumCulled = false;
+    scene.add(districtOverlay);
+    let districtVersion = -1;
+    const syncDistricts = () => {
+      districtOverlay.visible = propsRef.current.showDistricts === true;
+      if (!districtOverlay.visible) return;
+      if (districtVersion === world.districtRevision) return;
+      districtVersion = world.districtRevision;
+      districtOverlay.geometry.dispose();
+      districtOverlay.geometry = toGeometry(buildDistrictMesh(world));
+      needsDraw = true;
     };
-    /** Compare the finished records with the last pass and start a rise for each new one. */
-    const noteRises = (
-      state: RiseState,
-      records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
-    ) => {
-      // A site and the finished building share an id; the key tells them apart, so finishing rises too.
-      const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
-      const ids = new Set(records.map(keyOf));
-      if (state.known) {
-        const half = (world.size * world.cellMeters) / 2;
-        for (const record of records) {
-          if (state.known.has(keyOf(record))) continue;
-          let base = Infinity;
-          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
-            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
-              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
-            }
-          }
-          const slot = state.slots[state.next % RISE_SLOTS];
-          state.next += 1;
-          slot.box.set(
-            record.x0 * world.cellMeters - half - 0.1,
-            record.z0 * world.cellMeters - half - 0.1,
-            (record.x1 + 1) * world.cellMeters - half + 0.1,
-            (record.z1 + 1) * world.cellMeters - half + 0.1,
-          );
-          slot.info.set(base, riseClock.value);
-        }
-      }
-      state.known = ids;
+
+    let zoneVersion = '';
+    const syncZones = () => {
+      // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
+      // whole zone overlay (only a zone cell or the colour mode changing does).
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${world.zoneRevision}:${mode}`;
+      if (zoneVersion === key) return;
+      zoneVersion = key;
+      zoneOverlay.geometry.dispose();
+      lotMarkers.geometry.dispose();
+      zoneOverlay.geometry = toGeometry(buildZoneMesh(world, { mode }));
+      needsDraw = true;
     };
-    const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
-    const buildingRise = makeRise();
-    const serviceRise = makeRise();
+
+    // Lot markers (P-3.3): one amber diamond per waiting lot, red when its road is gone.
+    const lotMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const lotMarkers = new THREE.Mesh(new THREE.BufferGeometry(), lotMaterial);
+    lotMarkers.renderOrder = 4;
+    lotMarkers.frustumCulled = false;
+    scene.add(lotMarkers);
+    let lotVersion = '';
+    const syncLots = () => {
+      // Reading the lots works them out when they are dirty, which is what moves the revision.
+      lotsOf(world);
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const revision = `${world.lotRevision}:${mode}`;
+      if (lotVersion === revision) return;
+      lotVersion = revision;
+      lotMarkers.geometry.dispose();
+      lotMarkers.geometry = toGeometry(buildLotMesh(world, mode));
+      needsDraw = true;
+    };
 
     // Grown buildings (P-3.4): one merged mesh, one draw call, rebuilt only when one changes.
     const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -538,7 +676,7 @@ export function CityScene(props: Props) {
     buildingMesh.receiveShadow = true;
     buildingMesh.frustumCulled = false;
     scene.add(buildingMesh);
-    const buildingNight = makeNightMesh();
+    const buildingNight = makeNightMesh(buildingNightMaterial);
     let buildingVersion = -1;
     const syncBuildings = () => {
       if (buildingVersion === world.buildingRevision) return;

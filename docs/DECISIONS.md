@@ -20,6 +20,11 @@
 - **The glow buffer is in the scene's centred space, like every other mesh.** The first build wrote the lamp panels
   in map metres and they stood half a map away; the road test now pins every panel inside the map and over the
   street, which is what caught it.
+- **The lights rise with the walls.** A finished building grows up for 1.2 s inside a footprint the shader squashes, so
+  the building's night material carries the same rise (one function for both, with the box 0.25 m wider because a pane
+  stands 5 cm proud of its wall). The road and decor lights do not rise. Both night materials come from one function,
+  and three caches a program by `onBeforeCompile.toString()`, so they also set `customProgramCacheKey` — without it the
+  second material silently reused the first compiled program and the panes hung above a half-built building.
 - **Not in this step:** light pools on the ground, the night ambience change (§6), and the service / utility / landmark
   meshes, which keep their plain vertex colours at night.
 

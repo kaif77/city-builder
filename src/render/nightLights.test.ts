@@ -141,6 +141,25 @@ describe('building windows light at night', () => {
     expect(Math.min(...heights)).toBeGreaterThan(world.heightAt(10, 10));
   });
 
+  it('keeps every pane inside the footprint its walls rise from', () => {
+    // The scene squashes whatever stands inside a new building's footprint, so a pane that strayed
+    // past the walls would hang above a half-built building until the rise finished.
+    const { world, building } = finishedBuilding();
+    const glow = emptyGlow();
+    buildBuildingMesh(world, glow);
+    const half = (world.size * world.cellMeters) / 2;
+    const minX = building.x0 * world.cellMeters - half;
+    const maxX = (building.x1 + 1) * world.cellMeters - half;
+    const minZ = building.z0 * world.cellMeters - half;
+    const maxZ = (building.z1 + 1) * world.cellMeters - half;
+    for (let i = 0; i < glow.positions.length; i += 3) {
+      expect(glow.positions[i]).toBeGreaterThanOrEqual(minX - 0.1);
+      expect(glow.positions[i]).toBeLessThanOrEqual(maxX + 0.1);
+      expect(glow.positions[i + 2]).toBeGreaterThanOrEqual(minZ - 0.1);
+      expect(glow.positions[i + 2]).toBeLessThanOrEqual(maxZ + 0.1);
+    }
+  });
+
   it('lights the windows a placed card model brings with it', () => {
     const cottage = placedCard('cottage')!;
     const world = flatWorld();

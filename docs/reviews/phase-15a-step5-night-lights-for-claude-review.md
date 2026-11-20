@@ -59,5 +59,22 @@ at night, driven by the clock. Add tests for the day/dusk/night transitions and 
 
 - The three glow meshes are three extra draw calls; with 3,000 buildings the window pane count is the thing to watch
   (§12 wants the lights cheap). If it shows up, the panes can be limited per building or merged into one buffer.
-- The building rise animation (1.2 s) moves the walls but not the panes, so a finished building's windows appear at
-  full height while the walls grow. It was not visible in play at normal zoom; worth a look.
+
+## Fixed after the commit (owner report, same day)
+
+**The lit panes hung above a half-built building.** The 1.2 s rise-in squashes everything inside a new footprint,
+but it only reached the lit walls: the panes sat at full height while the box grew under them. Two causes, both fixed
+in `CityScene.tsx`:
+
+1. **The night material never had the rise.** The rise shader is now one function (`addRiseShader`) shared by the
+   walls and the buildings' night lights, with a 0.25 m wider box because a pane stands 5 cm proud of its wall;
+   the road and decor lights keep the plain material (no rise).
+2. **Three cached the shader program by `onBeforeCompile.toString()`.** Both night materials came from the same
+   function, so the second one reused the first compiled program (no rise), which is why the first attempt changed
+   nothing. `customProgramCacheKey` now says `night` or `night-rise`.
+
+**Checked in the running game:** with the rise slowed to 25 s for the test, a three-floor house grew with all its lit
+panes staying on the moving wall, and nothing floated above the roof (the same shot before the fix showed panes
+hanging over a one-floor wall). Set back to 1.2 s afterwards, where the house and the street lamps look as before;
+console clean. A new unit case,
+*keeps every pane inside the footprint its walls rise from*, pins the geometry rule the box relies on.
