@@ -5671,3 +5671,129 @@ button.danger {
     max-width: 11rem;
   }
 }
+
+/* ---- Phase 15A step 3: the first-steps guide (tutorial.md §5) ---- */
+.tutorial-card {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--topbar-h, 4.2rem) + 0.5rem);
+  right: 0.8rem;
+  width: min(20rem, 32vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  animation: ui-pop-in 0.22s ease-out both;
+}
+
+.tutorial-card.collapsed {
+  width: min(14rem, 40vw);
+}
+
+.tutorial-card.just-advanced {
+  animation: tutorial-tick 0.9s ease-out;
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tutorial-face {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.tutorial-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.tutorial-who strong {
+  font-size: 0.9rem;
+}
+
+.tutorial-who span {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.tutorial-collapse {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-2);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.tutorial-progress {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.tutorial-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tutorial-text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+}
+
+/* Show me's pulse: an outline that breathes three times, then settles. */
+.tutorial-pulse {
+  animation: tutorial-pulse 0.6s ease-in-out 3;
+  border-radius: 10px;
+}
+
+@keyframes tutorial-tick {
+  0% { box-shadow: 0 0 0 0 rgba(47, 143, 87, 0.6); }
+  40% { box-shadow: 0 0 0 6px rgba(47, 143, 87, 0.35); }
+  100% { box-shadow: var(--shadow); }
+}
+
+@keyframes tutorial-pulse {
+  0%, 100% { outline: 2px solid transparent; }
+  50% { outline: 2px solid var(--green); outline-offset: 2px; }
+}
+
+@media (max-width: 720px) {
+  .tutorial-card,
+  .tutorial-card.collapsed {
+    top: calc(var(--topbar-h, 4.2rem) + 0.35rem);
+    left: 0.4rem;
+    right: 0.4rem;
+    width: auto;
+  }
+}

@@ -15,7 +15,7 @@ import {
   recordLoanRepaid,
   transitShareCap,
 } from './achievements';
-import { emptyProfile, sanitizeProfile, type Profile } from './profile';
+import { PROFILE_VERSION, emptyProfile, sanitizeProfile, type Profile } from './profile';
 
 const TODAY = '2026-11-19';
 
@@ -197,7 +197,7 @@ describe('folding a city into the player’s bests (achievements.md §9)', () =>
   });
 });
 
-describe('profile version 2 (achievements.md §10)', () => {
+describe('profile versions (achievements.md §10)', () => {
   it('loads a version 1 profile with its stars, clears, daily and streak kept', () => {
     const old = {
       version: 1,
@@ -206,7 +206,7 @@ describe('profile version 2 (achievements.md §10)', () => {
       daily: { best: { '2026-11-19': 1786 }, streak: 4, lastDate: '2026-11-19' },
     };
     const profile = sanitizeProfile(old);
-    expect(profile.version).toBe(2);
+    expect(profile.version).toBe(PROFILE_VERSION);
     expect(profile.campaigns['river-bend']).toEqual({ stars: 3, cleared: true, bestHours: 200 });
     expect(profile.challenges['rush-hour'].stars).toBe(2);
     expect(profile.daily.streak).toBe(4);

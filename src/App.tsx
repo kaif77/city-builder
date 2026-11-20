@@ -15,7 +15,7 @@ import type { Keymap } from './ui/keymap';
 import { audio } from './audio';
 import type { AudioVolumes } from './audio/mixer';
 import { freshCityId, type CityRecord } from './save/album';
-import { loadProfile } from './engine/profile';
+import { loadProfile, restartTutorial, saveProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { worldFromSave } from './save/worldState';
 import { AlbumScreen } from './ui/AlbumScreen';
@@ -171,6 +171,10 @@ export default function App() {
     },
     [preferences],
   );
+
+  const handleRestartTutorial = useCallback(() => {
+    saveProfile(restartTutorial(loadProfile()));
+  }, []);
 
   const openWizard = useCallback(() => {
     setWizardError(null);
@@ -364,6 +368,7 @@ export default function App() {
           onColorMode={handleColorMode}
           keymap={preferences.keymap}
           onKeymap={handleKeymap}
+          onRestartTutorial={handleRestartTutorial}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

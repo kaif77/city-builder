@@ -8,10 +8,11 @@
  */
 
 import achievementsData from '../data/achievements.json';
+import { emptyTutorial, sanitizeTutorial, type TutorialState } from './tutorial';
 
 export const PROFILE_KEY = 'terranova.profile.v1';
-/** Version 2 adds the stat block and the badge records (achievements.md §10); the key stays. */
-export const PROFILE_VERSION = 2;
+/** Version 3 adds the tutorial state (tutorial.md §10); the key stays. */
+export const PROFILE_VERSION = 3;
 
 export interface CampaignRecord {
   stars: number;
@@ -57,6 +58,8 @@ export interface Profile {
   stats: ProfileStats;
   /** Version 2: `{ id: { unlockedOn, progress } }`, never unset once earned. */
   achievements: Record<string, AchievementRecord>;
+  /** Version 3: the first-steps guide's signals and whether the player hid it. */
+  tutorial: TutorialState;
 }
 
 /** The daily keeps the last six days, as the spec asks (replay the last 6 days). */
@@ -85,7 +88,13 @@ export function emptyProfile(): Profile {
     daily: { best: {}, streak: 0, lastDate: null },
     stats: emptyStats(),
     achievements: {},
+    tutorial: emptyTutorial(),
   };
+}
+
+/** Settings → Tutorial: the card comes back at the first step. */
+export function restartTutorial(profile: Profile): Profile {
+  return { ...profile, tutorial: emptyTutorial() };
 }
 
 function storageLike(): Storage | null {
@@ -157,6 +166,8 @@ export function sanitizeProfile(raw: unknown): Profile {
     // A version 1 profile has neither block: it loads with empty ones and keeps its stars.
     stats: readStats(entry.stats),
     achievements: readAchievements(entry.achievements),
+    // A version 1 or 2 profile has no guide state: it starts at the first step.
+    tutorial: sanitizeTutorial(entry.tutorial),
   };
 }
 

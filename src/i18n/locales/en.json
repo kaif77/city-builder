@@ -348,6 +348,9 @@
     "effects": "Effects",
     "ambience": "City sounds",
     "audioHint": "Silence everything with F2. Music, effects and city sounds keep their own levels.",
+    "tutorial": "Tutorial",
+    "tutorialHint": "Brings the guide card back at the first step. It only shows in free play, not in scenarios.",
+    "tutorialRestart": "Restart the tutorial",
     "colorMode": "Colour mode",
     "colorModeHint": "Changes the zone overlay, the map layers and the build preview. Shapes and brightness still carry the meaning, so nothing depends on colour alone.",
     "colorPreview": "Zone colours in this mode",
@@ -369,6 +372,58 @@
   "audio": {
     "muted": "Sound off",
     "unmuted": "Sound on"
+  },
+  "tutorial": {
+    "title": "First steps",
+    "stepOf": "Step {n} of {total}",
+    "doneCount": "{done} of {total} done",
+    "show": "Show me",
+    "hide": "I know this, hide it",
+    "collapse": "Collapse the guide",
+    "expand": "Open the guide",
+    "complete": "All ten steps done. The city is yours.",
+    "steps": {
+      "look": {
+        "title": "Look around",
+        "text": "Drag on the ground to turn the city and scroll to zoom in and out. Nothing you do here can go wrong yet."
+      },
+      "street": {
+        "title": "Lay a street",
+        "text": "Open Roads (T) and drag along the ground. Streets come first: every building later needs one beside it."
+      },
+      "homes": {
+        "title": "Paint homes",
+        "text": "Open Zones (Z) and paint a patch of homes beside your street. Homes only grow next to a road."
+      },
+      "power": {
+        "title": "Give them power",
+        "text": "Open Utilities (L), pick a power plant and place it near the homes. Nothing in the city runs without power."
+      },
+      "water": {
+        "title": "Bring water and sewage",
+        "text": "Still in Utilities, place a water tower and a sewage outfall. Homes need both before anyone can live in them."
+      },
+      "speed": {
+        "title": "Let the days pass",
+        "text": "Press 2 to run time faster (or click the speed buttons). A city grows over days, not seconds."
+      },
+      "budget": {
+        "title": "Open the budget",
+        "text": "Press M, or click the money in the top bar, to see what the city earns, what it spends and what it is worth."
+      },
+      "school": {
+        "title": "Place a school",
+        "text": "Open Services (C) and put a school within reach of the homes. Schools lift land value and how people feel about you."
+      },
+      "approval": {
+        "title": "Check approval",
+        "text": "Open the advisors in the left column. They say how the city feels and which number is behind it."
+      },
+      "style": {
+        "title": "Choose a style pen",
+        "text": "Press X for districts and pick a style pen. Every building in that district will follow the pen you choose."
+      }
+    }
   },
   "keys": {
     "actions": {
@@ -1095,6 +1150,7 @@
     "redo": "Redone",
     "terrainChanged": "Land changed",
     "roadBuilt": "Road built",
+    "tutorialRestart": "The guide is back at the first step.",
     "roadBuiltCost": "Road built · {cost}",
     "roundaboutBuilt": "Roundabout built · {cost}",
     "roundaboutRemoved": "Roundabout removed · {cost} back",

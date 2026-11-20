@@ -38,7 +38,7 @@ Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B
 | --- | --- | --- |
 | 1 | Settings shell, UI scale on the HUD and panels, three graphics presets | **done 2026-11-19, unreviewed by Claude** |
 | 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience, one music loop | **done 2026-11-19, unreviewed by Claude** (one loop, not rotating tracks) |
-| 3 | Tutorial: ten steps, guide card, Show me | next |
+| 3 | Tutorial: ten steps, guide card, Show me | **done 2026-11-20, unreviewed by Claude** (no portrait art; no guide feed posts) |
 | 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | **done 2026-11-20, unreviewed by Claude** (reduced motion left for step 5; map editor scene not covered) — review pass 2026-11-20: road profile/side and camera keys read the player's map |
 | 5 | Photo mode and day/night polish | |
 

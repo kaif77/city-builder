@@ -24,6 +24,7 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onColorMode: vi.fn(),
     keymap: { ...DEFAULT_KEYMAP },
     onKeymap: vi.fn(),
+    onRestartTutorial: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -76,6 +77,12 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     const props = renderModal({ audio: { ...DEFAULT_AUDIO, music: 30 } });
     fireEvent.click(screen.getByTestId('settings-audio-mute'));
     expect(props.onAudio).toHaveBeenCalledWith({ ...DEFAULT_AUDIO, music: 30, muted: true });
+  });
+
+  it('restarts the guide from its own section', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-restart-tutorial'));
+    expect(props.onRestartTutorial).toHaveBeenCalled();
   });
 
   it('reports the chosen colour mode and previews its zone colours', () => {

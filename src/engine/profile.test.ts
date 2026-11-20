@@ -9,6 +9,7 @@ import {
   recentDays,
   recordDaily,
   recordScenario,
+  restartTutorial,
   sanitizeProfile,
   saveProfile,
 } from './profile';
@@ -130,5 +131,43 @@ describe('the player profile', () => {
     } as unknown as Storage;
     expect(() => saveProfile(emptyProfile(), broken)).not.toThrow();
     expect(loadProfile(broken).daily.streak).toBe(0);
+  });
+});
+
+describe('the guide state in the profile (tutorial.md §10)', () => {
+  it('starts at the first step, shown', () => {
+    expect(emptyProfile().tutorial).toEqual({ signals: [], hidden: false });
+  });
+
+  it('keeps its signals and the hidden flag across a save', () => {
+    const storage = new MemoryStorage() as unknown as Storage;
+    const profile = { ...emptyProfile(), tutorial: { signals: ['look' as const, 'road' as const], hidden: true } };
+    saveProfile(profile, storage);
+    expect(loadProfile(storage).tutorial).toEqual({ signals: ['look', 'road'], hidden: true });
+  });
+
+  it('loads a version 2 profile with the guide at the first step', () => {
+    const storage = new MemoryStorage() as unknown as Storage;
+    (storage as unknown as MemoryStorage).setItem(
+      PROFILE_KEY,
+      JSON.stringify({ version: 2, campaigns: {}, daily: { best: {}, streak: 0, lastDate: null }, stats: {}, achievements: {} }),
+    );
+    expect(loadProfile(storage).tutorial).toEqual({ signals: [], hidden: false });
+  });
+
+  it('drops signals this build does not know', () => {
+    expect(sanitizeProfile({ tutorial: { signals: ['road', 'nope', 'road'], hidden: true } }).tutorial).toEqual({
+      signals: ['road'],
+      hidden: true,
+    });
+    expect(sanitizeProfile({ tutorial: 'junk' }).tutorial).toEqual({ signals: [], hidden: false });
+  });
+
+  it('restarts the guide from Settings and keeps the rest of the profile', () => {
+    const started = { ...emptyProfile(), tutorial: { signals: ['look' as const], hidden: true } };
+    const cleared = restartTutorial(started);
+    expect(cleared.tutorial).toEqual({ signals: [], hidden: false });
+    expect(cleared.version).toBe(started.version);
+    expect(cleared.achievements).toEqual(started.achievements);
   });
 });

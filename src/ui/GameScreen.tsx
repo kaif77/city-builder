@@ -73,6 +73,16 @@ import { RoundaboutPopover } from './RoundaboutPopover';
 import { RoadProfileSketch } from './RoadProfileSketch';
 import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
+import { TutorialCard } from './TutorialCard';
+import {
+  TUTORIAL_STEPS,
+  currentStep,
+  doneCount,
+  noteSignal,
+  tutorialShows,
+  type TutorialState,
+  type TutorialStep,
+} from '../engine/tutorial';
 import { TerrainPanel, type BrushState } from './TerrainPanel';
 import { ZonePanel } from './ZonePanel';
 import { PlacePanel } from './PlacePanel';
@@ -254,6 +264,7 @@ import {
   planPowerLine,
   planUtilityPlacement,
   solveUtilities,
+  utilityCard,
   type UtilityCategoryId,
 } from '../engine/utilities';
 import {
@@ -538,6 +549,13 @@ export function GameScreen({
 
   /** Badges (Phase 14): the profile, the popup queue and the real-minutes counter Hour Planner reads. */
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  // Phase 15A step 3: the first-steps guide. Its signals live in the profile (tutorial.md §10), so
+  // a hidden or finished guide stays away in every city, not only this one.
+  const [tutorial, setTutorial] = useState<TutorialState>(() => loadProfile().tutorial);
+  const tutorialRef = useRef(tutorial);
+  const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
+  const [tutorialFlash, setTutorialFlash] = useState(false);
+  const [tutorialPulse, setTutorialPulse] = useState<{ selector: string; at: number } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [badgeQueue, setBadgeQueue] = useState<string[]>([]);
   const playedMinutesRef = useRef(0);
@@ -861,6 +879,65 @@ export function GameScreen({
     setToast(text);
     setToastFocus(focus ?? null);
   }, []);
+
+  const writeTutorial = useCallback((next: TutorialState) => {
+    tutorialRef.current = next;
+    setTutorial(next);
+    saveProfile({ ...loadProfile(), tutorial: next });
+  }, []);
+
+  /** One signal per thing the player did; a step ticks when all its signals are seen, in any order. */
+  const noteTutorial = useCallback(
+    (signal: string) => {
+      const before = tutorialRef.current.signals;
+      const signals = noteSignal(before, signal);
+      if (signals.length === before.length) return;
+      writeTutorial({ ...tutorialRef.current, signals });
+    },
+    [writeTutorial],
+  );
+
+  const hideTutorial = useCallback(() => {
+    writeTutorial({ ...tutorialRef.current, hidden: true });
+  }, [writeTutorial]);
+
+  const restartTutorialGuide = useCallback(() => {
+    writeTutorial({ signals: [], hidden: false });
+    setTutorialCollapsed(false);
+    showToast(t('toast.tutorialRestart'));
+  }, [showToast, t, writeTutorial]);
+
+  // The two guide steps that are a panel, whichever way the player opened it (button or hotkey).
+  useEffect(() => {
+    if (openPanel === 'budget') noteTutorial('budget');
+    if (openPanel === 'advisors') noteTutorial('approval');
+  }, [openPanel, noteTutorial]);
+
+  // A short flash when a step ticks, so the card shows the tick animation (tutorial.md §6).
+  const doneSoFar = doneCount(tutorial.signals);
+  const lastDone = useRef(doneSoFar);
+  useEffect(() => {
+    if (doneSoFar > lastDone.current) {
+      setTutorialFlash(true);
+      lastDone.current = doneSoFar;
+      const timer = window.setTimeout(() => setTutorialFlash(false), 900);
+      return () => window.clearTimeout(timer);
+    }
+    lastDone.current = doneSoFar;
+  }, [doneSoFar]);
+
+  // Show me pulses the button and opens its panel, one level deep (owner answer 2026-11-19).
+  useEffect(() => {
+    if (!tutorialPulse) return;
+    const node = document.querySelector(tutorialPulse.selector);
+    if (!node) return;
+    node.classList.add('tutorial-pulse');
+    const timer = window.setTimeout(() => node.classList.remove('tutorial-pulse'), 2000);
+    return () => {
+      window.clearTimeout(timer);
+      node.classList.remove('tutorial-pulse');
+    };
+  }, [tutorialPulse]);
 
   // A fire alarm gets its siren once per alert (the engine throttles repeats).
   const alertKind = disasterAlert?.kind;
@@ -2314,11 +2391,13 @@ export function GameScreen({
       if (!command) return;
       busRef.current.execute(command);
       audio.effect('place');
+      const card = utilityCard(cardId);
+      if (card) noteTutorial(card.categoryId);
       afterHistory();
       showToast(t('toast.utilityPlaced', { name: t(plan.card.nameKey) }));
       refreshPreviewNow();
     },
-    [afterHistory, reasonText, refreshPreviewNow, showToast, t, world],
+    [afterHistory, noteTutorial, reasonText, refreshPreviewNow, showToast, t, world],
   );
 
   /** Services (P-6.2): pick a tab, drop the pick and put the tool away. */
@@ -2363,6 +2442,7 @@ export function GameScreen({
       if (!command) return;
       busRef.current.execute(command);
       audio.effect('place');
+      if (plan.card.serviceId === 'education') noteTutorial('school');
       afterHistory();
       showToast(
         plan.price > 0
@@ -2371,7 +2451,7 @@ export function GameScreen({
       );
       refreshPreviewNow();
     },
-    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+    [afterHistory, formatMoney, noteTutorial, reasonText, refreshPreviewNow, showToast, t, world],
   );
 
   /**
@@ -2715,11 +2795,12 @@ export function GameScreen({
       }
       busRef.current.execute(command);
       audio.effect('place');
+      noteTutorial('road');
       // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
       showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
       afterHistory();
     },
-    [afterHistory, clearTrail, formatMoney, getPreview, reasonText, resetArc, showToast, t, world],
+    [afterHistory, clearTrail, formatMoney, getPreview, noteTutorial, reasonText, resetArc, showToast, t, world],
   );
 
   /** Build or remove a roundabout: one undo step and one toast, exactly what the popover says. */
@@ -3037,6 +3118,7 @@ export function GameScreen({
       busRef.current.execute(command);
       audio.effect('place');
       const picked = zoneAtValue(value);
+      if (picked?.typeId === 'homes') noteTutorial('homes');
       if (picked) {
         showToast(
           t('toast.zonePainted', {
@@ -3049,7 +3131,7 @@ export function GameScreen({
       }
       afterHistory();
     },
-    [afterHistory, reasonText, showToast, t, world],
+    [afterHistory, noteTutorial, reasonText, showToast, t, world],
   );
 
   /** Let go of a district stroke: one square of tiles, one undo step (P-13.2). */
@@ -3370,16 +3452,20 @@ export function GameScreen({
 
   const manageDistrictStyle = useCallback(
     (id: number, styleId: string) => {
-      if (districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) districtAfter();
+      if (!districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) return;
+      districtAfter();
+      noteTutorial('style');
     },
-    [districtAfter, districtStyleContext, districtToast, world],
+    [districtAfter, districtStyleContext, districtToast, noteTutorial, world],
   );
 
   const pickDistrictStyle = useCallback(
     (id: number, styleId: string) => {
-      if (districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) districtAfter();
+      if (!districtToast(setDistrictStyle(world, id, styleId, districtStyleContext))) return;
+      districtAfter();
+      noteTutorial('style');
     },
-    [districtAfter, districtStyleContext, districtToast, world],
+    [districtAfter, districtStyleContext, districtToast, noteTutorial, world],
   );
 
   const shiftDistrictTax = useCallback(
@@ -4120,6 +4206,17 @@ export function GameScreen({
     }
   }, [decorTab, refreshPreviewNow, world]);
 
+  /** Show me: open the step's panel and pulse its button, never closing a panel that is already open. */
+  const showTutorialStep = useCallback(
+    (step: TutorialStep) => {
+      const panel = step.show.panel;
+      if (panel === 'budget') setOpenPanel((previous) => (previous === 'budget' ? previous : 'budget'));
+      else if (panel && openPanel !== panel) chooseCategory(panel);
+      setTutorialPulse({ selector: step.show.selector, at: Date.now() });
+    },
+    [chooseCategory, openPanel],
+  );
+
   /** A building card: pick it, arm the tool and reset floors, look and front to the card's own (P-3.5). */
   const pickPlaceCard = useCallback(
     (card: PlacedCard) => {
@@ -4564,6 +4661,7 @@ export function GameScreen({
       if (speed) {
         event.preventDefault();
         setClock((current) => setSpeed(current, speed));
+        if (speed >= 2) noteTutorial('speed');
         return;
       }
       const category = ACTION_TO_CATEGORY.get(action);
@@ -4588,6 +4686,7 @@ export function GameScreen({
     handleUndo,
     handleRedo,
     chooseCategory,
+    noteTutorial,
     onAudio,
     showToast,
     t,
@@ -5060,6 +5159,7 @@ export function GameScreen({
   const inspectionLandBand = inspectionLandValue === null ? null : bandOf(inspectionLandValue);
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
+  const guideStep = tutorialShows(world.meta.mode, tutorial, testPlay) ? currentStep(tutorial.signals) : null;
   const regionView = openPanel === 'region' ? regionReport(world) : null;
   // The district manager (Phase 13B): its report and, only while hired, the shortfall it buys.
   const managerView = openPanel === 'region' ? managerReport(world, clock.day) : null;
@@ -5134,7 +5234,10 @@ export function GameScreen({
       <CityScene
         key={graphics}
         preset={graphics}
-        onZoom={(zoom) => audio.setAmbience(ambienceForZoom(zoom))}
+        onZoom={(zoom) => {
+          audio.setAmbience(ambienceForZoom(zoom));
+          noteTutorial('look');
+        }}
         world={world}
         revision={revision}
         armedTool={armedTool}
@@ -5298,7 +5401,10 @@ export function GameScreen({
               className={clock.speed === button.speed ? 'speed active' : 'speed'}
               aria-pressed={clock.speed === button.speed}
               data-testid={button.testId}
-              onClick={() => setClock((current) => setSpeed(current, button.speed))}
+              onClick={() => {
+                setClock((current) => setSpeed(current, button.speed));
+                if (button.speed >= 2) noteTutorial('speed');
+              }}
             >
               {t(button.key)}
             </button>
@@ -5337,6 +5443,21 @@ export function GameScreen({
         }}
       />
       {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} /> : null}
+
+      {/* Phase 15A step 3: the first-steps guide, in free play only (tutorial.md §9). */}
+      {guideStep ? (
+        <TutorialCard
+          step={guideStep}
+          index={TUTORIAL_STEPS.findIndex((step) => step.id === guideStep.id) + 1}
+          total={TUTORIAL_STEPS.length}
+          done={doneSoFar}
+          collapsed={tutorialCollapsed}
+          justAdvanced={tutorialFlash}
+          onCollapse={() => setTutorialCollapsed((value) => !value)}
+          onShow={() => showTutorialStep(guideStep)}
+          onHide={hideTutorial}
+        />
+      ) : null}
 
       {/* Phase 12: the scenario's objective card and the story, fork and ending popups. */}
       <ScenarioObjectiveCard
@@ -6110,6 +6231,7 @@ export function GameScreen({
           onColorMode={onColorMode}
           keymap={keymap}
           onKeymap={onKeymap}
+          onRestartTutorial={restartTutorialGuide}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

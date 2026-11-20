@@ -24,6 +24,8 @@ interface Props {
   onColorMode: (mode: ColorMode) => void;
   keymap: Keymap;
   onKeymap: (keymap: Keymap) => void;
+  /** Tutorial section: bring the guide card back at the first step. */
+  onRestartTutorial: () => void;
   onClose: () => void;
 }
 
@@ -65,6 +67,7 @@ export function SettingsModal({
   onColorMode,
   keymap,
   onKeymap,
+  onRestartTutorial,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -307,6 +310,13 @@ export function SettingsModal({
           >
             {t('settings.resetKeys')}
           </button>
+        </section>
+        <section className="settings-section">
+          <h3>{t('settings.tutorial')}</h3>
+          <button type="button" className="chip" data-testid="settings-restart-tutorial" onClick={onRestartTutorial}>
+            {t('settings.tutorialRestart')}
+          </button>
+          <p className="settings-hint">{t('settings.tutorialHint')}</p>
         </section>
       </div>
     </div>

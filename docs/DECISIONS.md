@@ -2179,6 +2179,22 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
 - **Construction completion has no sound**, though the spec lists it; it is open and listed in the step review note.
 
 
+## 2026-11-20 — Phase 15A step 3: the guide is a list of signals, and audio got simpler
+
+- **A step ticks from a signal, not an event listener.** `src/data/tutorial.json` gives each step the signals that
+  complete it and the screen reports one signal at each action it already handles. Out-of-order play then works for
+  free (do step 6 before step 1 and it is already ticked), and a reload cannot leave a step half-done.
+- **Progress lives in the profile, version 3.** A version 1 or 2 profile loads with the guide at the first step, and
+  an unknown signal is dropped, so a renamed step cannot wedge the card.
+- **The card shows in free play only** — Classic, Tough and Sandbox — never in a scenario or a map-editor test play,
+  and never again once hidden or finished; Settings → Tutorial clears the signals and un-hides it.
+- **Show me pulses the button and opens the panel one level deep** (the approved answer) and never closes a panel
+  that is already open.
+- **The guide is June Pell, the existing guide persona, with an initial badge, not a portrait.** The approved answer
+  was "reuse an existing advisor portrait", but the game has no portrait art at all and drawing one would be new
+  art; the initial is the honest stand-in. Assumed, owner to confirm.
+- **Guide posts in the feed are not built.** tutorial.md §6 lists "guide persona posts"; the card carries all the
+  guidance, and posting each step would need ten new feed templates. Open, in the step review note.
 ## 2026-11-20 — Phase 15A step 4: the colour mode is a render palette, and the key map is read late
 
 - **The colour mode recolours, it does not re-theme.** A mode changes the zone fill, the map-layer tint, the lot

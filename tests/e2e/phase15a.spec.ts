@@ -118,6 +118,49 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the guide card walks the first steps, hides and comes back from Settings', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('new-city').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-build').click();
+
+    const card = page.getByTestId('tutorial-card');
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card).toHaveAttribute('data-step', 'look');
+    await expect(page.getByTestId('tutorial-guide')).toHaveText('June Pell');
+
+    // Zooming the map counts as looking around, so step one ticks and the card moves on.
+    await page.locator('[data-quality]').hover();
+    await page.mouse.wheel(0, -400);
+    await expect(card).toHaveAttribute('data-step', 'street');
+
+    // Show me opens the step's panel and pulses its button (one level deep).
+    await page.getByTestId('tutorial-show').click();
+    await expect(page.locator('[data-panel="roads"]')).toBeVisible();
+    await expect(page.locator('[data-category="roads"]')).toHaveClass(/tutorial-pulse/);
+
+    // A later step ticks out of order: 2 runs time faster, so step 6 counts while step 2 still shows.
+    await page.keyboard.press('2');
+    await expect(page.getByTestId('tutorial-progress')).toContainText('2 of 10 done');
+    await expect(card).toHaveAttribute('data-step', 'street');
+
+    // "I know this, hide it" takes the card away; Settings → Tutorial brings it back.
+    await page.getByTestId('tutorial-hide').click();
+    await expect(card).toBeHidden();
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByTestId('settings-restart-tutorial').click();
+    await page.getByTestId('settings-close').click();
+    await page.getByTestId('pause-resume').click();
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('data-step', 'look');
+
+    expect(errors).toEqual([]);
+  });
+
   test('a key can be remapped, a collision swaps, and the keyboard alone runs Settings', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);

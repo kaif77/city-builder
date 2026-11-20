@@ -37,6 +37,21 @@ own scene, and the hard-coded extra keys (Ctrl+S save, Ctrl+Shift+D developer pa
 fixed because they are not `hotkeys.json` entries. Screen-reader play of the map remains out of scope, as approved.
 Review note: `docs/reviews/phase-15a-step4-for-claude-review.md`. Next: 15A step 5, photo mode and day/night polish.
 
+**2026-11-20 — Phase 15A step 3 (tutorial) — unreviewed by Claude.** The first-steps guide: a card in the top
+right with June Pell (the game's guide persona), one step at a time, the ten approved steps in
+`src/data/tutorial.json`. Each step is completed by a **signal** the screen reports at an action it already handles
+(look, road, homes, power, water + sewage, speed, budget, school, approval, style), so steps tick in any order.
+"Show me" pulses the matching button and opens its panel one level deep; the card collapses; "I know this, hide it"
+takes it away; Settings → Tutorial restarts it. The state lives in the profile (version 3), and the card shows in
+free play only — never in a scenario or a map-editor test play. **Verified:** lint clean, `tsc -b` clean, **59
+focused unit tests** (tutorial 8, card 4, profile 16, settings 8, audio 23), full suite **2,063 passed in 123
+files**, `tests/e2e/phase15a.spec.ts` **3 passed** — the new case zooms to tick step 1, Show me opens Roads and
+pulses its button, 2 ticks step 6 out of order, hide, then Settings → Tutorial brings the card back at step 1.
+**Not built:** guide posts in the feed (tutorial.md §6); the guide has an **initial badge, not a portrait** — the
+approved answer said reuse an advisor portrait, but the game has no portrait art, which is a deviation for the
+owner to confirm. The six building steps are unit-tested but not played end to end in a browser. Review note:
+`docs/reviews/phase-15a-step3-for-claude-review.md`. Next: 15A step 4, accessibility.
+
 **2026-11-19 — Phase 15A step 2 (audio) — unreviewed by Claude.** A Web Audio engine with master/music/effects/
 ambience, the §19 defaults, mute on **F2** (Shift+M is road side), unlock on the first gesture, a hidden tab going
 quiet, effects (button click, placement pop, daily coins, fire siren), a filtered-noise ambience that fades with
