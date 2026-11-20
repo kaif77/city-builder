@@ -16,6 +16,7 @@ import {
   spawnEachKind,
   stepVehicles,
   vehicleCapForZoom,
+  vehicleGrow,
   vehicleKind,
   vehiclePoses,
   vehicleTotals,
@@ -151,10 +152,13 @@ describe('visible cars', () => {
   it('respawns when a route ends, so the count holds steady', () => {
     const world = city();
     const sim = createVehicleSim(11);
-    stepVehicles(sim, world, 0.05, { cap: 8 });
-    const count = sim.vehicles.length;
-    for (let frame = 0; frame < 200; frame += 1) stepVehicles(sim, world, 0.25, { cap: 8 });
-    expect(sim.vehicles.length).toBe(count);
+    // The count fills up at the spawn rate, then holds steady as cars park and new ones appear.
+    for (let frame = 0; frame < 40; frame += 1) stepVehicles(sim, world, 0.25, { cap: 8 });
+    expect(sim.vehicles.filter((vehicle) => !vehicle.arrived && vehicle.leaving === null).length).toBe(8);
+    for (let frame = 0; frame < 200; frame += 1) {
+      stepVehicles(sim, world, 0.25, { cap: 8 });
+      expect(sim.vehicles.length).toBeLessThanOrEqual(8);
+    }
     expect(sim.vehicles.length).toBeGreaterThan(0);
   });
 
@@ -267,5 +271,154 @@ describe('buses on their lines', () => {
     stepVehicles(sim, world, 0.05, { cap: 5 });
     expect(vehicleTotals(sim).buses).toBe(0);
     expect(line.paused).toBe(true);
+  });
+});
+
+describe('vehicles do not pop', () => {
+  const rules = VEHICLE_RULES;
+
+  it('fills the road at the spawn rate, not all in one frame', () => {
+    const world = city(20, 40);
+    const sim = createVehicleSim(2);
+    stepVehicles(sim, world, 1 / 60, { cap: 200 });
+    expect(sim.vehicles.length).toBeLessThanOrEqual(2);
+    for (let frame = 0; frame < 120; frame += 1) stepVehicles(sim, world, 1 / 60, { cap: 200 });
+    expect(sim.vehicles.length).toBeGreaterThan(20);
+    expect(sim.vehicles.length).toBeLessThanOrEqual(rules.spawnPerSecond * 2 + 2);
+  });
+
+  it('grows a new car in from nothing to full size', () => {
+    const world = city();
+    const sim = createVehicleSim(3);
+    stepVehicles(sim, world, 0.05, { cap: 6 });
+    const car = sim.vehicles[0];
+    expect(vehicleGrow(car)).toBeLessThan(0.2);
+    const poses = vehiclePoses(world, sim, (x, z) => ({ x, z }), () => 0);
+    expect(poses[0].grow).toBeLessThan(0.2);
+    for (let frame = 0; frame < 4; frame += 1) stepVehicles(sim, world, 0.25, { cap: 6 });
+    expect(vehicleGrow(car)).toBe(1);
+  });
+
+  it('parks a car at the end of its route, then shrinks it away, still facing the way it came', () => {
+    const world = city();
+    const sim = createVehicleSim(11);
+    stepVehicles(sim, world, 0.1, { cap: 1 });
+    const car = sim.vehicles[0];
+    let guard = 0;
+    while (!car.arrived && guard < 2000) {
+      stepVehicles(sim, world, 0.25, { cap: 1 });
+      guard += 1;
+    }
+    expect(car.arrived).toBe(true);
+    expect(sim.vehicles).toContain(car);
+    const pose = vehiclePoses(world, sim, (x, z) => ({ x, z }), () => 0).find((item) => item.id === car.id)!;
+    expect(Number.isFinite(pose.yaw)).toBe(true);
+    // Waits parked, full size.
+    stepVehicles(sim, world, 0.25, { cap: 1 });
+    expect(car.leaving).toBeNull();
+    expect(vehicleGrow(car)).toBe(1);
+    // Then shrinks, and only then is it removed.
+    for (let frame = 0; frame < 8 && car.leaving === null; frame += 1) stepVehicles(sim, world, 0.25, { cap: 1 });
+    expect(car.leaving).not.toBeNull();
+    expect(sim.vehicles).toContain(car);
+    stepVehicles(sim, world, 0.1, { cap: 1 });
+    expect(vehicleGrow(car)).toBeLessThan(1);
+    for (let frame = 0; frame < 4; frame += 1) stepVehicles(sim, world, 0.25, { cap: 1 });
+    expect(sim.vehicles).not.toContain(car);
+  });
+
+  it('removes a parked car at once when the camera cannot see it', () => {
+    const world = city();
+    const sim = createVehicleSim(11);
+    stepVehicles(sim, world, 0.1, { cap: 1 });
+    const car = sim.vehicles[0];
+    let guard = 0;
+    while (!car.arrived && guard < 2000) {
+      stepVehicles(sim, world, 0.25, { cap: 1 });
+      guard += 1;
+    }
+    stepVehicles(sim, world, 0.05, { cap: 1, visible: () => false });
+    expect(sim.vehicles).not.toContain(car);
+  });
+
+  it('prefers to be born out of the camera view once the view already shows traffic', () => {
+    const world = city(20, 40);
+    const sim = createVehicleSim(4);
+    // Everything left of x = 18 is "in view".
+    const visible = (x: number) => x < 18;
+    for (let frame = 0; frame < 60; frame += 1) stepVehicles(sim, world, 0.1, { cap: 120, visible });
+    expect(sim.seenCars).toBeGreaterThanOrEqual(Math.min(rules.emptyViewCars, 12));
+    // From here on the view is busy: collect where each newly born car starts.
+    let lastId = sim.nextId;
+    let born = 0;
+    let bornInView = 0;
+    for (let frame = 0; frame < 300; frame += 1) {
+      stepVehicles(sim, world, 0.1, { cap: 120, visible });
+      for (const vehicle of sim.vehicles) {
+        if (vehicle.id < lastId || vehicle.lineId !== null) continue;
+        born += 1;
+        if (visible(world.cellFromIndex(vehicle.path[0]).x + 0.5)) bornInView += 1;
+      }
+      lastId = sim.nextId;
+    }
+    expect(born).toBeGreaterThan(20);
+    // About half the road is in view; far fewer than half of the new cars start there.
+    expect(bornInView / born).toBeLessThan(0.3);
+  });
+
+  it('still spawns in view when the view is empty, so the map never looks dead', () => {
+    const world = city();
+    const sim = createVehicleSim(5);
+    for (let frame = 0; frame < 20; frame += 1) stepVehicles(sim, world, 0.1, { cap: 30, visible: () => true });
+    expect(sim.vehicles.length).toBeGreaterThan(5);
+  });
+
+  it('trims a zoom-out gradually: unseen cars go at once, seen cars shrink at the trim rate', () => {
+    const world = city(20, 40);
+    const sim = createVehicleSim(6);
+    for (let frame = 0; frame < 60; frame += 1) stepVehicles(sim, world, 0.1, { cap: 120 });
+    const full = sim.vehicles.length;
+    expect(full).toBeGreaterThan(40);
+    const frameTrim = () => sim.vehicles.filter((vehicle) => vehicle.leaving !== null).length;
+    stepVehicles(sim, world, 1 / 60, { cap: 10 });
+    expect(sim.vehicles.length).toBe(full);
+    expect(frameTrim()).toBeLessThanOrEqual(Math.ceil(rules.trimPerSecond / 60) + 1);
+    // Cars nobody can see are dropped immediately, with no rate limit.
+    const quiet = createVehicleSim(6);
+    for (let frame = 0; frame < 60; frame += 1) stepVehicles(quiet, world, 0.1, { cap: 120 });
+    stepVehicles(quiet, world, 1 / 60, { cap: 10, visible: () => false });
+    expect(quiet.vehicles.length).toBeLessThanOrEqual(12);
+  });
+
+  it('shrinks a car whose road is removed, and keeps a bus whose route is unchanged', () => {
+    const world = city();
+    const a = addStop(world, { x: 4, z: 6 });
+    const b = addStop(world, { x: 30, z: 6 });
+    createLine(world, [a!.id, b!.id], 2);
+    const sim = createVehicleSim(3);
+    for (let frame = 0; frame < 10; frame += 1) stepVehicles(sim, world, 0.1, { cap: 10 });
+    const bus = sim.vehicles.find((vehicle) => vehicle.lineId !== null)!;
+    const ageBefore = bus.age;
+    world.buildings = [...world.buildings];
+    world.buildings.push({ ...world.buildings[0], id: 'extra' });
+    stepVehicles(sim, world, 0.1, { cap: 10 });
+    expect(sim.vehicles).toContain(bus);
+    expect(bus.age).toBeGreaterThan(ageBefore);
+    expect(vehicleGrow(bus)).toBe(1);
+  });
+});
+
+describe('cars in sight never park mid-road', () => {
+  it('a seen car carries on past the end of its route instead of arriving', () => {
+    const world = flatWorld({ size: 40 });
+    street(world, 4, 30, 10);
+    home(world, 'h1', 8, 9, 20);
+    const sim = createVehicleSim(3);
+    stepVehicles(sim, world, 0.1, { cap: 4, visible: () => true });
+    for (let i = 0; i < 1200; i += 1) stepVehicles(sim, world, 0.1, { cap: 4, visible: () => true });
+    const cars = sim.vehicles.filter((v) => v.lineId === null);
+    expect(cars.length).toBeGreaterThan(0);
+    expect(cars.some((v) => v.arrived)).toBe(false);
+    expect(cars.length).toBe(sim.vehicles.length);
   });
 });

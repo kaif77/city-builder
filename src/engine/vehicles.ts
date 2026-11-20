@@ -16,6 +16,10 @@
  *   (traffic.md §4).
  * - How many are allowed depends on the zoom: a thousand up close, fewer when looking at the whole
  *   city (traffic.md §12).
+ * - Nothing pops: a new car grows from nothing over half a second, a car at the end of its route
+ *   slows, parks and shrinks away, and cars are born and removed out of the camera's sight when the
+ *   view already shows enough traffic. Spawning and trimming are rate-limited so a zoom change
+ *   never swaps hundreds of cars in one frame.
  */
 import trafficData from '../data/traffic.json';
 import { CELL_METERS, TERRAIN, type TerrainWorld } from './world';
@@ -47,8 +51,14 @@ export interface Vehicle {
   progress: number;
   /** Cells per second at free flow. */
   speed: number;
-  /** It reached the end of its path (cars are respawned, buses start their circle again). */
+  /** It reached the end of its path (cars park and fade away, buses start their circle again). */
   arrived: boolean;
+  /** Seconds since it appeared; drives the grow-in. */
+  age: number;
+  /** Seconds it has been parked at the end of its route. */
+  hold: number;
+  /** Seconds into the shrink-away, or null while it is a normal vehicle. */
+  leaving: number | null;
 }
 
 export interface VehicleSim {
@@ -65,6 +75,25 @@ export interface VehicleSim {
   busRoutes: Map<string, { cells: number[]; color: number }>;
   /** The deterministic generator the cars are spawned with. */
   random: () => number;
+  /** Cars the rate limit still allows to appear (fills with time). */
+  spawnBudget: number;
+  /** Cars the rate limit still allows to be sent away while the camera can see them. */
+  trimBudget: number;
+  /** How many vehicles the camera saw on the last frame. */
+  seenCars: number;
+}
+
+/** 0 → 1 with soft ends, so a car does not start or stop growing abruptly. */
+export function smooth(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
+/** How big a vehicle is drawn, 0 (not there) to 1 (full size): grows in when new, shrinks out when leaving. */
+export function vehicleGrow(vehicle: Pick<Vehicle, 'age' | 'leaving'>): number {
+  const grow = smooth(vehicle.age / Math.max(0.01, VEHICLE_RULES.fadeInSeconds));
+  const shrink = vehicle.leaving === null ? 1 : 1 - smooth(vehicle.leaving / Math.max(0.01, VEHICLE_RULES.fadeOutSeconds));
+  return grow * shrink;
 }
 
 /** Is there a building of this service in the city? */
@@ -168,12 +197,14 @@ export function randomRoute(
   start: number,
   random: () => number,
   maxCells = VEHICLE_RULES.pathCells,
+  avoid: number | null = null,
 ): number[] {
   const path: number[] = [start];
+  const blocked = new Set<number>(avoid !== null ? [avoid] : []);
   let cell = start;
   let direction: number | null = null;
   while (path.length < maxCells) {
-    const options = neighboursOf(world, cell).filter((next) => !path.includes(next));
+    const options = neighboursOf(world, cell).filter((next) => !path.includes(next) && !blocked.has(next));
     if (options.length === 0) break;
     const next: number =
       direction !== null && options.includes(direction) && random() < 0.7
@@ -197,6 +228,9 @@ export function createVehicleSim(seed = 7): VehicleSim {
     totalWeight: 0,
     busRoutes: new Map(),
     random,
+    spawnBudget: 0,
+    trimBudget: 0,
+    seenCars: 0,
   };
 }
 
@@ -227,6 +261,9 @@ function rebuild(sim: VehicleSim, world: TerrainWorld, report: TrafficReport): v
   sim.weights = spawnWeights(world, report);
   sim.totalWeight = sim.weights.reduce((sum, row) => sum + row.weight, 0);
   sim.busRoutes.clear();
+  // Buses are kept when their line and route are unchanged, so building a house does not make every
+  // bus blink out and grow back in.
+  const oldBuses = sim.vehicles.filter((vehicle) => vehicle.lineId !== null);
   sim.vehicles = sim.vehicles.filter((vehicle) => vehicle.lineId === null);
   if (!world.transit) return;
   const stops = new Map(world.transit.stops.map((stop) => [stop.id, stop]));
@@ -239,6 +276,12 @@ function rebuild(sim: VehicleSim, world: TerrainWorld, report: TrafficReport): v
     for (let index = 0; index < line.vehicles; index += 1) {
       const startStep = Math.floor((loop.length * index) / Math.max(1, line.vehicles));
       const path = [...loop.slice(startStep), ...loop.slice(0, startStep + 1)];
+      const keptAt = oldBuses.findIndex((old) => old.lineId === line.id && samePath(old.path, path));
+      if (keptAt >= 0) {
+        sim.vehicles.push(oldBuses[keptAt]);
+        oldBuses.splice(keptAt, 1);
+        continue;
+      }
       sim.vehicles.push({
         id: sim.nextId++,
         kind: 'bus',
@@ -252,15 +295,30 @@ function rebuild(sim: VehicleSim, world: TerrainWorld, report: TrafficReport): v
         progress: 0,
         speed: speedKph('street') / 3.6 / CELL_METERS,
         arrived: false,
+        age: 0,
+        hold: 0,
+        leaving: null,
       });
     }
   }
 }
 
-function carCount(sim: VehicleSim): number {
-  let count = 0;
-  for (const vehicle of sim.vehicles) if (vehicle.lineId === null) count += 1;
-  return count;
+function samePath(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return false;
+  return true;
+}
+
+/** Cars on the road, and the ones among them that are still driving normally (not parked or leaving). */
+function carCounts(sim: VehicleSim): { listed: number; active: number } {
+  let listed = 0;
+  let active = 0;
+  for (const vehicle of sim.vehicles) {
+    if (vehicle.lineId !== null) continue;
+    listed += 1;
+    if (!vehicle.arrived && vehicle.leaving === null) active += 1;
+  }
+  return { listed, active };
 }
 
 function pickSpawnCell(sim: VehicleSim, random: () => number): number | null {
@@ -281,9 +339,21 @@ export function desiredCars(report: TrafficReport, cap: number): number {
   return Math.max(0, Math.min(cap, Math.max(floor, asked)));
 }
 
-function spawnCar(sim: VehicleSim, world: TerrainWorld, random: () => number, kind?: KindDef): Vehicle | null {
-  const start = pickSpawnCell(sim, random);
+function spawnCar(
+  sim: VehicleSim,
+  world: TerrainWorld,
+  random: () => number,
+  kind?: KindDef,
+  hidden?: (cell: number) => boolean,
+): Vehicle | null {
+  let start = pickSpawnCell(sim, random);
   if (start === null) return null;
+  if (hidden) {
+    // Prefer a cell the camera cannot see; after a few tries take whatever came (it grows in).
+    for (let tries = 1; tries < VEHICLE_RULES.spawnTries && !hidden(start); tries += 1) {
+      start = pickSpawnCell(sim, random) ?? start;
+    }
+  }
   const picked = kind ?? pickKind(world, random);
   const path = randomRoute(world, start, random);
   if (path.length < 2) {
@@ -303,6 +373,9 @@ function spawnCar(sim: VehicleSim, world: TerrainWorld, random: () => number, ki
     progress: 0,
     speed: speedKph(carTypeAt(world, start) ?? 'street') / 3.6 / CELL_METERS,
     arrived: false,
+    age: 0,
+    hold: 0,
+    leaving: null,
   };
 }
 
@@ -326,6 +399,11 @@ export interface StepOptions {
   zoom?: number;
   /** Extra cap, on top of the zoom cap (a test can force a number). */
   cap?: number;
+  /**
+   * Can the camera see this point (cell units, fractions allowed)? Cars are born and removed out of
+   * sight when they can. Left out, everything counts as seen (tests, headless runs).
+   */
+  visible?: (cellX: number, cellZ: number) => boolean;
 }
 
 /**
@@ -338,24 +416,64 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
   const report = trafficReport(world);
   if (sim.key !== vehicleKey(world)) rebuild(sim, world, report);
 
+  const dt = Math.max(0, Math.min(0.5, dtSeconds));
   const cap = Math.max(0, Math.min(options.cap ?? Number.POSITIVE_INFINITY, options.zoom !== undefined ? vehicleCapForZoom(options.zoom) : sim.cap));
   sim.cap = options.zoom !== undefined ? vehicleCapForZoom(options.zoom) : sim.cap;
 
-  // Cars appear and disappear to match the flows at this zoom.
+  const seenAt = (vehicle: Vehicle): boolean => {
+    if (!options.visible) return true;
+    const from = vehicle.path[vehicle.leg];
+    if (from === undefined) return false;
+    const to = vehicle.path[vehicle.leg + 1] ?? from;
+    const a = world.cellFromIndex(from);
+    const b = world.cellFromIndex(to);
+    const t = Math.max(0, Math.min(1, vehicle.progress));
+    return options.visible(a.x + 0.5 + (b.x - a.x) * t, a.z + 0.5 + (b.z - a.z) * t);
+  };
+  const cellHidden = (cell: number): boolean => {
+    if (!options.visible) return false;
+    const at = world.cellFromIndex(cell);
+    return !options.visible(at.x + 0.5, at.z + 0.5);
+  };
+
+  // Cars appear and disappear to match the flows at this zoom, a few per frame so a zoom change never
+  // swaps hundreds at once. A new car grows in; one the camera cannot see just goes.
   const wanted = desiredCars(report, cap);
-  let cars = carCount(sim);
-  for (let guard = 0; cars < wanted && guard < 24; guard += 1) {
-    const car = spawnCar(sim, world, sim.random);
+  const counts = carCounts(sim);
+  let active = counts.active;
+  let listed = counts.listed;
+  // Unused allowance does not pile up while nothing needs doing, or a zoom change would spend it all in one frame.
+  sim.spawnBudget = active < wanted ? Math.min(24, sim.spawnBudget + VEHICLE_RULES.spawnPerSecond * dt) : 0;
+  sim.trimBudget = active > wanted ? Math.min(40, sim.trimBudget + VEHICLE_RULES.trimPerSecond * dt) : 0;
+  // While the view shows almost no traffic, cars may be born in sight (they grow in) so it never looks empty.
+  const viewIsBusy = !options.visible || sim.seenCars >= Math.min(VEHICLE_RULES.emptyViewCars, wanted);
+  while (sim.spawnBudget >= 1 && active < wanted && listed < cap) {
+    const car = spawnCar(sim, world, sim.random, undefined, viewIsBusy && options.visible ? cellHidden : undefined);
     if (!car) break;
     sim.vehicles.push(car);
-    cars += 1;
+    sim.spawnBudget -= 1;
+    active += 1;
+    listed += 1;
   }
-  if (cars > wanted) {
-    // The newest cars go first, so the rest keep their routes.
-    for (let index = sim.vehicles.length - 1; index >= 0 && cars > wanted; index -= 1) {
-      if (sim.vehicles[index].lineId !== null) continue;
-      sim.vehicles.splice(index, 1);
-      cars -= 1;
+  if (active > wanted) {
+    // The newest cars go first, so the rest keep their routes. Unseen ones vanish at once; seen ones
+    // shrink away, a few per second.
+    const seenCandidates: Vehicle[] = [];
+    for (let index = sim.vehicles.length - 1; index >= 0 && active > wanted; index -= 1) {
+      const car = sim.vehicles[index];
+      if (car.lineId !== null || car.arrived || car.leaving !== null) continue;
+      if (!seenAt(car)) {
+        sim.vehicles.splice(index, 1);
+        active -= 1;
+      } else {
+        seenCandidates.push(car);
+      }
+    }
+    for (const car of seenCandidates) {
+      if (active <= wanted || sim.trimBudget < 1) break;
+      car.leaving = 0;
+      sim.trimBudget -= 1;
+      active -= 1;
     }
   }
 
@@ -367,36 +485,50 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
     occupancy.set(cell, (occupancy.get(cell) ?? 0) + 1);
   }
 
-  const dt = Math.max(0, Math.min(0.5, dtSeconds));
   const survivors: Vehicle[] = [];
+  let seenCars = 0;
   for (const vehicle of sim.vehicles) {
+    vehicle.age += dt;
+    const seen = seenAt(vehicle);
+    if (vehicle.lineId === null && vehicle.leaving !== null) {
+      vehicle.leaving += dt;
+      if (vehicle.leaving >= VEHICLE_RULES.fadeOutSeconds || !seen) continue;
+    }
+    if (vehicle.arrived) {
+      // Parked at the end of its route: out of sight it just goes, in sight it waits, then shrinks away.
+      if (!seen) continue;
+      vehicle.hold += dt;
+      if (vehicle.hold >= VEHICLE_RULES.parkSeconds && vehicle.leaving === null) vehicle.leaving = 0;
+      seenCars += 1;
+      survivors.push(vehicle);
+      continue;
+    }
     const from = vehicle.path[vehicle.leg];
     const to = vehicle.path[vehicle.leg + 1];
-    if (from === undefined || to === undefined) {
-      // A road removed under the vehicle: it disappears (traffic.md §4).
-      if (vehicle.lineId !== null) {
-        // A bus waits for its road to come back rather than vanishing for good.
-        vehicle.leg = 0;
-        vehicle.progress = 0;
-        survivors.push(vehicle);
-      }
-      continue;
-    }
-    const typeId = carTypeAt(world, to) ?? carTypeAt(world, from);
-    if (!typeId) {
+    if (from === undefined || to === undefined || !carTypeAt(world, to) && !carTypeAt(world, from)) {
+      // A road removed under the vehicle (traffic.md §4): a bus waits for its road to come back, a
+      // car stops where it is and shrinks away (or goes at once if nobody can see it).
       if (vehicle.lineId !== null) {
         vehicle.leg = 0;
         vehicle.progress = 0;
         survivors.push(vehicle);
+      } else if (seen) {
+        if (vehicle.leaving === null) vehicle.leaving = 0;
+        seenCars += 1;
+        survivors.push(vehicle);
       }
       continue;
     }
+    const typeId = (carTypeAt(world, to) ?? carTypeAt(world, from)) as string;
     const factor = report.factors.get(to) ?? 1;
     const queue = Math.max(1, occupancy.get(to) ?? 1);
     // A jam shows down: twice the congestion factor is a little slower than the model says, which
     // reads on screen without changing the numbers the sim uses.
     const slow = (1 / Math.sqrt(factor)) * (queue > 3 ? 0.45 : queue > 1 ? 0.75 : 1);
-    const cellsPerSecond = (speedKph(typeId) / 3.6 / CELL_METERS) * Math.max(0.15, slow);
+    // The last leg of a car's route eases off, so it rolls to a stop rather than halting from speed.
+    // A car the camera can see never parks mid-road: it carries on (see below), so it does not brake.
+    const braking = !(options.visible && seen) && vehicle.lineId === null && vehicle.leg === vehicle.path.length - 2 ? 1 - 0.7 * vehicle.progress : 1;
+    const cellsPerSecond = (speedKph(typeId) / 3.6 / CELL_METERS) * Math.max(0.15, slow) * braking;
     vehicle.speed = cellsPerSecond;
     vehicle.progress += cellsPerSecond * dt;
     while (vehicle.progress >= 1) {
@@ -406,16 +538,21 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
         if (vehicle.lineId !== null) {
           vehicle.leg = 0;
           vehicle.progress = 0;
+        } else if (options.visible && seen && vehicle.leaving === null && carryOn(world, vehicle, sim.random)) {
+          // Still in sight: keep driving on a fresh stretch instead of stopping in the middle of the road.
+          continue;
         } else {
           vehicle.arrived = true;
+          vehicle.progress = 0;
           break;
         }
       }
     }
-    if (vehicle.arrived) continue;
+    if (seen) seenCars += 1;
     survivors.push(vehicle);
   }
   sim.vehicles = survivors;
+  sim.seenCars = seenCars;
 
   // A car that arrived has parked somewhere: count it against the kerb it stopped at. The number is
   // what `world.parkedCars` keeps, and it fades slowly so a parked car does not last forever.
@@ -424,6 +561,22 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
     if (next <= 0) delete world.parkedCars[key];
     else world.parkedCars[key] = Math.round(next * 100) / 100;
   }
+}
+
+/**
+ * A car that reaches the end of its route in the camera's view drives on: its path is replaced by a
+ * new one that starts at the cell it is on, so it never parks (and shrinks away) in the middle of a
+ * road. A dead end turns it round. Returns false when there is nowhere to go.
+ */
+function carryOn(world: TerrainWorld, vehicle: Vehicle, random: () => number): boolean {
+  const last = vehicle.path[vehicle.path.length - 1];
+  const before = vehicle.path.length > 1 ? vehicle.path[vehicle.path.length - 2] : null;
+  let next = randomRoute(world, last, random, VEHICLE_RULES.pathCells, before);
+  if (next.length < 2 && before !== null) next = [last, before];
+  if (next.length < 2) return false;
+  vehicle.path = next;
+  vehicle.leg = 0;
+  return true;
 }
 
 /** Where one vehicle is drawn: metres in scene space, its facing and its body size. */
@@ -438,6 +591,8 @@ export interface VehiclePose {
   width: number;
   height: number;
   color: number;
+  /** 0..1 draw size: grows in when new, shrinks out when leaving. */
+  grow: number;
 }
 
 /**
@@ -461,8 +616,10 @@ export function vehiclePoses(
     const t = Math.max(0, Math.min(1, vehicle.progress));
     const cx = a.x + 0.5 + (b.x - a.x) * t;
     const cz = a.z + 0.5 + (b.z - a.z) * t;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
+    // A parked car (no next cell) keeps facing the way it arrived.
+    const before = to === undefined && vehicle.leg > 0 ? world.cellFromIndex(vehicle.path[vehicle.leg - 1]) : null;
+    const dx = before ? a.x - before.x : b.x - a.x;
+    const dz = before ? a.z - before.z : b.z - a.z;
     // A lane to the right of the direction of travel, so two-way streets do not overlap.
     const length = Math.hypot(dx, dz) || 1;
     const lane = Math.min(2.4, m * 0.16);
@@ -480,6 +637,7 @@ export function vehiclePoses(
       width: vehicle.width,
       height: vehicle.height,
       color: vehicle.color,
+      grow: vehicleGrow(vehicle),
     });
   }
   return poses;
