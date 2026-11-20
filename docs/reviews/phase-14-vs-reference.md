@@ -15,7 +15,9 @@ profile — they are a feature-level comparison, not a frame-by-frame look. A vi
 | Failure | A city can be lost | Approval under 35 % on a month's last day, 12 / 6 months, a takeover screen with two ways out | equal |
 | Achievements | A profile with badges and a rank | 14 badges, bars, Next up, four ranks, a popup and a feed post, a profile both from the title and from play | equal |
 | Profile totals | Minutes, people, cities | The same plus stars and maps played | equal |
-| Map editor | Not in the reference's level | **Not built — Phase 14B** | below (by plan) |
+| Map editor | Not in the reference's level (its maps are fixed) | A screen of its own: the Phase 1 terrain tools with the resource palette, edge links and a start marker with the green/red preview, a four-row checklist, Details (name, description, tags, start money 20,000–200,000), Save with a 256 px picture, Test play in Sandbox with nothing saved, Export/Import of a `.map`, the wizard's Custom section and the map carried inside the city save. 2 browser cases at 1440 and 375 px | above |
 
-**Below rows inside the approved specs:** the map editor, which is the one piece carried to 14B. Nothing else is
-below.
+**Below rows inside the approved specs:** none. The map editor (carried to 14B) is built and tested — see
+`docs/reviews/p-14.7-map-editor-for-claude-review.md`; its two remaining gaps (a library screen that reopens and
+deletes saved maps, and a city → map button) are named there and in `docs/specs/map-editor.md` §18 as REVIEW rather
+than reported as done.

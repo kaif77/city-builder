@@ -1,5 +1,33 @@
 # Progress
 
+**PHASE 14B — step 5 of 5 (the closing pass) BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; uncommitted):**
+the map editor now has its browser cases, its play-test, its review note and its spec status. **`tests/e2e/phase14b.spec.ts`
+(2 cases, both green):** 1440 × 900 — the menu opens the editor with Test play shut, the map is named, a hill is raised
+and read back from the scene's ground, a pond is dug and undone and redone, a road link clicked on the map's border turns
+the checklist green, the start marker is refused on the pond and moved to dry ground, Save says "Map saved", Test play
+drops into a Sandbox city built from the map (its own size and name, no money, the "nothing is saved" bar), Back reopens
+the same map, and **New city → Your maps** offers it with its one size and starts a city on it; 375 × 740 — the same editor
+paints, turns green, test-plays and comes back, the screen is 375 px wide and the page does not scroll sideways. Both
+consoles empty. **The scene gained `window.__editor`** (`world`, `size`, `project`, `heightAt`, `waterAt`, `start`), the
+editor's counterpart of `__terra`, so a browser test can click a real cell instead of guessing a pixel. **Play-tested
+twice at both widths with real mouse and keyboard** (raise, pond, Ctrl+Z / Ctrl+Shift+Z, two edge links, start refused and
+moved by click and arrow keys, right-click pan and wheel zoom, Details: 5,000 clamps to 20,000 and a 60-character name stops
+at 48, resize 128 → 256 then back down through the cut confirmation, Save, Export, Import of the same file as a " (copy)",
+a junk file refused with "That file isn't a map.", Test play with Ctrl+S writing nothing, Esc on unsaved work, the wizard
+listing both maps). **One bug found and fixed:** Esc on the "save before you leave?" prompt did nothing; it now cancels the
+prompt like every other editor dialog, with a unit test. The second pass found nothing and both consoles stayed empty.
+**Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,984 unit tests in 114 files**, `npm run build` clean (through the
+browser run), 2 browser cases green. **Docs:** `docs/reviews/p-14.7-map-editor-for-claude-review.md`, a queue row,
+`map-editor.md` marked tested, the reference row moved from "below" to "above" in `docs/reviews/phase-14-vs-reference.md`,
+and the prompt rewritten for Phase 15.
+**Open, not hidden (owner to decide):** the approved spec's map list has no screen — `deleteMap` and its in-use refusal
+are built and tested but nothing lets the player reopen a saved map in the editor or delete one (so `msg.editor.mapInUse`,
+`msg.editor.confirmDelete` and the 50-map refusal cannot be played), and **city → map** (`cityToMap`, §21, answered yes)
+has no button either. Both are named as REVIEW in `map-editor.md` §18 and in the review note. The one-minute draft was not
+played (needs a real minute; engine-tested).
+
+**The owner approved Phase 14 on 2026-11-19** ("Approve phase 14"). Step 5 stays **uncommitted** until the owner says "yes" to its commit series.
+
 **PHASE 14B — step 4 of 5 BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; committed as `0d707da`):** a city on
 a custom map, Test play, the wizard's Custom section and the map inside the city save. `generateWorldData` now has the
 **stored-arrays path**: handed a `customMap` it returns `mapWorldInit`'s world — the map's own heights, types, water,

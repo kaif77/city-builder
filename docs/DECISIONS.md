@@ -2011,3 +2011,40 @@ whole-phase rule, never silently.
 ## 2026-11-20 — Landmark cards draw their approved models
 
 The five landmark models were approved on 2026-11-14 but the Phase 13B landmark cards drew simple boxes in `landmarkMesh.ts`. The cards now use `appendCardModel` like services do: monument, courthouse, depot and theater were added to `cardModels.json` (the stadium row already existed under the service card of the same id). The box shapes stay as the fallback. The Landmarks panel shows the baked thumbnail instead of a diamond placeholder; `serviceThumbGen.ts` bakes the four new thumbnails. Footprints match the cards (1×1, 3×3, 4×2, 2×3, 5×5). No owner approval needed: the models were already approved.
+
+## 2026-11-19 — Phase 14B closing pass (the map editor)
+
+- **The editor publishes `window.__editor`** (`world`, `size`, `project(x, z)`, `heightAt`, `waterAt`,
+  `start()`), the counterpart of the game scene's `__terra`. A browser test cannot turn a pixel into a
+  cell, so the editor hands its own camera mapping out instead of a test scanning the canvas. It is set
+  in `EditorScene`'s effect and removed on unmount, exactly like `__terra`.
+- **Esc cancels the "save before you leave?" prompt.** Found in the play-test: Escape did nothing on that
+  dialog while it closes every other editor dialog. One keydown branch plus a unit test; no other
+  behaviour changed.
+- **Two approved spec rows are knowingly left without a player path**, and are recorded as REVIEW in
+  `docs/specs/map-editor.md` §18 rather than marked done: a map **library screen** (reopen a saved map,
+  delete one, the 50-map refusal and `msg.editor.mapInUse`) and a **city → map** button. `deleteMap`,
+  its in-use check and `cityToMap` are built and tested; only the screens are missing. The owner decides
+  whether that is the next small piece before Phase 15 or later.
+- **A brush tool paints while the button is held, not on the click** (the scene ticks a stroke every
+  90 ms). The browser case holds the button for that reason; a very fast click paints almost nothing.
+  This is the engine's existing behaviour, not a choice made here.
+
+## 2026-11-19 — Phase 14 approved
+
+**Owner:** "Approve phase 14". Phase 14 is closed: P-14.1 … P-14.6 (saves with the ground in them, the album,
+autosave and the two-tab rule, `.city` files, the Classic/Tough ending, the badges and profile) and P-14.7, the
+map editor, built as Phase 14B. Every spec the phase uses is marked **tested** in `docs/specs/README.md`.
+Step 5 of 14B is **uncommitted** and waits for a per-commit "yes"; nothing is pushed.
+
+**Two approved `map-editor` rows still have no player path**, and the approval does not change that: there is no
+map **library screen** (so a saved map cannot be reopened in the editor or deleted, and the 50-map, in-use and
+delete-confirm rows cannot be played) and no **city → map** button. `deleteMap`, its in-use check and `cityToMap`
+are built and tested; only the screens are missing (REVIEW in `map-editor.md` §18 and in
+`docs/reviews/p-14.7-map-editor-for-claude-review.md`). The owner decides whether that small piece comes before
+Phase 15 or later.
+
+**Next is Phase 15, and it starts with a spec pass, not a build:** nine of the eleven specs its phase file lists
+are drafts (`tutorial`, `audio`, `accessibility`, `graphics-settings`, `photo-mode`, `seasons-weather`, `tourism`,
+`walk-mode`, `drive-mode`), so `AGENTS.md` stops the phase until they are completed to 21 aspects and approved.
+`docs/prompts/NEXT_SESSION_PROMPT.md` is the Phase 15 prompt and says so.

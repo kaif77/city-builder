@@ -1,6 +1,6 @@
 # Game Modes: Sandbox, Classic, Tough, Scenarios
 
-Status: approved 2026-11-19 · **built & tested (Phase 12, 2026-11-19)** · Phase: 12 (scenarios), 14 (modes) · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [loans-credit](loans-credit.md), [disasters](disasters.md), [achievements](achievements.md)
+Status: approved 2026-11-19 · **built & tested (Phase 12 scenarios + Phase 14 modes, 2026-11-19)** · Phase: 12 (scenarios), 14 (modes) · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [loans-credit](loans-credit.md), [disasters](disasters.md), [achievements](achievements.md)
 
 **Owner decision (2026-11-13):** modes are **Sandbox / Classic / Tough / Scenarios**. "Career" in older documents means Classic. Starting money approved: Classic 100,000, Tough 50,000, Sandbox unlimited.
 

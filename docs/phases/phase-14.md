@@ -1,6 +1,11 @@
 # Phase 14 — Saves and modes
 
-Status: **spec pass done and every question answered (2026-11-19); no code written.** Plan source:
+Status: **BUILT, TESTED AND APPROVED BY THE OWNER (2026-11-19)** — P-14.1 … P-14.6 in this session and P-14.7 (the
+map editor) in Phase 14B. Step 5 of 14B is uncommitted until the owner says "yes" to its commit series. Two
+`map-editor` rows (a library screen and a city → map button) are REVIEW: their functions are built and tested but
+no screen reaches them. The next phase is 15; its spec pass comes first.
+
+Original plan status (2026-11-19): spec pass done and every question answered; no code written at that point. Plan source:
 *Agent Build Spec — Original City Builder.md* section 11. Building starts only after the owner writes
 **"Approve phase 13"** and **"go"** for this phase.
 
@@ -89,7 +94,7 @@ PROPOSED" in each spec's Open questions, ready to sign off in one line.
 | P-14.4 `.city` export/import plus a fixture for every released version | saves | **built** — `src/save/cityFile.ts`; every save test reads `CURRENT_SAVE_VERSION` |
 | P-14.5 Modes finished end to end: Tough tuning in data, the 35 % / 12 / 6 ending, Sandbox rules | game-modes | **built** — `src/engine/cityEnding.ts`, `modes.json → failureApproval`, `TakeoverScreen.tsx` |
 | P-14.6 Achievements: profile v2 stats, `achievements.json`, evaluation, popup, Profile screen | achievements | **built** — `src/engine/achievements.ts`, `src/data/achievements.json`, `ProfileScreen.tsx`, `BadgePopup.tsx` |
-| P-14.7 Map editor: editor screen, checklist, `.map` export/import, library, wizard Custom section | map-editor | **not built — moved to Phase 14B** (below) |
+| P-14.7 Map editor: editor screen, checklist, `.map` export/import, library, wizard Custom section | map-editor | **built and tested — Phase 14B** (below); two library rows still have no player path (REVIEW) |
 
 ## Phase 14B — the map editor (the one piece carried over)
 
@@ -144,9 +149,17 @@ The saves work already leaves the two hooks this needs: `world.customMap` is res
    map). The editor's Save now stores a 256 px picture. Played in the browser 2026-11-19 (edge click → checklist
    green → Test play → city → Back → Save → wizard Custom → a city on the map, console empty). Note:
    `docs/reviews/p-14b-4-custom-map-city-for-claude-review.md`.
-5. **Closing pass** — a `tests/e2e/phase14b.spec.ts` case at both widths, the play-test-fix loop, the reference
-   comparison update, `docs/reviews/p-14.7-map-editor-for-claude-review.md`, a Claude test-queue row, the spec
-   marked tested, PROGRESS and DECISIONS entries, and the next-session prompt rewritten.
+5. **Closing pass — BUILT 2026-11-19 (uncommitted, unreviewed by Claude).** `tests/e2e/phase14b.spec.ts` (2
+   cases: 1440 × 900 draws a map, test-plays, saves and starts a city on it; 375 × 740 paints, turns green,
+   test-plays and fits the width), both green with empty consoles; two full play-test passes at both widths
+   (raise, pond, undo/redo, edge links, start refused and moved, pan/zoom, Details clamp and 48-character
+   name, resize up and down, Save, Export, Import with its copy, a bad file, Test play, Esc on unsaved work)
+   found **one bug — Esc did not cancel the leave prompt — now fixed** with a unit test; the reference
+   comparison row updated in `docs/reviews/phase-14-vs-reference.md`; the note
+   `docs/reviews/p-14.7-map-editor-for-claude-review.md` and the queue row added; `map-editor.md` marked
+   tested with two REVIEW rows; PROGRESS updated; the prompt rewritten for Phase 15. **Not built:** a map
+   library screen (so a saved map cannot be reopened in the editor or deleted) and a city → map button; both
+   functions are built and tested.
 
 The eight PROPOSED numbers of `map-editor.md` (128-cell default, middle-keeping resize, cut cells gone, 100-step
 undo, edits affect new cities only, no `startBonus`, custom maps counting for badges, the four map sources) were
@@ -173,4 +186,4 @@ recorded as signed by the owner's 2026-11-19 "go" in DECISIONS, so nothing here 
 
 - Every spec above is marked **tested** in [`/docs/specs/README.md`](../specs/README.md).
 - Every validation rule, variant row and lifecycle transition in those specs has a passing test.
-- Owner has played the build and approved the phase.
+- Owner has played the build and approved the phase. ☑ **2026-11-19 — "Approve phase 14".**

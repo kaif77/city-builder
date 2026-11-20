@@ -1,6 +1,7 @@
 # Map Editor
 
-Status: approved 2026-11-19 (owner: "go") · **not built yet — Phase 14B**
+Status: approved 2026-11-19 (owner: "go") · **built and tested 2026-11-19 (Phase 14B)** — two rows still
+have no player path, marked REVIEW at §18
 
 ## 1. Purpose
 Let the player shape their own ground and start a city on it: hills and water, the resources industry
@@ -247,8 +248,15 @@ the map appears in the wizard's Custom list and a city starts on it; console emp
 ## 18. Documentation & sign-off
 
 Status **approved 2026-11-19** (owner: "go"), completed to 21 aspects on 2026-11-19 against the engine, with
-every open question answered (owner: "take all recommended"). Owner sign-off ☑. **Not built yet — Phase 14B.** The file sizes were
-corrected on 2026-11-19 (§10, §19): the earlier estimate was four to six times too large.
+every open question answered (owner: "take all recommended"). Owner sign-off ☑. **Built and tested 2026-11-19 in
+Phase 14B** (`docs/reviews/p-14.7-map-editor-for-claude-review.md`; 2 browser cases in
+`tests/e2e/phase14b.spec.ts` at 1440 and 375 px). The file sizes were corrected on 2026-11-19 (§10, §19): the
+earlier estimate was four to six times too large.
+
+**REVIEW — two rows have no player path yet.** §2.11's map list and the three §3 delete rows (a full list, a map
+in use, "delete {name}?") are built in `src/save/mapLibrary.ts` and tested, but there is no screen that opens a
+saved map again in the editor or deletes one; §21's city → map (`src/engine/mapEditor.ts → cityToMap`) likewise
+has no button. Everything else here is reachable and was played at both widths on 2026-11-19.
 
 ## 19. Variants
 

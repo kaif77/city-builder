@@ -1,61 +1,79 @@
-# CONTINUE PHASE 14B — the map editor (written 2026-11-19)
+# START PHASE 15 — polish and explore modes (written 2026-11-19, after Phase 14 and the map editor)
 
 Paste this into a new session:
 
 ---
 
 You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
-Read `AGENTS.md`, then the five most recent entries of `docs/PROGRESS.md`, then `docs/phases/phase-14.md`
-(its **Phase 14B** section), `docs/specs/README.md` and `docs/specs/map-editor.md` in full. Also read
-`docs/specs/saves.md` §10 and §21 (a custom map travels inside a city save) and
-`docs/DECISIONS.md` **2026-11-19 — Phase 14 built**. There is no `CLAUDE.md`; `AGENTS.md` is the master
-instruction file.
+Read `AGENTS.md` first, then the five most recent entries of `docs/PROGRESS.md`, then
+`docs/phases/phase-15.md`, `docs/specs/README.md`, and every spec that phase file lists (all eleven in
+full). Read `docs/DECISIONS.md` — at least **2026-11-19 — Phase 14 built** and the Phase 14B closing
+pass entry — and `docs/reviews/p-14.7-map-editor-for-claude-review.md`. There is no `CLAUDE.md`;
+`AGENTS.md` is the master instruction file.
 
-## Where the work stopped
+## Where the work stands
 
-Phase 14's saves, album, autosave, export/import, the Classic/Tough ending and the achievements are
-**built, tested and green** (1,898 unit tests, 3 browser cases, lint / tsc / build clean) but **unreviewed
-by Claude and uncommitted**. What is left of Phase 14 is **one piece: the map editor** (`map-editor.md`,
-approved 2026-11-19). Nothing of it was started.
+**Phase 14 is finished and was approved by the owner on 2026-11-19 ("Approve phase 14").** Phase 15 may start,
+but its spec pass comes first (nine drafts, below). Saves with the ground inside them (version
+25), the album, autosave and the two-tab rule, `.city` export/import, the Classic/Tough ending, the 14
+badges and profile, and the map editor (Phase 14B, steps 1–5). Steps 1–4 are committed (`acd3539`,
+`7e2128a`, `efd71f9`, `0d707da`); step 5 — the browser cases, the two play-test passes, the review note,
+the queue row and the spec status — is **uncommitted** and waits for the owner's "yes". Everything built
+since Phase 6's card models is **unreviewed by Claude**; the rows are in `docs/reviews/CLAUDE_TEST_QUEUE.md`.
 
-## What to build, in order (the step list is in `docs/phases/phase-14.md`)
+Two rows of `docs/specs/map-editor.md` have **no player path yet**, named as REVIEW in its §18 and in the
+review note: there is no map **library screen** (a saved map cannot be reopened in the editor or deleted,
+so `msg.editor.mapInUse`, `msg.editor.confirmDelete` and the 50-map refusal cannot be played, though the
+functions are built and tested), and **city → map** (`cityToMap`, §21 answered yes) has no button. This
+is the first thing the owner may want before Phase 15; do not start it without their word.
 
-1. `src/save/mapFile.ts` + `src/engine/mapEditor.ts`: the `.map` object, the four checklist rules, start
-   money clamped to 20,000–200,000, resize keeping the middle, the 100-step undo, city → map conversion,
-   and tests for every §3 validation row and every §17 row.
-2. The map library in the album's own database (`customMaps` store): 50 maps, a map a city is playing
-   cannot be deleted, one-minute drafts offered on the next visit, corrupt entries skipped.
-3. The editor screen on the Phase 1 terrain engine: tools, the Ground palette naming each resource,
-   Edges and Start with the green/red preview, the checklist, Details, Save / Test play / Export /
-   Import / Back, at 1440 px and 375 px.
-4. Test play (a throwaway Sandbox city built from stored arrays, discarded on back), the wizard's
-   **Custom** section, and `world.customMap` inside a city save (the save shape already reserves it).
-5. Closing pass: a `tests/e2e/phase14b.spec.ts` case, the play-test at both widths, the reference
-   comparison update, a review note, a queue row, and `map-editor.md` marked tested.
+## Stop before you code: nine specs are drafts
+
+`docs/phases/phase-15.md` lists eleven specs. `languages` and `day-night` are approved (both tested for
+the Phase 0 slice). **Nine are drafts:** `tutorial`, `audio`, `accessibility`, `graphics-settings`,
+`photo-mode`, `seasons-weather`, `tourism`, `walk-mode`, `drive-mode`. Per `AGENTS.md`, stop and name
+them: Phase 15 cannot be built until each is completed to 21 aspects and approved by the owner. The
+Phase 14 spec pass (`docs/reviews/phase-14-spec-pass.md`) is the model to follow: read the engine, mark
+gaps with REVIEW, then ask every open question in ONE numbered list with 2–3 options and a recommended
+default each.
+
+## What Phase 15 must build (plain language, from its phase file)
+
+- **Tutorial** for a first city, and a **settings screen** (audio, graphics preset, accessibility).
+- **Audio**: music and effects with the volume controls, using the `soundKey`s the badges already carry.
+- **English text polish** across the game; other languages stay post-MVP.
+- **Accessibility**: keyboard reach everywhere, contrast, UI scale, reduced motion.
+- **Graphics presets** (low/medium/high) wired to the renderer's existing quality switch.
+- **Photo mode** and the **day/night** visuals (the clock already exists).
+- **Seasons and weather**, and **tourism** as a money and demand loop.
+- **Walk mode** and **drive mode**: go down to street level and move through the city.
 
 ## Rules that still hold
 
-- Two tabs, autosave, the album and the ground-in-the-save work are done: build on `captureSave` /
-  `worldFromSave`, do not duplicate them.
-- `CURRENT_SAVE_VERSION` is **24**; tests read it, never a literal. A new save field needs its migration.
-- Every player-facing string is an i18n key; the map's name and description are the player's own text.
-- The editor's own tools need the green/red hover preview with a reason on red.
-- `docs/reviews/` note per piece, a `CLAUDE_TEST_QUEUE.md` row, `PROGRESS.md` marked "unreviewed by
-  Claude", `REFERENCE_COMPARISON.md` filled.
+- **Walk and drive are Claude-only** per `AGENTS.md`. The owner's 2026-11-15 **Freebuff hand-off rule**
+  lets a non-Claude model build them if it reads the spec first, writes tests for every rule it touches
+  and marks the work **"unreviewed by Claude"** in `PROGRESS.md`. Say which rule you are following
+  before you start, so the owner can stop you.
+- **Whole-phase mode** if the owner's prompt says "whole phase": questions for every piece in one list,
+  then record the answers in `DECISIONS.md`, then build every piece in order without stopping.
+- Every player-facing string is an i18n key with original wording; every number lives in a data file.
+- Tests for every rule, variant row and lifecycle transition; the play-test-fix loop at 1440 px and
+  375 px; one review note, one `CLAUDE_TEST_QUEUE.md` row and an "unreviewed by Claude" mark per piece;
+  `docs/reviews/phase-15-vs-reference.md` before the "Phase 15 done" report.
+- English only until the MVP (end of Phase 16).
 - **Never commit or push** until the owner says "yes" for that commit.
 
 ## Open items carried in
 
-- **Nothing since Phase 6 is committed** except the card-model, water/treatment and landmark batches; the
-  owner says "yes" per commit and a commit series is the first thing they may want.
-- Phase 13 and Phase 14 are unreviewed by Claude; the Claude test queue has the rows.
+- The map editor's two missing player paths (a map library screen, a city → map button), above.
 - The recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
-  `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12.
-- The district manager and the four water/treatment cards still lack a played browser case.
-- **Assumed, owner to confirm** in DECISIONS 2026-11-19 — Phase 14 built: "go" signed the eleven PROPOSED
-  numbers; Continue opens the album; a Sandbox city never raises the numbers stats; the album thumbnail
-  is a top-down drawing; `ending` / `approvalRun` sit at the top level of the save; a city is taken over
-  at most once.
+  `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12. `phase14b.spec.ts`
+  adds two green cases.
+- Phase 13 and Phase 14 are unreviewed by Claude; the Claude test queue has the rows.
+- **Assumed, owner to confirm** in `DECISIONS.md`: the eleven PROPOSED numbers signed by "go"; Continue
+  opens the album; a Sandbox city never raises the numbers stats; the album thumbnail is a top-down
+  drawing; `ending` / `approvalRun` sit at the top level of the save; a city is taken over at most once.
 
-**Ask for the 5-line plan and the owner's "go" before coding.** End the session with the **"Phase 14B
-done"** report, the spec statuses updated, and this file rewritten for Phase 15.
+**Ask for the 5-line plan and the owner's "go" before coding** — and do the spec pass first. End the
+session with the **"Phase 15 done"** report, the spec statuses updated in `docs/specs/README.md`, and
+this file rewritten for Phase 16.
