@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import manifest from '../data/americanModels.json';
 import { americanModels } from '../models/american';
+import type { GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -29,6 +30,21 @@ export interface BakedModel extends MeshData {
   size: { x: number; z: number };
   /** How far the model's own centre sits from the model origin, so it can be centred on a lot. */
   offset: { x: number; z: number };
+  /** The model's own night lights (lamps, lit windows), in the same model space; null when it has none. */
+  glow: MeshData | null;
+}
+
+/**
+ * The colour a model material glows at night, or null when it stays dark. Materials that light
+ * their windows from an emissive map are skipped: the merged buffer has no textures, and glowing
+ * the whole wall instead of its lit panes would be wrong.
+ */
+function nightLightColour(material: THREE.Material): [number, number, number] | null {
+  const standard = material as THREE.MeshStandardMaterial;
+  if (!standard.userData?.nightGlow || standard.emissiveMap) return null;
+  const emissive = standard.emissive;
+  if (!emissive || (emissive.r === 0 && emissive.g === 0 && emissive.b === 0)) return null;
+  return [emissive.r, emissive.g, emissive.b];
 }
 
 /** Lot size in cells the model was drawn for, from the catalogue. */
@@ -102,6 +118,12 @@ function bakeModel(modelId: string): BakedModel | null {
   const normals: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
+  // The night lights of the same model, baked alongside: their triangles only, in the colour the
+  // model's material glows (day-night §2).
+  const glowPositions: number[] = [];
+  const glowNormals: number[] = [];
+  const glowColors: number[] = [];
+  const glowIndices: number[] = [];
   const vertex = new THREE.Vector3();
   const normal = new THREE.Vector3();
   let minX = Infinity;
@@ -127,6 +149,7 @@ function bakeModel(modelId: string): BakedModel | null {
       const material = materials[group.materialIndex ?? 0] ?? materials[0];
       if (!material || material.visible === false) continue;
       const colour = materialColour(material);
+      const glowColour = nightLightColour(material);
       const end = Math.min(group.start + group.count, total);
       for (let i = group.start; i + 2 < end; i += 3) {
         for (let corner = 0; corner < 3; corner += 1) {
@@ -140,6 +163,11 @@ function bakeModel(modelId: string): BakedModel | null {
           positions.push(vertex.x, vertex.y, vertex.z);
           normals.push(normal.x, normal.y, normal.z);
           colors.push(colour[0], colour[1], colour[2]);
+          if (glowColour) {
+            glowPositions.push(vertex.x, vertex.y, vertex.z);
+            glowNormals.push(normal.x, normal.y, normal.z);
+            glowColors.push(glowColour[0], glowColour[1], glowColour[2]);
+          }
           if (vertex.x < minX) minX = vertex.x;
           if (vertex.x > maxX) maxX = vertex.x;
           if (vertex.z < minZ) minZ = vertex.z;
@@ -147,6 +175,10 @@ function bakeModel(modelId: string): BakedModel | null {
         }
         const base = positions.length / 3 - 3;
         indices.push(base, base + 1, base + 2);
+        if (glowColour) {
+          const glowBase = glowPositions.length / 3 - 3;
+          glowIndices.push(glowBase, glowBase + 1, glowBase + 2);
+        }
       }
     }
   });
@@ -160,6 +192,15 @@ function bakeModel(modelId: string): BakedModel | null {
     triangles: indices.length / 3,
     size: { x: maxX - minX, z: maxZ - minZ },
     offset: { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 },
+    glow:
+      glowIndices.length > 0
+        ? {
+            positions: new Float32Array(glowPositions),
+            normals: new Float32Array(glowNormals),
+            colors: new Float32Array(glowColors),
+            indices: new Uint32Array(glowIndices),
+          }
+        : null,
   };
 }
 
@@ -211,18 +252,54 @@ export function appendBakedModel(
   front: string | null,
   scale: number,
 ): void {
+  appendBakedGeometry(target, baked, baked, x, base, z, front, scale);
+}
+
+/** The same transform for any of a model's buffers; `frame` supplies the centre it is fitted to. */
+function appendBakedGeometry(
+  target: BufferTarget,
+  geometry: MeshData,
+  frame: BakedModel,
+  x: number,
+  base: number,
+  z: number,
+  front: string | null,
+  scale: number,
+): void {
   const yaw = yawFor(front);
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   const start = target.positions.length / 3;
-  for (let i = 0; i < baked.positions.length; i += 3) {
-    const px = (baked.positions[i] - baked.offset.x) * scale;
-    const pz = (baked.positions[i + 2] - baked.offset.z) * scale;
-    target.positions.push(x + px * cos + pz * sin, base + baked.positions[i + 1] * scale, z - px * sin + pz * cos);
-    const nx = baked.normals[i];
-    const nz = baked.normals[i + 2];
-    target.normals.push(nx * cos + nz * sin, baked.normals[i + 1], -nx * sin + nz * cos);
-    target.colors.push(baked.colors[i], baked.colors[i + 1], baked.colors[i + 2]);
+  for (let i = 0; i < geometry.positions.length; i += 3) {
+    const px = (geometry.positions[i] - frame.offset.x) * scale;
+    const pz = (geometry.positions[i + 2] - frame.offset.z) * scale;
+    target.positions.push(x + px * cos + pz * sin, base + geometry.positions[i + 1] * scale, z - px * sin + pz * cos);
+    const nx = geometry.normals[i];
+    const nz = geometry.normals[i + 2];
+    target.normals.push(nx * cos + nz * sin, geometry.normals[i + 1], -nx * sin + nz * cos);
+    target.colors.push(geometry.colors[i], geometry.colors[i + 1], geometry.colors[i + 2]);
   }
-  for (let i = 0; i < baked.indices.length; i += 1) target.indices.push(start + baked.indices[i]);
+  for (let i = 0; i < geometry.indices.length; i += 1) target.indices.push(start + geometry.indices[i]);
+}
+
+/**
+ * Append a model's own night lights to the glow buffer, in the same place and turn as its body.
+ * They come on just after the street lamps, so a placed building's windows and signage light with
+ * the rest of the city (day-night §2).
+ */
+export function appendBakedGlow(
+  target: GlowBuffers | undefined,
+  baked: BakedModel,
+  x: number,
+  base: number,
+  z: number,
+  front: string | null,
+  scale: number,
+  threshold = 0.12,
+): void {
+  if (!target || !baked.glow) return;
+  const before = target.positions.length / 3;
+  appendBakedGeometry(target, baked.glow, baked, x, base, z, front, scale);
+  const added = target.positions.length / 3 - before;
+  for (let i = 0; i < added; i += 1) target.thresholds.push(threshold);
 }

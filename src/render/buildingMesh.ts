@@ -2,8 +2,16 @@ import { buildingWrongZone, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
+import {
+  hash01,
+  seedOf,
+  windowThreshold,
+  WINDOW_GLOW,
+  glowQuad,
+  type GlowBuffers,
+} from './nightLights';
 import type { MeshData } from './terrainMesh';
-import { appendBakedModel, bakedModel, rgbOf } from './buildingModels';
+import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf } from './buildingModels';
 
 /**
  * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
@@ -194,7 +202,63 @@ function pushScaffold(
   }
 }
 
-export function buildBuildingMesh(world: TerrainWorld): MeshData {
+/**
+ * Night windows (day-night §2): lit panes on every face of a finished building. Each pane takes its
+ * own switch-on point from a hash of the building and pane, so a street lights up one window at a
+ * time through dusk instead of all at once, and some rooms stay dark all night.
+ */
+function pushWindows(
+  glow: GlowBuffers | undefined,
+  building: BuildingRecord,
+  cx: number,
+  base: number,
+  cz: number,
+  width: number,
+  depth: number,
+  height: number,
+): void {
+  if (!glow) return;
+  const seed = seedOf(building.id);
+  const rows = Math.min(3, Math.max(1, Math.floor(building.floors)));
+  const stepY = height / rows;
+  const paneH = Math.min(1.2, stepY * 0.42);
+  const cols = width > 10 ? 3 : 2;
+  const paneW = Math.min(1.1, width / (cols * 2.6));
+  // Panes stand 5 cm proud of the wall, so they never fight the wall for the same pixel.
+  const out = 0.05;
+  let pane = 0;
+  for (let face = 0; face < 4; face += 1) {
+    const span = face < 2 ? width : depth;
+    for (let row = 0; row < rows; row += 1) {
+      const y = base + stepY * (row + 0.55);
+      for (let col = 0; col < cols; col += 1) {
+        pane += 1;
+        const key = seed + pane * 7919 + face * 104729;
+        if (hash01(key) > 0.72) continue; // this room is dark tonight
+        const threshold = windowThreshold(key + 977);
+        const along = span * ((col + 0.5) / cols - 0.5);
+        const y0 = y - paneH / 2;
+        const y1 = y + paneH / 2;
+        const halfW = paneW / 2;
+        if (face === 0) {
+          const z = cz + depth / 2 + out;
+          glowQuad(glow, [cx + along - halfW, y0, z], [cx + along + halfW, y0, z], [cx + along + halfW, y1, z], [cx + along - halfW, y1, z], WINDOW_GLOW, threshold);
+        } else if (face === 1) {
+          const z = cz - depth / 2 - out;
+          glowQuad(glow, [cx + along + halfW, y0, z], [cx + along - halfW, y0, z], [cx + along - halfW, y1, z], [cx + along + halfW, y1, z], WINDOW_GLOW, threshold);
+        } else if (face === 2) {
+          const x = cx + width / 2 + out;
+          glowQuad(glow, [x, y0, cz + along + halfW], [x, y0, cz + along - halfW], [x, y1, cz + along - halfW], [x, y1, cz + along + halfW], WINDOW_GLOW, threshold);
+        } else {
+          const x = cx - width / 2 - out;
+          glowQuad(glow, [x, y0, cz + along - halfW], [x, y0, cz + along + halfW], [x, y1, cz + along + halfW], [x, y1, cz + along - halfW], WINDOW_GLOW, threshold);
+        }
+      }
+    }
+  }
+}
+
+export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): MeshData {
   const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
   const half = (world.size * world.cellMeters) / 2;
 
@@ -243,6 +307,7 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
         if (model) {
           const scale = Math.min(1, (spanX * CELL_METERS) / model.size.x, (spanZ * CELL_METERS) / model.size.z);
           appendBakedModel(buffers, model, cx, base, cz, building.front, scale);
+          appendBakedGlow(glow, model, cx, base, cz, building.front, scale);
           continue;
         }
       }
@@ -257,6 +322,9 @@ export function buildBuildingMesh(world: TerrainWorld): MeshData {
       pushBox(buffers, cx, base + height * 0.6, cz + depth / 2, width * 0.72, 0.35, 0.22, accent);
       continue;
     }
+
+    // Night windows (day-night §2) on the wall that was just drawn.
+    pushWindows(glow, building, cx, base, cz, width, depth, height);
 
     if (building.form === 'house') {
       pushGable(buffers, cx, base + height, cz, width + 0.6, depth + 0.6, Math.min(3.2, height * 0.45), roof);

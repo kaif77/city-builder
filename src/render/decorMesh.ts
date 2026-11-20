@@ -1,5 +1,6 @@
 import { decorCard, type DecorCard } from '../engine/decor';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
+import { glowBox, LAMP_GLOW, type GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
 import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
@@ -12,7 +13,15 @@ import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './util
 const STONE = rgbOf('#9a9a92');
 const PALE = rgbOf('#d8d2c0');
 
-function drawProp(buffers: Buffers, half: number, world: TerrainWorld, card: DecorCard, x: number, z: number) {
+function drawProp(
+  buffers: Buffers,
+  half: number,
+  world: TerrainWorld,
+  card: DecorCard,
+  x: number,
+  z: number,
+  glow?: GlowBuffers,
+) {
   const ground = world.cellHeight(x, z);
   const tint = rgbOf(card.color);
   const height = Math.max(0.2, card.height);
@@ -44,6 +53,20 @@ function drawProp(buffers: Buffers, half: number, world: TerrainWorld, card: Dec
       tint,
       PALE,
     );
+    // A lamp post's head glows at dusk (day-night §2): the light panel is a shade bigger than the
+    // post's own fitting, so it reads as the lamp itself coming on.
+    if (glow && card.id === 'lampPost') {
+      glowBox(
+        glow,
+        (x + 0.5) * CELL_METERS - half,
+        (z + 0.5) * CELL_METERS - half,
+        ground + height - 0.36,
+        ground + height - 0.02,
+        0.46,
+        0.46,
+        LAMP_GLOW,
+      );
+    }
     return;
   }
   box(
@@ -60,13 +83,13 @@ function drawProp(buffers: Buffers, half: number, world: TerrainWorld, card: Dec
 }
 
 /** Every yard prop: one merged, vertex-coloured buffer. */
-export function buildDecorMesh(world: TerrainWorld): MeshData {
+export function buildDecorMesh(world: TerrainWorld, glow?: GlowBuffers): MeshData {
   const buffers = emptyBuffers();
   const half = (world.size * CELL_METERS) / 2;
   for (const item of world.decor) {
     const card = decorCard(item.cardId);
     if (!card) continue;
-    drawProp(buffers, half, world, card, item.x, item.z);
+    drawProp(buffers, half, world, card, item.x, item.z, glow);
   }
   return toMesh(buffers);
 }

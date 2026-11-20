@@ -1,5 +1,22 @@
 # Progress
 
+**2026-11-20 — Day-night §2 night lights: street lamps at dusk, windows one by one — unreviewed by Claude.** The
+last open visual from `day-night.md` §2 is built. **Lamps:** every kerbside lamp head on a street, and every decor
+lamp post, now has a light panel that comes on through the two-hour dusk and goes out over the first hour after
+daunrise. **Windows:** a finished building shows a grid of lit panes on all four faces; each pane picks its own
+switch-on point from a hash of the building and the pane, so a street lights up one window at a time, and some rooms
+stay dark. **Placed card models:** the 40 American Hometown models keep their own lamps, signs and lit windows — the
+bake now keeps the triangles whose material glows (facade *emissive-map* windows are skipped: the merged buffer has
+no textures). **How:** a second merged buffer (`src/render/nightLights.ts`, one draw call a mesh, three in all) drawn
+unlit, with a per-vertex threshold and one uniform that follows the clock, so the sun cannot darken the lights.
+**Verified:** `tsc` and eslint clean; `src/render/nightLights.test.ts` **10 passed** (0 by day, 0 at 18:30, 0.5 at
+19:30, 1 from 20:30 to 05:30, 0.5 at 06:00, 0 by 06:30; presets; a lamp panel per lamp head above the mast; none on
+low detail; a decor lamp post and no garden prop; staggered window thresholds; no windows on a site; the placed
+model's own glow) plus the touched suites (26 passed together); **played in the running game**: at Night the road
+lamps burn along the start street and a three-floor house shows lit windows (`docs/reviews/img/night-lights.png`).
+**Not built:** light pools on the ground, the night ambience change (§6), and lit windows on service/utility/landmark
+meshes. Review note: `docs/reviews/phase-15a-step5-night-lights-for-claude-review.md`. Added to the Claude test queue.
+
 **2026-11-20 — Phase 15A step 4 review pass: the key map now reaches the road tool and the camera — unreviewed by
 Claude.** The owner found that a road tool kept V for the height profile and the Budget key for the side treatment
 whatever the player had bound. Both paths now read the current `road.profile` and `road.side`/`road.sideShift`

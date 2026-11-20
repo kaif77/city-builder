@@ -4,6 +4,7 @@ import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRu
 import { roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { glowBox, LAMP_GLOW, type GlowBuffers } from './nightLights';
 import {
   hasBays,
   hexToLinear,
@@ -108,7 +109,7 @@ function convexHull<T extends { x: number; z: number }>(points: T[]): T[] {
  *
  * Kerbs, lane markings, street lamps and the turning-circle bulb come from `roadLook.ts` (F-2.5).
  */
-export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'): MeshData {
+export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', glow?: GlowBuffers): MeshData {
   const m = world.cellMeters;
   const half = world.areaMeters / 2;
   const positions: number[] = [];
@@ -712,6 +713,20 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high'):
             lamp.headMeters * 0.55,
             LAMP_HEAD_COLOR,
           );
+          // The head itself is in the sunlit buffer; the night light is a hair bigger, so its
+          // panels stand just proud of the metal and switch on at dusk (day-night §2).
+          if (glow) {
+            glowBox(
+              glow,
+              headX - half,
+              headZ - half,
+              topY - lamp.headThicknessMeters - 0.04,
+              topY + 0.02,
+              lamp.headMeters + 0.06,
+              lamp.headMeters * 0.55 + 0.06,
+              LAMP_GLOW,
+            );
+          }
         }
       }
     }

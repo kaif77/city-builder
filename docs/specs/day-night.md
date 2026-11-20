@@ -86,3 +86,11 @@ Real-world time sync.
 
 ## Open questions
 1. ~~Day length~~ — decided 2026-11-13: 24 minutes per game day at ×1.
+
+**Built 2026-11-20 (night lights, §2):** street lamps and decor lamp posts come on through dusk, and a finished
+building's windows light one by one through the evening (each pane has its own switch-on point, and some rooms stay
+dark). Placed card models keep their own lamps and lit windows. The lights live in a second merged buffer drawn
+unlit (`src/render/nightLights.ts`), so the sun never darkens them; the strength follows the clock and the presets
+(Night fully on, Evening half-lit). Facade windows lit by an *emissive map* on a placed model still do not glow: the
+merged buffer carries no textures. **Still open from §2:** the ambience changing at night (§6), and light pools on the
+ground; carried in PROGRESS.

@@ -1,5 +1,28 @@
 # Decisions
 
+## 2026-11-20 — Day-night §2: the night lights are a second merged buffer with a switch-on threshold
+
+- **Every city mesh is one merged, vertex-coloured buffer lit by the sun, so a lamp head cannot become emissive.**
+  The road, decor and building builders now write the panels that should glow into a second buffer
+  (`src/render/nightLights.ts`), and the scene draws it with one unlit `MeshBasicMaterial` whose strength follows
+  the clock. Three meshes (road, decor, buildings) share that material, so the night is still three draw calls.
+- **Each panel carries its own switch-on point in a per-vertex `aGlow` attribute.** Street lamps and lamp posts use
+  0 (all on at dusk); windows take a hash of the building and pane, spread over 0.06–0.76, and a pane fades in once
+  the clock's strength passes its own number. That is what makes them light one by one through dusk instead of as
+  one switch (§2, §12's "window lights via instance attribute"), and rooms whose hash says so stay dark all night.
+- **The strength is a clock curve, not a boolean.** `glowStrength` is 0 by day, rises through the two-hour dusk
+  (18:30–20:30), stays 1 all night, and fades out over the first hour after dawn (05:30–06:30). A fixed preset pins
+  it (Night 1, Evening 0.6, Morning and Afternoon 0), so the presets now show lit lamps too.
+- **Placed card models bring their own lights.** The model bake keeps a second copy of the triangles whose material
+  has `nightGlow`, in the material's emissive colour, and `appendBakedGlow` puts them under the same transform as the
+  body. Facade materials that light their windows from an **emissive map** are skipped: the merged buffer has no
+  textures, and glowing a whole brick wall instead of its lit panes would be worse than leaving it dark.
+- **The glow buffer is in the scene's centred space, like every other mesh.** The first build wrote the lamp panels
+  in map metres and they stood half a map away; the road test now pins every panel inside the map and over the
+  street, which is what caught it.
+- **Not in this step:** light pools on the ground, the night ambience change (§6), and the service / utility / landmark
+  meshes, which keep their plain vertex colours at night.
+
 ## 2026-11-20 — Phase 15A step 4 reviewed: the key map reaches the road tool and the camera
 
 **Why:** the owner played step 4 and found the promise half-kept. With a road tool armed, V cycled the height profile

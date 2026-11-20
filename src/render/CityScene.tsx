@@ -23,6 +23,7 @@ import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
 import { buildLayerMesh } from './layerMesh';
+import { emptyGlow, glowStrength, toGlowMesh, type GlowMeshData } from './nightLights';
 import { overlayColors, type ColorMode } from './colorBlind';
 import { cameraAxes } from '../ui/hotkeys';
 import { layerView, type LayerId } from '../engine/layers';
@@ -159,6 +160,41 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   geometry.computeBoundingSphere();
   geometry.computeBoundingBox();
   return geometry;
+}
+
+/**
+ * The night lights (day-night §2): lamps, lamp posts and lit windows, drawn unlit so the sun cannot
+ * darken them. Each panel carries its own switch-on point in `aGlow`, and the clock's strength
+ * fades it in — that is what lights a street's windows one by one through dusk.
+ */
+function makeNightMaterial(strength: { value: number }): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = strength;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nuniform float uNight;\nvarying float vOn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = smoothstep(aGlow, aGlow + 0.18, uNight);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vOn;')
+      .replace(
+        '#include <dithering_fragment>',
+        '#include <dithering_fragment>\ngl_FragColor.a *= vOn;\nif (gl_FragColor.a < 0.01) discard;',
+      );
+  };
+  return material;
+}
+
+/** Put one glow buffer on a night mesh, with its per-vertex switch-on thresholds. */
+function setGlowGeometry(mesh: THREE.Mesh, data: GlowMeshData): void {
+  mesh.geometry.dispose();
+  const geometry = toGeometry(data);
+  geometry.setAttribute('aGlow', new THREE.BufferAttribute(data.thresholds, 1));
+  mesh.geometry = geometry;
 }
 
 /** Ground material with an optional elevation view: contour lines every 5 m, bold every 25 m. */
@@ -313,6 +349,18 @@ export function CityScene(props: Props) {
     const skirt = new THREE.Mesh(toGeometry(buildSkirtMesh(world)), skirtMaterial);
     scene.add(skirt);
 
+    // Night lights: one unlit mesh each for the road, the decor and the buildings, all sharing a
+    // material so the clock moves them together.
+    const nightStrength = { value: 0 };
+    const nightMaterial = makeNightMaterial(nightStrength);
+    const makeNightMesh = () => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), nightMaterial);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      return mesh;
+    };
+
     // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
     const roadMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -325,6 +373,7 @@ export function CityScene(props: Props) {
     const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
+    const roadNight = makeNightMesh();
     // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
     const zoneMaterial = new THREE.MeshBasicMaterial({
       vertexColors: true,
@@ -489,13 +538,16 @@ export function CityScene(props: Props) {
     buildingMesh.receiveShadow = true;
     buildingMesh.frustumCulled = false;
     scene.add(buildingMesh);
+    const buildingNight = makeNightMesh();
     let buildingVersion = -1;
     const syncBuildings = () => {
       if (buildingVersion === world.buildingRevision) return;
       buildingVersion = world.buildingRevision;
       noteRises(buildingRise, world.buildings);
       buildingMesh.geometry.dispose();
-      buildingMesh.geometry = toGeometry(buildBuildingMesh(world));
+      const glow = emptyGlow();
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow));
+      setGlowGeometry(buildingNight, toGlowMesh(glow));
       needsDraw = true;
     };
 
@@ -554,12 +606,15 @@ export function CityScene(props: Props) {
     decorMesh.receiveShadow = true;
     decorMesh.frustumCulled = false;
     scene.add(decorMesh);
+    const decorNight = makeNightMesh();
     let decorVersion = -1;
     const syncDecor = () => {
       if (decorVersion === world.decorRevision) return;
       decorVersion = world.decorRevision;
       decorMesh.geometry.dispose();
-      decorMesh.geometry = toGeometry(buildDecorMesh(world));
+      const glow = emptyGlow();
+      decorMesh.geometry = toGeometry(buildDecorMesh(world, glow));
+      setGlowGeometry(decorNight, toGlowMesh(glow));
       needsDraw = true;
     };
 
@@ -761,7 +816,9 @@ export function CityScene(props: Props) {
       treesDirty = true;
       roadMesh.geometry.dispose();
       // Low quality keeps the plain lamp posts and drops the kerb walls and bay ticks (F-2.5).
-      roadMesh.geometry = toGeometry(buildRoadMesh(world, plan.roadDetail));
+      const glow = emptyGlow();
+      roadMesh.geometry = toGeometry(buildRoadMesh(world, plan.roadDetail, glow));
+      setGlowGeometry(roadNight, toGlowMesh(glow));
       needsDraw = true;
     };
 
@@ -1532,6 +1589,8 @@ export function CityScene(props: Props) {
       sun.intensity = 0.7 + 1.9 * day - 0.7 * warmth * day;
       sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
       hemi.intensity = 0.55 + 0.2 * day;
+      // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
+      nightStrength.value = glowStrength(clock);
       needsDraw = true;
     };
 
@@ -1554,6 +1613,58 @@ export function CityScene(props: Props) {
         return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
       },
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      /**
+       * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
+       * and how many of its pixels are lit warm. The rectangle is in canvas CSS pixels; the draw and
+       * the read happen in one go, so the buffer is still there.
+       */
+      frame: (x: number, y: number, w: number, h: number) => {
+        renderer.render(scene, camera);
+        const temp = document.createElement('canvas');
+        temp.width = Math.max(1, w);
+        temp.height = Math.max(1, h);
+        const ctx = temp.getContext('2d');
+        if (!ctx) return null;
+        const scale = renderer.domElement.width / Math.max(1, renderer.domElement.getBoundingClientRect().width);
+        ctx.drawImage(renderer.domElement, x * scale, y * scale, w * scale, h * scale, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, temp.width, temp.height).data;
+        let max = 0;
+        let warm = 0;
+        let sum = 0;
+        const points: Array<[number, number]> = [];
+        for (let i = 0; i < data.length; i += 4) {
+          const l = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          sum += l;
+          if (l > max) max = l;
+          if (data[i] > 170 && data[i + 1] > 120 && data[i] - data[i + 2] > 25) {
+            warm += 1;
+            if (points.length < 60) points.push([(i / 4) % temp.width, Math.floor(i / 4 / temp.width)]);
+          }
+        }
+        return {
+          max: Math.round(max),
+          mean: Math.round(sum / (temp.width * temp.height)),
+          warm,
+          pixels: temp.width * temp.height,
+          points,
+        };
+      },
+      /** The night-light meshes: how many panels each holds and how strongly they are switched on. */
+      nightLights: () => ({
+        road: roadNight.geometry.getAttribute('position')?.count ?? 0,
+        decor: decorNight.geometry.getAttribute('position')?.count ?? 0,
+        building: buildingNight.geometry.getAttribute('position')?.count ?? 0,
+        strength: nightStrength.value,
+      }),
+      /** The light the scene is actually drawn with (browser tests of the day/night cycle). */
+      light: () => ({
+        background: `#${(scene.background as THREE.Color).getHexString()}`,
+        sun: sun.intensity,
+        hemi: hemi.intensity,
+        night: nightStrength.value,
+        minute: propsRef.current.clock.minute,
+        preset: propsRef.current.clock.fixedPreset,
+      }),
       /** The district name sprites: how many stand in the scene, and whether they are shown. */
       districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
