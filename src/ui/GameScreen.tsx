@@ -364,6 +364,8 @@ interface Props {
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
+  /** Turn this city's ground into a map in the editor (map-editor.md §21). */
+  onMakeMap?: () => void;
   /** A city on the editor's map, played for a look (map-editor.md §6): nothing is saved. */
   testPlay?: boolean;
 }
@@ -408,6 +410,7 @@ export function GameScreen({
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
+  onMakeMap,
   testPlay = false,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -5983,6 +5986,7 @@ export function GameScreen({
           onSettings={() => setSettingsOpen(true)}
           onMainMenu={requestExit}
           onNewCity={requestNewCity}
+          onMakeMap={onMakeMap}
           saving={citySave.saving}
         />
       ) : null}

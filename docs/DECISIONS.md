@@ -2048,3 +2048,24 @@ Phase 15 or later.
 are drafts (`tutorial`, `audio`, `accessibility`, `graphics-settings`, `photo-mode`, `seasons-weather`, `tourism`,
 `walk-mode`, `drive-mode`), so `AGENTS.md` stops the phase until they are completed to 21 aspects and approved.
 `docs/prompts/NEXT_SESSION_PROMPT.md` is the Phase 15 prompt and says so.
+
+## 2026-11-19 — Phase 14B.6: the map library screen and the city → map button
+
+The owner approved Phase 14 and ordered the two remaining `map-editor` rows built **before Phase 15**. Both had
+tested functions but no screen.
+
+- **Your maps** (`src/ui/MapLibraryScreen.tsx`, from the title screen) reuses the album's card layout and its
+  database. It lists the library, reopens a saved map in the editor (`loadMap` → the editor's `initialMap`) and
+  deletes one after asking with `msg.editor.confirmDelete`. The in-use refusal names the cities via
+  `msg.editor.mapInUseNames` — found while writing the test: the screen first used the generic `mapInUse`, which
+  broke §3's "with the cities named" row. A corrupt entry is still skipped by `listMaps`, and the 50-map cap is
+  still the library's own refusal.
+- **Make a map from this city** (pause menu) runs the approved §21 `cityToMap` on the live world: heights, ground
+  types and water only; edge links guessed from border roads; the city's own start; no roads, buildings, districts
+  or money. The result opens in the editor **unsaved**, so the player edits it before saving; its name is the
+  city's name and the owner can rename it in Details.
+- **No save change.** The map travels inside a city save as before (version 25); deleting a library map never
+  touches a city, which keeps its own copy.
+- **Tests:** `MapLibraryScreen.test.tsx` 4 cases (empty, list newest-first and open, delete-after-asking, in-use
+  refusal) and `tests/e2e/phase14b.spec.ts` 3 cases, including the library delete flow and the pause → make-a-map
+  path at 1440 px, and the library at 375 px.

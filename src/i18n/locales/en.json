@@ -11,7 +11,8 @@
     "loadGame": "Load Game",
     "settings": "Settings",
     "footer": "An original city-builder made by 4BEX.",
-    "mapEditor": "Map editor"
+    "mapEditor": "Map editor",
+    "yourMaps": "Your maps"
   },
   "achievement": {
     "earned": "Badge earned",
@@ -324,7 +325,8 @@
     "profile": "Profile",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "newCity": "New city"
+    "newCity": "New city",
+    "makeMap": "Make a map from this city"
   },
   "settings": {
     "title": "Settings",
@@ -394,6 +396,14 @@
     "cancel": "Cancel",
     "resizeTitle": "Shrink the map?",
     "groundPainted": "Ground painted."
+  },
+  "maps": {
+    "title": "Your maps",
+    "new": "New map",
+    "open": "Open in editor",
+    "delete": "Delete",
+    "deleted": "Map deleted",
+    "empty": "No maps yet. Make one and it will appear here."
   },
   "msg": {
     "editor": {

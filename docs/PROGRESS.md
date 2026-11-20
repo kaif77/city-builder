@@ -1,5 +1,20 @@
 # Progress
 
+**PHASE 14B — P-14B.6 the map editor's two missing player paths BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by
+Claude; uncommitted).** Owner order: "before Phase 15". **Main menu → Your maps** (`src/ui/MapLibraryScreen.tsx`)
+lists the library with the album's own cards, opens a saved map again in the editor, and deletes one after asking
+with `msg.editor.confirmDelete`; a map a city is playing refuses deletion and names the cities
+(`msg.editor.mapInUseNames`), and a corrupt entry is still skipped with one warning. **Pause → Make a map from this
+city** runs `cityToMap` on the live world — ground and water only, edge links guessed from border roads, the city's
+own start — and opens it in the editor unsaved, so it can be edited before saving (§21). New strings are i18n keys
+(`maps.*`, `title.yourMaps`, `pause.makeMap`). **Verified:** `npm run lint` clean, `npx tsc -b` clean, **1,988 unit
+tests in 115 files** (4 new in `MapLibraryScreen.test.tsx`), `npm run build` clean, `tests/e2e/phase14b.spec.ts` **3
+passed** — including the new "library opens a saved map again and deletes it after asking" case, the pause → make a
+map path at the end of the 1440 case, and the library at 375 px (no sideways scroll). Empty consoles. One bug found
+and fixed while writing the tests: the screen used the generic `msg.editor.mapInUse`, so the refusal did not name the
+city; it now picks `msg.editor.mapInUseNames` when the names are there. Both REVIEW rows are closed in
+`map-editor.md` §18. Note updated in `docs/reviews/p-14.7-map-editor-for-claude-review.md`.
+
 **PHASE 14B — step 5 of 5 (the closing pass) BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by Claude; uncommitted):**
 the map editor now has its browser cases, its play-test, its review note and its spec status. **`tests/e2e/phase14b.spec.ts`
 (2 cases, both green):** 1440 × 900 — the menu opens the editor with Test play shut, the map is named, a hill is raised

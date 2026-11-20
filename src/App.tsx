@@ -4,7 +4,7 @@ import { changeLanguage, type Language } from './i18n';
 import type { NewCityConfig } from './engine/wizard';
 import type { ClockState } from './engine/clock';
 import { TerrainWorld } from './engine/world';
-import type { CustomMap } from './engine/mapEditor';
+import { cityToMap, type CustomMap } from './engine/mapEditor';
 import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
 import { loadPreferences, savePreferences, type Preferences } from './prefs';
@@ -16,12 +16,13 @@ import { AlbumScreen } from './ui/AlbumScreen';
 import { GameScreen } from './ui/GameScreen';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { MapEditor } from './ui/MapEditor';
+import { MapLibraryScreen } from './ui/MapLibraryScreen';
 import { NewCityWizard } from './ui/NewCityWizard';
 import { SettingsModal } from './ui/SettingsModal';
 import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
 
-type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor' | 'testplay';
+type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor' | 'maps' | 'testplay';
 
 type TestCity = { world: TerrainWorld; runId: number };
 
@@ -120,6 +121,7 @@ export default function App() {
             setEditorMap(null);
             setScreen('editor');
           }}
+          onYourMaps={() => setScreen('maps')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : screen === 'editor' ? (
@@ -137,6 +139,18 @@ export default function App() {
             setTestCity((current) => ({ world, runId: (current?.runId ?? 0) + 1 }));
             setScreen('testplay');
           }}
+        />
+      ) : screen === 'maps' ? (
+        <MapLibraryScreen
+          onOpen={(map) => {
+            setEditorMap(map);
+            setScreen('editor');
+          }}
+          onNew={() => {
+            setEditorMap(null);
+            setScreen('editor');
+          }}
+          onBack={() => setScreen('title')}
         />
       ) : screen === 'styles' ? (
         <StyleTestScreen onBack={() => setScreen('title')} />
@@ -193,6 +207,23 @@ export default function App() {
           onNewCity={() => {
             startNewCity();
             openWizard();
+          }}
+          onMakeMap={() => {
+            // §21: the ground and water only — no roads, buildings, districts or money.
+            const map = cityToMap(
+              {
+                size: city.world.size,
+                seed: city.world.meta.seed,
+                heights: city.world.heights,
+                types: city.world.types,
+                waterLevels: city.world.waterLevels,
+                start: city.world.start,
+                roadCells: city.world.roadCells,
+              },
+              { name: city.world.meta.cityName },
+            );
+            setEditorMap(map);
+            setScreen('editor');
           }}
         />
       ) : null}

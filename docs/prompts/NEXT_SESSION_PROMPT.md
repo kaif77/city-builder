@@ -16,16 +16,13 @@ pass entry — and `docs/reviews/p-14.7-map-editor-for-claude-review.md`. There 
 **Phase 14 is finished and was approved by the owner on 2026-11-19 ("Approve phase 14").** Phase 15 may start,
 but its spec pass comes first (nine drafts, below). Saves with the ground inside them (version
 25), the album, autosave and the two-tab rule, `.city` export/import, the Classic/Tough ending, the 14
-badges and profile, and the map editor (Phase 14B, steps 1–5). Steps 1–4 are committed (`acd3539`,
-`7e2128a`, `efd71f9`, `0d707da`); step 5 — the browser cases, the two play-test passes, the review note,
-the queue row and the spec status — is **uncommitted** and waits for the owner's "yes". Everything built
-since Phase 6's card models is **unreviewed by Claude**; the rows are in `docs/reviews/CLAUDE_TEST_QUEUE.md`.
-
-Two rows of `docs/specs/map-editor.md` have **no player path yet**, named as REVIEW in its §18 and in the
-review note: there is no map **library screen** (a saved map cannot be reopened in the editor or deleted,
-so `msg.editor.mapInUse`, `msg.editor.confirmDelete` and the 50-map refusal cannot be played, though the
-functions are built and tested), and **city → map** (`cityToMap`, §21 answered yes) has no button. This
-is the first thing the owner may want before Phase 15; do not start it without their word.
+badges and profile, and the map editor (Phase 14B). The editor's steps 1–5 are committed (`acd3539`,
+`7e2128a`, `efd71f9`, `0d707da`, `c6995c7`, `6f83024`, `20a31ef`); the follow-up **P-14B.6** — the
+**Your maps** library screen (open a saved map again, delete after asking, the in-use refusal naming the
+cities) and **Pause → Make a map from this city** — is **uncommitted** and waits for the owner's "yes".
+There are **no outstanding gaps** in the map editor: both former REVIEW rows are closed in its §18.
+Everything built since Phase 6's card models is **unreviewed by Claude**; the rows are in
+`docs/reviews/CLAUDE_TEST_QUEUE.md`.
 
 ## Stop before you code: nine specs are drafts
 
@@ -65,7 +62,8 @@ default each.
 
 ## Open items carried in
 
-- The map editor's two missing player paths (a map library screen, a city → map button), above.
+- **P-14B.6** (Your maps, Make a map from this city) is uncommitted and waits for the owner's "yes";
+  nothing else in the map editor is missing.
 - The recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
   `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12. `phase14b.spec.ts`
   adds two green cases.

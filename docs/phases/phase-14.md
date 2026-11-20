@@ -1,9 +1,7 @@
 # Phase 14 — Saves and modes
 
 Status: **BUILT, TESTED AND APPROVED BY THE OWNER (2026-11-19)** — P-14.1 … P-14.6 in this session and P-14.7 (the
-map editor) in Phase 14B. Step 5 of 14B is uncommitted until the owner says "yes" to its commit series. Two
-`map-editor` rows (a library screen and a city → map button) are REVIEW: their functions are built and tested but
-no screen reaches them. The next phase is 15; its spec pass comes first.
+map editor) in Phase 14B. Steps 1–5 are committed (`acd3539`, `7e2128a`, `efd71f9`, `0d707da`, then `c6995c7`, `6f83024`, `20a31ef`); the follow-up **P-14B.6** (the map library screen and the city → map button, closing the last two REVIEW rows) is uncommitted until the owner says "yes". The next phase is 15; its spec pass comes first.
 
 Original plan status (2026-11-19): spec pass done and every question answered; no code written at that point. Plan source:
 *Agent Build Spec — Original City Builder.md* section 11. Building starts only after the owner writes
@@ -160,6 +158,16 @@ The saves work already leaves the two hooks this needs: `world.customMap` is res
    tested with two REVIEW rows; PROGRESS updated; the prompt rewritten for Phase 15. **Not built:** a map
    library screen (so a saved map cannot be reopened in the editor or deleted) and a city → map button; both
    functions are built and tested.
+6. **The two missing player paths — BUILT 2026-11-19 (uncommitted, unreviewed by Claude).** Owner order: "before
+   Phase 15". **Main menu → Your maps** (`src/ui/MapLibraryScreen.tsx`, the album's card layout) lists the
+   library, opens a saved map again in the editor and deletes one after asking with `msg.editor.confirmDelete`;
+   a map a city is playing refuses deletion and names the cities (`msg.editor.mapInUseNames`), and an entry that
+   cannot be read is skipped by `listMaps` as before. **Pause → Make a map from this city** runs `cityToMap` on
+   the live world (ground and water only, edge links guessed from border roads, the city's own start) and opens
+   the result in the editor, unsaved, so it can be edited before saving (§21). `MapLibraryScreen.test.tsx` 4 cases
+   (empty, list and open, delete-after-asking, in-use refusal) and the browser case "the library opens a saved map
+   again and deletes it after asking", plus the pause path at the end of the 1440 case and a 375 px width check.
+   Both REVIEW rows are closed in `map-editor.md` §18.
 
 The eight PROPOSED numbers of `map-editor.md` (128-cell default, middle-keeping resize, cut cells gone, 100-step
 undo, edits affect new cities only, no `startBonus`, custom maps counting for badges, the four map sources) were

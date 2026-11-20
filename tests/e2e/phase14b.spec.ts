@@ -160,6 +160,54 @@ test.describe('Phase 14B — the map editor', () => {
       return { size: world.size, map: world.customMap?.name, money: world.treasury };
     });
     expect(city).toEqual({ size: 128, map: 'Harbour Hills', money: 100_000 });
+
+    // §21: a city turns its own ground into a map from the pause menu.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pause-menu')).toBeVisible();
+    await page.getByTestId('pause-make-map').click();
+    await expect(page.getByTestId('map-editor')).toBeVisible();
+    // The derived map is named after the city and carries no money, roads or buildings.
+    await expect(page.locator('.editor-map-name')).toHaveText('Harbour City');
+    expect(errors).toEqual([]);
+  });
+
+  test('the library opens a saved map again and deletes it after asking', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+
+    await page.goto('/');
+    await page.getByTestId('map-editor-open').click();
+    await expect(page.getByTestId('map-editor')).toBeVisible();
+    await editorReady(page);
+    await page.getByTestId('editor-details-open').click();
+    await page.getByTestId('editor-name').fill('Library Hills');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('edge-road').click();
+    await clickCell(page, 0, 64);
+    await expect(page.getByTestId('checklist-edge')).toHaveAttribute('data-ok', 'true');
+    await page.getByTestId('editor-save').click();
+    await expect(page.getByTestId('editor-toast')).toHaveText('Map saved');
+    await page.getByTestId('editor-back').click();
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+
+    // The library reopens it exactly as it was saved.
+    await page.getByTestId('map-library-open').click();
+    await expect(page.getByTestId('map-library')).toBeVisible();
+    await expect(page.getByTestId('map-card-name')).toHaveText('Library Hills');
+    await page.getByTestId('map-open').click();
+    await expect(page.getByTestId('map-editor')).toBeVisible();
+    await expect(page.locator('.editor-map-name')).toHaveText('Library Hills');
+    await page.getByTestId('editor-back').click();
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+
+    // Deleting asks first (§3) and then the list is empty again.
+    await page.getByTestId('map-library-open').click();
+    await expect(page.getByTestId('map-card')).toHaveCount(1);
+    await page.getByTestId('map-delete').click();
+    await expect(page.getByTestId('map-delete-confirm')).toContainText('Delete Library Hills?');
+    await page.getByTestId('map-delete-yes').click();
+    await expect(page.getByTestId('map-library-empty')).toBeVisible();
+    await expect(page.getByTestId('map-library-message')).toHaveText('Map deleted');
     expect(errors).toEqual([]);
   });
 
@@ -190,6 +238,14 @@ test.describe('Phase 14B — the map editor', () => {
     await expect(page.getByTestId('test-play-bar')).toBeVisible();
     await page.getByTestId('test-play-back').click();
     await expect(page.getByTestId('map-editor')).toBeVisible();
+
+    // The library fits the phone width too.
+    await page.getByTestId('editor-back').click();
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+    await page.getByTestId('map-library-open').click();
+    await expect(page.getByTestId('map-library')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.getByTestId('map-library-back').click();
     expect(errors).toEqual([]);
   });
 });

@@ -8,10 +8,22 @@ interface Props {
   onSettings: () => void;
   onMainMenu: () => void;
   onNewCity: () => void;
+  /** Turn this city's ground into a map in the editor (map-editor.md §21). */
+  onMakeMap?: () => void;
   saving?: boolean;
 }
 
-export function PauseMenu({ onResume, onSave, onLoad, onProfile, onSettings, onMainMenu, onNewCity, saving }: Props) {
+export function PauseMenu({
+  onResume,
+  onSave,
+  onLoad,
+  onProfile,
+  onSettings,
+  onMainMenu,
+  onNewCity,
+  onMakeMap,
+  saving,
+}: Props) {
   const { t } = useTranslation();
   return (
     <div className="overlay" role="dialog" aria-modal="true" data-testid="pause-menu">
@@ -35,6 +47,11 @@ export function PauseMenu({ onResume, onSave, onLoad, onProfile, onSettings, onM
             {t('pause.mainMenu')}
           </button>
           <button type="button" onClick={onNewCity}>{t('pause.newCity')}</button>
+          {onMakeMap ? (
+            <button type="button" onClick={onMakeMap} data-testid="pause-make-map">
+              {t('pause.makeMap')}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

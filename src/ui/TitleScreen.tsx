@@ -13,6 +13,7 @@ interface Props {
   onProfile: () => void;
   onStyleTest: () => void;
   onMapEditor: () => void;
+  onYourMaps: () => void;
   onOpenSettings: () => void;
 }
 
@@ -25,6 +26,7 @@ export function TitleScreen({
   onProfile,
   onStyleTest,
   onMapEditor,
+  onYourMaps,
   onOpenSettings,
 }: Props) {
   const { t } = useTranslation();
@@ -57,6 +59,9 @@ export function TitleScreen({
           </button>
           <button type="button" data-testid="map-editor-open" onClick={onMapEditor}>
             {t('title.mapEditor')}
+          </button>
+          <button type="button" data-testid="map-library-open" onClick={onYourMaps}>
+            {t('title.yourMaps')}
           </button>
           <button type="button" onClick={onContinue} data-testid="title-continue" disabled={!hasCities}>
             {t('title.continue')}
