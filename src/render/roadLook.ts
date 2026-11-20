@@ -135,27 +135,31 @@ function alongStations(
 }
 
 /**
- * Where lamps stand along one road: every `spacingMeters` from half a spacing in (so none sits on
+ * Where lamps stand along one road (opposite each other, or `staggered`): every `spacingMeters` from half a spacing in (so none sits on
  * the junction point itself), on one or both sides, `offsetMeters` in from the centre line.
  * Which of them may actually stand there (not in a junction, not over water) is
  * `lampSpotAllowed`.
  */
 export function lampSpots(
   stations: Array<{ x: number; z: number }>,
-  options: { spacingMeters: number; offsetMeters: number; sides: 'both' | 'left' | 'right' },
+  options: { spacingMeters: number; offsetMeters: number; sides: 'both' | 'left' | 'right'; staggered?: boolean },
 ): LampSpot[] {
   let total = 0;
   for (let i = 1; i < stations.length; i += 1) total += Math.hypot(stations[i].x - stations[i - 1].x, stations[i].z - stations[i - 1].z);
   const spots: LampSpot[] = [];
   if (options.spacingMeters <= 0 || total < options.spacingMeters / 2) return spots;
   const sides: Array<-1 | 1> = options.sides === 'both' ? [-1, 1] : [options.sides === 'left' ? -1 : 1];
-  for (let distance = options.spacingMeters / 2; distance <= total - options.spacingMeters / 4; distance += options.spacingMeters) {
-    const at = alongStations(stations, distance);
-    if (!at) continue;
-    // Across the road: the normal of the road's own direction.
-    const normalX = -at.dirZ;
-    const normalZ = at.dirX;
-    for (const side of sides) {
+  // Staggered: with both sides lit, the two rows are half a spacing apart (a quarter either side of the
+  // usual first lamp), so no lamp faces another across the road and the light alternates along it.
+  const shift = options.staggered === true && sides.length === 2 ? options.spacingMeters / 4 : 0;
+  for (const side of sides) {
+    const first = options.spacingMeters / 2 + shift * side * -1;
+    for (let distance = first; distance <= total - options.spacingMeters / 4; distance += options.spacingMeters) {
+      const at = alongStations(stations, distance);
+      if (!at) continue;
+      // Across the road: the normal of the road's own direction.
+      const normalX = -at.dirZ;
+      const normalZ = at.dirX;
       spots.push({
         x: at.x + normalX * options.offsetMeters * side,
         z: at.z + normalZ * options.offsetMeters * side,

@@ -9,13 +9,15 @@ import type { TerrainWorld } from '../engine/world';
 import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
 import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
+import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from './weatherLook';
+import type { WeatherId } from '../engine/weather';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
-import { buildBuildingMesh } from './buildingMesh';
+import { buildBuildingMesh, siteStageSignature } from './buildingMesh';
 import { buildFireMesh } from './fireMesh';
-import { buildBadgeMesh, buildUtilityMesh } from './utilityMesh';
+import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
 import { bodyGeometry, easeAngle, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
@@ -83,6 +85,8 @@ interface Props extends SceneHandlers {
   clock: ClockState;
   /** The player's graphics preset (Settings → Graphics); a `?quality=` flag still overrides it. */
   preset: QualityPreset;
+  /** Seasons & weather (`seasons-weather.md` §6): what the sky does in the 3D view. */
+  weather?: WeatherId;
   elevation: boolean;
   homeSignal: number;
   /** Which map layer is open (Phase 4), or null for none. */
@@ -99,6 +103,12 @@ interface Props extends SceneHandlers {
   focus?: { x: number; z: number; zoom: number; signal: number };
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
   onZoom?: (zoom: number) => void;
+  /** Photo mode (photo-mode.md §2): a 1/0.5/0.25/0.1 multiplier on the camera's pan and rotate speed. */
+  cameraScale?: number;
+  /** Accessibility §2: reduced motion steps the camera instead of gliding it. */
+  reducedMotion?: boolean;
+  /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
+  captureRef?: { current: (() => HTMLCanvasElement | null) | null };
 }
 
 interface SceneHooks {
@@ -223,19 +233,31 @@ function makeNightMaterial(strength: { value: number }, rise?: RiseState): THREE
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
+    // Added to the scene, so lamp pools and windows glow and black adds nothing.
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = strength;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nuniform float uNight;\nvarying float vOn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = smoothstep(aGlow, aGlow + 0.18, uNight);');
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nuniform float uNight;\nvarying float vOn;\nvarying float vHalo;\nvarying vec2 vCorner;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvOn = smoothstep(aGlow, aGlow + 0.18, uNight);\nvHalo = normal.z < -0.01 ? 1.0 : 0.0;\nvCorner = normal.xy;',
+      );
+    // A halo's corners all start on the light and are spread across the screen (a billboard).
+    if (!rise) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\nif ( vHalo > 0.5 ) mvPosition.xy += normal.xy * ( -normal.z );\ngl_Position = projectionMatrix * mvPosition;',
+      );
+    }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vOn;')
+      .replace('#include <common>', '#include <common>\nvarying float vOn;\nvarying float vHalo;\nvarying vec2 vCorner;')
       .replace(
         '#include <dithering_fragment>',
-        '#include <dithering_fragment>\ngl_FragColor.a *= vOn;\nif (gl_FragColor.a < 0.01) discard;',
+        '#include <dithering_fragment>\nif ( vHalo > 0.5 ) { float r = length( vCorner ); if ( r > 1.0 ) discard; float f = 1.0 - r; gl_FragColor.rgb *= f * f; }\ngl_FragColor.a *= vOn;\nif (gl_FragColor.a < 0.01) discard;',
       );
     // A window pane stands 5 cm proud of its wall, so the rise box is widened for it: the panes then
     // grow with their walls instead of hanging above a half-built building.
@@ -287,6 +309,65 @@ function makeGroundMaterial(elevation: { value: number }): THREE.MeshStandardMat
       );
   };
   return material;
+}
+
+/**
+ * Snow lying on the roofs (`seasons-weather.md` §6): every up-facing surface takes a white cap, so
+ * snow settles on a roof and a sill and leaves the walls alone. One uniform turns it on, so the
+ * weather changes without rebuilding a mesh.
+ */
+function addSnowShader(
+  shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string },
+  amount: { value: number },
+): void {
+  shader.uniforms.uSnow = amount;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSnowNormal;')
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvSnowNormal = objectNormal;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSnowNormal;\nuniform float uSnow;')
+    .replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+      if (uSnow > 0.001) {
+        float up = smoothstep(0.45, 0.8, normalize(vSnowNormal).y);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.955, 0.99), up * uSnow * 0.9);
+      }`,
+    );
+}
+
+/** A rain streak or a soft snowflake, so the falling points read as weather instead of squares. */
+function makePrecipitationTexture(kind: PrecipitationKind): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    if (kind === 'rain') {
+      const streak = ctx.createLinearGradient(16, 2, 16, 30);
+      streak.addColorStop(0, 'rgba(215, 235, 248, 0)');
+      streak.addColorStop(0.5, 'rgba(220, 238, 250, 0.95)');
+      streak.addColorStop(1, 'rgba(215, 235, 248, 0)');
+      ctx.strokeStyle = streak;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(16, 3);
+      ctx.lineTo(16, 29);
+      ctx.stroke();
+    } else {
+      const flake = ctx.createRadialGradient(16, 16, 1, 16, 16, 10);
+      flake.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      flake.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = flake;
+      ctx.beginPath();
+      ctx.arc(16, 16, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 export function CityScene(props: Props) {
@@ -485,111 +566,106 @@ export function CityScene(props: Props) {
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
     const roadNight = makeNightMesh();
-    // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
-    const zoneMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true,
+
+    // ---- Weather in the scene (§6, §12) ---------------------------------
+    // Rain and snow fall here instead of in the CSS wash: a capped field of points that rides with
+    // the camera, glossy dark roads while it rains, and snow lying on the roofs. Low graphics and
+    // reduced motion keep the tint only (§12), so none of this draws for them.
+    const snowAmount = { value: 0 };
+    /** Snow on every up-facing surface, chained onto whatever shader the material already has. */
+    const applySnow = (material: THREE.MeshStandardMaterial, key: string) => {
+      const previous = material.onBeforeCompile.bind(material);
+      material.onBeforeCompile = (shader, renderer) => {
+        previous(shader, renderer);
+        addSnowShader(shader, snowAmount);
+      };
+      material.customProgramCacheKey = () => key;
+      material.needsUpdate = true;
+    };
+    const rainTexture = makePrecipitationTexture('rain');
+    const snowTexture = makePrecipitationTexture('snow');
+    const precipMaterial = new THREE.PointsMaterial({
+      size: 3.2,
+      map: rainTexture,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.75,
       depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
+      sizeAttenuation: true,
     });
-    const zoneOverlay = new THREE.Mesh(new THREE.BufferGeometry(), zoneMaterial);
-    zoneOverlay.renderOrder = 3;
-    zoneOverlay.frustumCulled = false;
-    scene.add(zoneOverlay);
-    // Districts: one flat, see-through overlay in each district's own colour (Phase 13).
-    const districtMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    });
-    const districtOverlay = new THREE.Mesh(new THREE.BufferGeometry(), districtMaterial);
-    districtOverlay.renderOrder = 3;
-    districtOverlay.frustumCulled = false;
-    scene.add(districtOverlay);
-    let districtVersion = -1;
-    const syncDistricts = () => {
-      districtOverlay.visible = propsRef.current.showDistricts === true;
-      if (!districtOverlay.visible) return;
-      if (districtVersion === world.districtRevision) return;
-      districtVersion = world.districtRevision;
-      districtOverlay.geometry.dispose();
-      districtOverlay.geometry = toGeometry(buildDistrictMesh(world));
+    const precip = new THREE.Points(new THREE.BufferGeometry(), precipMaterial);
+    precip.frustumCulled = false;
+    precip.visible = false;
+    precip.renderOrder = 3;
+    scene.add(precip);
+    let precipKind: PrecipitationKind | null = null;
+    let precipSpeeds: Float32Array | null = null;
+    let precipCount = 0;
+    let weatherKey = '';
+    /** Re-read what the sky should look like, and change the scene only when it actually differs. */
+    const syncWeather = () => {
+      const state = propsRef.current.weather ?? 'clear';
+      const look = weatherLook(state, {
+        preset,
+        reducedMotion: propsRef.current.reducedMotion === true,
+      });
+      const key = `${state}:${look.particles ?? 'none'}:${look.count}:${look.wet}:${look.snow}`;
+      if (key === weatherKey) return;
+      weatherKey = key;
+      // Wet asphalt: darker and glossier, so the sun and the night lamps catch on it.
+      roadMaterial.roughness = look.wet ? 0.28 : 0.9;
+      roadMaterial.metalness = look.wet ? 0.45 : 0;
+      roadMaterial.color.setHex(look.wet ? 0x9aa4ad : 0xffffff);
+      snowAmount.value = look.snow;
+      if (look.particles && look.count > 0) {
+        const field = particleField(look.particles, look.count, 20261120);
+        precipKind = look.particles;
+        precipCount = look.count;
+        precipSpeeds = field.speeds;
+        precip.geometry.dispose();
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(field.positions, 3));
+        precip.geometry = geometry;
+        precipMaterial.map = look.particles === 'snow' ? snowTexture : rainTexture;
+        // Sized to read at the ordinary zoom (about 300 m out) and not to swallow the map close up.
+        precipMaterial.size = look.particles === 'snow' ? 7 : 8;
+        precipMaterial.color.setHex(look.particles === 'snow' ? 0xffffff : 0xdcecf7);
+        precipMaterial.opacity = 0.9;
+        precipMaterial.needsUpdate = true;
+        precip.visible = true;
+      } else {
+        precip.visible = false;
+        precipKind = null;
+        precipCount = 0;
+        precipSpeeds = null;
+      }
+      // The mount's own record of the scene it built, like `data-quality` (read by the browser test).
+      mount.dataset.weather = state;
+      mount.dataset.precipitation = look.particles ?? 'none';
+      mount.dataset.wet = look.wet ? 'on' : 'off';
+      mount.dataset.snow = look.snow.toFixed(1);
+      needsDraw = true;
+    };
+    /** Step the falling field; it rides with the camera, so a pan never walks out of the rain. */
+    const updatePrecipitation = (dt: number, seconds: number) => {
+      if (!precip.visible || precipCount === 0 || !precipSpeeds) return;
+      const attribute = precip.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+      if (!attribute) return;
+      const positions = attribute.array as Float32Array;
+      const snowing = precipKind === 'snow';
+      for (let i = 0; i < precipCount; i += 1) {
+        const base = i * 3;
+        positions[base + 1] -= precipSpeeds[i] * dt;
+        if (positions[base + 1] < 0) positions[base + 1] += PARTICLE_BOX.height;
+        // Snow sways; rain is blown along by the same wind that feeds the turbines.
+        positions[base] += (snowing ? Math.sin(seconds * 1.7 + i) * 4 : 12) * dt;
+        if (positions[base] > PARTICLE_BOX.spread) positions[base] -= PARTICLE_BOX.spread * 2;
+        else if (positions[base] < -PARTICLE_BOX.spread) positions[base] += PARTICLE_BOX.spread * 2;
+      }
+      attribute.needsUpdate = true;
+      precip.position.set(rig.targetX, 0, rig.targetZ);
       needsDraw = true;
     };
 
-    let zoneVersion = '';
-    const syncZones = () => {
-      // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
-      // whole zone overlay (only a zone cell or the colour mode changing does).
-      const mode = propsRef.current.colorMode ?? 'normal';
-      const key = `${world.zoneRevision}:${mode}`;
-      if (zoneVersion === key) return;
-      zoneVersion = key;
-      zoneOverlay.geometry.dispose();
-      lotMarkers.geometry.dispose();
-      zoneOverlay.geometry = toGeometry(buildZoneMesh(world, { mode }));
-      needsDraw = true;
-    };
-
-    // Lot markers (P-3.3): one amber diamond per waiting lot, red when its road is gone.
-    const lotMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const lotMarkers = new THREE.Mesh(new THREE.BufferGeometry(), lotMaterial);
-    lotMarkers.renderOrder = 4;
-    lotMarkers.frustumCulled = false;
-    scene.add(lotMarkers);
-    let lotVersion = '';
-    const syncLots = () => {
-      // Reading the lots works them out when they are dirty, which is what moves the revision.
-      lotsOf(world);
-      const mode = propsRef.current.colorMode ?? 'normal';
-      const revision = `${world.lotRevision}:${mode}`;
-      if (lotVersion === revision) return;
-      lotVersion = revision;
-      lotMarkers.geometry.dispose();
-      lotMarkers.geometry = toGeometry(buildLotMesh(world, mode));
-      needsDraw = true;
-    };
-
-    // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
-    // clock's material; the buildings get their own copy that also grows with the rise, so the lit
-    // windows climb with their walls instead of hanging above a half-built building.
-    const nightStrength = { value: 0 };
-    const nightMaterial = makeNightMaterial(nightStrength);
-    const buildingNightMaterial = makeNightMaterial(nightStrength, buildingRise);
-    const makeNightMesh = (material = nightMaterial) => {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 2;
-      scene.add(mesh);
-      return mesh;
-    };
-
-    // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
-    const roadMaterial = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.9,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
-    roadMesh.receiveShadow = true;
-    scene.add(roadMesh);
-    const roadNight = makeNightMesh();
     // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
     const zoneMaterial = new THREE.MeshBasicMaterial({
       vertexColors: true,
@@ -671,6 +747,7 @@ export function CityScene(props: Props) {
     // Grown buildings (P-3.4): one merged mesh, one draw call, rebuilt only when one changes.
     const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     applyRise(buildingMaterial, buildingRise);
+    applySnow(buildingMaterial, 'snow-buildings');
     const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
     buildingMesh.castShadow = true;
     buildingMesh.receiveShadow = true;
@@ -678,9 +755,13 @@ export function CityScene(props: Props) {
     scene.add(buildingMesh);
     const buildingNight = makeNightMesh(buildingNightMaterial);
     let buildingVersion = -1;
+    let siteSignature = 0;
     const syncBuildings = () => {
-      if (buildingVersion === world.buildingRevision) return;
+      // A site fills in step by step as days pass, which does not bump the revision.
+      const signature = siteStageSignature(world.buildings);
+      if (buildingVersion === world.buildingRevision && signature === siteSignature) return;
       buildingVersion = world.buildingRevision;
+      siteSignature = signature;
       noteRises(buildingRise, world.buildings);
       buildingMesh.geometry.dispose();
       const glow = emptyGlow();
@@ -700,6 +781,7 @@ export function CityScene(props: Props) {
       polygonOffsetUnits: -2,
     });
     applyRise(serviceMaterial, serviceRise);
+    applySnow(serviceMaterial, 'snow-services');
     const serviceMesh = new THREE.Mesh(new THREE.BufferGeometry(), serviceMaterial);
     serviceMesh.castShadow = true;
     serviceMesh.receiveShadow = true;
@@ -739,6 +821,7 @@ export function CityScene(props: Props) {
 
     // Yard props (Phase 13B): one merged mesh of our own simple shapes.
     const decorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    applySnow(decorMaterial, 'snow-decor');
     const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), decorMaterial);
     decorMesh.castShadow = true;
     decorMesh.receiveShadow = true;
@@ -758,6 +841,7 @@ export function CityScene(props: Props) {
 
     // Landmarks (Phase 13B): five own-shape buildings, one merged mesh.
     const landmarkMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applySnow(landmarkMaterial, 'snow-landmarks');
     const landmarkMesh = new THREE.Mesh(new THREE.BufferGeometry(), landmarkMaterial);
     landmarkMesh.castShadow = true;
     landmarkMesh.receiveShadow = true;
@@ -923,7 +1007,7 @@ export function CityScene(props: Props) {
     scene.add(layerMesh);
     let utilityVersion = '';
     const syncUtilities = () => {
-      const key = `${world.utilityRevision}:${world.buildingRevision}`;
+      const key = `${world.utilityRevision}:${world.buildingRevision}:${utilitySiteSignature(world.utilities)}`;
       if (utilityVersion === key) return;
       utilityVersion = key;
       utilityMesh.geometry.dispose();
@@ -1003,8 +1087,23 @@ export function CityScene(props: Props) {
     const vehicleMatrix = new THREE.Matrix4();
     const vehicleLocal = new THREE.Vector3();
     const vehicleYaws = new Map<number, number>();
+    const vehicleFrustum = new THREE.Frustum();
+    const vehicleViewMatrix = new THREE.Matrix4();
+    const vehicleSphere = new THREE.Sphere(new THREE.Vector3(), 12);
     const updateVehicles = (dt: number) => {
-      stepVehicles(vehicleSim, world, dt, { zoom: rig.zoom });
+      // What the camera can see (with a margin for a vehicle's size), so cars are born and removed
+      // out of sight instead of popping in front of the player.
+      camera.updateMatrixWorld();
+      vehicleViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      vehicleFrustum.setFromProjectionMatrix(vehicleViewMatrix);
+      const cellMeters = world.cellMeters;
+      stepVehicles(vehicleSim, world, dt, {
+        zoom: rig.zoom,
+        visible: (cx, cz) => {
+          vehicleSphere.center.set(cx * cellMeters - half, rig.targetY, cz * cellMeters - half);
+          return vehicleFrustum.intersectsSphere(vehicleSphere);
+        },
+      });
       const poses = vehiclePoses(
         world,
         vehicleSim,
@@ -1025,7 +1124,12 @@ export function CityScene(props: Props) {
         counts[entry.shape] += 1;
         vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         vehiclePos.set(pose.x, pose.y, pose.z);
-        vehicleScale.set(pose.width, pose.height, pose.length);
+        // Grow in / shrink out (never exactly zero, which would make the matrix singular).
+        const grow = Math.max(0.001, pose.grow);
+        const width = pose.width * grow;
+        const height = pose.height * grow;
+        const length = pose.length * grow;
+        vehicleScale.set(width, height, length);
         vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
         entry.body.setMatrixAt(index, vehicleMatrix);
         entry.glass.setMatrixAt(index, vehicleMatrix);
@@ -1037,11 +1141,11 @@ export function CityScene(props: Props) {
         vehicleColor.setHex(CABIN_GLASS);
         entry.glass.setColorAt(index, vehicleColor);
         // Four wheels, round whatever the body size.
-        const radius = 0.18 * pose.height + 0.05;
-        vehicleScale.set(0.3, radius, radius);
+        const radius = (0.18 * pose.height + 0.05) * grow;
+        vehicleScale.set(0.3 * grow, radius, radius);
         for (const side of [-1, 1]) {
           for (const end of [-1, 1]) {
-            vehicleLocal.set(side * (pose.width / 2 - 0.12), radius - 0.1, end * pose.length * 0.31);
+            vehicleLocal.set(side * (width / 2 - 0.12 * grow), radius - 0.1 * grow, end * length * 0.31);
             vehicleLocal.applyQuaternion(vehicleQuat).add(vehiclePos);
             vehicleMatrix.compose(vehicleLocal, vehicleQuat, vehicleScale);
             vehicleWheels.setMatrixAt(wheels, vehicleMatrix);
@@ -1699,12 +1803,12 @@ export function CityScene(props: Props) {
 
     // ---- Lighting by time of day -----------------------------------------
     // Light changes smoothly through dawn and dusk (it used to jump), and the night is a readable
-    // blue moonlight instead of near black.
+    // dark blue moonlight, lit by the lamps and windows.
     const smooth = (from: number, to: number, value: number) => {
       const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
       return t * t * (3 - 2 * t);
     };
-    const nightColor = new THREE.Color(0x2c3f5e);
+    const nightColor = new THREE.Color(0x0a111f);
     const dayColor = new THREE.Color(0xa9cfe0);
     const warmColor = new THREE.Color(0xd9a77c);
     const mixed = new THREE.Color();
@@ -1724,9 +1828,9 @@ export function CityScene(props: Props) {
       mixed.copy(nightColor).lerp(dayColor, day).lerp(warmColor, warmth * 0.75);
       (scene.background as THREE.Color).copy(mixed);
       scene.fog?.color.copy(mixed);
-      sun.intensity = 0.7 + 1.9 * day - 0.7 * warmth * day;
+      sun.intensity = 0.06 + 2.54 * day - 0.7 * warmth * day;
       sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
-      hemi.intensity = 0.55 + 0.2 * day;
+      hemi.intensity = 0.12 + 0.63 * day;
       // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
       nightStrength.value = glowStrength(clock);
       needsDraw = true;
@@ -1835,6 +1939,12 @@ export function CityScene(props: Props) {
     };
     rebuildScenery();
     setLight(propsRef.current.clock);
+    if (propsRef.current.captureRef) {
+      propsRef.current.captureRef.current = () => {
+        renderer.render(scene, camera);
+        return renderer.domElement;
+      };
+    }
 
     // ---- Frame loop -------------------------------------------------------
     let frame = 0;
@@ -1876,6 +1986,8 @@ export function CityScene(props: Props) {
       syncUtilities();
       syncLayer();
       updateVehicles(dt);
+      syncWeather();
+      updatePrecipitation(dt, (now / 1000) % 1000);
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -1906,22 +2018,29 @@ export function CityScene(props: Props) {
       const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
       let moved = false;
       if (flight) {
-        const ease = Math.min(1, dt * 4);
-        rig.targetX += (flight.x - rig.targetX) * ease;
-        rig.targetZ += (flight.z - rig.targetZ) * ease;
-        rig.zoom += (flight.zoom - rig.zoom) * ease;
-        if (Math.hypot(flight.x - rig.targetX, flight.z - rig.targetZ) < 0.5 && Math.abs(flight.zoom - rig.zoom) < 1) flight = null;
+        if (propsRef.current.reducedMotion) {
+          rig.targetX = flight.x;
+          rig.targetZ = flight.z;
+          rig.zoom = flight.zoom;
+          flight = null;
+        } else {
+          const ease = Math.min(1, dt * 4);
+          rig.targetX += (flight.x - rig.targetX) * ease;
+          rig.targetZ += (flight.z - rig.targetZ) * ease;
+          rig.zoom += (flight.zoom - rig.zoom) * ease;
+          if (Math.hypot(flight.x - rig.targetX, flight.z - rig.targetZ) < 0.5 && Math.abs(flight.zoom - rig.zoom) < 1) flight = null;
+        }
         moved = true;
       }
       if (forward || strafe || rotate || tilt) {
         flight = null;
-        const speed = rig.zoom * 0.9 * dt;
+        const speed = rig.zoom * 0.9 * dt * (propsRef.current.cameraScale ?? 1);
         rig.targetX += (-Math.sin(rig.yaw) * forward + Math.cos(rig.yaw) * strafe) * speed;
         rig.targetZ += (-Math.cos(rig.yaw) * forward - Math.sin(rig.yaw) * strafe) * speed;
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
         moved = true;
-      } else if (dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
+      } else if (!propsRef.current.reducedMotion && dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
         // Gentle inertia after a pan.
         rig.targetX += velocity.x;
         rig.targetZ += velocity.z;
@@ -1988,6 +2107,10 @@ export function CityScene(props: Props) {
       fireMaterial.dispose();
       buildingMesh.geometry.dispose();
       buildingMaterial.dispose();
+      precip.geometry.dispose();
+      precipMaterial.dispose();
+      rainTexture.dispose();
+      snowTexture.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
       renderer.dispose();

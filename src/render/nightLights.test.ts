@@ -9,7 +9,7 @@ import { flatWorld } from '../test/worlds';
 import { buildBuildingMesh } from './buildingMesh';
 import { buildDecorMesh } from './decorMesh';
 import { buildRoadMesh } from './roadMesh';
-import { emptyGlow, glowStrength, toGlowMesh, windowThreshold } from './nightLights';
+import { emptyGlow, glowCone, glowHalo, glowStrength, toGlowMesh, windowThreshold } from './nightLights';
 
 /**
  * The night lights of day-night §2: street lamps on at dusk and building windows lit one by one.
@@ -123,8 +123,8 @@ describe('decor lamp posts glow at dusk', () => {
     world.decor.push({ id: 'd2', cardId: 'flowerBed', x: 12, z: 10 });
     const glow = emptyGlow();
     buildDecorMesh(world, glow);
-    expect(glow.indices.length / 3).toBe(12); // one box of six panels
-    expect(glow.positions.length / 3).toBe(24);
+    expect(glow.indices.length / 3).toBe(12 + 120 + 14 + 2); // a box of six panels, the ground pool, the light cone and the halo
+    expect(glow.positions.length / 3).toBe(24 + 73 + 15 + 4);
     expect(glow.thresholds.every((value) => value === 0)).toBe(true);
   });
 });
@@ -196,5 +196,24 @@ describe('building windows light at night', () => {
     const glow = emptyGlow();
     buildBuildingMesh(world, glow);
     expect(glow.positions).toEqual([]);
+  });
+});
+
+describe('lamp halo and cone', () => {
+  it('a halo is four corners on one point that carry their corner and size', () => {
+    const glow = emptyGlow();
+    glowHalo(glow, 1, 2, 3, 1.5, [1, 1, 1]);
+    expect(glow.positions).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]);
+    expect(glow.normals.filter((_, i) => i % 3 === 2).every((z) => z === -1.5)).toBe(true);
+    expect(glow.indices.length).toBe(6);
+  });
+
+  it('a cone is bright at the head and black on the ground', () => {
+    const glow = emptyGlow();
+    glowCone(glow, 0, 4, 0, 0, 3, [1, 1, 1]);
+    expect(glow.colors[0]).toBeGreaterThan(0);
+    expect(glow.colors.slice(3).every((value) => value === 0)).toBe(true);
+    expect(glow.positions[1]).toBe(4);
+    expect(glow.positions[4]).toBe(0);
   });
 });

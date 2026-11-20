@@ -1,6 +1,6 @@
 import { decorCard, type DecorCard } from '../engine/decor';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
-import { glowBox, LAMP_GLOW, type GlowBuffers } from './nightLights';
+import { glowBox, glowCone, glowHalo, glowPool, LAMP_GLOW, type GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
 import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
@@ -66,6 +66,11 @@ function drawProp(
         0.46,
         LAMP_GLOW,
       );
+      glowPool(glow, (x + 0.5) * CELL_METERS - half, ground + 0.08, (z + 0.5) * CELL_METERS - half, 3.8, LAMP_GLOW);
+      const lampX = (x + 0.5) * CELL_METERS - half;
+      const lampZ = (z + 0.5) * CELL_METERS - half;
+      glowCone(glow, lampX, ground + height - 0.2, lampZ, ground + 0.1, 2.8, LAMP_GLOW);
+      glowHalo(glow, lampX, ground + height - 0.2, lampZ, 1.3, LAMP_GLOW);
     }
     return;
   }

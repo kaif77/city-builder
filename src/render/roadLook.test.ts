@@ -134,6 +134,18 @@ describe('street lamps stand every 24 m on both sides of the drawn band', () => 
     expect(spots.filter((spot) => spot.side === -1).map((spot) => Math.round(spot.z))).toEqual([-3, -3, -3]);
   });
 
+  it('staggers the two rows by half a spacing so no lamp faces another', () => {
+    const spots = lampSpots(straight, { spacingMeters: 24, offsetMeters: 3.4, sides: 'both', staggered: true });
+    const right = spots.filter((spot) => spot.side === 1).map((spot) => Math.round(spot.x));
+    const left = spots.filter((spot) => spot.side === -1).map((spot) => Math.round(spot.x));
+    // Each row keeps the 24 m spacing, the rows sit 12 m apart, and the count is unchanged.
+    expect(right).toEqual([6, 30, 54]);
+    expect(left).toEqual([18, 42, 66]);
+    expect(spots.filter((spot) => spot.side === 1).length + left.length).toBeGreaterThanOrEqual(6);
+    for (const x of right) expect(left.includes(x)).toBe(false);
+    expect(ROAD_LOOK.lamp.staggered).toBe(true);
+  });
+
   it('can stand them on one side only, and skips a road too short for one', () => {
     expect(
       lampSpots(straight, { spacingMeters: 24, offsetMeters: 3.4, sides: 'left' }).every((spot) => spot.side === -1),

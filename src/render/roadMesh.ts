@@ -4,7 +4,7 @@ import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRu
 import { roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
-import { glowBox, LAMP_GLOW, type GlowBuffers } from './nightLights';
+import { glowBox, glowCone, glowHalo, glowPool, LAMP_GLOW, type GlowBuffers } from './nightLights';
 import {
   hasBays,
   hexToLinear,
@@ -674,6 +674,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         spacingMeters: lamp.spacingMeters,
         offsetMeters: Math.max(0, halfWidth - lamp.offsetMeters),
         sides: lamp.sides as 'both' | 'left' | 'right',
+        staggered: lamp.staggered === true,
       });
       /** The road's drawn height at the station nearest this point, so a lamp stands on its own deck. */
       const deckHeightNear = (x: number, z: number) => {
@@ -727,6 +728,17 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
               LAMP_GLOW,
             );
           }
+        }
+        // The light the lamp throws on the road under its head.
+        if (glow && detail === 'high') {
+          const poolX = spot.x + spot.dirZ * spot.side * lamp.armMeters * 2.3;
+          const poolZ = spot.z - spot.dirX * spot.side * lamp.armMeters * 2.3;
+          glowPool(glow, poolX - half, baseY + 0.2, poolZ - half, 4, LAMP_GLOW);
+          const headX = spot.x - spot.dirZ * spot.side * lamp.armMeters - half;
+          const headZ = spot.z + spot.dirX * spot.side * lamp.armMeters - half;
+          const headY = topY - lamp.headThicknessMeters;
+          glowCone(glow, headX, headY - 0.05, headZ, baseY + 0.15, 3.4, LAMP_GLOW, 0, 0.14, poolX - half, poolZ - half);
+          glowHalo(glow, headX, headY - 0.1, headZ, 1.5, LAMP_GLOW);
         }
       }
     }
