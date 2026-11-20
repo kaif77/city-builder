@@ -133,6 +133,8 @@
   "buildings": {
     "_note": "buildings.md §19, §20 and §21 (Phase 7, P-7.3). A building's ceiling comes from its cell's land-value band (landValue.maxHomeLevel: 2/3/4/5); shops, offices and industry stop at otherMaxLevel 3, the §19 table's own limit for them. The three timings are the owner-approved 3 / 7 / 14 days: a level is gained after growthDays at the ceiling's requirement, lost after downgradeDays without it, a need unmet for decliningDays marks the building Declining, and decliningDays + abandonedDays without relief abandons it (7 + 14 = 21). A wrong zone abandons after wrongZoneDays (zoning.md §4). capacityPerLevel is the 'each level adds capacity' rule as data.",
     "levels": {
+      "_note": "enabled: false keeps every building at level 1 (owner decision 2026-11-20: level-up is out of the MVP). Decline and abandonment still run. Set true to bring levels back.",
+      "enabled": false,
       "growthDays": 3,
       "downgradeDays": 14,
       "capacityPerLevel": 0.5,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import { buildingWrongZone } from './buildings';
@@ -11,9 +11,20 @@ import {
   capacityAtLevel,
   buildingCondition,
   maxLevelFor,
+  resetBuildingLevels,
 } from './levels';
 import { clearLandValue, computeLandValue } from './landValue';
+import { placedCard } from './placedBuildings';
 import type { ModeId, TerrainWorld } from './world';
+
+// Level-up is switched off in the data for the MVP; these tests are about the rule itself, so they turn it on.
+const levelsWere = LEVEL_RULES.levels.enabled;
+beforeAll(() => {
+  LEVEL_RULES.levels.enabled = true;
+});
+afterAll(() => {
+  LEVEL_RULES.levels.enabled = levelsWere;
+});
 
 /**
  * Levels, decline and the abandoned state (Phase 7, piece P-7.3):
@@ -245,5 +256,40 @@ describe('the abandoned state reaches the rest of the city (P-7.3 rule hookup)',
     house.state = 'abandoned';
     const after = computeLandValue(world, 1).byBuilding[house.id];
     expect(before - after).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('level-up is off for the MVP', () => {
+  it('keeps every building at level 1 and at its own floors while the flag is off', () => {
+    LEVEL_RULES.levels.enabled = false;
+    try {
+      const world = streetWorld();
+      const record = home(world, 'h1', 10);
+      const floors = record.floors;
+      for (let day = 1; day <= 40; day += 1) advanceBuildingLevels(world, 1, { day, active: () => true });
+      expect(record.level).toBe(1);
+      expect(record.floors).toBe(floors);
+    } finally {
+      LEVEL_RULES.levels.enabled = true;
+    }
+  });
+
+  it('puts a levelled-up card building back on its card floors so it draws its model again', () => {
+    const world = streetWorld();
+    const record = home(world, 'h2', 12, 4);
+    record.cardId = 'cottage';
+    record.level = 3;
+    record.floors = 5;
+    record.capacity = 40;
+    record.residents = 40;
+    world.population += 36;
+    const before = world.population;
+    expect(resetBuildingLevels(world)).toBe(1);
+    expect(record.level).toBe(1);
+    expect(record.floors).toBe(placedCard('cottage')!.floors.default);
+    expect(record.residents).toBeLessThanOrEqual(record.capacity);
+    expect(world.population).toBeLessThanOrEqual(before);
+    // Nothing left to reset.
+    expect(resetBuildingLevels(world)).toBe(0);
   });
 });

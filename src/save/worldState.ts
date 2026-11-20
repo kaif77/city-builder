@@ -9,6 +9,7 @@ import { applySavedZones, zonesToSave } from '../engine/zones';
 import { applySavedUtilities, applySavedPowerLines, powerLinesToSave, utilitiesToSave } from '../engine/utilities';
 import { applySavedServices, servicesToSave } from '../engine/services';
 import { applySavedBuildings, buildingsToSave } from '../engine/buildings';
+import { LEVEL_RULES, resetBuildingLevels } from '../engine/levels';
 import { applySavedCrime, crimeToSave } from '../engine/crime';
 import { applySavedFires, firesToSave } from '../engine/fire';
 import { applySavedHealth, healthToSave } from '../engine/health';
@@ -284,6 +285,8 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedPowerLines(world, save.powerLines);
   applySavedServices(world, save.services);
   applySavedBuildings(world, save.buildings);
+  // Level-up is off for the MVP: a city saved with levels on comes back at level 1, drawn with its models.
+  if (!LEVEL_RULES.levels.enabled) resetBuildingLevels(world);
   applySavedCrime(world, save.crime);
   applySavedFires(world, save.fires);
   applySavedHealth(world, save.health);

@@ -1,6 +1,7 @@
 import balance from '../data/balance.json';
 import { buildingDef, buildingWrongZone, type BuildingRecord } from './buildings';
 import { bandOf, landValueOf, maxHomeLevelFor } from './landValue';
+import { placedCapacity, placedCard } from './placedBuildings';
 import type { TerrainWorld } from './world';
 
 /**
@@ -86,6 +87,39 @@ function setLevel(world: TerrainWorld, building: BuildingRecord, level: number):
   if (building.residents < capacity || building.jobs < capacity) building.moveInLeft = 1;
 }
 
+/**
+ * Put every levelled-up building back to level 1 (used while level-up is switched off, so a city saved
+ * with levels on loses nothing it cannot draw). A card building returns to its card's own floors, so it
+ * draws its model again; its capacity follows, and anyone who no longer fits leaves.
+ * Returns how many buildings changed.
+ */
+export function resetBuildingLevels(world: TerrainWorld): number {
+  let changed = 0;
+  for (const building of world.buildings) {
+    if ((building.level ?? 1) <= 1) continue;
+    const card = building.cardId ? placedCard(building.cardId) : undefined;
+    const def = buildingDef(building.typeId, building.densityId);
+    building.level = 1;
+    building.levelUpDays = 0;
+    building.levelDownDays = 0;
+    if (card) {
+      building.floors = card.floors.default;
+      building.capacity = placedCapacity(card, building.cells.length, building.floors);
+    } else if (def) {
+      building.floors = def.floors;
+      building.capacity = capacityAtLevel(building, 1);
+    }
+    if (building.residents > building.capacity) {
+      world.population = Math.max(0, world.population - (building.residents - building.capacity));
+      building.residents = building.capacity;
+    }
+    if (building.jobs > building.capacity) building.jobs = building.capacity;
+    changed += 1;
+  }
+  if (changed > 0) world.touchBuildings();
+  return changed;
+}
+
 /** Abandon a building: everybody leaves, and the state itself is the warning. */
 export function abandonBuilding(world: TerrainWorld, building: BuildingRecord, day: number): void {
   if (building.state === 'abandoned') return;
@@ -115,6 +149,7 @@ export function advanceBuildingLevels(
   if (!Number.isFinite(days) || days <= 0) return events;
   const rules = LEVEL_RULES;
   let changed = false;
+  if (!rules.levels.enabled && resetBuildingLevels(world) > 0) changed = true;
 
   for (const building of [...world.buildings]) {
     if (building.state === 'abandoned' || building.state === 'constructing') continue;
@@ -151,6 +186,12 @@ export function advanceBuildingLevels(
       continue;
     }
 
+    // Level-up is out of the MVP (owner decision 2026-11-20): buildings stay at level 1 unless the flag is on.
+    if (!rules.levels.enabled) {
+      building.levelUpDays = 0;
+      building.levelDownDays = 0;
+      continue;
+    }
     const landValue = landValueOf(world, building);
     const ceiling = maxLevelFor(building, landValue);
     if (met && building.level < ceiling) {

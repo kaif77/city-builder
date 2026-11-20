@@ -141,7 +141,8 @@ describe('a sample city for fifty game years (P-5.8)', () => {
       expect(Number.isFinite(land.average)).toBe(true);
       expect(land.average).toBeGreaterThanOrEqual(0);
       expect(land.average).toBeLessThanOrEqual(balanceData.landValue.max);
-      expect(world.buildings.some((building) => building.level > 1)).toBe(true);
+      // Level-up is out of the MVP (balance.json buildings.levels.enabled = false): everything stays level 1.
+      expect(world.buildings.every((building) => building.level === 1)).toBe(true);
       const progression = progressionOf(world);
       expect(progression.unlocked.length).toBeGreaterThan(0);
       expect(progression.stage).not.toBe('hamlet');
