@@ -94,6 +94,8 @@ interface Props extends SceneHandlers {
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
   focus?: { x: number; z: number; zoom: number; signal: number };
+  /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
+  onZoom?: (zoom: number) => void;
 }
 
 interface SceneHooks {
@@ -1114,6 +1116,8 @@ export function CityScene(props: Props) {
       yaw: Math.PI * 0.22,
     };
     let needsDraw = true;
+    let lastZoomReport = 0;
+    let lastZoom = rig.zoom;
     const groundAtScene = (x: number, z: number) => {
       const cx = (x + half) / m;
       const cz = (z + half) / m;
@@ -1672,6 +1676,12 @@ export function CityScene(props: Props) {
         renderer.render(scene, camera);
         lastDraw = now;
         needsDraw = false;
+      }
+      // Ambience follows the camera distance, reported a few times a second, not per frame.
+      if (now - lastZoomReport >= 250 && Math.abs(rig.zoom - lastZoom) > 1) {
+        lastZoomReport = now;
+        lastZoom = rig.zoom;
+        propsRef.current.onZoom?.(rig.zoom);
       }
       frame = requestAnimationFrame(animate);
     };

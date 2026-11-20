@@ -65,6 +65,15 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     const scene = page.locator('[data-quality]');
     await expect(scene).toHaveAttribute('data-quality', 'medium', { timeout: 30_000 });
 
+    // F2 mutes the four channels (M is Budget, Shift+M is road side) and says so.
+    await page.keyboard.press('F2');
+    await expect(page.getByText('Sound off')).toBeVisible();
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('terra-nova.preferences') ?? '{}').audio.muted),
+    ).toBe(true);
+    await page.keyboard.press('F2');
+    await expect(page.getByText('Sound on')).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 

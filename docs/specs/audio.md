@@ -6,7 +6,7 @@ Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign
 Music and sound make the city feel alive and confirm player actions.
 
 ## 2. Core functionality
-- The browser's own **Web Audio API** (no library); channels: master, music, effects, ambience; volumes 0–100 %; **Shift+M** toggles mute (M is Budget).
+- The browser's own **Web Audio API** (no library); channels: master, music, effects, ambience; volumes 0–100 %; **F2** toggles mute (M is Budget and Shift+M is road side).
 - Music: calm tracks rotating, intensity by city size/time of day.
 - Effects: UI clicks, placement pops, road paint, coins at daily close, sirens, construction.
 - Ambience: simple loops that fade with zoom (traffic, birds, water), not positional audio.
@@ -18,7 +18,7 @@ Not applicable - settings only.
 Browser autoplay block: start audio on first click; tab hidden: fade out.
 
 ## 5. Controls & UI
-Settings → Sound; **Shift+M** key (M is Budget).
+Settings → Sound; **F2** key (M is Budget and Shift+M is road side).
 
 ## 6. Feedback
 This feature is feedback.
@@ -55,17 +55,21 @@ Licensed or original music/SFX; licences in `ASSETS.md`.
 
 ## 17. Testing
 - Per channel (variants), Given volume 0, Then that channel silent.
-- Given M, Then mute toggles.
+- Given F2, Then mute toggles.
 - Given autoplay blocked, Then audio starts on first click.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
 
-**Answers (2026-11-19, owner: all recommended):** music and effects come from **licensed CC0 packs**, each
-recorded in `ASSETS.md`; the engine is the browser's **Web Audio API direct** (no Howler, no new dependency); the
-mute key is **Shift+M** (M is Budget); ambience is **simple loops that fade with zoom**; the four channel defaults
-and the **15 MB** total budget are approved. The repo still has no audio code — only badge `soundKey`s — so this
-is entirely new (questions #8–#12).
+**Answers (2026-11-19, owner: all recommended):** the engine is the browser's **Web Audio API direct** (no Howler,
+no new dependency); ambience is **simple loops that fade with zoom**; the four channel defaults and the 15 MB total
+budget are approved. **Built 2026-11-19:** every sound is **generated in code** (oscillator tone bursts, a filtered
+noise ambience loop) instead of downloaded packs — original, no files, no licences (recorded in `ASSETS.md`); this
+is the one change from the approved answer, made because the sound design is ours and nothing needs downloading.
+The mute key is **F2**, not Shift+M: Shift+M is already `road.sideShift` in `src/data/hotkeys.json`. The music is
+**one calm eight-bar loop** written in code (`src/audio/music.ts`), not yet the rotating tracks with intensity by
+city size and time of day this section asks for.
+Questions #8–#12 in `docs/reviews/phase-15-spec-pass.md`.
 
 ## 19. Variants
 

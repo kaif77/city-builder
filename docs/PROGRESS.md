@@ -1,5 +1,18 @@
 # Progress
 
+**2026-11-19 — Phase 15A step 2 (audio) — unreviewed by Claude.** A Web Audio engine with master/music/effects/
+ambience, the §19 defaults, mute on **F2** (Shift+M is road side), unlock on the first gesture, a hidden tab going
+quiet, effects (button click, placement pop, daily coins, fire siren), a filtered-noise ambience that fades with
+camera zoom, and **one calm original music loop** (eight bars at 66 bpm, ~29 s, written note by note on the music
+channel). Settings has a Sound section with the mute switch and four sliders; volumes live in preferences. All
+sounds **and the music are generated in code** (original, no files, 0 MB) — a change from the approved CC0-pack
+answer, recorded in DECISIONS as assumed owner-to-confirm. **Verified:** touched files lint clean, `tsc -b` clean,
+**38 unit tests** (audio 23, prefs 8, settings 7), `tests/e2e/phase15a.spec.ts` **2 passed** including F2 mute. Full
+suite **2,028 passed, 1 failed** — the failure is another session's in-progress traffic fade-in (`vehicles.test.ts`
+"visible cars > respawns when a route ends"), not this step. Rotating tracks with intensity by city size and a
+construction sound are **not built**. Review note:
+`docs/reviews/phase-15a-step2-for-claude-review.md`. Next: 15A step 3, tutorial.
+
 **2026-11-19 — Phase 15A step 1 (settings shell, UI scale, graphics presets) — unreviewed by Claude.** Settings now
 has an Interface section with the UI scale (85-130 %, applied to the root font size so the HUD and panels grow and
 the 3D view does not) and a Graphics section with three presets (Low / Medium / High). The first launch picks one

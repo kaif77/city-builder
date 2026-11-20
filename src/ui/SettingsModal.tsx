@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Language } from '../i18n';
 import { GRAPHICS_PRESETS, type QualityPreset } from '../render/quality';
+import { AUDIO_CHANNELS, clampVolume, type AudioChannel, type AudioVolumes } from '../audio/mixer';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP } from '../prefs';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -11,6 +12,8 @@ interface Props {
   onUiScale: (scale: number) => void;
   graphics: QualityPreset;
   onGraphics: (preset: QualityPreset) => void;
+  audio: AudioVolumes;
+  onAudio: (volumes: AudioVolumes) => void;
   onClose: () => void;
 }
 
@@ -20,6 +23,13 @@ const PRESET_LABELS: Record<QualityPreset, string> = {
   high: 'settings.graphicsHigh',
 };
 
+const CHANNEL_LABELS: Record<AudioChannel, string> = {
+  master: 'settings.master',
+  music: 'settings.music',
+  effects: 'settings.effects',
+  ambience: 'settings.ambience',
+};
+
 export function SettingsModal({
   language,
   onLanguage,
@@ -27,9 +37,13 @@ export function SettingsModal({
   onUiScale,
   graphics,
   onGraphics,
+  audio,
+  onAudio,
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const setChannel = (channel: AudioChannel, value: number) =>
+    onAudio({ ...audio, [channel]: clampVolume(value) });
   return (
     <div className="overlay" role="dialog" aria-modal="true" data-testid="settings-modal">
       <div className="modal">
@@ -76,6 +90,41 @@ export function SettingsModal({
             ))}
           </div>
           <p className="settings-hint">{t('settings.graphicsHint')}</p>
+        </section>
+        <section className="settings-section">
+          <h3>{t('settings.sound')}</h3>
+          <div className="settings-row">
+            <label htmlFor="settings-audio-mute">{t('settings.mute')}</label>
+            <button
+              id="settings-audio-mute"
+              type="button"
+              className={audio.muted ? 'chip active' : 'chip'}
+              aria-pressed={audio.muted}
+              onClick={() => onAudio({ ...audio, muted: !audio.muted })}
+              data-testid="settings-audio-mute"
+            >
+              {audio.muted ? t('settings.muted') : t('settings.soundOn')}
+            </button>
+            <span className="settings-value">{audio.muted ? '0%' : `${audio.master}%`}</span>
+          </div>
+          {AUDIO_CHANNELS.map((channel) => (
+            <div className="settings-row" key={channel}>
+              <label htmlFor={`settings-audio-${channel}`}>{t(CHANNEL_LABELS[channel])}</label>
+              <input
+                id={`settings-audio-${channel}`}
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={audio[channel]}
+                disabled={channel !== 'master' && audio.muted}
+                onChange={(event) => setChannel(channel, Number(event.target.value))}
+                data-testid={`settings-audio-${channel}`}
+              />
+              <span className="settings-value">{channel === 'master' ? audio.master : audio[channel]}%</span>
+            </div>
+          ))}
+          <p className="settings-hint">{t('settings.audioHint')}</p>
         </section>
       </div>
     </div>

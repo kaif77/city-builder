@@ -1,11 +1,14 @@
 import { isEnabledLanguage, type Language } from './i18n';
 import { isGraphicsPreset, type QualityPreset } from './render/quality';
+import { DEFAULT_AUDIO, normalizeAudio, type AudioVolumes } from './audio/mixer';
 
 export interface Preferences {
   language: Language;
   uiScale: number;
   /** The chosen graphics preset; null until the first launch picks one from the device. */
   graphics: QualityPreset | null;
+  /** The four channel volumes and mute (audio.md §10). */
+  audio: AudioVolumes;
 }
 
 export const UI_SCALE_MIN = 85;
@@ -13,7 +16,7 @@ export const UI_SCALE_MAX = 130;
 export const UI_SCALE_STEP = 5;
 
 const STORAGE_KEY = 'terra-nova.preferences';
-const DEFAULTS: Preferences = { language: 'en', uiScale: 100, graphics: null };
+const DEFAULTS: Preferences = { language: 'en', uiScale: 100, graphics: null, audio: { ...DEFAULT_AUDIO } };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -46,7 +49,8 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
       ? clampUiScale(parsed.uiScale)
       : DEFAULTS.uiScale;
     const graphics = isGraphicsPreset(parsed.graphics) ? parsed.graphics : DEFAULTS.graphics;
-    return { language, uiScale, graphics };
+    const audio = normalizeAudio(parsed.audio);
+    return { language, uiScale, graphics, audio };
   } catch {
     return { ...DEFAULTS };
   }

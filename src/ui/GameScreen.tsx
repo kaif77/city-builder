@@ -352,6 +352,8 @@ import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
 import { Ticker } from './Ticker';
 import type { QualityPreset } from '../render/quality';
+import { audio } from '../audio';
+import { ambienceForZoom, type AudioVolumes } from '../audio/mixer';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -368,6 +370,9 @@ interface Props {
   /** Settings → Graphics: the preset the 3D scene uses. */
   graphics: QualityPreset;
   onGraphics: (preset: QualityPreset) => void;
+  /** Settings → Sound: the four volumes and mute. */
+  audio: AudioVolumes;
+  onAudio: (volumes: AudioVolumes) => void;
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
@@ -418,6 +423,8 @@ export function GameScreen({
   onUiScale,
   graphics,
   onGraphics,
+  audio: audioVolumes,
+  onAudio,
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
@@ -842,6 +849,12 @@ export function GameScreen({
     setToast(text);
     setToastFocus(focus ?? null);
   }, []);
+
+  // A fire alarm gets its siren once per alert (the engine throttles repeats).
+  const alertKind = disasterAlert?.kind;
+  useEffect(() => {
+    if (alertKind === 'fire') audio.effect('siren');
+  }, [alertKind]);
 
   /** Save the live city (Ctrl+S and the pause menu's Save), and say what happened. */
   const performSave = useCallback(() => {
@@ -1308,6 +1321,7 @@ export function GameScreen({
       const command = lotDecayCommand(world, cells);
       if (!command) return 0;
       busRef.current.execute(command);
+      audio.effect('place');
       showToast(t('toast.zoneDecayed', { tiles: cells.length }));
       afterHistory();
       return cells.length;
@@ -1543,6 +1557,7 @@ export function GameScreen({
       setPaused(true);
     }
     if (!closed) return;
+    audio.effect('coins');
     // City Hall posts the day's books instead of a toast (owner answer 2026-11-18: the feed takes
     // over the world's announcements, so a day is reported once).
     emitFeed(world, {
@@ -2254,6 +2269,7 @@ export function GameScreen({
         return;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       const name = String(t(plan.card.nameKey));
       showToast(
         plan.delta > 0
@@ -2285,6 +2301,7 @@ export function GameScreen({
       const command = placeUtilityCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       afterHistory();
       showToast(t('toast.utilityPlaced', { name: t(plan.card.nameKey) }));
       refreshPreviewNow();
@@ -2333,6 +2350,7 @@ export function GameScreen({
       const command = placeServiceCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       afterHistory();
       showToast(
         plan.price > 0
@@ -2450,6 +2468,7 @@ export function GameScreen({
         return;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       afterHistory();
       showToast(t('toast.powerLine', { n: plan.cells.length }));
       refreshPreviewNow();
@@ -2683,6 +2702,7 @@ export function GameScreen({
         return;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
       showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
       afterHistory();
@@ -2700,6 +2720,7 @@ export function GameScreen({
         return false;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       if (world.treasury === null) {
         showToast(
           t(plan.removing ? 'toast.roundaboutRemoved' : 'toast.roundaboutBuilt', {
@@ -2808,6 +2829,7 @@ export function GameScreen({
           },
         };
         busRef.current.execute(command);
+      audio.effect('place');
         showToast(t('msg.bulldoze.noRefund'));
         afterHistory();
         return;
@@ -2820,6 +2842,7 @@ export function GameScreen({
         return;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       if (plan.roundaboutRemoved) {
         showToast(
           t('toast.roundaboutRemoved', {
@@ -2847,6 +2870,7 @@ export function GameScreen({
         return;
       }
       busRef.current.execute(command);
+      audio.effect('place');
       if (plan.roundaboutRemoved) {
         showToast(
           t('toast.roundaboutRemoved', {
@@ -2961,6 +2985,7 @@ export function GameScreen({
       const command = parkAreaCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       showToast(
         plan.price > 0 && world.treasury !== null
           ? t('toast.parksFilled', { count: plan.blocks.length, cost: formatMoney(plan.price) })
@@ -2998,6 +3023,7 @@ export function GameScreen({
       const command = zoneCommand(world, plan);
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       const picked = zoneAtValue(value);
       if (picked) {
         showToast(
@@ -3031,6 +3057,7 @@ export function GameScreen({
       const command = districtCommand(world, plan);
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       showToast(
         t(target === 0 ? 'cmd.districtCleared' : 'cmd.district'),
       );
@@ -3092,6 +3119,7 @@ export function GameScreen({
       const command = decorCommand(world, plan);
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       markCatalogueSeen(world, `decor:${cardId}`);
       showToast(
         plan.price > 0
@@ -3147,6 +3175,7 @@ export function GameScreen({
       const command = surfaceCommand(world, plan);
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       showToast(
         plan.price > 0
           ? t('toast.surfacePainted', { n: plan.cells.length, cost: formatMoney(plan.price) })
@@ -3191,6 +3220,7 @@ export function GameScreen({
       const command = landmarkCommand(world, plan, clockRef.current.day);
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       markCatalogueSeen(world, `landmark:${cardId}`);
       showToast(
         plan.price > 0
@@ -3430,6 +3460,7 @@ export function GameScreen({
         const command = stretchCommand(world, plan);
         if (!command) return;
         busRef.current.execute(command);
+      audio.effect('place');
         const name = String(t(plan.card.nameKey));
         const grew = plan.kind === 'wing' ? 'toast.buildingWing' : 'toast.buildingStretched';
         const shrank = plan.kind === 'cut' ? 'toast.buildingCut' : 'toast.buildingStretchedBack';
@@ -3460,6 +3491,7 @@ export function GameScreen({
       const command = placeCommand(world, plan, { day: clockRef.current.day, mode: world.meta.mode });
       if (!command) return;
       busRef.current.execute(command);
+      audio.effect('place');
       const name = String(t(card.nameKey));
       showToast(
         plan.price > 0
@@ -4482,6 +4514,13 @@ export function GameScreen({
         cycleRoadShape();
         return;
       }
+      if (action === 'system.mute') {
+        event.preventDefault();
+        const next = audio.toggleMute();
+        onAudio(next);
+        showToast(t(next.muted ? 'audio.muted' : 'audio.unmuted'));
+        return;
+      }
       if (action === 'system.pause') {
         event.preventDefault();
         setPaused((value) => !value);
@@ -4547,6 +4586,9 @@ export function GameScreen({
     handleUndo,
     handleRedo,
     chooseCategory,
+    onAudio,
+    showToast,
+    t,
     finishStroke,
     stepBrush,
     arcStepBack,
@@ -5090,6 +5132,7 @@ export function GameScreen({
       <CityScene
         key={graphics}
         preset={graphics}
+        onZoom={(zoom) => audio.setAmbience(ambienceForZoom(zoom))}
         world={world}
         revision={revision}
         armedTool={armedTool}
@@ -6058,6 +6101,8 @@ export function GameScreen({
           onUiScale={onUiScale}
           graphics={graphics}
           onGraphics={onGraphics}
+          audio={audioVolumes}
+          onAudio={onAudio}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

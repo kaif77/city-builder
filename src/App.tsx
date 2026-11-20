@@ -9,6 +9,8 @@ import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
 import { applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
 import { detectPreset, type QualityPreset } from './render/quality';
+import { audio } from './audio';
+import type { AudioVolumes } from './audio/mixer';
 import { freshCityId, type CityRecord } from './save/album';
 import { loadProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
@@ -66,6 +68,34 @@ export default function App() {
     applyUiScale(preferences.uiScale);
   }, [preferences.uiScale]);
 
+  // Audio §2: the four channels follow the saved volumes (mute included).
+  useEffect(() => {
+    audio.setVolumes(preferences.audio);
+  }, [preferences.audio]);
+
+  // Audio §4: the browser blocks sound until a gesture, and a hidden tab goes quiet.
+  useEffect(() => {
+    const unlock = () => {
+      audio.unlock();
+    };
+    const onVisibility = () => audio.setHidden(document.hidden);
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const button = target?.closest('button');
+      if (button && !(button as HTMLButtonElement).disabled) audio.effect('click');
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+
   // Graphics §2: the first launch picks a preset from the device, once, and keeps it.
   useEffect(() => {
     if (preferences.graphics) return;
@@ -101,6 +131,15 @@ export default function App() {
   const handleGraphics = useCallback(
     (graphics: QualityPreset) => {
       const next = { ...preferences, graphics };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleAudio = useCallback(
+    (audioVolumes: AudioVolumes) => {
+      const next = { ...preferences, audio: audioVolumes };
       setPreferences(next);
       savePreferences(next);
     },
@@ -230,6 +269,8 @@ export default function App() {
           onUiScale={handleUiScale}
           graphics={preferences.graphics ?? 'high'}
           onGraphics={handleGraphics}
+          audio={preferences.audio}
+          onAudio={handleAudio}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -247,6 +288,8 @@ export default function App() {
           onUiScale={handleUiScale}
           graphics={preferences.graphics ?? 'high'}
           onGraphics={handleGraphics}
+          audio={preferences.audio}
+          onAudio={handleAudio}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -281,6 +324,8 @@ export default function App() {
           onUiScale={handleUiScale}
           graphics={preferences.graphics ?? 'high'}
           onGraphics={handleGraphics}
+          audio={preferences.audio}
+          onAudio={handleAudio}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
+import { DEFAULT_AUDIO } from '../audio/mixer';
 import { SettingsModal } from './SettingsModal';
 
 const i18n = createI18n();
@@ -16,6 +17,8 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onUiScale: vi.fn(),
     graphics: 'high' as const,
     onGraphics: vi.fn(),
+    audio: { ...DEFAULT_AUDIO },
+    onAudio: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -47,6 +50,27 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     expect(slider.max).toBe('130');
     fireEvent.change(slider, { target: { value: '115' } });
     expect(props.onUiScale).toHaveBeenCalledWith(115);
+  });
+
+  it('shows the four sound levels at the spec defaults', () => {
+    renderModal();
+    expect((screen.getByTestId('settings-audio-master') as HTMLInputElement).value).toBe('100');
+    expect((screen.getByTestId('settings-audio-music') as HTMLInputElement).value).toBe('70');
+    expect((screen.getByTestId('settings-audio-effects') as HTMLInputElement).value).toBe('100');
+    expect((screen.getByTestId('settings-audio-ambience') as HTMLInputElement).value).toBe('80');
+    expect(screen.getByTestId('settings-audio-mute').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('reports a moved channel and keeps the others', () => {
+    const props = renderModal();
+    fireEvent.change(screen.getByTestId('settings-audio-music'), { target: { value: '45' } });
+    expect(props.onAudio).toHaveBeenCalledWith({ ...DEFAULT_AUDIO, music: 45 });
+  });
+
+  it('mutes without losing the levels', () => {
+    const props = renderModal({ audio: { ...DEFAULT_AUDIO, music: 30 } });
+    fireEvent.click(screen.getByTestId('settings-audio-mute'));
+    expect(props.onAudio).toHaveBeenCalledWith({ ...DEFAULT_AUDIO, music: 30, muted: true });
   });
 
   it('keeps the language picker and the close button', () => {

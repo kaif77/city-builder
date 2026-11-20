@@ -21,6 +21,7 @@
     "tools.layers": "i",
     "tools.budget": "m",
     "system.pause": "p",
+    "system.mute": "f2",
     "system.undo": "mod+z",
     "system.redo": "mod+y",
     "system.help": "f1",

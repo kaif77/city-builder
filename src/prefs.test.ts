@@ -13,14 +13,31 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('preferences', () => {
-  it('defaults to English, 100% scale and no graphics choice yet', () => {
-    expect(loadPreferences(memoryStorage())).toEqual({ language: 'en', uiScale: 100, graphics: null });
+  it('defaults to English, 100% scale, no graphics choice yet and the spec audio levels', () => {
+    expect(loadPreferences(memoryStorage())).toEqual({
+      language: 'en',
+      uiScale: 100,
+      graphics: null,
+      audio: { master: 100, music: 70, effects: 100, ambience: 80, muted: false },
+    });
   });
 
-  it('saves and reloads the language, the scale and the graphics preset', () => {
+  it('saves and reloads the language, the scale, the graphics preset and the audio levels', () => {
     const storage = memoryStorage();
-    savePreferences({ language: 'en', uiScale: 110, graphics: 'medium' }, storage);
-    expect(loadPreferences(storage)).toEqual({ language: 'en', uiScale: 110, graphics: 'medium' });
+    const audio = { master: 90, music: 40, effects: 100, ambience: 0, muted: true };
+    savePreferences({ language: 'en', uiScale: 110, graphics: 'medium', audio }, storage);
+    expect(loadPreferences(storage)).toEqual({ language: 'en', uiScale: 110, graphics: 'medium', audio });
+  });
+
+  it('repairs stored audio levels instead of trusting them', () => {
+    const storage = memoryStorage({
+      'terra-nova.preferences': JSON.stringify({ audio: { master: 500, effects: 'loud', muted: true } }),
+    });
+    const prefs = loadPreferences(storage);
+    expect(prefs.audio.master).toBe(100);
+    expect(prefs.audio.effects).toBe(100);
+    expect(prefs.audio.music).toBe(70);
+    expect(prefs.audio.muted).toBe(true);
   });
 
   it('falls back to English when a stored language is not enabled yet', () => {

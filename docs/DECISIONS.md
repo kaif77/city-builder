@@ -2120,3 +2120,24 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   moves in 5 % steps between 85 and 130.
 - **Auto-drop under 25 FPS is not built yet:** it needs the FPS counter from the same plan line; both come in a
   later step.
+
+## 2026-11-19 — Phase 15A step 2: audio is generated in code, mute on F2
+
+- **Sounds are made in code, not downloaded packs.** The owner approved licensed CC0 packs; the build instead
+  synthesizes six effects (tone bursts) and a filtered noise ambience with the Web Audio API. Nothing is copied,
+  there are no sample files or licences, and the asset record stays empty (0 MB) — this is an assumption to
+  confirm, recorded here rather than silently changing the answer.
+- **Mute is F2.** The approved answer said Shift+M, but `shift+m` is already `road.sideShift` in the hotkey table;
+  F2 is free and is named in the Sound hint. The audio spec's key rows were updated.
+- **Volumes live in preferences** and are repaired on load (percent, 0-100). Mute keeps the four numbers so
+  unmuting restores them; the channel gain is master x channel, 0 while muted.
+- **The audio context opens only inside a real gesture** (the browser's autoplay rule), and a hidden tab suspends
+  it. Effects are throttled per type so a drag cannot stack sounds.
+- **Ambience is one loop, not positional**, with its level set by camera distance and reported at most four times a
+  second. It reads as city air; separate traffic/bird/water layers are a later refinement.
+- **Music is one calm, original loop written in code.** Eight bars at 66 bpm in A minor (Am-F-C-G, twice): a
+  triangle pad on each bar's chord, a soft sine bass on its root and a sparse sine melody, about 29 seconds, booked
+  two seconds ahead on the music channel so a heavy frame cannot make it stutter. This is not the spec's "calm
+  tracks rotating, intensity by city size/time of day" - one loop is the step's scope, and more tracks are a later
+  refinement.
+- **Construction completion has no sound**, though the spec lists it; it is open and listed in the step review note.

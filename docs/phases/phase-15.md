@@ -37,7 +37,7 @@ Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B
 | Step | What | Status |
 | --- | --- | --- |
 | 1 | Settings shell, UI scale on the HUD and panels, three graphics presets | **done 2026-11-19, unreviewed by Claude** |
-| 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience | next |
+| 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience, one music loop | **done 2026-11-19, unreviewed by Claude** (one loop, not rotating tracks) |
 | 3 | Tutorial: ten steps, guide card, Show me | next |
 | 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | |
 | 5 | Photo mode and day/night polish | |

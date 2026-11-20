@@ -338,7 +338,20 @@
     "graphicsHint": "Picked for this device the first time. Lower it if the game feels slow.",
     "graphicsLow": "Low",
     "graphicsMedium": "Medium",
-    "graphicsHigh": "High"
+    "graphicsHigh": "High",
+    "sound": "Sound",
+    "mute": "Sound",
+    "soundOn": "On",
+    "muted": "Muted",
+    "master": "Master",
+    "music": "Music",
+    "effects": "Effects",
+    "ambience": "City sounds",
+    "audioHint": "Silence everything with F2. Music, effects and city sounds keep their own levels."
+  },
+  "audio": {
+    "muted": "Sound off",
+    "unmuted": "Sound on"
   },
   "preview": {
     "allowed": "OK to build here",
