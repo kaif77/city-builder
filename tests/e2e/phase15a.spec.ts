@@ -49,11 +49,21 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     );
     expect(savedGraphics).toBe('medium');
 
+    // Accessibility §2: a colour mode saves and its preview follows it.
+    await page.getByTestId('settings-color-tritan').click();
+    await expect(page.getByTestId('settings-color-preview')).toHaveAttribute('data-mode', 'tritan');
+    expect(
+      await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('terra-nova.preferences') ?? '{}').colorMode,
+      ),
+    ).toBe('tritan');
+
     // Both survive a reload.
     await page.reload();
     await page.getByTestId('open-settings').click();
     await expect(page.getByTestId('settings-ui-scale')).toHaveValue('130');
     await expect(page.getByTestId('settings-graphics-medium')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('settings-color-tritan')).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId('settings-close').click();
     await expect(page.getByTestId('settings-modal')).toBeHidden();
 
@@ -64,6 +74,8 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await page.getByTestId('wizard-build').click();
     const scene = page.locator('[data-quality]');
     await expect(scene).toHaveAttribute('data-quality', 'medium', { timeout: 30_000 });
+    // The colour mode reaches the renderer's own record of the scene it built.
+    await expect(page.getByTestId('city-canvas')).toHaveAttribute('data-color-mode', 'tritan');
 
     // F2 mutes the four channels (M is Budget, Shift+M is road side) and says so.
     await page.keyboard.press('F2');
@@ -103,6 +115,112 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a key can be remapped, a collision swaps, and the keyboard alone runs Settings', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('open-settings').click();
+    const roads = page.getByTestId('settings-key-tools.roads');
+    await expect(roads).toHaveAttribute('data-binding', 't');
+
+    // K belongs to Parks: the conflict asks first, then applies both keys in one swap.
+    await roads.click();
+    await page.keyboard.press('k');
+    await expect(page.getByTestId('settings-key-conflict')).toBeVisible();
+    await page.getByTestId('settings-key-swap').click();
+    await expect(roads).toHaveAttribute('data-binding', 'k');
+    await expect(page.getByTestId('settings-key-tools.parks')).toHaveAttribute('data-binding', 't');
+
+    // Esc only cancels the capture (accessibility.md §4): it is never assigned, and the dialog stays.
+    await roads.click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-modal')).toBeVisible();
+    await expect(roads).toHaveAttribute('data-binding', 'k');
+
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('terra-nova.preferences') ?? '{}').keymap,
+    );
+    expect(saved['tools.roads']).toBe('k');
+    expect(saved['tools.parks']).toBe('t');
+
+    // Keyboard-only path: Esc closes, focus returns to the opener, Enter reopens, Tab moves inside.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-modal')).toBeHidden();
+    await expect(page.getByTestId('open-settings')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('settings-modal')).toBeVisible();
+    await expect(page.getByTestId('settings-close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('settings-close')).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-modal')).toBeHidden();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('the road profile, the road side and the camera read the saved key map', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    // A map saved before the first frame: the road keys move off V and M, the camera off W.
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'terra-nova.preferences',
+        JSON.stringify({ keymap: { 'road.profile': '8', 'road.side': '9', 'camera.forward': 'arrowup' } }),
+      );
+    });
+    await page.goto('/');
+    await page.getByTestId('new-city').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-build').click();
+    await expect(page.locator('[data-quality]')).toBeVisible({ timeout: 30_000 });
+
+    // Camera: the remapped key pans and the key it gave up no longer does.
+    type Rig = { rig: { targetX: number; targetZ: number } };
+    const rig = () =>
+      page.evaluate(() => {
+        const r = (window as unknown as { __terra: Rig }).__terra.rig;
+        return { x: r.targetX, z: r.targetZ };
+      });
+    const home = await rig();
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('ArrowUp');
+    await page.waitForTimeout(400);
+    const panned = await rig();
+    expect(Math.hypot(panned.x - home.x, panned.z - home.z)).toBeGreaterThan(10);
+    await page.keyboard.down('w');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('w');
+    const stayed = await rig();
+    expect(Math.hypot(stayed.x - panned.x, stayed.z - panned.z)).toBeLessThan(2);
+
+    // Road: the height profile answers to 8 and the side treatment to 9.
+    const road = () =>
+      page.evaluate(() => {
+        const hook = (window as unknown as { __terraRoad: { profile: string; side: string } }).__terraRoad;
+        return { profile: hook.profile, side: hook.side };
+      });
+    await page.keyboard.press('t');
+    const before = await road();
+    await page.keyboard.press('8');
+    await expect.poll(async () => (await road()).profile).not.toBe(before.profile);
+    await page.keyboard.press('9');
+    await expect.poll(async () => (await road()).side).not.toBe(before.side);
+
+    // V is the Yard panel's own key again and M the Budget panel's: neither touches the road.
+    const afterRemap = await road();
+    await page.keyboard.press('v');
+    expect((await road()).profile).toBe(afterRemap.profile);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('t');
+    await page.keyboard.press('m');
+    await expect(page.locator('[data-panel="budget"]')).toBeVisible();
+    expect((await road()).side).toBe(afterRemap.side);
+
     expect(errors).toEqual([]);
   });
 });

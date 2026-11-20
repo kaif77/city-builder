@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UI_SCALE_MAX, UI_SCALE_MIN, applyUiScale, clampUiScale, loadPreferences, savePreferences } from './prefs';
+import { DEFAULT_KEYMAP } from './ui/keymap';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -19,14 +20,24 @@ describe('preferences', () => {
       uiScale: 100,
       graphics: null,
       audio: { master: 100, music: 70, effects: 100, ambience: 80, muted: false },
+      colorMode: 'normal',
+      keymap: DEFAULT_KEYMAP,
     });
   });
 
   it('saves and reloads the language, the scale, the graphics preset and the audio levels', () => {
     const storage = memoryStorage();
     const audio = { master: 90, music: 40, effects: 100, ambience: 0, muted: true };
-    savePreferences({ language: 'en', uiScale: 110, graphics: 'medium', audio }, storage);
-    expect(loadPreferences(storage)).toEqual({ language: 'en', uiScale: 110, graphics: 'medium', audio });
+    const keymap = { ...DEFAULT_KEYMAP, 'tools.roads': '8', 'tools.parks': 't' };
+    savePreferences({ language: 'en', uiScale: 110, graphics: 'medium', audio, colorMode: 'deutan', keymap }, storage);
+    expect(loadPreferences(storage)).toEqual({
+      language: 'en',
+      uiScale: 110,
+      graphics: 'medium',
+      audio,
+      colorMode: 'deutan',
+      keymap,
+    });
   });
 
   it('repairs stored audio levels instead of trusting them', () => {
@@ -38,6 +49,15 @@ describe('preferences', () => {
     expect(prefs.audio.effects).toBe(100);
     expect(prefs.audio.music).toBe(70);
     expect(prefs.audio.muted).toBe(true);
+  });
+
+  it('repairs an unknown colour mode and a broken key map', () => {
+    const storage = memoryStorage({
+      'terra-nova.preferences': JSON.stringify({ colorMode: 'sepia', keymap: 'roads' }),
+    });
+    const prefs = loadPreferences(storage);
+    expect(prefs.colorMode).toBe('normal');
+    expect(prefs.keymap).toEqual(DEFAULT_KEYMAP);
   });
 
   it('falls back to English when a stored language is not enabled yet', () => {

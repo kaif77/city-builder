@@ -1,9 +1,15 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '../i18n';
 import { GRAPHICS_PRESETS, type QualityPreset } from '../render/quality';
 import { AUDIO_CHANNELS, clampVolume, type AudioChannel, type AudioVolumes } from '../audio/mixer';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP } from '../prefs';
+import { ZONE_TYPES } from '../engine/zones';
+import { COLOR_MODES, COLOR_MODE_LABEL_KEYS, overlayColors, zoneColor, type ColorMode } from '../render/colorBlind';
+import { normalizeKeyEvent } from './hotkeys';
+import { KEY_GROUPS, describeBinding, remapKey, resetKeymap, type Keymap } from './keymap';
 import { LanguagePicker } from './LanguagePicker';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   language: Language;
@@ -14,6 +20,10 @@ interface Props {
   onGraphics: (preset: QualityPreset) => void;
   audio: AudioVolumes;
   onAudio: (volumes: AudioVolumes) => void;
+  colorMode: ColorMode;
+  onColorMode: (mode: ColorMode) => void;
+  keymap: Keymap;
+  onKeymap: (keymap: Keymap) => void;
   onClose: () => void;
 }
 
@@ -30,6 +40,18 @@ const CHANNEL_LABELS: Record<AudioChannel, string> = {
   ambience: 'settings.ambience',
 };
 
+/** A shape mark under every zone swatch, so the preview never relies on colour alone. */
+const PATTERN_GLYPH: Record<string, string> = { dots: '·', grid: '#', diag: '/', cross: '+' };
+
+interface Conflict {
+  keymap: Keymap;
+  binding: string;
+  other: string;
+}
+
+/** A modifier held on its own; the capture waits for the key that completes the combination. */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn']);
+
 export function SettingsModal({
   language,
   onLanguage,
@@ -39,17 +61,61 @@ export function SettingsModal({
   onGraphics,
   audio,
   onAudio,
+  colorMode,
+  onColorMode,
+  keymap,
+  onKeymap,
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(dialogRef, onClose);
+  const [capturing, setCapturing] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  /** Where focus goes back to when the swap question is answered, so the list is not lost. */
+  const captureButtonRef = useRef<HTMLButtonElement | null>(null);
+  const settleConflict = () => {
+    setConflict(null);
+    captureButtonRef.current?.focus();
+  };
+
   const setChannel = (channel: AudioChannel, value: number) =>
     onAudio({ ...audio, [channel]: clampVolume(value) });
+
+  // A remap captures the next key press. Esc cancels the capture (and is never assignable).
+  useEffect(() => {
+    if (!capturing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Ctrl+Z is pressed one key at a time: a modifier on its own is not an answer, so the capture
+      // stays open and the next key completes the combination.
+      if (MODIFIER_KEYS.has(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape' || event.key === 'Esc') {
+        setCapturing(null);
+        return;
+      }
+      const result = remapKey(keymap, capturing, normalizeKeyEvent(event));
+      setCapturing(null);
+      if (!result) return;
+      if (result.swapped) {
+        setConflict({ keymap: result.keymap, binding: normalizeKeyEvent(event), other: result.swapped });
+        return;
+      }
+      onKeymap(result.keymap);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [capturing, keymap, onKeymap]);
+
+  const palette = overlayColors(colorMode);
+
   return (
-    <div className="overlay" role="dialog" aria-modal="true" data-testid="settings-modal">
+    <div className="overlay" role="dialog" aria-modal="true" data-testid="settings-modal" ref={dialogRef}>
       <div className="modal">
         <header className="modal-header">
           <h2>{t('settings.title')}</h2>
-          <button type="button" onClick={onClose} data-testid="settings-close">
+          <button type="button" onClick={onClose} data-testid="settings-close" data-autofocus>
             {t('common.close')}
           </button>
         </header>
@@ -72,6 +138,52 @@ export function SettingsModal({
             <span className="settings-value">{uiScale}%</span>
           </div>
           <p className="settings-hint">{t('settings.uiScaleHint')}</p>
+
+          <h4 className="settings-subhead">{t('settings.colorMode')}</h4>
+          <div className="chip-row" role="group" aria-label={t('settings.colorMode')}>
+            {COLOR_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={mode === colorMode ? 'chip active' : 'chip'}
+                aria-pressed={mode === colorMode}
+                onClick={() => onColorMode(mode)}
+                data-testid={`settings-color-${mode}`}
+              >
+                {t(COLOR_MODE_LABEL_KEYS[mode])}
+              </button>
+            ))}
+          </div>
+          <div
+            className="color-swatches"
+            data-testid="settings-color-preview"
+            data-mode={colorMode}
+            role="img"
+            aria-label={t('settings.colorPreview')}
+          >
+            {ZONE_TYPES.map((type) => (
+              <span
+                key={type.id}
+                className="color-swatch"
+                style={{ background: zoneColor(colorMode, type.id, type.color) }}
+                title={t(type.nameKey)}
+                data-testid={`settings-color-preview-${type.id}`}
+              >
+                <span aria-hidden="true">{PATTERN_GLYPH[type.pattern] ?? '·'}</span>
+              </span>
+            ))}
+          </div>
+          <p className="settings-row color-legend">
+            <span className="color-key">
+              <span className="color-chip" style={{ background: palette.ok }} aria-hidden="true" />
+              {t('preview.allowed')}
+            </span>
+            <span className="color-key">
+              <span className="color-chip" style={{ background: palette.bad }} aria-hidden="true" />
+              {t('preview.blocked')}
+            </span>
+          </p>
+          <p className="settings-hint">{t('settings.colorModeHint')}</p>
         </section>
         <section className="settings-section">
           <h3>{t('settings.graphics')}</h3>
@@ -125,6 +237,76 @@ export function SettingsModal({
             </div>
           ))}
           <p className="settings-hint">{t('settings.audioHint')}</p>
+        </section>
+        <section className="settings-section">
+          <h3>{t('settings.controls')}</h3>
+          <p className="settings-hint">{t('settings.controlsHint')}</p>
+          {conflict ? (
+            <div className="key-conflict" role="alert" data-testid="settings-key-conflict">
+              <p>
+                {t('msg.keys.conflict', {
+                  key: describeBinding(conflict.binding),
+                  action: t(`keys.actions.${conflict.other}`),
+                })}
+              </p>
+              <div className="settings-row">
+                <button
+                  type="button"
+                  className="chip active"
+                  data-testid="settings-key-swap"
+                  onClick={() => {
+                    onKeymap(conflict.keymap);
+                    settleConflict();
+                  }}
+                >
+                  {t('msg.keys.swap')}
+                </button>
+                <button
+                  type="button"
+                  className="chip"
+                  data-testid="settings-key-cancel"
+                  onClick={settleConflict}
+                >
+                  {t('msg.keys.cancel')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {KEY_GROUPS.map((group) => (
+            <div key={group.id}>
+              <h4 className="settings-subhead">{t(`settings.keyGroups.${group.id}`)}</h4>
+              {group.actions.map((action) => (
+                <div className="settings-row key-row" key={action}>
+                  <span className="key-label">{t(`keys.actions.${action}`)}</span>
+                  <button
+                    type="button"
+                    className={capturing === action ? 'chip active' : 'chip'}
+                    data-testid={`settings-key-${action}`}
+                    data-binding={keymap[action]}
+                    aria-label={`${t(`keys.actions.${action}`)}: ${describeBinding(keymap[action])}`}
+                    onClick={(event) => {
+                      captureButtonRef.current = event.currentTarget;
+                      setCapturing((current) => (current === action ? null : action));
+                    }}
+                  >
+                    {capturing === action ? t('settings.pressKey') : describeBinding(keymap[action])}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ))}
+          <button
+            type="button"
+            className="chip"
+            data-testid="settings-reset-keys"
+            onClick={() => {
+              setConflict(null);
+              setCapturing(null);
+              onKeymap(resetKeymap());
+            }}
+          >
+            {t('settings.resetKeys')}
+          </button>
         </section>
       </div>
     </div>

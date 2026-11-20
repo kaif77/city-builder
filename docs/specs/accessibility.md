@@ -15,8 +15,14 @@ More people can play comfortably: colour-blind safe overlays, larger UI, remappa
 ## 3. Validation
 Key remap conflict: `msg.keys.conflict` → "{key} is already used for {action}. Swap them?"
 
+Shared keys (owner rule 2026-11-20): the armed road tool takes the keys the map gives `road.profile` and
+`road.side` / `road.sideShift`, so a remap moves the road key and hands its default back to the panel that owned
+it (V → Yard, M → Budget). No key is read from a hard-coded letter.
+
 ## 4. Edge cases
 Remapping Esc: not allowed (always cancel/pause).
+Two actions may hold the same default key in different modes (V = Yard/road profile, M = Budget/road side), so
+only a remap may not steal a key another action still holds; a stored map with that shared default stays valid.
 
 ## 5. Controls & UI
 Settings → Interface / Controls.

@@ -1,6 +1,7 @@
-import { ZONE_TYPES, zoneAtValue } from '../engine/zones';
+import { ZONE_TYPES, zoneAtValue, type ZoneTypeDef } from '../engine/zones';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { zoneColor, type ColorMode } from './colorBlind';
 
 /**
  * The zone overlay: one merged, flat, transparent mesh over every zoned cell, rebuilt only
@@ -20,7 +21,17 @@ function rgbOf(hex: string): [number, number, number] {
   return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
 }
 
-const TYPE_RGB = new Map(ZONE_TYPES.map((type) => [type.id, rgbOf(type.color)]));
+const ZONE_RGB = new Map<string, [number, number, number]>();
+
+/** Resolve a zone's colour for this mode once, so a whole overlay rebuild parses each hex once. */
+function rgbFor(mode: ColorMode, type: ZoneTypeDef): [number, number, number] {
+  const key = `${mode}:${type.id}`;
+  const cached = ZONE_RGB.get(key);
+  if (cached) return cached;
+  const rgb = rgbOf(zoneColor(mode, type.id, type.color));
+  ZONE_RGB.set(key, rgb);
+  return rgb;
+}
 
 /** A cell-local square in 0..1 units, drawn a little darker than the zone's own colour. */
 interface Mark {
@@ -65,8 +76,12 @@ function marksFor(pattern: string): Mark[] {
 
 const PATTERN_MARKS = new Map(ZONE_TYPES.map((type) => [type.id, marksFor(type.pattern)]));
 
-export function buildZoneMesh(world: TerrainWorld, options: { pattern?: boolean } = {}): MeshData {
+export function buildZoneMesh(
+  world: TerrainWorld,
+  options: { pattern?: boolean; mode?: ColorMode } = {},
+): MeshData {
   const pattern = options.pattern ?? true;
+  const mode = options.mode ?? 'normal';
   const positions: number[] = [];
   const colors: number[] = [];
   const normals: number[] = [];
@@ -109,7 +124,8 @@ export function buildZoneMesh(world: TerrainWorld, options: { pattern?: boolean 
       if (value === 0) continue;
       const zone = zoneAtValue(value);
       if (!zone) continue;
-      const rgb = TYPE_RGB.get(zone.typeId) ?? [0.5, 0.5, 0.5];
+      const type = ZONE_TYPES.find((entry) => entry.id === zone.typeId);
+      const rgb = type ? rgbFor(mode, type) : ([0.5, 0.5, 0.5] as [number, number, number]);
       quad(x, z, 0, 0, 1, 1, rgb);
       if (!pattern) continue;
       const darker: [number, number, number] = [rgb[0] * 0.55, rgb[1] * 0.55, rgb[2] * 0.55];

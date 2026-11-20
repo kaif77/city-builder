@@ -39,10 +39,14 @@ Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B
 | 1 | Settings shell, UI scale on the HUD and panels, three graphics presets | **done 2026-11-19, unreviewed by Claude** |
 | 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience, one music loop | **done 2026-11-19, unreviewed by Claude** (one loop, not rotating tracks) |
 | 3 | Tutorial: ten steps, guide card, Show me | next |
-| 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | |
+| 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | **done 2026-11-20, unreviewed by Claude** (reduced motion left for step 5; map editor scene not covered) — review pass 2026-11-20: road profile/side and camera keys read the player's map |
 | 5 | Photo mode and day/night polish | |
 
 Step 1 left the FPS counter and the auto-drop under 25 FPS for a later step (both need the counter first).
+Step 4 left **reduced motion** (the spec's third variant) for step 5, and the colour modes reach the game scene, not
+the map editor's own scene. Its review pass (2026-11-20) found and fixed two remap gaps — the road tool's V/M and the
+3D camera's WASD — plus the modifier capture and the lost focus after the swap question; see
+[`docs/reviews/phase-15a-step4-for-claude-review.md`](../reviews/phase-15a-step4-for-claude-review.md).
 
 ## Specs used in this phase
 

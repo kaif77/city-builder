@@ -1,6 +1,8 @@
 import { isEnabledLanguage, type Language } from './i18n';
 import { isGraphicsPreset, type QualityPreset } from './render/quality';
 import { DEFAULT_AUDIO, normalizeAudio, type AudioVolumes } from './audio/mixer';
+import { isColorMode, type ColorMode } from './render/colorBlind';
+import { DEFAULT_KEYMAP, sanitizeKeymap, type Keymap } from './ui/keymap';
 
 export interface Preferences {
   language: Language;
@@ -9,6 +11,10 @@ export interface Preferences {
   graphics: QualityPreset | null;
   /** The four channel volumes and mute (audio.md §10). */
   audio: AudioVolumes;
+  /** Colour-blind palette for overlays, zones and the build preview (accessibility.md §2). */
+  colorMode: ColorMode;
+  /** The player's key map; every `hotkeys.json` action except Esc (accessibility.md §2). */
+  keymap: Keymap;
 }
 
 export const UI_SCALE_MIN = 85;
@@ -16,7 +22,14 @@ export const UI_SCALE_MAX = 130;
 export const UI_SCALE_STEP = 5;
 
 const STORAGE_KEY = 'terra-nova.preferences';
-const DEFAULTS: Preferences = { language: 'en', uiScale: 100, graphics: null, audio: { ...DEFAULT_AUDIO } };
+const DEFAULTS: Preferences = {
+  language: 'en',
+  uiScale: 100,
+  graphics: null,
+  audio: { ...DEFAULT_AUDIO },
+  colorMode: 'normal',
+  keymap: { ...DEFAULT_KEYMAP },
+};
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -50,7 +63,9 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
       : DEFAULTS.uiScale;
     const graphics = isGraphicsPreset(parsed.graphics) ? parsed.graphics : DEFAULTS.graphics;
     const audio = normalizeAudio(parsed.audio);
-    return { language, uiScale, graphics, audio };
+    const colorMode = isColorMode(parsed.colorMode) ? parsed.colorMode : DEFAULTS.colorMode;
+    const keymap = sanitizeKeymap(parsed.keymap);
+    return { language, uiScale, graphics, audio, colorMode, keymap };
   } catch {
     return { ...DEFAULTS };
   }

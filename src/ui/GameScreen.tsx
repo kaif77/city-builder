@@ -57,7 +57,7 @@ import {
 } from '../engine/terrainTools';
 import { TERRAIN, type TerrainWorld } from '../engine/world';
 import { CityScene, type StrokeModifiers } from '../render/CityScene';
-import { actionForEvent, bindingForAction, resolveEscape } from './hotkeys';
+import { actionForEvent, bindingForAction, resolveEscape, roadToolIntent } from './hotkeys';
 import { PauseMenu } from './PauseMenu';
 import { TakeoverScreen } from './TakeoverScreen';
 import { BadgePopup } from './BadgePopup';
@@ -352,6 +352,8 @@ import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
 import { Ticker } from './Ticker';
 import type { QualityPreset } from '../render/quality';
+import type { ColorMode } from '../render/colorBlind';
+import type { Keymap } from './keymap';
 import { audio } from '../audio';
 import { ambienceForZoom, type AudioVolumes } from '../audio/mixer';
 import type { Language } from '../i18n';
@@ -373,6 +375,12 @@ interface Props {
   /** Settings → Sound: the four volumes and mute. */
   audio: AudioVolumes;
   onAudio: (volumes: AudioVolumes) => void;
+  /** Settings → Interface: the colour-blind palette for overlays, zones and the preview. */
+  colorMode: ColorMode;
+  onColorMode: (mode: ColorMode) => void;
+  /** Settings → Controls: the player's key map. */
+  keymap: Keymap;
+  onKeymap: (keymap: Keymap) => void;
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
@@ -425,6 +433,10 @@ export function GameScreen({
   onGraphics,
   audio: audioVolumes,
   onAudio,
+  colorMode,
+  onColorMode,
+  keymap,
+  onKeymap,
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
@@ -4366,15 +4378,20 @@ export function GameScreen({
         if (districtIdRef.current !== null) manageDistrictStyle(districtIdRef.current, pen.id);
         return;
       }
+      // V belongs to the Yard panel and M to the Budget panel, but the armed road tool keeps both
+      // for its height profile and side treatment (C-2.2.4). The player's own map decides the two
+      // keys, so a remapped binding still reaches the road and the old key goes back to its panel.
+      if (armedTool && isRoadTool(armedTool)) {
+        const intent = roadToolIntent(event);
+        if (intent) {
+          event.preventDefault();
+          if (intent === 'profile') cycleRoadProfile();
+          else cycleRoadSide();
+          return;
+        }
+      }
       const action = actionForEvent(event);
       if (!action) return;
-      // M belongs to the Budget panel, but the armed road tool keeps it for its side treatment
-      // (C-2.2.4), the same way V keeps the height profile.
-      if (action === 'tools.budget' && armedTool && isRoadTool(armedTool)) {
-        event.preventDefault();
-        cycleRoadSide();
-        return;
-      }
       // I opens the layers panel (map-layers.md): one panel, one open layer at a time.
       if (action === 'tools.budget') {
         event.preventDefault();
@@ -4402,23 +4419,13 @@ export function GameScreen({
         return;
       }
 
-      // Road height profile and side treatment (C-2.2.4). They only work while the road tool is armed.
+      // The road panel's other keys only work while the road tool is armed (C-2.2.4). The height
+      // profile and side keys were taken above, so they never reach the panels they share.
       if (armedTool && isRoadTool(armedTool)) {
-        // V belongs to the Yard panel, so the armed road tool takes it for the height profile.
-        if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'v') {
-          event.preventDefault();
-          cycleRoadProfile();
-          return;
-        }
         if (action === 'road.steepOverride') {
           event.preventDefault();
           setSteepOverride((value) => !value);
           refreshPreviewNow();
-          return;
-        }
-        if (action === 'road.side' || action === 'road.sideShift') {
-          event.preventDefault();
-          cycleRoadSide();
           return;
         }
         const levelSteps: Record<string, [1 | -1, number]> = {
@@ -4432,11 +4439,6 @@ export function GameScreen({
         if (levelSteps[action]) {
           event.preventDefault();
           stepLevel(...levelSteps[action]);
-          return;
-        }
-        if (action === 'road.profile') {
-          event.preventDefault();
-          cycleRoadProfile();
           return;
         }
       }
@@ -5145,6 +5147,7 @@ export function GameScreen({
             : undefined
         }
         layerId={layerId}
+        colorMode={colorMode}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
         showDistrictLabels={showDistrictLabels}
         getPreview={getPreview}
@@ -6103,6 +6106,10 @@ export function GameScreen({
           onGraphics={onGraphics}
           audio={audioVolumes}
           onAudio={onAudio}
+          colorMode={colorMode}
+          onColorMode={onColorMode}
+          keymap={keymap}
+          onKeymap={onKeymap}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

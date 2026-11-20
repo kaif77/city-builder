@@ -9,6 +9,9 @@ import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
 import { applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
 import { detectPreset, type QualityPreset } from './render/quality';
+import type { ColorMode } from './render/colorBlind';
+import { setKeymap } from './ui/hotkeys';
+import type { Keymap } from './ui/keymap';
 import { audio } from './audio';
 import type { AudioVolumes } from './audio/mixer';
 import { freshCityId, type CityRecord } from './save/album';
@@ -72,6 +75,11 @@ export default function App() {
   useEffect(() => {
     audio.setVolumes(preferences.audio);
   }, [preferences.audio]);
+
+  // Accessibility §2: every game shortcut reads the player's key map, not `hotkeys.json`.
+  useEffect(() => {
+    setKeymap(preferences.keymap);
+  }, [preferences.keymap]);
 
   // Audio §4: the browser blocks sound until a gesture, and a hidden tab goes quiet.
   useEffect(() => {
@@ -140,6 +148,24 @@ export default function App() {
   const handleAudio = useCallback(
     (audioVolumes: AudioVolumes) => {
       const next = { ...preferences, audio: audioVolumes };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleColorMode = useCallback(
+    (colorMode: ColorMode) => {
+      const next = { ...preferences, colorMode };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleKeymap = useCallback(
+    (keymap: Keymap) => {
+      const next = { ...preferences, keymap };
       setPreferences(next);
       savePreferences(next);
     },
@@ -271,6 +297,10 @@ export default function App() {
           onGraphics={handleGraphics}
           audio={preferences.audio}
           onAudio={handleAudio}
+          colorMode={preferences.colorMode}
+          onColorMode={handleColorMode}
+          keymap={preferences.keymap}
+          onKeymap={handleKeymap}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -290,6 +320,10 @@ export default function App() {
           onGraphics={handleGraphics}
           audio={preferences.audio}
           onAudio={handleAudio}
+          colorMode={preferences.colorMode}
+          onColorMode={handleColorMode}
+          keymap={preferences.keymap}
+          onKeymap={handleKeymap}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -326,6 +360,10 @@ export default function App() {
           onGraphics={handleGraphics}
           audio={preferences.audio}
           onAudio={handleAudio}
+          colorMode={preferences.colorMode}
+          onColorMode={handleColorMode}
+          keymap={preferences.keymap}
+          onKeymap={handleKeymap}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

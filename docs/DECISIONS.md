@@ -1,5 +1,41 @@
 # Decisions
 
+## 2026-11-20 — Phase 15A step 4 reviewed: the key map reaches the road tool and the camera
+
+**Why:** the owner played step 4 and found the promise half-kept. With a road tool armed, V cycled the height profile
+and the Budget key cycled the side treatment whatever the player had bound, and the 3D camera still read the letters
+W/S/A/D/Q/E/R/F. A key map that only some code paths read is worse than none, because the Settings list says it works.
+
+**What changed:**
+
+1. **The road's shared keys come from the map.** `hotkeys.ts → roadToolIntent(event)` compares the pressed key with
+   the current `road.profile` and `road.side`/`road.sideShift` bindings before the general lookup, and GameScreen runs
+   it whenever a road tool is armed. No letter is hard-coded any more. The consequence is deliberate: remap the
+   height profile off V and V becomes the Yard panel's key again (it arms the Yard tool), the same for M and Budget.
+   The defaults still collide, so with the default map V and M mean the road while a road tool is armed — the old
+   behaviour, now driven by data instead of a compare against `'v'`.
+2. **The camera reads the map too.** `cameraAxes()` returns the key each `camera.*` action currently holds and the
+   pan loop uses it. It matches the **key alone, without modifiers**, because Shift+W must still pan while Shift is
+   held for a straight road drag; a player who binds `shift+w` deliberately gets W as well, which is the price of
+   keeping the old modifier behaviour.
+3. **Modifier combinations can be captured.** Settings used to end a capture on the first keydown, so Ctrl+Z was
+   impossible: pressing Ctrl alone ended it. A bare modifier (`Shift`, `Control`, `Alt`, `Meta`, …) now leaves the
+   capture open for the key that completes it.
+4. **The swap question gives focus back.** After Swap or Keep mine the focus returns to the key row that started the
+   capture. Before, the conflict box unmounted and focus fell to `<body>`, so the next Tab jumped to the top of a
+   53-row list. The 3 px focus ring and the dialog trap were already right.
+
+**Kept as it was:** Ctrl+S save, Ctrl+Shift+D developer panel, Ctrl+1…9 style pens, the building card's `[ ] R Tab`,
+Shift+R/F/P zone brushes and the Shift straight-line snap. None is a `hotkeys.json` entry, so the approved rule does
+not cover them; a remap can still collide with one of them, which is recorded as a known limitation rather than
+hidden. Reduced motion, the map editor's palette and the legend's missing `warn` chip are reported to the owner, not
+quietly changed.
+
+**Checks:** `tsc -b` and eslint clean, unit suite **2,096 passed in 126 files** (+6), browser **10 passed** — the five
+step-1…4 cases in `phase15a.spec.ts`, the new one saving a map with `road.profile: 8`, `road.side: 9` and
+`camera.forward: arrowup` before the first frame and proving 8/9 move the road, ArrowUp pans, W no longer does, and M
+opens Budget, plus `phase1`'s two camera cases and `phase2`'s three default-key cases.
+
 ## 2026-11-19 — Phase 14 built: the saves, the album, the ending and the badges; the map editor carried to 14B
 
 **Owner:** "Approve Phase 13, go" — the two words the stop rule was waiting for. The eleven PROPOSED numbers in
@@ -2141,3 +2177,27 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   tracks rotating, intensity by city size/time of day" - one loop is the step's scope, and more tracks are a later
   refinement.
 - **Construction completion has no sound**, though the spec lists it; it is open and listed in the step review note.
+
+
+## 2026-11-20 — Phase 15A step 4: the colour mode is a render palette, and the key map is read late
+
+- **The colour mode recolours, it does not re-theme.** A mode changes the zone fill, the map-layer tint, the lot
+  markers and the build preview; nothing else in the UI or the 3D art moves. That is the approved answer, and it keeps
+  the palette in one leaf module (`src/render/colorBlind.ts`) instead of a theme layer.
+- **Normal keeps the data colours.** `zones.json` stays the source of the default zone fills; each deficient mode
+  carries its own four Okabe–Ito fills and a three-role status set. Shapes (zone marks, the preview hatch, layer
+  lightness) stay on in every mode, so colour is never the only signal.
+- **The key map is read at event time.** `hotkeys.ts` holds a current map that App sets from preferences, so a remap
+  applies without rebuilding the screen. The defaults from `hotkeys.json` are the fallback; an override that would
+  take a key held by an action left at its default is dropped, and an unknown action is ignored.
+- **Default keys deliberately collide** (V is Yard and the road profile, M is Budget and road side). The sanitizer
+  therefore validates an override against the key it would steal, not against the whole table; the armed tool keeps
+  deciding which meaning wins, as it already did.
+- **Esc is fixed and cancellation wins.** It is never assignable; during a capture it only cancels the capture. The
+  conflict prompt applies the swap only after the player confirms it, matching `msg.keys.conflict`'s question.
+- **Dialogs own the keyboard while open.** A single hook traps Tab, focuses the first control, closes on Esc and stops
+  the event before the window-level game shortcuts. The close callback lives in a ref so moving a slider does not
+  remount the trap and yank focus back to the first control (found by the step-1 browser case).
+- **Not in this step:** reduced motion (spec §19; belongs with step 5), the map editor's own scene, and the
+  hard-coded Ctrl+S / Ctrl+Shift+D / zone-brush keys, which are not `hotkeys.json` entries.
+

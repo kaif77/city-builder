@@ -347,11 +347,97 @@
     "music": "Music",
     "effects": "Effects",
     "ambience": "City sounds",
-    "audioHint": "Silence everything with F2. Music, effects and city sounds keep their own levels."
+    "audioHint": "Silence everything with F2. Music, effects and city sounds keep their own levels.",
+    "colorMode": "Colour mode",
+    "colorModeHint": "Changes the zone overlay, the map layers and the build preview. Shapes and brightness still carry the meaning, so nothing depends on colour alone.",
+    "colorPreview": "Zone colours in this mode",
+    "colorNormal": "Normal",
+    "colorProtan": "Protanopia",
+    "colorDeutan": "Deuteranopia",
+    "colorTritan": "Tritanopia",
+    "controls": "Controls",
+    "controlsHint": "Select an action, then press the key you want. Esc always cancels, so it cannot be changed. A key that is already taken offers a swap.",
+    "pressKey": "Press a key…",
+    "resetKeys": "Reset keys",
+    "keyGroups": {
+      "build": "Building and panels",
+      "camera": "Camera",
+      "time": "Time and system",
+      "roads": "Roads and terrain"
+    }
   },
   "audio": {
     "muted": "Sound off",
     "unmuted": "Sound on"
+  },
+  "keys": {
+    "actions": {
+      "tools": {
+        "roads": "Roads",
+        "transport": "Transport",
+        "utilities": "Utilities",
+        "zones": "Zones",
+        "housing": "Homes",
+        "shops": "Shops",
+        "offices": "Offices",
+        "industry": "Industry",
+        "services": "Services",
+        "parks": "Parks",
+        "yard": "Yards",
+        "landmarks": "Landmarks",
+        "terrain": "Terrain",
+        "bulldoze": "Bulldoze",
+        "districts": "Districts",
+        "layers": "Map layers",
+        "budget": "Budget"
+      },
+      "camera": {
+        "forward": "Pan forward",
+        "back": "Pan back",
+        "left": "Pan left",
+        "right": "Pan right",
+        "rotateLeft": "Rotate left",
+        "rotateRight": "Rotate right",
+        "tiltUp": "Tilt up",
+        "tiltDown": "Tilt down",
+        "home": "Back to the start"
+      },
+      "speed": {
+        "x1": "Speed 1×",
+        "x2": "Speed 2×",
+        "x4": "Speed 4×"
+      },
+      "system": {
+        "pause": "Pause",
+        "mute": "Mute",
+        "undo": "Undo",
+        "redo": "Redo",
+        "help": "Help",
+        "keys": "Shortcut list",
+        "search": "Search cards",
+        "hideUi": "Hide the interface"
+      },
+      "road": {
+        "shape": "Road shape",
+        "profile": "Height profile",
+        "steepOverride": "Allow a steep road",
+        "levelUp": "Raise one step",
+        "levelDown": "Lower one step",
+        "levelUpFine": "Raise a fine step",
+        "levelDownFine": "Lower a fine step",
+        "levelUpSuperFine": "Raise the finest step",
+        "levelDownSuperFine": "Lower the finest step",
+        "side": "Side treatment",
+        "sideShift": "Side treatment backwards"
+      },
+      "terrain": {
+        "elevation": "Elevation view",
+        "brushSmaller": "Smaller brush",
+        "brushBigger": "Bigger brush",
+        "strengthDown": "Weaker brush",
+        "strengthUp": "Stronger brush"
+      }
+    }
   },
   "preview": {
     "allowed": "OK to build here",
@@ -425,6 +511,11 @@
     "empty": "No maps yet. Make one and it will appear here."
   },
   "msg": {
+    "keys": {
+      "conflict": "{key} is already used for {action}. Swap them?",
+      "swap": "Swap",
+      "cancel": "Keep mine"
+    },
     "editor": {
       "needsEdge": "Add at least one road connection at the map edge.",
       "nameEmpty": "Give the map a name.",

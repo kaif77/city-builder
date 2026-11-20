@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
 import { DEFAULT_AUDIO } from '../audio/mixer';
+import { DEFAULT_KEYMAP } from './keymap';
 import { SettingsModal } from './SettingsModal';
 
 const i18n = createI18n();
@@ -19,6 +20,10 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onGraphics: vi.fn(),
     audio: { ...DEFAULT_AUDIO },
     onAudio: vi.fn(),
+    colorMode: 'normal' as const,
+    onColorMode: vi.fn(),
+    keymap: { ...DEFAULT_KEYMAP },
+    onKeymap: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -71,6 +76,75 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     const props = renderModal({ audio: { ...DEFAULT_AUDIO, music: 30 } });
     fireEvent.click(screen.getByTestId('settings-audio-mute'));
     expect(props.onAudio).toHaveBeenCalledWith({ ...DEFAULT_AUDIO, music: 30, muted: true });
+  });
+
+  it('reports the chosen colour mode and previews its zone colours', () => {
+    const props = renderModal();
+    expect(screen.getByTestId('settings-color-normal').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('settings-color-deutan'));
+    expect(props.onColorMode).toHaveBeenCalledWith('deutan');
+  });
+
+  it('draws the preview in the saved mode', () => {
+    renderModal({ colorMode: 'tritan' });
+    expect(screen.getByTestId('settings-color-preview').getAttribute('data-mode')).toBe('tritan');
+    expect(screen.getByTestId('settings-color-tritan').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('settings-color-preview-homes')).toBeTruthy();
+  });
+
+  it('remaps a free key at once', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-key-tools.roads'));
+    fireEvent.keyDown(window, { key: '8' });
+    expect(props.onKeymap).toHaveBeenCalledWith({ ...DEFAULT_KEYMAP, 'tools.roads': '8' });
+  });
+
+  it('asks before swapping a key that is already used', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-key-tools.roads'));
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(screen.getByTestId('settings-key-conflict')).toBeTruthy();
+    expect(props.onKeymap).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('settings-key-swap'));
+    expect(props.onKeymap).toHaveBeenCalledWith({
+      ...DEFAULT_KEYMAP,
+      'tools.roads': 'k',
+      'tools.parks': 't',
+    });
+  });
+
+  it('refuses Esc as a remap and keeps the dialog open', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-key-tools.roads'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(props.onKeymap).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onColorMode).not.toHaveBeenCalled();
+  });
+
+  it('waits for the key that completes a modifier combination', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-key-tools.roads'));
+    // Ctrl is pressed first and is not an answer on its own.
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true });
+    expect(props.onKeymap).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: '8', ctrlKey: true });
+    expect(props.onKeymap).toHaveBeenCalledWith({ ...DEFAULT_KEYMAP, 'tools.roads': 'mod+8' });
+  });
+
+  it('returns focus to the key row after the swap question is answered', () => {
+    renderModal();
+    const roads = screen.getByTestId('settings-key-tools.roads');
+    fireEvent.click(roads);
+    fireEvent.keyDown(window, { key: 'k' });
+    fireEvent.click(screen.getByTestId('settings-key-cancel'));
+    expect(document.activeElement).toBe(roads);
+  });
+
+  it('resets the whole key map', () => {
+    const props = renderModal();
+    fireEvent.click(screen.getByTestId('settings-reset-keys'));
+    expect(props.onKeymap).toHaveBeenCalledWith(DEFAULT_KEYMAP);
   });
 
   it('keeps the language picker and the close button', () => {

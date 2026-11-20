@@ -60,7 +60,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Tourism | [tourism.md](tourism.md) | 15B | approved 2026-11-19 | 21/21 |
 | Tutorial / first steps | [tutorial.md](tutorial.md) | 15A | approved 2026-11-19 | 21/21 |
 | Audio | [audio.md](audio.md) | 15A | approved 2026-11-19 | 21/21 |
-| Accessibility | [accessibility.md](accessibility.md) | 15A | approved 2026-11-19 | 21/21 |
+| Accessibility | [accessibility.md](accessibility.md) | 15A | **approved 2026-11-19 · built 2026-11-20 (15A step 4, unreviewed)**: four colour modes over the zone overlay, map layers, lot markers and build preview with shapes kept in every mode; every `hotkeys.json` action remappable except Esc, with a swap prompt and repair-on-load; Settings and pause trap Tab, open on a focused control, close on Esc and restore focus; 3 px focus ring. `colorBlind.test.ts` 6, `keymap.test.ts` 10, `useDialogFocus.test.tsx` 3, settings / prefs / hotkeys +8, `tests/e2e/phase15a.spec.ts` 4. Reduced motion and the map editor scene are not covered yet | 21/21 |
 | Graphics settings | [graphics-settings.md](graphics-settings.md) | 15A | approved 2026-11-19 | 21/21 |
 | Photo mode | [photo-mode.md](photo-mode.md) | 15A | approved 2026-11-19 | 21/21 |
 | Performance | [performance.md](performance.md) | all, 16 | tested (Phase 0 slice) | 21/21 |

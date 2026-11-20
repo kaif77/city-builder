@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   onResume: () => void;
@@ -25,12 +27,14 @@ export function PauseMenu({
   saving,
 }: Props) {
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(dialogRef, onResume);
   return (
-    <div className="overlay" role="dialog" aria-modal="true" data-testid="pause-menu">
+    <div className="overlay" role="dialog" aria-modal="true" data-testid="pause-menu" ref={dialogRef}>
       <div className="modal pause-modal">
         <h2>{t('pause.title')}</h2>
         <div className="menu-list">
-          <button type="button" className="primary" onClick={onResume} data-testid="pause-resume">
+          <button type="button" className="primary" onClick={onResume} data-testid="pause-resume" data-autofocus>
             {t('pause.continue')}
           </button>
           <button type="button" onClick={onSave} disabled={saving} data-testid="pause-save">

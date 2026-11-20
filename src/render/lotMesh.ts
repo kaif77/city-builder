@@ -1,6 +1,7 @@
 import { lotHasBuilding, lotsOf } from '../engine/lots';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { overlayColors, type ColorMode } from './colorBlind';
 
 /**
  * Small markers over lots that are not built on (zoning spec aspect 6). A waiting lot shows a
@@ -21,10 +22,14 @@ const rgbOf = (hex: string): [number, number, number] => {
   return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
 };
 
-const WAITING_RGB = rgbOf('#f0c860');
-const BLOCKED_RGB = rgbOf('#d15b4a');
+const WAITING_HEX = '#f0c860';
+const BLOCKED_HEX = '#d15b4a';
 
-export function buildLotMesh(world: TerrainWorld): MeshData {
+export function buildLotMesh(world: TerrainWorld, mode: ColorMode = 'normal'): MeshData {
+  // Normal keeps the soft amber / brick red; a colour mode uses its safe warning / problem pair.
+  const palette = overlayColors(mode);
+  const WAITING_RGB = rgbOf(mode === 'normal' ? WAITING_HEX : palette.warn);
+  const BLOCKED_RGB = rgbOf(mode === 'normal' ? BLOCKED_HEX : palette.bad);
   const positions: number[] = [];
   const colors: number[] = [];
   const normals: number[] = [];

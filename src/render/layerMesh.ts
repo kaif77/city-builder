@@ -1,6 +1,7 @@
 import type { LayerView } from '../engine/layers';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
+import { overlayColors, type ColorMode } from './colorBlind';
 
 /**
  * The map-layer tint (map-layers.md): one flat, see-through quad per grid cell whose value is not
@@ -16,20 +17,25 @@ function rgbOf(hex: string): [number, number, number] {
   return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
 }
 
-const GREEN = rgbOf('#3f9c58');
-const AMBER = rgbOf('#c9a227');
-const RED = rgbOf('#c0392b');
 const PALE = rgbOf('#e8efd6');
 const DEEP = rgbOf('#7a3b1f');
 // The land-value ramp (map-layers.md, land-value.md §14): slate for cheap ground, green for a good
 // street, gold for the best. Lightness climbs with the value, so it reads without judging hue.
 const SLATE = rgbOf('#5d6b7d');
-const LUSH = rgbOf('#3f9c58');
 const GOLD = rgbOf('#e0c04a');
 
 const LIFT = 0.09;
 
-export function buildLayerMesh(world: TerrainWorld, view: LayerView): MeshData {
+export function buildLayerMesh(
+  world: TerrainWorld,
+  view: LayerView,
+  mode: ColorMode = 'normal',
+): MeshData {
+  const palette = overlayColors(mode);
+  const GREEN = rgbOf(palette.ok);
+  const AMBER = rgbOf(palette.warn);
+  const RED = rgbOf(palette.bad);
+  const LUSH = GREEN;
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];

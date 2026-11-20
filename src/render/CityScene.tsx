@@ -23,6 +23,8 @@ import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
 import { buildLayerMesh } from './layerMesh';
+import { overlayColors, type ColorMode } from './colorBlind';
+import { cameraAxes } from '../ui/hotkeys';
 import { layerView, type LayerId } from '../engine/layers';
 import { junctionAtCell, nodeCell } from '../engine/trafficControl';
 import {
@@ -48,8 +50,6 @@ import {
   type MeshData,
 } from './terrainMesh';
 
-const GREEN = 0x2fbf62;
-const RED = 0xe0453f;
 /** Body colours for private cars (red, teal, mustard, white, silver, green, orange, navy). */
 const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56, 0xe07b39, 0x3d5fa0];
 const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
@@ -86,6 +86,8 @@ interface Props extends SceneHandlers {
   homeSignal: number;
   /** Which map layer is open (Phase 4), or null for none. */
   layerId: LayerId | null;
+  /** Settings → Interface: the colour-blind palette for overlays, zones and the preview. */
+  colorMode?: ColorMode;
   /** Draw the district overlay (Phase 13): on while the Districts panel or brush is in use. */
   showDistricts?: boolean;
   /** Draw the district name labels (Phase 13B): the Layers panel's switch, from the medium zoom. */
@@ -362,15 +364,17 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
 
-    let zoneVersion = -1;
+    let zoneVersion = '';
     const syncZones = () => {
       // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
-      // whole zone overlay (only a zone cell changing does).
-      if (zoneVersion === world.zoneRevision) return;
-      zoneVersion = world.zoneRevision;
+      // whole zone overlay (only a zone cell or the colour mode changing does).
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${world.zoneRevision}:${mode}`;
+      if (zoneVersion === key) return;
+      zoneVersion = key;
       zoneOverlay.geometry.dispose();
       lotMarkers.geometry.dispose();
-      zoneOverlay.geometry = toGeometry(buildZoneMesh(world));
+      zoneOverlay.geometry = toGeometry(buildZoneMesh(world, { mode }));
       needsDraw = true;
     };
 
@@ -386,15 +390,16 @@ export function CityScene(props: Props) {
     lotMarkers.renderOrder = 4;
     lotMarkers.frustumCulled = false;
     scene.add(lotMarkers);
-    let lotVersion = -1;
+    let lotVersion = '';
     const syncLots = () => {
       // Reading the lots works them out when they are dirty, which is what moves the revision.
       lotsOf(world);
-      const revision = world.lotRevision;
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const revision = `${world.lotRevision}:${mode}`;
       if (lotVersion === revision) return;
       lotVersion = revision;
       lotMarkers.geometry.dispose();
-      lotMarkers.geometry = toGeometry(buildLotMesh(world));
+      lotMarkers.geometry = toGeometry(buildLotMesh(world, mode));
       needsDraw = true;
     };
 
@@ -737,12 +742,13 @@ export function CityScene(props: Props) {
     let layerKey = '';
     const syncLayer = () => {
       const wanted = propsRef.current.layerId;
-      const key = `${wanted ?? ''}:${world.revision}`;
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${wanted ?? ''}:${world.revision}:${mode}`;
       if (layerKey === key) return;
       layerKey = key;
       layerMesh.geometry.dispose();
       layerMesh.geometry = wanted
-        ? toGeometry(buildLayerMesh(world, layerView(world, wanted)))
+        ? toGeometry(buildLayerMesh(world, layerView(world, wanted), mode))
         : new THREE.BufferGeometry();
       layerMesh.visible = Boolean(wanted);
       needsDraw = true;
@@ -996,7 +1002,7 @@ export function CityScene(props: Props) {
     // ---- Hover preview (draped footprint + hatching) ---------------------
     const hatch = makeHatchTexture();
     const previewBaseMat = new THREE.MeshBasicMaterial({
-      color: GREEN,
+      color: overlayColors(propsRef.current.colorMode ?? 'normal').ok,
       transparent: true,
       opacity: 0.5,
       depthWrite: false,
@@ -1018,7 +1024,7 @@ export function CityScene(props: Props) {
     previewHatch.visible = false;
     // Second layer for a refused road drag: only the offending cells are red and hatched.
     const badBaseMat = new THREE.MeshBasicMaterial({
-      color: RED,
+      color: overlayColors(propsRef.current.colorMode ?? 'normal').bad,
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
@@ -1077,7 +1083,8 @@ export function CityScene(props: Props) {
     };
     const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false, bad: TileCoord[] = []) => {
       const partial = !allowed && !neutral && bad.length > 0;
-      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${allowed}:${neutral}:${mode}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
       if (key !== previewKey) {
         previewKey = key;
         const geometry = footprintGeometry(tiles);
@@ -1088,7 +1095,9 @@ export function CityScene(props: Props) {
         badBase.geometry = footprintGeometry(partial ? bad : []);
         badHatch.geometry = badBase.geometry;
       }
-      previewBaseMat.color.setHex(neutral || partial ? NEUTRAL : allowed ? GREEN : RED);
+      const palette = overlayColors(mode);
+      previewBaseMat.color.set(neutral || partial ? NEUTRAL : allowed ? palette.ok : palette.bad);
+      badBaseMat.color.set(palette.bad);
       needsDraw = true;
       previewBase.visible = tiles.length > 0;
       previewHatch.visible = tiles.length > 0 && !allowed && !neutral && !partial;
@@ -1640,11 +1649,12 @@ export function CityScene(props: Props) {
         treesDirty = false;
       }
 
-      const forward = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0);
-      const strafe = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
-      const rotate = (keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0);
+      const axes = cameraAxes();
+      const forward = (keys.has(axes.forward) ? 1 : 0) - (keys.has(axes.back) ? 1 : 0);
+      const strafe = (keys.has(axes.right) ? 1 : 0) - (keys.has(axes.left) ? 1 : 0);
+      const rotate = (keys.has(axes.rotateLeft) ? 1 : 0) - (keys.has(axes.rotateRight) ? 1 : 0);
       const noTool = !propsRef.current.armedTool;
-      const tilt = noTool ? (keys.has('r') ? 1 : 0) - (keys.has('f') ? 1 : 0) : 0;
+      const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
       let moved = false;
       if (flight) {
         const ease = Math.min(1, dt * 4);
@@ -1773,5 +1783,12 @@ export function CityScene(props: Props) {
     if (!props.armedTool) hooksRef.current.hidePreview();
   }, [props.armedTool]);
 
-  return <div className="city-canvas" ref={mountRef} data-testid="city-canvas" />;
+  return (
+    <div
+      className="city-canvas"
+      ref={mountRef}
+      data-testid="city-canvas"
+      data-color-mode={props.colorMode ?? 'normal'}
+    />
+  );
 }

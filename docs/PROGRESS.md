@@ -1,5 +1,42 @@
 # Progress
 
+**2026-11-20 — Phase 15A step 4 review pass: the key map now reaches the road tool and the camera — unreviewed by
+Claude.** The owner found that a road tool kept V for the height profile and the Budget key for the side treatment
+whatever the player had bound. Both paths now read the current `road.profile` and `road.side`/`road.sideShift`
+bindings (`hotkeys.ts → roadToolIntent`, used by GameScreen), so no letter is hard-coded: remap the profile off V and
+V arms the Yard tool again, and the same for M and Budget. The same review found the **3D camera** still read
+W/S/A/D/Q/E/R/F from the event, so a remapped `camera.*` key never moved anything; `cameraAxes()` now supplies those
+keys (matching the key alone, so Shift+W still pans during a straight-road drag). Two Settings bugs also went:
+**Ctrl+Z could not be captured** (pressing the modifier on its own ended the capture — a bare modifier keydown is now
+ignored), and **focus fell to `<body>` after answering the swap question** (it now returns to the key row). The
+`keymap.ts` note about an invalid stored map was corrected to match the code (the offending override is dropped, not
+the whole map). **Verified:** `tsc -b` and eslint clean, full suite **2,096 passed in 126 files** (+6: road intent 3,
+camera axes 1, settings 2), browser **10 passed** — `phase15a.spec.ts` 5 (new: a saved map with `road.profile: 8`,
+`road.side: 9`, `camera.forward: arrowup` proves 8 and 9 move the road, ArrowUp pans, W no longer does, M opens
+Budget), `phase1` Camera 2, `phase2` profile/side 3 on the default keys. **Left for the owner:** reduced motion, the
+map editor's own palette, the `warn` colour missing from the Settings legend, and the fixed non-`hotkeys.json` keys
+(Ctrl+S, Ctrl+Shift+D, Ctrl+1…9, `[ ] R Tab`, Shift+R/F/P) which a remap can still collide with. Review note updated:
+`docs/reviews/phase-15a-step4-for-claude-review.md`. Next: 15A step 5, photo mode and day/night polish.
+
+**2026-11-20 — Phase 15A step 4 (accessibility) — unreviewed by Claude.** Three parts, one Settings section each.
+**Colour-blind modes** (Normal / Protanopia / Deuteranopia / Tritanopia) change only what the spec names: the zone
+overlay, the map-layer tints, lot markers and the green/red build preview. Each mode uses an Okabe–Ito family
+palette (four zone colours, three status colours) and the existing shapes still carry the meaning — a mark per zone
+type, the hatch on a refused preview, the lightness ramp on a layer. The Settings preview shows the four zone
+swatches with their marks and the allowed/blocked pair. **Remappable keys:** every `hotkeys.json` action except Esc
+is captured in Settings → Controls (four groups), a taken key asks "… Swap them?" and swaps both actions, Esc only
+cancels the capture, Reset restores the defaults, and an invalid stored map is repaired entry by entry. The map is
+saved in preferences and the game reads it at event time, so a remap applies without a reload. **Keyboard menus:**
+Settings and the pause menu trap Tab, focus their first control, close on Esc without the key reaching the game, and
+return focus to the opener; every control has a visible 3 px focus ring at every UI scale. **Verified:** lint clean,
+`tsc -b` clean, full suite **2,090 passed in 126 files** (+27: colour palettes 6, key map 10, dialog focus 3,
+settings +6, prefs +1, hotkeys +1), `tests/e2e/phase15a.spec.ts` **4 passed** — the new case remaps T→K, sees the
+swap prompt, proves Esc cannot be bound, checks the saved map, then closes and reopens Settings with the keyboard
+alone. **Not built:** reduced motion (spec §19's third variant — left for step 5), colour modes in the **map editor's**
+own scene, and the hard-coded extra keys (Ctrl+S save, Ctrl+Shift+D developer panel, Shift+R/F/P zone brushes) stay
+fixed because they are not `hotkeys.json` entries. Screen-reader play of the map remains out of scope, as approved.
+Review note: `docs/reviews/phase-15a-step4-for-claude-review.md`. Next: 15A step 5, photo mode and day/night polish.
+
 **2026-11-19 — Phase 15A step 2 (audio) — unreviewed by Claude.** A Web Audio engine with master/music/effects/
 ambience, the §19 defaults, mute on **F2** (Shift+M is road side), unlock on the first gesture, a hidden tab going
 quiet, effects (button click, placement pop, daily coins, fire siren), a filtered-noise ambience that fades with
