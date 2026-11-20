@@ -451,6 +451,9 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
           rejectDraft();
         } else if (resizeTo !== null) {
           setResizeTo(null);
+        } else if (leaveOpen) {
+          // Esc cancels the leave prompt, as it cancels every other one (§5).
+          setLeaveOpen(false);
         } else if (!typing) {
           leave();
         }
@@ -474,7 +477,7 @@ export function MapEditor({ initialMap, onBack, onTestPlay }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, saveNow, editor, refresh, detailsOpen, draft, resizeTo, leave, rejectDraft, tool, moveStart]);
+  }, [undo, redo, saveNow, editor, refresh, detailsOpen, draft, resizeTo, leaveOpen, leave, rejectDraft, tool, moveStart]);
 
   const edgeRows = edgeCells(map);
   const allowed =

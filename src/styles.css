@@ -4370,7 +4370,6 @@ button.speed.active:focus-visible {
 .category-icon {
   display: block;
   flex: none;
-  flex: none;
 }
 .category {
   position: relative;
@@ -4990,7 +4989,7 @@ button.danger {
   z-index: 70;
   margin: 0;
   padding: 0.35rem 0.9rem;
-  border-radius: 0 0 0.6rem 0.6rem;
+  border-radius: 0.6rem;
   background: rgba(255, 196, 92, 0.95);
   color: #241a06;
   font-size: 0.8rem;
@@ -5030,7 +5029,7 @@ button.danger {
 .save-chip {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  bottom: 5.6rem; /* clear of the bottom tool bar */
   z-index: 40;
   padding: 0.3rem 0.7rem;
   border-radius: 1rem;

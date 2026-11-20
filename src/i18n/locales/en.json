@@ -209,9 +209,9 @@
     "close": "Close"
   },
   "panel": {
-    "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "fold": "Fold this panel away",
     "unfold": "Open this panel",
+    "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
     "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",

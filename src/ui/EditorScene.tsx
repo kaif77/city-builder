@@ -242,6 +242,27 @@ export function EditorScene(props: EditorSceneProps) {
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     observer?.observe(mount);
 
+    // A test hook, like the game scene's `__terra`: where a cell lands on screen, and the ground itself.
+    // A browser test cannot guess a cell from a pixel, so the editor hands its own mapping out.
+    const debug = {
+      world,
+      size: world.size,
+      project: (x: number, z: number) => {
+        const at = cellCenter(x, z);
+        camera.updateMatrixWorld();
+        const point = new THREE.Vector3(at.x, at.y, at.z).project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        return {
+          x: rect.left + ((point.x + 1) / 2) * rect.width,
+          y: rect.top + ((1 - point.y) / 2) * rect.height,
+        };
+      },
+      heightAt: (x: number, z: number) => world.heightAt(x + 0.5, z + 0.5),
+      waterAt: (x: number, z: number) => world.waterLevels[z * world.size + x],
+      start: () => ({ ...stateRef.current.start }),
+    };
+    (window as unknown as { __editor?: unknown }).__editor = debug;
+
     // ---- Pointer ---------------------------------------------------------
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
@@ -416,6 +437,8 @@ export function EditorScene(props: EditorSceneProps) {
       pennantMaterial.dispose();
       roadStubMaterial.dispose();
       waterStubMaterial.dispose();
+      const holder = window as unknown as { __editor?: unknown };
+      if (holder.__editor === debug) delete holder.__editor;
       renderer.dispose();
       element.remove();
     };

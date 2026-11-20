@@ -135,6 +135,20 @@ describe('the map editor screen (P-14B.3)', () => {
     expect(screen.getByTestId('editor-test-play').getAttribute('title')).toBe('Test play arrives with the next step.');
   });
 
+  it('closes the leave prompt on Esc instead of asking again', () => {
+    render(<MapEditor onBack={() => undefined} />);
+    fireEvent.click(screen.getByTestId('editor-details-open'));
+    fireEvent.change(screen.getByTestId('editor-name'), { target: { value: 'Changed Hills' } });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('editor-details')).toBeNull();
+    // Unsaved work: leaving asks first, and Esc on the prompt cancels it.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('editor-leave')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('editor-leave')).toBeNull();
+    expect(screen.getByTestId('map-editor')).toBeInTheDocument();
+  });
+
   it('refuses to export an incomplete map with the checklist words', () => {
     render(<MapEditor onBack={() => undefined} />);
     fireEvent.click(screen.getByTestId('editor-export'));
