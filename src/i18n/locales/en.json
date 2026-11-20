@@ -374,7 +374,31 @@
       "roads": "Roads and terrain"
     },
     "reducedMotion": "Reduce motion",
-    "reducedMotionHint": "Stops panels and buttons from animating and steps the camera instead of gliding it."
+    "reducedMotionHint": "Stops panels and buttons from animating and steps the camera instead of gliding it.",
+    "weatherEffects": "Weather affects the city",
+    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look."
+  },
+  "weather": {
+    "seasonLabel": "Season",
+    "stateLabel": "Weather",
+    "auto": "Weather changes on its own",
+    "hint": "Sun {solar}% · wind {wind}% · traffic {traffic}% slower. Storms cut fire spread; rain cleans the air. The effects can be turned off in Settings.",
+    "changed": "The weather turned: {state}.",
+    "seasonChanged": "A new season: {season}.",
+    "state": {
+      "clear": "Clear",
+      "cloudy": "Cloudy",
+      "rain": "Rain",
+      "snow": "Snow",
+      "fog": "Fog",
+      "storm": "Storm"
+    },
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn",
+      "winter": "Winter"
+    }
   },
   "audio": {
     "muted": "Sound off",

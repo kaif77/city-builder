@@ -5905,3 +5905,56 @@ button.danger {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* Seasons & weather (§6): the air over the city. The 3D view draws the rain, the snow, the wet
+   roads and the snow on the roofs; this layer is only the tint. Low graphics and reduced motion
+   keep the tint only (§12), so for them it also draws the streaks and the flakes. */
+.weather-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  transition: background 1.2s ease, opacity 1.2s ease;
+}
+
+.weather-layer[data-weather='clear'] { background: none; }
+.weather-layer[data-weather='cloudy'] { background: rgba(120, 140, 155, 0.07); }
+.weather-layer[data-weather='rain'] { background: rgba(70, 95, 115, 0.1); }
+.weather-layer[data-weather='snow'] { background: rgba(235, 240, 248, 0.16); }
+.weather-layer[data-weather='fog'] { background: rgba(205, 210, 210, 0.22); }
+.weather-layer[data-weather='storm'] { background: rgba(40, 52, 66, 0.2); }
+
+/* The scene already shows the rain and the snow, so the wash is atmosphere only there. */
+.weather-layer[data-mode='full'] { opacity: 0.5; }
+
+/* Tint only: the streaks and dots stand in for the scene's particles. */
+.weather-layer[data-mode='tint'][data-weather='rain'],
+.weather-layer[data-mode='tint'][data-weather='storm'] {
+  background-image: repeating-linear-gradient(
+    104deg,
+    rgba(220, 235, 245, 0.34) 0 1px,
+    transparent 1px 7px
+  );
+  background-size: 26px 26px;
+  animation: weather-rain 0.55s linear infinite;
+}
+
+.weather-layer[data-mode='tint'][data-weather='snow'] {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.8) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  animation: weather-snow 9s linear infinite;
+}
+
+@keyframes weather-rain {
+  from { background-position: 0 0; }
+  to { background-position: 7px 26px; }
+}
+
+@keyframes weather-snow {
+  from { background-position: 0 0; }
+  to { background-position: 18px 180px; }
+}
+
+html[data-reduced-motion='true'] .weather-layer {
+  animation: none;
+}

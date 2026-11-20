@@ -105,6 +105,19 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     expect(screen.getByTestId('settings-color-preview-homes')).toBeTruthy();
   });
 
+  it('shows the weather effects switch only in a running city (seasons-weather.md §2)', () => {
+    renderModal();
+    expect(screen.queryByTestId('settings-weather-effects')).toBeNull();
+  });
+
+  it('reports the weather effects switch, on by default', () => {
+    const props = renderModal({ weatherEffects: true, onWeatherEffects: vi.fn() });
+    const toggle = screen.getByTestId('settings-weather-effects') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(props.onWeatherEffects).toHaveBeenCalledWith(false);
+  });
+
   it('reports the reduced-motion switch', () => {
     const props = renderModal();
     expect((screen.getByTestId('settings-reduced-motion') as HTMLInputElement).checked).toBe(false);

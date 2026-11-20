@@ -380,12 +380,25 @@ import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
 import { Ticker } from './Ticker';
 import type { QualityPreset } from '../render/quality';
+import { weatherLook } from '../render/weatherLook';
 import type { ColorMode } from '../render/colorBlind';
 import type { Keymap } from './keymap';
 import { audio } from '../audio';
 import { ambienceForZoom, ambienceToneFor, type AudioVolumes } from '../audio/mixer';
 import { isNightMinute, musicSceneFor } from '../audio/music';
 import { AutoDrop, FpsMeter } from '../render/fpsMeter';
+import {
+  SEASONS,
+  WEATHER_NAMES,
+  WEATHER_STATES,
+  advanceWeatherDays,
+  setSeason,
+  setWeatherAuto,
+  setWeatherCosmetic,
+  setWeatherState,
+  weatherEffectsOf,
+  weatherOf,
+} from '../engine/weather';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -518,6 +531,17 @@ export function GameScreen({
   const [hideUi, setHideUi] = useState(false);
   const hideUiRef = useRef(hideUi);
   hideUiRef.current = hideUi;
+  /** Seasons & weather (§5): the state lives on the world; this bumps a redraw after a change. */
+  const [weather, setWeather] = useState(() => ({ ...weatherOf(world, clock.day) }));
+  const weatherEffects = useMemo(() => weatherEffectsOf(weather), [weather]);
+  /** §6, §12: what the sky looks like in the scene, and whether it is tint only. */
+  const weatherVisual = weatherLook(weather.state, { preset: graphics, reducedMotion });
+  /** Re-read the world's weather block after a change and redraw the panel. */
+  const syncWeather = useCallback(() => setWeather({ ...weatherOf(world) }), [world]);
+  useEffect(() => {
+    setWeather({ ...weatherOf(world, clock.day) });
+  }, [world, clock.day]);
+  const weatherDayRef = useRef(clock.day);
   /** graphics-settings.md §2/§4: the FPS counter and the once-per-session auto-drop. */
   const [fps, setFps] = useState(0);
   const fpsMeterRef = useRef(new FpsMeter());
@@ -1000,6 +1024,22 @@ export function GameScreen({
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [autoDropFps, graphics, onGraphics, showFps, showToast, t]);
+
+  // seasons-weather.md §20: the calendar's season and the weather roll on the day tick.
+  useEffect(() => {
+    const days = clock.day - weatherDayRef.current;
+    if (days <= 0) return;
+    weatherDayRef.current = clock.day;
+    const changes = advanceWeatherDays(world, days, clock.day);
+    if (changes.length === 0) return;
+    syncWeather();
+    const last = changes[changes.length - 1];
+    showToast(
+      last.newSeason
+        ? t('weather.seasonChanged', { season: t(WEATHER_NAMES[last.season]) })
+        : t('weather.changed', { state: t(WEATHER_NAMES[last.to]) }),
+    );
+  }, [clock.day, showToast, syncWeather, t, world]);
 
   // audio.md §2: the track follows the hour and the mix follows the city.
   useEffect(() => {
@@ -1588,7 +1628,12 @@ export function GameScreen({
       if (advanceCrimeDays(world, days)) setRevision((value) => value + 1);
       // Fire burns in minutes, not days (P-6.5): the risk roll happens at midnight, but the same
       // clock that grows the city lets a fire spread, be reached by the engines, and go out.
-      const fires = stepFires(world, days * MINUTES_PER_DAY, { day: clockRef.current.day });
+      const weatherNow = weatherOf(world, clockRef.current.day);
+      const fires = stepFires(world, days * MINUTES_PER_DAY, {
+        day: clockRef.current.day,
+        rain: weatherNow.state === 'rain',
+        weatherFire: weatherEffectsOf(weatherNow).fire,
+      });
       const nameOf = (id: string) => {
         const building = world.buildings.find((item) => item.id === id);
         return building ? t(building.nameKey) : t('zone.type.homes');
@@ -5430,8 +5475,19 @@ export function GameScreen({
       data-elevation={elevation}
       data-ui-hidden={hideUi || photoMode}
       data-photo={photoMode}
+      data-weather={weather.state}
       style={{ '--photo-filter': filterCss(photoFilter(photoFilterId)) } as React.CSSProperties}
     >
+      {/* Seasons & weather (§6): the scene draws the rain, the snow, the wet roads and the snow on
+          the roofs. The layer is the air itself; Low graphics and reduced motion get the tint
+          only, with the streaks standing in for the scene's particles (§12). */}
+      <div
+        className="weather-layer"
+        data-weather={weather.state}
+        data-mode={weatherVisual.tintOnly ? 'tint' : 'full'}
+        data-testid="weather-layer"
+        aria-hidden="true"
+      />
       <CityScene
         key={graphics}
         preset={graphics}
@@ -5443,6 +5499,7 @@ export function GameScreen({
         revision={revision}
         armedTool={armedTool}
         clock={photoMode ? { ...clock, minute: photoMinute, fixedPreset: null } : clock}
+        weather={weather.state}
         cameraScale={photoMode ? photoSpeed : 1}
         reducedMotion={reducedMotion}
         captureRef={captureRef}
@@ -5711,6 +5768,65 @@ export function GameScreen({
             ))}
           </div>
           <p className="settings-hint">{t('time.hint')}</p>
+
+          {/* Seasons & weather (§5, §19): the season, the weather, and the two switches. */}
+          <div className="weather-block" data-testid="weather-block" data-weather={weather.state} data-season={weather.season}>
+            <h4 className="settings-subhead">{t('weather.seasonLabel')}</h4>
+            <div className="chip-row" role="group" aria-label={t('weather.seasonLabel')}>
+              {SEASONS.map((season) => (
+                <button
+                  key={season}
+                  type="button"
+                  className={weather.season === season ? 'chip active' : 'chip'}
+                  aria-pressed={weather.season === season}
+                  data-testid={`weather-season-${season}`}
+                  onClick={() => {
+                    setSeason(world, season);
+                    syncWeather();
+                  }}
+                >
+                  {t(WEATHER_NAMES[season])}
+                </button>
+              ))}
+            </div>
+            <h4 className="settings-subhead">{t('weather.stateLabel')}</h4>
+            <div className="chip-row" role="group" aria-label={t('weather.stateLabel')}>
+              {WEATHER_STATES.map((state) => (
+                <button
+                  key={state}
+                  type="button"
+                  className={weather.state === state ? 'chip active' : 'chip'}
+                  aria-pressed={weather.state === state}
+                  data-testid={`weather-state-${state}`}
+                  onClick={() => {
+                    setWeatherState(world, state);
+                    syncWeather();
+                  }}
+                >
+                  {t(WEATHER_NAMES[state])}
+                </button>
+              ))}
+            </div>
+            <label className="settings-toggle">
+              <input
+                type="checkbox"
+                checked={weather.auto}
+                data-testid="weather-auto"
+                onChange={(event) => {
+                  setWeatherAuto(world, event.target.checked);
+                  syncWeather();
+                }}
+              />
+              {t('weather.auto')}
+            </label>
+            <p className="settings-hint">
+              {t('weather.hint', {
+                solar: Math.round(weatherEffects.solar * 100),
+                wind: Math.round(weatherEffects.wind * 100),
+                traffic: Math.round((1 - weatherEffects.traffic) * 100),
+              })}
+            </p>
+          </div>
         </section>
       ) : null}
 
@@ -6523,6 +6639,11 @@ export function GameScreen({
           onShowFps={onShowFps}
           autoDropFps={autoDropFps}
           onAutoDropFps={onAutoDropFps}
+          weatherEffects={!weather.cosmetic}
+          onWeatherEffects={(on) => {
+            setWeatherCosmetic(world, !on);
+            syncWeather();
+          }}
           onRestartTutorial={restartTutorialGuide}
           onClose={() => setSettingsOpen(false)}
         />

@@ -32,6 +32,13 @@ interface Props {
   onShowFps: (on: boolean) => void;
   autoDropFps: boolean;
   onAutoDropFps: (on: boolean) => void;
+  /**
+   * Seasons & weather §2: the weather's effects on the city are on unless this is switched off.
+   * Only shown in a running city (the weather belongs to the world, not the session), so the
+   * title screen's Settings leaves it out.
+   */
+  weatherEffects?: boolean;
+  onWeatherEffects?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
   onRestartTutorial: () => void;
   onClose: () => void;
@@ -81,6 +88,8 @@ export function SettingsModal({
   onShowFps,
   autoDropFps,
   onAutoDropFps,
+  weatherEffects,
+  onWeatherEffects,
   onRestartTutorial,
   onClose,
 }: Props) {
@@ -248,6 +257,20 @@ export function SettingsModal({
             {t('settings.autoDrop')}
           </label>
           <p className="settings-hint">{t('settings.autoDropHint')}</p>
+          {onWeatherEffects ? (
+            <>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={weatherEffects !== false}
+                  data-testid="settings-weather-effects"
+                  onChange={(event) => onWeatherEffects(event.target.checked)}
+                />
+                {t('settings.weatherEffects')}
+              </label>
+              <p className="settings-hint">{t('settings.weatherEffectsHint')}</p>
+            </>
+          ) : null}
         </section>
         <section className="settings-section">
           <h3>{t('settings.sound')}</h3>
