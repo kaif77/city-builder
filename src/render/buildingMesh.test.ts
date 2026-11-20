@@ -3,8 +3,9 @@ import { flatWorld } from '../test/worlds';
 import { CommandBus } from '../engine/commands';
 import { placeCommand, planPlacement } from '../engine/placed';
 import { placedCard } from '../engine/placedBuildings';
+import { constructionDaysForSize } from '../engine/buildings';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
-import { buildBuildingMesh } from './buildingMesh';
+import { buildBuildingMesh, siteStage, siteStageSignature, SITE_STAGES } from './buildingMesh';
 
 /**
  * The parametric building mesh (buildings.md aspect 16, Phase 3 slice; P-3.5 step 3).
@@ -112,5 +113,73 @@ describe('building mesh: look and front (P-3.5 step 3)', () => {
     expect(mesh.positions.length).toBeGreaterThan(0);
     expect(mesh.positions.length).toBe(mesh.colors.length);
     expect(mesh.positions.length).toBe(mesh.normals.length);
+  });
+});
+
+describe('building site progress', () => {
+  function site(): { world: TerrainWorld; total: number } {
+    const { world } = placed(0, null);
+    const building = world.buildings[0];
+    building.state = 'constructing';
+    building.daysLeft = 1;
+    // Use the real total the engine would have given this site.
+    const total = constructionDaysForSize(building.cells.length, building.floors);
+    building.daysLeft = total;
+    world.touchBuildings();
+    return { world, total };
+  }
+
+  it('starts at step 0 and reaches the last step just before it finishes', () => {
+    const { world, total } = site();
+    const building = world.buildings[0];
+    expect(siteStage(building)).toBe(0);
+    building.daysLeft = total * 0.01;
+    expect(siteStage(building)).toBe(SITE_STAGES - 1);
+  });
+
+  it('never goes backwards as days pass and always stays in range', () => {
+    const { world, total } = site();
+    const building = world.buildings[0];
+    let last = -1;
+    for (let step = 0; step <= 20; step += 1) {
+      building.daysLeft = total * (1 - step / 20);
+      const stage = siteStage(building);
+      expect(stage).toBeGreaterThanOrEqual(last);
+      expect(stage).toBeGreaterThanOrEqual(0);
+      expect(stage).toBeLessThan(SITE_STAGES);
+      last = stage;
+    }
+  });
+
+  it('draws taller walls inside the scaffold as the site advances', () => {
+    const { world, total } = site();
+    const building = world.buildings[0];
+    const height = (mesh: ReturnType<typeof buildBuildingMesh>) => {
+      let max = -Infinity;
+      for (let i = 1; i < mesh.positions.length; i += 3) max = Math.max(max, mesh.positions[i]);
+      return max;
+    };
+    const wallTop = (mesh: ReturnType<typeof buildBuildingMesh>) => {
+      const wall = verticesOfColor(mesh, '#d3b48d');
+      return wall.length ? Math.max(...wall.map((v) => v[1])) : -Infinity;
+    };
+    const early = wallTop(buildBuildingMesh(world));
+    building.daysLeft = total * 0.5;
+    const middle = wallTop(buildBuildingMesh(world));
+    building.daysLeft = total * 0.05;
+    const late = wallTop(buildBuildingMesh(world));
+    expect(middle).toBeGreaterThan(early);
+    expect(late).toBeGreaterThan(middle);
+    expect(height(buildBuildingMesh(world))).toBeGreaterThan(0);
+  });
+
+  it('changes the signature only when a site moves to its next step', () => {
+    const { world, total } = site();
+    const building = world.buildings[0];
+    const a = siteStageSignature(world.buildings);
+    building.daysLeft = total * 0.99;
+    expect(siteStageSignature(world.buildings)).toBe(a);
+    building.daysLeft = total * 0.5;
+    expect(siteStageSignature(world.buildings)).not.toBe(a);
   });
 });

@@ -1,7 +1,8 @@
-import { solveUtilities } from '../engine/utilities';
+import { solveUtilities, UTILITY_RULES } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { appendCardModel } from './cardModel';
 import type { MeshData } from './terrainMesh';
+import { SITE_STAGES, stageOf } from './buildingMesh';
 
 /**
  * Phase 4 art: the utility plants and pylons, and the red badges that say a building is missing a
@@ -81,6 +82,45 @@ export function box(
   pushQuad(buffers, [bx, y0, az], [bx, y1, az], [bx, y1, bz], [bx, y0, bz], rgb);
 }
 
+/**
+ * A building site for a service or a plant: a dark base, four corner posts, two rings, and walls
+ * that climb inside as the days pass. `stage` is 0 to SITE_STAGES - 1 (see `stageOf`).
+ */
+export function drawSite(
+  buffers: Buffers,
+  half: number,
+  record: { x0: number; z0: number; x1: number; z1: number },
+  ground: number,
+  stage: number,
+  height: number,
+  wall: Rgb,
+) {
+  const post = 0.32 / CELL_METERS;
+  const x0 = record.x0 + 0.1;
+  const z0 = record.z0 + 0.1;
+  const x1 = record.x1 + 0.9;
+  const z1 = record.z1 + 0.9;
+  const top = ground + height;
+  box(buffers, half, x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, ground, ground + 0.2, SITE_DARK);
+  for (const [px, pz] of [[x0, z0], [x1 - post, z0], [x0, z1 - post], [x1 - post, z1 - post]]) {
+    box(buffers, half, px, pz, px + post, pz + post, ground, top, SITE_DARK);
+  }
+  for (const level of [0.45, 0.85]) {
+    const y = ground + height * level;
+    const t = post * 0.8;
+    box(buffers, half, x0, z0, x1, z0 + t, y, y + 0.26, SITE_LIGHT);
+    box(buffers, half, x0, z1 - t, x1, z1, y, y + 0.26, SITE_LIGHT);
+    box(buffers, half, x0, z0, x0 + t, z1, y, y + 0.26, SITE_LIGHT);
+    box(buffers, half, x1 - t, z0, x1, z1, y, y + 0.26, SITE_LIGHT);
+  }
+  if (stage > 0) {
+    box(buffers, half, x0 + post, z0 + post, x1 - post, z1 - post, ground, ground + (height * stage) / SITE_STAGES, wall);
+  }
+}
+
+const SITE_DARK = rgbOf('#b8a684');
+const SITE_LIGHT = rgbOf('#d8c9a8');
+
 export function emptyBuffers(): Buffers {
   return { positions: [], normals: [], colors: [], indices: [] };
 }
@@ -95,7 +135,7 @@ export function toMesh(buffers: Buffers): MeshData {
 }
 
 /** One plant's own simple shape, chosen from the card's `look`. */
-function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number; cardId: string }) {
+function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number; cardId: string; daysLeft?: number; state?: string }) {
   const card = record.cardId;
   const rgb = CATEGORY_RGB[
     card.startsWith('wind') || card === 'solarFarm' || card === 'coalPlant' || card === 'gasPlant' || card === 'hydroDam' || card === 'substation'
@@ -107,6 +147,10 @@ function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: 
           : 'garbage'
   ] ?? CATEGORY_RGB.power;
   const ground = world.cellHeight(record.x0, record.z0);
+  if (record.state === 'constructing' && (record.daysLeft ?? 0) > 0) {
+    drawSite(buffers, half, record, ground, stageOf(record.daysLeft ?? 0, UTILITY_RULES.constructionDays), 5, rgb);
+    return;
+  }
   if (appendCardModel(buffers, world, half, card, record, ground)) return;
   const pad = 0.12;
   const x0 = record.x0 + pad;
@@ -216,4 +260,13 @@ export function utilityMeshEmpty(world: TerrainWorld): boolean {
 /** The affected list, worked out once for both the badges and the HUD counter. */
 export function affectedBuildings(world: TerrainWorld): string[] {
   return solveUtilities(world).affected;
+}
+
+/** A cheap number that changes when a plant site moves to its next step, so the scene redraws it. */
+export function utilitySiteSignature(utilities: readonly { state: string; daysLeft: number }[]): number {
+  let sum = 0;
+  for (const record of utilities) {
+    if (record.state === 'constructing') sum = (sum * 31 + stageOf(record.daysLeft, UTILITY_RULES.constructionDays) + 1) % 1_000_003;
+  }
+  return sum;
 }

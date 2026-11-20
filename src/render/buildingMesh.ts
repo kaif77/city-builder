@@ -1,4 +1,4 @@
-import { buildingWrongZone, type BuildingRecord } from '../engine/buildings';
+import { buildingWrongZone, constructionDaysForSize, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
@@ -258,6 +258,33 @@ function pushWindows(
   }
 }
 
+/** How many visible steps a building site goes through before it is finished. */
+export const SITE_STAGES = 5;
+
+/**
+ * How far along a building site is, as a step from 0 to SITE_STAGES - 1. The mesh is rebuilt only
+ * when this changes, so a site visibly fills in as the days pass without a rebuild every frame.
+ */
+export function siteStage(building: Pick<BuildingRecord, 'daysLeft' | 'cells' | 'floors'>): number {
+  return stageOf(building.daysLeft, constructionDaysForSize(building.cells.length, building.floors));
+}
+
+/** The same step for any site: services and utilities pass their own total days. */
+export function stageOf(daysLeft: number, totalDays: number): number {
+  const total = Math.max(0.01, totalDays);
+  const done = Math.min(1, Math.max(0, 1 - daysLeft / total));
+  return Math.min(SITE_STAGES - 1, Math.floor(done * SITE_STAGES));
+}
+
+/** A cheap number that changes whenever any site moves to its next step. */
+export function siteStageSignature(buildings: readonly BuildingRecord[]): number {
+  let sum = 0;
+  for (const building of buildings) {
+    if (building.state === 'constructing') sum = (sum * 31 + siteStage(building) + 1) % 1_000_003;
+  }
+  return sum;
+}
+
 export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): MeshData {
   const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
   const half = (world.size * world.cellMeters) / 2;
@@ -291,6 +318,12 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
     if (building.state === 'constructing') {
       pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
       pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, height * 0.75, depth + 0.6);
+      // The walls climb inside the scaffold, one step at a time, so progress can be seen.
+      const stage = siteStage(building);
+      if (stage > 0) {
+        const wallHeight = (height * stage) / SITE_STAGES;
+        pushBox(buffers, cx, base, cz, width, wallHeight, depth, rgbOf(look.wall));
+      }
       continue;
     }
 

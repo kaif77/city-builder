@@ -1,8 +1,9 @@
-import { serviceCard, serviceDef, type ServiceRecord } from '../engine/services';
+import { SERVICE_RULES, serviceCard, serviceDef, type ServiceRecord } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 import { appendCardModel } from './cardModel';
-import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
+import { stageOf } from './buildingMesh';
+import { box, drawSite, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
 /**
  * Phase 6 art: the service buildings — schools, clinics, police and fire stations, cemeteries and
@@ -35,6 +36,12 @@ function drawService(world: TerrainWorld, buffers: Buffers, half: number, record
   const card = serviceCard(record.cardId);
   if (!card) return;
   const ground = world.cellHeight(record.x0, record.z0);
+  if (record.daysLeft > 0) {
+    // Under construction: a scaffold with walls climbing inside; parks and cemeteries are flat, so low.
+    const flat = record.serviceId === 'parks' || record.serviceId === 'deathcare';
+    drawSite(buffers, half, record, ground, stageOf(record.daysLeft, SERVICE_RULES.constructionDays), flat ? 1.5 : 5, serviceRgb(record));
+    return;
+  }
   // An approved model, where the card has one, replaces the simple shapes below.
   if (appendCardModel(buffers, world, half, record.cardId, record, ground)) return;
   const pad = 0.15;
