@@ -28,6 +28,28 @@
 - **Not in this step:** light pools on the ground, the night ambience change (§6), and the service / utility / landmark
   meshes, which keep their plain vertex colours at night.
 
+## 2026-11-20 — Phase 15A step 5: the filter is one pixel pass, and photo mode owns the screen
+
+- **Filters are data plus one function.** `photo.json` holds each filter's tint, saturation, vignette, grain and
+  blur; the live view gets the part CSS can do (`saturate`, a tint layer, a vignette gradient) and the saved PNG gets
+  `applyFilter`, a single pass over the copied pixels. Grain is a hash of the pixel position, so the same frame saves
+  the same picture twice. No LUT files (the approved answer).
+- **The capture re-renders before it reads.** The WebGL canvas is created without `preserveDrawingBuffer`; the
+  scene's `captureRef` draws one frame and hands the canvas back in the same task, so no per-frame capture flag is
+  needed.
+- **Photo mode is a screen state, not a simulation state.** It pauses the clock through the same `shouldClockRun`
+  gate, hides the HUD with one root attribute and a CSS rule, and gives the scene a clock built from the slider, so
+  the city's own time never moves and nothing is saved.
+- **Hiding the HUD is CSS, not a second render tree.** `data-ui-hidden` on the game root hides every child except the
+  canvas and the photo panel; H uses the same switch, so the two cannot drift.
+- **Reduced motion is one root flag plus one scene prop.** CSS ends animations and transitions; the scene snaps
+  camera flights and drops the pan inertia. Screen shake and head bob do not exist, so the spec's other two effects
+  have nothing to turn off yet.
+- **The time-of-day options went where the spec puts them.** The top bar's time button opens the cycle switch and the
+  four presets; the clock engine already had `setCycle`/`setPreset` and the scene already read them.
+- **Not in this step:** the night window lights and street lamps of day-night §2 (new mesh work and art), the night
+  ambience change, and the map editor's own palette.
+
 ## 2026-11-20 — Phase 15A step 4 reviewed: the key map reaches the road tool and the camera
 
 **Why:** the owner played step 4 and found the promise half-kept. With a road tool armed, V cycled the height profile
@@ -2223,6 +2245,15 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   art; the initial is the honest stand-in. Assumed, owner to confirm.
 - **Guide posts in the feed are not built.** tutorial.md §6 lists "guide persona posts"; the card carries all the
   guidance, and posting each step would need ten new feed templates. Open, in the step review note.
+- **Audio reviewed with fresh eyes:** one `unlocked` flag instead of a three-state string, a music loop that reports
+  only what it uses, and a scheduler bounded by the loop rather than a magic number. Behaviour, levels and wiring
+  are unchanged.
+
+## 2026-11-20 — Building level-up is out of the MVP (owner decision)
+- `balance.json → buildings.levels.enabled` is `false`. Buildings stay at level 1: no extra floors, no extra capacity. Decline and abandonment still run (`levels.ts`). The level code, the `buildings.md` §19 rules and their tests stay; the tests turn the flag on for themselves.
+- **Why:** a levelled placed building lost its model and fell back to a plain box; a podium under the model made it float (tried and removed). Real extra floors need per-model floor lines (art work), which is after the MVP.
+- **To bring it back:** set the flag to `true`, then give models a way to grow (cut at a floor line and add a wall band), re-tune the economy.
+
 ## 2026-11-20 — Phase 15A step 4: the colour mode is a render palette, and the key map is read late
 
 - **The colour mode recolours, it does not re-theme.** A mode changes the zone fill, the map-layer tint, the lot
@@ -2245,3 +2276,30 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
 - **Not in this step:** reduced motion (spec §19; belongs with step 5), the map editor's own scene, and the
   hard-coded Ctrl+S / Ctrl+Shift+D / zone-brush keys, which are not `hotkeys.json` entries.
 
+
+## 2026-11-20 — Phase 15A gap pass: four rules, one switch each
+
+- **The auto-drop is arithmetic, not a frame-loop hack.** `src/render/fpsMeter.ts` holds a one-second
+  FPS window and an `AutoDrop` that adds frame time only while the measured rate is under 25, fires
+  after ten seconds, and then refuses for the rest of its life. "Once per session" is therefore once
+  per open game screen (a new or loaded city gets a fresh instance); a reloaded page also gets one.
+  The setting starts on and an old preferences file without the key reads as on — the approved default
+  — while an explicit `false` is honoured.
+- **Music rotates by the game calendar and swells with the city.** Three loops, all ours: morning at
+  72 bpm, the original calm loop at 66, evening at 60. The hour picks the track (06:00–12:00 /
+  12:00–18:00 / the rest) and the mix is 0.75 at an empty map growing to 1.0 at 20,000 people, × 0.6
+  at night. A scene change is applied at the **next loop boundary**, so no track ever cuts mid-bar and
+  the scheduler needs no crossfade.
+- **Night ambience is a filter, not a second loop.** `ambienceToneFor(night)` is 700 Hz by day and
+  460 Hz after 18:30; the port moves it with a 1.5 s target so it cannot click. Night in music and in
+  ambience uses the same window as `day-night` §20, so the two never disagree.
+- **The guide's portrait is new, original SVG art.** The approved answer said "reuse an advisor
+  portrait", but the game has no portrait art at all. `src/ui/GuidePortrait.tsx` draws June Pell as
+  flat shapes in our own palette, recorded in `ASSETS.md`; no image file, nothing downloaded. This
+  replaces the initial badge the tutorial step shipped with.
+- **Guide posts are driven by the saved signals, seeded on first render.** An effect over
+  `tutorial.signals` posts one feed row per newly seen signal from `guide`, `once: true`, severity 0;
+  the first run copies the loaded signals into the seen set without posting, so a reloaded city never
+  replays its old lines and an out-of-order tick still gets its own post.
+- **A finished building has a sound.** `built` is a two-tone rise with a 900 ms throttle, played once
+  per day tick that completes a building, not per building in the list.

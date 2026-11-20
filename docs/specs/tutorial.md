@@ -70,10 +70,11 @@ step still needs its detection hook in a new `src/data/tutorial.json` (no tutori
 Questions #4–#7 in `docs/reviews/phase-15-spec-pass.md`.
 
 **Built 2026-11-20:** the ten steps are data with signal hooks, the card is in `src/ui/TutorialCard.tsx`, progress is
-in the profile (version 3) and Settings restarts it. Two parts of this spec are **not** built: the guide's portrait
-(no portrait art exists, so the card shows the guide's initial) and "guide persona posts" in the feed (§6). The
-ten-step browser playthrough is not automated; the six building steps' signals are unit-tested and the card, Show
-me, hide and restart are played.
+in the profile (version 3) and Settings restarts it. **Both former gaps closed the same day (gap pass):** the guide
+now shows **her own drawn portrait** (`src/ui/GuidePortrait.tsx`, original SVG, in `ASSETS.md`), and each ticked step
+posts her line in the **feed** — ten rows in `feed-templates.json` under the `guideStep` trigger, one each, seeded
+from the save so a loaded city never replays them (`feed.test.ts`). The ten-step browser playthrough is still not
+automated; the six building steps' signals are unit-tested and the card, Show me, hide and restart are played.
 
 ## 19. Variants
 One row per step as listed in aspect 2 with its completion trigger in `tutorial.json`.

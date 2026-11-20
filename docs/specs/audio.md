@@ -66,9 +66,10 @@ no new dependency); ambience is **simple loops that fade with zoom**; the four c
 budget are approved. **Built 2026-11-19:** every sound is **generated in code** (oscillator tone bursts, a filtered
 noise ambience loop) instead of downloaded packs — original, no files, no licences (recorded in `ASSETS.md`); this
 is the one change from the approved answer, made because the sound design is ours and nothing needs downloading.
-The mute key is **F2**, not Shift+M: Shift+M is already `road.sideShift` in `src/data/hotkeys.json`. The music is
-**one calm eight-bar loop** written in code (`src/audio/music.ts`), not yet the rotating tracks with intensity by
-city size and time of day this section asks for.
+The mute key is **F2**, not Shift+M: Shift+M is already `road.sideShift` in `src/data/hotkeys.json`.
+**Built 2026-11-20 (gap pass):** three calm loops (morning 72 bpm, calm 66, evening 60) chosen by the game hour,
+a mix that grows with the city (0.75 → 1.0 at 20,000 people) and drops to 60 % at night, and a **construction**
+chime when a building finishes. A track change waits for the loop boundary.
 Questions #8–#12 in `docs/reviews/phase-15-spec-pass.md`.
 
 ## 19. Variants

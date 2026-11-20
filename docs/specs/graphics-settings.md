@@ -58,6 +58,10 @@ Per preset (variants), Given it, Then the listed options apply and FPS meets tar
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
 
+**Built 2026-11-20 (gap pass):** the **FPS counter** (Settings → Graphics, shown in the top bar) and the
+**auto-drop** (one preset down after ten measured seconds under 25 FPS, once per open city, with a toast and an
+off switch) are both live; see DECISIONS 2026-11-20 — Phase 15A gap pass.
+
 **Answers (2026-11-19, owner: all recommended):** three presets over today's switch (the Ultra row is dropped);
 the first-launch pick is the existing capability check, not a benchmark; **auto-drop a preset once per session**
 when FPS stays under 25 for 10 s, with a toast and a way to turn it off; v1 controls are shadows, resolution

@@ -1,5 +1,29 @@
 # Progress
 
+**2026-11-20 — Phase 15A gap pass: the FPS counter and auto-drop, real music rotation, a building sound, night
+ambience, the guide’s portrait and her feed posts — unreviewed by Claude.** The four approved 15A rows the five steps
+left open are built; **walk and drive were not touched** (Claude-only, owner answer #2).
+**Graphics (graphics-settings §2/§4):** Settings → Graphics gains **Show frame rate** and **Lower the graphics preset
+if the game slows down**, both saved; the top bar shows a live FPS number when asked; the auto-drop is plain
+arithmetic (`src/render/fpsMeter.ts`) — under 25 FPS for ten measured seconds steps one preset down, once, with a
+toast, and never at Low or when switched off.
+**Audio (audio §2):** three calm loops now exist (morning 72 bpm, the original calm 66, evening 60) and the calendar
+picks one (morning 06:00–11:59, calm 12:00–17:59, evening after); the mix is a little fuller as the city grows
+(0.75 → 1.0 at 20,000 people) and 60 % at night; a track change waits for the loop boundary so nothing cuts mid-bar.
+A finished building plays a short rising chime (`built`), and the city-air filter drops from 700 Hz to 460 Hz after
+dusk (day-night §6).
+**Tutorial (§6, §16):** the card shows **June Pell’s own drawn portrait** (an inline SVG of ours, in `ASSETS.md`)
+instead of a letter, and each ticked step posts her line in the feed — ten data rows, one each, never replayed on
+load.
+**Verified:** `tsc -b` and eslint clean; **2,136 unit tests in 130 files** — one failed first (the i18n literal check
+caught the word “FPS” in the HUD), fixed with `hud.fps`, and that test plus `tsc` re-run green; focused suites 92
+passed; `npm run build` clean; `tests/e2e/phase15a.spec.ts` **7 passed** at 1440 px and 375 px, including a new case
+that turns the counter on, turns the auto-drop off, starts a city and reads a live number.
+**Not done / open:** nobody has listened to the audio by ear; the ten-second trigger was not forced in a browser;
+the guide’s feed post was not opened in the panel by hand. Review note:
+`docs/reviews/phase-15a-gaps-for-claude-review.md`; a Claude test queue row is added. **Next: 15B, the non-Claude
+half** — seasons and weather, then tourism (walk and drive stay with Claude).
+
 **2026-11-20 — Day-night §2 night lights: street lamps at dusk, windows one by one — unreviewed by Claude.** The
 last open visual from `day-night.md` §2 is built. **Lamps:** every kerbside lamp head on a street, and every decor
 lamp post, now has a light panel that comes on through the two-hour dusk and goes out over the first hour after
@@ -16,6 +40,24 @@ model's own glow) plus the touched suites (26 passed together); **played in the 
 lamps burn along the start street and a three-floor house shows lit windows (`docs/reviews/img/night-lights.png`).
 **Not built:** light pools on the ground, the night ambience change (§6), and lit windows on service/utility/landmark
 meshes. Review note: `docs/reviews/phase-15a-step5-night-lights-for-claude-review.md`. Added to the Claude test queue.
+
+**2026-11-20 — Phase 15A step 5 (photo mode, day/night options, reduced motion) — unreviewed by Claude.** **Photo
+mode:** **Shift+P** (a remappable `system.photo`) puts the tools away, hides the HUD and freezes the clock; a panel
+offers the five filters plus Normal, camera speed 100/50/25/10 %, a time-of-day slider that changes only the light,
+and **Save picture**, which copies the scene's canvas, paints the filter over the copy and downloads a **PNG at 2× on
+a desktop and 1× on a phone**, with a shutter flash and sound. Filters are data (`src/data/photo.json`) and one pixel
+pass (`photoFilter.ts`), so the saved picture matches the preview. **Day/night:** the top bar's time button opens the
+approved options — **Day turns into night** on/off and the four fixed lights (Morning, Afternoon, Evening, Night); the
+smooth dawn/dusk grading and the presets were already in the scene, this exposes them. **Reduced motion**
+(Settings → Interface) sets a root flag: panels and buttons stop animating and the camera steps instead of gliding.
+**H** now really hides and shows the whole interface in normal play, as the photo-mode spec claimed it already did.
+**Verified:** `tsc -b` and eslint clean, unit suite **2,110 passed in 128 files** (+14: photo filters 9, photo panel 4,
+settings 1), browser `phase15a.spec.ts` **6 passed** — the new case enters photo mode, checks the HUD is gone and the
+canvas takes the Mono filter, moves the light to 19:00, saves a downloaded `.png`, leaves with Esc, toggles H twice,
+then holds Evening and turns the cycle off. **Not built:** night window lights one by one and street lamps on at dusk
+(day-night §2 — needs new mesh work and art), the night change to the ambience (§6), and the colour modes in the map
+editor's own scene. Review note: `docs/reviews/phase-15a-step5-for-claude-review.md`. Next: 15B (Claude-only walk and
+drive).
 
 **2026-11-20 — Phase 15A step 4 review pass: the key map now reaches the road tool and the camera — unreviewed by
 Claude.** The owner found that a road tool kept V for the height profile and the Budget key for the side treatment
@@ -68,6 +110,12 @@ pulses its button, 2 ticks step 6 out of order, hide, then Settings → Tutorial
 approved answer said reuse an advisor portrait, but the game has no portrait art, which is a deviation for the
 owner to confirm. The six building steps are unit-tested but not played end to end in a browser. Review note:
 `docs/reviews/phase-15a-step3-for-claude-review.md`. Next: 15A step 4, accessibility.
+
+**2026-11-20 — audio reviewed with fresh eyes — smaller, same behaviour.** Cut what the audio step did not need:
+`AudioEngine`'s three-string state is now one `unlocked` flag, the music loop no longer reports `bpm`/`bars` (only
+tests read them, and they read the constants), the scheduler is bounded by the loop's own note count instead of a
+magic 512, and a redundant `typeof window` guard is gone. No sound, level or wiring changed. **Verified:** audio,
+prefs and settings suites pass (38), lint and `tsc -b` clean.
 
 **2026-11-19 — Phase 15A step 2 (audio) — unreviewed by Claude.** A Web Audio engine with master/music/effects/
 ambience, the §19 defaults, mute on **F2** (Shift+M is road side), unlock on the first gesture, a hidden tab going
@@ -1488,3 +1536,5 @@ Phase 1 — World: terrain, maps, camera and terrain tools, using `terrain.md`, 
 
 ## Open questions
 - None from Phase 0.5. The title **Terra Nova** is final (owner, 2026-11-14).
+
+**Vehicle pop-in/out fix (Claude, 2026-11-20, unreviewed by Claude's reviewer; in the test queue):** cars grow in over 0.5 s, park and shrink away at the end of a route, are born/removed out of the camera's view when the view already shows traffic, spawn and trim at a limited rate per second, and keep driving across a city change when their bus route is unchanged. Numbers in `traffic.json`. Tests: `src/engine/vehicles.test.ts` (20). Lint, `tsc -b`, 2037 unit tests pass; `phase11.spec.ts` passes (two cases failed once, passed on rerun).

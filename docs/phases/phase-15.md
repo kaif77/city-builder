@@ -40,13 +40,20 @@ Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B
 | 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience, one music loop | **done 2026-11-19, unreviewed by Claude** (one loop, not rotating tracks) |
 | 3 | Tutorial: ten steps, guide card, Show me | **done 2026-11-20, unreviewed by Claude** (no portrait art; no guide feed posts) |
 | 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | **done 2026-11-20, unreviewed by Claude** (reduced motion left for step 5; map editor scene not covered) — review pass 2026-11-20: road profile/side and camera keys read the player's map |
-| 5 | Photo mode and day/night polish | |
+| 5 | Photo mode and day/night polish | **done 2026-11-20, unreviewed by Claude**; night lights added 2026-11-20 (lamps at dusk, windows one by one) |
 
+**Gap pass 2026-11-20 (unreviewed by Claude):** the four rows the steps left open are now built — the FPS counter
+and the once-a-session auto-drop (graphics-settings §2/§4), three music loops with a mix by city size and time plus
+a finished-building chime (audio §2), the night change to the ambience (day-night §6), and the guide's portrait and
+her ten feed posts (tutorial §6/§16). Note: `docs/reviews/phase-15a-gaps-for-claude-review.md`.
 Step 1 left the FPS counter and the auto-drop under 25 FPS for a later step (both need the counter first).
 Step 4 left **reduced motion** (the spec's third variant) for step 5, and the colour modes reach the game scene, not
 the map editor's own scene. Its review pass (2026-11-20) found and fixed two remap gaps — the road tool's V/M and the
 3D camera's WASD — plus the modifier capture and the lost focus after the swap question; see
 [`docs/reviews/phase-15a-step4-for-claude-review.md`](../reviews/phase-15a-step4-for-claude-review.md).
+Step 5 added photo mode, the time-of-day options and reduced motion; its night window lights and street lamps
+(day-night §2) were built the same day and are noted in
+[`docs/reviews/phase-15a-step5-night-lights-for-claude-review.md`](../reviews/phase-15a-step5-night-lights-for-claude-review.md).
 
 ## Specs used in this phase
 
