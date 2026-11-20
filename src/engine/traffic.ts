@@ -38,6 +38,7 @@ import {
   roadPath,
 } from './roadWalk';
 import { controlCapacityFactor } from './trafficControl';
+import { weatherEffectsOf, weatherOf } from './weather';
 import { publishCongestion } from './congestionState';
 
 export type JamLevel = 'clear' | 'busy' | 'slow' | 'jammed';
@@ -109,6 +110,7 @@ export function resetTrafficCache(): void {
 let forced = 0;
 
 function cacheKey(world: TerrainWorld): string {
+  const sky = weatherOf(world);
   return [
     forced,
     world.roads.version,
@@ -117,6 +119,10 @@ function cacheKey(world: TerrainWorld): string {
     world.transit?.version ?? 0,
     world.trafficControlVersion ?? 0,
     world.wreckedCells.size,
+    // The sky is part of the solve: rain, snow, fog and storms take road capacity away (§19), and
+    // nothing else in this key moves when the weather does.
+    sky.state,
+    sky.cosmetic ? 'look' : 'effect',
   ].join('|');
 }
 
@@ -251,9 +257,12 @@ function solve(world: TerrainWorld): TrafficReport {
   let busy = 0;
   let jammedCells = 0;
   let worst: TrafficReport['worst'] = null;
+  // Seasons & weather (§2): rain, snow, fog and storms take road capacity away, which is how the
+  // approved "−5 % speed" rows read on a BPR curve. A clear day is × 1.
+  const weatherCapacity = weatherEffectsOf(weatherOf(world)).traffic;
   for (const cell of cells) {
     const flow = flows.get(cell) ?? 0;
-    const cap = capacity.get(cell) ?? 0;
+    const cap = (capacity.get(cell) ?? 0) * weatherCapacity;
     const factor = bprFactor(flow, cap);
     factors.set(cell, factor);
     if (jamLevel(factor) !== 'clear') busy += 1;

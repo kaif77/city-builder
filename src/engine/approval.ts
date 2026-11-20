@@ -187,7 +187,7 @@ function pollutionPenalty(state: PollutionState | null, world: TerrainWorld, bui
  */
 export function cityPollutionShare(world: TerrainWorld): number {
   if (!hasPollutionSource(world)) return 0;
-  const state = pollutionGrids(world, { rain: false });
+  const state = pollutionGrids(world);
   let weight = 0;
   let total = 0;
   for (const building of world.buildings) {
@@ -332,7 +332,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const key = cacheKey(world);
   if (cache && cache.world === world && cache.key === key) return cache.report;
 
-  const grid = hasPollutionSource(world) ? pollutionGrids(world, { rain: false }) : null;
+  const grid = hasPollutionSource(world) ? pollutionGrids(world) : null;
   // One commute number for the city, and one line per building, so nothing is measured twice.
   const crowd = populationReport(world);
   // The reported commute is the **congested** one (traffic.md §2; DECISIONS 2026-11-19, answer 4a). The

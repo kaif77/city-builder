@@ -10,6 +10,7 @@ import type { SavedDeathcare } from '../engine/deathcare';
 import { defaultCredit } from '../engine/loans';
 import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
+import type { WeatherState } from '../engine/weather';
 import { seedProgression, type ProgressionState } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
 import type { IndustryState } from '../engine/industry';
@@ -197,6 +198,8 @@ export interface SaveData {
   loans: unknown[];
   time: ClockState;
   ending: SavedEnding | null;
+  /** Save version 26: the season, the weather, its clock and the climate (seasons-weather §10). */
+  weather: WeatherState | null;
   /** The run of low-approval months the failure ladder has counted (game-modes.md §19). */
   approvalRun: number;
   preferences: { language: string };
@@ -243,6 +246,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     progression: seedProgression(0, overrides.mode === 'scenario' ? 'classic' : (overrides.mode ?? 'classic')),
     chronicle: { entries: [], snapshot: null },
     feed: { posts: [], lastDay: {}, lastReadId: null, verbosity: 'chatty', nextId: 1 },
+    weather: null,
     industry: null,
     trade: null,
     towns: null,

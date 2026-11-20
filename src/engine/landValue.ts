@@ -234,7 +234,7 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
     }
   }
 
-  const pollution = pollutionGrids(world, { rain: false });
+  const pollution = pollutionGrids(world);
   const crimeGrid = ensureCrimeGrid(world);
   const crimeResCells = crimeRes(world);
 

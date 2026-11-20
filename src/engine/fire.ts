@@ -284,7 +284,7 @@ function neighboursOf(
 export function stepFires(
   world: TerrainWorld,
   minutes: number,
-  options: { day: number; rain?: boolean; random?: () => number } = { day: 0 },
+  options: { day: number; rain?: boolean; random?: () => number; weatherFire?: number } = { day: 0 },
 ): FireEvents {
   const events = emptyEvents();
   if (world.fires.length === 0) return events;
@@ -306,7 +306,7 @@ export function stepFires(
 function stepSlice(
   world: TerrainWorld,
   minutes: number,
-  options: { day: number; rain?: boolean; random?: () => number },
+  options: { day: number; rain?: boolean; random?: () => number; weatherFire?: number },
   events: FireEvents,
   stations: Map<number, number>[],
 ): void {
@@ -388,7 +388,8 @@ function stepSlice(
     while (fire.sinceRoll >= MINUTES_PER_HOUR) {
       fire.sinceRoll -= MINUTES_PER_HOUR;
       if (covered) continue;
-      const base = FIRE.spreadChancePerHour * (options.rain ? FIRE.stormSpread : 1);
+      // Seasons & weather (§7): a storm halves the spread, on top of the rain rule.
+      const base = FIRE.spreadChancePerHour * (options.rain ? FIRE.stormSpread : 1) * (options.weatherFire ?? 1);
       // Phase 10: one burning building lights at most `limits.spreadPerHour` neighbours an hour, so
       // a single match cannot take a whole city in one night.
       let lit = 0;

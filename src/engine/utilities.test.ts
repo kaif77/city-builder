@@ -26,6 +26,7 @@ import {
 } from './utilities';
 import { planZoneStroke, zoneCommand, zoneValue } from './zones';
 import { CELL_METERS } from './world';
+import { setWeatherState } from './weather';
 
 const SANDBOX = { mode: 'sandbox' as const, money: null, residents: 99999, day: 1 };
 
@@ -217,6 +218,18 @@ describe('power (P-4.2)', () => {
     expect(report.power.demand).toBeCloseTo(3, 5);
     expect(report.power.unserved).toHaveLength(0);
     expect(report.missing.power).toBe(0);
+  });
+
+  it('asks every building for 10 % more power while snow lies (§19 heating)', () => {
+    const world = flatWorld({ size: 32 });
+    put(world, 'windTurbine', 10, 10);
+    addBuilding(world, 'h0', 12, 11);
+    // A clear day is the baseline; snow is the only state with a heating load.
+    setWeatherState(world, 'clear');
+    const clear = run(world).power.demand;
+    setWeatherState(world, 'snow');
+    const snowy = run(world).power.demand;
+    expect(snowy / clear).toBeCloseTo(1.1, 5);
   });
 
   it('turns the farthest buildings dark first when demand is over supply', () => {

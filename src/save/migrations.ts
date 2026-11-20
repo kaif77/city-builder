@@ -367,6 +367,9 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   // always on a built-in map, so they need nothing added; the step exists so the chain stays
   // unbroken for every version.
   24: (save) => ({ ...save, saveVersion: 25 }),
+  // 25 -> 26: seasons and weather (seasons-weather.md §10). An older save has no weather block, and
+  // a null block reads as "make the city's own on the first day tick", so nothing is invented here.
+  25: (save) => ({ ...save, saveVersion: 26 }),
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

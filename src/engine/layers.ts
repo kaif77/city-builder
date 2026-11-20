@@ -393,7 +393,7 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     };
   }
 
-  const pollution = pollutionGrids(world, { rain: false });
+  const pollution = pollutionGrids(world);
   const source = id === 'air' ? pollution.air : pollution.water;
   let max = 0;
   for (let i = 0; i < source.length; i += 1) max = Math.max(max, source[i]);

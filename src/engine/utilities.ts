@@ -11,6 +11,7 @@ import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+import { weatherEffectsOf, weatherOf } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
 
 /**
@@ -629,13 +630,17 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
   // The utility service's funding scales every plant's output (P-5.3): at 50 % a plant puts out
   // half, so the farthest buildings on its network lose their supply first (spec §2).
   const share = fundingShare(world.economy?.funding, 'utilities');
+  // Seasons & weather (§2): the sun and the wind scale a plant's output. A clear day is × 1.
+  const weather = weatherEffectsOf(weatherOf(world));
   const out: SourceEntry[] = [];
   for (const record of world.utilities) {
     if (record.categoryId !== categoryId) continue;
     if (record.state !== 'running') continue;
     const card = CARD_BY_ID.get(record.cardId);
     if (!card) continue;
-    out.push({ record, card, output: card.output * share });
+    // Every other plant is unaffected, so an old city reads exactly as it did.
+    const natural = card.look === 'turbine' ? weather.wind : card.look === 'solar' ? weather.solar : 1;
+    out.push({ record, card, output: card.output * share * natural });
   }
   return out;
 }
@@ -872,14 +877,16 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
 
   let supply = 0;
   for (const value of supplyByRoot.values()) supply += value;
+  // §19: snow adds a heating load, so every power consumer asks for 10 % more while it lies.
+  const heating = categoryId === 'power' ? weatherEffectsOf(weatherOf(world)).heating : 1;
   let demand = 0;
-  for (const entry of entries) demand += demandPowerOrWater(entry.building, categoryId);
+  for (const entry of entries) demand += demandPowerOrWater(entry.building, categoryId) * heating;
 
   for (const [root, list] of byRoot) {
     let available = supplyByRoot.get(root) ?? 0;
     list.sort((a, b) => a.d - b.d);
     for (const entry of list) {
-      const need = demandPowerOrWater(entry.building, categoryId);
+      const need = demandPowerOrWater(entry.building, categoryId) * heating;
       if (available + 1e-9 >= need) {
         available -= need;
       } else {
@@ -1058,7 +1065,10 @@ let cache: { world: TerrainWorld; key: string; report: UtilityReport } | null = 
  * one list the HUD counter and the badges read. Cached per world revision (spec §12).
  */
 export function solveUtilities(world: TerrainWorld): UtilityReport {
-  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}`;
+  // The weather is part of the key: solar and wind output and the snow heating load change with it,
+  // and nothing else in this key moves when the sky does.
+  const sky = weatherOf(world);
+  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}:${sky.state}:${sky.season}:${sky.cosmetic ? 'look' : 'effect'}`;
   if (cache && cache.world === world && cache.key === key) return cache.report;
 
   const power = solveKind(world, 'power');
@@ -1204,7 +1214,8 @@ function pollutionKey(world: TerrainWorld, rain: boolean): string {
 }
 
 export function pollutionGrids(world: TerrainWorld, options: { rain?: boolean } = {}): PollutionState {
-  const rain = options.rain ?? false;
+  // Seasons & weather (§2): rain halves air pollution. The option still wins when a caller sets it.
+  const rain = options.rain ?? weatherOf(world).state === 'rain';
   const key = pollutionKey(world, rain);
   if (pollutionCache && pollutionCache.world === world && pollutionCache.key === key) {
     return pollutionCache.state;
@@ -1388,7 +1399,7 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
 
 /** Default rain for a solve: no weather yet (Phase 15), so the sun is out. */
 export function pollutionForHud(world: TerrainWorld): PollutionState {
-  return pollutionGrids(world, { rain: false });
+  return pollutionGrids(world);
 }
 
 // ---------------------------------------------------------------------------

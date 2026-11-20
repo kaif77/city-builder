@@ -17,6 +17,7 @@ import type { EducationRecord } from './education';
 import type { DeathWaiting } from './deathcare';
 import type { ChronicleState } from './chronicle';
 import type { FeedState } from './feed';
+import type { WeatherState } from './weather';
 import type { ProgressionState } from './progression';
 import type { IndustryState } from './industry';
 import type { TownsState, TradeState } from './region';
@@ -316,6 +317,8 @@ export class TerrainWorld {
    * so a save from before this piece loads with an empty feed.
    */
   feed: FeedState | null = null;
+  /** Seasons and weather (Phase 15B); null until the day tick or a load fills it. */
+  weather: WeatherState | null = null;
   /**
    * Industry chains, goods and the shop shelves (Phase 9). Made on first use, so a save from before
    * version 17 loads with an empty warehouse.

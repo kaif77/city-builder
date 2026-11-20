@@ -14,6 +14,7 @@ import {
 import { TRAFFIC_RULES, carCapacity, cellMinutes, curbSpaces, roadPath, speedKph } from './roadWalk';
 import { addStop, createLine, resetTransitReport, transitState } from './transit';
 import { controlCapacityFactor, planControl, setControl, nodeCell } from './trafficControl';
+import { setWeatherState } from './weather';
 import type { TerrainWorld } from './world';
 
 function street(world: TerrainWorld, fromX: number, toX: number, z: number): void {
@@ -77,6 +78,24 @@ function city(homes: number, perHome = 20): TerrainWorld {
 beforeEach(() => {
   resetTrafficCache();
   resetTransitReport();
+});
+
+describe('the weather in the solve (seasons-weather.md §19)', () => {
+  it('takes road capacity away in a storm, and re-solves when the sky changes', () => {
+    const world = city(120);
+    setWeatherState(world, 'clear');
+    const clear = trafficReport(world);
+    setWeatherState(world, 'storm');
+    const storm = trafficReport(world);
+    // The solve is cached; the weather must be part of the key or the storm would never show.
+    expect(storm).not.toBe(clear);
+    expect(clear.worst).not.toBeNull();
+    expect(storm.worst).not.toBeNull();
+    if (clear.worst && storm.worst) {
+      expect(storm.worst.capacity).toBeLessThan(clear.worst.capacity);
+    }
+    expect(storm.commuteMinutes).toBeGreaterThanOrEqual(clear.commuteMinutes);
+  });
 });
 
 describe('the BPR congestion curve (traffic.md §2, answer 3a)', () => {
