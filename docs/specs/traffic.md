@@ -87,7 +87,10 @@ Vehicle: Spawned → Driving → Parked/Arrived → Despawned.
 | --- | --- | --- |
 | Spawned | Driving | route found |
 | Driving | Arrived | destination |
-| Driving | Despawned | route lost |
+| Driving | Despawned | route lost (the car stops and shrinks away) |
+| Arrived | Despawned | parked about a second, then shrinks; at once if the camera cannot see it |
+
+Nothing pops: a new car grows in over half a second, and cars are born and removed out of the camera's sight when the view already shows traffic. Spawning (60/s) and trimming (80/s) are rate-limited, so a zoom change never swaps hundreds at once. Numbers live in `traffic.json` under `vehicles`.
 
 ## 21. Combinations & conversions
 Bus lanes (curbside) let buses skip queues.
