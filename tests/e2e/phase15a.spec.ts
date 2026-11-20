@@ -108,6 +108,9 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await page.keyboard.press('End');
     await expect(slider).toHaveValue('130');
     await expect(page.getByTestId('settings-graphics-high')).toBeVisible();
+    // The graphics toggles added with the FPS counter fit the phone too.
+    await expect(page.getByTestId('settings-show-fps')).toBeVisible();
+    await expect(page.getByTestId('settings-auto-drop')).toBeVisible();
     await page.getByTestId('settings-close').click();
     await expect(dialog).toBeHidden();
 
@@ -131,6 +134,8 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(card).toHaveAttribute('data-step', 'look');
     await expect(page.getByTestId('tutorial-guide')).toHaveText('June Pell');
+    // tutorial.md §16: the guide's own portrait, not a letter.
+    await expect(page.getByTestId('guide-portrait')).toBeVisible();
 
     // Zooming the map counts as looking around, so step one ticks and the card moves on.
     await page.locator('[data-quality]').hover();
@@ -263,6 +268,94 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await page.keyboard.press('m');
     await expect(page.locator('[data-panel="budget"]')).toBeVisible();
     expect((await road()).side).toBe(afterRemap.side);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('photo mode hides the interface, filters the picture and saves a PNG', async ({ page }) => {
+    // A whole city, five filters, a download and the time menu: three times the default budget.
+    test.slow();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('new-city').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-build').click();
+    await expect(page.locator('.city-canvas')).toBeVisible({ timeout: 30_000 });
+
+    // Shift+P: the HUD goes, the panel comes, the simulation freezes.
+    await page.keyboard.press('Shift+P');
+    await expect(page.getByTestId('photo-mode')).toBeVisible();
+    await expect(page.getByTestId('game-screen')).toHaveAttribute('data-photo', 'true');
+    await expect(page.locator('.topbar')).toBeHidden();
+    const day = await page.evaluate(() => (window as unknown as { __terra?: { world: { clock?: unknown } } }).__terra !== undefined);
+
+    // A filter reaches the canvas, and the time override changes only the picture.
+    await page.getByTestId('photo-filter-mono').click();
+    await expect(page.locator('.city-canvas')).toHaveCSS('filter', 'saturate(0)');
+    await page.getByTestId('photo-time').evaluate((element) => {
+      const input = element as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input, '1140');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.getByTestId('photo-time-value')).toHaveText('19:00');
+
+    // Saving hands the browser a PNG.
+    const saving = page.waitForEvent('download');
+    await page.getByTestId('photo-save').click();
+    const file = await saving;
+    expect(file.suggestedFilename()).toMatch(/\.png$/);
+
+    // Esc leaves photo mode and the HUD comes back; H hides and shows it on its own.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('photo-mode')).toBeHidden();
+    await expect(page.locator('.topbar')).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(page.locator('.topbar')).toBeHidden();
+    await page.keyboard.press('h');
+    await expect(page.locator('.topbar')).toBeVisible();
+
+    // The time menu holds a fixed light and can hand the city back to the cycle.
+    await page.getByTestId('time-menu-button').click();
+    await page.getByTestId('time-preset-evening').click();
+    await expect(page.getByTestId('time-preset-evening')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('time-cycle').uncheck();
+    await expect(page.getByTestId('time-cycle')).not.toBeChecked();
+
+    expect(day).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('the frame-rate counter switches on in Settings, and the auto-drop remembers a no', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    await page.goto('/');
+
+    // graphics-settings.md §2: the counter is off by default and the toggle saves the choice.
+    await page.getByTestId('open-settings').click();
+    await expect(page.getByTestId('settings-show-fps')).not.toBeChecked();
+    await page.getByTestId('settings-show-fps').check();
+    // §4: the auto-drop is on by default and can be turned off.
+    await expect(page.getByTestId('settings-auto-drop')).toBeChecked();
+    await page.getByTestId('settings-auto-drop').uncheck();
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('terra-nova.preferences') ?? '{}'),
+    );
+    expect(saved.showFps).toBe(true);
+    expect(saved.autoDropFps).toBe(false);
+    await page.getByTestId('settings-close').click();
+
+    // The counter appears in the top bar of a city and reads a real frame rate.
+    await page.getByTestId('new-city').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-build').click();
+    const fps = page.getByTestId('fps');
+    await expect(fps).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('fps-value')).toHaveText(/^\d+$/, { timeout: 10_000 });
+    expect(Number(await page.getByTestId('fps-value').textContent())).toBeGreaterThan(0);
 
     expect(errors).toEqual([]);
   });

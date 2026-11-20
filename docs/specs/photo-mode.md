@@ -88,3 +88,10 @@ Video recording.
 
 ## Open questions
 1. Photo mode key (P is taken by pause).
+
+**Built 2026-11-20:** Shift+P (`system.photo`, remappable) enters photo mode: the HUD hides, the clock stops, the
+camera takes 100/50/25/10 % speed, the five filters plus Normal come from `src/data/photo.json`, the time-of-day
+slider changes the light only, and **Save picture** downloads a PNG (2× on a desktop, 1× on a phone) with a shutter
+flash and sound. Filters are a canvas tint — no LUT files, no depth of field, as approved. **H** hides the interface in
+normal play too. Not built: the share sheet (approved as later). Tests: `src/render/photoFilter.test.ts` (9),
+`src/ui/PhotoMode.test.tsx` (4), `tests/e2e/phase15a.spec.ts` (1 photo case).

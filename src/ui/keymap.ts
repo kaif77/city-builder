@@ -66,6 +66,7 @@ export const KEY_GROUPS: ReadonlyArray<{ id: 'build' | 'camera' | 'time' | 'road
       'system.keys',
       'system.search',
       'system.hideUi',
+      'system.photo',
     ],
   },
   {

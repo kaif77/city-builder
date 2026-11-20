@@ -3,7 +3,11 @@
  * map editor cannot drift apart (they had a byte-identical copy each).
  */
 export function downloadText(text: string, filename: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
+  downloadBlob(new Blob([text], { type: 'application/json' }), filename);
+}
+
+/** Save any blob under a filename; photo mode uses it for its PNG (photo-mode.md §4). */
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
