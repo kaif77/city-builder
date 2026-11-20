@@ -1,7 +1,7 @@
 # Map Editor
 
-Status: approved 2026-11-19 (owner: "go") · **built and tested 2026-11-19 (Phase 14B)** — two rows still
-have no player path, marked REVIEW at §18
+Status: approved 2026-11-19 (owner: "go") · **built and tested 2026-11-19 (Phase 14B, including the library
+screen and the city → map button in P-14B.6)**
 
 ## 1. Purpose
 Let the player shape their own ground and start a city on it: hills and water, the resources industry
@@ -253,10 +253,11 @@ Phase 14B** (`docs/reviews/p-14.7-map-editor-for-claude-review.md`; 2 browser ca
 `tests/e2e/phase14b.spec.ts` at 1440 and 375 px). The file sizes were corrected on 2026-11-19 (§10, §19): the
 earlier estimate was four to six times too large.
 
-**REVIEW — two rows have no player path yet.** §2.11's map list and the three §3 delete rows (a full list, a map
-in use, "delete {name}?") are built in `src/save/mapLibrary.ts` and tested, but there is no screen that opens a
-saved map again in the editor or deletes one; §21's city → map (`src/engine/mapEditor.ts → cityToMap`) likewise
-has no button. Everything else here is reachable and was played at both widths on 2026-11-19.
+**RESOLVED 2026-11-19 (P-14B.6).** The last two rows without a player path now have one: **Main menu → Your
+maps** lists the library, opens a saved map again in the editor and deletes one after asking — refusing while a
+city plays it and naming the cities (§3) — and a city's pause menu offers **Make a map from this city** (§21,
+`cityToMap`). `src/ui/MapLibraryScreen.tsx` and the new pause-menu button; 4 UI tests and the browser case in
+`tests/e2e/phase14b.spec.ts`. Every row of this spec is now reachable and was played at both widths.
 
 ## 19. Variants
 
