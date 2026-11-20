@@ -8,9 +8,12 @@ import {
   advanceClock,
   createClock,
   formatClock,
+  setCycle,
+  setPreset,
   setSpeed,
   shouldClockRun,
   type ClockState,
+  type DayPreset,
   type Speed,
 } from '../engine/clock';
 import { previewForTool, type PreviewResult, type TileCoord } from '../engine/preview';
@@ -73,6 +76,20 @@ import { RoundaboutPopover } from './RoundaboutPopover';
 import { RoadProfileSketch } from './RoadProfileSketch';
 import { showRoadSketch } from './roadSketch';
 import { SettingsModal } from './SettingsModal';
+import { PhotoMode } from './PhotoMode';
+import { downloadBlob } from './downloadFile';
+import {
+  PHOTO_FLASH_MS,
+  applyFilter,
+  captureScale,
+  filterCss,
+  photoFilter,
+  photoFilename,
+  tiltShiftBlur,
+  tintLayer,
+  vignetteLayer,
+  type PhotoFilterId,
+} from '../render/photoFilter';
 import { TutorialCard } from './TutorialCard';
 import {
   TUTORIAL_STEPS,
@@ -366,7 +383,9 @@ import type { QualityPreset } from '../render/quality';
 import type { ColorMode } from '../render/colorBlind';
 import type { Keymap } from './keymap';
 import { audio } from '../audio';
-import { ambienceForZoom, type AudioVolumes } from '../audio/mixer';
+import { ambienceForZoom, ambienceToneFor, type AudioVolumes } from '../audio/mixer';
+import { isNightMinute, musicSceneFor } from '../audio/music';
+import { AutoDrop, FpsMeter } from '../render/fpsMeter';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -392,6 +411,15 @@ interface Props {
   /** Settings → Controls: the player's key map. */
   keymap: Keymap;
   onKeymap: (keymap: Keymap) => void;
+  /** Accessibility §2: fewer animations and a stepped camera. */
+  reducedMotion: boolean;
+  onReducedMotion: (on: boolean) => void;
+  /** graphics-settings.md §2: show the frames-per-second counter in the top bar. */
+  showFps: boolean;
+  onShowFps: (on: boolean) => void;
+  /** graphics-settings.md §4: drop a preset once per session when the game stays under 25 FPS. */
+  autoDropFps: boolean;
+  onAutoDropFps: (on: boolean) => void;
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
@@ -432,6 +460,16 @@ setTrafficReader((world) => trafficReport(world));
 setCoverageReader((world) => cityCoverage(world));
 setUtilityReader((world) => solveUtilities(world));
 
+/** The four fixed lights the day-night spec offers, in the order the panel shows them. */
+const DAY_PRESETS: readonly DayPreset[] = ['morning', 'afternoon', 'evening', 'night'];
+
+/** The graphics preset names, for the auto-drop toast (graphics-settings.md §4). */
+const PRESET_LABEL_KEYS: Record<QualityPreset, string> = {
+  low: 'settings.graphicsLow',
+  medium: 'settings.graphicsMedium',
+  high: 'settings.graphicsHigh',
+};
+
 export function GameScreen({
   world,
   cityId,
@@ -448,6 +486,12 @@ export function GameScreen({
   onColorMode,
   keymap,
   onKeymap,
+  reducedMotion,
+  onReducedMotion,
+  showFps,
+  onShowFps,
+  autoDropFps,
+  onAutoDropFps,
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
@@ -460,6 +504,25 @@ export function GameScreen({
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
   const editorRef = useRef<TerrainEditor>(new TerrainEditor(world, busRef.current));
   const [clock, setClock] = useState<ClockState>(() => initialClock ?? createClock());
+  /** Photo mode (photo-mode.md §2): its own filter, camera speed and light; never saved. */
+  const [photoMode, setPhotoMode] = useState(false);
+  const photoRef = useRef(false);
+  photoRef.current = photoMode;
+  const [photoFilterId, setPhotoFilterId] = useState<PhotoFilterId>('normal');
+  const [photoSpeed, setPhotoSpeed] = useState(1);
+  const [photoMinute, setPhotoMinute] = useState(() => (initialClock ?? createClock()).minute);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoFlash, setPhotoFlash] = useState(false);
+  const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  /** H hides the whole interface (photo-mode.md §2); it stays until H or Esc. */
+  const [hideUi, setHideUi] = useState(false);
+  const hideUiRef = useRef(hideUi);
+  hideUiRef.current = hideUi;
+  /** graphics-settings.md §2/§4: the FPS counter and the once-per-session auto-drop. */
+  const [fps, setFps] = useState(0);
+  const fpsMeterRef = useRef(new FpsMeter());
+  const autoDropRef = useRef(new AutoDrop());
+  const [timeMenu, setTimeMenu] = useState(false);
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   /** Utilities (P-4.2): the open tab and the picked card, and the power-line drag. */
@@ -913,6 +976,41 @@ export function GameScreen({
     if (openPanel === 'advisors') noteTutorial('approval');
   }, [openPanel, noteTutorial]);
 
+  // graphics-settings.md §2/§4: one loop measures the frame rate for the counter and the auto-drop.
+  useEffect(() => {
+    if (!showFps && !autoDropFps) return;
+    let frame = 0;
+    let last = 0;
+    const step = (now: number) => {
+      const meter = fpsMeterRef.current;
+      const before = meter.fps;
+      const value = meter.tick(now);
+      if (value !== before) setFps(value);
+      const delta = last ? now - last : 0;
+      last = now;
+      if (!document.hidden && autoDropFps) {
+        const next = autoDropRef.current.update(delta, meter.fps, graphics, true);
+        if (next && next !== graphics) {
+          onGraphics(next);
+          showToast(t('settings.autoDropped', { preset: t(PRESET_LABEL_KEYS[next]) }));
+        }
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [autoDropFps, graphics, onGraphics, showFps, showToast, t]);
+
+  // audio.md §2: the track follows the hour and the mix follows the city.
+  useEffect(() => {
+    audio.setMusicScene(musicSceneFor(stats.population, clock.minute));
+  }, [stats.population, clock.minute]);
+
+  // day-night.md §6: the city-air filter drops after dusk.
+  useEffect(() => {
+    audio.setAmbienceTone(ambienceToneFor(isNightMinute(clock.minute)));
+  }, [clock.minute]);
+
   // A short flash when a step ticks, so the card shows the tick animation (tutorial.md §6).
   const doneSoFar = doneCount(tutorial.signals);
   const lastDone = useRef(doneSoFar);
@@ -959,6 +1057,30 @@ export function GameScreen({
   /** A bump so the rail's badge, the ticker and an open feed redraw after a post arrives. */
   const [, setFeedTick] = useState(0);
   const bumpFeed = useCallback(() => setFeedTick((value) => value + 1), []);
+
+  // tutorial.md §6: the guide says one line in the feed for each step that ticks. The first run
+  // seeds the set from the saved signals, so a loaded city does not replay its old posts.
+  const postedSignalsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (testPlay) return;
+    if (!postedSignalsRef.current) {
+      postedSignalsRef.current = new Set(tutorial.signals);
+      return;
+    }
+    for (const signal of tutorial.signals) {
+      if (postedSignalsRef.current.has(signal)) continue;
+      postedSignalsRef.current.add(signal);
+      const step = TUTORIAL_STEPS.find((entry) => (entry.signals as readonly string[]).includes(signal));
+      if (!step) continue;
+      emitFeed(world, {
+        trigger: 'guideStep',
+        variant: step.id,
+        day: clockRef.current.day,
+        minute: clockRef.current.minute,
+      });
+      bumpFeed();
+    }
+  }, [bumpFeed, testPlay, tutorial.signals, world]);
   /** Opening the feed clears the badge (spec §2). */
   const openFeed = useCallback(() => {
     markFeedRead(world);
@@ -1100,6 +1222,8 @@ export function GameScreen({
           ? current
           : { money: world.treasury, population: world.population },
       );
+      // Photo mode freezes the city (photo-mode.md §7): the picture must not age while it is set up.
+      if (photoRef.current) return;
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
@@ -1549,6 +1673,8 @@ export function GameScreen({
       }
       if (events.completed.length > 0) {
         const last = events.completed[events.completed.length - 1];
+        // audio.md §2: a finished building makes its own short sound.
+        audio.effect('built');
         showToast(
           t(last.typeId === 'homes' ? 'toast.buildingReadyHomes' : 'toast.buildingReadyJobs', {
             name: t(last.nameKey),
@@ -4489,6 +4615,26 @@ export function GameScreen({
       }
       const action = actionForEvent(event);
       if (!action) return;
+      // Photo mode and the hidden interface (photo-mode.md §2, §5). Entering photo mode puts the
+      // tools away, hides the HUD and starts from the clock's own time of day.
+      if (action === 'system.photo') {
+        event.preventDefault();
+        const entering = !photoRef.current;
+        setPhotoMode(entering);
+        setHideUi(false);
+        setTimeMenu(false);
+        if (entering) {
+          setArmedTool(null);
+          setOpenPanel(null);
+          setPhotoMinute(clockRef.current.minute);
+        }
+        return;
+      }
+      if (action === 'system.hideUi') {
+        event.preventDefault();
+        setHideUi((value) => !value);
+        return;
+      }
       // I opens the layers panel (map-layers.md): one panel, one open layer at a time.
       if (action === 'tools.budget') {
         event.preventDefault();
@@ -4599,6 +4745,13 @@ export function GameScreen({
         if (inspectId) {
           setInspectId(null);
           if (armedTool === SERVICE_INSPECT_TOOL) setArmedTool(null);
+          return;
+        }
+        // Esc leaves photo mode first, and the hidden interface with it.
+        if (photoRef.current || hideUiRef.current) {
+          event.preventDefault();
+          setPhotoMode(false);
+          setHideUi(false);
           return;
         }
         const next = resolveEscape({ armedTool, openPanel, paused });
@@ -5212,6 +5365,47 @@ export function GameScreen({
         : `${t('hud.approvalDetail')} ${t('approval.none')}.`;
   // People and demand (P-7.1): one model, read here and by the growth, so the bars and the panel
   // can never promise something the city will not do. Both are cached per change.
+  /**
+   * Save a PNG of the picture (photo-mode.md §2, §12, §15): copy the scene's canvas, paint the filter
+   * over the copy, then download it. A phone saves at 1×, a desktop at 2×.
+   */
+  const capturePhoto = useCallback(() => {
+    const canvas = captureRef.current?.();
+    if (!canvas) {
+      showToast(t('photo.failed'));
+      return;
+    }
+    setPhotoSaving(true);
+    const scale = captureScale(window.matchMedia('(pointer: coarse)').matches);
+    const target = document.createElement('canvas');
+    target.width = Math.max(1, Math.round(canvas.width * scale));
+    target.height = Math.max(1, Math.round(canvas.height * scale));
+    const context = target.getContext('2d');
+    if (!context) {
+      setPhotoSaving(false);
+      showToast(t('photo.failed'));
+      return;
+    }
+    context.drawImage(canvas, 0, 0, target.width, target.height);
+    const filter = photoFilter(photoFilterId);
+    const image = context.getImageData(0, 0, target.width, target.height);
+    applyFilter(image.data, target.width, target.height, filter);
+    context.putImageData(image, 0, 0);
+    if (filter.blur > 0) tiltShiftBlur(context, target.width, target.height, filter.blur);
+    audio.effect('shutter');
+    setPhotoFlash(true);
+    window.setTimeout(() => setPhotoFlash(false), PHOTO_FLASH_MS);
+    target.toBlob((blob) => {
+      setPhotoSaving(false);
+      if (!blob) {
+        showToast(t('photo.failed'));
+        return;
+      }
+      downloadBlob(blob, photoFilename(world.meta.cityName, clock.day, photoMinute));
+      showToast(t('photo.saved'));
+    }, 'image/png');
+  }, [clock.day, photoFilterId, photoMinute, showToast, t, world]);
+
   const demand = demandFor(world, world.meta.mode);
   const people = populationReport(world);
   const layerViewOpen = layerId ? layerView(world, layerId) : null;
@@ -5230,7 +5424,14 @@ export function GameScreen({
       : null;
 
   return (
-    <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
+    <div
+      className="game-root"
+      data-testid="game-screen"
+      data-elevation={elevation}
+      data-ui-hidden={hideUi || photoMode}
+      data-photo={photoMode}
+      style={{ '--photo-filter': filterCss(photoFilter(photoFilterId)) } as React.CSSProperties}
+    >
       <CityScene
         key={graphics}
         preset={graphics}
@@ -5241,7 +5442,10 @@ export function GameScreen({
         world={world}
         revision={revision}
         armedTool={armedTool}
-        clock={clock}
+        clock={photoMode ? { ...clock, minute: photoMinute, fixedPreset: null } : clock}
+        cameraScale={photoMode ? photoSpeed : 1}
+        reducedMotion={reducedMotion}
+        captureRef={captureRef}
         elevation={elevation}
         homeSignal={homeSignal}
         focus={
@@ -5264,6 +5468,35 @@ export function GameScreen({
         previewSignal={previewSignal}
         onBrushWheel={stepBrush}
       />
+
+      {/* Photo mode (photo-mode.md §5–§6): the filter over the picture, the panel beside it. */}
+      {photoMode ? (
+        <>
+          <div
+            className="photo-tint"
+            aria-hidden="true"
+            style={{ background: tintLayer(photoFilter(photoFilterId)) ?? 'transparent' }}
+          />
+          <div
+            className="photo-vignette"
+            aria-hidden="true"
+            style={{ background: vignetteLayer(photoFilter(photoFilterId)) ?? 'transparent' }}
+          />
+          <PhotoMode
+            filter={photoFilterId}
+            onFilter={setPhotoFilterId}
+            speed={photoSpeed}
+            onSpeed={setPhotoSpeed}
+            minute={photoMinute}
+            minuteLabel={formatClock({ ...clock, minute: photoMinute })}
+            onMinute={setPhotoMinute}
+            saving={photoSaving}
+            onSave={capturePhoto}
+            onExit={() => setPhotoMode(false)}
+          />
+        </>
+      ) : null}
+      {photoFlash ? <div className="photo-flash" data-testid="photo-flash" aria-hidden="true" /> : null}
 
       {celebration ? (
         <section className="celebration-card" data-testid="celebration" role="dialog" aria-label={t('stage.celebrate.title')}>
@@ -5332,6 +5565,19 @@ export function GameScreen({
           <span className="stat-label">{t('hud.population')}</span>
           <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </button>
+        <button
+          type="button"
+          className={timeMenu ? 'stat clock-stat active' : 'stat clock-stat'}
+          data-testid="time-menu-button"
+          aria-expanded={timeMenu}
+          title={t('time.title')}
+          onClick={() => setTimeMenu((value) => !value)}
+        >
+          <span className="stat-label">{t('time.title')}</span>
+          <span className="stat-value" data-testid="clock-value">
+            {formatClock(clock)}
+          </span>
+        </button>
         <DemandBars demand={demand} />
         <button
           type="button"
@@ -5347,6 +5593,14 @@ export function GameScreen({
               : formatMoney(stats.money)}
           </span>
         </button>
+        {showFps ? (
+          <span className="stat fps-stat" data-testid="fps" title={t('settings.showFps')}>
+            <span className="stat-label">{t('hud.fps')}</span>
+            <span className="stat-value" data-testid="fps-value">
+              {fps}
+            </span>
+          </span>
+        ) : null}
         <button
           type="button"
           className={supplyView?.kind === 'checklist' ? 'stat utility-stat bell-stat active' : 'stat utility-stat bell-stat'}
@@ -5427,6 +5681,38 @@ export function GameScreen({
           </button>
         </div>
       </header>
+
+      {/* Day/night options (day-night.md §5): the cycle on or off, and a fixed light preset. */}
+      {timeMenu ? (
+        <section className="time-menu" data-testid="time-menu" role="dialog" aria-label={t('time.title')}>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={clock.cycleOn}
+              data-testid="time-cycle"
+              onChange={(event) => setClock((current) => setCycle(current, event.target.checked))}
+            />
+            {t('time.cycle')}
+          </label>
+          <div className="chip-row" role="group" aria-label={t('time.presets')}>
+            {DAY_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={clock.fixedPreset === preset ? 'chip active' : 'chip'}
+                aria-pressed={clock.fixedPreset === preset}
+                data-testid={`time-preset-${preset}`}
+                onClick={() =>
+                  setClock((current) => setPreset(current, current.fixedPreset === preset ? null : preset))
+                }
+              >
+                {t(`time.preset.${preset}`)}
+              </button>
+            ))}
+          </div>
+          <p className="settings-hint">{t('time.hint')}</p>
+        </section>
+      ) : null}
 
       {/* Phase 8: the city's information column and its headline ticker, both outside the HUD so
           the building tools and their hotkeys are untouched. */}
@@ -6231,6 +6517,12 @@ export function GameScreen({
           onColorMode={onColorMode}
           keymap={keymap}
           onKeymap={onKeymap}
+          reducedMotion={reducedMotion}
+          onReducedMotion={onReducedMotion}
+          showFps={showFps}
+          onShowFps={onShowFps}
+          autoDropFps={autoDropFps}
+          onAutoDropFps={onAutoDropFps}
           onRestartTutorial={restartTutorialGuide}
           onClose={() => setSettingsOpen(false)}
         />

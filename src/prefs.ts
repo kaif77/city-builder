@@ -15,6 +15,12 @@ export interface Preferences {
   colorMode: ColorMode;
   /** The player's key map; every `hotkeys.json` action except Esc (accessibility.md §2). */
   keymap: Keymap;
+  /** Accessibility §2: no screen animations and a stepped camera, for players who need less motion. */
+  reducedMotion: boolean;
+  /** graphics-settings.md §2: the frames-per-second counter in the top bar. */
+  showFps: boolean;
+  /** graphics-settings.md §4: drop a preset once per session when the game stays under 25 FPS. */
+  autoDropFps: boolean;
 }
 
 export const UI_SCALE_MIN = 85;
@@ -29,6 +35,9 @@ const DEFAULTS: Preferences = {
   audio: { ...DEFAULT_AUDIO },
   colorMode: 'normal',
   keymap: { ...DEFAULT_KEYMAP },
+  reducedMotion: false,
+  showFps: false,
+  autoDropFps: true,
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -65,7 +74,11 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
     const audio = normalizeAudio(parsed.audio);
     const colorMode = isColorMode(parsed.colorMode) ? parsed.colorMode : DEFAULTS.colorMode;
     const keymap = sanitizeKeymap(parsed.keymap);
-    return { language, uiScale, graphics, audio, colorMode, keymap };
+    const reducedMotion = parsed.reducedMotion === true;
+    const showFps = parsed.showFps === true;
+    // On unless the player turned it off: an old preference file keeps the approved default.
+    const autoDropFps = parsed.autoDropFps !== false;
+    return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps };
   } catch {
     return { ...DEFAULTS };
   }
@@ -90,4 +103,13 @@ export function applyUiScale(
 ): void {
   if (!root) return;
   root.style.setProperty('--ui-scale', String(clampUiScale(scale) / 100));
+}
+
+/** Accessibility §2: reduced motion is a root flag, so CSS and the 3D camera read one switch. */
+export function applyReducedMotion(
+  on: boolean,
+  root: Pick<HTMLElement, 'dataset'> | null = typeof document === 'undefined' ? null : document.documentElement,
+): void {
+  if (!root) return;
+  root.dataset.reducedMotion = on ? 'true' : 'false';
 }

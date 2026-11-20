@@ -22,6 +22,9 @@ describe('preferences', () => {
       audio: { master: 100, music: 70, effects: 100, ambience: 80, muted: false },
       colorMode: 'normal',
       keymap: DEFAULT_KEYMAP,
+      reducedMotion: false,
+      showFps: false,
+      autoDropFps: true,
     });
   });
 
@@ -29,7 +32,20 @@ describe('preferences', () => {
     const storage = memoryStorage();
     const audio = { master: 90, music: 40, effects: 100, ambience: 0, muted: true };
     const keymap = { ...DEFAULT_KEYMAP, 'tools.roads': '8', 'tools.parks': 't' };
-    savePreferences({ language: 'en', uiScale: 110, graphics: 'medium', audio, colorMode: 'deutan', keymap }, storage);
+    savePreferences(
+      {
+        language: 'en',
+        uiScale: 110,
+        graphics: 'medium',
+        audio,
+        colorMode: 'deutan',
+        keymap,
+        reducedMotion: true,
+        showFps: true,
+        autoDropFps: false,
+      },
+      storage,
+    );
     expect(loadPreferences(storage)).toEqual({
       language: 'en',
       uiScale: 110,
@@ -37,7 +53,21 @@ describe('preferences', () => {
       audio,
       colorMode: 'deutan',
       keymap,
+      reducedMotion: true,
+      showFps: true,
+      autoDropFps: false,
     });
+  });
+
+  it('keeps the auto-drop on for a file written before it existed, and remembers a no', () => {
+    const old = memoryStorage({ 'terra-nova.preferences': JSON.stringify({ language: 'en', uiScale: 100 }) });
+    expect(loadPreferences(old).autoDropFps).toBe(true);
+    expect(loadPreferences(old).showFps).toBe(false);
+    const off = loadPreferences(
+      memoryStorage({ 'terra-nova.preferences': JSON.stringify({ autoDropFps: false, showFps: true }) }),
+    );
+    expect(off.autoDropFps).toBe(false);
+    expect(off.showFps).toBe(true);
   });
 
   it('repairs stored audio levels instead of trusting them', () => {

@@ -24,6 +24,14 @@ interface Props {
   onColorMode: (mode: ColorMode) => void;
   keymap: Keymap;
   onKeymap: (keymap: Keymap) => void;
+  /** Accessibility §2: no panel animations, a stepped camera. */
+  reducedMotion: boolean;
+  onReducedMotion: (on: boolean) => void;
+  /** graphics-settings.md §2/§4: the FPS counter and the auto-drop. */
+  showFps: boolean;
+  onShowFps: (on: boolean) => void;
+  autoDropFps: boolean;
+  onAutoDropFps: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
   onRestartTutorial: () => void;
   onClose: () => void;
@@ -67,6 +75,12 @@ export function SettingsModal({
   onColorMode,
   keymap,
   onKeymap,
+  reducedMotion,
+  onReducedMotion,
+  showFps,
+  onShowFps,
+  autoDropFps,
+  onAutoDropFps,
   onRestartTutorial,
   onClose,
 }: Props) {
@@ -187,6 +201,16 @@ export function SettingsModal({
             </span>
           </p>
           <p className="settings-hint">{t('settings.colorModeHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={reducedMotion}
+              data-testid="settings-reduced-motion"
+              onChange={(event) => onReducedMotion(event.target.checked)}
+            />
+            {t('settings.reducedMotion')}
+          </label>
+          <p className="settings-hint">{t('settings.reducedMotionHint')}</p>
         </section>
         <section className="settings-section">
           <h3>{t('settings.graphics')}</h3>
@@ -205,6 +229,25 @@ export function SettingsModal({
             ))}
           </div>
           <p className="settings-hint">{t('settings.graphicsHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={showFps}
+              data-testid="settings-show-fps"
+              onChange={(event) => onShowFps(event.target.checked)}
+            />
+            {t('settings.showFps')}
+          </label>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={autoDropFps}
+              data-testid="settings-auto-drop"
+              onChange={(event) => onAutoDropFps(event.target.checked)}
+            />
+            {t('settings.autoDrop')}
+          </label>
+          <p className="settings-hint">{t('settings.autoDropHint')}</p>
         </section>
         <section className="settings-section">
           <h3>{t('settings.sound')}</h3>

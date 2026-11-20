@@ -226,6 +226,7 @@
     "stageNext": "Next: {stage} at {n} people",
     "stageTop": "The largest stage there is",
     "money": "Treasury",
+    "fps": "FPS",
     "approval": "Approval",
     "undo": "Undo",
     "redo": "Redo",
@@ -339,6 +340,10 @@
     "graphicsLow": "Low",
     "graphicsMedium": "Medium",
     "graphicsHigh": "High",
+    "showFps": "Show frame rate",
+    "autoDrop": "Lower the graphics preset if the game slows down",
+    "autoDropHint": "If the game sits below 25 frames a second for ten seconds, it steps one preset down, once a session. Nothing is lowered when this is off.",
+    "autoDropped": "Graphics lowered to {preset}: the game was running slowly.",
     "sound": "Sound",
     "mute": "Sound",
     "soundOn": "On",
@@ -367,7 +372,9 @@
       "camera": "Camera",
       "time": "Time and system",
       "roads": "Roads and terrain"
-    }
+    },
+    "reducedMotion": "Reduce motion",
+    "reducedMotionHint": "Stops panels and buttons from animating and steps the camera instead of gliding it."
   },
   "audio": {
     "muted": "Sound off",
@@ -470,7 +477,8 @@
         "help": "Help",
         "keys": "Shortcut list",
         "search": "Search cards",
-        "hideUi": "Hide the interface"
+        "hideUi": "Hide the interface",
+        "photo": "Photo mode"
       },
       "road": {
         "shape": "Road shape",
@@ -2108,6 +2116,18 @@
       "welcome": "Welcome to {name}. Start with a street — nothing reaches a door without one.",
       "tipRoad": "Pick Roads in the bottom bar, then drag along the ground. The price shows before you let go.",
       "tipZone": "Zoned land waits for a street. Paint a few homes beside a road and people will come.",
+      "step": {
+        "look": "That is the whole trick to looking around: drag to turn, scroll to zoom. Take your time.",
+        "street": "One street changes everything. Now there is a line the city can grow along.",
+        "homes": "Homes on the map. Give them a road and a little patience and the builders will come.",
+        "power": "Power is on its way. Nothing in this city opens without it, so that one matters.",
+        "water": "Water and drains both. A house can wait a long time for a school; it cannot wait for water.",
+        "speed": "Let the days run. Cities grow on the calendar, not on the clock on the wall.",
+        "budget": "The books are open. Look at the upkeep line first: it is the one that surprises people.",
+        "school": "A school nearby lifts the whole street. Land value follows it, and so do families.",
+        "approval": "The advisors are honest with you. If one is worried, there is a number behind it.",
+        "style": "A style pen gives a district its own character. Pick one and watch the next buildings follow it."
+      },
       "firstRoad": "Our first street is down — {n} tiles of it. The city can grow along that now.",
       "firstZone": "Zoned land on the map: {n} tiles. Give it a road and the builders will do the rest.",
       "noPower": "{n} places have no power. Nothing there can open until a plant reaches it.",
@@ -2914,5 +2934,40 @@
     },
     "results_one": "{count} card",
     "results_other": "{count} cards"
+  },
+  "photo": {
+    "title": "Photo mode",
+    "hint": "Drag to turn the city and scroll to zoom. Shift+P or Esc leaves photo mode.",
+    "exit": "Leave photo mode",
+    "filterLabel": "Filter",
+    "filter": {
+      "normal": "Normal",
+      "warm": "Warm",
+      "cool": "Cool",
+      "film": "Film",
+      "mono": "Black and white",
+      "tilt": "Tilt-shift"
+    },
+    "speedLabel": "Camera speed",
+    "speed": "{percent}%",
+    "timeLabel": "Time of day",
+    "timeHint": "Changes the light in this picture only. The city's own clock does not move.",
+    "saveHint": "Saves a PNG without the interface: 2× on a computer, 1× on a phone.",
+    "save": "Save picture",
+    "saving": "Saving…",
+    "saved": "Picture saved",
+    "failed": "That picture could not be saved."
+  },
+  "time": {
+    "title": "Time",
+    "cycle": "Day turns into night",
+    "presets": "Fixed light",
+    "hint": "Turn the cycle off to hold one light, or pick a preset to hold that hour.",
+    "preset": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
+    }
   }
 }

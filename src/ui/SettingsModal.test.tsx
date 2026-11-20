@@ -24,6 +24,12 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onColorMode: vi.fn(),
     keymap: { ...DEFAULT_KEYMAP },
     onKeymap: vi.fn(),
+    reducedMotion: false,
+    onReducedMotion: vi.fn(),
+    showFps: false,
+    onShowFps: vi.fn(),
+    autoDropFps: true,
+    onAutoDropFps: vi.fn(),
     onRestartTutorial: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
@@ -97,6 +103,13 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     expect(screen.getByTestId('settings-color-preview').getAttribute('data-mode')).toBe('tritan');
     expect(screen.getByTestId('settings-color-tritan').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('settings-color-preview-homes')).toBeTruthy();
+  });
+
+  it('reports the reduced-motion switch', () => {
+    const props = renderModal();
+    expect((screen.getByTestId('settings-reduced-motion') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByTestId('settings-reduced-motion'));
+    expect(props.onReducedMotion).toHaveBeenCalledWith(true);
   });
 
   it('remaps a free key at once', () => {

@@ -7,7 +7,7 @@ import { TerrainWorld } from './engine/world';
 import { cityToMap, type CustomMap } from './engine/mapEditor';
 import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
-import { applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
+import { applyReducedMotion, applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
 import { detectPreset, type QualityPreset } from './render/quality';
 import type { ColorMode } from './render/colorBlind';
 import { setKeymap } from './ui/hotkeys';
@@ -70,6 +70,11 @@ export default function App() {
   useEffect(() => {
     applyUiScale(preferences.uiScale);
   }, [preferences.uiScale]);
+
+  // Accessibility §2: reduced motion reaches every panel (CSS) and the camera (the scene's own prop).
+  useEffect(() => {
+    applyReducedMotion(preferences.reducedMotion);
+  }, [preferences.reducedMotion]);
 
   // Audio §2: the four channels follow the saved volumes (mute included).
   useEffect(() => {
@@ -166,6 +171,33 @@ export default function App() {
   const handleKeymap = useCallback(
     (keymap: Keymap) => {
       const next = { ...preferences, keymap };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleReducedMotion = useCallback(
+    (reducedMotion: boolean) => {
+      const next = { ...preferences, reducedMotion };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleShowFps = useCallback(
+    (showFps: boolean) => {
+      const next = { ...preferences, showFps };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleAutoDropFps = useCallback(
+    (autoDropFps: boolean) => {
+      const next = { ...preferences, autoDropFps };
       setPreferences(next);
       savePreferences(next);
     },
@@ -305,6 +337,12 @@ export default function App() {
           onColorMode={handleColorMode}
           keymap={preferences.keymap}
           onKeymap={handleKeymap}
+          reducedMotion={preferences.reducedMotion}
+          onReducedMotion={handleReducedMotion}
+          showFps={preferences.showFps}
+          onShowFps={handleShowFps}
+          autoDropFps={preferences.autoDropFps}
+          onAutoDropFps={handleAutoDropFps}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -328,6 +366,12 @@ export default function App() {
           onColorMode={handleColorMode}
           keymap={preferences.keymap}
           onKeymap={handleKeymap}
+          reducedMotion={preferences.reducedMotion}
+          onReducedMotion={handleReducedMotion}
+          showFps={preferences.showFps}
+          onShowFps={handleShowFps}
+          autoDropFps={preferences.autoDropFps}
+          onAutoDropFps={handleAutoDropFps}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -368,6 +412,12 @@ export default function App() {
           onColorMode={handleColorMode}
           keymap={preferences.keymap}
           onKeymap={handleKeymap}
+          reducedMotion={preferences.reducedMotion}
+          onReducedMotion={handleReducedMotion}
+          showFps={preferences.showFps}
+          onShowFps={handleShowFps}
+          autoDropFps={preferences.autoDropFps}
+          onAutoDropFps={handleAutoDropFps}
           onRestartTutorial={handleRestartTutorial}
           onClose={() => setSettingsOpen(false)}
         />
