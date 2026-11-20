@@ -54,3 +54,12 @@ export function ambienceForZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 0;
   return Math.min(1, Math.max(0, 1 - (zoom - 200) / 900));
 }
+
+/**
+ * day-night.md §6: "ambient sound changes at night". The city-air loop keeps its level and its
+ * character, but the filter drops from a bright band to a lower, softer one after dusk, so night
+ * sounds like a quieter street rather than the same street turned down.
+ */
+export function ambienceToneFor(night: boolean): number {
+  return night ? 460 : 700;
+}

@@ -1,7 +1,7 @@
 import { EFFECTS, type EffectName } from './effects';
 import type { AudioPort } from './engine';
 import type { AudioChannel } from './mixer';
-import { musicLoop, type MusicNote } from './music';
+import { musicLoop, type MusicNote, type MusicScene, type MusicTrackId } from './music';
 
 type AudioContextCtor = new () => AudioContext;
 
@@ -59,21 +59,26 @@ export function createWebAudioPort(): AudioPort | null {
 
   const gains: Record<AudioChannel, GainNode> = { master, music, effects, ambience };
 
-  // Music: one loop, booked a little ahead so a heavy frame cannot make it stutter. The music
-  // channel gain (and mute) still decides how loud, or whether, it is heard.
-  const loop = musicLoop();
+  // Music: one loop at a time, booked a little ahead so a heavy frame cannot make it stutter. The
+  // music channel gain (and mute) still decides how loud, or whether, it is heard. A scene change
+  // takes effect at the next loop boundary so a track never cuts out mid-bar.
+  let track: MusicTrackId = 'calm';
+  let loop = musicLoop(track);
   let loopStart = context.currentTime + 0.3;
   let nextNote = 0;
+  let intensity = 1;
+  let pendingTrack: MusicTrackId | null = null;
 
   function scheduleNote(note: MusicNote, when: number): void {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     const hold = Math.max(when + note.attack, when + note.length - 0.4);
+    const gain = note.gain * intensity;
     oscillator.type = note.type;
     oscillator.frequency.setValueAtTime(note.hz, when);
     envelope.gain.setValueAtTime(0, when);
-    envelope.gain.linearRampToValueAtTime(note.gain, when + note.attack);
-    envelope.gain.setValueAtTime(note.gain, hold);
+    envelope.gain.linearRampToValueAtTime(gain, when + note.attack);
+    envelope.gain.setValueAtTime(gain, hold);
     envelope.gain.exponentialRampToValueAtTime(0.0001, when + note.length);
     oscillator.connect(envelope);
     envelope.connect(music);
@@ -84,7 +89,7 @@ export function createWebAudioPort(): AudioPort | null {
   function scheduleAhead(): void {
     const horizon = context.currentTime + 2;
     // Bounded so a suspended tab cannot make this loop forever on resume.
-    for (let guard = 0; guard < 512; guard += 1) {
+    for (let guard = 0; guard < loop.notes.length + 1; guard += 1) {
       const note = loop.notes[nextNote];
       if (!note || loopStart + note.at >= horizon) return;
       const when = loopStart + note.at;
@@ -93,12 +98,18 @@ export function createWebAudioPort(): AudioPort | null {
       if (nextNote >= loop.notes.length) {
         nextNote = 0;
         loopStart += loop.length;
+        if (pendingTrack && pendingTrack !== track) {
+          track = pendingTrack;
+          loop = musicLoop(track);
+        }
+        pendingTrack = null;
       }
     }
   }
 
   scheduleAhead();
-  if (typeof window !== 'undefined') window.setInterval(scheduleAhead, 400);
+  // The port only exists when a browser context did, so a timer is safe here.
+  window.setInterval(scheduleAhead, 400);
 
   return {
     setGain(channel, value) {
@@ -126,6 +137,14 @@ export function createWebAudioPort(): AudioPort | null {
     setAmbience(level) {
       // The loop is background: even fully in, it stays under the effects.
       ambienceLevel.gain.setTargetAtTime(level * 0.1, context.currentTime, 0.2);
+    },
+    setMusicScene(scene: MusicScene) {
+      intensity = Math.min(1.2, Math.max(0, Number.isFinite(scene.intensity) ? scene.intensity : 1));
+      if (scene.track !== track) pendingTrack = scene.track;
+    },
+    setAmbienceTone(hz) {
+      // day-night.md §6: a lower band after dusk, moved gently so it never clicks.
+      filter.frequency.setTargetAtTime(hz, context.currentTime, 1.5);
     },
     suspend() {
       void context.suspend().catch(() => undefined);

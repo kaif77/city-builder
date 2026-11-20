@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built';
 
 export interface Tone {
   type: OscillatorType;
@@ -56,6 +56,20 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'sine', from: 190, to: 150, at: 0.1, length: 0.12, gain: 0.05 },
     ],
   },
+  // A finished building (audio.md §2, "construction"): a short rising pair, softer than a placement.
+  built: {
+    tones: [
+      { type: 'triangle', from: 392, to: 440, at: 0, length: 0.14, gain: 0.06 },
+      { type: 'sine', from: 587, to: 659, at: 0.12, length: 0.2, gain: 0.045 },
+    ],
+  },
+  // Photo mode's shutter: a short click with a soft tick behind it.
+  shutter: {
+    tones: [
+      { type: 'square', from: 1400, to: 380, at: 0, length: 0.05, gain: 0.04 },
+      { type: 'triangle', from: 220, to: 170, at: 0.03, length: 0.06, gain: 0.03 },
+    ],
+  },
 };
 
 /** The same effect may not retrigger faster than this (ms), so a drag cannot stack sounds. */
@@ -66,4 +80,6 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   coins: 500,
   siren: 4000,
   error: 250,
+  shutter: 200,
+  built: 900,
 };

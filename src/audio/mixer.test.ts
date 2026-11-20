@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_AUDIO, ambienceForZoom, channelGain, clampVolume, normalizeAudio } from './mixer';
+import { DEFAULT_AUDIO, ambienceForZoom, ambienceToneFor, channelGain, clampVolume, normalizeAudio } from './mixer';
 
 describe('audio volumes (audio.md §2, §19)', () => {
   it('starts at the approved defaults', () => {
@@ -41,6 +41,12 @@ describe('audio volumes (audio.md §2, §19)', () => {
       music: 100,
     });
     expect(normalizeAudio({ muted: true, master: 0 })).toEqual({ ...DEFAULT_AUDIO, master: 0, muted: true });
+  });
+
+  it('the city air drops to a lower band at night (day-night §6)', () => {
+    expect(ambienceToneFor(false)).toBe(700);
+    expect(ambienceToneFor(true)).toBe(460);
+    expect(ambienceToneFor(true)).toBeLessThan(ambienceToneFor(false));
   });
 
   it('ambience fades out with zoom', () => {

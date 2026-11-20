@@ -10,6 +10,8 @@ function fakePort() {
     },
     playEffect: vi.fn(),
     setAmbience: vi.fn(),
+    setMusicScene: vi.fn(),
+    setAmbienceTone: vi.fn(),
     suspend: vi.fn(),
     resume: vi.fn(),
   };
@@ -84,6 +86,21 @@ describe('the audio engine (audio.md §4, §20)', () => {
     engine.setHidden(false);
     expect(port.resume).toHaveBeenCalled();
     expect(playEffect).not.toHaveBeenCalled();
+  });
+
+  it('carries the music scene and the night tone, before and after unlock', () => {
+    const { port } = fakePort();
+    const engine = new AudioEngine(() => port);
+    engine.setMusicScene({ track: 'evening', intensity: 0.6 });
+    engine.setAmbienceTone(460);
+    // Nothing to send yet: the context opens on the first gesture.
+    expect(port.setMusicScene).not.toHaveBeenCalled();
+    expect(port.setAmbienceTone).not.toHaveBeenCalled();
+    engine.unlock();
+    expect(port.setMusicScene).toHaveBeenLastCalledWith({ track: 'evening', intensity: 0.6 });
+    expect(port.setAmbienceTone).toHaveBeenLastCalledWith(460);
+    engine.setMusicScene({ track: 'morning', intensity: 1 });
+    expect(port.setMusicScene).toHaveBeenLastCalledWith({ track: 'morning', intensity: 1 });
   });
 
   it('sends the ambience level, and mute silences it', () => {
