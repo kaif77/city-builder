@@ -351,6 +351,7 @@ import { CityPanel } from './CityPanel';
 import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
 import { Ticker } from './Ticker';
+import type { QualityPreset } from '../render/quality';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -361,6 +362,12 @@ interface Props {
   initialClock?: ClockState;
   language: Language;
   onLanguage: (language: Language) => void;
+  /** Settings → Interface: the UI scale, already applied to the page. */
+  uiScale: number;
+  onUiScale: (scale: number) => void;
+  /** Settings → Graphics: the preset the 3D scene uses. */
+  graphics: QualityPreset;
+  onGraphics: (preset: QualityPreset) => void;
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
@@ -407,6 +414,10 @@ export function GameScreen({
   initialClock,
   language,
   onLanguage,
+  uiScale,
+  onUiScale,
+  graphics,
+  onGraphics,
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
@@ -5077,6 +5088,8 @@ export function GameScreen({
   return (
     <div className="game-root" data-testid="game-screen" data-elevation={elevation}>
       <CityScene
+        key={graphics}
+        preset={graphics}
         world={world}
         revision={revision}
         armedTool={armedTool}
@@ -6041,6 +6054,10 @@ export function GameScreen({
         <SettingsModal
           language={language}
           onLanguage={onLanguage}
+          uiScale={uiScale}
+          onUiScale={onUiScale}
+          graphics={graphics}
+          onGraphics={onGraphics}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

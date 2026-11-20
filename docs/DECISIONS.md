@@ -2104,3 +2104,19 @@ draft specs are approved (status in each spec and in `docs/specs/README.md`); no
 **Why:** the nine drafts asked for systems the engine does not have; each answer keeps the spec buildable this phase
 (tutorial, audio, presets, weather, tourism) or defers the part that would need a new dependency, new art or an
 unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive switch).
+
+## 2026-11-19 — Phase 15A step 1: presets as one table, scale as a root font size
+
+- **Three presets, one table** (`GRAPHICS_PLANS` in `src/render/quality.ts`): Low = no shadows, 1x pixel ratio,
+  plain road detail; Medium = shadows at a 1024 map, 1.25x ratio; High = shadows at 2048, 2x ratio. Medium is new
+  and its numbers are ours; it is the only preset that cannot come from the device check.
+- **First launch picks once and saves.** `detectPreset` runs only while no choice is stored, so a weaker later
+  session does not silently downgrade the player. A `?quality=low|high` flag still overrides everything.
+- **A preset change rebuilds the 3D scene** (`CityScene` keyed by the preset in `GameScreen`) instead of patching a
+  live renderer; it applies at once and the camera returns home. Patching the live loop would mean threading the
+  plan through 1,700 lines for a rare action.
+- **The UI scale is a root font size.** Every panel and HUD size in `styles.css` is in rem (no px font sizes), so
+  `html { font-size: calc(16px * var(--ui-scale)) }` grows the interface and leaves the 3D view alone. The slider
+  moves in 5 % steps between 85 and 130.
+- **Auto-drop under 25 FPS is not built yet:** it needs the FPS counter from the same plan line; both come in a
+  later step.

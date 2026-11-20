@@ -16,6 +16,12 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Settings → Interface: every panel and HUD size below is in rem, so this one number scales the
+     interface (85–130 %) and leaves the 3D view untouched (accessibility.md §2). */
+  font-size: calc(16px * var(--ui-scale, 1));
+}
+
 html,
 body,
 #root {
@@ -654,6 +660,9 @@ button.speed.active:focus-visible {
   background: var(--paper);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+  /* Settings now holds Interface and Graphics; keep the dialog scrollable on a phone. */
+  max-height: min(86vh, 640px);
+  overflow-y: auto;
 }
 
 .modal-header {
@@ -693,6 +702,37 @@ button.speed.active:focus-visible {
 
 .settings-section {
   margin-top: 0.5rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0.15rem;
+}
+
+.settings-row label {
+  flex: 0 0 auto;
+  font-size: 0.95rem;
+}
+
+.settings-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.settings-value {
+  min-width: 3rem;
+  text-align: right;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.settings-hint {
+  margin: 0.15rem 0 0.4rem;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
 }
 
 /* B-08 (P-3.6): the top bar used to scroll sideways under ~820 px and hid Undo/Redo/Home.

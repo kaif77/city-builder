@@ -8,7 +8,7 @@ import { isTerrainTool } from '../engine/terrainTools';
 import type { TerrainWorld } from '../engine/world';
 import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
-import { detectQuality } from './quality';
+import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
@@ -80,6 +80,8 @@ interface Props extends SceneHandlers {
   revision: number;
   armedTool: string | null;
   clock: ClockState;
+  /** The player's graphics preset (Settings → Graphics); a `?quality=` flag still overrides it. */
+  preset: QualityPreset;
   elevation: boolean;
   homeSignal: number;
   /** Which map layer is open (Phase 4), or null for none. */
@@ -222,16 +224,18 @@ export function CityScene(props: Props) {
     scene.background = sky.clone();
     scene.fog = new THREE.Fog(0xa9cfe0, 2600, 9000);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 14000);
-    const quality = detectQuality(renderer.getContext(), {
+    const detected = detectQuality(renderer.getContext(), {
       search: window.location.search,
       coarsePointer: window.matchMedia?.('(pointer: coarse)').matches,
       width: window.innerWidth,
     });
-    const shadows = quality === 'high';
-    renderer.setPixelRatio(shadows ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    const preset = resolvePreset(propsRef.current.preset, detected, window.location.search);
+    const plan = GRAPHICS_PLANS[preset];
+    const shadows = plan.shadows;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, plan.pixelRatioCap));
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mount.dataset.quality = quality;
+    mount.dataset.quality = preset;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.touchAction = 'none';
@@ -244,7 +248,7 @@ export function CityScene(props: Props) {
     const sunDirection = new THREE.Vector3(-0.7, 0.55, -0.45).normalize();
     sun.position.copy(sunDirection).multiplyScalar(1000);
     sun.castShadow = shadows;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(plan.shadowMapSize, plan.shadowMapSize);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.25;
     scene.add(sun, sun.target);
@@ -749,7 +753,7 @@ export function CityScene(props: Props) {
       treesDirty = true;
       roadMesh.geometry.dispose();
       // Low quality keeps the plain lamp posts and drops the kerb walls and bay ticks (F-2.5).
-      roadMesh.geometry = toGeometry(buildRoadMesh(world, quality === 'low' ? 'low' : 'high'));
+      roadMesh.geometry = toGeometry(buildRoadMesh(world, plan.roadDetail));
       needsDraw = true;
     };
 

@@ -32,6 +32,18 @@ Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B
    leaves the simulation alone, desktop-only 2× PNG download; then the phase's unit and browser cases, the spec
    rows marked tested, a play-test, a review note and a "15A done" report.
 
+## 15A steps
+
+| Step | What | Status |
+| --- | --- | --- |
+| 1 | Settings shell, UI scale on the HUD and panels, three graphics presets | **done 2026-11-19, unreviewed by Claude** |
+| 2 | Audio: Web Audio channels, F2 mute, code-made sounds, ambience | next |
+| 3 | Tutorial: ten steps, guide card, Show me | next |
+| 4 | Accessibility: colour-blind palettes and patterns, remappable keys, keyboard menus | |
+| 5 | Photo mode and day/night polish | |
+
+Step 1 left the FPS counter and the auto-drop under 25 FPS for a later step (both need the counter first).
+
 ## Specs used in this phase
 
 Every spec below must be **approved** before building starts and **tested** before its half is done.

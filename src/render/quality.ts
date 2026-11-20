@@ -1,5 +1,29 @@
 export type Quality = 'low' | 'high';
 
+/** The three graphics presets in Settings (graphics-settings.md §2, approved 2026-11-19). */
+export type QualityPreset = 'low' | 'medium' | 'high';
+
+export const GRAPHICS_PRESETS: readonly QualityPreset[] = ['low', 'medium', 'high'];
+
+export interface GraphicsPlan {
+  shadows: boolean;
+  /** Cap on the drawing resolution (device pixel ratio). */
+  pixelRatioCap: number;
+  shadowMapSize: number;
+  /** `buildRoadMesh` detail: low drops kerb walls, bay ticks and the detailed lamps (F-2.5). */
+  roadDetail: 'low' | 'high';
+}
+
+/**
+ * What each preset turns on. Low / Medium / High replace the old implicit two-way switch, so the
+ * settings panels and the renderer read the same table (graphics-settings.md §19).
+ */
+export const GRAPHICS_PLANS: Record<QualityPreset, GraphicsPlan> = {
+  low: { shadows: false, pixelRatioCap: 1, shadowMapSize: 1024, roadDetail: 'low' },
+  medium: { shadows: true, pixelRatioCap: 1.25, shadowMapSize: 1024, roadDetail: 'high' },
+  high: { shadows: true, pixelRatioCap: 2, shadowMapSize: 2048, roadDetail: 'high' },
+};
+
 const SOFTWARE = /swiftshader|llvmpipe|software|softpipe|basic render/i;
 
 /**
@@ -24,4 +48,54 @@ export function detectQuality(gl: WebGLRenderingContext | WebGL2RenderingContext
     return 'high';
   }
   return 'high';
+}
+
+export function presetFromQuality(quality: Quality): QualityPreset {
+  return quality === 'low' ? 'low' : 'high';
+}
+
+export function isGraphicsPreset(value: unknown): value is QualityPreset {
+  return value === 'low' || value === 'medium' || value === 'high';
+}
+
+/**
+ * The preset the scene should use: a `?quality=` flag wins (a tester's override), then the player's
+ * saved choice, then the device check. `medium` only ever comes from the saved choice.
+ */
+export function resolvePreset(
+  stored: QualityPreset | null,
+  detected: Quality,
+  search = '',
+): QualityPreset {
+  const forced = new URLSearchParams(search).get('quality');
+  if (forced === 'low' || forced === 'high') return forced;
+  return stored ?? presetFromQuality(detected);
+}
+
+/**
+ * The first-launch pick (graphics-settings.md §2, approved 2026-11-19): the capability check, not a
+ * timed benchmark. Creates a throwaway context, or takes one in tests.
+ */
+export function detectPreset(env: {
+  search?: string;
+  coarsePointer?: boolean;
+  width?: number;
+  gl?: WebGLRenderingContext | WebGL2RenderingContext | null;
+} = {}): QualityPreset {
+  let gl = env.gl;
+  if (gl === undefined) {
+    try {
+      if (typeof document === 'undefined') return 'low';
+      const canvas = document.createElement('canvas');
+      gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as
+        | WebGLRenderingContext
+        | WebGL2RenderingContext
+        | null;
+    } catch {
+      return 'low';
+    }
+  }
+  return presetFromQuality(
+    detectQuality(gl, { search: env.search, coarsePointer: env.coarsePointer, width: env.width }),
+  );
 }

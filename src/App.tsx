@@ -7,7 +7,8 @@ import { TerrainWorld } from './engine/world';
 import { cityToMap, type CustomMap } from './engine/mapEditor';
 import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
-import { loadPreferences, savePreferences, type Preferences } from './prefs';
+import { applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
+import { detectPreset, type QualityPreset } from './render/quality';
 import { freshCityId, type CityRecord } from './save/album';
 import { loadProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
@@ -60,6 +61,24 @@ export default function App() {
     }
   }, [preferences.language, i18n]);
 
+  // Accessibility §2: the UI scale is a root font size, so panels and the HUD grow and the 3D view does not.
+  useEffect(() => {
+    applyUiScale(preferences.uiScale);
+  }, [preferences.uiScale]);
+
+  // Graphics §2: the first launch picks a preset from the device, once, and keeps it.
+  useEffect(() => {
+    if (preferences.graphics) return;
+    const graphics = detectPreset({
+      search: window.location.search,
+      coarsePointer: window.matchMedia?.('(pointer: coarse)').matches,
+      width: window.innerWidth,
+    });
+    const next = { ...preferences, graphics };
+    setPreferences(next);
+    savePreferences(next);
+  }, [preferences]);
+
   const handleLanguage = useCallback(
     async (language: Language) => {
       const next = { ...preferences, language };
@@ -68,6 +87,24 @@ export default function App() {
       await changeLanguage(i18n, language);
     },
     [preferences, i18n],
+  );
+
+  const handleUiScale = useCallback(
+    (uiScale: number) => {
+      const next = { ...preferences, uiScale };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
+  const handleGraphics = useCallback(
+    (graphics: QualityPreset) => {
+      const next = { ...preferences, graphics };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
   );
 
   const openWizard = useCallback(() => {
@@ -189,6 +226,10 @@ export default function App() {
           cityId="test-play"
           language={preferences.language}
           onLanguage={handleLanguage}
+          uiScale={preferences.uiScale}
+          onUiScale={handleUiScale}
+          graphics={preferences.graphics ?? 'high'}
+          onGraphics={handleGraphics}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -202,6 +243,10 @@ export default function App() {
           initialClock={city.clock ?? undefined}
           language={preferences.language}
           onLanguage={handleLanguage}
+          uiScale={preferences.uiScale}
+          onUiScale={handleUiScale}
+          graphics={preferences.graphics ?? 'high'}
+          onGraphics={handleGraphics}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -232,6 +277,10 @@ export default function App() {
         <SettingsModal
           language={preferences.language}
           onLanguage={handleLanguage}
+          uiScale={preferences.uiScale}
+          onUiScale={handleUiScale}
+          graphics={preferences.graphics ?? 'high'}
+          onGraphics={handleGraphics}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

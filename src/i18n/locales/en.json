@@ -332,7 +332,13 @@
     "title": "Settings",
     "language": "Language",
     "interface": "Interface",
-    "uiScale": "UI scale"
+    "uiScale": "UI scale",
+    "uiScaleHint": "Makes the panels and text bigger or smaller. The city view stays the same.",
+    "graphics": "Graphics",
+    "graphicsHint": "Picked for this device the first time. Lower it if the game feels slow.",
+    "graphicsLow": "Low",
+    "graphicsMedium": "Medium",
+    "graphicsHigh": "High"
   },
   "preview": {
     "allowed": "OK to build here",

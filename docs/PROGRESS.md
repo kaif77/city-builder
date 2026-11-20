@@ -1,5 +1,14 @@
 # Progress
 
+**2026-11-19 — Phase 15A step 1 (settings shell, UI scale, graphics presets) — unreviewed by Claude.** Settings now
+has an Interface section with the UI scale (85-130 %, applied to the root font size so the HUD and panels grow and
+the 3D view does not) and a Graphics section with three presets (Low / Medium / High). The first launch picks one
+from the device check and saves it; `?quality=` still overrides. A preset change rebuilds the city scene so it
+applies at once. **Verified:** lint / `tsc -b` clean, **2,001 unit tests in 116 files** (+11),
+`tests/e2e/phase15a.spec.ts` **2 passed** (scale and preset persist and reach the scene at `data-quality`; a 375 px
+dialog fits). Note: auto-drop under 25 FPS and the FPS counter are not in this step; they need the FPS counter first.
+Review note: `docs/reviews/phase-15a-step1-for-claude-review.md`. Next: 15A step 2, audio.
+
 **2026-11-19 — map-editor cleanups committed (`b4951d8`); Phase 15 spec pass done, questions with the owner.**
 The six cleanups and two fixes: one dialog state instead of four booleans (and a one-branch Esc), one shared
 `downloadText`, the import size cap checked once in `mapFile`, one rules table behind `checklist` and `mapRefusal`,

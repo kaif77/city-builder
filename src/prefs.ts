@@ -1,12 +1,19 @@
 import { isEnabledLanguage, type Language } from './i18n';
+import { isGraphicsPreset, type QualityPreset } from './render/quality';
 
 export interface Preferences {
   language: Language;
   uiScale: number;
+  /** The chosen graphics preset; null until the first launch picks one from the device. */
+  graphics: QualityPreset | null;
 }
 
+export const UI_SCALE_MIN = 85;
+export const UI_SCALE_MAX = 130;
+export const UI_SCALE_STEP = 5;
+
 const STORAGE_KEY = 'terra-nova.preferences';
-const DEFAULTS: Preferences = { language: 'en', uiScale: 100 };
+const DEFAULTS: Preferences = { language: 'en', uiScale: 100, graphics: null };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -17,6 +24,12 @@ function safeStorage(): StorageLike | null {
   } catch {
     return null;
   }
+}
+
+export function clampUiScale(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULTS.uiScale;
+  const stepped = Math.round(value / UI_SCALE_STEP) * UI_SCALE_STEP;
+  return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, stepped));
 }
 
 export function loadPreferences(storage: StorageLike | null = safeStorage()): Preferences {
@@ -30,9 +43,10 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
         ? parsed.language
         : DEFAULTS.language;
     const uiScale = typeof parsed.uiScale === 'number' && Number.isFinite(parsed.uiScale)
-      ? Math.min(130, Math.max(85, parsed.uiScale))
+      ? clampUiScale(parsed.uiScale)
       : DEFAULTS.uiScale;
-    return { language, uiScale };
+    const graphics = isGraphicsPreset(parsed.graphics) ? parsed.graphics : DEFAULTS.graphics;
+    return { language, uiScale, graphics };
   } catch {
     return { ...DEFAULTS };
   }
@@ -45,4 +59,16 @@ export function savePreferences(prefs: Preferences, storage: StorageLike | null 
   } catch {
     // Private browsing or full storage: preferences simply do not persist.
   }
+}
+
+/**
+ * Apply the UI scale (accessibility.md §2, approved 2026-11-19). Every panel and HUD size in
+ * `styles.css` is in rem, so one root font size grows the interface and leaves the 3D view alone.
+ */
+export function applyUiScale(
+  scale: number,
+  root: Pick<HTMLElement, 'style'> | null = typeof document === 'undefined' ? null : document.documentElement,
+): void {
+  if (!root) return;
+  root.style.setProperty('--ui-scale', String(clampUiScale(scale) / 100));
 }
