@@ -1,13 +1,13 @@
 # Tutorial / First Steps
 
-Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [city-info-feed](city-info-feed.md), [hud-toolbar](hud-toolbar.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign-off: ☑ · Related: [city-info-feed](city-info-feed.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 Teach a first-time player to build a living city without reading a manual: short steps that advance when the player does the thing.
 
 ## 2. Core functionality
-- 10 steps (PROPOSED, our wording): look around → lay a street → paint homes → give power → bring water and sewage → speed up time → open the budget → place a school → check approval → choose a style pen.
-- Each step: title, one-line instruction with hotkey, "Show me" button (highlights the button/area), auto-advance on the action.
+- 10 steps (approved 2026-11-19): look around → lay a street → paint homes → give power → bring water and sewage → speed up time → open the budget → place a school → check approval → choose a style pen.
+- Each step: title, one-line instruction with hotkey, "Show me" button that highlights the button **and opens its panel**, auto-advance on the action.
 - Card collapsible; "I know this, hide it" skips; restart from Settings.
 - Hint strip above tool panels; tooltips on every tool with hotkey.
 - F1 welcome screen; `?` key list.
@@ -62,6 +62,12 @@ Guide persona art (original).
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** the ten steps above are approved; the tutorial shows by default
+in the first Classic, Tough or Sandbox city and never in a scenario; "Show me" pulses the matching toolbar button
+**and opens its panel**, one level deep; the guide reuses an existing advisor portrait rather than new art. Each
+step still needs its detection hook in a new `src/data/tutorial.json` (no tutorial system exists yet).
+Questions #4–#7 in `docs/reviews/phase-15-spec-pass.md`.
 
 ## 19. Variants
 One row per step as listed in aspect 2 with its completion trigger in `tutorial.json`.

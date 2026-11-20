@@ -2069,3 +2069,38 @@ tested functions but no screen.
 - **Tests:** `MapLibraryScreen.test.tsx` 4 cases (empty, list newest-first and open, delete-after-asking, in-use
   refusal) and `tests/e2e/phase14b.spec.ts` 3 cases, including the library delete flow and the pause → make-a-map
   path at 1440 px, and the library at 375 px.
+
+## 2026-11-19 — Phase 15 spec pass answered; the phase splits into 15A and 15B
+
+The owner read the 39 questions in `docs/reviews/phase-15-spec-pass.md` and took **every recommendation**. All nine
+draft specs are approved (status in each spec and in `docs/specs/README.md`); nothing is built until the owner says go.
+
+- **Split (#1):** 15A = tutorial, settings shell, audio, accessibility, graphics presets, photo mode, day/night
+  polish. 15B = seasons and weather, tourism, walk, drive. **Walk and drive stay Claude-only** (#2); no hand-off.
+- **Tutorial (#4-#7):** the ten steps as written; shown by default in the first Classic, Tough or Sandbox city and
+  never in a scenario; Show me pulses the button **and opens its panel**; the guide reuses an advisor portrait.
+- **Audio (#8-#12):** licensed **CC0** packs recorded in `ASSETS.md`; the browser's **Web Audio API direct** (no
+  Howler); mute on **Shift+M** (M is Budget); ambience as simple zoom-faded loops; channel defaults 100/70/100/80 and
+  a **15 MB** total budget.
+- **Accessibility (#13-#16):** colour-blind palettes **and patterns for overlays, zones and the build preview** (no
+  whole-UI re-theme); the stored **85-130 % scale applies to HUD and panels**; every hotkey is remappable except Esc;
+  keyboard reaches menus, HUD and panels, map placement still needs a pointer, no screen-reader map.
+- **Graphics (#17-#20):** **three** presets (Low/Medium/High) - Ultra is dropped; first launch uses the existing
+  capability check; **auto-drop once per session** under 25 FPS for 10 s with a toast and an opt-out; v1 controls are
+  shadows, resolution scale, LOD, particles and FPS, with no MSAA switching and no distance blur.
+- **Photo mode (#21-#23):** key **Shift+P**; **no depth of field** (filters are a canvas tint, no LUTs); **2x capture
+  on desktop only**; saving is a **PNG download**.
+- **Seasons and weather (#24-#27):** effects **on by default** with a cosmetics-only toggle; seasons follow the
+  **game calendar month**; climate from a **small per-map table** (cold/temperate/tropical, custom maps temperate);
+  the §19 multipliers approved as written.
+- **Tourism (#28-#31):** v1 access is **highway/road only** (rail, harbour and airport arrive with Phase 11B); **two
+  hotels** in v1 (guesthouse, hotel - grand hotel deferred); income **capped near 15 %**; visitors are **counts plus
+  decorative tour buses**, not agents.
+- **Walk (#32-#35):** the clock **pauses while walking**; ambient decorative walkers near the player only; no jump,
+  gamepad later; key **F3** (G is road shape).
+- **Drive (#36-#39):** **kinematic road-following**, no physics dependency; the six cars **reuse the eleven drawn
+  vehicle meshes** with colours; the walk-drive switch is **cut in v1**.
+
+**Why:** the nine drafts asked for systems the engine does not have; each answer keeps the spec buildable this phase
+(tutorial, audio, presets, weather, tourism) or defers the part that would need a new dependency, new art or an
+unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive switch).

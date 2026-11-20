@@ -1,13 +1,13 @@
 # Graphics Settings
 
-Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [performance](performance.md), [accessibility](accessibility.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign-off: ☑ · Related: [performance](performance.md), [accessibility](accessibility.md)
 
 ## 1. Purpose
 Let the game run well on weak and strong machines.
 
 ## 2. Core functionality
-- Presets Low / Medium / High / Ultra, auto-picked on first launch from a quick benchmark.
-- Individual: shadows, resolution scale (auto, 0.5–2×), outline scale, anti-aliasing (off/2×/4×/8×), distance blur, LOD distance, tree density, particles, show FPS.
+- Presets **Low / Medium / High**, auto-picked on first launch from the existing capability check (`detectQuality`), not a timed benchmark.
+- Individual: shadows, resolution scale (auto, 0.5–2×), LOD distance, particles, show FPS. Anti-aliasing switching and distance blur are not in v1 (an AA change needs a renderer restart).
 - Changes save instantly; "Restore defaults".
 
 ## 3. Validation
@@ -58,14 +58,21 @@ Per preset (variants), Given it, Then the listed options apply and FPS meets tar
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
 
+**Answers (2026-11-19, owner: all recommended):** three presets over today's switch (the Ultra row is dropped);
+the first-launch pick is the existing capability check, not a benchmark; **auto-drop a preset once per session**
+when FPS stays under 25 for 10 s, with a toast and a way to turn it off; v1 controls are shadows, resolution
+scale, LOD distance, particles and the FPS counter, with no MSAA switching and no distance blur. The renderer
+today exposes only `low`/`high` (`src/render/quality.ts`, `?quality=` override) (questions #17–#20).
+
 ## 19. Variants
 
-| Preset | Shadows | Scale | AA | LOD distance | Particles |
-| --- | --- | --- | --- | --- | --- |
-| Low | off | 0.75 | off | short | off |
-| Medium | low | 1.0 | 2× | medium | few |
-| High | on | auto | 4× | long | on |
-| Ultra | soft | 1.5 | 8× | longest | many |
+| Preset | Shadows | Scale | LOD distance | Particles |
+| --- | --- | --- | --- | --- |
+| Low | off | 0.75 | short | off |
+| Medium | low | 1.0 | medium | few |
+| High | on | auto | long | on |
+
+(The Ultra row was dropped on 2026-11-19; it needs art work the game does not have.)
 
 ## 20. Lifecycle
 Not applicable - settings.

@@ -1,15 +1,15 @@
 # Audio
 
-Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [graphics-settings](graphics-settings.md), [accessibility](accessibility.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign-off: ☑ · Related: [graphics-settings](graphics-settings.md), [accessibility](accessibility.md)
 
 ## 1. Purpose
 Music and sound make the city feel alive and confirm player actions.
 
 ## 2. Core functionality
-- Howler.js; channels: master, music, effects, ambience; volumes 0–100 %; M toggles mute.
+- The browser's own **Web Audio API** (no library); channels: master, music, effects, ambience; volumes 0–100 %; **Shift+M** toggles mute (M is Budget).
 - Music: calm tracks rotating, intensity by city size/time of day.
 - Effects: UI clicks, placement pops, road paint, coins at daily close, sirens, construction.
-- Ambience: positional city sounds by zoom (traffic, birds, water).
+- Ambience: simple loops that fade with zoom (traffic, birds, water), not positional audio.
 
 ## 3. Validation
 Not applicable - settings only.
@@ -18,7 +18,7 @@ Not applicable - settings only.
 Browser autoplay block: start audio on first click; tab hidden: fade out.
 
 ## 5. Controls & UI
-Settings → Sound; M key.
+Settings → Sound; **Shift+M** key (M is Budget).
 
 ## 6. Feedback
 This feature is feedback.
@@ -60,6 +60,12 @@ Licensed or original music/SFX; licences in `ASSETS.md`.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** music and effects come from **licensed CC0 packs**, each
+recorded in `ASSETS.md`; the engine is the browser's **Web Audio API direct** (no Howler, no new dependency); the
+mute key is **Shift+M** (M is Budget); ambience is **simple loops that fade with zoom**; the four channel defaults
+and the **15 MB** total budget are approved. The repo still has no audio code — only badge `soundKey`s — so this
+is entirely new (questions #8–#12).
 
 ## 19. Variants
 

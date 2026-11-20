@@ -53,22 +53,33 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 | Decoration & surfaces | [decoration-surfaces.md](decoration-surfaces.md) | 13B | **approved 2026-11-19 · tested (Phase 13B, 2026-11-19)**: 32 yard pieces in 7 tabs, grid-snapped placement with undo and bulldoze removal, decor displaced by a growing building with its refund, the +0.5 / 32 m / +5 land-value field, 8 surface materials with 3 colours each, and brush / rectangle / fill as one undo step each. `phase13b.test.ts` 21 cases, 2 panel tests, 2 browser cases. Colour picking, row/scatter and the circle/line tools wait for 13C | 21/21 |
 | Achievements & profile | [achievements.md](achievements.md) | 14 | **approved 2026-11-19 · tested (Phase 14, 2026-11-19)**: profile v1 → v2 with a `stats` block and badge records, 14 badges in `achievements.json`, one pure evaluation pass (day tick, save, scenario end), progress that never falls, the sandbox rule, ranks 0 / 5 / 10 / 13, the popup (silent, `soundKey` ready), the feed post and the Profile screen. Many Pens 3 styles, Car-free 40 % at 20,000, both inside the engine's cap. `achievements.test.ts` 20 cases, `profile.test.ts` 11, 1 browser case | 21/21 |
 | Map editor | [map-editor.md](map-editor.md) | 14 | **approved 2026-11-19 (owner: "go") · built and tested 2026-11-19 (Phase 14B)**: the map model and its four checklist rules, the `.map` file at all three sizes, the `customMaps` library (cap, in-use refusal, drafts, corrupt entries), the editor screen with the Phase 1 tools and the resource palette, Test play, the wizard's Custom section, and a city carrying its map in save version 25. `mapEditor.test.ts`, `mapFormat.test.ts`, `mapLibrary.test.ts`, `mapWorld.test.ts`, `MapEditor.test.tsx` 12, 2 browser cases in `tests/e2e/phase14b.spec.ts`. The follow-up P-14B.6 adds the player paths: **Your maps** (open a saved map in the editor, delete after asking, in-use refusal naming the cities) and the pause menu's **Make a map from this city**. `MapLibraryScreen.test.tsx` 4, 3 browser cases | 21/21 |
-| Walk mode | [walk-mode.md](walk-mode.md) | 15 | draft | 21/21 |
-| Drive mode | [drive-mode.md](drive-mode.md) | 15 | draft | 21/21 |
+| Walk mode | [walk-mode.md](walk-mode.md) | 15B | approved 2026-11-19 | 21/21 |
+| Drive mode | [drive-mode.md](drive-mode.md) | 15B | approved 2026-11-19 | 21/21 |
 | Outbreak mode | [outbreak-mode.md](outbreak-mode.md) | after v1 | draft (excluded from MVP; reaffirmed 2026-11-17) | 21/21 |
-| Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15 | draft | 21/21 |
-| Tourism | [tourism.md](tourism.md) | 15 | draft | 21/21 |
-| Tutorial / first steps | [tutorial.md](tutorial.md) | 15 | draft | 21/21 |
-| Audio | [audio.md](audio.md) | 15 | draft | 21/21 |
-| Accessibility | [accessibility.md](accessibility.md) | 15 | draft | 21/21 |
-| Graphics settings | [graphics-settings.md](graphics-settings.md) | 15 | draft | 21/21 |
-| Photo mode | [photo-mode.md](photo-mode.md) | 15 | draft | 21/21 |
+| Seasons & weather | [seasons-weather.md](seasons-weather.md) | 15B | approved 2026-11-19 | 21/21 |
+| Tourism | [tourism.md](tourism.md) | 15B | approved 2026-11-19 | 21/21 |
+| Tutorial / first steps | [tutorial.md](tutorial.md) | 15A | approved 2026-11-19 | 21/21 |
+| Audio | [audio.md](audio.md) | 15A | approved 2026-11-19 | 21/21 |
+| Accessibility | [accessibility.md](accessibility.md) | 15A | approved 2026-11-19 | 21/21 |
+| Graphics settings | [graphics-settings.md](graphics-settings.md) | 15A | approved 2026-11-19 | 21/21 |
+| Photo mode | [photo-mode.md](photo-mode.md) | 15A | approved 2026-11-19 | 21/21 |
 | Performance | [performance.md](performance.md) | all, 16 | tested (Phase 0 slice) | 21/21 |
 | PWA & release | [pwa-release.md](pwa-release.md) | 16 | draft | 21/21 |
 
 **Phase numbering** follows the 17-phase plan in *Agent Build Spec — Original City Builder.md* (0, 0.5, 1–16), which supersedes the 14-phase list in the Build Guide. See the gap report for the mapping.
 
 **Phase 14 note (2026-11-19):** the stop rule was checked against the spec files, not the stale table in `docs/phases/phase-14.md`: `saves` and `game-modes` are **approved** (game-modes is tested for Phase 12's scenarios; its modes half is Phase 14), while `achievements` and `map-editor` were **drafts** and stop the phase. Both were completed to 21 aspects on 2026-11-19 against the engine — no code written. Two draft rows are impossible as written and are marked REVIEW with a recommended replacement: the **Many Pens** badge asks for 7 styles but only 4 exist in `styles.json`, and **Car-free** asks for a 60 % transit share but `traffic.ts` caps the bus share at 50 %. The owner answered all 16 on 2026-11-19 with the recommended option ("take all recommended"), which also fixed the two impossible rows: Many Pens now targets 3 styles and Car-free 40 % at 20,000. Two spec corrections were made the same day: the map-editor file sizes were overstated four to six times and are now 80 KB / 320 KB / 720 KB raw (about 0.1 / 0.4 / 0.9 MB a file), and `saves.md` §10 now stores the city's ground (heights, types, water) instead of only the seed. **Update 2026-11-19 (Phase 14, then Phase 14B):** the owner's "Approve Phase 13, go" started the build, and P-14.1 … P-14.6 (saves v24, the album, autosave, `.city` files, the ending, the badges) plus the map editor in **Phase 14B** (save v25) are built and tested; `saves`, `achievements` and `map-editor` are marked tested above, and `map-editor` carries two REVIEW rows with no player path yet (a map library screen and a city → map button). **The owner approved Phase 14 on 2026-11-19.** Phase 15 may start (its prompt is `docs/prompts/NEXT_SESSION_PROMPT.md`), but nine of its eleven specs are still drafts, so its first session is a spec pass, not a build. Details: `docs/phases/phase-14.md` and `docs/reviews/phase-14-spec-pass.md`.
+
+**Phase 15 note (2026-11-19):** the spec pass read all nine drafts against the engine and marked what cannot be
+built as written with **REVIEW** in each spec's §18: no audio code at all (and the mute key **M is Budget**), no
+weather system or per-map climate, no hotels/visitors and — the blocker for tourism's access term — **rail, harbour
+and airport are unbuilt Phase 11B**, no pedestrians (the engine keeps counts, not citizens), no physics engine, and
+a renderer with a two-way quality switch rather than four presets. `uiScale` is stored in preferences but never
+applied. The pass also proposed a **split**: 15A (tutorial, settings, audio, accessibility, graphics, photo mode,
+day/night polish) and 15B (weather, tourism, walk, drive — walk and drive are Claude-only). **39 questions**, each
+with a recommendation, are in `docs/reviews/phase-15-spec-pass.md`. **Answered 2026-11-19: the owner took every
+recommendation**, so all nine specs are **approved** (15A or 15B as tabled above) and each spec's §18 records its
+answers. Nothing is built; 15A waits for the owner's go.
 
 **Phase 13 note (2026-11-19):** the owner approved `districts`, `building-catalog` and `decoration-surfaces` **as written** on 2026-11-19 and said "all recommended" to every open question, which signs off every PROPOSED number: four style pens free at the start with a 2,000-resident ladder after them; the ±5-point district tax window; heritage at 30 years, +5 % land value and −3 approval on revoke; Rebuild now at 10 % over 7 days; the district manager's 2 % fee (design approved, build deferred); and, for 13B, the ~35-item decor starter set, grid-snapped decor, the +0.5 / 32 m / cap +5 bonus, and surfaces with brush + rectangle + fill. **Approval is of the spec, not of the schedule:** the phase is split — Phases 13 built the styles and the districts, and **Phase 13B** builds the building catalogue and decoration/surfaces with its own "Approve phase 13B". Details: DECISIONS 2026-11-19 — Phase 13, and `docs/phases/phase-13.md`.
 

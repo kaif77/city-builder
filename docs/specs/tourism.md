@@ -1,14 +1,14 @@
 # Tourism
 
-Status: draft · Phase: 15 (expansion module) · Owner sign-off: ☐ · Related: [parks](parks.md), [building-catalog](building-catalog.md), [external-transport](external-transport.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B (expansion module) · Owner sign-off: ☑ · Related: [parks](parks.md), [building-catalog](building-catalog.md), [external-transport](external-transport.md)
 
 ## 1. Purpose
 Attractions and hotels bring visitors who spend money, adding income and life to the city.
 
 ## 2. Core functionality
 - Attractiveness score from landmarks, parks, heritage, beaches, weather, safety, cleanliness.
-- Visitors/day = attractiveness × access (rail, airport, harbour, highway).
-- Visitors need hotel beds; spend per visitor at shops and attractions → tourism income.
+- Visitors/day = attractiveness × access. **v1 access is highway and road links only**; rail, airport and harbour multipliers join when Phase 11B lands.
+- Visitors need hotel beds; spend per visitor at shops and attractions → tourism income, **capped near 15 % of city income**.
 - Chronicle shows tourists.
 
 ## 3. Validation
@@ -21,7 +21,7 @@ No hotels: visitors are day-trippers (spend 40 %). Disaster: tourism −50 % for
 Tourism tab in Townsfolk/Budget; attractiveness breakdown.
 
 ## 6. Feedback
-Tour buses, visitors with cameras, posts.
+A few decorative tour buses, photos in the feed; visitors are counts, not agents.
 
 ## 7. Effects on other systems
 Budget, traffic, shops demand, noise.
@@ -61,13 +61,20 @@ Hotels per style, tour buses; 3 LODs.
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
 
+**Answers (2026-11-19, owner: all recommended):** v1 access is **highway and road links only**; the rail, harbour
+and airport multipliers join the formula when Phase 11B lands; v1 ships **two hotels** (guesthouse and hotel; the
+grand hotel later); tourism stays a bonus **capped near 15 % of city income**; visitors are **daily counts plus a
+few decorative tour buses**, not individual agents (the engine keeps counts). Hotels, visitors and tourism income
+do not exist yet; landmarks, parks, heritage and land value do, and carry attractiveness (questions #28–#31).
+
 ## 19. Variants
 
 | Hotel | Beds | Cost | Unlock |
 | --- | --- | --- | --- |
 | Guesthouse | 20 | 3,000 | 1,000 res |
 | Hotel | 120 | 12,000 | 4,000 res |
-| Grand hotel | 400 | 40,000 | 10,000 res |
+
+(The Grand hotel was deferred on 2026-11-19; it returns with the 15B follow-up.)
 
 ## 20. Lifecycle
 Visitor: Arriving → Staying → Leaving (aggregate).

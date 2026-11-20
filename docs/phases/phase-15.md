@@ -1,31 +1,57 @@
 # Phase 15 — Polish and explore modes
 
-> **CLAUDE-ONLY PHASE (owner rule, 2026-11-14):** only a Claude model may build or change the walk and drive modes in this phase (the rest of Phase 15 may use other models). Any other model must stop and tell the owner. See AGENTS.md, CLAUDE-ONLY PHASES.
+> **CLAUDE-ONLY PHASE (owner rule, 2026-11-14):** only a Claude model may build or change the walk and drive modes in this phase (the rest of Phase 15 may use other models). Any other model must stop and tell the owner. See AGENTS.md, CLAUDE-ONLY PHASES. **Confirmed for 15B on 2026-11-19** (question #2: no hand-off).
 
-Status: not started · Plan source: *Agent Build Spec — Original City Builder.md* section 11
+Status: **specs approved 2026-11-19 (owner: all recommended) — nothing built; waiting for the owner's "go".** Plan
+source: *Agent Build Spec — Original City Builder.md* section 11. The spec pass, the engine gaps and the 39 answers
+are in [`docs/reviews/phase-15-spec-pass.md`](../reviews/phase-15-spec-pass.md).
 
 **Goal:** Tutorial, audio, settings, English text polish (other languages are post-MVP), accessibility, graphics presets, photo mode, day/night visuals, seasons and weather, tourism, walk, drive. (Outbreak mode moved to after v1 on 2026-11-13.)
 
+## The split (approved 2026-11-19, question #1)
+
+Phase 15 is two halves. **15A** ships first and needs no Claude-only work; **15B** is the heavy expansion half.
+
+- **15A — settings, onboarding and photo mode:** tutorial, audio, settings shell, accessibility, graphics presets,
+  photo mode, day/night polish.
+- **15B — the world half:** seasons and weather, tourism, walk mode, drive mode. Walk and drive stay **Claude-only**
+  (question #2), so 15B is built by Claude.
+
+## 15A plan (five lines, no building until the owner says go)
+
+1. **Settings shell and preferences:** add Sound, Graphics and Controls sections beside Language; apply the stored
+   UI scale (85–130 %) to the HUD and panels; three graphics presets over `detectQuality` with capability auto-pick
+   and a once-per-session auto-drop under 25 FPS.
+2. **Audio:** a Web Audio engine with master/music/effects/ambience channels, Shift+M mute, CC0 packs logged in
+   `ASSETS.md`, simple zoom-faded ambience loops, within the approved 15 MB budget.
+3. **Tutorial:** `tutorial.json` with the ten approved steps and their detection hooks, the guide card reusing an
+   advisor portrait, "Show me" pulsing the button and opening its panel, free-play-only default and a Settings restart.
+4. **Accessibility:** colour-blind palettes and patterns for overlays, zones and the build preview; the Controls
+   section remaps every `hotkeys.json` entry except Esc; menus, HUD and panels reachable from the keyboard.
+5. **Photo mode and day/night polish:** Shift+P free camera with five tint filters, a time-of-day override that
+   leaves the simulation alone, desktop-only 2× PNG download; then the phase's unit and browser cases, the spec
+   rows marked tested, a play-test, a review note and a "15A done" report.
+
 ## Specs used in this phase
 
-Every spec below must be **approved** before building starts and **tested** before this phase is done.
+Every spec below must be **approved** before building starts and **tested** before its half is done.
 
 | Spec | Status |
 | --- | --- |
-| [tutorial](../specs/tutorial.md) | draft |
-| [audio](../specs/audio.md) | draft |
+| [tutorial](../specs/tutorial.md) | approved 2026-11-19 — 15A |
+| [audio](../specs/audio.md) | approved 2026-11-19 — 15A |
 | [languages](../specs/languages.md) | approved (English only; other languages moved to post-MVP on 2026-11-14) |
-| [accessibility](../specs/accessibility.md) | draft |
-| [graphics-settings](../specs/graphics-settings.md) | draft |
-| [photo-mode](../specs/photo-mode.md) | draft |
-| [day-night](../specs/day-night.md) | approved |
-| [seasons-weather](../specs/seasons-weather.md) | draft |
-| [tourism](../specs/tourism.md) | draft |
-| [walk-mode](../specs/walk-mode.md) | draft |
-| [drive-mode](../specs/drive-mode.md) | draft |
+| [accessibility](../specs/accessibility.md) | approved 2026-11-19 — 15A |
+| [graphics-settings](../specs/graphics-settings.md) | approved 2026-11-19 — 15A |
+| [photo-mode](../specs/photo-mode.md) | approved 2026-11-19 — 15A |
+| [day-night](../specs/day-night.md) | approved — 15A polish |
+| [seasons-weather](../specs/seasons-weather.md) | approved 2026-11-19 — 15B |
+| [tourism](../specs/tourism.md) | approved 2026-11-19 — 15B |
+| [walk-mode](../specs/walk-mode.md) | approved 2026-11-19 — 15B, Claude-only |
+| [drive-mode](../specs/drive-mode.md) | approved 2026-11-19 — 15B, Claude-only |
 
 ## Done when
 
 - Every spec above is marked **tested** in [`/docs/specs/README.md`](../specs/README.md).
 - Every validation rule, variant row and lifecycle transition in those specs has a passing test.
-- Owner has played the build and approved the phase.
+- Owner has played the build and approved the phase (each half reported separately).

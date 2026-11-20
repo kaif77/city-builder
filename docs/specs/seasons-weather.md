@@ -1,14 +1,14 @@
 # Seasons & Weather
 
-Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [day-night](day-night.md), [power](power.md), [pollution](pollution.md), [tourism](tourism.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B · Owner sign-off: ☐ · Related: [day-night](day-night.md), [power](power.md), [pollution](pollution.md), [tourism](tourism.md)
 
 ## 1. Purpose
 Seasons and weather change how the city looks and slightly how it works: solar and wind output, demand, pollution and tourism.
 
 ## 2. Core functionality
-- Seasons by month (or fixed season option); weather states clear, cloudy, rain, snow, fog, storm; random with a weather table per map climate; option "changes on its own".
+- Seasons by month on the game calendar (approved); weather states clear, cloudy, rain, snow, fog, storm; random with a weather table per map climate (cold / temperate / tropical, from a small table; custom maps temperate); option "changes on its own".
 - Effects (`weather.json`): solar × (clear 1.0, cloudy 0.5, rain 0.3, snow 0.2); wind × (calm 0.6 … storm 1.4); rain halves air pollution; snow slows traffic 20 %; fog −10 % tourism.
-- Toggle in settings (cosmetic only mode: visuals without effects).
+- Effects are **on by default** (approved); a settings toggle switches to cosmetic only (visuals without effects).
 
 ## 3. Validation
 Not applicable - settings only.
@@ -59,6 +59,13 @@ Seasonal tree variants, snow shader, particles.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** effects are **on by default** with a cosmetics-only toggle in
+Settings; seasons follow the **game calendar month**; climate comes from a **small per-map table** (cold /
+temperate / tropical, custom maps temperate) rather than a new field on every map; the **§19 table's multipliers
+are approved as written**. No season or weather system exists yet; `power.json` already has `wind` and `solar`,
+but traffic speed, pollution and tourism take no weather factor today. Drought exists and is Tough-only, as §7
+says (questions #24–#27).
 
 ## 19. Variants
 

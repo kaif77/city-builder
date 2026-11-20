@@ -1,5 +1,19 @@
 # Progress
 
+**2026-11-19 — map-editor cleanups committed (`b4951d8`); Phase 15 spec pass done, questions with the owner.**
+The six cleanups and two fixes: one dialog state instead of four booleans (and a one-branch Esc), one shared
+`downloadText`, the import size cap checked once in `mapFile`, one rules table behind `checklist` and `mapRefusal`,
+dead `sizeRefusal`/`touchCorner` removed, and the scene's discarded `dt`, duplicate tint branch and per-frame
+`JSON.stringify` gone. Fixes: "Saved just now" clears on the next edit, and editing a library map no longer leaves a
+draft that would be offered on a new map. **Verified:** lint / `tsc -b` clean, **1,990 unit tests in 115 files**
+(+2 for the fixes), `tests/e2e/phase14b.spec.ts` **3 passed**. Then the **Phase 15 spec pass**: all nine drafts were
+read against the engine and marked REVIEW where they cannot be built (`docs/reviews/phase-15-spec-pass.md`); no code
+was written. **39 numbered questions** with recommendations went to the owner, and a split into **15A / 15B** was
+proposed (walk and drive are Claude-only and heavy). **The owner then took every recommendation on 2026-11-19:** all
+nine specs are **approved**, the split is recorded in `docs/phases/phase-15.md` (15A = tutorial, settings, audio,
+accessibility, graphics presets, photo mode, day/night polish; 15B = weather, tourism, walk, drive), and 15A has a
+five-line plan. **Nothing is built** — waiting for the owner's go.
+
 **PHASE 14B — P-14B.6 the map editor's two missing player paths BUILT AND GREEN (Freebuff, 2026-11-19; unreviewed by
 Claude; uncommitted).** Owner order: "before Phase 15". **Main menu → Your maps** (`src/ui/MapLibraryScreen.tsx`)
 lists the library with the album's own cards, opens a saved map again in the editor, and deletes one after asking

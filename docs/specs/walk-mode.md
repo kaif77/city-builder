@@ -1,14 +1,14 @@
 # Walk Mode
 
-Status: draft · Phase: 15 (explore modes; Build Guide Phase 9) · Owner sign-off: ☐ · Related: [drive-mode](drive-mode.md), [outbreak-mode](outbreak-mode.md), [hud-toolbar](hud-toolbar.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B (explore modes; Build Guide Phase 9) · Owner sign-off: ☑ · Related: [drive-mode](drive-mode.md), [outbreak-mode](outbreak-mode.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 See your city from the street as a person: walk the roads, parks and plazas you built.
 
 ## 2. Core functionality
-- Enter from a button or `G` over a street; camera flies down (1 s); third-person character; exit with Esc (camera flies back).
-- Walk/run (Shift), collision with buildings, props and water edges; citizens walk around you.
-- Simulation keeps running at ×1 (PROPOSED) while walking.
+- Enter from a button or `F3` over a street; camera flies down (1 s); third-person character; exit with Esc (camera flies back).
+- Walk/run (Shift), collision with buildings, props and water edges; ambient walkers stroll near you (decoration, not tied to population).
+- The clock **pauses** while walking (approved 2026-11-19).
 - Optional head bob (setting).
 
 ## 3. Validation
@@ -22,7 +22,7 @@ See your city from the street as a person: walk the roads, parks and plazas you 
 Disaster during walk: alert shown; player may exit. Tunnel walking: allowed on sidewalks only. Falling off a cliff: respawn at last safe point.
 
 ## 5. Controls & UI
-WASD/arrows, mouse look, Shift run, Space jump (small), Esc exit; touch: left stick + drag to look; gamepad supported.
+WASD/arrows, mouse look, Shift run, Esc exit; touch: left stick + drag to look; no jump; gamepad later.
 
 ## 6. Feedback
 Footsteps per surface, ambient city sound, minimal HUD.
@@ -58,13 +58,19 @@ Stuck detection → teleport to nearest sidewalk.
 Player character (original, several looks), walk/run/idle animations, 3 LODs.
 
 ## 17. Testing
-- Given a street, When G, Then walk mode starts at that spot; Given Esc, Then camera returns.
+- Given a street, When F3, Then walk mode starts at that spot; Given Esc, Then camera returns.
 - Given water, Then `msg.walk.noSpot`.
 - Given a collision with a building, Then the player stops.
 - Given stuck 5 s, Then teleport.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** the clock **pauses while walking**; people around you are
+**ambient decorative walkers near the player**, not linked to population; controls are keyboard/mouse and touch
+with **no jump**, gamepad later; the key is **F3** (G is `road.shape`). `AGENTS.md` keeps walk mode
+**Claude-only**, so this is built by Claude, not handed off. The engine keeps counts, not citizens, and has no
+character model or collision (questions #32–#35).
 
 ## 19. Variants
 
@@ -77,7 +83,7 @@ Build mode → Entering (fly-down) → Walking → Exiting (fly-up) → Build mo
 
 | From | To | Condition |
 | --- | --- | --- |
-| Build | Entering | G over street |
+| Build | Entering | F3 over street |
 | Walking | Exiting | Esc |
 
 ## 21. Combinations & conversions

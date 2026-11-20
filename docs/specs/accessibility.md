@@ -1,6 +1,6 @@
 # Accessibility
 
-Status: draft · Phase: 15 · Owner sign-off: ☐ · Related: [languages](languages.md), [graphics-settings](graphics-settings.md), [hud-toolbar](hud-toolbar.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign-off: ☑ · Related: [languages](languages.md), [graphics-settings](graphics-settings.md), [hud-toolbar](hud-toolbar.md)
 
 ## 1. Purpose
 More people can play comfortably: colour-blind safe overlays, larger UI, remappable keys, reduced motion.
@@ -62,6 +62,12 @@ Patterns and palettes.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** colour-blind palettes and patterns apply to **overlays, zones
+and the green/red preview**, not a whole-UI re-theme; the stored **85–130 % scale is applied to the HUD and panels**
+(not the 3D view); **every `hotkeys.json` entry is remappable except Esc**; keyboard-only reaches menus, HUD and
+panels, while placing on the 3D map still needs a pointer, and screen-reader play of the map stays out of scope.
+`src/prefs.ts` already stores `uiScale` but nothing applies it yet (questions #13–#16).
 
 ## 19. Variants
 
