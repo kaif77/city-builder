@@ -35,6 +35,8 @@ describe('the guide card (tutorial.md §5)', () => {
     expect(screen.getByTestId('tutorial-progress').textContent).toContain('Step 2 of 10');
     expect(screen.getByTestId('tutorial-progress').textContent).toContain('1 of 10 done');
     expect(screen.getByTestId('tutorial-guide').textContent).toBe('June Pell');
+    // tutorial.md §16: the guide's own portrait, not an initial (built 2026-11-20).
+    expect(screen.getByTestId('guide-portrait')).toBeTruthy();
   });
 
   it('asks for Show me and for the hide, without deciding anything itself', () => {

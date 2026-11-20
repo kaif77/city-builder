@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { PERSONAS } from '../engine/feed';
 import { TUTORIAL_GUIDE, type TutorialStep } from '../engine/tutorial';
+import { GuidePortrait } from './GuidePortrait';
 
 /**
  * The first-steps guide card (`tutorial.md` §5): top right, one step at a time, with Show me,
@@ -36,7 +37,7 @@ export function TutorialCard({ step, index, total, done, collapsed, justAdvanced
     >
       <header className="tutorial-head">
         <span className="tutorial-face" aria-hidden="true">
-          {(guide?.name ?? 'J').slice(0, 1)}
+          <GuidePortrait />
         </span>
         <div className="tutorial-who">
           <strong data-testid="tutorial-guide">{guide?.name ?? ''}</strong>

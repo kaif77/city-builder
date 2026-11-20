@@ -73,7 +73,9 @@ export type FeedTrigger =
   | 'jam'
   | 'disconnected'
   // Phase 14: one post per badge earned (achievements.md §6).
-  | 'achievement';
+  | 'achievement'
+  // Phase 15A: the guide says one line as each tutorial step is done (tutorial.md §6).
+  | 'guideStep';
 
 export interface Persona {
   id: string;

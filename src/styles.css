@@ -5714,6 +5714,13 @@ button.danger {
   background: var(--accent);
   color: var(--paper);
   font-weight: 700;
+  overflow: hidden;
+}
+
+.tutorial-face svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .tutorial-who {
@@ -5796,4 +5803,105 @@ button.danger {
     right: 0.4rem;
     width: auto;
   }
+}
+
+/* ---- Phase 15A step 5: photo mode, the time menu and reduced motion ---- */
+.photo-tint,
+.photo-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* The scene's canvas takes the filter CSS can do; the tint and vignette are the two layers above. */
+.game-root[data-photo='true'] .city-canvas {
+  filter: var(--photo-filter, none);
+}
+
+/* Photo mode, and H, hide everything except the picture (photo-mode.md §2). */
+.game-root[data-ui-hidden='true'] > :not(.city-canvas):not(.photo-mode):not(.photo-tint):not(.photo-vignette):not(.photo-flash) {
+  display: none;
+}
+
+.photo-mode {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--topbar-h, 4.2rem) + 0.5rem);
+  left: 0.8rem;
+  width: min(22rem, calc(100vw - 1.6rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.photo-mode h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.photo-mode h3 {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.photo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.photo-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: #fff;
+  pointer-events: none;
+  animation: photo-shutter 160ms ease-out both;
+}
+
+@keyframes photo-shutter {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+
+.time-menu {
+  position: absolute;
+  z-index: 7;
+  top: calc(var(--topbar-h, 4.2rem) + 0.35rem);
+  right: 0.8rem;
+  width: min(18rem, calc(100vw - 1.6rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}
+
+/* Accessibility §2: reduced motion takes the animations and transitions away everywhere. */
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }

@@ -21,6 +21,7 @@ import {
   visiblePosts,
 } from './feed';
 import { flatWorld } from '../test/worlds';
+import { TUTORIAL_STEPS } from './tutorial';
 
 /**
  * The city feed (`city-info-feed.md` §2, §4, §10, §17, §19, §20 and §21) — Phase 8.
@@ -31,6 +32,28 @@ import { flatWorld } from '../test/worlds';
  */
 
 const AT = { day: 1, minute: 600 };
+
+describe('the guide’s step posts (tutorial.md §6)', () => {
+  it('has one guide row per tutorial step, once each', () => {
+    for (const step of TUTORIAL_STEPS) {
+      const template = templateFor('guideStep', step.id);
+      expect(template, step.id).toBeTruthy();
+      expect(template?.persona).toBe('guide');
+      expect(template?.once).toBe(true);
+      expect(template?.severity).toBe(0);
+    }
+    expect(TEMPLATES.filter((row) => row.trigger === 'guideStep')).toHaveLength(TUTORIAL_STEPS.length);
+  });
+
+  it('posts a step once and then stays quiet', () => {
+    const world = flatWorld();
+    const first = emitFeed(world, { trigger: 'guideStep', variant: 'look', day: 1, minute: 600 });
+    expect(first?.textKey).toBe('feed.post.step.look');
+    expect(first?.personaId).toBe('guide');
+    expect(emitFeed(world, { trigger: 'guideStep', variant: 'look', day: 2, minute: 600 })).toBeNull();
+    expect(feedHistory(world)).toHaveLength(1);
+  });
+});
 
 describe('the feed’s data', () => {
   it('has the twelve personas from the spec, each with a unique id and handle', () => {
