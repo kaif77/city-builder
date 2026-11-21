@@ -6,6 +6,8 @@ describe('vehicle meshes', () => {
     expect(shapeOf('sedan')).toBe('car');
     expect(shapeOf('bus')).toBe('bus');
     expect(shapeOf('van')).toBe('bus');
+    // The decorative tour buses use the bus body (`tourism.md` §6).
+    expect(shapeOf('tourBus')).toBe('bus');
     expect(shapeOf('truck')).toBe('cab');
     expect(shapeOf('fire')).toBe('cab');
   });

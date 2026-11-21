@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 export type VehicleShape = 'car' | 'bus' | 'cab';
 
-const BUS_KINDS = new Set(['bus', 'van', 'ambulance', 'hearse']);
+const BUS_KINDS = new Set(['bus', 'van', 'ambulance', 'hearse', 'tourBus']);
 const CAB_KINDS = new Set(['truck', 'fire', 'garbage']);
 
 export function shapeOf(kind: string): VehicleShape {

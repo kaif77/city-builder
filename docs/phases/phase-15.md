@@ -60,7 +60,7 @@ Step 5 added photo mode, the time-of-day options and reduced motion; its night w
 | Step | What | Status |
 | --- | --- | --- |
 | 1 | Seasons and weather: data, engine, effects, panel, save 26 | **done 2026-11-20, unreviewed by Claude** — rain/snow particles, wet roads and roof snow are built; the effects switch is in Settings; the season sun height, Tough × 1.25 and forced scenario weather are still open |
-| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | **done 2026-11-21, unreviewed by Claude** — save 27; tour buses and the rail/harbour/airport access terms are open |
+| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | **done 2026-11-21, unreviewed by Claude** — save 27; the decorative tour buses were added the same day (one loop through the landmarks' roadside cells, up to three buses, off with the module); the rail/harbour/airport access terms are open |
 | 3 | Walk mode | Claude-only, not started |
 | 4 | Drive mode | Claude-only, not started |
 

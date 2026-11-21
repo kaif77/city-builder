@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-11-21 — Tour buses are pictures on the vehicle stream, not a new system
+
+- **They reuse the line-bus path in `vehicles.ts`.** A tour bus is a `Vehicle` with
+  `lineId: TOUR_LINE` (`'tour'`), so it inherits exactly the behaviour the picture needs: never
+  counted against the car cap, never trimmed, never parking at the end of its route (it wraps),
+  waiting when a road under it is removed. Nothing is saved; like every other vehicle it is rebuilt
+  from the landmarks and the roads (`traffic.md` §10).
+- **One loop through the landmarks, shared by the buses.** `tourBuses.ts` takes the drivable road
+  cell beside each landmark, joins them with `roadPath` into one closed loop and spaces
+  `min(landmarks, max)` buses round it. One landmark has no loop to make, so its bus rides the
+  street out and back. A landmark with no road beside it, or on a road network the loop cannot
+  reach, is skipped rather than making the whole picture disappear.
+- **The switch and the rebuild trigger.** The loop is read only when the visible traffic is rebuilt,
+  from `world.tourism.enabled` (not the visitor solve, which is expensive). The vehicle key gains
+  the landmark revision, the landmark count and the module flag, so building a landmark or turning
+  the module off updates the buses on the next frame.
+- **No new art file.** The bus is drawn with the existing bus mesh body (long box, window band,
+  lights) in one of three flat liveries from `tourism.json`; the spec's own tour-bus art is left as a
+  possible later redraw. Numbers (cap 3, leg 256 cells, loop 600 cells, out-and-back 12 cells, body
+  10.5 × 2.5 × 3.2 m) are all in the data file.
+
 ## 2026-11-20 — Weather matches its approved spec: the switch is in Settings, and the sky is drawn in the scene
 
 - **The effects switch moved from the Weather & Time panel to Settings → Graphics**, which is where §2 puts it. It is

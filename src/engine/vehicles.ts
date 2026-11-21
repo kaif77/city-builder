@@ -25,10 +25,14 @@ import trafficData from '../data/traffic.json';
 import { CELL_METERS, TERRAIN, type TerrainWorld } from './world';
 import { trafficReport, type TrafficReport } from './traffic';
 import { carTypeAt, neighboursOf, speedKph } from './roadWalk';
+import { TOUR_BUS_RULES, tourRoute } from './tourBuses';
 import { lineRoute, type BusLine } from './transit';
 
 export const VEHICLE_RULES = trafficData.vehicles;
 export const VEHICLE_SPEEDS = trafficData.speeds;
+
+/** The id a decorative tour bus drives under (`tourism.md` §6). It is not a transit line. */
+export const TOUR_LINE = 'tour';
 
 export type VehicleKind = string;
 
@@ -36,7 +40,7 @@ export type VehicleKind = string;
 export interface Vehicle {
   id: number;
   kind: VehicleKind;
-  /** The bus line this bus belongs to, or null for a car. */
+  /** The bus line this bus belongs to, `TOUR_LINE` for a decorative tour bus, or null for a car. */
   lineId: string | null;
   /** Body colour as a packed 0xRRGGBB number (a bus takes its line's colour). */
   color: number;
@@ -242,6 +246,10 @@ export function vehicleKey(world: TerrainWorld): string {
     world.trafficControlVersion ?? 0,
     world.transit?.version ?? 0,
     world.wreckedCells.size,
+    world.landmarkRevision,
+    world.landmarks.length,
+    // The module switch removes the tour buses at once (tourism.md §6).
+    world.tourism?.enabled === false ? 0 : 1,
   ].join('|');
 }
 
@@ -254,7 +262,8 @@ export function busLoop(world: TerrainWorld, line: BusLine): number[] | null {
 
 /**
  * Rebuild the bus routes and the spawn weights when the city changes shape. The buses are re-spawned
- * so a new or deleted line is on screen at once; the cars keep driving and are topped up.
+ * so a new or deleted line is on screen at once; the cars keep driving and are topped up. The
+ * decorative tour buses are rebuilt here too (they follow the landmarks, `tourism.md` §6).
  */
 function rebuild(sim: VehicleSim, world: TerrainWorld, report: TrafficReport): void {
   sim.key = vehicleKey(world);
@@ -265,41 +274,82 @@ function rebuild(sim: VehicleSim, world: TerrainWorld, report: TrafficReport): v
   // bus blink out and grow back in.
   const oldBuses = sim.vehicles.filter((vehicle) => vehicle.lineId !== null);
   sim.vehicles = sim.vehicles.filter((vehicle) => vehicle.lineId === null);
-  if (!world.transit) return;
-  const stops = new Map(world.transit.stops.map((stop) => [stop.id, stop]));
-  for (const line of world.transit.lines) {
-    const loop = busLoop(world, line);
-    const validStops = line.stops.filter((id) => stops.has(id));
-    if (!loop || line.paused || validStops.length < 2) continue;
-    const color = parseInt(line.color.replace('#', ''), 16);
-    sim.busRoutes.set(line.id, { cells: loop, color });
-    for (let index = 0; index < line.vehicles; index += 1) {
-      const startStep = Math.floor((loop.length * index) / Math.max(1, line.vehicles));
-      const path = [...loop.slice(startStep), ...loop.slice(0, startStep + 1)];
-      const keptAt = oldBuses.findIndex((old) => old.lineId === line.id && samePath(old.path, path));
-      if (keptAt >= 0) {
-        sim.vehicles.push(oldBuses[keptAt]);
-        oldBuses.splice(keptAt, 1);
-        continue;
+  if (world.transit) {
+    const stops = new Map(world.transit.stops.map((stop) => [stop.id, stop]));
+    for (const line of world.transit.lines) {
+      const loop = busLoop(world, line);
+      const validStops = line.stops.filter((id) => stops.has(id));
+      if (!loop || line.paused || validStops.length < 2) continue;
+      const color = parseInt(line.color.replace('#', ''), 16);
+      sim.busRoutes.set(line.id, { cells: loop, color });
+      for (let index = 0; index < line.vehicles; index += 1) {
+        const startStep = Math.floor((loop.length * index) / Math.max(1, line.vehicles));
+        const path = [...loop.slice(startStep), ...loop.slice(0, startStep + 1)];
+        const keptAt = oldBuses.findIndex((old) => old.lineId === line.id && samePath(old.path, path));
+        if (keptAt >= 0) {
+          sim.vehicles.push(oldBuses[keptAt]);
+          oldBuses.splice(keptAt, 1);
+          continue;
+        }
+        sim.vehicles.push({
+          id: sim.nextId++,
+          kind: 'bus',
+          lineId: line.id,
+          color,
+          length: BUS_BODY.length,
+          width: BUS_BODY.width,
+          height: BUS_BODY.height,
+          path,
+          leg: 0,
+          progress: 0,
+          speed: speedKph('street') / 3.6 / CELL_METERS,
+          arrived: false,
+          age: 0,
+          hold: 0,
+          leaving: null,
+        });
       }
-      sim.vehicles.push({
-        id: sim.nextId++,
-        kind: 'bus',
-        lineId: line.id,
-        color,
-        length: BUS_BODY.length,
-        width: BUS_BODY.width,
-        height: BUS_BODY.height,
-        path,
-        leg: 0,
-        progress: 0,
-        speed: speedKph('street') / 3.6 / CELL_METERS,
-        arrived: false,
-        age: 0,
-        hold: 0,
-        leaving: null,
-      });
     }
+  }
+  addTourBuses(sim, world, oldBuses);
+}
+
+/**
+ * The decorative tour buses (`tourism.md` §6): a few buses circling the road cells beside the
+ * landmarks, spaced round the one loop. They ride the vehicle stream as line buses do — never
+ * counted against the car cap, never parking, always circling — under `TOUR_LINE`. A city with no
+ * landmark, no road beside one, or the module switched off gets none.
+ */
+function addTourBuses(sim: VehicleSim, world: TerrainWorld, oldBuses: Vehicle[]): void {
+  const route = tourRoute(world);
+  if (!route) return;
+  const colors = TOUR_BUS_RULES.colors;
+  for (let index = 0; index < route.count; index += 1) {
+    const startStep = Math.floor((route.path.length * index) / Math.max(1, route.count));
+    const path = [...route.path.slice(startStep), ...route.path.slice(0, startStep + 1)];
+    const keptAt = oldBuses.findIndex((old) => old.lineId === TOUR_LINE && samePath(old.path, path));
+    if (keptAt >= 0) {
+      sim.vehicles.push(oldBuses[keptAt]);
+      oldBuses.splice(keptAt, 1);
+      continue;
+    }
+    sim.vehicles.push({
+      id: sim.nextId++,
+      kind: 'tourBus',
+      lineId: TOUR_LINE,
+      color: colors[index % colors.length],
+      length: TOUR_BUS_RULES.length,
+      width: TOUR_BUS_RULES.width,
+      height: TOUR_BUS_RULES.height,
+      path,
+      leg: 0,
+      progress: 0,
+      speed: speedKph('street') / 3.6 / CELL_METERS,
+      arrived: false,
+      age: 0,
+      hold: 0,
+      leaving: null,
+    });
   }
 }
 

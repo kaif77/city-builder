@@ -63,8 +63,9 @@ Status draft. Owner sign-off ☐.
 
 **Built 2026-11-21 (see `docs/reviews/tourism-for-claude-review.md`):** `src/engine/tourism.ts` + 27 tests,
 `src/data/tourism.json`, the two hotels as fixed Shops cards, the Tourism tab in Townsfolk, the module switch in
-Settings → Game, the chronicle lines, and save version 27. Left open: the §6 decorative tour buses (they need the
-Phase 11 vehicle stream) and the rail/harbour/airport access terms (Phase 11B).
+Settings → Game, the chronicle lines, and save version 27. The §6 **decorative tour buses** followed on 2026-11-21
+(`src/engine/tourBuses.ts`, on the Phase 11 vehicle stream: one loop through the road cells beside the landmarks, up to
+three buses, gone with the module switch). Left open: the rail, harbour and airport access terms (Phase 11B).
 
 **Answers (2026-11-19, owner: all recommended):** v1 access is **highway and road links only**; the rail, harbour
 and airport multipliers join the formula when Phase 11B lands; v1 ships **two hotels** (guesthouse and hotel; the
