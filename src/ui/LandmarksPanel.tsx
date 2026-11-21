@@ -28,6 +28,7 @@ function bonusKeys(card: LandmarkCard): Array<{ key: string; vars: Record<string
     });
   }
   if (card.shopIncomePercent) rows.push({ key: 'landmark.bonus.shop', vars: { n: card.shopIncomePercent } });
+  if (card.attraction) rows.push({ key: 'landmark.bonus.attraction', vars: { n: card.attraction } });
   if (rows.length === 0) rows.push({ key: 'landmark.bonus.none', vars: {} });
   return rows;
 }
@@ -36,8 +37,8 @@ function bonusKeys(card: LandmarkCard): Array<{ key: string; vars: Record<string
  * The Landmarks panel (N) — Phase 13B, P-13.3 (owner answers 1a, 2a, 3a and 9a).
  *
  * Five cards, one of each per city. A card lists exactly the bonus it carries in `landmarks.json`:
- * approval, land value around it, or a share of every shop's income. Tourism is gone, because no
- * tourism engine exists — a card never promises something the map does not do.
+ * approval, land value around it, a share of every shop's income, or tourism points (Phase 15B,
+ * read by `tourism.ts`) — a card never promises something the map does not do.
  */
 export function LandmarksPanel({
   cardId,

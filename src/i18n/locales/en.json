@@ -299,7 +299,9 @@
     "ageNote": "Children are the pupils in each home. Seniors are a share of the people for now.",
     "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer.",
     "chronicle": "City chronicle",
-    "chronicleEmpty": "Nothing has happened yet. The first line arrives with your first streets."
+    "chronicleEmpty": "Nothing has happened yet. The first line arrives with your first streets.",
+    "tabPeople": "Townsfolk",
+    "tabTourism": "Tourism"
   },
   "approval": {
     "taxes": "Taxes are too high",
@@ -375,6 +377,9 @@
     },
     "reducedMotion": "Reduce motion",
     "reducedMotionHint": "Stops panels and buttons from animating and steps the camera instead of gliding it.",
+    "game": "Game",
+    "tourism": "Tourism module",
+    "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
     "weatherEffects": "Weather affects the city",
     "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look."
   },
@@ -1539,7 +1544,9 @@
       "officeTower": "Office tower",
       "workshop": "Workshop",
       "factory": "Factory",
-      "plant": "Large plant"
+      "plant": "Large plant",
+      "guesthouse": "Guesthouse",
+      "hotel": "Hotel"
     },
     "wrongZone": "Wrong zone"
   },
@@ -1863,7 +1870,8 @@
         "roads": "Roads",
         "policies": "Policies",
         "loans": "Loan payments",
-        "trade": "Trade"
+        "trade": "Trade",
+        "tourism": "Tourism"
       }
     },
     "failure": {
@@ -2081,6 +2089,8 @@
     "arrival": "The city grew by {n} people.",
     "demandUp": "Demand for {what} rose by {n} points.",
     "demandDown": "Demand for {what} fell by {n} points.",
+    "tourismFirst": "The first {n} visitors arrived in the city.",
+    "tourismBoom": "Tourists came in numbers: {n} in one day.",
     "title": "The chronicle of {name}",
     "foundedYear": "Founded in {year}",
     "nowYear": "Now {year}",
@@ -2896,6 +2906,46 @@
     "liveFree_one": "{name} · {cells} cell · free",
     "liveFree_other": "{name} · {cells} cells · free"
   },
+  "tourism": {
+    "title": "Tourism",
+    "subtitle": "What brings visitors, where they sleep, and what they spend.",
+    "off": "The tourism module is off. Turn it on in Settings, under Game.",
+    "attractiveness": "Attractiveness",
+    "total": "Total",
+    "scoreValue": "{n} points",
+    "row": {
+      "landmarks": "Landmarks",
+      "parks": "Parks",
+      "heritage": "Heritage districts",
+      "beaches": "Beaches",
+      "safety": "Safety",
+      "cleanliness": "Cleanliness"
+    },
+    "weatherLine": "Weather",
+    "weatherValue": "×{factor}",
+    "access": "Access",
+    "accessRoad": "Road link",
+    "accessHighway": "Highway link",
+    "accessNone": "No road reaches the map edge, so nobody can drive in.",
+    "accessValue": "×{factor}",
+    "visitors": "Visitors a day",
+    "beds": "Hotel beds",
+    "bedsValue": "{beds} of {visitors} stay overnight",
+    "dayTrippers": "Day-trippers",
+    "dayTrippersValue": "{n} of {visitors}, spending 40 %",
+    "income": "Tourism income",
+    "incomeValue": "{amount} a day",
+    "cap": "Capped at {share} % of city income: {amount} a day.",
+    "sandbox": "Sandbox: visitors come, but the city charges and earns nothing.",
+    "capHit": "The cap is holding the income down today.",
+    "ceiling": "A small city takes at most {n} visitors a day.",
+    "disaster": "A disaster is keeping visitors away: half the usual visitors for {days} more days.",
+    "noHotels": "No hotels yet. Visitors come for the day and spend 40 %.",
+    "hotelHint": "Build a guesthouse or a hotel from the Shops tab.",
+    "history": "Visitors, last days",
+    "historyEmpty": "No visitors yet. Landmarks, parks and a highway bring them.",
+    "historyDay": "Day {day}: {visitors} visitors, {amount}"
+  },
   "landmark": {
     "title": "Landmarks",
     "subtitle": "One of each per city. A landmark pays no tax and needs no road, but the whole city feels it.",
@@ -2914,6 +2964,7 @@
       "approval": "Approval +{n}",
       "landValue": "Land value +{n} within {radius} m",
       "shop": "Shops earn +{n} %",
+      "attraction": "Tourism +{n}",
       "none": "No city-wide bonus"
     },
     "monument": {

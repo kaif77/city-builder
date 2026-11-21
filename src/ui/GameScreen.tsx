@@ -302,7 +302,15 @@ import { failureReport } from '../engine/ladder';
 import { policiesReport, policyDef, togglePolicy, useDecree as decreeForToday } from '../engine/policies';
 import { layerView, type LayerId } from '../engine/layers';
 import { bandOf, landValueAtRect, refreshLandValue } from '../engine/landValue';
-import { advanceChronicle, chronicleEntries, chronicleReport, chronicleYear, foundCity, recordStage } from '../engine/chronicle';
+import {
+  advanceChronicle,
+  chronicleEntries,
+  chronicleReport,
+  chronicleYear,
+  foundCity,
+  recordStage,
+  recordTourism,
+} from '../engine/chronicle';
 import { advanceBuildingLevels, buildingCondition } from '../engine/levels';
 import {
   advanceProgression,
@@ -399,6 +407,15 @@ import {
   weatherEffectsOf,
   weatherOf,
 } from '../engine/weather';
+import {
+  advanceTourismDays,
+  noteTourismDisaster,
+  setTourismEnabled,
+  tourismChronicleKey,
+  tourismEnabled as tourismModuleOn,
+  tourismReport,
+  visitorsOf,
+} from '../engine/tourism';
 import type { Language } from '../i18n';
 
 interface Props {
@@ -536,12 +553,16 @@ export function GameScreen({
   const weatherEffects = useMemo(() => weatherEffectsOf(weather), [weather]);
   /** §6, §12: what the sky looks like in the scene, and whether it is tint only. */
   const weatherVisual = weatherLook(weather.state, { preset: graphics, reducedMotion });
+  /** Tourism (§5): the module switch lives on the world, so a saved city keeps its choice. */
+  const [tourismOn, setTourismOn] = useState(() => tourismModuleOn(world));
+  const syncTourism = useCallback(() => setTourismOn(tourismModuleOn(world)), [world]);
   /** Re-read the world's weather block after a change and redraw the panel. */
   const syncWeather = useCallback(() => setWeather({ ...weatherOf(world) }), [world]);
   useEffect(() => {
     setWeather({ ...weatherOf(world, clock.day) });
   }, [world, clock.day]);
   const weatherDayRef = useRef(clock.day);
+  const tourismDayRef = useRef(clock.day);
   /** graphics-settings.md §2/§4: the FPS counter and the once-per-session auto-drop. */
   const [fps, setFps] = useState(0);
   const fpsMeterRef = useRef(new FpsMeter());
@@ -1040,6 +1061,27 @@ export function GameScreen({
         : t('weather.changed', { state: t(WEATHER_NAMES[last.to]) }),
     );
   }, [clock.day, showToast, syncWeather, t, world]);
+
+  // tourism.md §2/§5: the day's visitors are counted and written into the saved history, and the
+  // chronicle gets the two lines worth remembering (the first visitors, then a boom). The money
+  // itself is taken at the close (`closeDay`), so the panel and the books use the same function.
+  useEffect(() => {
+    const days = clock.day - tourismDayRef.current;
+    if (days <= 0) return;
+    tourismDayRef.current = clock.day;
+    const before = visitorsOf(world, clock.day);
+    advanceTourismDays(world, days, clock.day, collectTaxes(world).total);
+    const line = tourismChronicleKey(before);
+    if (line) recordTourism(world, clock.day, chronicleYear(world, clock.day), line.key, line.vars);
+  }, [clock.day, world]);
+
+  // A disaster keeps visitors away for a week (`tourism.md` §4): one window per alert.
+  const tourismDisasterRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (!disasterAlert || tourismDisasterRef.current === disasterAlert) return;
+    tourismDisasterRef.current = disasterAlert;
+    noteTourismDisaster(world, clockRef.current.day);
+  }, [disasterAlert, world]);
 
   // audio.md §2: the track follows the hour and the mix follows the city.
   useEffect(() => {
@@ -5357,6 +5399,7 @@ export function GameScreen({
   const inspectionLandBand = inspectionLandValue === null ? null : bandOf(inspectionLandValue);
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
+  const tourismView = openPanel === 'townsfolk' ? tourismReport(world, clock.day, collectTaxes(world).total) : null;
   const guideStep = tutorialShows(world.meta.mode, tutorial, testPlay) ? currentStep(tutorial.signals) : null;
   const regionView = openPanel === 'region' ? regionReport(world) : null;
   // The district manager (Phase 13B): its report and, only while hired, the shortfall it buys.
@@ -6094,6 +6137,8 @@ export function GameScreen({
           report={people}
           demand={demand}
           chronicle={chronicleEntries(world)}
+          tourism={tourismView ?? undefined}
+          formatMoney={formatMoney}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'budget' ? (
@@ -6643,6 +6688,11 @@ export function GameScreen({
           onWeatherEffects={(on) => {
             setWeatherCosmetic(world, !on);
             syncWeather();
+          }}
+          tourismEnabled={tourismOn}
+          onTourismEnabled={(on) => {
+            setTourismEnabled(world, on);
+            syncTourism();
           }}
           onRestartTutorial={restartTutorialGuide}
           onClose={() => setSettingsOpen(false)}

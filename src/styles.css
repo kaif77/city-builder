@@ -352,6 +352,11 @@ button.primary:hover:not(:disabled) {
 }
 
 /* The Townsfolk panel (P-7.1). */
+.townsfolk-tabs {
+  margin-top: 0.5rem;
+  padding: 0 0.1rem;
+}
+
 .townsfolk-body {
   margin-top: 0.5rem;
   display: grid;

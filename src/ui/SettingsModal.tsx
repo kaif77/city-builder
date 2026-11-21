@@ -39,6 +39,12 @@ interface Props {
    */
   weatherEffects?: boolean;
   onWeatherEffects?: (on: boolean) => void;
+  /**
+   * Tourism §3: the module switch. Like the weather's, it belongs to the running city, so the title
+   * screen's Settings leaves it out.
+   */
+  tourismEnabled?: boolean;
+  onTourismEnabled?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
   onRestartTutorial: () => void;
   onClose: () => void;
@@ -90,6 +96,8 @@ export function SettingsModal({
   onAutoDropFps,
   weatherEffects,
   onWeatherEffects,
+  tourismEnabled,
+  onTourismEnabled,
   onRestartTutorial,
   onClose,
 }: Props) {
@@ -269,6 +277,23 @@ export function SettingsModal({
                 {t('settings.weatherEffects')}
               </label>
               <p className="settings-hint">{t('settings.weatherEffectsHint')}</p>
+            </>
+          ) : null}
+        </section>
+        <section className="settings-section">
+          <h3>{t('settings.game')}</h3>
+          {onTourismEnabled ? (
+            <>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={tourismEnabled !== false}
+                  data-testid="settings-tourism"
+                  onChange={(event) => onTourismEnabled(event.target.checked)}
+                />
+                {t('settings.tourism')}
+              </label>
+              <p className="settings-hint">{t('settings.tourismHint')}</p>
             </>
           ) : null}
         </section>

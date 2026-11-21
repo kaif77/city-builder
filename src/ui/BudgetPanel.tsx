@@ -168,7 +168,9 @@ export function BudgetPanel({
           <div className="budget-tiles">
             <div className="budget-tile" data-testid="overview-income">
               <span className="budget-tile-label">{t('bank.overview.in')}</span>
-              <span className="budget-tile-value in">+{formatMoney(overview.income.total)}</span>
+              <span className="budget-tile-value in">
+                +{formatMoney(overview.income.total + overview.tourism)}
+              </span>
             </div>
             <div className="budget-tile" data-testid="overview-expenses">
               <span className="budget-tile-label">{t('bank.overview.out')}</span>
@@ -201,6 +203,11 @@ export function BudgetPanel({
                 <span className="budget-line-value in">+{formatMoney(overview.income.byZone[zone])}</span>
               </div>
             ))}
+            {/* Tourism is its own line (Phase 15B): what visitors spent, already capped. */}
+            <div className="budget-line" data-testid="overview-in-tourism">
+              <span className="budget-line-name">{t('bank.overview.line.tourism')}</span>
+              <span className="budget-line-value in">+{formatMoney(overview.tourism)}</span>
+            </div>
             {/* Trade is its own line (Phase 9): deals, contracts and goods over the edge. */}
             <div className="budget-line" data-testid="overview-in-trade">
               <span className="budget-line-name">{t('bank.overview.line.trade')}</span>
