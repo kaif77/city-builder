@@ -1,6 +1,6 @@
 # Tourism
 
-Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B (expansion module) · Owner sign-off: ☑ · Related: [parks](parks.md), [building-catalog](building-catalog.md), [external-transport](external-transport.md)
+Status: approved 2026-11-19 (owner: all recommended), **built 2026-11-21, unreviewed by Claude** · Phase: 15B (expansion module) · Owner sign-off: ☑ · Related: [parks](parks.md), [building-catalog](building-catalog.md), [external-transport](external-transport.md)
 
 ## 1. Purpose
 Attractions and hotels bring visitors who spend money, adding income and life to the city.
@@ -60,6 +60,11 @@ Hotels per style, tour buses; 3 LODs.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Built 2026-11-21 (see `docs/reviews/tourism-for-claude-review.md`):** `src/engine/tourism.ts` + 27 tests,
+`src/data/tourism.json`, the two hotels as fixed Shops cards, the Tourism tab in Townsfolk, the module switch in
+Settings → Game, the chronicle lines, and save version 27. Left open: the §6 decorative tour buses (they need the
+Phase 11 vehicle stream) and the rail/harbour/airport access terms (Phase 11B).
 
 **Answers (2026-11-19, owner: all recommended):** v1 access is **highway and road links only**; the rail, harbour
 and airport multipliers join the formula when Phase 11B lands; v1 ships **two hotels** (guesthouse and hotel; the

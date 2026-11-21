@@ -60,7 +60,7 @@ Step 5 added photo mode, the time-of-day options and reduced motion; its night w
 | Step | What | Status |
 | --- | --- | --- |
 | 1 | Seasons and weather: data, engine, effects, panel, save 26 | **done 2026-11-20, unreviewed by Claude** — rain/snow particles, wet roads and roof snow are built; the effects switch is in Settings; the season sun height, Tough × 1.25 and forced scenario weather are still open |
-| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | not started |
+| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | **done 2026-11-21, unreviewed by Claude** — save 27; tour buses and the rail/harbour/airport access terms are open |
 | 3 | Walk mode | Claude-only, not started |
 | 4 | Drive mode | Claude-only, not started |
 
@@ -78,7 +78,7 @@ Every spec below must be **approved** before building starts and **tested** befo
 | [photo-mode](../specs/photo-mode.md) | approved 2026-11-19 — 15A |
 | [day-night](../specs/day-night.md) | approved — 15A polish |
 | [seasons-weather](../specs/seasons-weather.md) | approved 2026-11-19 — 15B |
-| [tourism](../specs/tourism.md) | approved 2026-11-19 — 15B |
+| [tourism](../specs/tourism.md) | approved 2026-11-19, built 2026-11-21 — 15B |
 | [walk-mode](../specs/walk-mode.md) | approved 2026-11-19 — 15B, Claude-only |
 | [drive-mode](../specs/drive-mode.md) | approved 2026-11-19 — 15B, Claude-only |
 

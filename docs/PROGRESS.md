@@ -1,5 +1,35 @@
 # Progress
 
+**2026-11-21 — 15B tourism built (the non-Claude half is now complete) — unreviewed by Claude.**
+**Attractions:** one score from the five landmark cards (`landmarks.json` gained the spec's tourism column), parks
+coverage, heritage districts, beaches (sand cells), safety (the crime average) and cleanliness (rubbish collected),
+with the weather multiplier now consumed (fog −10 %). Every weight is in `src/data/tourism.json`; the five numbers
+the spec left open are the ones the owner answered "all recommended" to on 2026-11-20.
+**Visitors:** attractiveness × access, and access is the road link to the map edge (1) plus a highway (0.25), capped
+at 1.25 — v1 is road/highway only (owner answer #28). A young city's day is capped at 400 + 2 % of its people, and a
+disaster halves arrivals for seven days. Hotel beds turn a day-tripper into an overnight guest; everything else
+spends 40 %. The money is capped at 15 % of the city's tax income and is taken at the midnight close.
+**Hotels:** the guesthouse (20 beds, ◉3,000, 1,000 residents) and the hotel (120 beds, ◉12,000, 4,000 residents) are
+fixed-size Shops cards whose capacity is their bed count; the grand hotel stays deferred (§19).
+**UI:** the Townsfolk panel gains a **Tourism** tab (§5) — the breakdown, the access, beds, day-trippers, the cap, the
+visitor history and the disaster window — and **Settings → Game** holds the module switch. Chronicle lines mark the
+first visitors and a boom. **Save version 27** with `tourism{attractiveness, visitorsHistory[]}`, an identity
+migration (a null block starts fresh) and junk repair.
+**Verified:** `tsc -b` and eslint clean; **2,206 unit tests in 134 files** passing (28 new engine cases, 5 new panel
+cases; budget, ladder, placed-buildings and building-model suites updated for the two cards);
+`tests/e2e/phase15b-tourism.spec.ts` **2 passed** (1440 px: two landmarks, a guesthouse, six skipped days, the
+breakdown, beds 20, visitors 11, the Settings switch off/on; 375 px: the tab fits with no sideways scroll and no
+console errors). Pictures: `docs/reviews/img/tourism-1440.png`, `tourism-375.png`. **Found by the play-test:** a
+sandbox city earns nothing (no treasury) yet quoted "capped at ◉0"; the panel now says Sandbox charges nothing.
+**Softened the same day (owner 2026-11-21):** the cleanliness penalty stops at half its weight (−5 of 10,
+`tourism.json` → `cleanlinessPenaltyMax`), so a young city with landmarks has visitors before it owns a landfill —
+the play-test city reads Total 11 and 11 visitors instead of 6. A test pins it and both pictures were re-shot.
+**Not built:** decorative tour buses (the spec's §6 "a few", needs the Phase 11 vehicle stream); rail, harbour and
+airport access waits for Phase 11B; the weather leftovers (Tough × 1.25, forced scenario weather, season sun
+height, ploughed roads) stay open. **Walk and drive were not touched** (Claude-only). Review note:
+`docs/reviews/tourism-for-claude-review.md`; queue row added. **Next: Claude's walk and drive, then the "Phase 15
+done" report and `docs/reviews/phase-15-vs-reference.md`.**
+
 **2026-11-20 — 15B weather (seasons and weather) built, and the FPS counter reads at once — unreviewed by Claude.**
 **Seasons:** the game calendar's month picks the season (winter 12/1/2, spring 3–5, summer 6–8, autumn 9–11) and the
 weather rolls every 6–24 game hours from the map's climate (Green Valley and Tea Slopes temperate, Coral Bay tropical,

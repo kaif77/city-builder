@@ -2362,3 +2362,50 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
 - **The FPS counter now reads within a quarter second.** It used to wait for a full second and show
   0, which read as a broken counter; `FpsMeter` takes a provisional reading once 250 ms of frames
   exist and still resets its window each second.
+
+## 2026-11-21 — Phase 15B step 2: tourism, one score, one visitor count, one capped day
+
+- **Attractiveness is a sum of rows, and every row is a number in `tourism.json`.** Landmarks bring
+  their own `attraction` (the spec's tourism column, added back to `landmarks.json`: 6 for the
+  monument, courthouse and depot, 10 for the theatre and stadium); parks bring up to 12 by the share
+  of people a park covers; each heritage district 6; sand gives 1 point per 40 cells, capped at 15;
+  the crime average takes up to 10 away and uncollected rubbish up to 10 more; the weather multiplier
+  from `weather.json` (fog 0.9) applies to the total. This is the five numbers the owner answered
+  "all recommended" to on 2026-11-20, nothing re-opened.
+- **Cleanliness is the share of the city's rubbish that is collected**, read from the same utility
+  solve the rubbish layer uses, and **the penalty stops at half its weight — 5 of 10 points**
+  (`cleanlinessPenaltyMax`, owner 2026-11-21). A city with buildings and no landfill yet loses 5, so
+  a young city with one landmark and a hotel still has visitors (11, not 6) while the streets are
+  dirty; a fully served city loses nothing. The breakdown shows the −5, and a landfill (unlocked at
+  0 residents) closes the gap.
+- **Access is the road link to the map edge plus a highway, 1 + 0.25 capped at 1.25.** The link check
+  is `linkedEdgeIds` from `cityLink.ts` — the same one trade uses — because a city nobody can drive
+  into has no visitors. Rail, harbour and airport terms wait for Phase 11B, exactly as approved.
+- **Visitors are `round(score × access)`, capped at 400 + 2 % of the residents.** The ceiling only
+  bites a city with a very large score (70 heritage districts reach it in a test); its job is to
+  stop a map full of sand and museums from paying out like a metropolis.
+- **The two hotels are ordinary Shops cards with locked size and floors.** The guesthouse is 2×2,
+  two floors; the hotel 3×3, four floors; both use `perCellFloor` 2.5 and 3.333 so the card's
+  capacity is exactly 20 and 120 and its price exactly ◉3,000 and ◉12,000 — the approved table,
+  checked by a test against `tourism.json`. A hotel's capacity is its **beds**; in the aggregate
+  people model that same number is also the staff it employs, which is the one simplification here.
+  **Assumed, owner to confirm.**
+- **The money is taken at the midnight close**, so the books and the panel cannot disagree: beds pay
+  the full ◉12 a visitor, day-trippers 40 %, and the day is capped at 15 % of that day's **tax**
+  income (trade is left out of the cap so a big contract cannot inflate tourism). The HUD's net
+  forecast reads yesterday's recorded tourism instead of solving parks, rubbish and crime again on
+  every tick.
+- **A disaster halves arrivals for seven days**, opened by the same alert card that tells the player
+  a disaster happened, and stored as the last day of the window so a reload keeps it.
+- **The module switch is the city's, not the browser's**, like the weather's effects switch: it
+  lives in the save block and appears in a new **Settings → Game** section, shown only inside a city.
+  Sandbox cities have no treasury, so they earn nothing; the panel says so instead of quoting a cap
+  of zero (found in the play-test).
+- **The Tourism tab is inside Townsfolk, not a panel of its own.** `tourism.md` §5 says "Tourism tab
+  in Townsfolk/Budget"; the owner's go message repeated "the Tourism panel", which the plan's
+  shorthand had called a new panel. The tab is the spec's own wording and needs no new HUD button.
+- **Save version 27** adds `tourism`; migration 26 → 27 is identity because a null block starts the
+  module on the first day. Junk is repaired: bad numbers clamp, a bad day is dropped, and a missing
+  `enabled` reads as on.
+- **Not built here:** the §6 decorative tour buses (they belong to the Phase 11 vehicle stream, which
+  this piece leaves alone), and the rail/harbour/airport access multipliers (Phase 11B).

@@ -1,93 +1,93 @@
-# CONTINUE PHASE 15 — 15B, the world half (written 2026-11-20, after the 15A gap pass)
+# CONTINUE PHASE 15 — 15B, Claude's half: walk mode, then drive mode (written 2026-11-21)
 
 Paste this into a new session:
 
 ---
 
 You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
+**This session must be a Claude model**: walk mode and drive mode are Claude-only (AGENTS.md, confirmed
+for 15B by the owner's 2026-11-19 answer #2). If you are not Claude, stop and tell the owner.
+
 Read `AGENTS.md` first, then the five most recent entries of `docs/PROGRESS.md`, then
-`docs/phases/phase-15.md`, `docs/specs/README.md`, and the specs this prompt names in full:
-`seasons-weather.md` and `tourism.md` (what you build), and `walk-mode.md` and `drive-mode.md` (Claude's,
-for context only). Read `docs/DECISIONS.md` — at least **2026-11-19 — Phase 15 spec pass answered** and
-**2026-11-20 — Phase 15A gap pass** — and `docs/reviews/phase-15a-gaps-for-claude-review.md`. There is no
-`CLAUDE.md`; `AGENTS.md` is the master instruction file.
+`docs/phases/phase-15.md`, `docs/specs/README.md`, and these specs in full:
+`walk-mode.md` and `drive-mode.md` (what you build), and `seasons-weather.md` and `tourism.md` (already
+built — read §18/§19 and the review notes so you do not undo them). Read `docs/DECISIONS.md` from
+**2026-11-21 — Phase 15B step 2: tourism** backwards, and `docs/reviews/phase-15b-weather-for-claude-review.md`
+and `docs/reviews/tourism-for-claude-review.md`. There is no `CLAUDE.md`; `AGENTS.md` is the master file.
 
-## Where the work stands (verified 2026-11-20)
+## Where the work stands (verified 2026-11-21)
 
-- **Phase 14 is finished and approved** (2026-11-19). P-14B.6 (Your maps, Make a map from this city) and the
-  whole 15A half are still **uncommitted**: nothing has been committed since `dcaa743` without the owner's
-  per-commit "yes". Never commit or push on your own.
-- **The Phase 15 spec pass is done.** All nine drafts were completed and **approved on 2026-11-19** (owner:
-  "all recommended"; 39 answers in `docs/reviews/phase-15-spec-pass.md`). Do **not** re-do the spec pass and do
-  not re-open an approved number.
-- **15A is built and played**: settings shell, UI scale, three graphics presets, audio, tutorial, accessibility,
-  photo mode, day/night visuals, night lamps and window lights — plus the **2026-11-20 gap pass** (FPS counter and
-  auto-drop, three music loops, a finished-building chime, night ambience, the guide's portrait and her feed posts).
-  `tsc`, lint, 2,136 unit tests and `tests/e2e/phase15a.spec.ts` (7) are green.
-- **What is left is 15B.** No season, weather, hotel, visitor or tourism code exists (checked with a search of
-  `src/`).
+- **15A is finished and approved** (2026-11-19), plus its 2026-11-20 gap pass.
+- **15B's non-Claude half is done and uncommitted**: seasons and weather (save 26, rain/snow particles,
+  wet roads, roof snow, the effects switch in Settings) and **tourism** (attractiveness, visitors,
+  hotel beds, the 15 % cap, the Tourism tab, the module switch, save 27).
+- Verified at that point: `tsc -b`, eslint, **2,203 unit tests in 134 files**, and
+  `tests/e2e/phase15b.spec.ts` (4) + `tests/e2e/phase15b-tourism.spec.ts` (2) green. **Nothing has been
+  committed** since the owner's last "yes"; the owner commits each piece by saying yes.
+- **What is left in 15B is Claude's half:** walk mode, then drive mode. Nothing of either exists in
+  `src/` — no walk state, no character, no car picker, no kinematic follower.
+- The phase's two halves are reported separately; the "Phase 15 done" report waits for this half, and it
+  needs `docs/reviews/phase-15-vs-reference.md` first.
 
-## The builder rule for 15B — say which one you are following before you start
+## What to build, in plain language (from the approved specs)
 
-- `AGENTS.md` keeps **walk mode and drive mode Claude-only**, and the owner's 2026-11-19 answer #2 confirmed
-  **no hand-off for 15B**. A non-Claude model must **not** write walk or drive code — not even the UI part.
-- **`seasons-weather` and `tourism` are not Claude-only.** The owner's 2026-11-20 answer: a non-Claude builder
-  does those two now, and Claude does walk and drive. Build them in that order, one piece at a time, each
-  finished before the next starts (tests for every rule, variant row and lifecycle transition, the
-  play-test-fix loop at 1440 px and 375 px, a `docs/reviews/<piece>-for-claude-review.md` note, a
-  `CLAUDE_TEST_QUEUE.md` row, an "unreviewed by Claude" mark in PROGRESS, a ticked row in the phase file).
+### 1. Walk mode (`walk-mode.md`)
 
-## What 15B must build (plain language, from the approved specs)
+- Enter with **F3** over a street (a button too): the camera flies down in about a second, a third-person
+  character stands there, and **the clock pauses**. Exit with **Esc**, camera flies back.
+- WASD/arrows walk, mouse looks, **Shift runs**, touch has a stick plus drag-to-look, **no jump**;
+  collision with buildings, props and water edges; falling off a cliff respawns at the last safe point;
+  stuck for five seconds teleports to the nearest sidewalk.
+- Ambient walkers stroll near the player — decoration, never tied to population or traffic.
+- Refusals: water or a building under the cursor → `msg.walk.noSpot`; a map with no road →
+  `msg.walk.noRoad`.
+- Motion-sickness option: no head bob, a wider field of view; keys are remappable like the rest.
 
-### 1. Seasons & weather (`seasons-weather.md`)
+### 2. Drive mode (`drive-mode.md`)
 
-- Seasons follow the **game calendar month**; weather is one of clear, cloudy, rain, snow, fog, storm, rolled from
-  a **per-map climate table** (cold / temperate / tropical; custom maps temperate), changing every 6–24 game hours,
-  with an "changes on its own" switch.
-- Effects are **on by default** with a cosmetics-only toggle in Settings: solar and wind multipliers, traffic slow
-  down (rain −5 %, snow −20 %, fog −10 %, storm −15 %), rain halves air pollution, snow adds 10 % heating load, fog
-  cuts tourism 10 %, storm halves fire spread. Every number in `src/data/weather.json`, exactly as §19's table.
-- A Weather & Time panel (season and weather buttons, the auto switch), rain/snow particles, wet roads and snow on
-  roofs; **Low graphics: tint only, no particles**. Tough has stronger effects and drought; a scenario may force
-  weather. Save block `weather{season, state, auto, climate}` with a migration.
+- A car picker with the six approved cars (hatchback, sedan, SUV, sports, van, pickup), **reusing the
+  eleven drawn vehicle meshes** with a colour choice; the last car and colour are remembered.
+- **Kinematic road-following** on the road graph — it holds the lane, follows slopes, crosses bridges,
+  viaducts and tunnels, and **resets a fall after 3 s**; no physics dependency (Rapier is not approved).
+- Chase and bumper cameras (**C**), Space brakes, **R** resets, **Esc** exits; AI traffic reacts to the
+  player but the simulation is untouched.
+- Leaving the map edge turns the car back; no roads → `msg.walk.noRoad`.
+- The walk ↔ drive switch is **cut in v1** (owner answer): two separate modes.
 
-### 2. Tourism (`tourism.md`)
-
-- An attractiveness score from landmarks, parks, heritage, beaches (where the map has them), weather, safety and
-  cleanliness; visitors a day = attractiveness × access, and **v1 access is highway and road links only** (rail,
-  harbour and airport join when Phase 11B lands).
-- Visitors need hotel beds; without hotels they are day-trippers who spend 40 %. Tourism income is **capped near
-  15 %** of city income. Two hotels in v1: guesthouse (20 beds, ◉ 3,000, 1,000 residents) and hotel (120 beds,
-  ◉ 12,000, 4,000 residents); the grand hotel is deferred.
-- Visitors are **daily counts plus a few decorative tour buses**, never agents. A Tourism tab in Townsfolk with the
-  attractiveness breakdown, chronicle lines, a module toggle in Settings, and −50 % tourism for 7 days after a
-  disaster. Save block `tourism{attractiveness, visitorsHistory[]}`.
-
-### 3. Claude's half, not yours
-
-Walk mode (F3, street-level, clock pauses, ambient walkers) and drive mode (kinematic road-following, six cars from
-the eleven drawn meshes, no physics dependency). Leave both untouched and say so in your report.
-
-## Rules that still hold
+### 3. Rules that still hold
 
 - Every player-facing string is an i18n key with original wording; every number lives in a data file.
 - English only until the MVP (end of Phase 16).
-- **Never commit or push** until the owner says "yes" for that commit.
-- Before the "Phase 15 done" report (which needs Claude's walk and drive): `docs/reviews/phase-15-vs-reference.md`.
-- Finish by updating `docs/specs/README.md` statuses, PROGRESS and DECISIONS, and rewriting this file.
+- **Never commit or push** until the owner says "yes" for that commit; do not fold the uncommitted 15A,
+  weather and tourism work into your commits.
+- Every piece still gets tests for every rule, variant row and lifecycle transition, the play-test-fix
+  loop at 1440 px and 375 px, a `docs/reviews/<piece>-for-claude-review.md` note, a
+  `docs/reviews/CLAUDE_TEST_QUEUE.md` row, an "unreviewed" mark as appropriate, and a ticked row in
+  `docs/phases/phase-15.md`.
+- Before the "Phase 15 done" report: `docs/reviews/phase-15-vs-reference.md`.
+- Finish by updating `docs/specs/README.md` statuses, `docs/PROGRESS.md` and `docs/DECISIONS.md`, and
+  rewriting this file for Phase 16.
 
-## Open items carried in
+## Open items carried in (do not lose them)
 
-- **Uncommitted and waiting for the owner's "yes":** P-14B.6, the 15A steps, the night-lights work and the 2026-11-20
-  gap pass. Do not fold them into a new commit.
-- **Assumed, owner to confirm** in DECISIONS: the eleven Phase 14 PROPOSED numbers signed by "go"; Continue opens the
-  album; a Sandbox city never raises the numbers stats; the album thumbnail is a top-down drawing; `ending` /
-  `approvalRun` sit at the top level of the save; a city is taken over at most once.
-- **The 15A gap pass was not heard by ear** (no audio listened to) and the ten-second auto-drop trigger was not forced
-  in a browser; both are recorded in its review note.
-- Recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast, `phase6.spec.ts:540`);
-  the whole browser suite has not been re-run since Phase 12.
-- Phase 13, Phase 14 and all of 15A are **unreviewed by Claude**; the rows are in `docs/reviews/CLAUDE_TEST_QUEUE.md`.
+- **Uncommitted, each waiting for its own "yes":** the 15A steps and gap pass, the weather commits' work,
+  and tourism (save 27).
+- **Tourism gaps:** the §6 decorative tour buses are not built (they need extra vehicles in the Phase 11
+  stream); rail/harbour/airport access waits for Phase 11B; a hotel's capacity is both beds and staff
+  (owner to confirm); cleanliness costs up to 10 points before a landfill exists; the Tourism tab's frame
+  cost in a 3,000-building city was not measured; tourism income is on the day record but not in the
+  budget chart's tooltip.
+- **Weather gaps:** Tough × 1.25 effect strength, forced scenario weather, the season sun-height factor
+  and ploughed roads are in the data but not read (`seasons-weather.md` §18).
+- **Assumed, owner to confirm:** the eleven Phase 14 PROPOSED numbers signed by "go"; Continue opens the
+  album; a Sandbox city never raises the numbers stats; the album thumbnail is a top-down drawing;
+  `ending` / `approvalRun` sit at the top level of the save; a city is taken over at most once; a hotel's
+  capacity is its beds and its staff.
+- Recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
+  `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12.
+- Phase 13, Phase 14, all of 15A and the weather and tourism pieces are **unreviewed by Claude**; the rows
+  are in `docs/reviews/CLAUDE_TEST_QUEUE.md`.
 
-**Ask for the 5-line plan and the owner's "go" before coding.** End the session with the "15B (non-Claude half)
-done" report, the spec statuses updated, and this file rewritten for whatever comes next.
+**Ask for the 5-line plan and the owner's "go" before coding.** End the session with the "Phase 15 done"
+report (or a "walk/drive done" half-report if the phase is not finished), the spec statuses updated, and
+this file rewritten for whatever comes next.
