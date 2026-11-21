@@ -20,7 +20,16 @@ import { buildFireMesh } from './fireMesh';
 import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
-import { bodyGeometry, easeAngle, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
+import {
+  bodyGeometry,
+  easeAngle,
+  glassGeometry,
+  lightsGeometry,
+  shapeOf,
+  trimGeometry,
+  wheelGeometry,
+  type VehicleShape,
+} from './vehicleMesh';
 import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
@@ -1045,8 +1054,9 @@ export function CityScene(props: Props) {
     };
 
     // ---- Visible traffic (P-11.2) ---------------------------------------
-    // Three body shapes (car, bus, truck cab), each an instanced body plus an instanced glass piece,
-    // and shared instanced wheels and lights, so 1,000 vehicles still cost a handful of draw calls.
+    // Four body shapes (car, bus, truck cab, the open-top tour bus), each an instanced body plus an
+    // instanced glass piece, with the tour bus's signboard and livery band on their own instanced
+    // mesh, plus shared instanced wheels and lights: 1,000 vehicles still cost a handful of draws.
     // The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
     const vehicleSim = createVehicleSim();
     const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
@@ -1069,15 +1079,21 @@ export function CityScene(props: Props) {
       scene.add(mesh);
       return mesh;
     };
-    const vehicleShapes = (['car', 'bus', 'cab'] as const).map((shape) => ({
-      shape,
-      body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
-      glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
-      lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
-    }));
+    const vehicleShapes = (['car', 'bus', 'cab', 'tour'] as const).map((shape) => {
+      // Only the tour bus has parts in their own colours; the others keep three draw calls each.
+      const trim = trimGeometry(shape);
+      return {
+        shape,
+        body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
+        glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
+        lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
+        trim: trim ? makeInstanced(trim, vehicleDetailMat, maxVehicles) : null,
+      };
+    });
     const vehicleWheels = makeInstanced(wheelGeometry(), vehicleDetailMat, maxVehicles * 4);
     const vehicleAllMeshes = [
       ...vehicleShapes.flatMap((entry) => [entry.body, entry.glass, entry.lights]),
+      ...vehicleShapes.flatMap((entry) => (entry.trim ? [entry.trim] : [])),
       vehicleWheels,
     ];
     const vehicleColor = new THREE.Color();
@@ -1110,7 +1126,8 @@ export function CityScene(props: Props) {
         (x, z) => ({ x: x - half, z: z - half }),
         (x, z) => groundAtScene(x - half, z - half),
       );
-      const counts = { car: 0, bus: 0, cab: 0 };
+      // One count a shape, taken from the shapes themselves: adding a shape needs no second list.
+      const counts = new Map<VehicleShape, number>();
       let wheels = 0;
       const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10);
       if (vehicleYaws.size > 4 * maxVehicles) vehicleYaws.clear();
@@ -1120,8 +1137,8 @@ export function CityScene(props: Props) {
         const yaw = before === undefined ? pose.yaw : easeAngle(before, pose.yaw, ease);
         vehicleYaws.set(pose.id, yaw);
         const entry = vehicleShapes.find((item) => item.shape === shapeOf(pose.kind)) ?? vehicleShapes[0];
-        const index = counts[entry.shape];
-        counts[entry.shape] += 1;
+        const index = counts.get(entry.shape) ?? 0;
+        counts.set(entry.shape, index + 1);
         vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         vehiclePos.set(pose.x, pose.y, pose.z);
         // Grow in / shrink out (never exactly zero, which would make the matrix singular).
@@ -1134,12 +1151,16 @@ export function CityScene(props: Props) {
         entry.body.setMatrixAt(index, vehicleMatrix);
         entry.glass.setMatrixAt(index, vehicleMatrix);
         entry.lights.setMatrixAt(index, vehicleMatrix);
+        entry.trim?.setMatrixAt(index, vehicleMatrix);
         // Private cars get a body colour from a bright palette (the data gives one dark colour per kind).
         const bodyColor = PRIVATE_KINDS.has(pose.kind) ? CAR_PALETTE[pose.id % CAR_PALETTE.length] : pose.color;
         vehicleColor.setHex(bodyColor);
         entry.body.setColorAt(index, vehicleColor);
         vehicleColor.setHex(CABIN_GLASS);
         entry.glass.setColorAt(index, vehicleColor);
+        // The trim's own tints are the paint: the instance colour only leaves them alone.
+        vehicleColor.setHex(0xffffff);
+        entry.trim?.setColorAt(index, vehicleColor);
         // Four wheels, round whatever the body size.
         const radius = (0.18 * pose.height + 0.05) * grow;
         vehicleScale.set(0.3 * grow, radius, radius);
@@ -1154,8 +1175,9 @@ export function CityScene(props: Props) {
         }
       }
       for (const entry of vehicleShapes) {
-        const count = counts[entry.shape];
-        for (const mesh of [entry.body, entry.glass, entry.lights]) {
+        const count = counts.get(entry.shape) ?? 0;
+        for (const mesh of [entry.body, entry.glass, entry.lights, entry.trim]) {
+          if (!mesh) continue;
           mesh.count = count;
           mesh.instanceMatrix.needsUpdate = true;
           if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

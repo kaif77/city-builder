@@ -16,10 +16,15 @@
   from `world.tourism.enabled` (not the visitor solve, which is expensive). The vehicle key gains
   the landmark revision, the landmark count and the module flag, so building a landmark or turning
   the module off updates the buses on the next frame.
-- **No new art file.** The bus is drawn with the existing bus mesh body (long box, window band,
-  lights) in one of three flat liveries from `tourism.json`; the spec's own tour-bus art is left as a
-  possible later redraw. Numbers (cap 3, leg 256 cells, loop 600 cells, out-and-back 12 cells, body
-  10.5 × 2.5 × 3.2 m) are all in the data file.
+- **Its own sightseeing body, in code rather than a new asset file** (decided 2026-11-21, replacing
+  the first cut, which shared the transit bus body). `vehicleMesh.ts` has a `tour` shape: a
+  waist-high lower deck with the window band, an open top deck inside a parapet, a pale rail capping
+  the parapet, three seat rows on the deck, a cream destination signboard on the front and a pale
+  band round the waist — all our own geometry. The pale parts are a separate `trimGeometry` drawn on
+  their own instanced mesh, because the body is painted with the vehicle's instance colour and could
+  not carry a second one; only the tour bus allocates that mesh, so bus lines and cars are unchanged.
+  The three liveries stay in `tourism.json`. Numbers (cap 3, leg 256 cells, loop 600 cells,
+  out-and-back 12 cells, body 10.5 × 2.5 × 3.2 m) are all in the data file.
 
 ## 2026-11-20 — Weather matches its approved spec: the switch is in Settings, and the sky is drawn in the scene
 

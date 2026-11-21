@@ -26,8 +26,11 @@ them.
 - **`src/data/tourism.json` → `tourBuses`** — the cap (`max` 3), the leg and loop length caps, the
   out-and-back length, the body size (10.5 × 2.5 × 3.2 m) and three livery colours as packed
   `0xRRGGBB` numbers. They drive at the street's pace, like the line buses.
-- **`src/render/vehicleMesh.ts`** — `tourBus` uses the existing bus body (the long box with the
-  window band), so it reads as a bus next to the cars at the ordinary zooms.
+- **`src/render/vehicleMesh.ts`** — a `tour` shape of its own: a waist-high lower deck with the
+  glass band, an open top deck inside a parapet, a pale rail capping the parapet, three seat rows on
+  the deck, a cream destination signboard on the front and a pale band round the waist. The pale
+  parts come from `trimGeometry` on their own instanced mesh (pale paint of its own, because the
+  body takes the vehicle's instance colour); only the tour bus allocates it.
 
 ## Decisions worth a second look
 
@@ -60,14 +63,21 @@ them.
 - **Played in the running game** (the browser case writes the pictures): the long red bus is on the
   street beside the monument at 1440 (`docs/reviews/img/tour-bus-1440.png`) and at phone width
   (`docs/reviews/img/tour-bus-375.png`).
+- **The sightseeing body (2026-11-21)** was checked close up in the running game by laying a short
+  isolated road stub beside a landmark, so the bus shuttles there: open top, pale rail, seat rows,
+  signboard and waist band all read (`docs/reviews/img/tour-bus-sightseeing-1440.png`).
+  `src/render/vehicleMesh.test.ts` **6 passed** (three new cases: no roof above the waist, windows
+  only on the lower deck, trim carries the signboard/rail/seats/band in pale paint), full suite
+  **2,292 in 138 files**, and `tests/e2e/phase15b-tour-buses.spec.ts` **2 passed** again.
 
 ## Doubts and open items
 
 - The bus was seen in the two play-test pictures, not watched through a busy junction or at the
   farthest zooms; its size and pace reuse the transit bus's, so those were judged once for that
   piece.
-- The three liveries are flat body colours on the shared bus mesh — no separate tour-bus art (no
-  open-top deck, no signboard). The spec's §16 asks for "tour buses" as art; this reuses the bus
-  body, which is a simplification for the owner to accept or ask to redraw.
+- The sightseeing body is our own simple geometry, not a modelled asset: open top with a pale
+  rail, seat rows, signboard and waist band, seen close up in
+  `docs/reviews/img/tour-bus-sightseeing-1440.png`. At the far build zoom it is a small red box with
+  a pale line, so the open top only reads once the player zooms in.
 - A city whose landmarks sit on two road networks that do not meet gets a loop through the first
   group only; the others bring no bus until the roads join.

@@ -3,16 +3,19 @@ import * as THREE from 'three';
 /**
  * Vehicle art (our own geometry). Every shape lives in a unit box: width -0.5..0.5 on x, height
  * 0..1 on y, length -0.5..0.5 on z with the front at +z, and is scaled per vehicle by the render.
- * Three body shapes cover every kind: a low car with a sloped cabin, a long bus-style box with a
- * window band, and a truck cab with glass only at the front.
+ * Four body shapes cover every kind: a low car with a sloped cabin, a long bus-style box with a
+ * window band, a truck cab with glass only at the front, and the open-top sightseeing bus whose
+ * signboard and livery band come from `trimGeometry`.
  */
 
-export type VehicleShape = 'car' | 'bus' | 'cab';
+export type VehicleShape = 'car' | 'bus' | 'cab' | 'tour';
 
-const BUS_KINDS = new Set(['bus', 'van', 'ambulance', 'hearse', 'tourBus']);
+const BUS_KINDS = new Set(['bus', 'van', 'ambulance', 'hearse']);
 const CAB_KINDS = new Set(['truck', 'fire', 'garbage']);
 
 export function shapeOf(kind: string): VehicleShape {
+  // The decorative landmarks buses (`tourism.md` §6) get a sightseeing body of their own.
+  if (kind === 'tourBus') return 'tour';
   if (BUS_KINDS.has(kind)) return 'bus';
   if (CAB_KINDS.has(kind)) return 'cab';
   return 'car';
@@ -88,6 +91,18 @@ export function bodyGeometry(shape: VehicleShape): THREE.BufferGeometry {
       slab(1, 0.22, 0.62, -0.5, 0.5, { x: 0.92, z0: -0.46, z1: 0.4 }),
     ]);
   }
+  if (shape === 'tour') {
+    // Sightseeing bus: a waist-high lower deck, then a parapet round the top deck and no roof, so
+    // the open top reads from the ordinary build camera. The pale rail on that parapet and the
+    // seats on its floor are in `trimGeometry`.
+    const parts = [slab(1, 0.16, 0.55, -0.5, 0.5)];
+    for (const side of [-1, 1]) {
+      parts.push(slab(0.06, 0.55, 0.98, -0.5, 0.5).translate(side * 0.47, 0, 0));
+    }
+    parts.push(slab(0.88, 0.55, 0.98, 0.44, 0.5));
+    parts.push(slab(0.88, 0.55, 0.98, -0.5, -0.44));
+    return merge(parts);
+  }
   return merge([slab(1, 0.18, 1, -0.5, 0.5, { x: 0.98, z0: -0.5, z1: 0.5 })]);
 }
 
@@ -101,14 +116,46 @@ export function glassGeometry(shape: VehicleShape): THREE.BufferGeometry {
     // A window band running nearly the whole side, a hair wider than the body so it shows.
     return merge([slab(1.02, 0.55, 0.88, -0.44, 0.502)]);
   }
+  if (shape === 'tour') {
+    // Lower-deck windows and the driver's windscreen, under the livery band; the top deck is open.
+    return merge([slab(1.02, 0.25, 0.42, -0.44, 0.502)]);
+  }
   // Truck cab: windscreen and side glass only on the front fifth.
   return merge([slab(1.02, 0.58, 0.92, 0.3, 0.502)]);
 }
 
+/**
+ * The sightseeing bus's own parts, painted in their own colours rather than the livery: a cream
+ * destination signboard on the top deck's front, a pale rail capping the parapet, seat rows on the
+ * open deck, and a pale band round the waist of the lower deck. Null for every other shape, so only
+ * the tour bus carries (and draws) these.
+ */
+export function trimGeometry(shape: VehicleShape): THREE.BufferGeometry | null {
+  if (shape !== 'tour') return null;
+  const sign: [number, number, number] = [0.97, 0.94, 0.86];
+  const rail: [number, number, number] = [0.98, 0.97, 0.94];
+  const seat: [number, number, number] = [0.84, 0.82, 0.78];
+  const parts = [
+    // The destination board on the front of the top deck, proud of its wall so it catches the light.
+    tinted(slab(0.76, 0.84, 0.99, 0.505, 0.535), sign),
+    // The pale rail over the parapet: from above it draws the open deck's outline.
+    tinted(slab(0.09, 0.97, 1, -0.5, 0.5).translate(-0.47, 0, 0), rail),
+    tinted(slab(0.09, 0.97, 1, -0.5, 0.5).translate(0.47, 0, 0), rail),
+    tinted(slab(0.94, 0.97, 1, 0.44, 0.5), rail),
+    tinted(slab(0.94, 0.97, 1, -0.5, -0.44), rail),
+  ];
+  for (const z of [-0.3, 0, 0.3]) parts.push(tinted(slab(0.74, 0.55, 0.63, z - 0.055, z + 0.055), seat));
+  for (const side of [-1, 1]) {
+    parts.push(tinted(slab(0.014, 0.44, 0.52, -0.48, 0.48).translate(side * 0.506, 0, 0), rail));
+  }
+  parts.push(tinted(slab(1.0, 0.44, 0.52, 0.505, 0.515), rail));
+  return merge(parts);
+}
+
 /** Headlights (pale) and tail lights (red) with their own colour; drawn with the body matrix. */
 export function lightsGeometry(shape: VehicleShape): THREE.BufferGeometry {
-  const y0 = shape === 'car' ? 0.34 : 0.3;
-  const y1 = shape === 'car' ? 0.46 : 0.42;
+  const y0 = shape === 'car' ? 0.34 : shape === 'tour' ? 0.2 : 0.3;
+  const y1 = shape === 'car' ? 0.46 : shape === 'tour' ? 0.3 : 0.42;
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const x0 = side < 0 ? -0.46 : 0.26;
