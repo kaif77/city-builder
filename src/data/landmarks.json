@@ -1,5 +1,5 @@
 {
-  "_note": "Phase 13B landmark cards (docs/specs/building-catalog.md §19, owner answers 1a, 2a and 9a 2026-11-19). One of each per city. Approval and shop income replace the spec's tourism column, because no tourism engine exists; a card may not promise something the map does not do.",
+  "_note": "Phase 13B landmark cards (docs/specs/building-catalog.md §19, owner answers 1a, 2a and 9a 2026-11-19). One of each per city. Phase 15B adds the spec's tourism column back as `attraction`, read by src/engine/tourism.ts (owner answers 2026-11-19 #28-#31, 'all recommended' 2026-11-20); approval and shop income stay beside it.",
   "cards": [
     {
       "id": "monument",
@@ -10,6 +10,7 @@
       "d": 1,
       "unlockResidents": 6000,
       "approval": 2,
+      "attraction": 6,
       "form": "monument"
     },
     {
@@ -20,6 +21,7 @@
       "w": 3,
       "d": 3,
       "unlockResidents": 8000,
+      "attraction": 6,
       "landValue": 6,
       "landValueRadiusMeters": 250,
       "form": "courthouse"
@@ -33,6 +35,7 @@
       "d": 2,
       "unlockResidents": 9000,
       "approval": 2,
+      "attraction": 6,
       "shopIncomePercent": 10,
       "form": "depot"
     },
@@ -45,6 +48,7 @@
       "d": 3,
       "unlockResidents": 12000,
       "approval": 3,
+      "attraction": 10,
       "form": "theater"
     },
     {
@@ -56,6 +60,7 @@
       "d": 5,
       "unlockResidents": 15000,
       "approval": 4,
+      "attraction": 10,
       "shopIncomePercent": 10,
       "form": "stadium"
     }

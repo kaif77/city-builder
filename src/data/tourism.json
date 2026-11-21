@@ -1,0 +1,49 @@
+{
+  "_note": "Tourism (docs/specs/tourism.md, approved 2026-11-19; owner answers #28-#31 on 2026-11-19 and the 2026-11-20 tourism build answered 'all recommended' to the five open numbers in the plan). The approved spec fixes the hotel table, the 15 % income cap, the 40 % day-tripper spend, the fog -10 % (inside weather.json) and the -50 % for 7 days after a disaster. The attraction weights, the access formula, the spend per visitor and the soft visitor ceiling are the plan's PROPOSED numbers, accepted by the owner on 2026-11-20. The cleanliness penalty is capped at half its weight (5 of 10, owner 2026-11-21) so a young city without a landfill still has visitors. v1 access is the road/highway link only: rail, harbour and airport join the formula when Phase 11B lands.",
+  "attraction": {
+    "parksPoints": 12,
+    "heritagePointsPerDistrict": 6,
+    "beaches": {
+      "sandCellsPerPoint": 40,
+      "maxPoints": 15
+    },
+    "safetyPoints": 10,
+    "cleanlinessPoints": 10,
+    "cleanlinessPenaltyMax": 5
+  },
+  "access": {
+    "road": 1,
+    "highwayBonus": 0.25,
+    "max": 1.25
+  },
+  "spendPerVisitor": 12,
+  "dayTripperShare": 0.4,
+  "incomeCapShare": 0.15,
+  "visitorCeiling": {
+    "base": 400,
+    "perResident": 0.02
+  },
+  "disaster": {
+    "share": 0.5,
+    "days": 7
+  },
+  "historyDays": 14,
+  "hotels": [
+    {
+      "cardId": "guesthouse",
+      "beds": 20,
+      "cost": 3000,
+      "unlockResidents": 1000
+    },
+    {
+      "cardId": "hotel",
+      "beds": 120,
+      "cost": 12000,
+      "unlockResidents": 4000
+    }
+  ],
+  "chronicle": {
+    "firstVisitors": 1,
+    "boomShare": 0.25
+  }
+}

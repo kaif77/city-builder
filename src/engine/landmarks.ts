@@ -8,8 +8,8 @@ import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './w
  *
  * Five cards, **one of each per city**. A landmark is its own record rather than a zoned building:
  * it pays no tax, needs no road, and gives the whole city its bonus — approval, land value around
- * it, or a share of every shop's income. Tourism was dropped because no tourism engine exists, so
- * a card never promises something the map does not do.
+ * it, a share of every shop's income, or (Phase 15B) tourism points. `attraction` is read by
+ * `tourism.ts`; nothing here computes a visitor.
  *
  * Every number is in `src/data/landmarks.json`.
  */
@@ -26,6 +26,8 @@ export interface LandmarkCard {
   landValue?: number;
   landValueRadiusMeters?: number;
   shopIncomePercent?: number;
+  /** Tourism points the landmark is worth (`tourism.ts`, Phase 15B). */
+  attraction?: number;
   form: string;
 }
 
