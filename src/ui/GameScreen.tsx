@@ -408,7 +408,6 @@ import {
   weatherOf,
 } from '../engine/weather';
 import {
-  advanceTourismDays,
   noteTourismDisaster,
   setTourismEnabled,
   tourismChronicleKey,
@@ -1062,16 +1061,14 @@ export function GameScreen({
     );
   }, [clock.day, showToast, syncWeather, t, world]);
 
-  // tourism.md §2/§5: the day's visitors are counted and written into the saved history, and the
-  // chronicle gets the two lines worth remembering (the first visitors, then a boom). The money
-  // itself is taken at the close (`closeDay`), so the panel and the books use the same function.
+  // tourism.md §2/§5: the chronicle gets the two tourism lines worth remembering (the first
+  // visitors, then a boom). The day's visitors and their money are written by the midnight close
+  // (`closeDay`), so the history row, the panel and the books can never disagree.
   useEffect(() => {
     const days = clock.day - tourismDayRef.current;
     if (days <= 0) return;
     tourismDayRef.current = clock.day;
-    const before = visitorsOf(world, clock.day);
-    advanceTourismDays(world, days, clock.day, collectTaxes(world).total);
-    const line = tourismChronicleKey(before);
+    const line = tourismChronicleKey(visitorsOf(world, clock.day));
     if (line) recordTourism(world, clock.day, chronicleYear(world, clock.day), line.key, line.vars);
   }, [clock.day, world]);
 

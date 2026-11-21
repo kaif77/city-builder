@@ -83,6 +83,28 @@ time; only `closeDay` and the open panel do the full solve.
   back; `ladder.test.ts` expects `trade` and `tourism` on the close.
 - Browser: the two cases above, no console errors.
 
+## Review pass (2026-11-21, before walk and drive)
+
+Two bugs, both with a test in `tourism.test.ts` (now 30 cases):
+
+- **The off switch left phantom income.** `lastTourismIncome` read the last recorded day whatever
+  the switch said, so the Budget tab and the HUD's net kept counting tourism money after Settings →
+  Game turned the module off — while `closeDay` correctly earned 0. It now returns 0 while off; the
+  saved history stays exactly as it was, and turning the switch back on restores the figure.
+- **The day's money was worked out twice.** A day-tick effect (`GameScreen.tsx`) recorded the row
+  before growth, and `closeDay` took the money after it, so a growing city's history row, the Tourism
+  tab and the books could disagree. `closeDay` is now the one writer: it records the day, then books
+  that row's income, so all three carry one number. Sandbox has no close, so its branch records the
+  visitors and earns nothing — the tab's income tile now reads ◉0 there, matching its own note.
+
+Cheap cleanups in the same pass: the dead `tourismTotals` export, four unused `en.json` keys
+(`tourism.title`, `tourism.subtitle`, `tourism.dayTrippers`, `tourism.incomeValue`), the spend
+formula that was written twice (one `rawSpendOf`, one `cappedIncome`), the `days` parameter of
+`advanceTourismDays` (it only ever said "> 0"), and `tourismReport`'s four passes over the city.
+
+`tsc -b` and eslint clean; **2,208 unit tests in 134 files**; `tests/e2e/phase15b-tourism.spec.ts` 2
+passed again (1440 px and 375 px).
+
 ## Open items (not hidden, not built)
 
 1. **Decorative tour buses** (`tourism.md` §6) — not built. They would need extra vehicles in the
@@ -92,8 +114,9 @@ time; only `closeDay` and the open panel do the full solve.
    and a highway count.
 3. **`tourism.income` is not shown in the Budget's day chart tooltip** (the day record carries it, the
    chart does not print it yet).
-4. **Not measured:** frame cost of `tourismReport` with the panel open in a 3,000-building city
-   (`cityCoverage` + `solveUtilities` + `crimeReport` per render). It is opened by hand, so it is
-   likely fine, but nobody timed it.
+4. **Not measured:** frame cost of `tourismReport` with the panel open in a 3,000-building city. The
+   review pass cut it from four solves of the city's parks, rubbish and crime per render to one
+   (the score, the access and the beds are worked out once and handed to the visitor numbers), but
+   nobody still timed it. It is opened by hand, so it is likely fine.
 5. **Weather leftovers still open** and unchanged by this piece: Tough × 1.25 effect strength, forced
    scenario weather, the season sun-height factor and ploughed roads (`seasons-weather.md` §18).

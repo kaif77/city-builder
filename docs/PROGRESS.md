@@ -29,6 +29,17 @@ airport access waits for Phase 11B; the weather leftovers (Tough × 1.25, forced
 height, ploughed roads) stay open. **Walk and drive were not touched** (Claude-only). Review note:
 `docs/reviews/tourism-for-claude-review.md`; queue row added. **Next: Claude's walk and drive, then the "Phase 15
 done" report and `docs/reviews/phase-15-vs-reference.md`.**
+**Review pass (fresh eyes, same day, before walk and drive):** two bugs found and fixed, each with a test — the off
+switch left the last visitor day's money in `lastTourismIncome`, so the Budget panel and the HUD net kept counting
+tourism after Settings → Game turned the module off (now 0 while off, the saved history untouched); and the day's
+tourism money was worked out twice, by a day-tick effect before growth and by `closeDay` after it, so a growing
+city's history row, Tourism tab and books could disagree (the close is now the one writer of the row, and it uses
+that row's own figure for the books; Sandbox still records its visitors, earning nothing). Cheap cleanups in the
+same pass: the dead `tourismTotals` export, four unused tourism keys in `en.json` (`title`, `subtitle`,
+`dayTrippers`, `incomeValue`), the duplicated spend formula (one `rawSpendOf` / `cappedIncome` pair), the pointless
+`days` parameter on `advanceTourismDays`, and `tourismReport` solving the city four times (one score, one access and
+one bed count handed to the visitor numbers). **2,208 unit tests** passing, `tests/e2e/phase15b-tourism.spec.ts` 2
+passed again; the Sandbox tab now shows ◉0 as its income, matching the note that says it earns nothing.
 
 **2026-11-20 — 15B weather (seasons and weather) built, and the FPS counter reads at once — unreviewed by Claude.**
 **Seasons:** the game calendar's month picks the season (winter 12/1/2, spring 3–5, summer 6–8, autumn 9–11) and the

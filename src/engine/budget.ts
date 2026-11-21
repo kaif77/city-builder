@@ -1,7 +1,7 @@
 import budgetConfig from '../data/budget.json';
 import { roadType } from './roads';
 import { utilityCard } from './utilities';
-import { tourismIncomeOf, lastTourismIncome } from './tourism';
+import { advanceTourismDays, lastTourismIncome } from './tourism';
 import { defaultFunding, fundingLevel, fundingShare, FUNDING_SERVICES, type FundingLevels } from './funding';
 import {
   closeLoans,
@@ -319,11 +319,16 @@ export interface BudgetDay {
  * road never refunds a day of upkeep.
  */
 export function closeDay(world: TerrainWorld, day: number, approval: number | null = null): BudgetDay | null {
-  if (world.treasury === null) return null;
+  if (world.treasury === null) {
+    // A Sandbox city earns nothing, but its visitors are still recorded, so the tab's history keeps
+    // going while the books stay empty.
+    advanceTourismDays(world, day, 0);
+    return null;
+  }
   const taxes = collectTaxes(world);
-  // Visitors spend at the close (tourism.md §2). The money is capped inside `tourismIncomeOf`, so
-  // the city's tax income is the ceiling and never the other way round.
-  const tourism = tourismIncomeOf(world, taxes.total, day);
+  // Visitors spend at the close (tourism.md §2), and the day's row is written here — once, from the
+  // same tax income the books take — so the history, the panel and the books cannot disagree.
+  const tourism = advanceTourismDays(world, day, taxes.total)?.income ?? 0;
   const income = round2(taxes.total + tourism);
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { budgetForecast, budgetOverview, closeDay, collectTaxes } from './budget';
 import { buildWorldSync } from './mapBuilder';
 import { placedCard, placedCapacity, placedPrice } from './placedBuildings';
 import { terrainTypeIndex } from './world';
@@ -308,7 +309,7 @@ describe('the day tick and the chronicle (§2, §10)', () => {
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
     for (let day = 1; day <= TOURISM.historyDays + 3; day += 1) {
-      advanceTourismDays(world, 1, day, 10_000);
+      advanceTourismDays(world, day, 10_000);
     }
     const state = tourismOf(world);
     expect(state.visitorsHistory).toHaveLength(TOURISM.historyDays);
@@ -316,11 +317,39 @@ describe('the day tick and the chronicle (§2, §10)', () => {
     expect(state.attractiveness).toBe(visitorsOf(world).attractiveness);
   });
 
-  it('a skipped-ahead clock still writes one line, not one per missed day', () => {
+  it('the midnight close writes the day\'s row once, and the books and the panel carry that money', () => {
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
-    advanceTourismDays(world, 5, 6, 10_000);
-    expect(tourismOf(world).visitorsHistory).toHaveLength(1);
+    // Growth lands between yesterday's row and today's close; the row and the books still agree.
+    addHotel(world, 'guesthouse', 20);
+    expect(tourismOf(world).visitorsHistory).toHaveLength(0);
+    const closed = closeDay(world, 4);
+    const rows = tourismOf(world).visitorsHistory.filter((entry) => entry.day === 4);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].visitors).toBeGreaterThan(0);
+    expect(rows[0].income).toBeGreaterThan(0);
+    expect(closed?.tourism).toBe(rows[0].income);
+    expect(world.economy.history[world.economy.history.length - 1].tourism).toBe(rows[0].income);
+    // The panel asks the same question of the same taxes and gets the same figure.
+    expect(tourismReport(world, 4, collectTaxes(world).total).income).toBe(rows[0].income);
+  });
+
+  it('a Sandbox city records its visitors and earns nothing, and the panel says the same', () => {
+    const world = buildWorldSync({
+      mapId: 'green-valley',
+      size: 128,
+      cityName: 'Tourism sandbox',
+      styleId: 'american-hometown',
+      mode: 'sandbox',
+      difficulty: 'casual',
+      startYear: 1950,
+    });
+    addLandmark(world, 'stadium', 10);
+    expect(closeDay(world, 3)).toBeNull();
+    const row = tourismOf(world).visitorsHistory.find((entry) => entry.day === 3);
+    expect(row?.visitors).toBeGreaterThan(0);
+    expect(row?.income).toBe(0);
+    expect(tourismReport(world, 3, collectTaxes(world).total).income).toBe(0);
   });
 
   it('the first visitors get a line, then only a real boom does', () => {
@@ -328,7 +357,7 @@ describe('the day tick and the chronicle (§2, §10)', () => {
     addLandmark(world, 'stadium', 10);
     const first = visitorsOf(world, 1);
     expect(tourismChronicleKey(first)?.key).toBe('chronicle.tourismFirst');
-    advanceTourismDays(world, 1, 1, 10_000);
+    advanceTourismDays(world, 1, 10_000);
     expect(tourismChronicleKey(visitorsOf(world, 2))).toBeNull();
     addLandmark(world, 'theater', 10);
     addLandmark(world, 'monument', 6);
@@ -339,14 +368,37 @@ describe('the day tick and the chronicle (§2, §10)', () => {
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
     expect(lastTourismIncome(world)).toBe(0);
-    advanceTourismDays(world, 1, 5, 10_000);
+    advanceTourismDays(world, 5, 10_000);
     expect(lastTourismIncome(world)).toBe(tourismOf(world).visitorsHistory[0].income);
+  });
+
+  it('the switch off stops the forecast paying out the last visitor day', () => {
+    const world = linkedCity();
+    addLandmark(world, 'stadium', 10);
+    addHotel(world, 'guesthouse', 20);
+    advanceTourismDays(world, 5, 10_000);
+    const earned = lastTourismIncome(world);
+    expect(earned).toBeGreaterThan(0);
+    expect(budgetForecast(world).tourism).toBe(earned);
+    const netWhileOn = budgetForecast(world).net;
+
+    setTourismEnabled(world, false);
+    // Off: the budget and the HUD stop counting money nothing brings in, while the saved day stays
+    // in the history (tourism.md §3).
+    expect(lastTourismIncome(world)).toBe(0);
+    expect(budgetForecast(world).tourism).toBe(0);
+    expect(budgetOverview(world).tourism).toBe(0);
+    expect(budgetForecast(world).net).toBeCloseTo(netWhileOn - earned, 2);
+    expect(tourismOf(world).visitorsHistory).toHaveLength(1);
+
+    setTourismEnabled(world, true);
+    expect(lastTourismIncome(world)).toBe(earned);
   });
 
   it('the report carries the breakdown, the cap and the history the panel draws', () => {
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
-    advanceTourismDays(world, 1, 3, 10_000);
+    advanceTourismDays(world, 3, 10_000);
     const report = tourismReport(world, 3, 10_000);
     expect(report.attraction.rows.length).toBe(6);
     expect(report.cap).toBeCloseTo(1500, 2);
@@ -361,7 +413,7 @@ describe('saving (save version 27, §10)', () => {
     const { createClock } = await import('./clock');
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
-    advanceTourismDays(world, 1, 2, 10_000);
+    advanceTourismDays(world, 2, 10_000);
     setTourismEnabled(world, false);
     const saved = captureSave(world, createClock({ day: 2 }));
     expect(saved.saveVersion).toBe(27);
@@ -382,7 +434,7 @@ describe('saving (save version 27, §10)', () => {
   it('round-trips the score, the history and the switch', () => {
     const world = linkedCity();
     addLandmark(world, 'stadium', 10);
-    advanceTourismDays(world, 1, 4, 10_000);
+    advanceTourismDays(world, 4, 10_000);
     setTourismEnabled(world, false);
     tourismOf(world).attractiveness = 31;
     const saved = tourismToSave(world);

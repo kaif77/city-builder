@@ -2907,8 +2907,6 @@
     "liveFree_other": "{name} · {cells} cells · free"
   },
   "tourism": {
-    "title": "Tourism",
-    "subtitle": "What brings visitors, where they sleep, and what they spend.",
     "off": "The tourism module is off. Turn it on in Settings, under Game.",
     "attractiveness": "Attractiveness",
     "total": "Total",
@@ -2931,10 +2929,8 @@
     "visitors": "Visitors a day",
     "beds": "Hotel beds",
     "bedsValue": "{beds} of {visitors} stay overnight",
-    "dayTrippers": "Day-trippers",
     "dayTrippersValue": "{n} of {visitors}, spending 40 %",
     "income": "Tourism income",
-    "incomeValue": "{amount} a day",
     "cap": "Capped at {share} % of city income: {amount} a day.",
     "sandbox": "Sandbox: visitors come, but the city charges and earns nothing.",
     "capHit": "The cap is holding the income down today.",

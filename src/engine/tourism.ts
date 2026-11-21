@@ -206,26 +206,31 @@ export interface VisitorNumbers {
   bestBefore: number;
 }
 
-/** The day's visitors, from the one set of rules (spec §2, §4). */
-export function visitorsOf(world: TerrainWorld, day = 1): VisitorNumbers {
+/** A day with the module off: the beds are still counted, nothing else is. */
+function noVisitors(beds: number): VisitorNumbers {
+  return {
+    attractiveness: 0,
+    access: 0,
+    requested: 0,
+    ceiling: 0,
+    visitors: 0,
+    overnight: 0,
+    dayTrippers: 0,
+    beds,
+    disaster: false,
+    bestBefore: 0,
+  };
+}
+
+/** The day's numbers from a score and an access already worked out, so nobody solves twice. */
+function visitorNumbers(
+  world: TerrainWorld,
+  day: number,
+  attraction: AttractionBreakdown,
+  access: AccessBreakdown,
+  beds: number,
+): VisitorNumbers {
   const state = tourismOf(world);
-  const beds = hotelBeds(world);
-  if (!state.enabled) {
-    return {
-      attractiveness: 0,
-      access: 0,
-      requested: 0,
-      ceiling: 0,
-      visitors: 0,
-      overnight: 0,
-      dayTrippers: 0,
-      beds,
-      disaster: false,
-      bestBefore: 0,
-    };
-  }
-  const attraction = attractionOf(world);
-  const access = accessOf(world);
   const disaster = day <= state.disasterUntilDay;
   const share = disaster ? TOURISM.disaster.share : 1;
   const requested = Math.round(attraction.total * access.factor * share);
@@ -247,10 +252,35 @@ export function visitorsOf(world: TerrainWorld, day = 1): VisitorNumbers {
   };
 }
 
+/** The day's visitors, from the one set of rules (spec §2, §4). */
+export function visitorsOf(world: TerrainWorld, day = 1): VisitorNumbers {
+  const beds = hotelBeds(world);
+  if (!tourismOf(world).enabled) return noVisitors(beds);
+  return visitorNumbers(world, day, attractionOf(world), accessOf(world), beds);
+}
+
 /** What yesterday's visitors actually brought in, for a cheap forecast (the HUD's net reader). */
 export function lastTourismIncome(world: TerrainWorld): number {
-  const history = tourismOf(world).visitorsHistory;
+  const state = tourismOf(world);
+  // Off means nobody visits and nothing is earned: the last recorded day must not keep paying.
+  if (!state.enabled) return 0;
+  const history = state.visitorsHistory;
   return history.length > 0 ? history[history.length - 1].income : 0;
+}
+
+/** The visitors' spend before the cap: a bed pays the full amount and a day-tripper 40 % (spec §2). */
+function rawSpendOf(numbers: VisitorNumbers): number {
+  const spend = TOURISM.spendPerVisitor;
+  return numbers.overnight * spend + numbers.dayTrippers * spend * TOURISM.dayTripperShare;
+}
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** The spend, held under `incomeCapShare` of the city's own income that day (spec §2). */
+function cappedIncome(numbers: VisitorNumbers, cityIncome: number): number {
+  if (numbers.visitors <= 0) return 0;
+  const cap = Math.max(0, cityIncome) * TOURISM.incomeCapShare;
+  return round2(Math.min(rawSpendOf(numbers), cap));
 }
 
 /**
@@ -258,12 +288,7 @@ export function lastTourismIncome(world: TerrainWorld): number {
  * never passes `incomeCapShare` of the city's own income that day (spec §2).
  */
 export function tourismIncomeOf(world: TerrainWorld, cityIncome: number, day = 1): number {
-  const numbers = visitorsOf(world, day);
-  if (numbers.visitors <= 0) return 0;
-  const spend = TOURISM.spendPerVisitor;
-  const raw = numbers.overnight * spend + numbers.dayTrippers * spend * TOURISM.dayTripperShare;
-  const cap = Math.max(0, cityIncome) * TOURISM.incomeCapShare;
-  return Math.round(Math.min(raw, cap) * 100) / 100;
+  return cappedIncome(visitorsOf(world, day), cityIncome);
 }
 
 /** Open the −50 % window when a disaster lands (spec §4). */
@@ -273,16 +298,11 @@ export function noteTourismDisaster(world: TerrainWorld, day: number): void {
 }
 
 /**
- * The daily step: record today's visitors and keep the score in the save. Called once on the day
- * tick, after the money close, so the day it writes is the day the books closed.
+ * Record one closed day: the visitors, the score in the save and what they spent. The midnight
+ * close is its only caller, and it passes the day's own tax income, so the history row, the panel
+ * and the books are worked out from one number.
  */
-export function advanceTourismDays(
-  world: TerrainWorld,
-  days: number,
-  day: number,
-  cityIncome: number,
-): VisitorDay | null {
-  if (!Number.isFinite(days) || days <= 0) return null;
+export function advanceTourismDays(world: TerrainWorld, day: number, cityIncome = 0): VisitorDay | null {
   const state = tourismOf(world);
   const numbers = visitorsOf(world, day);
   state.attractiveness = numbers.attractiveness;
@@ -292,7 +312,7 @@ export function advanceTourismDays(
     visitors: numbers.visitors,
     overnight: numbers.overnight,
     dayTrippers: numbers.dayTrippers,
-    income: tourismIncomeOf(world, cityIncome, day),
+    income: cappedIncome(numbers, cityIncome),
   };
   state.visitorsHistory.push(entry);
   const limit = TOURISM.historyDays;
@@ -334,27 +354,26 @@ export interface TourismReport {
 /** Everything the Tourism tab draws, from the same functions the simulation uses. */
 export function tourismReport(world: TerrainWorld, day = 1, cityIncome = 0): TourismReport {
   const state = tourismOf(world);
-  const numbers = visitorsOf(world, day);
-  const spend = TOURISM.spendPerVisitor;
-  const raw = numbers.overnight * spend + numbers.dayTrippers * spend * TOURISM.dayTripperShare;
+  // One pass each: the score, the access and the beds go into the visitor count, so opening the
+  // tab does not work the city's parks, rubbish and crime out four times over.
+  const attraction = attractionOf(world);
+  const access = accessOf(world);
+  const beds = hotelBeds(world);
+  const numbers = state.enabled ? visitorNumbers(world, day, attraction, access, beds) : noVisitors(beds);
+  const sandbox = world.treasury === null;
   return {
     enabled: state.enabled,
-    attraction: attractionOf(world),
-    access: accessOf(world),
+    attraction,
+    access,
     numbers,
-    rawIncome: Math.round(raw * 100) / 100,
-    income: tourismIncomeOf(world, cityIncome, day),
-    cap: Math.round(Math.max(0, cityIncome) * TOURISM.incomeCapShare * 100) / 100,
+    rawIncome: round2(rawSpendOf(numbers)),
+    // A Sandbox city has no treasury, so it earns nothing; the tab says so in words.
+    income: sandbox ? 0 : cappedIncome(numbers, cityIncome),
+    cap: round2(Math.max(0, cityIncome) * TOURISM.incomeCapShare),
     history: state.visitorsHistory.map((entry) => ({ ...entry })),
     disasterDaysLeft: Math.max(0, state.disasterUntilDay - day + 1),
-    sandbox: world.treasury === null,
+    sandbox,
   };
-}
-
-/** The five-number summary the tests and the debug view read. */
-export function tourismTotals(world: TerrainWorld, day = 1): { visitors: number; beds: number; incomeCap: number } {
-  const numbers = visitorsOf(world, day);
-  return { visitors: numbers.visitors, beds: numbers.beds, incomeCap: TOURISM.incomeCapShare };
 }
 
 // ---------------------------------------------------------------------------
