@@ -802,6 +802,84 @@
           "accent": "#8a6a4a"
         }
       ]
+    },
+    {
+      "id": "guesthouse",
+      "categoryId": "shops",
+      "typeId": "shops",
+      "densityId": "low",
+      "nameKey": "building.name.guesthouse",
+      "form": "shop",
+      "variants": 2,
+      "size": {
+        "minW": 2,
+        "minD": 2,
+        "maxW": 2,
+        "maxD": 2
+      },
+      "default": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": {
+        "min": 2,
+        "max": 2,
+        "default": 2
+      },
+      "perCellFloor": 2.5,
+      "pricePerPerson": 150,
+      "unlockResidents": 1000,
+      "looks": [
+        {
+          "wall": "#e6dccb",
+          "roof": "#7d5a48",
+          "accent": "#b98455"
+        },
+        {
+          "wall": "#d9e0d3",
+          "roof": "#54604c",
+          "accent": "#9aa87a"
+        }
+      ]
+    },
+    {
+      "id": "hotel",
+      "categoryId": "shops",
+      "typeId": "shops",
+      "densityId": "high",
+      "nameKey": "building.name.hotel",
+      "form": "office",
+      "variants": 2,
+      "size": {
+        "minW": 3,
+        "minD": 3,
+        "maxW": 3,
+        "maxD": 3
+      },
+      "default": {
+        "w": 3,
+        "d": 3
+      },
+      "floors": {
+        "min": 4,
+        "max": 4,
+        "default": 4
+      },
+      "perCellFloor": 3.3333333,
+      "pricePerPerson": 100,
+      "unlockResidents": 4000,
+      "looks": [
+        {
+          "wall": "#e2e5e8",
+          "roof": "#5d6773",
+          "accent": "#3f7f9e"
+        },
+        {
+          "wall": "#efe4d2",
+          "roof": "#7a6450",
+          "accent": "#c48f2f"
+        }
+      ]
     }
   ],
   "moveFeePercent": 25,
@@ -826,6 +904,8 @@
     "steelWorks": "us-anvil-steel-works",
     "oilWell": "us-prairie-oil-well",
     "refinery": "us-harbor-point-refinery",
-    "generalFactory": "us-freight-warehouse"
+    "generalFactory": "us-freight-warehouse",
+    "guesthouse": "us-ranch-bungalow",
+    "hotel": "us-downtown-tower"
   }
 }

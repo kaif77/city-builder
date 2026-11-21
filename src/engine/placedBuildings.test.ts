@@ -17,6 +17,10 @@ import {
   placedCategory,
   placedPrice,
 } from './placedBuildings';
+import { TOURISM_HOTELS } from './tourism';
+
+/** The hotel cards (Phase 15B) come from the tourism table, not from a zone's density. */
+const HOTEL_CARD_IDS = new Set(TOURISM_HOTELS.map((hotel) => hotel.cardId));
 
 /** Look up a dotted key in a locale file. */
 function hasKey(key: string): boolean {
@@ -78,7 +82,10 @@ describe('placed building cards', () => {
 
   it('unlocks each card at the same population the zone of its type does', () => {
     // The panel and the zoning panel must never disagree about when something becomes available.
-    for (const card of PLACED_CARDS) {
+    // The two hotels are the exception (Phase 15B): they are tourism facilities from the approved
+    // table (`tourism.json`), not a density of the shops zone, and `tourism.test.ts` pins their beds,
+    // cost and unlock.
+    for (const card of PLACED_CARDS.filter((item) => !HOTEL_CARD_IDS.has(item.id))) {
       expect(card.unlockResidents, card.id).toBe(zoneUnlock(card.typeId, card.densityId));
     }
     // A new city can always build one thing in each category.
@@ -89,7 +96,9 @@ describe('placed building cards', () => {
 
   it('prices fall with density, as the spec asks (about 140 → 70 a head)', () => {
     for (const category of PLACED_CATEGORIES) {
-      const rates = cardsInCategory(category.id).map((card) => card.pricePerPerson);
+      const rates = cardsInCategory(category.id)
+        .filter((card) => !HOTEL_CARD_IDS.has(card.id))
+        .map((card) => card.pricePerPerson);
       for (let index = 1; index < rates.length; index += 1) {
         expect(rates[index], `${category.id} ${index}`).toBeLessThan(rates[index - 1]);
       }
