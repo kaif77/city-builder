@@ -1,6 +1,7 @@
 import budgetConfig from '../data/budget.json';
 import { roadType } from './roads';
 import { utilityCard } from './utilities';
+import { tourismIncomeOf, lastTourismIncome } from './tourism';
 import { defaultFunding, fundingLevel, fundingShare, FUNDING_SERVICES, type FundingLevels } from './funding';
 import {
   closeLoans,
@@ -120,6 +121,8 @@ export interface DayRecord {
   approval?: number;
   /** The tax each district paid at this close (Phase 13B), keyed by district number. Optional. */
   districtTax?: Record<number, number>;
+  /** What tourism added to the day (Phase 15B), inside `income`. Optional on older records. */
+  tourism?: number;
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -267,6 +270,8 @@ export type BudgetStatus = 'empty' | 'lasts' | 'growing';
 
 export interface BudgetForecast {
   income: number;
+  /** The tourism share of `income` (Phase 15B). */
+  tourism: number;
   expenses: number;
   net: number;
   status: BudgetStatus;
@@ -276,16 +281,20 @@ export interface BudgetForecast {
 
 /** The three plain sentences the HUD and the budget panel read (budget-taxes §2). */
 export function budgetForecast(world: TerrainWorld): BudgetForecast {
-  const income = collectTaxes(world).total;
+  // The forecast runs on every HUD tick, so it reads the last recorded tourism day instead of
+  // solving the whole city's parks, rubbish and crime again (that is the day tick's job).
+  const taxes = collectTaxes(world).total;
+  const tourism = lastTourismIncome(world);
+  const income = round2(taxes + tourism);
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   const net = round2(income - expenses + tradeNet(world));
   const treasury = world.treasury;
-  if (treasury !== null && treasury < 0) return { income, expenses, net, status: 'empty', daysLeft: 0 };
+  if (treasury !== null && treasury < 0) return { income, tourism, expenses, net, status: 'empty', daysLeft: 0 };
   if (net < 0) {
     const daysLeft = treasury === null ? null : Math.floor(treasury / -net);
-    return { income, expenses, net, status: 'lasts', daysLeft };
+    return { income, tourism, expenses, net, status: 'lasts', daysLeft };
   }
-  return { income, expenses, net, status: 'growing', daysLeft: null };
+  return { income, tourism, expenses, net, status: 'growing', daysLeft: null };
 }
 
 export interface BudgetDay {
@@ -296,6 +305,8 @@ export interface BudgetDay {
   treasury: number;
   /** What trade brought in (or cost) today (Phase 9). Optional: older records have none. */
   trade?: number;
+  /** What tourism added to the day's income (Phase 15B). Optional: older records have none. */
+  tourism?: number;
   /** What the bank took today, or null when there was nothing to take (P-5.5). */
   loans: LoanDay | null;
   /** Where the failure ladder stands after this close, and the step it moved to (P-5.8). */
@@ -310,7 +321,10 @@ export interface BudgetDay {
 export function closeDay(world: TerrainWorld, day: number, approval: number | null = null): BudgetDay | null {
   if (world.treasury === null) return null;
   const taxes = collectTaxes(world);
-  const income = taxes.total;
+  // Visitors spend at the close (tourism.md §2). The money is capped inside `tourismIncomeOf`, so
+  // the city's tax income is the ceiling and never the other way round.
+  const tourism = tourismIncomeOf(world, taxes.total, day);
+  const income = round2(taxes.total + tourism);
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
@@ -335,6 +349,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
     net: round2(income - dayExpenses + trade),
     treasury,
     trade,
+    tourism,
     districtTax: { ...taxes.byDistrict },
     // The people and the four bars go with the money (P-7.5), read from the one model each.
     population: world.population,
@@ -346,7 +361,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // The failure ladder reads the day's true end (P-5.8). The bank may already have taken a step
   // off the rating for a missed payment, so city hall does not take a second one.
   const warning = advanceWarning(world, treasury, world.economy.credit.rating !== ratingBefore);
-  return { day, income, expenses, net, treasury, loans, warning };
+  return { day, income, expenses, net, treasury, trade, tourism, loans, warning };
 }
 
 /**
@@ -407,6 +422,8 @@ export interface ExpenseLines {
 
 export interface BudgetOverview {
   income: TaxBreakdown;
+  /** Coins a day from visitors, already inside `net` (Phase 15B). */
+  tourism: number;
   expenses: ExpenseLines;
   net: number;
   /** Coins a day from trade, positive when the city earns on it (Phase 9). */
@@ -430,7 +447,8 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   const total = round2(upkeep.total + policies + loans);
   // Trade is its own line: a positive figure is income, a negative one a bill (Phase 9).
   const trade = tradeNet(world);
-  const net = round2(income.total - total + trade);
+  const tourism = lastTourismIncome(world);
+  const net = round2(income.total + tourism - total + trade);
   const treasury = world.treasury;
   let status: BudgetStatus = 'growing';
   let daysLeft: number | null = null;
@@ -443,6 +461,7 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   }
   return {
     income,
+    tourism,
     expenses: {
       buildings: upkeep.buildings,
       utilities: upkeep.utilities,
@@ -562,6 +581,8 @@ function loadHistory(raw: unknown): DayRecord[] {
       demand: loadDemand(entry.demand),
       // Phase 9's trade line: left out when an older record has none, so the round trip is exact.
       ...(Number.isFinite(Number(entry.trade)) ? { trade: round2(Number(entry.trade)) } : {}),
+      // Phase 15B's tourism line, under the same rule: absent in an older record, exact in a new one.
+      ...(Number.isFinite(Number(entry.tourism)) ? { tourism: round2(Number(entry.tourism)) } : {}),
       // A record from before Phase 8 has no mood. It is left out, not loaded as zero, so the graph
       // can tell "nobody knew" from "the city was furious".
       ...(Number.isFinite(Number(entry.approval)) ? { approval: Math.round(Number(entry.approval)) } : {}),

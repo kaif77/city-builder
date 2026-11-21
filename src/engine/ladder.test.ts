@@ -228,7 +228,18 @@ describe('money never ends a game (P-5.8)', () => {
     expect(MODES.sandbox.failureMonths).toBeNull();
     const world = city(-10);
     const closed = closeDay(world, 1)!;
-    expect(Object.keys(closed).sort()).toEqual(['day', 'expenses', 'income', 'loans', 'net', 'treasury', 'warning']);
+    // Trade (Phase 9) and tourism (Phase 15B) joined the close's own figures.
+    expect(Object.keys(closed).sort()).toEqual([
+      'day',
+      'expenses',
+      'income',
+      'loans',
+      'net',
+      'tourism',
+      'trade',
+      'treasury',
+      'warning',
+    ]);
     expect(closed.warning.stage).toBe('first');
   });
 

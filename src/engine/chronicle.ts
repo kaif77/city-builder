@@ -23,7 +23,7 @@ import type { ModeId, TerrainWorld } from './world';
 export interface ChronicleEntry {
   day: number;
   year: number;
-  kind: 'founded' | 'stage' | 'arrival' | 'demand';
+  kind: 'founded' | 'stage' | 'arrival' | 'demand' | 'tourism';
   /** The locale key of the line. */
   textKey: string;
   /** The numbers the line needs. */
@@ -81,6 +81,19 @@ export function foundCity(world: TerrainWorld, day = 0, year = 0): ChronicleEntr
     textKey: 'chronicle.founded',
     vars: { name: world.meta.cityName },
   };
+  push(world, entry);
+  return entry;
+}
+
+/** A tourism day worth remembering (Phase 15B): the first visitors, then a boom. */
+export function recordTourism(
+  world: TerrainWorld,
+  day: number,
+  year: number,
+  textKey: string,
+  vars: Record<string, string | number>,
+): ChronicleEntry {
+  const entry: ChronicleEntry = { day, year, kind: 'tourism', textKey, vars };
   push(world, entry);
   return entry;
 }
