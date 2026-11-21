@@ -370,6 +370,9 @@ export const migrations: Record<number, (save: RawSave) => RawSave> = {
   // 25 -> 26: seasons and weather (seasons-weather.md §10). An older save has no weather block, and
   // a null block reads as "make the city's own on the first day tick", so nothing is invented here.
   25: (save) => ({ ...save, saveVersion: 26 }),
+  // 26 -> 27: tourism (tourism.md §10). An older city has no tourism block; a null block reads as
+  // "start the module on the first day tick", so nothing is invented and no visitor is back-dated.
+  26: (save) => ({ ...save, saveVersion: 27 }),
   // 2 -> 3: junctions (step C-2.3). Roundabout records live inside roads; older saves had none.
   2: (save) => {
     const next: RawSave = { ...save };

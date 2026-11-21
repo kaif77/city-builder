@@ -11,6 +11,7 @@ import { defaultCredit } from '../engine/loans';
 import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
 import type { WeatherState } from '../engine/weather';
+import type { TourismState } from '../engine/tourism';
 import { seedProgression, type ProgressionState } from '../engine/progression';
 import { defaultPolicies } from '../engine/policies';
 import type { IndustryState } from '../engine/industry';
@@ -200,6 +201,8 @@ export interface SaveData {
   ending: SavedEnding | null;
   /** Save version 26: the season, the weather, its clock and the climate (seasons-weather §10). */
   weather: WeatherState | null;
+  /** Save version 27: the attractiveness, the visitor days and the module switch (tourism §10). */
+  tourism: TourismState | null;
   /** The run of low-approval months the failure ladder has counted (game-modes.md §19). */
   approvalRun: number;
   preferences: { language: string };
@@ -247,6 +250,7 @@ export function createSave(overrides: NewSaveOverrides = {}): SaveData {
     chronicle: { entries: [], snapshot: null },
     feed: { posts: [], lastDay: {}, lastReadId: null, verbosity: 'chatty', nextId: 1 },
     weather: null,
+    tourism: null,
     industry: null,
     trade: null,
     towns: null,

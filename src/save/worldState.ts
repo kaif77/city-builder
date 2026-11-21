@@ -18,6 +18,7 @@ import { applySavedDeathcare, deathcareToSave } from '../engine/deathcare';
 import { applySavedEconomy, economyToSave } from '../engine/budget';
 import { applySavedFeed, feedToSave } from '../engine/feed';
 import { applySavedWeather, weatherToSave } from '../engine/weather';
+import { applySavedTourism, tourismToSave } from '../engine/tourism';
 import { applySavedIndustry, industryToSave } from '../engine/industry';
 import { applySavedTowns, applySavedTrade, townsToSave, tradeToSave } from '../engine/region';
 import { applySavedDisasters, disastersToSave } from '../engine/disasters';
@@ -164,6 +165,7 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
     chronicle: world.chronicle ?? base.chronicle,
     feed: feedToSave(world),
     weather: weatherToSave(world),
+    tourism: tourismToSave(world),
     industry: industryToSave(world),
     trade: tradeToSave(world),
     towns: townsToSave(world),
@@ -295,6 +297,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedEconomy(world, save.budget.economy);
   applySavedFeed(world, save.feed);
   applySavedWeather(world, save.weather);
+  applySavedTourism(world, save.tourism);
   applySavedIndustry(world, save.industry);
   applySavedTrade(world, save.trade);
   applySavedTowns(world, save.towns);
