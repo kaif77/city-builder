@@ -1,0 +1,77 @@
+{
+  "_note": "Bridge, viaduct and tunnel rules (spec road-structures.md, owner-approved 2026-11-13). Span bands, clearance, pier spacing, height and depth limits, portal slope and the cost / upkeep multipliers are aspect 19. The deck, railing, pier and portal sizes are our own art numbers and are read only by the renderer. 'navigableClearanceMeters' is the spec's 12 m clearance where a navigable channel crosses; the game has no navigable channels yet, so nothing reads it today.",
+  "bridge": {
+    "clearanceMeters": 6,
+    "navigableClearanceMeters": 12,
+    "rampMeters": 24,
+    "costMult": 3,
+    "upkeepMult": 2,
+    "variants": [
+      {
+        "id": "beam",
+        "nameKey": "road.structure.beam",
+        "maxSpanMeters": 64,
+        "unlockResidents": 0,
+        "costMult": 3,
+        "upkeepMult": 2
+      },
+      {
+        "id": "arch",
+        "nameKey": "road.structure.arch",
+        "maxSpanMeters": 128,
+        "unlockResidents": 1000,
+        "costMult": 3.5,
+        "upkeepMult": 2
+      },
+      {
+        "id": "cable",
+        "nameKey": "road.structure.cable",
+        "maxSpanMeters": 256,
+        "unlockResidents": 10000,
+        "costMult": 4.5,
+        "upkeepMult": 2.5
+      }
+    ]
+  },
+  "viaduct": {
+    "pierSpacingMeters": 24,
+    "minHeightMeters": 4,
+    "clearanceMeters": 5,
+    "maxHeightMeters": 40,
+    "costMult": 4,
+    "upkeepMult": 2.5,
+    "unlockResidents": 1000
+  },
+  "tunnel": {
+    "rampMeters": 24,
+    "maxDepthMeters": 40,
+    "maxLengthMeters": 1000,
+    "portalMaxSlopePercent": 35,
+    "costMult": 6,
+    "upkeepMult": 3,
+    "unlockResidents": 4000
+  },
+  "art": {
+    "railingHeightMeters": 0.9,
+    "deckFasciaMeters": 0.8,
+    "pierWidthMeters": 1.8,
+    "pierDepthMeters": 1.2,
+    "pierCapMeters": 1.2,
+    "pierFootingMeters": 0.9,
+    "archRibMeters": 0.9,
+    "archCrownBelowDeckMeters": 0.9,
+    "archSpringAboveWaterMeters": 0.5,
+    "archSpandrelSpacingMeters": 16,
+    "pylonHeightMeters": 18,
+    "pylonWidthMeters": 2.2,
+    "pylonDepthMeters": 2.6,
+    "cableThicknessMeters": 0.25,
+    "cableSpacingMeters": 12,
+    "cableReachMeters": 72,
+    "portalHeightMeters": 5.2,
+    "portalWidthExtraMeters": 1.2,
+    "portalDepthMeters": 1.6,
+    "portalWingMeters": 5,
+    "portalWingHeightMeters": 2.4
+  }
+}

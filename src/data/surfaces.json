@@ -1,0 +1,16 @@
+{
+  "_note": "Phase 13B surface materials (docs/specs/decoration-surfaces.md §18, owner answer 13a 2026-11-19). One saved material per cell; a surface is cosmetic and never changes land value. Prices are per tile and are PROPOSED starting values the owner can tune.",
+  "rules": {
+    "maxFillCells": 4096
+  },
+  "materials": [
+    { "id": "lawn", "nameKey": "surface.material.lawn", "price": 10, "colors": ["#6f9a52", "#7aa85a", "#5f8a48"] },
+    { "id": "sand", "nameKey": "surface.material.sand", "price": 15, "colors": ["#cbb98a", "#d6c79b", "#bfa97a"] },
+    { "id": "asphalt", "nameKey": "surface.material.asphalt", "price": 20, "colors": ["#3f4348", "#4a4e54", "#35393e"] },
+    { "id": "brick", "nameKey": "surface.material.brick", "price": 30, "colors": ["#9a5a45", "#a86a52", "#8a4e3a"] },
+    { "id": "tiles", "nameKey": "surface.material.tiles", "price": 35, "colors": ["#c9c2b4", "#d6d0c4", "#b8b0a2"] },
+    { "id": "decking", "nameKey": "surface.material.decking", "price": 35, "colors": ["#a4713a", "#b5824a", "#94642f"] },
+    { "id": "stone", "nameKey": "surface.material.stone", "price": 40, "colors": ["#8a8f8a", "#9a9f9a", "#7a7f7a"] },
+    { "id": "sports", "nameKey": "surface.material.sports", "price": 60, "colors": ["#b5543f", "#3f8f5a", "#3f6fb5"] }
+  ]
+}

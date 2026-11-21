@@ -1,0 +1,329 @@
+{
+  "_note": "game-modes.md §2, §8, §19, §20 (Phase 12, P-12.1 … P-12.6). Every campaign, challenge, goal, deadline, price and score weight lives here; the engine in src/engine/scenarios.ts reads it and never hard-codes a number. Goals follow the spec's Goal type list. `hours` and `parHours` are GAME hours (24 an in-game day). All names and stories are our own writing.",
+  "difficulties": {
+    "casual": { "id": "casual", "hints": true, "deadline": "soft", "costMult": 1 },
+    "advanced": { "id": "advanced", "hints": false, "deadline": "strict", "costMult": 0.7 }
+  },
+  "scoring": {
+    "pointsPerGoal": 100,
+    "pointsPerBonus": 50,
+    "populationDivisor": 10,
+    "pointsPerHourLeft": 2,
+    "treasuryDivisor": 1000,
+    "starBonus": 250
+  },
+  "stars": {
+    "clear": 1,
+    "allBonuses": 2,
+    "allPar": 3
+  },
+  "daily": {
+    "id": "daily-tide",
+    "nameKey": "scenario.daily.name",
+    "descKey": "scenario.daily.desc",
+    "mapId": "green-valley",
+    "size": 128,
+    "startMoney": 80000,
+    "hours": 360,
+    "parHours": 300,
+    "difficulty": "casual",
+    "keepDays": 6,
+    "seedSalt": 20261119,
+    "goals": [
+      { "type": "populationAtLeast", "value": 1500, "points": 1 },
+      { "type": "approvalAtLeast", "value": 55, "points": 1 },
+      { "type": "budgetPositiveFor", "value": 1, "holdHours": 120, "points": 1 }
+    ],
+    "bonuses": [
+      { "type": "treasuryAtLeast", "value": 90000 },
+      { "type": "noAbandoned", "value": 0 }
+    ]
+  },
+  "campaigns": [
+    {
+      "id": "river-bend",
+      "kind": "campaign",
+      "nameKey": "scenario.riverBend.name",
+      "descKey": "scenario.riverBend.desc",
+      "coverKey": "scenario.riverBend.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 60000,
+      "difficultyDefault": "casual",
+      "stages": [
+        {
+          "id": "first-street",
+          "titleKey": "scenario.riverBend.s1.title",
+          "introKey": "scenario.riverBend.s1.intro",
+          "hours": 96,
+          "parHours": 72,
+          "goals": [
+            { "type": "populationAtLeast", "value": 120, "points": 1 },
+            { "type": "budgetPositiveFor", "value": 1, "holdHours": 24, "points": 1 }
+          ],
+          "bonuses": [{ "type": "treasuryAtLeast", "value": 60000 }]
+        },
+        {
+          "id": "crossing-town",
+          "titleKey": "scenario.riverBend.s2.title",
+          "introKey": "scenario.riverBend.s2.intro",
+          "hours": 168,
+          "parHours": 132,
+          "goals": [
+            { "type": "populationAtLeast", "value": 600, "points": 1 },
+            { "type": "approvalAtLeast", "value": 50, "points": 1 },
+            { "type": "serviceCoverageAtLeast", "value": 60, "service": "education", "points": 1 }
+          ],
+          "bonuses": [{ "type": "noAbandoned", "value": 0 }, { "type": "avgTaxAtMost", "value": 10 }]
+        },
+        {
+          "id": "the-mill",
+          "titleKey": "scenario.riverBend.s3.title",
+          "introKey": "scenario.riverBend.s3.intro",
+          "hours": 240,
+          "parHours": 192,
+          "goals": [
+            { "type": "populationAtLeast", "value": 2000, "points": 1 },
+            { "type": "netPerDayAtLeast", "value": 250, "points": 1 }
+          ],
+          "bonuses": [{ "type": "debtBelow", "value": 1 }]
+        }
+      ],
+      "fork": {
+        "stage": 1,
+        "promptKey": "scenario.riverBend.fork.prompt",
+        "options": [
+          {
+            "id": "mill",
+            "labelKey": "scenario.riverBend.fork.mill.label",
+            "descKey": "scenario.riverBend.fork.mill.desc",
+            "money": 15000,
+            "stagePatch": { "id": "the-mill", "titleKey": "scenario.riverBend.s3.title", "introKey": "scenario.riverBend.fork.mill.intro" }
+          },
+          {
+            "id": "resort",
+            "labelKey": "scenario.riverBend.fork.resort.label",
+            "descKey": "scenario.riverBend.fork.resort.desc",
+            "money": 25000,
+            "stagePatch": { "id": "the-resort", "titleKey": "scenario.riverBend.fork.resort.title", "introKey": "scenario.riverBend.fork.resort.intro" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "harbour-watch",
+      "kind": "campaign",
+      "nameKey": "scenario.harbourWatch.name",
+      "descKey": "scenario.harbourWatch.desc",
+      "coverKey": "scenario.harbourWatch.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 90000,
+      "difficultyDefault": "casual",
+      "stages": [
+        {
+          "id": "ship-arrives",
+          "titleKey": "scenario.harbourWatch.s1.title",
+          "introKey": "scenario.harbourWatch.s1.intro",
+          "hours": 120,
+          "parHours": 96,
+          "goals": [
+            { "type": "populationAtLeast", "value": 400, "points": 1 },
+            { "type": "serviceCoverageAtLeast", "value": 50, "service": "police", "points": 1 }
+          ],
+          "bonuses": [{ "type": "budgetPositiveFor", "value": 1, "holdHours": 48 }]
+        },
+        {
+          "id": "dock-crowd",
+          "titleKey": "scenario.harbourWatch.s2.title",
+          "introKey": "scenario.harbourWatch.s2.intro",
+          "hours": 192,
+          "parHours": 156,
+          "goals": [
+            { "type": "populationAtLeast", "value": 1200, "points": 1 },
+            { "type": "trafficJamBelow", "value": 20, "points": 1 },
+            { "type": "approvalAtLeast", "value": 55, "points": 1 }
+          ],
+          "bonuses": [{ "type": "avgTaxAtMost", "value": 9 }]
+        },
+        {
+          "id": "night-watch",
+          "titleKey": "scenario.harbourWatch.s3.title",
+          "introKey": "scenario.harbourWatch.s3.intro",
+          "hours": 240,
+          "parHours": 200,
+          "goals": [
+            { "type": "populationAtLeast", "value": 3500, "points": 1 },
+            { "type": "serviceCoverageAtLeast", "value": 70, "service": "police", "points": 1 },
+            { "type": "noAbandoned", "value": 0, "points": 1 }
+          ],
+          "bonuses": [{ "type": "treasuryAtLeast", "value": 120000 }]
+        }
+      ],
+      "fork": {
+        "stage": 1,
+        "promptKey": "scenario.harbourWatch.fork.prompt",
+        "options": [
+          {
+            "id": "patrol",
+            "labelKey": "scenario.harbourWatch.fork.patrol.label",
+            "descKey": "scenario.harbourWatch.fork.patrol.desc",
+            "money": 0,
+            "stagePatch": { "id": "night-watch", "titleKey": "scenario.harbourWatch.s3.title", "introKey": "scenario.harbourWatch.fork.patrol.intro" }
+          },
+          {
+            "id": "festival",
+            "labelKey": "scenario.harbourWatch.fork.festival.label",
+            "descKey": "scenario.harbourWatch.fork.festival.desc",
+            "money": 20000,
+            "stagePatch": { "id": "night-watch", "titleKey": "scenario.harbourWatch.s3.title", "introKey": "scenario.harbourWatch.fork.festival.intro" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "high-plains",
+      "kind": "campaign",
+      "nameKey": "scenario.highPlains.name",
+      "descKey": "scenario.highPlains.desc",
+      "coverKey": "scenario.highPlains.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 120000,
+      "difficultyDefault": "advanced",
+      "stages": [
+        {
+          "id": "dry-land",
+          "titleKey": "scenario.highPlains.s1.title",
+          "introKey": "scenario.highPlains.s1.intro",
+          "hours": 120,
+          "parHours": 96,
+          "goals": [
+            { "type": "populationAtLeast", "value": 300, "points": 1 },
+            { "type": "waterOkFor", "value": 1, "holdHours": 48, "points": 1 }
+          ],
+          "bonuses": [{ "type": "treasuryAtLeast", "value": 90000 }]
+        },
+        {
+          "id": "windbreak",
+          "titleKey": "scenario.highPlains.s2.title",
+          "introKey": "scenario.highPlains.s2.intro",
+          "hours": 192,
+          "parHours": 156,
+          "goals": [
+            { "type": "populationAtLeast", "value": 1600, "points": 1 },
+            { "type": "netPerDayAtLeast", "value": 400, "points": 1 }
+          ],
+          "bonuses": [{ "type": "approvalAtLeast", "value": 70 }]
+        },
+        {
+          "id": "skyline",
+          "titleKey": "scenario.highPlains.s3.title",
+          "introKey": "scenario.highPlains.s3.intro",
+          "hours": 288,
+          "parHours": 240,
+          "goals": [
+            { "type": "populationAtLeast", "value": 5000, "points": 1 },
+            { "type": "treasuryAtLeast", "value": 200000, "points": 1 }
+          ],
+          "bonuses": [{ "type": "debtBelow", "value": 1 }, { "type": "trafficJamBelow", "value": 15 }]
+        }
+      ],
+      "fork": {
+        "stage": 0,
+        "promptKey": "scenario.highPlains.fork.prompt",
+        "options": [
+          {
+            "id": "growth",
+            "labelKey": "scenario.highPlains.fork.growth.label",
+            "descKey": "scenario.highPlains.fork.growth.desc",
+            "money": 30000,
+            "stagePatch": { "id": "windbreak", "titleKey": "scenario.highPlains.s2.title", "introKey": "scenario.highPlains.fork.growth.intro" }
+          },
+          {
+            "id": "steady",
+            "labelKey": "scenario.highPlains.fork.steady.label",
+            "descKey": "scenario.highPlains.fork.steady.desc",
+            "money": 0,
+            "stagePatch": { "id": "windbreak", "titleKey": "scenario.highPlains.s2.title", "introKey": "scenario.highPlains.fork.steady.intro" }
+          }
+        ]
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "no-credit",
+      "kind": "challenge",
+      "nameKey": "scenario.noCredit.name",
+      "descKey": "scenario.noCredit.desc",
+      "coverKey": "scenario.noCredit.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 45000,
+      "rule": { "id": "noLoans", "labelKey": "scenario.rule.noLoans", "blockKey": "msg.scenario.locked" },
+      "hours": 240,
+      "parHours": 192,
+      "goals": [
+        { "type": "populationAtLeast", "value": 800, "points": 1 },
+        { "type": "budgetPositiveFor", "value": 1, "holdHours": 72, "points": 1 },
+        { "type": "treasuryAtLeast", "value": 60000, "points": 1 }
+      ],
+      "bonuses": [{ "type": "noAbandoned", "value": 0 }]
+    },
+    {
+      "id": "rush-hour",
+      "kind": "challenge",
+      "nameKey": "scenario.rushHour.name",
+      "descKey": "scenario.rushHour.desc",
+      "coverKey": "scenario.rushHour.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 70000,
+      "rule": { "id": "jamWatch", "labelKey": "scenario.rule.jamWatch", "blockKey": "msg.scenario.locked" },
+      "hours": 192,
+      "parHours": 156,
+      "goals": [
+        { "type": "populationAtLeast", "value": 1500, "points": 1 },
+        { "type": "trafficJamBelow", "value": 10, "points": 1 }
+      ],
+      "bonuses": [{ "type": "approvalAtLeast", "value": 60 }]
+    },
+    {
+      "id": "flat-purse",
+      "kind": "challenge",
+      "nameKey": "scenario.flatPurse.name",
+      "descKey": "scenario.flatPurse.desc",
+      "coverKey": "scenario.flatPurse.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 30000,
+      "rule": { "id": "taxCap", "taxCap": 12, "labelKey": "scenario.rule.taxCap", "blockKey": "msg.scenario.locked" },
+      "hours": 216,
+      "parHours": 168,
+      "goals": [
+        { "type": "populationAtLeast", "value": 500, "points": 1 },
+        { "type": "netPerDayAtLeast", "value": 150, "points": 1 }
+      ],
+      "bonuses": [{ "type": "treasuryAtLeast", "value": 45000 }]
+    },
+    {
+      "id": "storm-season",
+      "kind": "challenge",
+      "nameKey": "scenario.stormSeason.name",
+      "descKey": "scenario.stormSeason.desc",
+      "coverKey": "scenario.stormSeason.cover",
+      "mapId": "green-valley",
+      "size": 128,
+      "startMoney": 80000,
+      "rule": { "id": "forcedDisasters", "everyHours": 96, "labelKey": "scenario.rule.forcedDisasters", "blockKey": "msg.scenario.locked" },
+      "hours": 240,
+      "parHours": 200,
+      "goals": [
+        { "type": "populationAtLeast", "value": 1000, "points": 1 },
+        { "type": "approvalAtLeast", "value": 50, "points": 1 }
+      ],
+      "bonuses": [{ "type": "budgetPositiveFor", "value": 1, "holdHours": 72 }]
+    }
+  ]
+}

@@ -3,8 +3,18 @@ import mapsData from '../data/maps.json';
 import modesData from '../data/modes.json';
 import stylesData from '../data/styles.json';
 import type { DifficultyId, ModeId } from './world';
+import type { CustomMap } from './mapEditor';
+import { CHALLENGES, CAMPAIGNS, DAILY, dailyDef, scenarioById, stagesOf, type ScenarioDef } from './scenarios';
 
 export type WizardStep = 1 | 2 | 3;
+/** The wizard's three tabs (game-modes.md §5): free play, campaigns, challenges. */
+export type WizardTab = 'free' | 'scenarios' | 'challenges';
+
+/** What the player picked on the Scenarios or Challenges tab. */
+export interface ScenarioChoice {
+  id: string;
+  kind: 'campaign' | 'challenge';
+}
 
 export interface ModeDef {
   id: ModeId;
@@ -14,6 +24,12 @@ export interface ModeDef {
   /** One build-price multiplier shared by terrain tools and roads (owner decision 2026-11-15). */
   buildCostMult: number;
   unlockAll: boolean;
+  /**
+   * Months of low approval before the city is taken over (`game-modes.md`): 12 in Classic, 6 in
+   * Tough, null in Sandbox. Data only until Phase 12/14 builds the ending; money never reads it
+   * (P-5.8's ladder warns and blocks, and that is all money may do).
+   */
+  failureMonths?: number | null;
 }
 
 export interface NewCityConfig {
@@ -24,10 +40,19 @@ export interface NewCityConfig {
   mode: ModeId;
   difficulty: DifficultyId;
   startYear: number;
+  /** Set when the city starts a campaign or challenge; absent in free play. */
+  scenario?: ScenarioChoice;
+  /** The Daily Challenge's UTC date, when that is what is being started. */
+  dailyDate?: string;
+  /** A player-made map the city starts on (map-editor.md §7); `mapId` is its id too. */
+  customMap?: CustomMap;
+  /** The library card's picture, so the loading screen can show what is being built. */
+  customThumbnail?: string;
 }
 
 export interface WizardState extends NewCityConfig {
   step: WizardStep;
+  tab: WizardTab;
 }
 
 export const MODES = modesData as Record<ModeId, ModeDef>;
@@ -123,6 +148,7 @@ export function clampStartYear(year: number): number {
 export function defaultWizardState(mapId = MAP_SUMMARIES[0]?.id ?? 'green-valley'): WizardState {
   return {
     step: 1,
+    tab: 'free',
     mapId,
     size: defaultSize(mapId),
     cityName: '',
@@ -131,6 +157,73 @@ export function defaultWizardState(mapId = MAP_SUMMARIES[0]?.id ?? 'green-valley
     difficulty: 'casual',
     startYear: balance.game.startYear,
   };
+}
+
+/** Everything the pickers draw: campaigns and challenges with their own covers and money. */
+export function scenarioChoices(): { campaigns: ScenarioDef[]; challenges: ScenarioDef[] } {
+  return { campaigns: CAMPAIGNS, challenges: CHALLENGES };
+}
+
+/** Switch tabs. Picking a scenario fixes the map, the size and the money. */
+export function setTab(state: WizardState, tab: WizardTab): WizardState {
+  const next: WizardState = { ...state, tab, step: 1 };
+  if (tab === 'free') {
+    const free: WizardState = { ...next };
+    delete free.scenario;
+    delete free.dailyDate;
+    return { ...free, mode: state.mode === 'scenario' ? 'classic' : state.mode };
+  }
+  return next;
+}
+
+/** Choose a campaign or challenge. Its map, size, money and difficulty come from its data. */
+export function selectScenario(state: WizardState, def: ScenarioDef): WizardState {
+  const size = def.size;
+  return {
+    ...state,
+    scenario: { id: def.id, kind: def.kind === 'challenge' ? 'challenge' : 'campaign' },
+    dailyDate: undefined,
+    mode: 'scenario',
+    mapId: def.mapId,
+    size,
+    difficulty: def.difficultyDefault ?? 'casual',
+  };
+}
+
+/** Choose today's Daily Challenge. */
+export function selectDaily(state: WizardState, date: string): WizardState {
+  const def = dailyDef();
+  return {
+    ...state,
+    scenario: undefined,
+    dailyDate: date,
+    mode: 'scenario',
+    mapId: def.mapId,
+    size: def.size,
+    difficulty: 'casual',
+  };
+}
+
+/**
+ * The one mode switch the game allows (game-modes.md §21): Classic → Sandbox, one way, confirmed.
+ * Sandbox → Classic is refused with the spec's own message, and so is every other combination.
+ */
+export function canSwitchMode(from: ModeId, to: ModeId): ValidationResult {
+  if (from === to) return { ok: true };
+  if (from !== 'sandbox' && to === 'sandbox') return { ok: true };
+  return { ok: false, reasonKey: 'msg.modes.noDowngrade' };
+}
+
+/** The money the summary shows: a scenario's own purse, or the mode's. */
+export function startMoneyOf(state: WizardState): number | null {
+  if (state.dailyDate) return DAILY.startMoney;
+  if (state.scenario) return scenarioById(state.scenario.id)?.startMoney ?? startMoneyForMode(state.mode);
+  // Free play still adds the map's hard-map bonus (maps-new-city aspect 8). A scenario brings its own
+  // purse and replaces it the moment it starts, so only this branch reads the bonus.
+  const base = startMoneyForMode(state.mode);
+  if (base === null) return null;
+  const map = (mapsData.maps as Array<{ id: string; startBonus?: number }>).find((item) => item.id === state.mapId);
+  return Math.round(base * (1 + Math.max(0, map?.startBonus ?? 0)));
 }
 
 export interface ValidationResult {
@@ -152,6 +245,16 @@ export function validateSize(mapId: string, size: number): ValidationResult {
   return sizeOptions(mapId).includes(size)
     ? { ok: true }
     : { ok: false, reasonKey: 'msg.wizard.sizeNotOffered' };
+}
+
+/** The sizes a wizard state offers: a custom map offers exactly its own. */
+export function sizesOf(state: Pick<WizardState, 'mapId' | 'customMap'>): number[] {
+  return state.customMap ? [state.customMap.size] : sizeOptions(state.mapId);
+}
+
+/** Pick a player-made map; its size is the map's own and cannot be chosen again. */
+export function setCustomMap(state: WizardState, map: CustomMap, thumbnail = ''): WizardState {
+  return { ...state, mapId: map.id, customMap: map, customThumbnail: thumbnail, size: map.size };
 }
 
 export function startMoneyForMode(mode: ModeId): number | null {
@@ -191,6 +294,7 @@ export interface StepResult {
 
 export function nextStep(state: WizardState, maps: MapSummary[] = MAP_SUMMARIES): StepResult {
   if (state.step === 1) {
+    if (state.customMap) return { state: { ...state, step: 2, size: state.customMap.size } };
     const lock = mapLock(maps.find((map) => map.id === state.mapId));
     if (lock) return { state, errorKey: lock.reasonKey, errorVars: lock.vars };
     const size = sizeOptions(state.mapId).includes(state.size) ? state.size : defaultSize(state.mapId);
@@ -199,7 +303,11 @@ export function nextStep(state: WizardState, maps: MapSummary[] = MAP_SUMMARIES)
   if (state.step === 2) {
     const name = validateCityName(state.cityName);
     if (!name.ok) return { state, errorKey: name.reasonKey, errorVars: name.vars };
-    const size = validateSize(state.mapId, state.size);
+    const size = state.customMap
+      ? state.size === state.customMap.size
+        ? ({ ok: true } as const)
+        : ({ ok: false, reasonKey: 'msg.wizard.sizeNotOffered' } as const)
+      : validateSize(state.mapId, state.size);
     if (!size.ok) return { state, errorKey: size.reasonKey };
     return { state: { ...state, step: 3, startYear: clampStartYear(state.startYear) } };
   }
@@ -212,7 +320,7 @@ export function previousStep(state: WizardState): WizardState {
 }
 
 export function setMap(state: WizardState, mapId: string): WizardState {
-  return { ...state, mapId, size: defaultSize(mapId) };
+  return { ...state, mapId, size: defaultSize(mapId), customMap: undefined, customThumbnail: undefined };
 }
 
 export function toNewCityConfig(state: WizardState): NewCityConfig {
@@ -224,5 +332,15 @@ export function toNewCityConfig(state: WizardState): NewCityConfig {
     mode: state.mode,
     difficulty: state.difficulty,
     startYear: clampStartYear(state.startYear),
+    ...(state.scenario ? { scenario: state.scenario } : {}),
+    ...(state.dailyDate ? { dailyDate: state.dailyDate } : {}),
+    ...(state.customMap ? { customMap: state.customMap } : {}),
+    ...(state.customThumbnail ? { customThumbnail: state.customThumbnail } : {}),
   };
+}
+
+/** The scenario's stage list, for the wizard's summary (one line per stage). */
+export function scenarioStageCount(id: string): number {
+  const def = scenarioById(id);
+  return def ? stagesOf(def).length : 0;
 }

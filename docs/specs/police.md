@@ -1,6 +1,6 @@
 # Police & Crime
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [approval](approval.md)
 
 ## 1. Purpose
 Crime rises where there is no police, with unemployment and abandoned buildings. Police stations keep neighbourhoods safe. Shared rules: [services](services.md).
@@ -57,7 +57,7 @@ Station, HQ, patrol cars; 3 LODs.
 - Given coverage, Then crime falls.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

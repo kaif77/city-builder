@@ -1,6 +1,6 @@
 # Loans & Credit Rating
 
-Status: draft · Phase: 5 · Owner sign-off: ☐ · Related: [budget-taxes](budget-taxes.md), [game-modes](game-modes.md), [approval](approval.md)
+Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) · built and tested 2026-11-17 (P-5.5, unreviewed by Claude) · Phase: 5 · Owner sign-off: ☑ · Related: [budget-taxes](budget-taxes.md), [game-modes](game-modes.md), [approval](approval.md)
 
 ## 1. Purpose
 Loans let a growing city borrow for big projects and survive bad times. A credit rating rewards careful players with cheaper loans and punishes risky ones. Debt that runs out of control can end a Classic or Tough game.
@@ -88,6 +88,11 @@ Bank icons, rating badges.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐. Loan model decided by the owner on 2026-11-13.
+
+**2026-11-17 — approved as written by the owner, then built as P-5.5** (builder note, kept under the owner's text):
+the model is three sizes plus the city bond, up to three at once, the AAA–D ladder as in aspect 19, the 2 % early
+payoff fee, and Sandbox has no bank. The numbers the spec leaves open and the readings taken where it was silent
+are listed in `docs/reviews/p-5.5-for-claude-review.md` and `docs/DECISIONS.md` (2026-11-17, P-5.5 section).
 
 ## 19. Variants
 

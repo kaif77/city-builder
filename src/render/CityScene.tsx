@@ -7,8 +7,43 @@ import { isRoadTool } from '../engine/roads';
 import { isTerrainTool } from '../engine/terrainTools';
 import type { TerrainWorld } from '../engine/world';
 import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
-import { detectQuality } from './quality';
+import { previewFrame } from './previewFrame';
+import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
+import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from './weatherLook';
+import type { WeatherId } from '../engine/weather';
 import { buildRoadMesh } from './roadMesh';
+import { buildZoneMesh } from './zoneMesh';
+import { buildDistrictMesh } from './districtMesh';
+import { buildLotMesh } from './lotMesh';
+import { buildBuildingMesh, siteStageSignature } from './buildingMesh';
+import { buildFireMesh } from './fireMesh';
+import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { buildServiceMesh } from './serviceMesh';
+import { buildDecorMesh } from './decorMesh';
+import { bodyGeometry, easeAngle, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
+import { buildSurfaceMesh } from './surfaceMesh';
+import { buildLandmarkMesh } from './landmarkMesh';
+import { districtLabels, labelsVisibleAt } from './districtLabels';
+import { buildLayerMesh } from './layerMesh';
+import { emptyGlow, glowStrength, toGlowMesh, type GlowMeshData } from './nightLights';
+import { overlayColors, type ColorMode } from './colorBlind';
+import { cameraAxes } from '../ui/hotkeys';
+import { layerView, type LayerId } from '../engine/layers';
+import { junctionAtCell, nodeCell } from '../engine/trafficControl';
+import {
+  VEHICLE_RULES,
+  createVehicleSim,
+  stepVehicles,
+  vehiclePoses,
+  vehicleTotals,
+} from '../engine/vehicles';
+import { POWER_LINE_TOOL, POWER_PLACE_TOOL, solveUtilities } from '../engine/utilities';
+import { lotsOf } from '../engine/lots';
+import { PLACE_TOOL } from '../engine/placed';
+import { PARK_AREA_TOOL } from '../engine/parks';
+import { SURFACE_TOOL } from '../engine/surfaces';
+import { DISTRICT_TOOL } from '../engine/districts';
+import { isZoneTool } from '../engine/zones';
 import {
   buildChunkMesh,
   buildFootprintMesh,
@@ -18,8 +53,10 @@ import {
   type MeshData,
 } from './terrainMesh';
 
-const GREEN = 0x2fbf62;
-const RED = 0xe0453f;
+/** Body colours for private cars (red, teal, mustard, white, silver, green, orange, navy). */
+const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56, 0xe07b39, 0x3d5fa0];
+const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
+const CABIN_GLASS = 0x7f9fb3;
 const NEUTRAL = 0x8a8f96;
 
 export interface StrokeModifiers {
@@ -46,10 +83,32 @@ interface Props extends SceneHandlers {
   revision: number;
   armedTool: string | null;
   clock: ClockState;
+  /** The player's graphics preset (Settings → Graphics); a `?quality=` flag still overrides it. */
+  preset: QualityPreset;
+  /** Seasons & weather (`seasons-weather.md` §6): what the sky does in the 3D view. */
+  weather?: WeatherId;
   elevation: boolean;
   homeSignal: number;
+  /** Which map layer is open (Phase 4), or null for none. */
+  layerId: LayerId | null;
+  /** Settings → Interface: the colour-blind palette for overlays, zones and the preview. */
+  colorMode?: ColorMode;
+  /** Draw the district overlay (Phase 13): on while the Districts panel or brush is in use. */
+  showDistricts?: boolean;
+  /** Draw the district name labels (Phase 13B): the Layers panel's switch, from the medium zoom. */
+  showDistrictLabels?: boolean;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
+  /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
+  focus?: { x: number; z: number; zoom: number; signal: number };
+  /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
+  onZoom?: (zoom: number) => void;
+  /** Photo mode (photo-mode.md §2): a 1/0.5/0.25/0.1 multiplier on the camera's pan and rotate speed. */
+  cameraScale?: number;
+  /** Accessibility §2: reduced motion steps the camera instead of gliding it. */
+  reducedMotion?: boolean;
+  /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
+  captureRef?: { current: (() => HTMLCanvasElement | null) | null };
 }
 
 interface SceneHooks {
@@ -57,6 +116,7 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
+  goTo: (x: number, z: number, zoom: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
 }
@@ -112,6 +172,111 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   return geometry;
 }
 
+/** How many footprints can be growing at once, and how long one takes. */
+const RISE_SLOTS = 8;
+const RISE_SECONDS = 1.2;
+
+interface RiseSlot {
+  /** x0, z0, x1, z1 of the footprint, in the scene's centred metres. */
+  box: THREE.Vector4;
+  /** The ground under it, and when it started. */
+  info: THREE.Vector2;
+}
+
+interface RiseState {
+  clock: { value: number };
+  slots: RiseSlot[];
+  next: number;
+  known: Set<string> | null;
+}
+
+/**
+ * The rise-in squash, shared by a mesh of walls and its night lights so the two never part: anything
+ * inside a new footprint grows up out of the ground for RISE_SECONDS. `margin` widens the footprint
+ * for a buffer whose vertices sit a little outside the walls (the window panes do).
+ */
+function addRiseShader(
+  shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string },
+  state: RiseState,
+  margin = 0,
+): void {
+  shader.uniforms.uRiseBox = { value: state.slots.map((slot) => slot.box) };
+  shader.uniforms.uRiseInfo = { value: state.slots.map((slot) => slot.info) };
+  shader.uniforms.uRiseTime = state.clock;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform vec4 uRiseBox[${RISE_SLOTS}];
+      uniform vec2 uRiseInfo[${RISE_SLOTS}];
+      uniform float uRiseTime;`,
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      for (int i = 0; i < ${RISE_SLOTS}; i++) {
+        float p = (uRiseTime - uRiseInfo[i].y) / ${RISE_SECONDS.toFixed(2)};
+        if (p >= 0.0 && p < 1.0 && position.x >= uRiseBox[i].x - ${margin.toFixed(2)} && position.x <= uRiseBox[i].z + ${margin.toFixed(2)} && position.z >= uRiseBox[i].y - ${margin.toFixed(2)} && position.z <= uRiseBox[i].w + ${margin.toFixed(2)}) {
+          float e = 1.0 + 2.70158 * pow(p - 1.0, 3.0) + 1.70158 * pow(p - 1.0, 2.0);
+          transformed.y = uRiseInfo[i].x + (transformed.y - uRiseInfo[i].x) * max(e, 0.02);
+        }
+      }`,
+    );
+}
+
+/**
+ * The night lights (day-night §2): lamps, lamp posts and lit windows, drawn unlit so the sun cannot
+ * darken them. Each panel carries its own switch-on point in `aGlow`, and the clock's strength
+ * fades it in — that is what lights a street's windows one by one through dusk.
+ */
+function makeNightMaterial(strength: { value: number }, rise?: RiseState): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    // Added to the scene, so lamp pools and windows glow and black adds nothing.
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = strength;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nuniform float uNight;\nvarying float vOn;\nvarying float vHalo;\nvarying vec2 vCorner;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvOn = smoothstep(aGlow, aGlow + 0.18, uNight);\nvHalo = normal.z < -0.01 ? 1.0 : 0.0;\nvCorner = normal.xy;',
+      );
+    // A halo's corners all start on the light and are spread across the screen (a billboard).
+    if (!rise) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\nif ( vHalo > 0.5 ) mvPosition.xy += normal.xy * ( -normal.z );\ngl_Position = projectionMatrix * mvPosition;',
+      );
+    }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vOn;\nvarying float vHalo;\nvarying vec2 vCorner;')
+      .replace(
+        '#include <dithering_fragment>',
+        '#include <dithering_fragment>\nif ( vHalo > 0.5 ) { float r = length( vCorner ); if ( r > 1.0 ) discard; float f = 1.0 - r; gl_FragColor.rgb *= f * f; }\ngl_FragColor.a *= vOn;\nif (gl_FragColor.a < 0.01) discard;',
+      );
+    // A window pane stands 5 cm proud of its wall, so the rise box is widened for it: the panes then
+    // grow with their walls instead of hanging above a half-built building.
+    if (rise) addRiseShader(shader, rise, 0.25);
+  };
+  // Three caches a shader program by this key, and both night materials come from this one
+  // function, so without it the buildings' material would reuse the road's program (no rise).
+  material.customProgramCacheKey = () => (rise ? 'night-rise' : 'night');
+  return material;
+}
+
+/** Put one glow buffer on a night mesh, with its per-vertex switch-on thresholds. */
+function setGlowGeometry(mesh: THREE.Mesh, data: GlowMeshData): void {
+  mesh.geometry.dispose();
+  const geometry = toGeometry(data);
+  geometry.setAttribute('aGlow', new THREE.BufferAttribute(data.thresholds, 1));
+  mesh.geometry = geometry;
+}
+
 /** Ground material with an optional elevation view: contour lines every 5 m, bold every 25 m. */
 function makeGroundMaterial(elevation: { value: number }): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
@@ -146,6 +311,65 @@ function makeGroundMaterial(elevation: { value: number }): THREE.MeshStandardMat
   return material;
 }
 
+/**
+ * Snow lying on the roofs (`seasons-weather.md` §6): every up-facing surface takes a white cap, so
+ * snow settles on a roof and a sill and leaves the walls alone. One uniform turns it on, so the
+ * weather changes without rebuilding a mesh.
+ */
+function addSnowShader(
+  shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string },
+  amount: { value: number },
+): void {
+  shader.uniforms.uSnow = amount;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSnowNormal;')
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvSnowNormal = objectNormal;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSnowNormal;\nuniform float uSnow;')
+    .replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+      if (uSnow > 0.001) {
+        float up = smoothstep(0.45, 0.8, normalize(vSnowNormal).y);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.955, 0.99), up * uSnow * 0.9);
+      }`,
+    );
+}
+
+/** A rain streak or a soft snowflake, so the falling points read as weather instead of squares. */
+function makePrecipitationTexture(kind: PrecipitationKind): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    if (kind === 'rain') {
+      const streak = ctx.createLinearGradient(16, 2, 16, 30);
+      streak.addColorStop(0, 'rgba(215, 235, 248, 0)');
+      streak.addColorStop(0.5, 'rgba(220, 238, 250, 0.95)');
+      streak.addColorStop(1, 'rgba(215, 235, 248, 0)');
+      ctx.strokeStyle = streak;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(16, 3);
+      ctx.lineTo(16, 29);
+      ctx.stroke();
+    } else {
+      const flake = ctx.createRadialGradient(16, 16, 1, 16, 16, 10);
+      flake.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      flake.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = flake;
+      ctx.beginPath();
+      ctx.arc(16, 16, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function CityScene(props: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const propsRef = useRef(props);
@@ -155,6 +379,7 @@ export function CityScene(props: Props) {
     setLight: () => {},
     setElevation: () => {},
     goHome: () => {},
+    goTo: () => {},
     hidePreview: () => {},
     refreshPreview: () => {},
   });
@@ -178,16 +403,18 @@ export function CityScene(props: Props) {
     scene.background = sky.clone();
     scene.fog = new THREE.Fog(0xa9cfe0, 2600, 9000);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 14000);
-    const quality = detectQuality(renderer.getContext(), {
+    const detected = detectQuality(renderer.getContext(), {
       search: window.location.search,
       coarsePointer: window.matchMedia?.('(pointer: coarse)').matches,
       width: window.innerWidth,
     });
-    const shadows = quality === 'high';
-    renderer.setPixelRatio(shadows ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    const preset = resolvePreset(propsRef.current.preset, detected, window.location.search);
+    const plan = GRAPHICS_PLANS[preset];
+    const shadows = plan.shadows;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, plan.pixelRatioCap));
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mount.dataset.quality = quality;
+    mount.dataset.quality = preset;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.touchAction = 'none';
@@ -200,9 +427,9 @@ export function CityScene(props: Props) {
     const sunDirection = new THREE.Vector3(-0.7, 0.55, -0.45).normalize();
     sun.position.copy(sunDirection).multiplyScalar(1000);
     sun.castShadow = shadows;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(plan.shadowMapSize, plan.shadowMapSize);
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.6;
+    sun.shadow.normalBias = 0.25;
     scene.add(sun, sun.target);
     /** Keep the sun's shadow box around what the camera is looking at. */
     const fitShadow = (x: number, y: number, z: number, zoom: number) => {
@@ -261,6 +488,71 @@ export function CityScene(props: Props) {
     const skirt = new THREE.Mesh(toGeometry(buildSkirtMesh(world)), skirtMaterial);
     scene.add(skirt);
 
+    // Rise-in: a building or service that has just been finished grows up out of the ground. The
+    // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
+    // squashes anything inside them towards the ground for the first 1.2 s.
+    const riseClock = { value: 0 };
+    const makeRise = (): RiseState => ({
+      clock: riseClock,
+      slots: Array.from(
+        { length: RISE_SLOTS },
+        (): RiseSlot => ({ box: new THREE.Vector4(0, 0, 0, 0), info: new THREE.Vector2(0, -100) }),
+      ),
+      next: 0,
+      known: null,
+    });
+    const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
+      material.onBeforeCompile = (shader) => addRiseShader(shader, state);
+    };
+    /** Compare the finished records with the last pass and start a rise for each new one. */
+    const noteRises = (
+      state: RiseState,
+      records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
+    ) => {
+      // A site and the finished building share an id; the key tells them apart, so finishing rises too.
+      const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
+      const ids = new Set(records.map(keyOf));
+      if (state.known) {
+        const half = (world.size * world.cellMeters) / 2;
+        for (const record of records) {
+          if (state.known.has(keyOf(record))) continue;
+          let base = Infinity;
+          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
+            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
+              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
+            }
+          }
+          const slot = state.slots[state.next % RISE_SLOTS];
+          state.next += 1;
+          slot.box.set(
+            record.x0 * world.cellMeters - half - 0.1,
+            record.z0 * world.cellMeters - half - 0.1,
+            (record.x1 + 1) * world.cellMeters - half + 0.1,
+            (record.z1 + 1) * world.cellMeters - half + 0.1,
+          );
+          slot.info.set(base, riseClock.value);
+        }
+      }
+      state.known = ids;
+    };
+    const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
+    const buildingRise = makeRise();
+    const serviceRise = makeRise();
+
+    // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
+    // clock's material; the buildings get their own copy that also grows with the rise, so the lit
+    // windows climb with their walls instead of hanging above a half-built building.
+    const nightStrength = { value: 0 };
+    const nightMaterial = makeNightMaterial(nightStrength);
+    const buildingNightMaterial = makeNightMaterial(nightStrength, buildingRise);
+    const makeNightMesh = (material = nightMaterial) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      return mesh;
+    };
+
     // Roads: one draped ribbon mesh, rebuilt only when the road graph changes.
     const roadMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -273,14 +565,605 @@ export function CityScene(props: Props) {
     const roadMesh = new THREE.Mesh(new THREE.BufferGeometry(), roadMaterial);
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
+    const roadNight = makeNightMesh();
+
+    // ---- Weather in the scene (§6, §12) ---------------------------------
+    // Rain and snow fall here instead of in the CSS wash: a capped field of points that rides with
+    // the camera, glossy dark roads while it rains, and snow lying on the roofs. Low graphics and
+    // reduced motion keep the tint only (§12), so none of this draws for them.
+    const snowAmount = { value: 0 };
+    /** Snow on every up-facing surface, chained onto whatever shader the material already has. */
+    const applySnow = (material: THREE.MeshStandardMaterial, key: string) => {
+      const previous = material.onBeforeCompile.bind(material);
+      material.onBeforeCompile = (shader, renderer) => {
+        previous(shader, renderer);
+        addSnowShader(shader, snowAmount);
+      };
+      material.customProgramCacheKey = () => key;
+      material.needsUpdate = true;
+    };
+    const rainTexture = makePrecipitationTexture('rain');
+    const snowTexture = makePrecipitationTexture('snow');
+    const precipMaterial = new THREE.PointsMaterial({
+      size: 3.2,
+      map: rainTexture,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const precip = new THREE.Points(new THREE.BufferGeometry(), precipMaterial);
+    precip.frustumCulled = false;
+    precip.visible = false;
+    precip.renderOrder = 3;
+    scene.add(precip);
+    let precipKind: PrecipitationKind | null = null;
+    let precipSpeeds: Float32Array | null = null;
+    let precipCount = 0;
+    let weatherKey = '';
+    /** Re-read what the sky should look like, and change the scene only when it actually differs. */
+    const syncWeather = () => {
+      const state = propsRef.current.weather ?? 'clear';
+      const look = weatherLook(state, {
+        preset,
+        reducedMotion: propsRef.current.reducedMotion === true,
+      });
+      const key = `${state}:${look.particles ?? 'none'}:${look.count}:${look.wet}:${look.snow}`;
+      if (key === weatherKey) return;
+      weatherKey = key;
+      // Wet asphalt: darker and glossier, so the sun and the night lamps catch on it.
+      roadMaterial.roughness = look.wet ? 0.28 : 0.9;
+      roadMaterial.metalness = look.wet ? 0.45 : 0;
+      roadMaterial.color.setHex(look.wet ? 0x9aa4ad : 0xffffff);
+      snowAmount.value = look.snow;
+      if (look.particles && look.count > 0) {
+        const field = particleField(look.particles, look.count, 20261120);
+        precipKind = look.particles;
+        precipCount = look.count;
+        precipSpeeds = field.speeds;
+        precip.geometry.dispose();
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(field.positions, 3));
+        precip.geometry = geometry;
+        precipMaterial.map = look.particles === 'snow' ? snowTexture : rainTexture;
+        // Sized to read at the ordinary zoom (about 300 m out) and not to swallow the map close up.
+        precipMaterial.size = look.particles === 'snow' ? 7 : 8;
+        precipMaterial.color.setHex(look.particles === 'snow' ? 0xffffff : 0xdcecf7);
+        precipMaterial.opacity = 0.9;
+        precipMaterial.needsUpdate = true;
+        precip.visible = true;
+      } else {
+        precip.visible = false;
+        precipKind = null;
+        precipCount = 0;
+        precipSpeeds = null;
+      }
+      // The mount's own record of the scene it built, like `data-quality` (read by the browser test).
+      mount.dataset.weather = state;
+      mount.dataset.precipitation = look.particles ?? 'none';
+      mount.dataset.wet = look.wet ? 'on' : 'off';
+      mount.dataset.snow = look.snow.toFixed(1);
+      needsDraw = true;
+    };
+    /** Step the falling field; it rides with the camera, so a pan never walks out of the rain. */
+    const updatePrecipitation = (dt: number, seconds: number) => {
+      if (!precip.visible || precipCount === 0 || !precipSpeeds) return;
+      const attribute = precip.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+      if (!attribute) return;
+      const positions = attribute.array as Float32Array;
+      const snowing = precipKind === 'snow';
+      for (let i = 0; i < precipCount; i += 1) {
+        const base = i * 3;
+        positions[base + 1] -= precipSpeeds[i] * dt;
+        if (positions[base + 1] < 0) positions[base + 1] += PARTICLE_BOX.height;
+        // Snow sways; rain is blown along by the same wind that feeds the turbines.
+        positions[base] += (snowing ? Math.sin(seconds * 1.7 + i) * 4 : 12) * dt;
+        if (positions[base] > PARTICLE_BOX.spread) positions[base] -= PARTICLE_BOX.spread * 2;
+        else if (positions[base] < -PARTICLE_BOX.spread) positions[base] += PARTICLE_BOX.spread * 2;
+      }
+      attribute.needsUpdate = true;
+      precip.position.set(rig.targetX, 0, rig.targetZ);
+      needsDraw = true;
+    };
+
+    // Zones: one flat, see-through overlay over every zoned cell, rebuilt when the world changes.
+    const zoneMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    const zoneOverlay = new THREE.Mesh(new THREE.BufferGeometry(), zoneMaterial);
+    zoneOverlay.renderOrder = 3;
+    zoneOverlay.frustumCulled = false;
+    scene.add(zoneOverlay);
+    // Districts: one flat, see-through overlay in each district's own colour (Phase 13).
+    const districtMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    const districtOverlay = new THREE.Mesh(new THREE.BufferGeometry(), districtMaterial);
+    districtOverlay.renderOrder = 3;
+    districtOverlay.frustumCulled = false;
+    scene.add(districtOverlay);
+    let districtVersion = -1;
+    const syncDistricts = () => {
+      districtOverlay.visible = propsRef.current.showDistricts === true;
+      if (!districtOverlay.visible) return;
+      if (districtVersion === world.districtRevision) return;
+      districtVersion = world.districtRevision;
+      districtOverlay.geometry.dispose();
+      districtOverlay.geometry = toGeometry(buildDistrictMesh(world));
+      needsDraw = true;
+    };
+
+    let zoneVersion = '';
+    const syncZones = () => {
+      // Its own counter: painting terrain, drawing a road or bulldozing must not rebuild the
+      // whole zone overlay (only a zone cell or the colour mode changing does).
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${world.zoneRevision}:${mode}`;
+      if (zoneVersion === key) return;
+      zoneVersion = key;
+      zoneOverlay.geometry.dispose();
+      lotMarkers.geometry.dispose();
+      zoneOverlay.geometry = toGeometry(buildZoneMesh(world, { mode }));
+      needsDraw = true;
+    };
+
+    // Lot markers (P-3.3): one amber diamond per waiting lot, red when its road is gone.
+    const lotMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const lotMarkers = new THREE.Mesh(new THREE.BufferGeometry(), lotMaterial);
+    lotMarkers.renderOrder = 4;
+    lotMarkers.frustumCulled = false;
+    scene.add(lotMarkers);
+    let lotVersion = '';
+    const syncLots = () => {
+      // Reading the lots works them out when they are dirty, which is what moves the revision.
+      lotsOf(world);
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const revision = `${world.lotRevision}:${mode}`;
+      if (lotVersion === revision) return;
+      lotVersion = revision;
+      lotMarkers.geometry.dispose();
+      lotMarkers.geometry = toGeometry(buildLotMesh(world, mode));
+      needsDraw = true;
+    };
+
+    // Grown buildings (P-3.4): one merged mesh, one draw call, rebuilt only when one changes.
+    const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applyRise(buildingMaterial, buildingRise);
+    applySnow(buildingMaterial, 'snow-buildings');
+    const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
+    buildingMesh.castShadow = true;
+    buildingMesh.receiveShadow = true;
+    buildingMesh.frustumCulled = false;
+    scene.add(buildingMesh);
+    const buildingNight = makeNightMesh(buildingNightMaterial);
+    let buildingVersion = -1;
+    let siteSignature = 0;
+    const syncBuildings = () => {
+      // A site fills in step by step as days pass, which does not bump the revision.
+      const signature = siteStageSignature(world.buildings);
+      if (buildingVersion === world.buildingRevision && signature === siteSignature) return;
+      buildingVersion = world.buildingRevision;
+      siteSignature = signature;
+      noteRises(buildingRise, world.buildings);
+      buildingMesh.geometry.dispose();
+      const glow = emptyGlow();
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow));
+      setGlowGeometry(buildingNight, toGlowMesh(glow));
+      needsDraw = true;
+    };
+
+    // Service buildings (P-6.2): schools, clinics, stations, cemeteries and parks.
+    // A park pad and a cemetery's ground sit a few centimetres above the terrain, so the material
+    // is biased towards the camera: without it the flat parts fight the ground for the pixel.
+    const serviceMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    applyRise(serviceMaterial, serviceRise);
+    applySnow(serviceMaterial, 'snow-services');
+    const serviceMesh = new THREE.Mesh(new THREE.BufferGeometry(), serviceMaterial);
+    serviceMesh.castShadow = true;
+    serviceMesh.receiveShadow = true;
+    serviceMesh.frustumCulled = false;
+    scene.add(serviceMesh);
+    let serviceVersion = -1;
+    const syncServices = () => {
+      if (serviceVersion === world.serviceRevision) return;
+      serviceVersion = world.serviceRevision;
+      noteRises(serviceRise, world.services);
+      serviceMesh.geometry.dispose();
+      serviceMesh.geometry = toGeometry(buildServiceMesh(world));
+      needsDraw = true;
+    };
+
+    // Painted ground (Phase 13B): one flat square a cell, a hair above the terrain. It sits under
+    // the zone and district overlays, so a painted yard still reads through a layer.
+    const surfaceMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const paintedMesh = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial);
+    paintedMesh.receiveShadow = true;
+    paintedMesh.frustumCulled = false;
+    scene.add(paintedMesh);
+    let surfaceVersion = -1;
+    const syncSurfaces = () => {
+      if (surfaceVersion === world.surfaceRevision) return;
+      surfaceVersion = world.surfaceRevision;
+      paintedMesh.geometry.dispose();
+      paintedMesh.geometry = toGeometry(buildSurfaceMesh(world));
+      needsDraw = true;
+    };
+
+    // Yard props (Phase 13B): one merged mesh of our own simple shapes.
+    const decorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    applySnow(decorMaterial, 'snow-decor');
+    const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), decorMaterial);
+    decorMesh.castShadow = true;
+    decorMesh.receiveShadow = true;
+    decorMesh.frustumCulled = false;
+    scene.add(decorMesh);
+    const decorNight = makeNightMesh();
+    let decorVersion = -1;
+    const syncDecor = () => {
+      if (decorVersion === world.decorRevision) return;
+      decorVersion = world.decorRevision;
+      decorMesh.geometry.dispose();
+      const glow = emptyGlow();
+      decorMesh.geometry = toGeometry(buildDecorMesh(world, glow));
+      setGlowGeometry(decorNight, toGlowMesh(glow));
+      needsDraw = true;
+    };
+
+    // Landmarks (Phase 13B): five own-shape buildings, one merged mesh.
+    const landmarkMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applySnow(landmarkMaterial, 'snow-landmarks');
+    const landmarkMesh = new THREE.Mesh(new THREE.BufferGeometry(), landmarkMaterial);
+    landmarkMesh.castShadow = true;
+    landmarkMesh.receiveShadow = true;
+    landmarkMesh.frustumCulled = false;
+    scene.add(landmarkMesh);
+    let landmarkVersion = -1;
+    const syncLandmarks = () => {
+      if (landmarkVersion === world.landmarkRevision) return;
+      landmarkVersion = world.landmarkRevision;
+      landmarkMesh.geometry.dispose();
+      landmarkMesh.geometry = toGeometry(buildLandmarkMesh(world));
+      needsDraw = true;
+    };
+
+    // District names (Phase 13B): one sprite a district, at most 64, from the medium zoom out.
+    // Sprites keep 64 labels cheap and always facing the camera, whatever way it is turned.
+    const labelGroup = new THREE.Group();
+    labelGroup.renderOrder = 20;
+    scene.add(labelGroup);
+    let labelVersion = -1;
+    const syncLabels = () => {
+      if (labelVersion === world.districtRevision) return;
+      labelVersion = world.districtRevision;
+      for (const child of [...labelGroup.children]) {
+        labelGroup.remove(child);
+        const sprite = child as THREE.Sprite;
+        sprite.material.map?.dispose();
+        sprite.material.dispose();
+      }
+      const half = (world.size * world.cellMeters) / 2;
+      for (const label of districtLabels(world)) {
+        // The name is measured first, so a short name gets a small chip instead of a wide empty
+        // slab: the sprite is then scaled by the chip's own proportions (Phase 13B play-test).
+        const text = label.name.slice(0, 24);
+        const font = '600 56px system-ui, -apple-system, Segoe UI, sans-serif';
+        const pad = 34;
+        const measure = document.createElement('canvas').getContext('2d');
+        if (!measure) continue;
+        measure.font = font;
+        const textWidth = Math.ceil(measure.measureText(text).width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(160, textWidth + pad * 2);
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+        const radius = 26;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, canvas.width, 128, radius);
+        ctx.fillStyle = 'rgba(18,22,28,0.78)';
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(0, 0, canvas.width, 128, radius);
+        ctx.clip();
+        ctx.fillStyle = label.color;
+        ctx.fillRect(0, 112, canvas.width, 16);
+        ctx.restore();
+        ctx.fillStyle = '#f4f1e8';
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, 56);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          sizeAttenuation: false,
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.position.set(
+          label.x * world.cellMeters - half,
+          world.surfaceHeightAt(label.x, label.z) + 18,
+          label.z * world.cellMeters - half,
+        );
+        const height = 0.042;
+        sprite.scale.set((height * canvas.width) / 128, height, 1);
+        sprite.renderOrder = 20;
+        labelGroup.add(sprite);
+      }
+      needsDraw = true;
+    };
+
+    // Fire (P-6.5): flames and smoke over what is burning, and a scorched pad where a ruin stands.
+    // One draw call, rebuilt only when a fire starts, goes out or becomes a ruin.
+    const fireMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    // The flames lick and sway, the smoke billows: moved in the vertex shader from a time uniform,
+    // so a fire costs no extra geometry rebuilds. fx = (kind, phase, height along the flame).
+    const fireTime = { value: 0 };
+    fireMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uFireTime = fireTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aFx;\nuniform float uFireTime;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (aFx.x < 0.5) {
+            float k = aFx.z;
+            float t = uFireTime * 7.0 + aFx.y * 5.0;
+            transformed.x += (sin(t) * 0.5 + sin(t * 2.3) * 0.25) * k;
+            transformed.z += cos(t * 1.7) * 0.4 * k;
+            transformed.y += ((sin(t * 1.9) * 0.5 + 0.5) * 1.6 - 0.8) * k;
+          } else if (aFx.x < 1.5) {
+            float t = uFireTime * 1.1 + aFx.y;
+            transformed.y += sin(t) * 1.8 + 1.2;
+            transformed.x += sin(t * 0.6) * 2.2;
+            transformed.z += cos(t * 0.5) * 1.4;
+          }`,
+        );
+    };
+    const fireMesh = new THREE.Mesh(new THREE.BufferGeometry(), fireMaterial);
+    fireMesh.frustumCulled = false;
+    fireMesh.renderOrder = 6;
+    scene.add(fireMesh);
+    let fireVersion = -1;
+    const syncFires = () => {
+      if (fireVersion === world.fireRevision) return;
+      fireVersion = world.fireRevision;
+      fireMesh.geometry.dispose();
+      const fireData = buildFireMesh(world);
+      fireMesh.geometry = toGeometry(fireData);
+      fireMesh.geometry.setAttribute('aFx', new THREE.BufferAttribute(fireData.fx, 3));
+      needsDraw = true;
+    };
+
+    // Utilities (P-4.2 – 4.4): plants, pylons and the red badges, plus the tint of the open layer.
+    const utilityMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const utilityMesh = new THREE.Mesh(new THREE.BufferGeometry(), utilityMaterial);
+    utilityMesh.castShadow = true;
+    utilityMesh.receiveShadow = true;
+    utilityMesh.frustumCulled = false;
+    scene.add(utilityMesh);
+    const badgeMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const badgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), badgeMaterial);
+    badgeMesh.renderOrder = 5;
+    badgeMesh.frustumCulled = false;
+    scene.add(badgeMesh);
+    const layerMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    const layerMesh = new THREE.Mesh(new THREE.BufferGeometry(), layerMaterial);
+    layerMesh.renderOrder = 2;
+    layerMesh.frustumCulled = false;
+    scene.add(layerMesh);
+    let utilityVersion = '';
+    const syncUtilities = () => {
+      const key = `${world.utilityRevision}:${world.buildingRevision}:${utilitySiteSignature(world.utilities)}`;
+      if (utilityVersion === key) return;
+      utilityVersion = key;
+      utilityMesh.geometry.dispose();
+      badgeMesh.geometry.dispose();
+      utilityMesh.geometry = toGeometry(buildUtilityMesh(world));
+      badgeMesh.geometry = toGeometry(buildBadgeMesh(world, solveUtilities(world).affected));
+      needsDraw = true;
+    };
+    let layerKey = '';
+    const syncLayer = () => {
+      const wanted = propsRef.current.layerId;
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${wanted ?? ''}:${world.revision}:${mode}`;
+      if (layerKey === key) return;
+      layerKey = key;
+      layerMesh.geometry.dispose();
+      layerMesh.geometry = wanted
+        ? toGeometry(buildLayerMesh(world, layerView(world, wanted), mode))
+        : new THREE.BufferGeometry();
+      layerMesh.visible = Boolean(wanted);
+      needsDraw = true;
+    };
+
     let roadVersion = -1;
     const syncRoads = () => {
       if (roadVersion === world.roads.version) return;
       roadVersion = world.roads.version;
       treesDirty = true;
       roadMesh.geometry.dispose();
-      roadMesh.geometry = toGeometry(buildRoadMesh(world));
+      // Low quality keeps the plain lamp posts and drops the kerb walls and bay ticks (F-2.5).
+      const glow = emptyGlow();
+      roadMesh.geometry = toGeometry(buildRoadMesh(world, plan.roadDetail, glow));
+      setGlowGeometry(roadNight, toGlowMesh(glow));
       needsDraw = true;
+    };
+
+    // ---- Visible traffic (P-11.2) ---------------------------------------
+    // Three body shapes (car, bus, truck cab), each an instanced body plus an instanced glass piece,
+    // and shared instanced wheels and lights, so 1,000 vehicles still cost a handful of draw calls.
+    // The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
+    const vehicleSim = createVehicleSim();
+    const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
+    const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 });
+    const vehicleGlassMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.4 });
+    const vehicleDetailMat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05, vertexColors: true });
+    const vehicleLightMat = new THREE.MeshStandardMaterial({
+      roughness: 0.4,
+      vertexColors: true,
+      emissive: 0x442200,
+    });
+    const vehicleGeos: THREE.BufferGeometry[] = [];
+    const makeInstanced = (geo: THREE.BufferGeometry, mat: THREE.Material, capacity: number) => {
+      vehicleGeos.push(geo);
+      const mesh = new THREE.InstancedMesh(geo, mat, capacity);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.castShadow = shadows;
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    };
+    const vehicleShapes = (['car', 'bus', 'cab'] as const).map((shape) => ({
+      shape,
+      body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
+      glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
+      lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
+    }));
+    const vehicleWheels = makeInstanced(wheelGeometry(), vehicleDetailMat, maxVehicles * 4);
+    const vehicleAllMeshes = [
+      ...vehicleShapes.flatMap((entry) => [entry.body, entry.glass, entry.lights]),
+      vehicleWheels,
+    ];
+    const vehicleColor = new THREE.Color();
+    const vehicleQuat = new THREE.Quaternion();
+    const vehiclePos = new THREE.Vector3();
+    const vehicleScale = new THREE.Vector3();
+    const vehicleMatrix = new THREE.Matrix4();
+    const vehicleLocal = new THREE.Vector3();
+    const vehicleYaws = new Map<number, number>();
+    const vehicleFrustum = new THREE.Frustum();
+    const vehicleViewMatrix = new THREE.Matrix4();
+    const vehicleSphere = new THREE.Sphere(new THREE.Vector3(), 12);
+    const updateVehicles = (dt: number) => {
+      // What the camera can see (with a margin for a vehicle's size), so cars are born and removed
+      // out of sight instead of popping in front of the player.
+      camera.updateMatrixWorld();
+      vehicleViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      vehicleFrustum.setFromProjectionMatrix(vehicleViewMatrix);
+      const cellMeters = world.cellMeters;
+      stepVehicles(vehicleSim, world, dt, {
+        zoom: rig.zoom,
+        visible: (cx, cz) => {
+          vehicleSphere.center.set(cx * cellMeters - half, rig.targetY, cz * cellMeters - half);
+          return vehicleFrustum.intersectsSphere(vehicleSphere);
+        },
+      });
+      const poses = vehiclePoses(
+        world,
+        vehicleSim,
+        (x, z) => ({ x: x - half, z: z - half }),
+        (x, z) => groundAtScene(x - half, z - half),
+      );
+      const counts = { car: 0, bus: 0, cab: 0 };
+      let wheels = 0;
+      const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10);
+      if (vehicleYaws.size > 4 * maxVehicles) vehicleYaws.clear();
+      for (const pose of poses) {
+        // Turn gradually towards the road direction so corners are not a hard snap.
+        const before = vehicleYaws.get(pose.id);
+        const yaw = before === undefined ? pose.yaw : easeAngle(before, pose.yaw, ease);
+        vehicleYaws.set(pose.id, yaw);
+        const entry = vehicleShapes.find((item) => item.shape === shapeOf(pose.kind)) ?? vehicleShapes[0];
+        const index = counts[entry.shape];
+        counts[entry.shape] += 1;
+        vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+        vehiclePos.set(pose.x, pose.y, pose.z);
+        // Grow in / shrink out (never exactly zero, which would make the matrix singular).
+        const grow = Math.max(0.001, pose.grow);
+        const width = pose.width * grow;
+        const height = pose.height * grow;
+        const length = pose.length * grow;
+        vehicleScale.set(width, height, length);
+        vehicleMatrix.compose(vehiclePos, vehicleQuat, vehicleScale);
+        entry.body.setMatrixAt(index, vehicleMatrix);
+        entry.glass.setMatrixAt(index, vehicleMatrix);
+        entry.lights.setMatrixAt(index, vehicleMatrix);
+        // Private cars get a body colour from a bright palette (the data gives one dark colour per kind).
+        const bodyColor = PRIVATE_KINDS.has(pose.kind) ? CAR_PALETTE[pose.id % CAR_PALETTE.length] : pose.color;
+        vehicleColor.setHex(bodyColor);
+        entry.body.setColorAt(index, vehicleColor);
+        vehicleColor.setHex(CABIN_GLASS);
+        entry.glass.setColorAt(index, vehicleColor);
+        // Four wheels, round whatever the body size.
+        const radius = (0.18 * pose.height + 0.05) * grow;
+        vehicleScale.set(0.3 * grow, radius, radius);
+        for (const side of [-1, 1]) {
+          for (const end of [-1, 1]) {
+            vehicleLocal.set(side * (width / 2 - 0.12 * grow), radius - 0.1 * grow, end * length * 0.31);
+            vehicleLocal.applyQuaternion(vehicleQuat).add(vehiclePos);
+            vehicleMatrix.compose(vehicleLocal, vehicleQuat, vehicleScale);
+            vehicleWheels.setMatrixAt(wheels, vehicleMatrix);
+            wheels += 1;
+          }
+        }
+      }
+      for (const entry of vehicleShapes) {
+        const count = counts[entry.shape];
+        for (const mesh of [entry.body, entry.glass, entry.lights]) {
+          mesh.count = count;
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      }
+      vehicleWheels.count = wheels;
+      vehicleWheels.instanceMatrix.needsUpdate = true;
+      if (poses.length > 0) needsDraw = true;
     };
 
     const rebuildChunk = (index: number) => {
@@ -418,7 +1301,7 @@ export function CityScene(props: Props) {
     // ---- Hover preview (draped footprint + hatching) ---------------------
     const hatch = makeHatchTexture();
     const previewBaseMat = new THREE.MeshBasicMaterial({
-      color: GREEN,
+      color: overlayColors(propsRef.current.colorMode ?? 'normal').ok,
       transparent: true,
       opacity: 0.5,
       depthWrite: false,
@@ -440,7 +1323,7 @@ export function CityScene(props: Props) {
     previewHatch.visible = false;
     // Second layer for a refused road drag: only the offending cells are red and hatched.
     const badBaseMat = new THREE.MeshBasicMaterial({
-      color: RED,
+      color: overlayColors(propsRef.current.colorMode ?? 'normal').bad,
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
@@ -452,8 +1335,10 @@ export function CityScene(props: Props) {
     badHatch.renderOrder = 8;
     badBase.visible = false;
     badHatch.visible = false;
-    // A faint 5 x 5 grid around the hover marker while a road tool is armed (row C7).
-    const GRID_CELLS = 5;
+    // A faint grid around the hover marker while a road tool is armed (row C7). It is the footprint
+    // grown by one cell on every side, so the marker sits in the middle of it whatever its width
+    // (owner report 2026-11-16: a wide road's green square looked off-centre).
+
     const gridGeometry = new THREE.BufferGeometry();
     const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
     const localGrid = new THREE.LineSegments(gridGeometry, gridMat);
@@ -470,19 +1355,17 @@ export function CityScene(props: Props) {
       geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
       return geometry;
     };
-    const showLocalGrid = (centre: TileCoord | null) => {
-      if (!centre) {
+    const showLocalGrid = (tiles: TileCoord[] | null) => {
+      const frame = tiles ? previewFrame(tiles, world.size) : null;
+      if (!frame) {
         localGrid.visible = false;
+        gridKey = '';
         return;
       }
-      const reach = Math.floor(GRID_CELLS / 2);
-      const key = `${world.revision}:${centre.x},${centre.z}`;
+      const { x0, x1, z0, z1 } = frame;
+      const key = `${world.revision}:${x0},${z0},${x1},${z1}`;
       if (key !== gridKey) {
         gridKey = key;
-        const x0 = Math.max(0, centre.x - reach);
-        const x1 = Math.min(world.size, centre.x + reach + 1);
-        const z0 = Math.max(0, centre.z - reach);
-        const z1 = Math.min(world.size, centre.z + reach + 1);
         const points: number[] = [];
         const at = (cx: number, cz: number) => [cx * m - half, world.cornerHeight(cx, cz) + 0.25, cz * m - half];
         for (let cx = x0; cx <= x1; cx += 1) {
@@ -499,7 +1382,8 @@ export function CityScene(props: Props) {
     };
     const showFootprint = (tiles: TileCoord[], allowed: boolean, neutral = false, bad: TileCoord[] = []) => {
       const partial = !allowed && !neutral && bad.length > 0;
-      const key = `${allowed}:${neutral}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
+      const mode = propsRef.current.colorMode ?? 'normal';
+      const key = `${allowed}:${neutral}:${mode}:${world.revision}:${tiles.length}:${tiles[0]?.x},${tiles[0]?.z}:${tiles[tiles.length - 1]?.x},${tiles[tiles.length - 1]?.z}:${bad.length}:${bad[0]?.x},${bad[0]?.z}:${bad[bad.length - 1]?.x},${bad[bad.length - 1]?.z}`;
       if (key !== previewKey) {
         previewKey = key;
         const geometry = footprintGeometry(tiles);
@@ -510,7 +1394,9 @@ export function CityScene(props: Props) {
         badBase.geometry = footprintGeometry(partial ? bad : []);
         badHatch.geometry = badBase.geometry;
       }
-      previewBaseMat.color.setHex(neutral || partial ? NEUTRAL : allowed ? GREEN : RED);
+      const palette = overlayColors(mode);
+      previewBaseMat.color.set(neutral || partial ? NEUTRAL : allowed ? palette.ok : palette.bad);
+      badBaseMat.color.set(palette.bad);
       needsDraw = true;
       previewBase.visible = tiles.length > 0;
       previewHatch.visible = tiles.length > 0 && !allowed && !neutral && !partial;
@@ -538,6 +1424,8 @@ export function CityScene(props: Props) {
       yaw: Math.PI * 0.22,
     };
     let needsDraw = true;
+    let lastZoomReport = 0;
+    let lastZoom = rig.zoom;
     const groundAtScene = (x: number, z: number) => {
       const cx = (x + half) / m;
       const cz = (z + half) / m;
@@ -648,8 +1536,9 @@ export function CityScene(props: Props) {
         return;
       }
       const result = p.getPreview(tool, tile);
-      showFootprint(result.tiles.length ? result.tiles : [tile], result.allowed, Boolean(result.road?.noop), result.badTiles);
-      showLocalGrid(isRoadTool(tool) ? tile : null);
+      const footprint = result.tiles.length ? result.tiles : [tile];
+      showFootprint(footprint, result.allowed, Boolean(result.road?.noop), result.badTiles);
+      showLocalGrid(isRoadTool(tool) ? footprint : null);
       p.onPreview(result, pointer.x, pointer.y);
     };
 
@@ -697,7 +1586,11 @@ export function CityScene(props: Props) {
       pointer.inside = true;
       readMods(event);
       // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
-      if (dragging === 'stroke' && isRoadTool(propsRef.current.armedTool) && (event.buttons & 2) !== 0) {
+      if (
+        dragging === 'stroke' &&
+        (isRoadTool(propsRef.current.armedTool) || propsRef.current.armedTool === 'bulldoze') &&
+        (event.buttons & 2) !== 0
+      ) {
         propsRef.current.onStrokeAbort();
         dragging = 'none';
         strokeTile = null;
@@ -739,7 +1632,9 @@ export function CityScene(props: Props) {
       refreshPreview();
     };
 
+    let downAt = { x: 0, y: 0 };
     const onPointerDown = (event: PointerEvent) => {
+      downAt = { x: event.clientX, y: event.clientY };
       last = { x: event.clientX, y: event.clientY };
       velocity = { x: 0, z: 0 };
       readMods(event);
@@ -759,7 +1654,20 @@ export function CityScene(props: Props) {
         rmbMoved = 0;
       } else if (event.button === 1 || (event.button === 0 && keys.has(' '))) {
         dragging = 'pan';
-      } else if (event.button === 0 && tool && (isTerrainTool(tool) || isRoadTool(tool))) {
+      } else if (
+        event.button === 0 &&
+        tool &&
+        (isTerrainTool(tool) ||
+          isRoadTool(tool) ||
+          isZoneTool(tool) ||
+          tool === 'bulldoze' ||
+          tool === PLACE_TOOL ||
+          tool === POWER_LINE_TOOL ||
+          tool === POWER_PLACE_TOOL ||
+          tool === PARK_AREA_TOOL ||
+          tool === SURFACE_TOOL ||
+          tool === DISTRICT_TOOL)
+      ) {
         const tile = tileAt(event.clientX, event.clientY);
         if (tile && propsRef.current.onStrokeStart(tile, { ...mods })) {
           dragging = 'stroke';
@@ -780,8 +1688,19 @@ export function CityScene(props: Props) {
         renderer.domElement.releasePointerCapture(event.pointerId);
       }
       if (dragging === 'stroke') {
-        // Letting go over a panel drops a road drag instead of building behind it (P2-B-09).
-        if (isRoadTool(propsRef.current.armedTool) && overUi(event.clientX, event.clientY)) {
+        // Letting go over a panel drops a road or bulldoze drag instead of acting behind it (P2-B-09).
+        if (
+          (isRoadTool(propsRef.current.armedTool) ||
+            propsRef.current.armedTool === 'bulldoze' ||
+            propsRef.current.armedTool === PLACE_TOOL ||
+            propsRef.current.armedTool === POWER_PLACE_TOOL ||
+            propsRef.current.armedTool === POWER_LINE_TOOL ||
+            propsRef.current.armedTool === PARK_AREA_TOOL ||
+            propsRef.current.armedTool === SURFACE_TOOL ||
+            propsRef.current.armedTool === DISTRICT_TOOL ||
+            isZoneTool(propsRef.current.armedTool)) &&
+          overUi(event.clientX, event.clientY)
+        ) {
           propsRef.current.onStrokeAbort();
         } else {
           propsRef.current.onStrokeEnd(strokeTile);
@@ -800,7 +1719,16 @@ export function CityScene(props: Props) {
 
     const onClick = (event: MouseEvent) => {
       const tool = propsRef.current.armedTool;
-      if (!tool || isTerrainTool(tool) || isRoadTool(tool)) return;
+      // With nothing in hand a plain click asks "what is this?" (the supply card), unless the pointer
+      // was dragged to pan the map.
+      if (!tool) {
+        if (dragging !== 'none' || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
+        const tile = tileAt(event.clientX, event.clientY);
+        if (tile) propsRef.current.onTileClick(tile, readMods(event));
+        return;
+      }
+      // A bulldoze drag ends through the stroke path, so the click that follows must not act again.
+      if (isTerrainTool(tool) || isRoadTool(tool) || tool === 'bulldoze' || tool === POWER_LINE_TOOL) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (tile) propsRef.current.onTileClick(tile, readMods(event));
     };
@@ -809,6 +1737,10 @@ export function CityScene(props: Props) {
 
     // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
     let flight: { x: number; z: number; zoom: number } | null = null;
+    /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
+    const goTo = (x: number, z: number, zoom: number) => {
+      flight = { x: x * m - half, z: z * m - half, zoom };
+    };
     const onDoubleClick = (event: MouseEvent) => {
       if (propsRef.current.armedTool) return;
       const tile = tileAt(event.clientX, event.clientY);
@@ -870,21 +1802,37 @@ export function CityScene(props: Props) {
     window.addEventListener('blur', onBlur);
 
     // ---- Lighting by time of day -----------------------------------------
+    // Light changes smoothly through dawn and dusk (it used to jump), and the night is a readable
+    // dark blue moonlight, lit by the lamps and windows.
+    const smooth = (from: number, to: number, value: number) => {
+      const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    const nightColor = new THREE.Color(0x0a111f);
+    const dayColor = new THREE.Color(0xa9cfe0);
+    const warmColor = new THREE.Color(0xd9a77c);
+    const mixed = new THREE.Color();
     const setLight = (clock: ClockState) => {
       const preset = clock.fixedPreset;
       const minute = clock.minute;
-      let dark = preset === 'night' || (!preset && (minute < 330 || minute >= 1230));
-      let warm = preset === 'evening' || (!preset && minute >= 1080 && minute < 1230);
-      if (!clock.cycleOn && preset) {
-        dark = preset === 'night';
-        warm = preset === 'evening';
+      let day: number;
+      let warmth: number;
+      if (preset) {
+        day = preset === 'night' ? 0 : preset === 'evening' ? 0.55 : 1;
+        warmth = preset === 'evening' ? 1 : 0;
+      } else {
+        day = smooth(300, 420, minute) * (1 - smooth(1080, 1260, minute));
+        // Warm light at both ends of the day, strongest at sunset.
+        warmth = Math.max(smooth(1020, 1140, minute) * (1 - smooth(1140, 1260, minute)), smooth(300, 360, minute) * (1 - smooth(360, 450, minute)));
       }
-      const color = dark ? 0x223046 : warm ? 0xd9b08a : 0xa9cfe0;
-      (scene.background as THREE.Color).setHex(color);
-      scene.fog?.color.setHex(color);
-      sun.intensity = dark ? 0.4 : warm ? 1.8 : 2.6;
-      sun.color.setHex(warm ? 0xffc890 : 0xfff0d2);
-      hemi.intensity = dark ? 0.35 : 0.75;
+      mixed.copy(nightColor).lerp(dayColor, day).lerp(warmColor, warmth * 0.75);
+      (scene.background as THREE.Color).copy(mixed);
+      scene.fog?.color.copy(mixed);
+      sun.intensity = 0.06 + 2.54 * day - 0.7 * warmth * day;
+      sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
+      hemi.intensity = 0.12 + 0.63 * day;
+      // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
+      nightStrength.value = glowStrength(clock);
       needsDraw = true;
     };
 
@@ -898,7 +1846,69 @@ export function CityScene(props: Props) {
       },
       world,
       rig,
+      /** How many cars and buses are on screen (browser tests, and the developer panel one day). */
+      vehicles: () => vehicleTotals(vehicleSim),
+      /** Which junction sits on a cell (browser tests of the control card). */
+      junctionAt: (cx: number, cz: number) => {
+        const nodeId = junctionAtCell(world, world.cellIndex(cx, cz));
+        const cell = nodeId ? nodeCell(world, nodeId) : null;
+        return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
+      },
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      /**
+       * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
+       * and how many of its pixels are lit warm. The rectangle is in canvas CSS pixels; the draw and
+       * the read happen in one go, so the buffer is still there.
+       */
+      frame: (x: number, y: number, w: number, h: number) => {
+        renderer.render(scene, camera);
+        const temp = document.createElement('canvas');
+        temp.width = Math.max(1, w);
+        temp.height = Math.max(1, h);
+        const ctx = temp.getContext('2d');
+        if (!ctx) return null;
+        const scale = renderer.domElement.width / Math.max(1, renderer.domElement.getBoundingClientRect().width);
+        ctx.drawImage(renderer.domElement, x * scale, y * scale, w * scale, h * scale, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, temp.width, temp.height).data;
+        let max = 0;
+        let warm = 0;
+        let sum = 0;
+        const points: Array<[number, number]> = [];
+        for (let i = 0; i < data.length; i += 4) {
+          const l = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          sum += l;
+          if (l > max) max = l;
+          if (data[i] > 170 && data[i + 1] > 120 && data[i] - data[i + 2] > 25) {
+            warm += 1;
+            if (points.length < 60) points.push([(i / 4) % temp.width, Math.floor(i / 4 / temp.width)]);
+          }
+        }
+        return {
+          max: Math.round(max),
+          mean: Math.round(sum / (temp.width * temp.height)),
+          warm,
+          pixels: temp.width * temp.height,
+          points,
+        };
+      },
+      /** The night-light meshes: how many panels each holds and how strongly they are switched on. */
+      nightLights: () => ({
+        road: roadNight.geometry.getAttribute('position')?.count ?? 0,
+        decor: decorNight.geometry.getAttribute('position')?.count ?? 0,
+        building: buildingNight.geometry.getAttribute('position')?.count ?? 0,
+        strength: nightStrength.value,
+      }),
+      /** The light the scene is actually drawn with (browser tests of the day/night cycle). */
+      light: () => ({
+        background: `#${(scene.background as THREE.Color).getHexString()}`,
+        sun: sun.intensity,
+        hemi: hemi.intensity,
+        night: nightStrength.value,
+        minute: propsRef.current.clock.minute,
+        preset: propsRef.current.clock.fixedPreset,
+      }),
+      /** The district name sprites: how many stand in the scene, and whether they are shown. */
+      districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
       center: (cx: number, cz: number, zoom?: number, lift = 0) => {
@@ -920,6 +1930,7 @@ export function CityScene(props: Props) {
         needsDraw = true;
       },
       goHome,
+      goTo,
       refreshPreview,
       hidePreview: () => {
         hidePreview();
@@ -928,6 +1939,12 @@ export function CityScene(props: Props) {
     };
     rebuildScenery();
     setLight(propsRef.current.clock);
+    if (propsRef.current.captureRef) {
+      propsRef.current.captureRef.current = () => {
+        renderer.render(scene, camera);
+        return renderer.domElement;
+      };
+    }
 
     // ---- Frame loop -------------------------------------------------------
     let frame = 0;
@@ -939,6 +1956,8 @@ export function CityScene(props: Props) {
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       waterTime.value = (now / 1000) % 1000;
+      riseClock.value = now / 1000;
+      if (riseActive(buildingRise) || riseActive(serviceRise)) needsDraw = true;
 
       if (dragging === 'stroke' && strokeTile) {
         propsRef.current.onStrokeTick(strokeTile, dt, { ...mods });
@@ -946,6 +1965,29 @@ export function CityScene(props: Props) {
       }
 
       syncRoads();
+      syncZones();
+      syncDistricts();
+      syncLots();
+      syncBuildings();
+      syncServices();
+      syncSurfaces();
+      syncDecor();
+      syncLandmarks();
+      syncLabels();
+      // The labels are a switch in the Layers panel and only appear from the medium zoom out.
+      labelGroup.visible = propsRef.current.showDistrictLabels === true && labelsVisibleAt(rig.zoom);
+      syncFires();
+      if (world.fires.length > 0) {
+        // A slow breath on the flames, so a fire reads as living without costing a frame more.
+        fireMaterial.opacity = 0.78 + 0.14 * Math.sin(now / 120);
+        fireTime.value = (now / 1000) % 1000;
+        needsDraw = true;
+      }
+      syncUtilities();
+      syncLayer();
+      updateVehicles(dt);
+      syncWeather();
+      updatePrecipitation(dt, (now / 1000) % 1000);
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -968,29 +2010,37 @@ export function CityScene(props: Props) {
         treesDirty = false;
       }
 
-      const forward = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0);
-      const strafe = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
-      const rotate = (keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0);
+      const axes = cameraAxes();
+      const forward = (keys.has(axes.forward) ? 1 : 0) - (keys.has(axes.back) ? 1 : 0);
+      const strafe = (keys.has(axes.right) ? 1 : 0) - (keys.has(axes.left) ? 1 : 0);
+      const rotate = (keys.has(axes.rotateLeft) ? 1 : 0) - (keys.has(axes.rotateRight) ? 1 : 0);
       const noTool = !propsRef.current.armedTool;
-      const tilt = noTool ? (keys.has('r') ? 1 : 0) - (keys.has('f') ? 1 : 0) : 0;
+      const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
       let moved = false;
       if (flight) {
-        const ease = Math.min(1, dt * 4);
-        rig.targetX += (flight.x - rig.targetX) * ease;
-        rig.targetZ += (flight.z - rig.targetZ) * ease;
-        rig.zoom += (flight.zoom - rig.zoom) * ease;
-        if (Math.hypot(flight.x - rig.targetX, flight.z - rig.targetZ) < 0.5 && Math.abs(flight.zoom - rig.zoom) < 1) flight = null;
+        if (propsRef.current.reducedMotion) {
+          rig.targetX = flight.x;
+          rig.targetZ = flight.z;
+          rig.zoom = flight.zoom;
+          flight = null;
+        } else {
+          const ease = Math.min(1, dt * 4);
+          rig.targetX += (flight.x - rig.targetX) * ease;
+          rig.targetZ += (flight.z - rig.targetZ) * ease;
+          rig.zoom += (flight.zoom - rig.zoom) * ease;
+          if (Math.hypot(flight.x - rig.targetX, flight.z - rig.targetZ) < 0.5 && Math.abs(flight.zoom - rig.zoom) < 1) flight = null;
+        }
         moved = true;
       }
       if (forward || strafe || rotate || tilt) {
         flight = null;
-        const speed = rig.zoom * 0.9 * dt;
+        const speed = rig.zoom * 0.9 * dt * (propsRef.current.cameraScale ?? 1);
         rig.targetX += (-Math.sin(rig.yaw) * forward + Math.cos(rig.yaw) * strafe) * speed;
         rig.targetZ += (-Math.cos(rig.yaw) * forward - Math.sin(rig.yaw) * strafe) * speed;
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
         moved = true;
-      } else if (dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
+      } else if (!propsRef.current.reducedMotion && dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
         // Gentle inertia after a pan.
         rig.targetX += velocity.x;
         rig.targetZ += velocity.z;
@@ -1004,6 +2054,12 @@ export function CityScene(props: Props) {
         renderer.render(scene, camera);
         lastDraw = now;
         needsDraw = false;
+      }
+      // Ambience follows the camera distance, reported a few times a second, not per frame.
+      if (now - lastZoomReport >= 250 && Math.abs(rig.zoom - lastZoom) > 1) {
+        lastZoomReport = now;
+        lastZoom = rig.zoom;
+        propsRef.current.onZoom?.(rig.zoom);
       }
       frame = requestAnimationFrame(animate);
     };
@@ -1035,9 +2091,26 @@ export function CityScene(props: Props) {
       trunks.dispose();
       cones.dispose();
       rounds.dispose();
+      vehicleAllMeshes.forEach((mesh) => mesh.dispose());
+      vehicleGeos.forEach((geo) => geo.dispose());
+      [vehicleBodyMat, vehicleGlassMat, vehicleDetailMat, vehicleLightMat].forEach((mat) => mat.dispose());
       hatch.dispose();
       badBase.geometry.dispose();
       gridGeometry.dispose();
+      zoneOverlay.geometry.dispose();
+      zoneMaterial.dispose();
+      districtOverlay.geometry.dispose();
+      districtMaterial.dispose();
+      lotMarkers.geometry.dispose();
+      lotMaterial.dispose();
+      fireMesh.geometry.dispose();
+      fireMaterial.dispose();
+      buildingMesh.geometry.dispose();
+      buildingMaterial.dispose();
+      precip.geometry.dispose();
+      precipMaterial.dispose();
+      rainTexture.dispose();
+      snowTexture.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
       renderer.dispose();
@@ -1065,6 +2138,15 @@ export function CityScene(props: Props) {
     if (props.homeSignal > 0) hooksRef.current.goHome();
   }, [props.homeSignal]);
 
+  const focusX = props.focus?.x;
+  const focusZ = props.focus?.z;
+  const focusZoom = props.focus?.zoom;
+  const focusTick = props.focus?.signal ?? 0;
+  useEffect(() => {
+    if (focusTick <= 0 || focusX === undefined || focusZ === undefined || focusZoom === undefined) return;
+    hooksRef.current.goTo(focusX, focusZ, focusZoom);
+  }, [focusTick, focusX, focusZ, focusZoom]);
+
   useEffect(() => {
     if (props.previewSignal) hooksRef.current.refreshPreview();
   }, [props.previewSignal]);
@@ -1073,5 +2155,12 @@ export function CityScene(props: Props) {
     if (!props.armedTool) hooksRef.current.hidePreview();
   }, [props.armedTool]);
 
-  return <div className="city-canvas" ref={mountRef} data-testid="city-canvas" />;
+  return (
+    <div
+      className="city-canvas"
+      ref={mountRef}
+      data-testid="city-canvas"
+      data-color-mode={props.colorMode ?? 'normal'}
+    />
+  );
 }

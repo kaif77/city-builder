@@ -1,0 +1,38 @@
+{
+  "requiresUtilities": true,
+  "utilityUse": {
+    "powerPerResident": 0.06,
+    "powerPerJob": 0.05,
+    "waterPerResident": 0.02,
+    "waterPerJob": 0.015
+  },
+  "construction": {
+    "minDays": 0.5,
+    "maxDays": 2,
+    "daysPerFloor": 0.1,
+    "daysPerCell": 0.03,
+    "moveInDays": 1
+  },
+  "types": {
+    "homes": {
+      "low": { "nameKey": "building.name.house", "form": "house", "floors": 2, "residents": 5, "jobs": 0 },
+      "medium": { "nameKey": "building.name.townhouses", "form": "row", "floors": 3, "residents": 15, "jobs": 0 },
+      "high": { "nameKey": "building.name.apartments", "form": "block", "floors": 6, "residents": 40, "jobs": 0 }
+    },
+    "shops": {
+      "low": { "nameKey": "building.name.cornerShop", "form": "shop", "floors": 1, "residents": 0, "jobs": 7 },
+      "medium": { "nameKey": "building.name.shops", "form": "shop", "floors": 2, "residents": 0, "jobs": 20 },
+      "high": { "nameKey": "building.name.mall", "form": "shop", "floors": 3, "residents": 0, "jobs": 70 }
+    },
+    "offices": {
+      "low": { "nameKey": "building.name.studio", "form": "office", "floors": 3, "residents": 0, "jobs": 22 },
+      "medium": { "nameKey": "building.name.officeBlock", "form": "office", "floors": 5, "residents": 0, "jobs": 90 },
+      "high": { "nameKey": "building.name.officeTower", "form": "office", "floors": 10, "residents": 0, "jobs": 200 }
+    },
+    "industry": {
+      "low": { "nameKey": "building.name.workshop", "form": "workshop", "floors": 2, "residents": 0, "jobs": 8 },
+      "medium": { "nameKey": "building.name.factory", "form": "workshop", "floors": 3, "residents": 0, "jobs": 40 },
+      "high": { "nameKey": "building.name.plant", "form": "workshop", "floors": 3, "residents": 0, "jobs": 130 }
+    }
+  }
+}

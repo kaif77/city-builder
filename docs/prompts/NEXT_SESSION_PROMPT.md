@@ -1,77 +1,93 @@
-# Next Session Prompt
+# CONTINUE PHASE 15 — 15B, Claude's half: walk mode, then drive mode (written 2026-11-21)
 
-**How to use:** open a new AI agent session in this project folder and paste everything inside the box below. The agent rewrites this file at the end of every step, so it always holds the prompt for the next piece of work.
+Paste this into a new session:
 
-Current target: **Phase 2 — Roads · piece C-2.2.3 (pencil Curve; Claude, Sonnet, Opus optional)** · Written: 2026-11-15 · Just finished: **C-2.2.2 (Arc, minimum radius, rounded L corner, C-2.2.1 fixes; uncommitted, owner commit confirmation pending)**.
+---
 
-> **Owner notes:**
-> 1. The tree holds uncommitted C-2.2.1 and C-2.2.2 work plus `.claude/`. Ask me before any commit.
-> 2. Open a **Claude** session and paste the box below.
-> 3. Play first: press **T**, **G** to cycle the shape (Straight L / Free / Arc), try an arc and a diagonal L (corner is now rounded).
+You are working on **Terra Nova**, a calm browser city-builder in this repo, with the owner in the loop.
+**This session must be a Claude model**: walk mode and drive mode are Claude-only (AGENTS.md, confirmed
+for 15B by the owner's 2026-11-19 answer #2). If you are not Claude, stop and tell the owner.
 
-```text
-CLAUDE-ONLY CHECK: Phase 2 (roads) is Claude-only (AGENTS.md, CLAUDE-ONLY PHASES).
-If you are not a Claude model, stop now and tell me; do not write any code.
+Read `AGENTS.md` first, then the five most recent entries of `docs/PROGRESS.md`, then
+`docs/phases/phase-15.md`, `docs/specs/README.md`, and these specs in full:
+`walk-mode.md` and `drive-mode.md` (what you build), and `seasons-weather.md` and `tourism.md` (already
+built — read §18/§19 and the review notes so you do not undo them). Read `docs/DECISIONS.md` from
+**2026-11-21 — Phase 15B step 2: tourism** backwards, and `docs/reviews/phase-15b-weather-for-claude-review.md`
+and `docs/reviews/tourism-for-claude-review.md`. There is no `CLAUDE.md`; `AGENTS.md` is the master file.
 
-You are building Phase 2, PIECE C-2.2.3 (pencil Curve) of our original browser city-builder (Terra Nova;
-money is Coins ◉). I am the owner and not a programmer; explain in plain language. Save tokens: read only
-what this step needs, text page reads over screenshots, short replies.
+## Where the work stands (verified 2026-11-21)
 
-1. Read: AGENTS.md; docs/phases/phase-2.md; the "Piece C-2.2.2" entry at the top of docs/DECISIONS.md;
-   docs/specs/roads.md aspects 2, 3, 6, 19; docs/reviews/phase-2-prep.md rows marked 2.2.
-   Code: src/engine/roadCurve.ts (arcThrough, centrePath, edgePath, shapeCells, endDirection),
-   src/engine/roads.ts (planBetween, planRoadShape, planLegs, combinePlans, cornerCut, snapAtPoint),
-   src/engine/roadGraph.ts (RoadEdge.curve), src/ui/GameScreen.tsx (arcMidRef, arcStage, arcStepBack,
-   changeRoadShape, cycleRoadShape, commitRoad, onStrokeStart, handleCancel), src/render/roadMesh.ts.
+- **15A is finished and approved** (2026-11-19), plus its 2026-11-20 gap pass.
+- **15B's non-Claude half is done and uncommitted**: seasons and weather (save 26, rain/snow particles,
+  wet roads, roof snow, the effects switch in Settings) and **tourism** (attractiveness, visitors,
+  hotel beds, the 15 % cap, the Tourism tab, the module switch, save 27).
+- Verified at that point: `tsc -b`, eslint, **2,203 unit tests in 134 files**, and
+  `tests/e2e/phase15b.spec.ts` (4) + `tests/e2e/phase15b-tourism.spec.ts` (2) green. **Nothing has been
+  committed** since the owner's last "yes"; the owner commits each piece by saying yes.
+- **What is left in 15B is Claude's half:** walk mode, then drive mode. Nothing of either exists in
+  `src/` — no walk state, no character, no car picker, no kinematic follower.
+- The phase's two halves are reported separately; the "Phase 15 done" report waits for this half, and it
+  needs `docs/reviews/phase-15-vs-reference.md` first.
 
-2. Reply with a 5-line plan and wait for my "go".
+## What to build, in plain language (from the approved specs)
 
-BUILD (C-2.2.3):
-- Pencil Curve: press and drag freely; the pointer trail is the road. Keep a smoothed path (drop points
-  closer than ~1 cell, smooth, then fit arcs or short straights); release builds, Esc/right-click while
-  drawing drops it. Add 'curve' to ROAD_SHAPES (G cycles Straight → Free → Arc → Curve; add the English
-  name road.shape.curve).
-- A pencil road is a chain of edges (each a straight or a 3-point arc, using the existing
-  RoadEdge.curve = a point ON the arc). Reuse planBetween and combinePlans; do not change the save format.
-- Every rule along the whole trail: minimum radius per type (msg.roads.tooSharp, bad cells where the
-  bend is too tight), self-crossing trail (msg.roads.invalidShape, bad cells at the crossing), house,
-  water, steep, money, off the map. One undo step, one price, redo works.
-- Pill: length, price, turn angle and smallest radius, as for arcs.
-- Tests: green and red for every rule above, both drawing directions give the same cells, wide road on a
-  pencil curve, save round trip, undo and redo; Playwright: draw a curve, one red "too tight" trail.
+### 1. Walk mode (`walk-mode.md`)
 
-NOT NOW: height profile / level stepper / steep override / side treatment (C-2.2.4), junctions (2.3),
-bridges (2.4), furniture/bulldoze (2.5), panel shape buttons beyond the existing "Shape" button (F-2.2).
+- Enter with **F3** over a street (a button too): the camera flies down in about a second, a third-person
+  character stands there, and **the clock pauses**. Exit with **Esc**, camera flies back.
+- WASD/arrows walk, mouse looks, **Shift runs**, touch has a stick plus drag-to-look, **no jump**;
+  collision with buildings, props and water edges; falling off a cliff respawns at the last safe point;
+  stuck for five seconds teleports to the nearest sidewalk.
+- Ambient walkers stroll near the player — decoration, never tied to population or traffic.
+- Refusals: water or a building under the cursor → `msg.walk.noSpot`; a map with no road →
+  `msg.walk.noRoad`.
+- Motion-sickness option: no head bob, a wider field of view; keys are remappable like the rest.
 
-CARRIED OVER:
-- Done in C-2.2.2: Arc, min radius, rounded L corner, F-01..F-09, F-11, F-12. The road panel settings row
-  now holds a "Shape: …· G" button (Freebuff's F-2.2 adds the full shape buttons and the level stepper).
-- Still open: F-10 (the "Road built" toast covers the live line, RT-02); the wide-L ribbons at a corner
-  may sit on different sides of the centre line (each piece offsets to the left of its low-to-high
-  direction): look at it with a Boulevard L before junctions (2.3), fix if it looks broken.
-- Curved roads can only be joined at their ends until junctions (2.3); a side-snap onto a curve is off.
-- Owner questions still open (remind me once, do not build): Phase 1 reference questions in
-  docs/reviews/phase-1-vs-reference.md (more maps, Flood tool, auto contours, map "block" edges);
-  bug B-08 top bar overflow under ~820 px (Phase 0 HUD, leave unless I say).
-- Browser tests: E2E_PORT=4391 if 4173 is busy. REVIEW_SHOTS=1 makes the review pictures.
-- DO NOT TOUCH the American Hometown building models (src/models/**, src/tools/model*,
-  src/data/americanModels.json, model-preview.html, docs/specs/building-catalog.md,
-  docs/specs/city-styles.md and the "Building models" parts of PROGRESS/ASSETS/DECISIONS).
+### 2. Drive mode (`drive-mode.md`)
 
-RULES THAT NEVER CHANGE:
-- English only until the MVP; leave the kept Sinhala/Tamil files alone.
-- Never copy any existing game's name, logo, art, sprites, UI layout, text, sounds, code or data.
-- Do NOT git commit or push until I confirm in chat. Ask each time. Stage files by name,
-  never `git add -A` or `git add .`.
+- A car picker with the six approved cars (hatchback, sedan, SUV, sports, van, pickup), **reusing the
+  eleven drawn vehicle meshes** with a colour choice; the last car and colour are remembered.
+- **Kinematic road-following** on the road graph — it holds the lane, follows slopes, crosses bridges,
+  viaducts and tunnels, and **resets a fall after 3 s**; no physics dependency (Rapier is not approved).
+- Chase and bumper cameras (**C**), Space brakes, **R** resets, **Esc** exits; AI traffic reacts to the
+  player but the simulation is untouched.
+- Leaving the map edge turns the car back; no roads → `msg.walk.noRoad`.
+- The walk ↔ drive switch is **cut in v1** (owner answer): two separate modes.
 
-FINISHING PIECE C-2.2.3:
-- Run lint, `tsc -b`, unit tests, browser tests and build; fix every console error.
-- Set C-2.2.3 to "done" in docs/phases/phase-2.md; update docs/PROGRESS.md and docs/DECISIONS.md.
-- Copy this file to docs/prompts/old/2026-MM-DD-phase-2-piece-C-2.2.3.md, then rewrite
-  docs/prompts/NEXT_SESSION_PROMPT.md for C-2.2.4 (height profile; Sonnet).
-- Reply: what was built (short bullets), tests run, what is next, and "The prompt for the
-  next session is in docs/prompts/NEXT_SESSION_PROMPT.md."
-- At step 2.6 only: reference comparison (docs/standards/REFERENCE_COMPARISON.md →
-  docs/reviews/phase-2-vs-reference.md), specs marked "tested (Phase 2 slice)", the full
-  "Phase 2 done" report, and a Phase 3 prompt.
-```
+### 3. Rules that still hold
+
+- Every player-facing string is an i18n key with original wording; every number lives in a data file.
+- English only until the MVP (end of Phase 16).
+- **Never commit or push** until the owner says "yes" for that commit; do not fold the uncommitted 15A,
+  weather and tourism work into your commits.
+- Every piece still gets tests for every rule, variant row and lifecycle transition, the play-test-fix
+  loop at 1440 px and 375 px, a `docs/reviews/<piece>-for-claude-review.md` note, a
+  `docs/reviews/CLAUDE_TEST_QUEUE.md` row, an "unreviewed" mark as appropriate, and a ticked row in
+  `docs/phases/phase-15.md`.
+- Before the "Phase 15 done" report: `docs/reviews/phase-15-vs-reference.md`.
+- Finish by updating `docs/specs/README.md` statuses, `docs/PROGRESS.md` and `docs/DECISIONS.md`, and
+  rewriting this file for Phase 16.
+
+## Open items carried in (do not lose them)
+
+- **Uncommitted, each waiting for its own "yes":** the 15A steps and gap pass, the weather commits' work,
+  and tourism (save 27).
+- **Tourism gaps:** the §6 decorative tour buses are not built (they need extra vehicles in the Phase 11
+  stream); rail/harbour/airport access waits for Phase 11B; a hotel's capacity is both beds and staff
+  (owner to confirm); cleanliness costs up to 10 points before a landfill exists; the Tourism tab's frame
+  cost in a 3,000-building city was not measured; tourism income is on the day record but not in the
+  budget chart's tooltip.
+- **Weather gaps:** Tough × 1.25 effect strength, forced scenario weather, the season sun-height factor
+  and ploughed roads are in the data but not read (`seasons-weather.md` §18).
+- **Assumed, owner to confirm:** the eleven Phase 14 PROPOSED numbers signed by "go"; Continue opens the
+  album; a Sandbox city never raises the numbers stats; the album thumbnail is a top-down drawing;
+  `ending` / `approvalRun` sit at the top level of the save; a city is taken over at most once; a hotel's
+  capacity is its beds and its staff.
+- Recorded baseline browser failures stand (`p36-hunt` ×2, the Phase 3 "is finished" toast,
+  `phase6.spec.ts:540`); the whole browser suite has not been re-run since Phase 12.
+- Phase 13, Phase 14, all of 15A and the weather and tourism pieces are **unreviewed by Claude**; the rows
+  are in `docs/reviews/CLAUDE_TEST_QUEUE.md`.
+
+**Ask for the 5-line plan and the owner's "go" before coding.** End the session with the "Phase 15 done"
+report (or a "walk/drive done" half-report if the phase is not finished), the spec statuses updated, and
+this file rewritten for whatever comes next.

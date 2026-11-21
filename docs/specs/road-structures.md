@@ -1,6 +1,6 @@
 # Road Structures: Bridges, Viaducts, Tunnels
 
-Status: approved · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
+Status: tested (Phase 2 slice; Wrecked spans are Phase 10) · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · Related: [roads](roads.md), [junctions](junctions.md), [terrain](terrain.md)
 
 > **Reference check (2026-11-13, research guide section 3g):** approved spec unchanged. Reference observations: level +1 builds an overpass on pillars and level −1 builds a tunnel **even on flat ground** (matches our level-stepper rule); the reference picks the **bridge look by road type and style** (pedestrian bridge for pedestrian streets, rural bridge for dirt roads), while our approved rule picks it by **span**. No span-limit message appeared for a long water-side stretch.
 > **Owner decision (2026-11-13): keep our stricter rules.** The reference differences below are kept for information only; the rules in this spec stay as approved.
@@ -28,6 +28,7 @@ Let roads cross water, valleys and hills, and pass over or under other roads. Th
 | Tunnel deeper than 40 m or longer than 1 km | `msg.structures.tunnelLimit` → "That tunnel is too deep or too long." |
 | Tunnel portal on a slope steeper than 35 % | `msg.structures.portalSteep` → "The tunnel entrance needs flatter ground." |
 | Two structures crossing at the same level | `msg.structures.sameLevel` → "Roads at the same height must meet at a junction." |
+| Two structures crossing under one structure's clearance (0.5 m to 6 m apart, so the decks cut through each other) | `msg.structures.bridgeClearance` → "Two decks need {metres} m between them to cross. Raise one of them, or leave a gap." |
 | Ramp would not fit before a junction | `msg.structures.rampTooShort` → "Not enough room to ramp down before the junction." |
 | Not enough money / locked | standard money and unlock messages |
 

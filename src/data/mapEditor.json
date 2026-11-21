@@ -1,0 +1,30 @@
+{
+  "sizes": [128, 256, 384],
+  "defaultSize": 128,
+  "blankHeight": 8,
+  "nameMax": 48,
+  "descriptionMax": 280,
+  "maxTags": 3,
+  "tags": [
+    "map.tag.river",
+    "map.tag.flat",
+    "map.tag.farmland",
+    "map.tag.hills",
+    "map.tag.forest",
+    "map.tag.coast",
+    "map.tag.beach",
+    "map.tag.lakes"
+  ],
+  "libraryCap": 50,
+  "startMoney": {
+    "min": 20000,
+    "max": 200000
+  },
+  "maxFileBytes": {
+    "128": 1048576,
+    "256": 3145728,
+    "384": 6291456
+  },
+  "format": "terranova.map",
+  "mapFormat": 1
+}

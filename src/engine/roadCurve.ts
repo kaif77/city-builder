@@ -194,6 +194,203 @@ export function shapeCells(size: number, a: Pt, b: Pt, mid: Pt | null, widthCell
   return { cells, outside };
 }
 
+// ---- Pencil trail (step 2.2.3) ---------------------------------------------
+
+/** One fitted stretch of a pencil trail: a straight line, or an arc through `mid` (a point ON it). */
+export interface TrailPiece {
+  from: Pt;
+  to: Pt;
+  mid: Pt | null;
+}
+
+export interface PencilFit {
+  pieces: TrailPiece[];
+  /** Total turn of the fitted arcs, in degrees. */
+  turnDegrees: number;
+  /** Tightest fitted arc radius in metres (Infinity when the trail is all straight). */
+  minRadius: number;
+}
+
+export interface PencilConstants {
+  /** Trail points closer together than this are dropped before smoothing. */
+  pointSpacingMeters: number;
+  /** How many smoothing passes over the trail (ends stay where they are). */
+  smoothPasses: number;
+  /** The furthest a trail point may sit from the fitted line or arc (metres). */
+  toleranceMeters: number;
+  /** Longest fitted stretch, so one drag never makes a very long arc. */
+  maxPieceMeters: number;
+}
+
+/** Drop trail points closer than `spacing` to the one kept before them; the two ends always stay. */
+export function decimateTrail(points: Pt[], spacing: number = CELL_METERS): Pt[] {
+  if (points.length <= 2) return points.map((point) => ({ x: point.x, z: point.z }));
+  const kept: Pt[] = [{ x: points[0].x, z: points[0].z }];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const last = kept[kept.length - 1];
+    if (Math.hypot(points[i].x - last.x, points[i].z - last.z) >= spacing - 1e-6) kept.push({ x: points[i].x, z: points[i].z });
+  }
+  const end = points[points.length - 1];
+  while (kept.length > 1 && Math.hypot(end.x - kept[kept.length - 1].x, end.z - kept[kept.length - 1].z) < 1e-6) kept.pop();
+  kept.push({ x: end.x, z: end.z });
+  return kept;
+}
+
+/** Round the staircase off a trail: a binomial average over the inner points, ends fixed. */
+export function smoothTrail(points: Pt[], passes: number): Pt[] {
+  let current = points.map((point) => ({ x: point.x, z: point.z }));
+  for (let pass = 0; pass < passes; pass += 1) {
+    if (current.length < 3) return current;
+    const next = current.map((point) => ({ x: point.x, z: point.z }));
+    for (let i = 1; i < current.length - 1; i += 1) {
+      next[i] = {
+        x: (current[i - 1].x + 2 * current[i].x + current[i + 1].x) / 4,
+        z: (current[i - 1].z + 2 * current[i].z + current[i + 1].z) / 4,
+      };
+    }
+    current = next;
+  }
+  return current;
+}
+
+/** Distance from a point to the nearest part of a polyline. */
+function distanceToPath(point: Pt, path: Pt[]): number {
+  let best = Infinity;
+  for (let i = 1; i < path.length; i += 1) best = Math.min(best, distanceToSegment(point.x, point.z, path[i - 1], path[i]));
+  return best;
+}
+
+/**
+ * The tightest bend of a pencil trail: the smallest circle through three points in a row of the
+ * smoothed trail. This is the radius rule's measure of "how tight is this trail", independent of
+ * how the trail is later cut into pieces.
+ */
+export function trailTightestBend(points: Pt[], constants: PencilConstants): { radius: number; at: Pt | null } {
+  const trail = smoothTrail(decimateTrail(points, constants.pointSpacingMeters), constants.smoothPasses);
+  let radius = Infinity;
+  let at: Pt | null = null;
+  for (let i = 1; i < trail.length - 1; i += 1) {
+    const arc = arcThrough(trail[i - 1], trail[i], trail[i + 1]);
+    if (arc && arc.radius < radius) {
+      radius = arc.radius;
+      at = trail[i];
+    }
+  }
+  return { radius, at };
+}
+
+/** One stretch of the trail, split in half while it strays further than `tolerance` from a line or arc. */
+function fitSpan(trail: Pt[], i: number, j: number, tolerance: number, depth: number): TrailPiece[] {
+  const from = trail[i];
+  const to = trail[j];
+  const midIndex = i + Math.floor((j - i) / 2);
+  const mid = midIndex > i && midIndex < j && arcThrough(from, trail[midIndex], to) ? trail[midIndex] : null;
+  const path = mid ? centrePath(from, to, mid, 2) : [from, to];
+  const follows = trail.slice(i, j + 1).every((point) => distanceToPath(point, path) <= tolerance);
+  if (follows || depth >= 4 || j - i < 2) return [{ from, to, mid }];
+  const half = i + Math.floor((j - i) / 2);
+  return [...fitSpan(trail, i, half, tolerance, depth + 1), ...fitSpan(trail, half, j, tolerance, depth + 1)];
+}
+
+/** Length of a fitted piece in metres. */
+export function pieceLength(piece: TrailPiece): number {
+  if (piece.mid) {
+    const arc = arcThrough(piece.from, piece.mid, piece.to);
+    if (arc) return arc.length;
+  }
+  return Math.hypot(piece.to.x - piece.from.x, piece.to.z - piece.from.z);
+}
+
+/**
+ * Fit a pencil trail with short straights and arcs: smooth the trail, put an anchor every couple of
+ * points, and follow the trail between anchors with a line or a three-point arc (a span that strays
+ * too far is split). A last stretch shorter than `minPieceMeters` is absorbed by the one before it.
+ * The trail is always read from its lower end, so a drag drawn the other way gives the same road.
+ */
+export function fitPencilTrail(points: Pt[], constants: PencilConstants, minPieceMeters = 0): PencilFit {
+  const empty: PencilFit = { pieces: [], turnDegrees: 0, minRadius: Infinity };
+  if (points.length < 2) return empty;
+  const last = points[points.length - 1];
+  const reversed = last.x < points[0].x || (last.x === points[0].x && last.z < points[0].z);
+  const ordered = reversed ? [...points].reverse() : points;
+  const trail = smoothTrail(decimateTrail(ordered, constants.pointSpacingMeters), constants.smoothPasses);
+  if (trail.length < 2) return empty;
+  // An anchor every couple of trail points: the road follows the trail without a piece per step.
+  const anchorSpacing = Math.max(constants.pointSpacingMeters, Math.min(constants.maxPieceMeters, constants.pointSpacingMeters * 2));
+  const anchors: number[] = [0];
+  let travelled = 0;
+  for (let i = 1; i < trail.length - 1; i += 1) {
+    travelled += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z);
+    if (travelled >= anchorSpacing) {
+      anchors.push(i);
+      travelled = 0;
+    }
+  }
+  anchors.push(trail.length - 1);
+  // Smoothing can pull the last point close to the one before, which would leave a stub shorter than
+  // the smallest road. Drop that anchor so the last piece takes the stub in (Claude review F1).
+  const gap = (a: number, b: number) => Math.hypot(trail[a].x - trail[b].x, trail[a].z - trail[b].z);
+  while (anchors.length > 2 && gap(anchors[anchors.length - 2], anchors[anchors.length - 1]) < minPieceMeters) {
+    anchors.splice(anchors.length - 2, 1);
+  }
+  const fitted: TrailPiece[] = [];
+  for (let k = 0; k < anchors.length - 1; k += 1) {
+    fitted.push(...fitSpan(trail, anchors[k], anchors[k + 1], constants.toleranceMeters, 0));
+  }
+  const pieces = fitted;
+  let turnDegrees = 0;
+  let minRadius = Infinity;
+  for (const piece of pieces) {
+    const arc = piece.mid ? arcThrough(piece.from, piece.mid, piece.to) : null;
+    if (!arc) continue;
+    turnDegrees += arc.turnDegrees;
+    minRadius = Math.min(minRadius, arc.radius);
+  }
+  const final = reversed ? pieces.reverse().map((piece) => ({ from: piece.to, to: piece.from, mid: piece.mid })) : pieces;
+  return { pieces: final, turnDegrees, minRadius };
+}
+
+/** Where two straight stretches meet, if they do (a shared end point alone is not a meeting). */
+function segmentsCross(a1: Pt, a2: Pt, b1: Pt, b2: Pt): Pt | null {
+  const r = { x: a2.x - a1.x, z: a2.z - a1.z };
+  const s = { x: b2.x - b1.x, z: b2.z - b1.z };
+  const denom = r.x * s.z - r.z * s.x;
+  const q = { x: b1.x - a1.x, z: b1.z - a1.z };
+  if (Math.abs(denom) < 1e-9) {
+    // Parallel: only a problem when the two stretches lie on top of each other.
+    if (Math.abs(q.x * r.z - q.z * r.x) > 1e-6) return null;
+    const rr = r.x * r.x + r.z * r.z;
+    if (rr < 1e-12) return null;
+    const t0 = (q.x * r.x + q.z * r.z) / rr;
+    const t1 = t0 + (s.x * r.x + s.z * r.z) / rr;
+    const low = Math.max(0, Math.min(t0, t1));
+    const high = Math.min(1, Math.max(t0, t1));
+    if (high - low < 1e-6) return null;
+    const t = (low + high) / 2;
+    return { x: a1.x + r.x * t, z: a1.z + r.z * t };
+  }
+  const t = (q.x * s.z - q.z * s.x) / denom;
+  const u = (q.x * r.z - q.z * r.x) / denom;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { x: a1.x + r.x * t, z: a1.z + r.z * t };
+}
+
+/** The first place a fitted trail runs into itself, or null. Neighbouring pieces share one end, so they are skipped. */
+export function firstTrailCrossing(pieces: TrailPiece[]): Pt | null {
+  const paths = pieces.map((piece) => (piece.mid ? centrePath(piece.from, piece.to, piece.mid, 2) : [piece.from, piece.to]));
+  for (let i = 0; i < paths.length; i += 1) {
+    for (let j = i + 2; j < paths.length; j += 1) {
+      for (let a = 1; a < paths[i].length; a += 1) {
+        for (let b = 1; b < paths[j].length; b += 1) {
+          const hit = segmentsCross(paths[i][a - 1], paths[i][a], paths[j][b - 1], paths[j][b]);
+          if (hit) return hit;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /** Unit direction of an edge at its first or last end, pointing away from the edge (for joins). */
 export function endDirection(a: Pt, b: Pt, mid: Pt | null, atFrom: boolean): Pt {
   const path = centrePath(a, b, mid);

@@ -176,10 +176,15 @@ describe('drawing a straight road', () => {
     expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.protected' });
   });
 
-  it('refuses water (bridges come in step 2.4)', () => {
+  it('builds a bridge over water instead of refusing (C-2.4)', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }] });
     const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
+    // Water level 9.5 m plus the 6 m clearance from structures.json.
+    expect(plan.deckMeters).toBeCloseTo(15.5, 1);
+    // 8 tiles at 65 Coins, plus two more tile-prices on the one water tile (bridge multiplier 3).
+    expect(plan.cost).toBe(650);
   });
 
   it('refuses a wide road whose second row hits a building', () => {
@@ -292,19 +297,70 @@ describe('snapping', () => {
     expect(world.roads.nodes.size).toBe(2);
   });
 
+  it('a road started on the empty cell beside a road end joins it (the 8 m cell beats the 6 m reach)', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);
+    // The next cell along is empty ground, and its centre is 8 m from the road end.
+    expect(world.roads.edgesAtCell(world.cellIndex(9, 5))).toHaveLength(0);
+    const snap = snapPoint(world, { x: 9, z: 5 });
+    expect(snap.kind).toBe('node');
+    expect(snap.x).toBe(68); // the centre of cell 8: (8 + 0.5) × 8 m
+  });
+
+  it('two cells away from a road end stays free ground', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);
+    expect(snapPoint(world, { x: 10, z: 5 }).kind).toBe('free');
+  });
+
+  it('filling a one-cell gap from the empty cell joins both roads into one chain', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, 'street', [2, 5], [8, 5]);   // road A ends at the centre of cell 8
+    build(world, 'street', [10, 5], [16, 5]); // road B starts at the centre of cell 10
+    expect(world.roads.edgesAtCell(world.cellIndex(9, 5))).toHaveLength(0);
+    expect(world.roads.edges.size).toBe(2);
+
+    // Dragging from the empty cell onto road B fills the gap and joins A as well.
+    const { plan } = build(world, 'street', [9, 5], [10, 5]);
+    expect(Math.round(plan.lengthMeters)).toBe(16);
+    expect(world.roads.edges.size).toBe(3);
+    expect(world.roads.nodes.size).toBe(4);
+    expect(world.roadCells.has(world.cellIndex(9, 5))).toBe(true);
+
+    // Walk the graph: all three pieces (and so both roads) are reachable from one end.
+    const edges = [...world.roads.edges.values()];
+    const byNode = new Map<string, string[]>();
+    for (const edge of edges) {
+      byNode.set(edge.from, [...(byNode.get(edge.from) ?? []), edge.to]);
+      byNode.set(edge.to, [...(byNode.get(edge.to) ?? []), edge.from]);
+    }
+    const seen = new Set([edges[0].from]);
+    const queue = [edges[0].from];
+    while (queue.length > 0) {
+      const id = queue.shift() as string;
+      for (const next of byNode.get(id) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+    expect(seen.size).toBe(4);
+  });
+
   it('free ground is not snapped', () => {
     const world = flatWorld({ size: 32 });
     expect(snapPoint(world, { x: 4, z: 4 })).toMatchObject({ kind: 'free', x: 36, z: 36 });
   });
 
-  it('refuses to run along an existing road far from the join point', () => {
+  it('finishing the far half of a crossing completes the junction (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [2, 5], [20, 5]);
-    const plan = planRoad(world, 'street', { x: 10, z: 5 }, { x: 10, z: 12 }, OPTS);
-    expect(plan.allowed).toBe(true);
-    const through = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
-    expect(through).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
-    expect(through.badTiles?.length).toBeGreaterThan(0);
+    build(world, 'street', [10, 5], [10, 12]);
+    expect(world.roads.edges.size).toBe(3); // the road row split in two, plus the stub
+    build(world, 'street', [10, 2], [10, 5]);
+    expect(world.roads.edges.size).toBe(4); // the stub is finished: a full four-arm crossing
+    const crossing = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 4);
+    expect(crossing).toBeDefined();
   });
 });
 
@@ -330,8 +386,11 @@ describe('hover preview (green and red, before any click)', () => {
     expect(previewForTool('road', { x: 6, z: 9 }, world, opts).reasonKey).toBe('msg.place.protected');
   });
 
-  it('red over water', () => {
-    expect(previewForTool('road', { x: 17, z: 3 }, world, opts).reasonKey).toBe('msg.place.water');
+  it('green over water, with the bridge price (C-2.4)', () => {
+    const result = previewForTool('road', { x: 17, z: 3 }, world, opts);
+    expect(result.allowed).toBe(true);
+    expect(result.road?.structure).toBe('bridge');
+    expect(result.road?.cost).toBe(195);
   });
 
   it('H-09 / H-10 money below the least a street can cost is red, exactly enough is green (P2-B-07: one number everywhere)', () => {
@@ -433,11 +492,14 @@ describe('C-2.2a: a refused drag marks only the bad cells', () => {
     expect(plan.badTiles).toEqual([{ x: 5, z: 5 }, { x: 8, z: 5 }]);
   });
 
-  it('water: only the wet cells are bad', () => {
-    const world = flatWorld({ size: 32, water: [{ x: 6, z: 5 }, { x: 7, z: 5 }] });
-    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 10, z: 5 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual([{ x: 6, z: 5 }, { x: 7, z: 5 }]);
+  it('water: a span longer than the type allows marks the wet cells bad', () => {
+    const water = Array.from({ length: 15 }, (_, i) => ({ x: 6 + i, z: 5 }));
+    const world = flatWorld({ size: 32, water });
+    const plan = planRoad(world, 'street', { x: 2, z: 5 }, { x: 26, z: 5 }, OPTS);
+    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.spanTooLong' });
+    expect(new Set(plan.badTiles?.map((cell) => `${cell.x},${cell.z}`))).toEqual(
+      new Set(water.map((cell) => `${cell.x},${cell.z}`)),
+    );
   });
 
   it('green case unchanged: an allowed drag has no bad tiles', () => {
@@ -454,12 +516,14 @@ describe('C-2.2a: a refused drag marks only the bad cells', () => {
     expect(plan.badTiles).toBeUndefined();
   });
 
-  it('crossing an existing road gets the interim reason, with the crossed cells bad; a building beats it', () => {
+  it('a crossing builds a junction: the crossed road is split and both halves kept (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [2, 5], [20, 5]);
-    const plan = planRoad(world, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
-    expect(plan.badTiles?.every((cell) => cell.z === 5)).toBe(true);
+    build(world, 'street', [10, 2], [10, 12]);
+    // The road row is cut at the crossing: two halves, plus the two new stretches.
+    expect(world.roads.edges.size).toBe(4);
+    const crossing = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 4);
+    expect(crossing).toBeDefined();
     const mixed = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 10, 8)] });
     build(mixed, 'street', [2, 5], [20, 5]);
     expect(planRoad(mixed, 'street', { x: 10, z: 2 }, { x: 10, z: 12 }, OPTS)).toMatchObject({
@@ -546,6 +610,31 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.change?.addEdges).toHaveLength(1);
   });
 
+  it('a corner tighter than the road is wide runs straight into it, instead of curling', () => {
+    const world = flatWorld({ size: 32 });
+    // A four-lane drag that ends one cell off its line: the second leg is 8 m, less than the road is
+    // wide, so it cannot be rounded. It used to curl round an 8 m arc and read as a circle at the
+    // end of the road (owner report 2026-11-16).
+    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 12, z: 11 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.curve).toBeUndefined();
+    expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(0);
+    const command = roadCommand(world, plan);
+    expect(command).not.toBeNull();
+    if (command) new CommandBus().execute(command);
+    expect(world.roads.edges.size).toBe(2);
+    expect([...world.roads.edges.values()].some((edge) => edge.curve)).toBe(false);
+  });
+
+  it('still rounds a corner that has room for the road width', () => {
+    const world = flatWorld({ size: 32 });
+    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 12, z: 16 }, L);
+    expect(plan.allowed).toBe(true);
+    expect(plan.curve?.turnDegrees).toBe(90);
+    expect(plan.curve?.radius ?? 0).toBeGreaterThanOrEqual(roadType('fourLane')?.widthCells ?? 2);
+    expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(1);
+  });
+
   it('a diagonal drag is two legs with a rounded corner, priced and undone as one road', () => {
     const world = flatWorld({ size: 32 });
     const before = world.treasury as number;
@@ -591,12 +680,11 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.tiles.length).toBeGreaterThan(10);
   });
 
-  it('water on either leg is red on the wet cells only', () => {
+  it('water on either leg is bridged, not refused (C-2.4)', () => {
     const world = flatWorld({ size: 32, water: [{ x: 6, z: 3 }, { x: 12, z: 7 }] });
     const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 8 }, L);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual(expect.arrayContaining([{ x: 6, z: 3 }, { x: 12, z: 7 }]));
-    expect(plan.badTiles).toHaveLength(2);
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
   });
 
   it('money is checked on the whole L, not leg by leg', () => {
@@ -617,11 +705,20 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
     expect(plan.lengthMeters).toBeCloseTo(Math.hypot(80, 40), 5);
   });
 
-  it('an L whose corner lands on the side of a road is refused for now (junctions are step 2.3)', () => {
+  it('an L whose corner lands on the side of a road builds a T junction there (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
     build(world, 'street', [12, 2], [12, 14]);
     const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 12, z: 9 }, L);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.crossingLater' });
+    expect(plan.allowed).toBe(true);
+    const command = roadCommand(world, plan);
+    expect(command).not.toBeNull();
+    new CommandBus().execute(command as NonNullable<typeof command>);
+    // The first leg runs straight to the corner (no rounding) and cuts the road column there;
+    // the second leg runs along the column, which is already road, so it adds nothing.
+    expect(world.roads.edges.size).toBe(3); // the road column split in two, plus the first leg
+    const junction = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 3);
+    expect(junction).toBeDefined();
+    expect(junction && Math.abs(junction.x - 100) < 1 && Math.abs(junction.z - 44) < 1).toBe(true);
   });
 
   it('the hover preview carries the leg lengths and the same red cells while dragging', () => {

@@ -1,0 +1,76 @@
+{
+  "_note": "tutorial.md §19: one row per approved step, with the signal that completes it and where Show me points. Text lives in en.json; the order here is the order the card walks.",
+  "guide": "guide",
+  "steps": [
+    {
+      "id": "look",
+      "signals": ["look"],
+      "titleKey": "tutorial.steps.look.title",
+      "textKey": "tutorial.steps.look.text",
+      "show": { "panel": null, "selector": "[data-quality]" }
+    },
+    {
+      "id": "street",
+      "signals": ["road"],
+      "titleKey": "tutorial.steps.street.title",
+      "textKey": "tutorial.steps.street.text",
+      "show": { "panel": "roads", "selector": "[data-category=\"roads\"]" }
+    },
+    {
+      "id": "homes",
+      "signals": ["homes"],
+      "titleKey": "tutorial.steps.homes.title",
+      "textKey": "tutorial.steps.homes.text",
+      "show": { "panel": "zones", "selector": "[data-category=\"zones\"]" }
+    },
+    {
+      "id": "power",
+      "signals": ["power"],
+      "titleKey": "tutorial.steps.power.title",
+      "textKey": "tutorial.steps.power.text",
+      "show": { "panel": "utilities", "selector": "[data-category=\"utilities\"]" }
+    },
+    {
+      "id": "water",
+      "signals": ["water", "sewage"],
+      "titleKey": "tutorial.steps.water.title",
+      "textKey": "tutorial.steps.water.text",
+      "show": { "panel": "utilities", "selector": "[data-category=\"utilities\"]" }
+    },
+    {
+      "id": "speed",
+      "signals": ["speed"],
+      "titleKey": "tutorial.steps.speed.title",
+      "textKey": "tutorial.steps.speed.text",
+      "show": { "panel": null, "selector": "[data-testid=\"speed-2\"]" }
+    },
+    {
+      "id": "budget",
+      "signals": ["budget"],
+      "titleKey": "tutorial.steps.budget.title",
+      "textKey": "tutorial.steps.budget.text",
+      "show": { "panel": "budget", "selector": "[data-testid=\"money\"]" }
+    },
+    {
+      "id": "school",
+      "signals": ["school"],
+      "titleKey": "tutorial.steps.school.title",
+      "textKey": "tutorial.steps.school.text",
+      "show": { "panel": "services", "selector": "[data-category=\"services\"]" }
+    },
+    {
+      "id": "approval",
+      "signals": ["approval"],
+      "titleKey": "tutorial.steps.approval.title",
+      "textKey": "tutorial.steps.approval.text",
+      "show": { "panel": "advisors", "selector": "[data-testid=\"rail-advisors\"]" }
+    },
+    {
+      "id": "style",
+      "signals": ["style"],
+      "titleKey": "tutorial.steps.style.title",
+      "textKey": "tutorial.steps.style.text",
+      "show": { "panel": "districts", "selector": "[data-testid^=\"district-style-\"]" }
+    }
+  ]
+}

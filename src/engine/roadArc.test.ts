@@ -97,14 +97,17 @@ describe('F-02 / F-08: a refused or priced L carries both legs', () => {
     expect(plan.trees).toHaveLength(1);
     expect(plan.legLengths).toEqual([80, 40]);
   });
-  it('the corner-on-a-road refusal reports a real length and price', () => {
+  it('an L built onto a road side still reports a real length and price (C-2.3: it builds a T)', () => {
     const world = flatWorld({ size: 32 });
     const side = planRoad(world, 'street', { x: 12, z: 2 }, { x: 12, z: 14 }, OPTS);
     execute(world, side);
     const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 12, z: 9 }, L);
-    expect(plan.reasonKey).toBe('msg.roads.crossingLater');
+    expect(plan.allowed).toBe(true);
     expect(plan.lengthMeters).toBeGreaterThan(0);
     expect(plan.cost).toBeGreaterThan(0);
+    execute(world, plan);
+    const junction = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 3);
+    expect(junction).toBeDefined();
   });
   it('a tree on the road is priced once however many pieces touch it', () => {
     const trees = [tree(12, 3)];
@@ -281,11 +284,11 @@ describe('Arc: three points', () => {
     expect(plan.badTiles).toEqual([{ x: 12, z: 12 }]);
   });
 
-  it('water under the arc is red on the wet cells', () => {
+  it('water under the arc is bridged, not refused (C-2.4)', () => {
     const world = flatWorld({ size: 48, water: [{ x: 12, z: 12 }] });
     const plan = planRoadShape(world, 'street', start, end, ARC(mid));
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.place.water' });
-    expect(plan.badTiles).toEqual([{ x: 12, z: 12 }]);
+    expect(plan.allowed).toBe(true);
+    expect(plan.structure).toBe('bridge');
   });
 
   it('a refused arc still shows its length and price', () => {

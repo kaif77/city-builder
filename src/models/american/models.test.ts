@@ -140,13 +140,44 @@ describe('code-built American Hometown models', () => {
     'us-playground': ['swing-seat', 'slide', 'climbing-frame', 'sand', 'see-saw', 'spring-rider', 'picket', 'bench'],
     'us-town-green': ['bandstand-base', 'bandstand-roof', 'baluster', 'cupola', 'bench', 'flower-bed', 'hedge', 'lamp-head'],
     'us-picnic-grove': ['picnic-table', 'shelter-slab', 'roof', 'grill', 'car-park', 'car', 'bin', 'trunk'],
-    'us-ball-field': ['outfield', 'infield', 'base', 'mound', 'fence', 'foul-pole', 'bleachers', 'bleacher-seat', 'light-tower'],
+    'us-reed-library': ['column', 'pediment', 'cupola', 'lintel', 'keystone', 'book-return', 'bench', 'step'],
+  'us-quad-hall': ['tower', 'spire', 'clock', 'column', 'pediment', 'wing', 'fountain-basin', 'path', 'bench'],
+  'us-county-hospital': ['facade', 'atrium-glass', 'canopy', 'helipad', 'helipad-mark', 'ambulance-bay', 'ambulance', 'plant-room'],
+  'us-precinct-headquarters': ['facade', 'entrance-glass', 'canopy', 'garage-wing', 'roll-up-door', 'patrol-car', 'fence', 'beacon'],
+  'us-fire-command': ['engine-door', 'open-bay', 'fire-engine', 'hose-tower', 'tower-platform', 'ladder-rung', 'wall-lamp', 'hydrant'],
+  'us-rest-hill-cemetery': ['fence-post', 'gate-pier', 'gate-arch', 'headstone', 'headstone-top', 'cupola', 'cypress', 'path', 'bench'],
+  'us-quiet-grove-crematorium': ['column', 'porch-roof', 'stack', 'stack-cap', 'pool-water', 'bench', 'car', 'path'],
+  'us-painted-pony-carousel': ['deck', 'post', 'roof', 'finial', 'pony', 'pony-body', 'booth', 'pole', 'bench'],
+  'us-willow-bend-farm': ['roof:gambrel', 'sliding-door', 'hayloft-door', 'weathervane', 'fence-post', 'animal', 'hay-bale', 'trough', 'pond-water', 'scarecrow-post'],
+  'us-harvest-market': ['stall-post', 'canopy', 'counter', 'crate', 'produce', 'pumpkin', 'light-pole', 'bulb', 'bench'],
+  'us-sunfield-solar-farm': ['panel', 'panel-frame', 'post', 'rail', 'control-building', 'inverter', 'transformer', 'insulator', 'fence'],
+  'us-iron-ridge-coal-plant': ['boiler-house', 'turbine-hall', 'stack', 'stack-band', 'smoke', 'coal-pile', 'conveyor', 'wagon', 'transformer', 'pylon-leg'],
+  'us-stillwater-dam': ['dam-body', 'crest', 'spillway-pier', 'spillway-gate', 'spill-water', 'powerhouse', 'penstock', 'transformer', 'rail'],
+  'us-gridline-substation': ['transformer', 'cooling-fin', 'insulator', 'gantry-leg', 'gantry-beam', 'control-hut', 'cable-tray', 'fence', 'beacon'],
+  'us-springhead-well': ['walls', 'vent-stack', 'basin', 'basin-water', 'spout', 'pressure-tank', 'pipe', 'valve-wheel', 'picket'],
+  'us-riverbank-intake': ['intake-block', 'screen-bar', 'pump-house', 'pipe', 'valve-wheel', 'jetty', 'crane-beam', 'river', 'bollard'],
+  'us-clearwell-waterworks': ['filter-basin', 'basin-water', 'clarifier', 'clearwell-tank', 'tank-band', 'chemical-drum', 'pipe', 'pump-kiosk', 'ladder-rung'],
+  'us-headwall-outfall': ['headwall', 'outfall-pipe', 'flap-gate', 'screening-chamber', 'grating', 'manhole', 'riprap', 'control-kiosk'],
+  'us-neighbourhood-treatment': ['clarifier', 'sweep-arm', 'aeration-basin', 'foam', 'operations-building', 'blower-shed', 'pipe', 'fence'],
+  'us-lagoon-ponds': ['lagoon-berm', 'lagoon-water', 'aerator', 'aerator-motor', 'outlet-weir', 'pipe', 'pump-kiosk', 'reeds', 'fence'],
+  'us-second-life-recycling': ['sorting-hall', 'sawtooth', 'roll-up-door', 'bale', 'skip', 'bottle-bank', 'baler', 'weighbridge', 'truck'],
+  'us-cinder-hill-incinerator': ['tipping-hall', 'bay-door', 'boiler-house', 'flue-vessel', 'stack', 'stack-band', 'smoke', 'turbine-shed', 'transformer', 'truck'],
+  'us-ironstone-mine': ['headframe-leg', 'winding-wheel', 'rope', 'engine-house', 'ore-hopper', 'conveyor', 'ore-stockpile', 'adit-opening', 'rail', 'mine-cart'],
+  'us-prairie-oil-well': ['pumpjack', 'walking-beam', 'horse-head', 'counterweight', 'storage-tank', 'catwalk', 'flowline', 'pump-house', 'car-body'],
+  'us-timberline-plot': ['conifer', 'seedling', 'logging-track', 'log', 'log-truck', 'cabin', 'tower-leg', 'lookout-cab', 'beacon'],
+  'us-plowland-farm': ['field', 'crop-row', 'wheat-row', 'furrow', 'barn', 'silo', 'windmill-leg', 'windmill-wheel', 'tractor', 'hay-roll'],
+  'us-cedar-creek-sawmill': ['mill-wall', 'saw-bench', 'saw-blade', 'debarker', 'cyclone', 'log', 'lumber-stack', 'sticker', 'loader', 'truck'],
+  'us-harbor-point-refinery': ['column', 'column-band', 'platform', 'pipe', 'sphere-tank', 'tank', 'floating-roof', 'flare-stack', 'flare-flame', 'loading-rack'],
+  'us-anvil-steel-works': ['furnace-shed', 'charging-door', 'baghouse-module', 'stack', 'cooling-tower', 'rolling-mill', 'gantry-leg', 'crane-bridge', 'scrap-pile', 'billet'],
+  'us-ball-field': ['outfield', 'infield', 'base', 'mound', 'fence', 'foul-pole', 'bleachers', 'bleacher-seat', 'light-tower'],
   };
 
-  it('covers every category of the MVP list with five buildings each', () => {
+  it('covers every category of the MVP list with at least five buildings each', () => {
     const counts: Record<string, number> = {};
     for (const entry of manifest.models) counts[entry.category] = (counts[entry.category] ?? 0) + 1;
-    expect(counts).toEqual({ housing: 5, shops: 5, offices: 5, industry: 5, services: 5, utilities: 5, landmarks: 5, parks: 5 });
+    for (const category of ['housing', 'shops', 'offices', 'industry', 'services', 'utilities', 'landmarks', 'parks']) {
+      expect(counts[category], category).toBeGreaterThanOrEqual(5);
+    }
   });
 
   it('keeps every landmark sign free of letters (signs are plain panels and shapes)', () => {

@@ -1,0 +1,11 @@
+{
+  "_note": "city-info-feed.md §2 and §20: seasonal goals with small rewards. Phase 8 built the panel and the data shape; Phase 12 (P-12.7) finished the engine in src/engine/quests.ts — Offered -> Active -> Done/Expired, one season every seasonDays game days, the reward paid once. goalType and goalValue are what the engine reads; goalKey stays the player's wording.",
+  "enabled": true,
+  "seasonDays": 30,
+  "quests": [
+    { "id": "springHomes", "season": "spring", "nameKey": "quests.springHomes.name", "goalKey": "quests.springHomes.goal", "rewardKey": "quests.springHomes.reward", "reward": 2500, "goalType": "homesAtLeast", "goalValue": 40, "built": true },
+    { "id": "summerJobs", "season": "summer", "nameKey": "quests.summerJobs.name", "goalKey": "quests.summerJobs.goal", "rewardKey": "quests.summerJobs.reward", "reward": 4000, "goalType": "jobsAtLeast", "goalValue": 300, "built": true },
+    { "id": "autumnSchools", "season": "autumn", "nameKey": "quests.autumnSchools.name", "goalKey": "quests.autumnSchools.goal", "rewardKey": "quests.autumnSchools.reward", "reward": 3000, "goalType": "populationAtLeast", "goalValue": 1200, "built": true },
+    { "id": "winterParks", "season": "winter", "nameKey": "quests.winterParks.name", "goalKey": "quests.winterParks.goal", "rewardKey": "quests.winterParks.reward", "reward": 2000, "goalType": "populationAtLeast", "goalValue": 800, "built": true }
+  ]
+}

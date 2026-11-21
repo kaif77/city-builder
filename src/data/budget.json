@@ -1,0 +1,115 @@
+{
+  "_note": "Every number the Phase 5 money rules use (P-5.1). Starting values the owner can tune; none live in code.",
+  "taxes": {
+    "defaultRate": 5,
+    "minRate": 0,
+    "maxRate": 30,
+    "angerAbove": 14,
+    "basePerPoint": 0.21,
+    "wealthMultiplier": {
+      "homes": 1,
+      "shops": 1.2,
+      "offices": 1.35,
+      "industry": 1.1
+    },
+    "approvalCurve": [
+      {
+        "rate": 0,
+        "approval": 6
+      },
+      {
+        "rate": 5,
+        "approval": 4
+      },
+      {
+        "rate": 9,
+        "approval": 0
+      },
+      {
+        "rate": 14,
+        "approval": -4
+      },
+      {
+        "rate": 20,
+        "approval": -14
+      },
+      {
+        "rate": 30,
+        "approval": -25
+      }
+    ]
+  },
+  "upkeep": {
+    "perResident": 0.05,
+    "perJob": 0.04,
+    "buildingByType": {
+      "homes": 0,
+      "shops": 1,
+      "offices": 1,
+      "industry": 2
+    }
+  },
+  "history": {
+    "_note": "P-5.7: the close keeps one record a day. Seven days make the line chart, a month is 30 days and twelve of them are the long history (budget-taxes spec \u00a72, \u00a77 and \u00a710).",
+    "days": 365,
+    "chartDays": 7,
+    "daysPerMonth": 30,
+    "months": 12
+  },
+  "failure": {
+    "secondWarningDays": 10,
+    "secondWarningApproval": -3,
+    "secondWarningCredit": -1
+  },
+  "funding": {
+    "_note": "P-5.3. A service's funding scales its daily charge and its coverage; below grumbleBelow residents grumble, and at 0 % the spec's approval penalty applies (approval.md \u00a72).",
+    "default": 100,
+    "min": 0,
+    "max": 100,
+    "grumbleBelow": 70,
+    "services": [
+      {
+        "id": "utilities",
+        "nameKey": "bank.funding.service.utilities",
+        "zeroPenalty": 0,
+        "built": true
+      },
+      {
+        "id": "roads",
+        "nameKey": "bank.funding.service.roads",
+        "zeroPenalty": 0,
+        "built": true
+      },
+      {
+        "id": "police",
+        "nameKey": "bank.funding.service.police",
+        "zeroPenalty": -2,
+        "built": true
+      },
+      {
+        "id": "fire",
+        "nameKey": "bank.funding.service.fire",
+        "zeroPenalty": -1,
+        "built": true
+      },
+      {
+        "id": "health",
+        "nameKey": "bank.funding.service.health",
+        "zeroPenalty": -3,
+        "built": true
+      },
+      {
+        "id": "education",
+        "nameKey": "bank.funding.service.education",
+        "zeroPenalty": -3,
+        "built": true
+      },
+      {
+        "id": "parks",
+        "nameKey": "bank.funding.service.parks",
+        "zeroPenalty": -2,
+        "built": true
+      }
+    ]
+  }
+}

@@ -291,3 +291,45 @@ Recorded in `docs/DECISIONS.md` (2026-11-15), `docs/specs/roads.md`, `docs/specs
   end bulb).
 - `docs/phases/phase-2.md`: add step 2.2a and the ADDED items above once the owner answers.
 - `docs/prompts/NEXT_SESSION_PROMPT.md`: point the next session at step 2.2a first, then 2.2.
+
+---
+
+## 2026-11-16 re-check (F-2.6)
+
+**The live side-by-side was not repeated.** cityrt.com now shows an account / anti-bot gate before the
+game; without the owner's account this session could only reach its landing page, so nothing was
+compared button-for-button. The 2026-11-15 table above stays the reference comparison for Phase 2.
+What follows is the level our build reached since, checked in our own running game (pictures
+`docs/reviews/img/f26-*.png`, notes `docs/reviews/f-2.6-bug-hunt.md`).
+
+Rows from section 3 that are now built (their "Step" landed):
+
+| Row | What changed in our build |
+| --- | --- |
+| C1 hover marker | Price per tile, a faint local grid and the size-safe frame (2.2a) |
+| C2/C11 water | Auto bridge, bridge price and name before the click (2.4) |
+| C3 live label | Tiles, turn angle, smallest radius and per-leg lengths (2.2) |
+| C4/C5/C6 shapes | Straight = L on the grid, Free, Arc, Pencil (2.2) |
+| C7 click / dead ends | "Too short" message; dead ends are the road's own width (owner decision 2026-11-16) |
+| C8 crossings | Four-arm junctions, T joins, crosswalks (2.3) |
+| C9/C10 logic | Junction surface, snaps into a road end or side (2.3) |
+| C12/C13 heights | Refusals mark only the bad cells; pill shows profile, level and a side view (2.2/2.2.4) |
+| C14 level under water | `msg.structures.tunnelWater` (2.4) |
+| C16 Esc | First Esc cancels the drag, second puts the tool away (2.2a) |
+| C17/C18 panel | Armed tile keeps its fill; the panel collapses to a strip (2.2a) |
+| C19/C20 feedback | "Road built · ◉ n" toast; undo names the road ("Undone: Road") (2.2a/2.5) |
+| C21/C22 city link | Starting road from the map edge; "Not linked to the city yet" warning (2.6) |
+| C23 roundabout | Two sizes × three islands, click again to remove (2.3) |
+| C24 surfaces | Six-surface picker in the settings row (2.5) — **Replace / Repaint still not built** |
+| C27/C28 look | Kerbs, lane paint, lamps, crosswalks, far-zoom edge line (2.5) |
+
+Still different by design or open:
+
+- C25 bridge style by span (owner decision) — unchanged.
+- C29 search box and the "More" tab (bus stop, power line) — later phases.
+- Replace / Repaint — the approved spec is silent; still an open question.
+- The reference's turning bulbs and side pads at road ends: the owner removed ours (2026-11-16).
+- Frame rate and phone feel were not compared this session (headless Chromium renders in software).
+
+**For C-2.6b:** repeat this live test with the owner's account and fill a fresh table; the phase is not
+done while a "below" row has no owner decision.

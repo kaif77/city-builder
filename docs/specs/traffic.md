@@ -1,6 +1,6 @@
 # Traffic & Vehicles
 
-Status: draft · Phase: 11 · Owner sign-off: ☐ · Related: [roads](roads.md), [junctions](junctions.md), [public-transport](public-transport.md), [approval](approval.md)
+Status: approved (2026-11-19, as written) · Phase: 11 · Owner sign-off: ☑ 2026-11-19 · Related: [roads](roads.md), [junctions](junctions.md), [public-transport](public-transport.md), [approval](approval.md)
 
 ## 1. Purpose
 Vehicles bring the city to life and turn road layouts into a puzzle: bad layouts cause jams that hurt commutes and approval.
@@ -61,7 +61,9 @@ Vehicle models meet the detail bar (curved bodies, wheels, glass, lights); 3 LOD
 - Given parking shortage, Then walking time added.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved (2026-11-19, as written) — every PROPOSED number in it is signed off with the approval. Owner
+sign-off ☑ 2026-11-19. The spec is approved in full; which of its rows **Phase 11 builds now** and which wait for
+Phase 11B is recorded in the phase plan, `docs/phases/phase-11.md`, not here.
 
 ## 19. Variants
 
@@ -85,7 +87,10 @@ Vehicle: Spawned → Driving → Parked/Arrived → Despawned.
 | --- | --- | --- |
 | Spawned | Driving | route found |
 | Driving | Arrived | destination |
-| Driving | Despawned | route lost |
+| Driving | Despawned | route lost (the car stops and shrinks away) |
+| Arrived | Despawned | parked about a second, then shrinks; at once if the camera cannot see it |
+
+Nothing pops: a new car grows in over half a second, and cars are born and removed out of the camera's sight when the view already shows traffic. Spawning (60/s) and trimming (80/s) are rate-limited, so a zoom change never swaps hundreds at once. Numbers live in `traffic.json` under `vehicles`.
 
 ## 21. Combinations & conversions
 Bus lanes (curbside) let buses skip queues.

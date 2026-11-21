@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BRUSH_SIZES, TERRAIN_TOOLS, toolUnlocked, type TerrainToolDef } from '../engine/terrainTools';
 import { TERRAIN, type ModeId } from '../engine/world';
+import { bindingForAction } from './hotkeys';
 
 export interface BrushState {
   brushKey: string;
@@ -14,6 +16,8 @@ interface Props {
   brush: BrushState;
   mode: ModeId;
   residents: number;
+  /** Everything the city has unlocked (P-7.4): an unlock is never taken back. */
+  unlocked?: string[];
   elevation: boolean;
   liveLabel: string;
   liveAllowed: boolean | null;
@@ -50,6 +54,7 @@ export function TerrainPanel({
   brush,
   mode,
   residents,
+  unlocked,
   elevation,
   liveLabel,
   liveAllowed,
@@ -61,13 +66,17 @@ export function TerrainPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const armed = TERRAIN_TOOLS.find((tool) => tool.id === armedTool);
   const showBrush = !armed || armed.shape === 'brush';
 
   return (
     <section className="tool-panel terrain-panel" data-testid="tool-panel" data-panel="terrain">
       <header className="panel-header">
-        <h2>{t('bar.terrain')}</h2>
+        <div className="place-title">
+          <h2>{t('bar.terrain')}</h2>
+          <kbd className="place-hotkey">{bindingForAction('tools.terrain') ?? ''}</kbd>
+        </div>
         <button
           type="button"
           className={elevation ? 'chip active' : 'chip'}
@@ -78,9 +87,28 @@ export function TerrainPanel({
         >
           {t('terrain.elevation')}
         </button>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="terrain-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="terrain-help"
+            aria-label={t('terrain.help')}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-close"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
       </header>
       <div className="terrain-groups">
         {GROUPS.map((group) => (
@@ -88,10 +116,10 @@ export function TerrainPanel({
             <h3>{t(`terrain.group.${group}`)}</h3>
             <div className="terrain-tools">
               {TERRAIN_TOOLS.filter((tool) => tool.group === group).map((tool) => {
-                const unlocked = toolUnlocked(tool, mode, residents);
+                const open = toolUnlocked(tool, mode, residents, unlocked);
                 const classes = ['terrain-tool'];
                 if (armedTool === tool.id) classes.push('armed');
-                if (!unlocked) classes.push('locked');
+                if (!open) classes.push('locked');
                 return (
                   <button
                     key={tool.id}
@@ -99,15 +127,15 @@ export function TerrainPanel({
                     className={classes.join(' ')}
                     aria-pressed={armedTool === tool.id}
                     data-testid={`terrain-tool-${tool.id}`}
-                    data-locked={!unlocked}
-                    title={unlocked ? t(tool.labelKey) : t('msg.lock.population', { n: TERRAIN.unlock.hillMountainResidents })}
+                    data-locked={!open}
+                    title={open ? t(tool.labelKey) : t('msg.lock.population', { n: TERRAIN.unlock.hillMountainResidents })}
                     onClick={() => onArm(tool)}
                   >
                     <span className="terrain-glyph" aria-hidden="true">
                       {GLYPH[tool.id]}
                     </span>
                     <span className="terrain-name">{t(tool.labelKey)}</span>
-                    {!unlocked ? (
+                    {!open ? (
                       <span className="terrain-lock">
                         {t('terrain.lockedShort', { n: TERRAIN.unlock.hillMountainResidents })}
                       </span>
@@ -210,6 +238,10 @@ export function TerrainPanel({
       >
         {armed ? liveLabel || t(`terrain.howTo.${armed.shape}`) : t('terrain.pickTool')}
       </p>
+      <div id="terrain-help" className="place-help" data-testid="terrain-help" hidden={!helpOpen}>
+        <strong>{t('terrain.help')}</strong>
+        <p className="zone-note">{t('terrain.helpText')}</p>
+      </div>
     </section>
   );
 }

@@ -1,0 +1,194 @@
+{
+  "_note": "Phase 9, docs/specs/industry-trade.md. Every number the spec gives (deal base prices 30 / 4 / 4 / 2, 2x deal price, 30 % reserved capacity, Tough imports x1.3, 20-year ore and oil life, -50 % shop income with empty shelves, 2-4 towns, +15 help / -5 decline / -13 ignore, joint projects in v1) plus the tuning this piece needs. Owner approved 2026-11-18.",
+  "goods": {
+    "_note": "One warehouse pool. A shop sells shopPerDay units a day; with no stock its income is halved (spec 8, approved). WarehouseLimit is where the city stops storing and sells the rest.",
+    "shopPerDay": 2,
+    "emptyShelfIncomePercent": 50,
+    "warehouseLimit": 4000,
+    "importMultiplier": 1.5,
+    "exportMultiplier": 0.9
+  },
+  "chainRules": {
+    "_note": "A raw building makes raw units; its processor eats them and makes the goods below. A processor with no raw to eat runs at half output from imports (spec 4).",
+    "importShortfallOutputPercent": 50,
+    "maxChainDaysPerStep": 3650
+  },
+  "chains": [
+    {
+      "id": "farming",
+      "nameKey": "industry.chain.farming",
+      "resource": "farmland",
+      "raw": {
+        "cardId": "farmFields",
+        "output": 40
+      },
+      "processor": {
+        "cardId": "foodPlant",
+        "input": 40,
+        "output": {
+          "food": 40
+        }
+      }
+    },
+    {
+      "id": "forestry",
+      "nameKey": "industry.chain.forestry",
+      "resource": "forest",
+      "raw": {
+        "cardId": "forestryPlot",
+        "output": 30
+      },
+      "processor": {
+        "cardId": "sawmill",
+        "input": 30,
+        "output": {
+          "timber": 20,
+          "furniture": 10
+        }
+      }
+    },
+    {
+      "id": "ore",
+      "nameKey": "industry.chain.ore",
+      "resource": "ore",
+      "raw": {
+        "cardId": "oreMine",
+        "output": 20
+      },
+      "processor": {
+        "cardId": "steelWorks",
+        "input": 20,
+        "output": {
+          "metal": 20
+        }
+      }
+    },
+    {
+      "id": "oil",
+      "nameKey": "industry.chain.oil",
+      "resource": "oil",
+      "raw": {
+        "cardId": "oilWell",
+        "output": 20
+      },
+      "processor": {
+        "cardId": "refinery",
+        "input": 20,
+        "output": {
+          "fuel": 10,
+          "plastics": 10
+        }
+      }
+    },
+    {
+      "id": "general",
+      "nameKey": "industry.chain.general",
+      "resource": null,
+      "raw": null,
+      "processor": {
+        "cardId": "generalFactory",
+        "input": 0,
+        "output": {
+          "goods": 15
+        }
+      }
+    }
+  ],
+  "resources": {
+    "farmland": {
+      "nameKey": "industry.resource.farmland",
+      "terrain": [
+        "farmland"
+      ]
+    },
+    "forest": {
+      "nameKey": "industry.resource.forest",
+      "terrain": [
+        "forest-floor"
+      ]
+    },
+    "ore": {
+      "nameKey": "industry.resource.ore",
+      "terrain": [
+        "rock"
+      ]
+    },
+    "oil": {
+      "nameKey": "industry.resource.oil",
+      "terrain": [
+        "gravel"
+      ],
+      "halfOutput": true,
+      "note": "No oil deposit exists on any map (spec review): a well on gravel yields half and imports the rest."
+    }
+  },
+  "prices": {
+    "_note": "Coins a unit. The city pays importMultiplier of this when it buys and earns exportMultiplier when it sells.",
+    "food": 12,
+    "timber": 8,
+    "furniture": 20,
+    "metal": 14,
+    "fuel": 10,
+    "plastics": 18,
+    "goods": 12
+  },
+  "deal": {
+    "_note": "Spec 2, 8 and 19. Deals pay about twice the base price; capacity is reserved up to 30 % of supply.",
+    "basePrice": {
+      "power": 30,
+      "water": 4,
+      "sewage": 4,
+      "garbage": 2
+    },
+    "priceMultiplier": 2,
+    "reservedSharePercent": 30,
+    "offerEveryDays": 15,
+    "deadlineDays": 3,
+    "defaultDays": 10,
+    "toughImportMultiplier": 1.3,
+    "stepperSmall": 1,
+    "stepperLarge": 10,
+    "units": {
+      "power": "MW",
+      "water": "K m3",
+      "sewage": "K m3",
+      "garbage": "t"
+    }
+  },
+  "relationship": {
+    "help": 15,
+    "decline": -5,
+    "ignore": -13,
+    "jointProject": 10,
+    "outfall": -8,
+    "friendlyAt": 30,
+    "unfriendlyBelow": 0,
+    "eventPricePercent": 40,
+    "eventEveryDays": 45,
+    "eventDays": 5
+  },
+  "towns": {
+    "_note": "Three towns by default (answer to question 8). Population grows toward its target; commuters are a report, not taxable (answer 11).",
+    "count": 3,
+    "minCount": 2,
+    "maxCount": 4,
+    "growthPerDay": 0.0025,
+    "commuterSharePercent": 3,
+    "homeDemandPercent": 98,
+    "friendlyHomeDemandPercent": 108
+  },
+  "jointProject": {
+    "cost": 15000,
+    "score": 10,
+    "commutePercent": -5,
+    "growthPercent": 10,
+    "days": 30,
+    "offerEveryDays": 60,
+    "minScore": 15
+  },
+  "depletion": {
+    "_note": "Ore and oil run out after twenty years (spec 8, approved). Their buildings then import.",
+    "years": 20,
+    "daysPerYear": 365
+  }
+}

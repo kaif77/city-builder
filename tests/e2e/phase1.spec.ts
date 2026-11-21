@@ -96,7 +96,8 @@ test.describe('New City wizard', () => {
     await expect(page.getByTestId('year')).toHaveText('Year 1950');
     await expect(page.getByTestId('money-value')).toContainText('55,000');
     await expect(page.getByTestId('population')).toContainText('0');
-    await expect(page.getByTestId('approval')).toContainText('100%');
+    // Phase 5: an empty city has no mood to average, so the HUD shows a dash, not a number.
+    await expect(page.getByTestId('approval-value')).toHaveText('—');
     expect(errors).toEqual([]);
   });
 

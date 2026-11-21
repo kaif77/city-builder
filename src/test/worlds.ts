@@ -10,6 +10,8 @@ export interface FlatWorldOptions {
   waterLevel?: number;
   startBonus?: number;
   trees?: TreeInstance[];
+  /** Extra height added to each corner, for bumpy test ground (metres). */
+  bumps?: (x: number, z: number) => number;
 }
 
 /** A small flat test world: every corner at `height` metres, all grass. */
@@ -17,6 +19,11 @@ export function flatWorld(options: FlatWorldOptions = {}): TerrainWorld {
   const size = options.size ?? 32;
   const height = options.height ?? 10;
   const heights = new Float32Array((size + 1) * (size + 1)).fill(height);
+  if (options.bumps) {
+    for (let z = 0; z <= size; z += 1) {
+      for (let x = 0; x <= size; x += 1) heights[z * (size + 1) + x] += options.bumps(x, z);
+    }
+  }
   const waterLevels = new Float32Array(size * size).fill(-Infinity);
   const waterLevel = options.waterLevel ?? height - 0.5;
   for (const cell of options.water ?? []) {

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cityCount } from '../save/album';
 import type { Language } from '../i18n';
 import { LanguagePicker } from './LanguagePicker';
 
@@ -6,12 +8,39 @@ interface Props {
   language: Language;
   onLanguage: (language: Language) => void;
   onNewCity: () => void;
+  onContinue: () => void;
+  onLoadGame: () => void;
+  onProfile: () => void;
   onStyleTest: () => void;
+  onMapEditor: () => void;
+  onYourMaps: () => void;
   onOpenSettings: () => void;
 }
 
-export function TitleScreen({ language, onLanguage, onNewCity, onStyleTest, onOpenSettings }: Props) {
+export function TitleScreen({
+  language,
+  onLanguage,
+  onNewCity,
+  onContinue,
+  onLoadGame,
+  onProfile,
+  onStyleTest,
+  onMapEditor,
+  onYourMaps,
+  onOpenSettings,
+}: Props) {
   const { t } = useTranslation();
+  // Continue needs a saved city to open; with none it stays greyed out instead of leading to an empty album.
+  const [hasCities, setHasCities] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    cityCount()
+      .then((count) => alive && setHasCities(count > 0))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   return (
     <div className="title-screen" data-testid="title-screen">
       <div className="title-sky" aria-hidden="true" />
@@ -28,8 +57,21 @@ export function TitleScreen({ language, onLanguage, onNewCity, onStyleTest, onOp
           <button type="button" data-testid="style-test-open" onClick={onStyleTest}>
             {t('title.styleTest')}
           </button>
-          <button type="button" disabled>{t('title.continue')}</button>
-          <button type="button" disabled>{t('title.loadGame')}</button>
+          <button type="button" data-testid="map-editor-open" onClick={onMapEditor}>
+            {t('title.mapEditor')}
+          </button>
+          <button type="button" data-testid="map-library-open" onClick={onYourMaps}>
+            {t('title.yourMaps')}
+          </button>
+          <button type="button" onClick={onContinue} data-testid="title-continue" disabled={!hasCities}>
+            {t('title.continue')}
+          </button>
+          <button type="button" onClick={onLoadGame} data-testid="title-load">
+            {t('title.loadGame')}
+          </button>
+          <button type="button" onClick={onProfile} data-testid="title-profile">
+            {t('pause.profile')}
+          </button>
           <button type="button" onClick={onOpenSettings} data-testid="open-settings">
             {t('title.settings')}
           </button>

@@ -1,6 +1,6 @@
 # Fire & Firefighting
 
-Status: draft · Phase: 6 (service), 10 (spread) · Owner sign-off: ☐ · Related: [services](services.md), [disasters](disasters.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 (service), 10 (spread) · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [disasters](disasters.md)
 
 ## 1. Purpose
 Buildings can catch fire; fire stations put fires out. Without coverage fires spread to neighbours. Shared rules: [services](services.md).
@@ -63,7 +63,7 @@ Stations, engines, flame/smoke effects; 3 LODs.
 - Per variant capacity/reach.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

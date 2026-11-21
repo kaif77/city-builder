@@ -1,6 +1,8 @@
 import mapsData from '../data/maps.json';
 import balance from '../data/balance.json';
 import { CELL_METERS, TERRAIN_TYPES, type DifficultyId, type ModeId, type SceneryInstance, type TreeInstance, type WorldInit, type WorldMeta } from './world';
+import { mapWorldInit } from './mapWorld';
+import type { CustomMap } from './mapEditor';
 
 export interface MapSceneryDef {
   id: string;
@@ -50,6 +52,11 @@ export interface NewCityOptions {
   difficulty: DifficultyId;
   startYear: number;
   seed?: number;
+  /**
+   * A player-made map (map-editor.md §7). Its own arrays are the world, so nothing is generated:
+   * no heights, no ground types, no water, no trees. Its own start and edges are used as stored.
+   */
+  customMap?: CustomMap;
 }
 
 export const MAPS = mapsData.maps as MapDef[];
@@ -425,6 +432,16 @@ function placeTrees(
 
 /** Deterministic map generation. Same map, size and seed always give the same world. */
 export function generateWorldData(options: NewCityOptions): WorldInit {
+  if (options.customMap) {
+    const map = options.customMap;
+    if (options.size !== map.size) throw new Error(`Map ${map.id} is ${map.size}, not ${options.size}`);
+    return mapWorldInit(map, {
+      cityName: options.cityName,
+      mode: options.mode,
+      styleId: options.styleId,
+      startYear: options.startYear,
+    });
+  }
   const def = mapById(options.mapId);
   if (!def) throw new Error(`Unknown map: ${options.mapId}`);
   if (!def.sizes.includes(options.size)) throw new Error(`Map ${def.id} does not offer size ${options.size}`);

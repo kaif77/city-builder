@@ -1,8 +1,38 @@
 import balance from '../data/balance.json';
+import budgetConfig from '../data/budget.json';
+import type { EconomyState } from './budget';
+import { defaultFunding } from './funding';
+import { defaultCredit } from './loans';
+import { defaultPolicies } from './policies';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
+import type { ZoneLot } from './lots';
+import type { BuildingRecord } from './buildings';
+import type { PowerLine, UtilityRecord } from './utilities';
+import type { ServiceRecord } from './services';
+import type { CustomMap } from './mapEditor';
+import type { FireRecord, RuinRecord } from './fire';
+import type { HealthRecord } from './health';
+import type { EducationRecord } from './education';
+import type { DeathWaiting } from './deathcare';
+import type { ChronicleState } from './chronicle';
+import type { FeedState } from './feed';
+import type { WeatherState } from './weather';
+import type { TourismState } from './tourism';
+import type { ProgressionState } from './progression';
+import type { IndustryState } from './industry';
+import type { TownsState, TradeState } from './region';
+import type { DisasterState } from './disasters';
+import type { TransitState } from './transit';
+import type { TrafficControl } from './trafficControl';
+import type { ScenarioState } from './scenarios';
+import type { QuestState } from './quests';
+import type { DistrictRecord } from './districts';
+import type { DecorItem } from './decor';
+import type { LandmarkRecord } from './landmarks';
+import type { ManagerState } from './manager';
 
-export type ModeId = 'sandbox' | 'classic' | 'tough';
+export type ModeId = 'sandbox' | 'classic' | 'tough' | 'scenario';
 export type DifficultyId = 'casual' | 'advanced';
 
 export interface TileCoord {
@@ -58,6 +88,17 @@ export interface EdgeConnection {
   labelKey: string;
 }
 
+/**
+ * A city that stopped being a city: approval below the mode's floor on the last day of the month for
+ * `months` months in a row (game-modes.md §19, answer 16a). Saved in version 24 so a reloaded city
+ * still shows its takeover screen rather than quietly playing on.
+ */
+export interface WorldEnding {
+  kind: 'takeover';
+  day: number;
+  months: number;
+}
+
 export interface WorldInit {
   meta: WorldMeta;
   heights: Float32Array;
@@ -67,6 +108,8 @@ export interface WorldInit {
   scenery: SceneryInstance[];
   start: { x: number; z: number };
   edgeConnections?: EdgeConnection[];
+  /** A player-made map, when the ground came from one (map-editor.md §10, Phase 14B). */
+  customMap?: CustomMap;
 }
 
 export interface TerrainTypeDef {
@@ -112,9 +155,30 @@ export class TerrainWorld {
   readonly scenery: SceneryInstance[];
   readonly start: { x: number; z: number };
   readonly edgeConnections: EdgeConnection[];
+  /**
+   * The map this world was made from, when it was a player's own map. The world aliases its arrays,
+   * and a save carries it, so a city built on a custom map still needs no map library on load.
+   */
+  readonly customMap?: CustomMap;
 
   treasury: number | null;
   population = 0;
+  /** Tax rates, service funding and the treasury warning (Phase 5). Saved with the city. */
+  economy: EconomyState = {
+    taxRates: {
+      homes: budgetConfig.taxes.defaultRate,
+      shops: budgetConfig.taxes.defaultRate,
+      offices: budgetConfig.taxes.defaultRate,
+      industry: budgetConfig.taxes.defaultRate,
+    },
+    funding: defaultFunding(),
+    loans: [],
+    credit: defaultCredit(),
+    policies: defaultPolicies(),
+    history: [],
+    warning: 'none',
+    warningDays: 0,
+  };
   styleId: string;
 
   private readonly occupancy = new Map<number, Occupant>();
@@ -123,13 +187,161 @@ export class TerrainWorld {
   readonly roads = new RoadNetwork({
     claim: (index) => {
       this.roadCells.add(index);
+      this.invalidateLots();
     },
     release: (index) => {
       this.roadCells.delete(index);
+      this.invalidateLots();
     },
   });
   readonly buildingCells = new Map<number, Occupant>();
+  /** Zone bytes: 0 = unzoned, otherwise `(typeIndex + 1) << 4 | densityIndex` (zones.ts). */
+  readonly zones: Uint8Array;
+  /**
+   * Districts (Phase 13): one district number per cell, 0 for the City's own unpainted land, plus
+   * the district records themselves. Always allocated, so every read is cheap; saved in version 22.
+   */
+  districts: DistrictRecord[] = [];
+  readonly districtCells: Uint16Array;
+  nextDistrictId = 1;
+  /** One prop per cell on the tile grid (Phase 13B). Saved. */
+  decor: DecorItem[] = [];
+  nextDecorId = 1;
+  /**
+   * The painted ground material per cell (Phase 13B): 0 is the ground's own, 1–8 a material from
+   * `surfaces.json`. Allocated lazily so a city that never paints one saves nothing. Saved.
+   */
+  surfaces: Uint8Array | null = null;
+  /** The five landmark cards, one of each at most (Phase 13B). Saved. */
+  landmarks: LandmarkRecord[] = [];
+  nextLandmarkId = 1;
+  /** The district manager, when one is hired (Phase 13B). Saved. */
+  manager: ManagerState | null = null;
+  /** Cards the player has already seen, behind the catalogue's New badge (Phase 13B). Saved. */
+  catalogueSeen: string[] = [];
+  private decorRevisionCounter = 0;
+  private surfaceRevisionCounter = 0;
+  private landmarkRevisionCounter = 0;
+  private districtRevisionCounter = 0;
+  /** Lots worked out from the zone bytes (lots.ts). Rebuilt only when something they read changes. */
+  lots: ZoneLot[] = [];
+  lotsDirty = true;
+  /** Growth buildings (buildings.ts). Saved, unlike the lots, which are worked out again. */
+  buildings: BuildingRecord[] = [];
+  nextBuildingId = 1;
+  /** Utility plants, towers, outfalls and landfills (Phase 4). Saved. */
+  utilities: UtilityRecord[] = [];
+  nextUtilityId = 1;
+  /** Power lines over empty land (Phase 4). Saved. */
+  powerLines: PowerLine[] = [];
+  nextLineId = 1;
+  /** Service buildings (Phase 6): schools, clinics, stations, cemeteries and parks. Saved. */
+  services: ServiceRecord[] = [];
+  nextServiceId = 1;
+  /**
+   * The crime grid (Phase 6, P-6.4): one 0–100 value per coarse cell (128 × 128 at most). Made on
+   * first use by `crime.ts` and saved with the city. Saved.
+   */
+  crimeGrid: Float32Array | null = null;
+  /** Buildings on fire, and the burnt footprints the fire left behind (P-6.5). Saved. */
+  fires: FireRecord[] = [];
+  ruins: RuinRecord[] = [];
+  /**
+   * The disasters (Phase 10): what is running, the wrecked street tiles, the flooded buildings, the
+   * approval dip and the Sandbox restore snapshot. Made on first use, so a save from before version
+   * 19 loads with no disaster. Saved.
+   */
+  disasters: DisasterState | null = null;
+  /**
+   * The cell indices of the wrecked street tiles, kept beside the saved list so a road walk can ask
+   * in constant time (a wrecked tile is closed until it is repaired, `disasters.md` §2). Rebuilt
+   * from `disasters.wrecked` on load; never saved on its own.
+   */
+  readonly wreckedCells = new Set<number>();
+  /**
+   * Bus stops and lines (Phase 11, P-11.4). Made on first use, so a save from before version 20 loads
+   * with no bus. Saved.
+   */
+  transit: TransitState | null = null;
+  /** Bumped on every bus edit, so the traffic model knows its report is stale. Not saved. */
+  transitVersion = 0;
+  /** Signals, stop signs, give-way signs and no-left-turns (Phase 11, P-11.3). Saved. */
+  trafficControls: TrafficControl[] | null = null;
+  /** Bumped on every control edit, so the traffic model knows its report is stale. Not saved. */
+  trafficControlVersion = 0;
+  /**
+   * How many cars are parked at each building's kerb (Phase 11, P-11.2). Only counts are kept; the
+   * cars themselves are drawn from the flows. Saved.
+   */
+  parkedCars: Record<string, number> = {};
+  /**
+   * The campaign, challenge or Daily Challenge the city is playing (Phase 12). Null in free play,
+   * which is every city built before version 21. Saved.
+   */
+  scenario: ScenarioState | null = null;
+  /**
+   * The seasonal quest engine (Phase 12, P-12.7): the season and the rewards already paid. Made on
+   * first use, so a save from before it needs no migration step of its own. Saved.
+   */
+  quests: QuestState | null = null;
+  /** Who is ill in which building, and for how many days nobody has treated them (P-6.6). Saved. */
+  health: HealthRecord[] = [];
+  /** Every home's pupils per school level, their term progress and their graduates (P-6.7). Saved. */
+  education: EducationRecord[] = [];
+  /** Bodies waiting to be collected at each home (P-6.8). Saved. */
+  deathcare: DeathWaiting[] = [];
+  /** Fractional deaths carried between days, so a small city still buries now and then. Saved. */
+  deathsCarried = 0;
+  /**
+   * The stage ladder and the unlock list (P-7.4). Made on first use from the city's population, so
+   * a save from before version 15 needs no migration step of its own. Saved.
+   */
+  progression: ProgressionState | null = null;
+  /**
+   * The city's short history and the day it was last compared with (P-7.5). Made on first use, so a
+   * save from before it needs no migration step of its own. Saved.
+   */
+  chronicle: ChronicleState | null = null;
+
+  /**
+   * Set when the city is voted out (Phase 14, answer 16a). Null while the city is playing; once set,
+   * the game shows the takeover screen and stops the clock.
+   */
+  ending: WorldEnding | null = null;
+  /**
+   * Months in a row, up to this one, in which the month's last day found approval below the mode's
+   * floor (Phase 14, answer 16a). Saved, so a reload never resets a city's run of bad months.
+   */
+  lowApprovalMonths = 0;
+  /**
+   * The city feed (Phase 8): the last posts, their cooldowns and the read marker. Made on first use,
+   * so a save from before this piece loads with an empty feed.
+   */
+  feed: FeedState | null = null;
+  /** Seasons and weather (Phase 15B); null until the day tick or a load fills it. */
+  weather: WeatherState | null = null;
+  /** Tourism (Phase 15B): the score, the daily visitors and the module switch. Made on first use. */
+  tourism: TourismState | null = null;
+  /**
+   * Industry chains, goods and the shop shelves (Phase 9). Made on first use, so a save from before
+   * version 17 loads with an empty warehouse.
+   */
+  industry: IndustryState | null = null;
+  /** The city's trade ledger and the contracts the player signed (Phase 9). */
+  trade: TradeState | null = null;
+  /** The neighbour towns, their relationship scores and the deals (Phase 9). */
+  towns: TownsState | null = null;
+  private utilityRevisionCounter = 0;
+  private serviceRevisionCounter = 0;
+  private crimeRevisionCounter = 0;
+  private fireRevisionCounter = 0;
+  private healthRevisionCounter = 0;
+  private educationRevisionCounter = 0;
+  private deathcareRevisionCounter = 0;
   private revisionCounter = 0;
+  private zoneRevisionCounter = 0;
+  private lotRevisionCounter = 0;
+  private buildingRevisionCounter = 0;
 
   constructor(init: WorldInit) {
     this.size = init.meta.size;
@@ -144,7 +356,10 @@ export class TerrainWorld {
     this.scenery = init.scenery;
     this.start = init.start;
     this.edgeConnections = init.edgeConnections ?? [];
+    this.customMap = init.customMap;
     this.treasury = startMoneyWithBonus(init.meta.mode, init.meta.startBonus ?? 0);
+    this.zones = new Uint8Array(this.size * this.size);
+    this.districtCells = new Uint16Array(this.size * this.size);
     this.chunkCells = TERRAIN.canvas.chunkCells;
     this.chunksPerSide = Math.ceil(this.size / this.chunkCells);
     for (const item of this.scenery) {
@@ -224,6 +439,36 @@ export class TerrainWorld {
     return h00 * (1 - fx) * (1 - fz) + h10 * fx * (1 - fz) + h01 * (1 - fx) * fz + h11 * fx * fz;
   }
 
+  /**
+   * Ground height exactly as the drawn terrain has it, in cell units.
+   *
+   * The terrain mesh splits every cell along its flatter diagonal (`buildChunkMesh`), so this is not
+   * the same as the bilinear `heightAt`: on a saddle the two differ by up to a quarter of the height
+   * difference across the cell. Anything laid ON the ground — road surfaces, paint, islands — must
+   * use this, or bumpy ground pokes through it (owner report 2026-11-15: a boulevard vanished when
+   * zoomed in).
+   */
+  surfaceHeightAt(cx: number, cz: number): number {
+    const x = Math.min(this.size, Math.max(0, cx));
+    const z = Math.min(this.size, Math.max(0, cz));
+    const x0 = Math.min(this.size - 1, Math.floor(x));
+    const z0 = Math.min(this.size - 1, Math.floor(z));
+    const fx = x - x0;
+    const fz = z - z0;
+    const ha = this.cornerHeight(x0, z0);
+    const hb = this.cornerHeight(x0 + 1, z0);
+    const hc = this.cornerHeight(x0, z0 + 1);
+    const he = this.cornerHeight(x0 + 1, z0 + 1);
+    if (Math.abs(ha - he) <= Math.abs(hb - hc)) {
+      // Diagonal a–e: triangles (a, c, e) and (a, e, b).
+      return fz >= fx ? ha + (hc - ha) * fz + (he - hc) * fx : ha + (hb - ha) * fx + (he - hb) * fz;
+    }
+    // Diagonal c–b: triangles (a, c, b) and (b, c, e).
+    return fx + fz <= 1
+      ? ha + (hc - ha) * fz + (hb - ha) * fx
+      : he + (hc - he) * (1 - fx) + (hb - he) * (1 - fz);
+  }
+
   /** True when a corner touches a cell that holds a building, road or scenery. */
   cornerLocked(x: number, z: number): boolean {
     for (let dz = -1; dz <= 0; dz += 1) {
@@ -243,6 +488,154 @@ export class TerrainWorld {
   touch(): number {
     this.revisionCounter += 1;
     return this.revisionCounter;
+  }
+
+  /**
+   * Changes only when a zone cell changes, so the zone overlay is rebuilt for zoning and
+   * nothing else — a dig or a road must not regenerate the whole overlay.
+   */
+  get zoneRevision(): number {
+    return this.zoneRevisionCounter;
+  }
+
+  /** Bumped when zones are replaced wholesale (a save load or a test), never by other edits. */
+  touchZoneRevision(): void {
+    this.zoneRevisionCounter += 1;
+    this.invalidateLots();
+  }
+
+  /**
+   * The district overlay changes only when a district does, so painting a district does not rebuild
+   * the whole zone overlay and vice versa (Phase 13).
+   */
+  get districtRevision(): number {
+    return this.districtRevisionCounter;
+  }
+
+  touchDistricts(): void {
+    this.districtRevisionCounter += 1;
+    this.touch();
+  }
+
+  get decorRevision(): number {
+    return this.decorRevisionCounter;
+  }
+
+  touchDecor(): void {
+    this.decorRevisionCounter += 1;
+    this.touch();
+  }
+
+  get surfaceRevision(): number {
+    return this.surfaceRevisionCounter;
+  }
+
+  touchSurfaces(): void {
+    this.surfaceRevisionCounter += 1;
+    this.touch();
+  }
+
+  get landmarkRevision(): number {
+    return this.landmarkRevisionCounter;
+  }
+
+  touchLandmarks(): void {
+    this.landmarkRevisionCounter += 1;
+    this.touch();
+  }
+
+  /** The lots changed (or might have): the next read works them out again. */
+  invalidateLots(): void {
+    this.lotsDirty = true;
+  }
+
+  get lotRevision(): number {
+    return this.lotRevisionCounter;
+  }
+
+  commitLots(lots: ZoneLot[]): void {
+    this.lots = lots;
+    this.lotsDirty = false;
+    this.lotRevisionCounter += 1;
+  }
+
+  get buildingRevision(): number {
+    return this.buildingRevisionCounter;
+  }
+
+  /** A building was added, finished, occupied more cells or was bulldozed. */
+  touchBuildings(): void {
+    this.buildingRevisionCounter += 1;
+    this.touch();
+  }
+
+  /** A utility was placed, finished, removed, or a power line changed. */
+  get utilityRevision(): number {
+    return this.utilityRevisionCounter;
+  }
+
+  touchUtilities(): void {
+    this.utilityRevisionCounter += 1;
+    this.touch();
+  }
+
+  /** A service building was placed, finished, removed, switched or extended. */
+  get serviceRevision(): number {
+    return this.serviceRevisionCounter;
+  }
+
+  /** Bumped when the crime grid moves, so the mood and the layer redraw. */
+  get crimeRevision(): number {
+    return this.crimeRevisionCounter;
+  }
+
+  touchCrime(): void {
+    this.crimeRevisionCounter += 1;
+  }
+
+  get fireRevision(): number {
+    return this.fireRevisionCounter;
+  }
+
+  touchFires(): void {
+    this.fireRevisionCounter += 1;
+  }
+
+  get healthRevision(): number {
+    return this.healthRevisionCounter;
+  }
+
+  touchHealth(): void {
+    this.healthRevisionCounter += 1;
+  }
+
+  get educationRevision(): number {
+    return this.educationRevisionCounter;
+  }
+
+  touchEducation(): void {
+    this.educationRevisionCounter += 1;
+  }
+
+  get deathcareRevision(): number {
+    return this.deathcareRevisionCounter;
+  }
+
+  touchDeathcare(): void {
+    this.deathcareRevisionCounter += 1;
+  }
+
+  touchServices(): void {
+    this.serviceRevisionCounter += 1;
+    this.touch();
+  }
+
+  serviceById(id: string): ServiceRecord | undefined {
+    return this.services.find((record) => record.id === id);
+  }
+
+  buildingById(id: string): BuildingRecord | undefined {
+    return this.buildings.find((building) => building.id === id);
   }
 
   inBounds(x: number, z: number): boolean {
@@ -361,6 +754,7 @@ export class TerrainWorld {
   addRoadCell(x: number, z: number): void {
     if (this.inBounds(x, z)) {
       this.roadCells.add(this.cellIndex(x, z));
+      this.invalidateLots();
       this.touch();
     }
   }
@@ -368,6 +762,7 @@ export class TerrainWorld {
   removeRoadCell(x: number, z: number): void {
     if (this.inBounds(x, z)) {
       this.roadCells.delete(this.cellIndex(x, z));
+      this.invalidateLots();
       this.touch();
     }
   }
@@ -382,6 +777,22 @@ export class TerrainWorld {
     if (!this.inBounds(x, z)) return;
     this.buildingCells.delete(this.cellIndex(x, z));
     this.touch();
+  }
+
+  /** The zone byte of a cell (0 = unzoned). */
+  zoneValueAt(x: number, z: number): number {
+    if (!this.inBounds(x, z)) return 0;
+    return this.zones[this.cellIndex(x, z)];
+  }
+
+  setZoneValue(x: number, z: number, value: number): void {
+    if (!this.inBounds(x, z)) return;
+    const index = this.cellIndex(x, z);
+    const next = value & 255;
+    if (this.zones[index] === next) return;
+    this.zones[index] = next;
+    this.zoneRevisionCounter += 1;
+    this.invalidateLots();
   }
 
   removeScenery(item: SceneryInstance): void {
@@ -524,6 +935,8 @@ export class TerrainWorld {
 
 export function startMoneyForMode(mode: ModeId): number | null {
   if (mode === 'sandbox') return null;
+  // A scenario replaces its purse the moment it starts (`scenarios.ts → startScenario`); until
+  // then it reads as a Classic city so nothing in the world builder has to know about scenarios.
   return mode === 'tough' ? balance.startMoney.tough : balance.startMoney.classic;
 }
 

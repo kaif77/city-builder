@@ -1,12 +1,12 @@
 # Drive Mode
 
-Status: draft · Phase: 15 (explore modes) · Owner sign-off: ☐ · Related: [walk-mode](walk-mode.md), [traffic](traffic.md), [road-structures](road-structures.md)
+Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B (explore modes) · Owner sign-off: ☑ · Related: [walk-mode](walk-mode.md), [traffic](traffic.md), [road-structures](road-structures.md)
 
 ## 1. Purpose
 Pick a car and colour and drive through your city, over bridges and viaducts and through tunnels.
 
 ## 2. Core functionality
-- Car picker (6+ body types, colour palette); spawn on a road; physics (Rapier) that holds the road and climbs slopes; AI traffic reacts.
+- Car picker (six cars mapped onto the eleven drawn vehicle meshes, colour palette); spawn on a road; **kinematic road-following** that holds the road, follows slopes and resets a fall (no physics engine); AI traffic reacts.
 - Camera: chase / bumper; Esc exits.
 
 ## 3. Validation
@@ -62,6 +62,11 @@ Car models meet the detail bar; interior not needed; 3 LODs.
 
 ## 18. Documentation & sign-off
 Status draft. Owner sign-off ☐.
+
+**Answers (2026-11-19, owner: all recommended):** the car is **kinematic on the road graph** (no Rapier, no new
+dependency), with slope following and a hard reset for falls; the six cars **reuse the eleven drawn vehicle meshes**
+with a colour choice rather than new models; the **walk ↔ drive switch is cut in v1** (two separate modes).
+`AGENTS.md` keeps drive mode **Claude-only**, so this is built by Claude, not handed off (questions #36–#39).
 
 ## 19. Variants
 

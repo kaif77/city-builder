@@ -1,14 +1,17 @@
 # Pollution (Air, Ground/Water, Noise)
 
-Status: draft · Phase: 4 · Owner sign-off: ☐ · Related: [power](power.md), [sewage](sewage.md), [garbage](garbage.md), [health](health.md), [land-value](land-value.md), [seasons-weather](seasons-weather.md)
+Status: approved · Phase: 4 · Owner sign-off: ☑ 2026-11-17 · Related: [power](power.md), [sewage](sewage.md), [garbage](garbage.md), [health](health.md), [land-value](land-value.md), [seasons-weather](seasons-weather.md)
 
 ## 1. Purpose
 Cities make a mess. Pollution makes places less pleasant, lowers land value and makes people sick, pushing players to separate industry from homes and choose cleaner options.
 
 ## 2. Core functionality
-- **Air:** from industry, coal/gas plants, incinerators, traffic. Drifts with a global wind vector (default east, changes with weather). Decays over distance.
+- **Air:** from industry, coal/gas plants and incinerators. Drifts with a global wind vector and decays over
+  distance. The wind is **fixed east by default, per map** (approved 2026-11-17); weather-driven wind is Phase 15.
+  Traffic exhaust is Phase 11 (see the moved rows below).
 - **Ground/water:** from landfills, industry, sewage outfalls; spreads in water bodies downstream.
-- **Noise:** from roads (by type and traffic), industry, airports; does not drift.
+- **Noise:** from **roads by road type** and from **industry** only in Phase 4 (owner decision 2026-11-17); it does
+  not drift and does not use traffic counts. Airport and rail noise are Phase 11.
 - Grids per type, updated hourly; homes "in smog" counted for the Smog layer.
 
 ## 3. Validation
@@ -29,7 +32,8 @@ Haze shader, smoke plumes, brown water, coughing posts.
 Health, land value, approval (top gripes), tourism, demand.
 
 ## 8. Game balance
-Clean options cost more; parks and trees absorb 10 % air pollution nearby (PROPOSED).
+Clean options cost more; parks and trees absorb 10 % of nearby air pollution (approved 2026-11-17 as a starting
+value).
 
 ## 9. Game modes
 Tough: effects × 1.5.
@@ -59,10 +63,14 @@ Haze, plume particles, water tint.
 - Given a factory and east wind, Then smog appears east of it.
 - Given rain, Then air pollution halves.
 - Given an outfall, Then water pollution spreads downstream only.
+- Given a residential street next to an industrial block, Then the noise grid is higher at the industry and the home next to it, and no noise comes from traffic counts.
+- Given a road of a noisy type, Then noise rises along it and fades to nothing at the decay distance.
+- Given a park beside a smoker, Then nearby air pollution is 10 % lower than without the park.
 - Per variant (type), Given a source, Then the right grid rises and decays with distance.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved. Owner sign-off ☑ 2026-11-17, as written: wind is fixed east per map (weather wind is Phase 15),
+noise comes from roads by type and industry only, and parks/trees absorb 10 % of nearby air pollution.
 
 ## 19. Variants
 
@@ -82,4 +90,15 @@ Air + noise both count in approval gripes; trees reduce air and noise.
 Light pollution, climate change.
 
 ## Open questions
-1. Wind changes with weather or fixed per map?
+None open — answered by the owner on 2026-11-17:
+1. ~~Wind changes with weather or fixed per map?~~ — **Fixed east by default, per map.** Weather-driven wind waits for Phase 15 (seasons and weather).
+
+## Moved to a later phase
+
+| Row | Now | Why |
+| --- | --- | --- |
+| Air pollution from traffic | Phase 11 | needs the traffic system |
+| Noise from airports and rail | Phase 11 | those features are Phase 11 transport |
+| Noise from traffic counts (instead of road type) | Phase 11 | needs the traffic system |
+| Wind that turns with the weather | Phase 15 | seasons and weather |
+| Health and land-value damage from pollution | Phases 6 and 7 | those systems own the effect ([health](health.md), [land-value](land-value.md)) |

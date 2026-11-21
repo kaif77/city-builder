@@ -10,7 +10,128 @@
     "continue": "Continue",
     "loadGame": "Load Game",
     "settings": "Settings",
-    "footer": "An original city-builder made by 4BEX."
+    "footer": "An original city-builder made by 4BEX.",
+    "mapEditor": "Map editor",
+    "yourMaps": "Your maps"
+  },
+  "achievement": {
+    "earned": "Badge earned",
+    "earnedOn": "Earned {date}",
+    "progress": "{value} of {target} {unit}",
+    "progressShare": "{value} of {target} of all trips",
+    "nextRank": "{n} more badges to {rank}",
+    "topRank": "The highest rank there is",
+    "nextUp": "Next up: {badge}",
+    "totalBadges": "Badges",
+    "totalMinutes": "Minutes played",
+    "totalPeople": "Most people",
+    "totalCities": "Cities saved",
+    "totalStars": "Stars earned",
+    "mapsPlayed": "Maps played",
+    "noMaps": "None yet",
+    "sandboxNote": "Sandbox cities don't count for this one.",
+    "firstPlan": {
+      "name": "First Plan",
+      "desc": "Save your first city."
+    },
+    "smallTown": {
+      "name": "Small Town",
+      "desc": "500 people call your city home."
+    },
+    "growingCity": {
+      "name": "Growing City",
+      "desc": "2,000 people call your city home."
+    },
+    "metropolis": {
+      "name": "Metropolis",
+      "desc": "10,000 people call your city home."
+    },
+    "storyFinished": {
+      "name": "Story Finished",
+      "desc": "Finish a campaign."
+    },
+    "threeStars": {
+      "name": "Three Stars",
+      "desc": "Clear a campaign with all three stars."
+    },
+    "deepPockets": {
+      "name": "Deep Pockets",
+      "desc": "Hold 500,000 coins at once."
+    },
+    "hourPlanner": {
+      "name": "Hour Planner",
+      "desc": "Play for a whole hour."
+    },
+    "manyPens": {
+      "name": "Many Pens",
+      "desc": "Build districts in three different styles."
+    },
+    "worldTraveller": {
+      "name": "World Traveller",
+      "desc": "Build on three different maps."
+    },
+    "hundredDays": {
+      "name": "Hundred Days",
+      "desc": "Keep a city going for 100 days."
+    },
+    "bigMap": {
+      "name": "Big Map",
+      "desc": "Build a city on a 384-cell map."
+    },
+    "carFree": {
+      "name": "Car-free",
+      "desc": "20,000 people with two in five trips on the bus."
+    },
+    "debtFree": {
+      "name": "Debt Free",
+      "desc": "Pay off three loans early."
+    },
+    "unit": {
+      "citiesSaved": "cities",
+      "bestPopulation": "people",
+      "peakTreasury": "coins",
+      "minutesPlayed": "minutes",
+      "stylesUsed": "styles",
+      "mapsPlayed": "maps",
+      "oldestCityDay": "days",
+      "biggestMap": "cells",
+      "maxTransitShare": "trips",
+      "loansRepaidEarly": "loans",
+      "campaigns": {
+        "cleared": "campaigns",
+        "stars": "stars"
+      }
+    }
+  },
+  "rank": {
+    "councillor": "Councillor",
+    "deputyMayor": "Deputy Mayor",
+    "mayor": "Mayor",
+    "governor": "Governor"
+  },
+  "ending": {
+    "title": "The city has been taken over",
+    "body": "{city} spent {months} months in a row with approval under 35 %. The council has taken the running of the city out of your hands.",
+    "hint": "You can start again from the main menu, or keep this city as a Sandbox city and build without failure.",
+    "continueSandbox": "Keep it as a Sandbox city"
+  },
+  "album": {
+    "title": "Your cities",
+    "meter": "{n} saves, {size} of about {quota}",
+    "meterUnknown": "the space this browser allows",
+    "empty": "No cities yet. Build one and it will appear here.",
+    "memoryOnly": "This browser isn't letting the game keep saves. Export your city before you close the tab.",
+    "import": "Import a city",
+    "imported": "Imported {name} — it's in your list.",
+    "exported": "City exported.",
+    "duplicated": "Made a copy: {name}",
+    "play": "Play",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "export": "Export",
+    "delete": "Delete",
+    "day": "Day {day}",
+    "people": "{n} people"
   },
   "common": {
     "back": "Back",
@@ -19,7 +140,8 @@
     "save": "Save",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "more": "More"
+    "more": "More",
+    "show": "Show"
   },
   "language": {
     "label": "Language",
@@ -47,19 +169,64 @@
     "districts": "Districts",
     "layers": "Layers"
   },
+  "district": {
+    "title": "Districts",
+    "list": "Your districts",
+    "empty": "No districts yet. Paint one, give it a name, and it appears here.",
+    "city": "City",
+    "cityNote": "Unpainted land belongs to the City and uses the map's own style.",
+    "newDistrict": "New district",
+    "name": "Name",
+    "namePlaceholder": "Name this district",
+    "rename": "Rename",
+    "color": "Colour",
+    "style": "Style pen",
+    "stylesTitle": "Styles",
+    "styleHint": "Pick a pen, then paint. New buildings in the district use it.",
+    "taxes": "Taxes",
+    "taxHint": "Each slider moves within 5 points of the city rate.",
+    "policies": "District policies",
+    "heritage": "Historic district",
+    "makeHeritage": "Make historic",
+    "revokeHeritage": "Revoke historic status",
+    "heritageNote": "Buildings here cannot be bulldozed, and land here is worth 5 % more.",
+    "rebuild": "Rebuild now",
+    "rebuildNote": "Re-skins this district's buildings over 7 days for 10 % of their value.",
+    "brush": "Brush",
+    "brushSize": "Size {n}",
+    "delete": "Delete district",
+    "deleteConfirm": "Delete {name}? Its tiles go back to the City.",
+    "mergeConfirm": "{name} already exists. Merge this district into it?",
+    "population": "{n} people",
+    "jobs": "{n} jobs",
+    "cells": "{n} tiles",
+    "hideNames": "Hide names",
+    "showNames": "Show names",
+    "hint": "Paint tiles with the district brush. Click a district card to edit it.",
+    "manager": "District manager",
+    "managerLocked": "Unlocks at 6,000 residents.",
+    "managerLater": "District policies arrive with their own systems in a later update.",
+    "lockedStyle": "Locked",
+    "close": "Close"
+  },
   "panel": {
+    "fold": "Fold this panel away",
+    "unfold": "Open this panel",
     "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
-    "bulldozeHint": "Point at a building. Green means it can go; red explains why not.",
-    "bulldozeArmed": "Bulldoze is armed. Click a building, or press Esc to cancel.",
-    "moreTitle": "More",
+    "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
+    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
+    "moreTitle": "Other views",
     "openDistricts": "Districts",
     "openLayers": "Layers"
   },
   "hud": {
     "cityName": "Terra Nova",
     "population": "Population",
+    "stageNext": "Next: {stage} at {n} people",
+    "stageTop": "The largest stage there is",
     "money": "Treasury",
+    "fps": "FPS",
     "approval": "Approval",
     "undo": "Undo",
     "redo": "Redo",
@@ -69,9 +236,83 @@
     "style": "Style",
     "sandboxMoney": "∞",
     "approvalValue": "{value}%",
+    "approvalEmpty": "—",
+    "approvalNothing": "Nobody lives here yet",
+    "approvalDetail": "Approval is the average mood of everyone in the city.",
     "home": "Home",
     "homeHint": "Fly back to the town centre (Home key)",
-    "play": "Play"
+    "play": "Play",
+    "utilities": "No utility"
+  },
+  "demand": {
+    "title": "What the city wants",
+    "type": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "hint": {
+      "homes": "People want somewhere to live: zone or build houses.",
+      "shops": "There are not enough shops for the people who live here.",
+      "offices": "Educated workers want office jobs. Offices wait for a high school.",
+      "industry": "People without work want industry jobs."
+    },
+    "trend": {
+      "up": "rising",
+      "down": "falling",
+      "flat": "steady"
+    }
+  },
+  "townsfolk": {
+    "title": "Townsfolk",
+    "openHint": "Who lives here, who works, and what the city needs next",
+    "population": "People",
+    "employed": "Employed",
+    "outOfWork": "Out of work",
+    "ages": "Ages",
+    "children": "Children",
+    "adults": "Adults",
+    "seniors": "Seniors",
+    "jobs": "Jobs and the commute",
+    "jobsFilled": "Jobs filled",
+    "jobsValue": "{filled} of {total}",
+    "commute": "Average commute",
+    "commuteValue": "{minutes} min",
+    "commuteNone": "Nobody is working yet",
+    "schooling": "Schooling",
+    "tier": {
+      "none": "No diploma",
+      "primary": "Primary school",
+      "high": "High school",
+      "university": "University"
+    },
+    "wealth": "Wealth",
+    "band": {
+      "modest": "Modest",
+      "middle": "Middle",
+      "wellOff": "Well off"
+    },
+    "buildNext": "What to build next",
+    "buildNone": "Nothing pressing",
+    "commuteNote": "A job more than {minutes} minutes down the road is too far to take, so that person stays out of work.",
+    "ageNote": "Children are the pupils in each home. Seniors are a share of the people for now.",
+    "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer.",
+    "chronicle": "City chronicle",
+    "chronicleEmpty": "Nothing has happened yet. The first line arrives with your first streets.",
+    "tabPeople": "Townsfolk",
+    "tabTourism": "Tourism"
+  },
+  "approval": {
+    "taxes": "Taxes are too high",
+    "funding": "Service funding is too low",
+    "pollution": "Too much pollution",
+    "sewage": "Sewage is not treated",
+    "crime": "Crime is too high",
+    "none": "Nobody has a complaint",
+    "health": "Too many people are ill",
+    "deathcare": "People are not being laid to rest",
+    "disaster": "A disaster has hit the city"
   },
   "speed": {
     "pause": "Pause",
@@ -84,47 +325,374 @@
     "continue": "Continue",
     "save": "Save",
     "load": "Load",
+    "profile": "Profile",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "newCity": "New city"
+    "newCity": "New city",
+    "makeMap": "Make a map from this city"
   },
   "settings": {
     "title": "Settings",
     "language": "Language",
     "interface": "Interface",
-    "uiScale": "UI scale"
+    "uiScale": "UI scale",
+    "uiScaleHint": "Makes the panels and text bigger or smaller. The city view stays the same.",
+    "graphics": "Graphics",
+    "graphicsHint": "Picked for this device the first time. Lower it if the game feels slow.",
+    "graphicsLow": "Low",
+    "graphicsMedium": "Medium",
+    "graphicsHigh": "High",
+    "showFps": "Show frame rate",
+    "autoDrop": "Lower the graphics preset if the game slows down",
+    "autoDropHint": "If the game sits below 25 frames a second for ten seconds, it steps one preset down, once a session. Nothing is lowered when this is off.",
+    "autoDropped": "Graphics lowered to {preset}: the game was running slowly.",
+    "sound": "Sound",
+    "mute": "Sound",
+    "soundOn": "On",
+    "muted": "Muted",
+    "master": "Master",
+    "music": "Music",
+    "effects": "Effects",
+    "ambience": "City sounds",
+    "audioHint": "Silence everything with F2. Music, effects and city sounds keep their own levels.",
+    "tutorial": "Tutorial",
+    "tutorialHint": "Brings the guide card back at the first step. It only shows in free play, not in scenarios.",
+    "tutorialRestart": "Restart the tutorial",
+    "colorMode": "Colour mode",
+    "colorModeHint": "Changes the zone overlay, the map layers and the build preview. Shapes and brightness still carry the meaning, so nothing depends on colour alone.",
+    "colorPreview": "Zone colours in this mode",
+    "colorNormal": "Normal",
+    "colorProtan": "Protanopia",
+    "colorDeutan": "Deuteranopia",
+    "colorTritan": "Tritanopia",
+    "controls": "Controls",
+    "controlsHint": "Select an action, then press the key you want. Esc always cancels, so it cannot be changed. A key that is already taken offers a swap.",
+    "pressKey": "Press a key…",
+    "resetKeys": "Reset keys",
+    "keyGroups": {
+      "build": "Building and panels",
+      "camera": "Camera",
+      "time": "Time and system",
+      "roads": "Roads and terrain"
+    },
+    "reducedMotion": "Reduce motion",
+    "reducedMotionHint": "Stops panels and buttons from animating and steps the camera instead of gliding it.",
+    "game": "Game",
+    "tourism": "Tourism module",
+    "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
+    "weatherEffects": "Weather affects the city",
+    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look."
+  },
+  "weather": {
+    "seasonLabel": "Season",
+    "stateLabel": "Weather",
+    "auto": "Weather changes on its own",
+    "hint": "Sun {solar}% · wind {wind}% · traffic {traffic}% slower. Storms cut fire spread; rain cleans the air. The effects can be turned off in Settings.",
+    "changed": "The weather turned: {state}.",
+    "seasonChanged": "A new season: {season}.",
+    "state": {
+      "clear": "Clear",
+      "cloudy": "Cloudy",
+      "rain": "Rain",
+      "snow": "Snow",
+      "fog": "Fog",
+      "storm": "Storm"
+    },
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn",
+      "winter": "Winter"
+    }
+  },
+  "audio": {
+    "muted": "Sound off",
+    "unmuted": "Sound on"
+  },
+  "tutorial": {
+    "title": "First steps",
+    "stepOf": "Step {n} of {total}",
+    "doneCount": "{done} of {total} done",
+    "show": "Show me",
+    "hide": "I know this, hide it",
+    "collapse": "Collapse the guide",
+    "expand": "Open the guide",
+    "complete": "All ten steps done. The city is yours.",
+    "steps": {
+      "look": {
+        "title": "Look around",
+        "text": "Drag on the ground to turn the city and scroll to zoom in and out. Nothing you do here can go wrong yet."
+      },
+      "street": {
+        "title": "Lay a street",
+        "text": "Open Roads (T) and drag along the ground. Streets come first: every building later needs one beside it."
+      },
+      "homes": {
+        "title": "Paint homes",
+        "text": "Open Zones (Z) and paint a patch of homes beside your street. Homes only grow next to a road."
+      },
+      "power": {
+        "title": "Give them power",
+        "text": "Open Utilities (L), pick a power plant and place it near the homes. Nothing in the city runs without power."
+      },
+      "water": {
+        "title": "Bring water and sewage",
+        "text": "Still in Utilities, place a water tower and a sewage outfall. Homes need both before anyone can live in them."
+      },
+      "speed": {
+        "title": "Let the days pass",
+        "text": "Press 2 to run time faster (or click the speed buttons). A city grows over days, not seconds."
+      },
+      "budget": {
+        "title": "Open the budget",
+        "text": "Press M, or click the money in the top bar, to see what the city earns, what it spends and what it is worth."
+      },
+      "school": {
+        "title": "Place a school",
+        "text": "Open Services (C) and put a school within reach of the homes. Schools lift land value and how people feel about you."
+      },
+      "approval": {
+        "title": "Check approval",
+        "text": "Open the advisors in the left column. They say how the city feels and which number is behind it."
+      },
+      "style": {
+        "title": "Choose a style pen",
+        "text": "Press X for districts and pick a style pen. Every building in that district will follow the pen you choose."
+      }
+    }
+  },
+  "keys": {
+    "actions": {
+      "tools": {
+        "roads": "Roads",
+        "transport": "Transport",
+        "utilities": "Utilities",
+        "zones": "Zones",
+        "housing": "Homes",
+        "shops": "Shops",
+        "offices": "Offices",
+        "industry": "Industry",
+        "services": "Services",
+        "parks": "Parks",
+        "yard": "Yards",
+        "landmarks": "Landmarks",
+        "terrain": "Terrain",
+        "bulldoze": "Bulldoze",
+        "districts": "Districts",
+        "layers": "Map layers",
+        "budget": "Budget"
+      },
+      "camera": {
+        "forward": "Pan forward",
+        "back": "Pan back",
+        "left": "Pan left",
+        "right": "Pan right",
+        "rotateLeft": "Rotate left",
+        "rotateRight": "Rotate right",
+        "tiltUp": "Tilt up",
+        "tiltDown": "Tilt down",
+        "home": "Back to the start"
+      },
+      "speed": {
+        "x1": "Speed 1×",
+        "x2": "Speed 2×",
+        "x4": "Speed 4×"
+      },
+      "system": {
+        "pause": "Pause",
+        "mute": "Mute",
+        "undo": "Undo",
+        "redo": "Redo",
+        "help": "Help",
+        "keys": "Shortcut list",
+        "search": "Search cards",
+        "hideUi": "Hide the interface",
+        "photo": "Photo mode"
+      },
+      "road": {
+        "shape": "Road shape",
+        "profile": "Height profile",
+        "steepOverride": "Allow a steep road",
+        "levelUp": "Raise one step",
+        "levelDown": "Lower one step",
+        "levelUpFine": "Raise a fine step",
+        "levelDownFine": "Lower a fine step",
+        "levelUpSuperFine": "Raise the finest step",
+        "levelDownSuperFine": "Lower the finest step",
+        "side": "Side treatment",
+        "sideShift": "Side treatment backwards"
+      },
+      "terrain": {
+        "elevation": "Elevation view",
+        "brushSmaller": "Smaller brush",
+        "brushBigger": "Bigger brush",
+        "strengthDown": "Weaker brush",
+        "strengthUp": "Stronger brush"
+      }
+    }
   },
   "preview": {
     "allowed": "OK to build here",
     "blocked": "Can't build here"
   },
+  "editor": {
+    "title": "Map editor",
+    "back": "Back",
+    "save": "Save",
+    "testPlay": "Test play",
+    "testPlaySoon": "Test play arrives with the next step.",
+    "testPlayHint": "Play this map as it is, without saving it first.",
+    "testPlayBar": "Test play — this city is a look at the map. Nothing here is saved.",
+    "testPlayBack": "Back to the editor",
+    "export": "Export",
+    "import": "Import",
+    "size": "Size",
+    "tools": "Terrain",
+    "ground": "Ground",
+    "groundHint": "Paint the ground that carries each resource.",
+    "carries": "carries {resource}",
+    "noResource": "no resource",
+    "edges": "Edges",
+    "edgeRoad": "Road link",
+    "edgeWater": "Water link",
+    "edgeHint": "Click the map's outer ring to add or remove a link.",
+    "edgeBorder": "Click a cell on the map's edge.",
+    "start": "Start cell",
+    "startHint": "Click dry, gentle ground to move the start.",
+    "startPlaced": "Start moved.",
+    "brush": "Brush",
+    "strength": "Strength",
+    "soft": "Soft edge",
+    "undo": "Undo",
+    "redo": "Redo",
+    "checklist": "Checklist",
+    "checklistOk": "Ready to save.",
+    "check": {
+      "name": "The map has a name.",
+      "start": "The start cell is on dry, gentle ground.",
+      "edge": "A road link reaches the map edge.",
+      "size": "The size is 128, 256 or 384 cells."
+    },
+    "details": "Details",
+    "name": "Name",
+    "description": "Description",
+    "tags": "Tags",
+    "startMoney": "Start money",
+    "startMoneyRange": "{min}–{max} ◉ · empty uses the mode’s own",
+    "startMoneyAuto": "the mode’s own",
+    "saved": "Map saved",
+    "notSaved": "Not saved yet",
+    "exported": "Map exported",
+    "imported": "Map imported — it's in your map list",
+    "draftTitle": "Continue your unsaved map?",
+    "draftBody": "There is work saved in this browser from {when}.",
+    "continue": "Continue",
+    "discard": "Discard",
+    "leaveTitle": "Leave the editor?",
+    "leaveBody": "Save this map before leaving?",
+    "cancel": "Cancel",
+    "resizeTitle": "Shrink the map?",
+    "groundPainted": "Ground painted."
+  },
+  "maps": {
+    "title": "Your maps",
+    "new": "New map",
+    "open": "Open in editor",
+    "delete": "Delete",
+    "deleted": "Map deleted",
+    "empty": "No maps yet. Make one and it will appear here."
+  },
   "msg": {
+    "keys": {
+      "conflict": "{key} is already used for {action}. Swap them?",
+      "swap": "Swap",
+      "cancel": "Keep mine"
+    },
+    "editor": {
+      "needsEdge": "Add at least one road connection at the map edge.",
+      "nameEmpty": "Give the map a name.",
+      "needsStart": "Put the start marker on dry, gentle ground.",
+      "badSize": "Pick 128, 256 or 384 cells.",
+      "badFile": "That file isn't a map.",
+      "libraryFull": "Your map list is full. Delete a map first.",
+      "mapInUse": "A city is playing this map. Delete that city first.",
+      "mapInUseNames": "A city is playing this map: {cities}. Delete that city first.",
+      "confirmDelete": "Delete {name}? This can't be undone.",
+      "resizeCuts": "A smaller map drops the cells outside it. They can't be undone."
+    },
+    "deathcare": {
+      "flat": "Cemeteries need flat ground."
+    },
     "place": {
       "offMap": "Move the pointer over the map",
       "outOfBounds": "Outside the map",
       "water": "There is water here",
       "blocked": "Blocked by {name}",
       "protected": "{name} is protected.",
-      "blockedMore": "Blocked by {name} and {n} more."
+      "blockedMore": "Blocked by {name} and {n} more.",
+      "outside": "That is outside the map.",
+      "tooSteep": "Too steep to build here.",
+      "noAccess": "No road yet. Construction waits until you build a street to it.",
+      "noCard": "Pick a building card first.",
+      "sizeLimit": "This building can be {min}–{max} tiles.",
+      "floorLimit": "{min}–{max} floors for this building.",
+      "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
+      "movePickBad": "Only a building you placed can be moved."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
       "refund": "Refund {amount}",
-      "noRefund": "No refund"
+      "noRefund": "No refund",
+      "boxTiles": "{count} road tiles",
+      "confirmTitle": "Remove roads",
+      "confirm": "Remove {count} road tiles?",
+      "confirmRefund": "{amount} comes back",
+      "confirmButton": "Remove",
+      "roundabout": "Roundabout"
     },
     "undo": {
       "nothing": "Nothing to undo",
       "blockedByLater": "Can't undo: something was built here since.",
       "failed": "That undo didn't work. Nothing changed."
     },
+    "loans": {
+      "max": "You already have {n} loans. Pay one off first.",
+      "rating": "The bank won't lend at this credit rating.",
+      "short": "You're {amount} short. Payments come out on their own.",
+      "sandbox": "No loans in Sandbox.",
+      "unknown": "That loan is not here any more."
+    },
+    "policies": {
+      "cityOnly": "That policy belongs to a district, not the whole city.",
+      "cooldown": "Available again in {days} days.",
+      "conflict": "{a} and {b} work against each other.",
+      "district": "District policies arrive with the districts update.",
+      "sandbox": "No policies in Sandbox.",
+      "later": "This policy is waiting for the system it changes.",
+      "unknown": "That policy is not here any more."
+    },
     "lock": {
       "style": "This style unlocks at {n} residents.",
       "population": "Unlocks at {n} residents.",
+      "reward": "Earned by {goal}.",
       "scenario": "Finish {scenario} to unlock this map."
     },
     "city": {
       "nameEmpty": "Give your city a name.",
       "nameLong": "That name is too long ({max} letters max)."
+    },
+    "districts": {
+      "nameEmpty": "Give the district a name.",
+      "nameLong": "District names are 24 letters max.",
+      "nameTaken": "Another district already has that name.",
+      "tooMany": "You've reached 64 districts.",
+      "unknown": "That district no longer exists.",
+      "mergeSame": "A district cannot merge into itself.",
+      "already": "Every one of those tiles is already in this district.",
+      "heritageNeedBuilding": "Point at an old building to start a historic district.",
+      "tooYoung": "Only buildings 30+ years old can start a historic district.",
+      "managerLater": "The district manager arrives in a later update.",
+      "styleLocked": "That style isn't unlocked yet."
     },
     "wizard": {
       "sizeNotOffered": "This map does not offer that size.",
@@ -146,7 +714,8 @@
       "waterEvensOut": "This joins two waters: the higher one drops to the lower level"
     },
     "money": {
-      "notEnough": "Not enough money for this. You need {cost}."
+      "notEnough": "Not enough money for this. You need {cost}.",
+      "inTheRed": "The treasury is in the red. Nothing new can be built until it is back above zero."
     },
     "redo": {
       "nothing": "Nothing to redo"
@@ -159,16 +728,156 @@
       "unsavedPrompt": "Save your city?",
       "newCityPrompt": "Save your city first?",
       "newCityHint": "Starting a new city closes this one.",
-      "dontSave": "Don't save"
+      "dontSave": "Don't save",
+      "readOnly": "Another tab is playing this city, so this tab is read-only.",
+      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved."
     },
     "saved": "Saved",
+    "savedJustNow": "Saved just now",
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
-      "crossingLater": "A road is in the way. Crossing roads arrives in the next update.",
+      "crossingLater": "A road is in the way. Roads this shape can't cross another road yet — try a straight crossing.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
-      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend."
+      "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",
+      "belowGround": "This road would run under the ground. Lower it a step to make a tunnel instead.",
+      "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
+      "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them.",
+      "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road.",
+      "notLinked": "Not linked to the city yet"
+    },
+    "structures": {
+      "clearance": "There's not enough room under this road for the road it crosses.",
+      "tooHigh": "That is too high for a viaduct. 40 m is the limit.",
+      "pierBlocked": "A pier would land on {name}.",
+      "waterTooDeep": "The water is too deep for a pier here.",
+      "tunnelWater": "This version cannot put a tunnel under water.",
+      "tunnelLimit": "That tunnel is too deep or too long. Keep it within 40 m deep and 1 km long.",
+      "portalSteep": "The tunnel mouth needs flatter ground.",
+      "sameLevel": "Two roads at the same height have to meet at a junction instead.",
+      "bridgeClearance": "Two decks need {metres} m between them to cross. Raise one of them, or leave a gap.",
+      "rampTooShort": "There is no room to ramp down before the junction."
+    },
+    "junctions": {
+      "needJunction": "Pick a junction where three or more roads meet.",
+      "noJunctionHere": "Point at a junction where three or more roads meet.",
+      "insideRoundabout": "A road can't start inside a roundabout island. Start it at the ring instead.",
+      "tooManyArms": "Too many roads meet here (6 at most).",
+      "roundaboutNoRoom": "There isn't room for a {size} roundabout here.",
+      "roundaboutOverRoad": "Another road runs through this space. Move it out of the roundabout first.",
+      "roundaboutSteep": "The ground is too steep for a roundabout here (6% at most).",
+      "roundaboutHighway": "A highway can't run through a roundabout. Use an interchange instead.",
+      "rampNeedsLarge": "A ramp arm needs the large roundabout.",
+      "size": {
+        "small": "Small Roundabout",
+        "large": "Large Roundabout"
+      },
+      "island": {
+        "grass": "Grass Island",
+        "tree": "Tree Island",
+        "fountain": "Fountain Island"
+      }
+    },
+    "zoning": {
+      "noRoad": "Zones need a road next to them.",
+      "water": "You can't zone on water.",
+      "tooSteep": "Too steep to build here.",
+      "nothing": "Nothing to zone here.",
+      "fillOpen": "This block is open to the map edge — close it off with roads first.",
+      "fillBlocked": "Fill starts on open ground, not on a road, scenery or water."
+    },
+    "power": {
+      "needsRiver": "Hydro plants need a river or a dam site.",
+      "lineTooLong": "Add a pylon: lines can't span that far.",
+      "lineExists": "A line already runs here.",
+      "nearHomes": "Smoke will reach the homes nearby."
+    },
+    "water": {
+      "needsWater": "Water intakes must touch a river or lake.",
+      "noGroundwater": "No groundwater under rock.",
+      "dirtySource": "This water is dirty: people may get sick."
+    },
+    "sewage": {
+      "needsWater": "Outfalls must drain into a river or lake."
+    },
+    "garbage": {
+      "landfillSite": "Landfills need flat dry ground."
+    },
+    "services": {
+      "lastOne": "That was the only one of its service: nobody has it now.",
+      "maxEquip": "This building is fully equipped.",
+      "inspectNone": "No service building here. Click one of your schools, stations, clinics or parks."
+    },
+    "fire": {
+      "alreadyBurning": "That building is already on fire."
+    },
+    "parks": {
+      "tooSmall": "That area is too small for a park."
+    },
+    "industry": {
+      "noResource": "No {resource} here. Check the resources layer."
+    },
+    "deals": {
+      "noSpare": "You don't have {amount} spare.",
+      "expired": "That request has already closed."
+    },
+    "trade": {
+      "noConnection": "Connect a highway, railway or port to the map edge."
+    },
+    "disasters": {
+      "off": "Disasters are turned off for this city.",
+      "noTarget": "Nothing to burn here.",
+      "noWater": "A flood needs water nearby.",
+      "noRuins": "No ruins to clear.",
+      "noWrecked": "No wrecked streets to repair.",
+      "restoreClosed": "The city can no longer be put back.",
+      "fireLimit": "The city already has as many fires as it can handle.",
+      "unknown": "That disaster is gone."
+    },
+    "transit": {
+      "needsRoad": "Stops go along a road.",
+      "needsStop": "Click a bus stop on the map.",
+      "twoStops": "A line needs at least 2 stops.",
+      "stopHere": "There is already a stop here.",
+      "stopGone": "A stop is gone: the line passes by.",
+      "noRoute": "No road joins these stops.",
+      "tooManyLines": "The city already has as many bus lines as it can run.",
+      "tooSteep": "Too steep for trams.",
+      "sameLevel": "Tracks at the same depth must meet at a station."
+    },
+    "control": {
+      "needsJunction": "Traffic control stands on a junction.",
+      "needsArms": "This junction has too few arms for that.",
+      "onBridge": "Traffic control can't stand on a bridge.",
+      "already": "That is already here.",
+      "taken": "This arm already carries a control."
+    },
+    "modes": {
+      "noDowngrade": "A Sandbox city can't become Classic."
+    },
+    "scenario": {
+      "locked": "This scenario doesn't allow that."
+    },
+    "decor": {
+      "taken": "Something already stands on this cell.",
+      "limit": "Decoration limit reached: {max} pieces."
+    },
+    "surface": {
+      "already": "These cells already have this surface.",
+      "blocked": "Nothing here can be painted.",
+      "unknown": "Pick a surface first.",
+      "onRoad": "Roads have their own surface. Use Roads → Surface.",
+      "water": "Water cannot be painted.",
+      "onBuilding": "A building stands here. Paint the ground around it."
+    },
+    "landmarks": {
+      "onlyOne": "This city already has its landmark."
+    },
+    "manager": {
+      "already": "One manager serves the whole city. Take the current one back first.",
+      "none": "No manager hired.",
+      "sandbox": "Sandbox needs no manager: power and water cost nothing here."
     }
   },
   "demo": {
@@ -278,9 +987,28 @@
     "sizeNotOffered": "This map does not offer that size.",
     "changeMap": "Change map",
     "mapArrowHint": "Use the arrows, swipe the picture or pick a card below.",
+    "customMaps": "Your maps",
+    "customMapsHint": "Maps you made in the editor. A city on one starts on its ground, exactly as you left it.",
+    "customMapOn": "Your map",
+    "customMapNoDescription": "No description yet.",
+    "customMapSize": "{size} × {size}",
+    "customMapHint": "The size and ground come from the map itself.",
     "mapCount": "{current} of {total}",
     "prevMap": "Previous map",
-    "nextMap": "Next map"
+    "nextMap": "Next map",
+    "tabFree": "Free play",
+    "tabScenarios": "Scenarios",
+    "tabChallenges": "Challenges",
+    "scenariosTitle": "Campaigns",
+    "scenariosHint": "A campaign is three stages. Each stage has goals, a deadline and an optional bonus goal.",
+    "challengesTitle": "Challenges",
+    "challengesHint": "One rule or one crisis, and a shorter run. The Daily Challenge is the same city for everyone today.",
+    "scenarioMeta": "{stages} stages · {money} Coins",
+    "dailyPlay": "Play today's Daily Challenge",
+    "dailyToday": "Seed date: {date}",
+    "dailyStreak": "Streak: {streak} days",
+    "dailyBest": "today's best {score}",
+    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak."
   },
   "map": {
     "greenValley": {
@@ -321,7 +1049,8 @@
       "river": "river",
       "stream": "stream",
       "sea": "sea",
-      "lake": "lake"
+      "lake": "lake",
+      "countryRoad": "country road"
     }
   },
   "scenery": {
@@ -340,13 +1069,22 @@
     "tough": "Tough",
     "sandboxDesc": "Unlimited money, no locks and free terrain edits.",
     "classicDesc": "100,000 Coins and the normal rules.",
-    "toughDesc": "50,000 Coins and terrain edits cost 1.5× more."
+    "toughDesc": "50,000 Coins and terrain edits cost 1.5× more.",
+    "scenario": "Scenario",
+    "scenarioDesc": "A story campaign, a challenge, or the Daily Challenge.",
+    "switchHint": "You can turn this Classic city into a Sandbox city. That cannot be undone.",
+    "switchWarn": "Sandbox means unlimited money and no failure. The city keeps everything it built, but it can never become Classic again.",
+    "switchButton": "Turn this city into Sandbox",
+    "switchConfirm": "Yes, make it Sandbox",
+    "switched": "This city is a Sandbox city now."
   },
   "difficulty": {
     "casual": "Casual",
     "advanced": "Advanced"
   },
   "terrain": {
+    "help": "How terrain tools work",
+    "helpText": "Pick a tool, then drag across the map; the outline is green where the change is allowed and red with the reason where it is not. Brush size and strength shape the stroke, and Elevation shows the height bands. Every stroke is one undo step.",
     "group": {
       "land": "Land",
       "water": "Water",
@@ -441,16 +1179,132 @@
   },
   "toast": {
     "undo": "Undone",
+    "busStop": "Bus stop built · {price}",
+    "busLine": "Bus line opened",
+    "busLineDeleted": "Bus line closed",
+    "busStopRemoved": "Stop taken off the line",
+    "undone": "Undone: {name}",
     "redo": "Redone",
     "terrainChanged": "Land changed",
     "roadBuilt": "Road built",
-    "roadBuiltCost": "Road built · {cost}"
+    "tutorialRestart": "The guide is back at the first step.",
+    "roadBuiltCost": "Road built · {cost}",
+    "roundaboutBuilt": "Roundabout built · {cost}",
+    "roundaboutRemoved": "Roundabout removed · {cost} back",
+    "roadRemoved": "Road removed · {cost} back",
+    "roadRemovedNoRefund": "Road removed",
+    "roadsRemoved": "{count} road tiles removed · {cost} back",
+    "roadsRemovedNoRefund": "{count} road tiles removed",
+    "zonePainted": "Zone: {count} tiles · {type}",
+    "zoneCleared": "Zone cleared · {count} tiles",
+    "zoneDecayed": "An idle lot went back to unzoned ({tiles} tiles).",
+    "buildingReadyHomes": "{name} is finished · {n} residents moved in",
+    "levelUp": "{name} grew to level {level}",
+    "declining": "{name} is going downhill — it needs power, water, sewage or its own zone back",
+    "abandoned": "{name} was abandoned and stands empty",
+    "levelDown": "{name} lost a level",
+    "stage": "Your city is now a {stage}",
+    "buildingReadyJobs": "{name} is finished · {n} jobs",
+    "buildingPlaced": "{name} placed · {cost}",
+    "buildingPlacedFree": "{name} placed",
+    "buildingStretched": "{name} stretched · {cost}",
+    "buildingStretchedBack": "{name} is smaller · {amount} back",
+    "buildingStretchedFree": "{name} stretched",
+    "buildingWing": "{name} extended · {cost}",
+    "buildingCut": "{name} cut back · {amount} back",
+    "buildingMoved": "{name} moved · {cost}",
+    "buildingMovedFree": "{name} moved",
+    "utilityPlaced": "{name} placed",
+    "powerLine": "Power line: {n} pylons",
+    "sewageEmpty": "Homes emptied: no sewage for {n} of them",
+    "utilityWaiting": "A new building is waiting for its utility. Click “No utility” at the top for the checklist.",
+    "utilityNoRoad": "{name} needs a road beside it to run",
+    "balance": "Yesterday's balance: {amount}",
+    "loanTaken": "The bank lent you {amount}.",
+    "loanPaidOff": "Loan paid off · {amount} interest saved",
+    "loanRepaid": "A loan is finished",
+    "ratingUp": "Your credit rating is now {rating}.",
+    "ratingDown": "Your credit rating fell to {rating}.",
+    "treasuryEmpty": "The treasury is empty — take a loan, raise taxes or cut spending. No new building can start until it is back above zero.",
+    "treasuryStillRed": "Still in the red after {days} days. Approval is {points} lower and your credit rating has fallen a step.",
+    "policyOn": "{name} is now in force.",
+    "policyOff": "{name} is lifted.",
+    "decreeUsed": "{name} for today",
+    "decreePaid": "{name} for today · {amount}",
+    "servicePlaced": "{name} built for {cost}.",
+    "servicePlacedFree": "{name} built.",
+    "serviceReady": "{name} is ready.",
+    "serviceRemoved": "Service building removed.",
+    "serviceEquipped": "{name} extended · {cost}",
+    "serviceEquippedFree": "{name} extended",
+    "fireStarted": "Fire! {name} is burning",
+    "fireSpread": "The fire spread to {n} more buildings",
+    "fireOut": "The fire in {name} is out",
+    "fireRuin": "{name} burned down",
+    "healthLeft": "People are leaving {name}: nobody has treated them for a week",
+    "healthQueue": "Long lines at the doctor's",
+    "deathcareUncollected": "{name}: somebody has waited three days to be laid to rest",
+    "educationGraduated": "Pupils are graduating: {n} people in the city have finished university",
+    "educationWaiting": "Some pupils have no school at their level",
+    "parksFilled": "{count} parks built for {cost}",
+    "parksFilledFree": "{count} parks built",
+    "decorPlaced": "{name} placed · {cost}",
+    "decorPlacedFree": "{name} placed",
+    "decorRemoved": "{name} removed · {cost} back",
+    "decorRemovedFree": "{name} removed",
+    "surfacePainted": "{n} cells painted · {cost}",
+    "surfacePaintedFree": "{n} cells painted",
+    "landmarkBuilt": "{name} built · {cost}",
+    "landmarkBuiltFree": "{name} built",
+    "managerHired": "A manager now runs {name}.",
+    "managerReturned": "The manager has gone. {name} runs itself again."
+  },
+  "junction": {
+    "popover": {
+      "title": "Roundabout",
+      "arms_one": "{count} road meets here",
+      "arms_other": "{count} roads meet here",
+      "size": "Size",
+      "island": "Centre island",
+      "radius": "{radius} m across",
+      "build": "Build {size} · {cost}",
+      "remove": "Remove roundabout · {refund} back",
+      "needs": "Needs {n} residents",
+      "blocked": "This one can't go here",
+      "hint": "Pick a size, then a centre island."
+    }
   },
   "cmd": {
+    "parksArea": "Fill an area with parks",
+    "loan": "Loan",
     "terrain": "Terrain edit",
-    "road": "Road"
+    "road": "Road",
+    "roundabout": "Roundabout",
+    "roundaboutRemoved": "Roundabout removed",
+    "bulldozeRoad": "Bulldoze road",
+    "zone": "Zone",
+    "dezone": "Zone cleared",
+    "zoneDecay": "Idle lot cleared",
+    "district": "District painted",
+    "districtCleared": "District cleared",
+    "place": "Building",
+    "stretch": "Stretch",
+    "wing": "Wing",
+    "cut": "Cut",
+    "move": "Move",
+    "utility": "Utility",
+    "powerLine": "Power line",
+    "budget": "Budget",
+    "service": "Service building",
+    "serviceEquip": "Service extension",
+    "decor": "Yard piece",
+    "decorRemove": "Yard piece removed",
+    "surface": "Surface painted",
+    "landmark": "Landmark"
   },
   "road": {
+    "help": "How road tools work",
+    "helpText": "Pick a road type and drag to draw it; Shape, Profile, Level and Sides change how the next road is built. Drag over an existing road to upgrade it, or use the roundabout tool on a junction. Esc or a right-click drops a stroke before you let go.",
     "type": {
       "street": "Street",
       "oneWay1": "One-way street",
@@ -468,7 +1322,18 @@
     "shape": {
       "straight": "Straight (L)",
       "free": "Free angle",
-      "arc": "Arc"
+      "arc": "Arc",
+      "curve": "Pencil curve"
+    },
+    "profile": {
+      "follow": "Follow ground",
+      "grade": "Constant grade",
+      "level": "Level"
+    },
+    "side": {
+      "auto": "Auto",
+      "slope": "Slope",
+      "wall": "Retaining wall"
     },
     "tab": {
       "streets": "Local",
@@ -476,14 +1341,37 @@
       "wide": "Main roads",
       "highway": "Motorway"
     },
+    "surface": {
+      "asphalt": "Asphalt",
+      "setts": "Setts",
+      "brick": "Brick",
+      "cobbles": "Cobbles",
+      "gravel": "Gravel",
+      "dirt": "Dirt"
+    },
     "panel": {
       "hint": "Drag on the map to draw a road. Esc cancels. Press G to change the shape.",
+      "surfaceLabel": "Surface",
+      "surfaceTip": "The material new roads are drawn in. It is a look choice only: it changes no price.",
       "shapeLabel": "Shape",
       "shapeKey": "press G to change",
+      "profileLabel": "Height",
+      "profileKey": "press V to change",
+      "levelLabel": "Level",
+      "levelValue": "{height} m",
+      "levelLocked": "The − and + steps move a road only when the height is Level",
+      "levelUp": "Raise the road 5.4 m (Shift 1 m, Alt+Shift 0.5 m)",
+      "levelDown": "Lower the road 5.4 m (Shift 1 m, Alt+Shift 0.5 m)",
+      "sideLabel": "Sides",
+      "sideButton": "M or Shift+M chooses the next side treatment",
       "alreadyArmed": "Already in use — press Esc to put it away",
       "collapse": "Hide the road types",
       "expand": "Show the road types",
       "pickHint": "Pick a road type to start drawing.",
+      "roundaboutGroup": "Junctions",
+      "roundabout": "Roundabout",
+      "roundaboutFrom": "from {cost}",
+      "roundaboutHint": "Click a junction on the map, then pick a size and a centre island. Click a roundabout again to remove it.",
       "locked": "Unlocks at {n} residents",
       "lanes_one": "{count} lane",
       "lanes_other": "{count} lanes",
@@ -498,7 +1386,17 @@
       "lockedShort": "{n} people",
       "freeTip": "free in Sandbox"
     },
+    "structure": {
+      "bridge": "Bridge",
+      "viaduct": "Viaduct",
+      "tunnel": "Tunnel",
+      "beam": "Beam bridge",
+      "arch": "Arch bridge",
+      "cable": "Cable-stayed bridge"
+    },
     "preview": {
+      "roundaboutBuild": "{size} · {cost} · click to choose",
+      "roundaboutRemove": "Remove roundabout · {refund} back · click to choose",
       "start": "{type} · {cost} / tile · drag to draw",
       "startFree": "{type} · {cost} / tile · free in Sandbox · drag to draw",
       "build": "{type} · {length} · {cost}",
@@ -510,6 +1408,20 @@
       "arcStartFree": "{type} · {cost} / tile · free in Sandbox · click where the curve starts",
       "arcMid": "Now click a point the curve passes through · {length} m so far",
       "grade": "grade {grade}%",
+      "tiles_one": "{count} tile",
+      "tiles_other": "{count} tiles",
+      "profile": "{profile}",
+      "levelHeight": "level {height} m",
+      "startBridge": "{structure} · {cost} · drag to draw",
+      "span": "{span} m of water",
+      "structureTiles": "{structure} · {count} tiles",
+      "cutFill": "cut {cut} m · fill {fill} m",
+      "cutOnly": "cut {cut} m",
+      "fillOnly": "fill {fill} m",
+      "steepOverride": "steep override",
+      "side": "sides: {side}",
+      "levelOnly": "Level steps only move a road in Level profile (press V)",
+      "sideHint": "Sides are kept with the road; walls and banks are drawn in a later update",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",
       "clears_other": "clears {count} trees"
@@ -535,6 +1447,1598 @@
     },
     "tile": {
       "price": "{cost} / tile"
+    }
+  },
+  "zone": {
+    "help": "How zoning works",
+    "helpText": "Pick a zone type and a density, then drag a rectangle. Rectangle paints the whole box, Fill covers a closed block, and Paint follows your pointer cell by cell. De-zone uses the same brushes. Cells need a road within four tiles.",
+    "type": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "density": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "label": "Density"
+    },
+    "dezone": "De-zone",
+    "pick": "Pick a zone type to start painting.",
+    "howTo": "Drag a rectangle beside a street. Zones reach 4 tiles back from the road.",
+    "live": "Zone: {count} tiles · {type} · {density}",
+    "liveDezone": "Clear zone: {count} tiles",
+    "skipped": "{count} skipped",
+    "locked": "Unlocks at {n} residents",
+    "utilitiesLater": "Lots wait for a road. Power and water come in a later update.",
+    "heading": "Zone types",
+    "already": "Already zoned",
+    "brush": {
+      "label": "Brush",
+      "rect": "Rectangle",
+      "fill": "Fill",
+      "paint": "Paint"
+    },
+    "howFill": "Click inside a block closed off by roads, buildings or water to zone all of it.",
+    "howPaint": "Drag along a road to paint a strip, cell by cell.",
+    "lots": {
+      "none": "No lots yet — paint a zone beside a road.",
+      "waiting": "Waiting lots: {lots}",
+      "blocked": "no road: {blocked}",
+      "built": "with a building: {built}"
+    }
+  },
+  "place": {
+    "pick": "Pick a card, then drag on the map to draw its footprint.",
+    "howTo": "Drag on the map to draw the footprint. A click places the card's own size.",
+    "free": "Free",
+    "size": "{w}×{d} tiles",
+    "floors": "{n} floors",
+    "people": "{n} residents",
+    "jobs": "{n} jobs",
+    "live": "{name} · {size} · {floors} · {people} · {price}",
+    "armed": "Placing {name}. Drag on the map, or press Esc to stop.",
+    "category": "Category",
+    "help": "How to place",
+    "more": "More buildings",
+    "limitSize": "That is the biggest this card allows.",
+    "panelHint": "The price is charged once when you let go. [ and ] set the floors, Tab changes the look, R turns the front. Drag a corner to stretch, Shift+drag for a wing, Ctrl+drag to cut, or press Move to pick the building up.",
+    "shape": "Shape",
+    "floorsRow": "Floors",
+    "floorsDown": "One floor fewer",
+    "floorsUp": "One floor more",
+    "variantRow": "Look",
+    "variantPrev": "Previous look",
+    "variantNext": "Next look",
+    "variantValue": "Look {{n}} of {{total}}",
+    "frontValue": "Front: {side}",
+    "frontAuto": "Auto",
+    "side": {
+      "N": "North",
+      "E": "East",
+      "S": "South",
+      "W": "West"
+    },
+    "stretchLive": "{name} · {size} · {price}",
+    "stretchHint": "Drag to stretch {name}. One corner stays where it is.",
+    "toPay": "{cost} to pay",
+    "back": "{amount} back",
+    "noChange": "Same price",
+    "move": "Move",
+    "movePick": "Click one of your buildings to pick it up.",
+    "moveLive": "Move {name} · {size} · {price}",
+    "moveFeeNote": "includes a {amount} move fee",
+    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape."
+  },
+  "building": {
+    "name": {
+      "house": "Detached house",
+      "townhouses": "Townhouse row",
+      "apartments": "Apartment block",
+      "cornerShop": "Corner shop",
+      "shops": "Shopping parade",
+      "mall": "Department store",
+      "studio": "Studio office",
+      "officeBlock": "Office block",
+      "officeTower": "Office tower",
+      "workshop": "Workshop",
+      "factory": "Factory",
+      "plant": "Large plant",
+      "guesthouse": "Guesthouse",
+      "hotel": "Hotel"
+    },
+    "wrongZone": "Wrong zone"
+  },
+  "utility": {
+    "category": "Utility kind",
+    "help": "How utilities work",
+    "tab": {
+      "power": "Power",
+      "water": "Water",
+      "sewage": "Sewage",
+      "garbage": "Garbage"
+    },
+    "name": {
+      "windTurbine": "Wind turbine",
+      "solarFarm": "Solar farm",
+      "coalPlant": "Coal plant",
+      "gasPlant": "Gas plant",
+      "hydroDam": "Hydro dam",
+      "substation": "Substation",
+      "waterTower": "Water tower",
+      "artesianWell": "Artesian well",
+      "waterIntake": "Water intake",
+      "waterworks": "Waterworks",
+      "sewageOutfall": "Sewage outfall",
+      "smallTreatment": "Small treatment plant",
+      "treatmentPonds": "Treatment ponds",
+      "sewagePlant": "Sewage treatment plant",
+      "landfill": "Landfill",
+      "recyclingCentre": "Recycling centre",
+      "incinerator": "Incinerator"
+    },
+    "unitPower": "{n} MW",
+    "unitWater": "{n} K m3/day",
+    "unitGarbage": "{n} t/day",
+    "size": "{w} x {d}",
+    "reach": "Reach {n} tiles",
+    "reachNone": "Works city-wide",
+    "lineTool": "Power line ({cost} a tile)",
+    "lineHowTo": "Drag from one end of the line to the other.",
+    "howTo": "Click a spot to build it. Green means allowed.",
+    "pick": "Pick a utility to build.",
+    "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
+    "pill": "{name} {w} x {d} · {cost}",
+    "linePill": "Power line · {n} pylons · {cost}",
+    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet"
+  },
+  "supply": {
+    "title": "Utilities checklist",
+    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage never blocks.",
+    "none": "Nothing is built yet. Place a few buildings and this list will tell you what they need.",
+    "kind": {
+      "power": "Power",
+      "water": "Water",
+      "sewage": "Sewage",
+      "garbage": "Garbage"
+    },
+    "why": {
+      "power": "Needs a power plant with a road or a power line to it.",
+      "water": "Needs a water source with a road to it.",
+      "sewage": "Needs an outfall or a treatment plant with a road to it.",
+      "garbage": "Needs a landfill or a plant close by road."
+    },
+    "missingN": "{n} without",
+    "fine": "Everyone is served",
+    "next": "Do this next",
+    "build": "Build",
+    "show": "Show on map",
+    "allGood": "Every building has what it needs.",
+    "inactive": "This building is switched off: it has no power or no water.",
+    "connected": "Connected",
+    "notReached": "Not reached. The nearest plant is {n} tiles away.",
+    "noSource": "No plant of this kind is running yet.",
+    "state": {
+      "constructing": "Under construction",
+      "waitingRoad": "Waiting for a road",
+      "running": "Running"
+    },
+    "unit": {
+      "power": "Rated {n} MW",
+      "water": "Rated {n} thousand m³ a day",
+      "sewage": "Rated {n} thousand m³ a day",
+      "garbage": "Rated {n} tonnes a day"
+    },
+    "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
+    "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
+    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist."
+  },
+  "layer": {
+    "list": "Map layers",
+    "pick": "Pick a layer to see the city through it.",
+    "build": "Build a utility",
+    "power": {
+      "name": "Power",
+      "sentence": "Build a plant or a line: every finished building needs power to work.",
+      "headline": "{n} of {total} buildings have no power",
+      "legend": {
+        "0": "Has power",
+        "1": "Has power",
+        "2": "Short of power",
+        "3": "Losing power",
+        "4": "No power"
+      }
+    },
+    "water": {
+      "name": "Water",
+      "sentence": "A water tower reaches nearby buildings; an intake needs a river or lake.",
+      "headline": "{n} of {total} buildings have no water",
+      "legend": {
+        "0": "Has water",
+        "1": "Has water",
+        "2": "Short of water",
+        "3": "Losing water",
+        "4": "No water"
+      }
+    },
+    "sewage": {
+      "name": "Sewage",
+      "sentence": "Sewage never blocks a building, but homes empty after 14 days without it.",
+      "headline": "{n} of {total} buildings have no sewage",
+      "legend": {
+        "0": "Sewage works",
+        "1": "Sewage works",
+        "2": "Near capacity",
+        "3": "Over capacity",
+        "4": "No sewage"
+      }
+    },
+    "garbage": {
+      "name": "Garbage",
+      "sentence": "A home is collected when it is inside a facility circle and a road reaches it.",
+      "headline": "{n} of {total} homes are not collected",
+      "legend": {
+        "0": "Collected",
+        "1": "Collected",
+        "2": "Partly collected",
+        "3": "Bags piling up",
+        "4": "Buried in garbage"
+      }
+    },
+    "air": {
+      "name": "Air pollution",
+      "sentence": "Industry and coal or gas plants make smog that drifts east with the wind.",
+      "headline": "{n} of {total} homes are in smog",
+      "legend": {
+        "0": "Clean air",
+        "1": "Light haze",
+        "2": "Noticeable",
+        "3": "Heavy smog",
+        "4": "Worst air"
+      }
+    },
+    "dirtyWater": {
+      "name": "Dirty water",
+      "sentence": "An outfall pollutes the water it drains into; a treatment plant keeps it clean.",
+      "headline": "{metres} m of dirty water",
+      "legend": {
+        "0": "Clean",
+        "1": "Slightly dirty",
+        "2": "Dirty",
+        "3": "Very dirty",
+        "4": "Worst water"
+      }
+    },
+    "crime": {
+      "name": "Police",
+      "sentence": "Build a police post: a station pushes crime down inside its reach, and without one it keeps climbing.",
+      "headline": "{n} of {total} homes sit in high crime · average {average}",
+      "build": "Build police…",
+      "legend": {
+        "0": "Quiet",
+        "1": "Little crime",
+        "2": "Some crime",
+        "3": "Rough area",
+        "4": "High crime"
+      }
+    },
+    "fire": {
+      "name": "Fire",
+      "sentence": "A fire station covers the buildings its engines can reach along the roads; without one, a fire jumps to the neighbours every hour.",
+      "headline": "{n} of {total} buildings are on fire · {uncovered} have no fire station in reach",
+      "build": "Build fire…",
+      "legend": {
+        "0": "Covered by a station",
+        "1": "In reach of an engine",
+        "2": "No station in reach",
+        "3": "On fire"
+      }
+    },
+    "health": {
+      "name": "Health",
+      "sentence": "A clinic covers the streets its doctors can reach by road; sick people nobody treats for a week start to leave.",
+      "headline": "{n} of {total} people are ill · {share}% of the city",
+      "build": "Build health…",
+      "legend": {
+        "0": "Healthy",
+        "1": "A few ill",
+        "2": "Many ill",
+        "3": "Worst off"
+      }
+    },
+    "parks": {
+      "name": "Parks",
+      "sentence": "A park serves the homes that can walk to it; when it is full, the homes farthest away lose their place. Parks and trees raise land value up to a cap.",
+      "headline": "{n} of {total} homes are without a park · land value +{average} on average",
+      "build": "Build parks…",
+      "legend": {
+        "0": "A park in reach",
+        "1": "A park, but it is full",
+        "2": "No park nearby"
+      }
+    },
+    "education": {
+      "name": "Education",
+      "sentence": "A school covers the homes its pupils can walk to; children move up a year at a time, and nobody skips primary.",
+      "headline": "{n} of {total} pupils have a school place · {graduates} finished university",
+      "build": "Build education…",
+      "legend": {
+        "0": "Every pupil has a place",
+        "1": "A few pupils wait",
+        "2": "Many pupils wait",
+        "3": "No school at their level"
+      }
+    },
+    "landValue": {
+      "name": "Land value",
+      "sentence": "Land is worth more near parks, water and the services its buildings can reach, and less beside smog, noise, crime, garbage and highways.",
+      "headline": "Land value averages {average} · {n} of {total} homes are upscale or better",
+      "build": "Build parks…",
+      "legend": {
+        "0": "Modest land",
+        "1": "Middle land",
+        "2": "Upscale land",
+        "3": "Elite land"
+      }
+    },
+    "traffic": {
+      "name": "Traffic",
+      "sentence": "Every street is coloured by how busy it is in the rush hour. Busy streets slow the trip to work down.",
+      "headline": "The commute averages {average} min · {n} of {total} streets are busy",
+      "build": "Open transport…",
+      "legend": {
+        "0": "Clear",
+        "1": "Busy",
+        "2": "Slow",
+        "3": "Jammed"
+      }
+    },
+    "labels": {
+      "title": "District names",
+      "sentence": "A name stands over each district, from the medium zoom out. Switch it off when the map gets busy.",
+      "on": "Shown",
+      "off": "Hidden"
+    }
+  },
+  "stage": {
+    "hamlet": "Hamlet",
+    "village": "Village",
+    "town": "Town",
+    "city": "City",
+    "bigCity": "Big City",
+    "metropolis": "Metropolis",
+    "megacity": "Megacity",
+    "celebrate": {
+      "title": "Your city is now a",
+      "body": "You moved on from {from} to {stage}. Everything you already built keeps working."
+    }
+  },
+  "land": {
+    "band": {
+      "modest": "modest",
+      "middle": "middle",
+      "upscale": "upscale",
+      "elite": "elite"
+    },
+    "value": "Land value {value} · {band}"
+  },
+  "bank": {
+    "title": "Budget",
+    "taxes": "Taxes",
+    "tax": {
+      "homes": "Homes",
+      "shops": "Shops",
+      "offices": "Offices",
+      "industry": "Industry"
+    },
+    "rate": "{n}%",
+    "perDay": "{amount} a day",
+    "approval": "Approval {value}",
+    "sandbox": "Free in Sandbox",
+    "angry": "Residents are getting angry about these rates.",
+    "hint": "Higher rate: more money, slower growth. Above {n}% residents get angry.",
+    "approvalHint": "What this rate does to how much people like you",
+    "funding": {
+      "tab": "Funding",
+      "service": {
+        "utilities": "Utilities",
+        "roads": "Roads",
+        "police": "Police",
+        "fire": "Fire",
+        "health": "Health",
+        "education": "Education",
+        "parks": "Parks"
+      },
+      "grumble": "Residents grumble about services funded below {n}%.",
+      "notBuilt": "Not built yet",
+      "hint": "A cut service costs less and covers less. Below {n}% residents grumble; at 0% they are angry."
+    },
+    "overview": {
+      "tab": "Overview",
+      "in": "Money in",
+      "out": "Money out",
+      "net": "Net a day",
+      "moneyIn": "Money in each day",
+      "moneyOut": "Money out each day",
+      "empty": "The treasury is empty. Take a loan, raise taxes or cut spending.",
+      "lasts": "At this rate the treasury lasts {days} more days.",
+      "growing": "The treasury is growing.",
+      "line": {
+        "buildings": "Buildings",
+        "utilities": "Utilities",
+        "roads": "Roads",
+        "policies": "Policies",
+        "loans": "Loan payments",
+        "trade": "Trade",
+        "tourism": "Tourism"
+      }
+    },
+    "failure": {
+      "title": "The treasury is in the red",
+      "first": "No new building can start until the treasury is back above zero. Day {days} of {need}: then the second warning lands.",
+      "second": "Still in the red after {days} days. Approval is {points} lower and your credit rating has fallen a step. Bulldozing, undo and the budget still work — a loan, a higher tax or a cut service can end it."
+    },
+    "chart": {
+      "week": "The last seven days",
+      "waiting": "A chart needs seven closed days. {n} of {need} so far.",
+      "months": "The year so far",
+      "noMonths": "No week of days has closed yet.",
+      "day": "Day {day}: {income} in, {expenses} out",
+      "month": "Month {month}: {net}"
+    },
+    "loans": {
+      "tab": "Loans",
+      "active": "Your loans",
+      "offer": "Borrow",
+      "none": "No loans. The bank is ready when you need it.",
+      "count": "{n} of {max} loans",
+      "take": "Take it",
+      "terms": "{pct}% interest, {days} days",
+      "owed": "{amount} to pay",
+      "detail": "{amount} a day, {days} days left, {paid} interest so far",
+      "payOff": "Pay off {amount}",
+      "payOffSaves": "Settling today saves {amount} in interest",
+      "ratingHint": "{days} days of on-time payments raise the rating; a day in the red or debts over {years} years of income lower it. You owe {owed} today.",
+      "hint": "Up to {max} loans at once. Every payment comes out on its own at midnight.",
+      "size": {
+        "small": "Small loan",
+        "medium": "Medium loan",
+        "large": "Large loan",
+        "bond": "City bond"
+      }
+    },
+    "policies": {
+      "tab": "Policies",
+      "city": "City policies",
+      "decrees": "Decrees",
+      "on": "On",
+      "off": "Off",
+      "use": "Use it",
+      "free": "No charge",
+      "once": "{amount} once",
+      "ready": "Ready to use",
+      "running": "In force today",
+      "daily": "Your policies cost {amount} a day.",
+      "districtNote": "District policies appear once the city has districts."
+    },
+    "rating": {
+      "excellent": "Excellent",
+      "veryGood": "Very good",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "bad": "Bad"
+    }
+  },
+  "policy": {
+    "freeTransit": {
+      "name": "Free transit",
+      "desc": "Buses run at no fare. More people ride, fewer drive, and the city pays what the tickets used to bring in."
+    },
+    "recycling": {
+      "name": "Recycling programme",
+      "desc": "Sorted bins on every street. Less rubbish to collect, and a little more goodwill."
+    },
+    "highRiseBan": {
+      "name": "High-rise ban",
+      "desc": "No tower may rise here. The skyline stays low and the ground under it is worth more."
+    },
+    "smokeDetectors": {
+      "name": "Smoke detectors",
+      "desc": "A detector in every home, paid for by the city. Fewer fires start, and fewer spread."
+    },
+    "neighbourhoodWatch": {
+      "name": "Neighbourhood watch",
+      "desc": "Neighbours keep an eye on the street after dark."
+    },
+    "petFriendlyParks": {
+      "name": "Pet-friendly parks",
+      "desc": "Fenced runs and water bowls in every park, so more people fit in them."
+    },
+    "nightShopHours": {
+      "name": "Late shop hours",
+      "desc": "Shops stay open late. More takings for them, more noise for everyone else."
+    },
+    "cleanupDay": {
+      "name": "Cleanup Day",
+      "desc": "One paid day of sweeping, painting and tidying. Everyone notices."
+    },
+    "foundersDay": {
+      "name": "Founders' Day",
+      "desc": "A parade, fireworks and free cake on the main square."
+    },
+    "taxHoliday": {
+      "name": "Tax Holiday",
+      "desc": "No city tax for one day. Cheaper for everyone, and the treasury feels it."
+    },
+    "later": {
+      "transit": "Waiting for the transit and traffic update.",
+      "services": "Waiting for the emergency services update.",
+      "crime": "Waiting for the safety update.",
+      "districts": "Works district by district, which arrives with districts."
+    }
+  },
+  "service": {
+    "building": {
+      "kindergarten": "Kindergarten",
+      "primarySchool": "Primary school",
+      "highSchool": "High school",
+      "library": "Library",
+      "university": "University",
+      "clinic": "Clinic",
+      "medicalCentre": "Medical centre",
+      "hospital": "Hospital",
+      "policePost": "Police post",
+      "policeStation": "Police station",
+      "policeHQ": "Police HQ",
+      "volunteerFireHouse": "Volunteer fire house",
+      "fireStation": "Fire station",
+      "fireHQ": "Fire HQ with tower",
+      "cemetery": "Cemetery",
+      "crematorium": "Crematorium",
+      "pocketPark": "Pocket park",
+      "park": "Park",
+      "townSquare": "Town square with fountain",
+      "playground": "Playground",
+      "sportsCourt": "Sports court",
+      "stadium": "Neighbourhood stadium",
+      "carousel": "Carousel",
+      "pettingFarm": "Petting farm",
+      "seasonalMarket": "Seasonal market",
+      "tree": "Tree",
+      "field": "Field"
+    },
+    "tabs": "Service",
+    "pick": "Pick a building for this service.",
+    "howTo": "Click a clear spot to build it. Press Esc to put the card away.",
+    "pill": "{name} · {w}×{d} · {cost}",
+    "places": "{n} places",
+    "size": "{w}×{d} tiles",
+    "reach": "{n} m reach",
+    "upkeepLine": "Upkeep {cost} a day",
+    "served": "Covers {served} of {capacity}",
+    "none": "No building of this service yet. Nothing is covered.",
+    "summary": "{buildings} built, {operating} working · covers {served} people · {uncovered} not covered",
+    "switchOff": "Switch off",
+    "switchOn": "Switch on",
+    "closePark": "Close as a memorial park",
+    "fillArea": "Fill an area",
+    "parksPill": "{n} parks · {cost}",
+    "fillAreaHint": "Drag over at least 2×2 cells: the game fills the area with parks.",
+    "help": "How services work",
+    "note": "A service building needs a street beside it, power and water to work. When it is full, the people farthest away lose their place first. You can switch a building off to save its upkeep, and its coverage goes with it.",
+    "state": {
+      "constructing": "Still being built",
+      "off": "Switched off",
+      "on": "Working",
+      "noRoad": "No road beside it",
+      "noPower": "No power",
+      "noWater": "No water"
+    },
+    "education": "Education",
+    "health": "Health",
+    "police": "Police",
+    "fire": "Fire",
+    "deathcare": "Deathcare",
+    "parks": "Parks",
+    "inspect": "Inspect {name}",
+    "inspectTool": "Inspect a building",
+    "inspectPick": "Click a service building on the map to see what it does.",
+    "inspectPill": "Inspect {name}",
+    "inspector": {
+      "title": "What this building does",
+      "jobs": "Jobs: {n}",
+      "serves": "Covers {served} of {capacity}",
+      "reach": "Reach {n} m",
+      "reachCut": "Reach {n} m (was {base} m before the parking cut)",
+      "load": "Load {percent}%",
+      "parking": "Parking: {spaces} spaces for {needed} staff cars",
+      "parkingShort": "{n} spaces short — the reach is {percent}% smaller",
+      "parkingOk": "Enough parking",
+      "cost": "Built for {cost}",
+      "paid": "You paid {cost}",
+      "upkeep": "Upkeep {cost} a day at {percent}% funding",
+      "equip": "Extensions {level} of {max}",
+      "equipButton": "Add an extension · {cost}",
+      "equipFree": "Add an extension",
+      "equipNote": "An extension adds {reach}% reach and {capacity}% capacity, and raises its upkeep by {upkeep}%",
+      "engines": "Fire engines: {n}",
+      "landValue": "Land value bonus: {n}",
+      "landBand": "Land value {value} · {band}",
+      "plots": "{used} of {capacity} plots used",
+      "memorialPark": "Closed as a memorial park",
+      "badge": {
+        "overloaded": "Overloaded",
+        "full": "Fully equipped"
+      }
+    }
+  },
+  "stageExample": {
+    "hamlet": "Streets, houses, a wind turbine and a water tower are enough to start.",
+    "village": "Corner shops and a playground open as people arrive.",
+    "town": "Boulevards, a police station and traffic signals come with a thousand people.",
+    "city": "High-rise homes, a hospital and tunnels are within reach now.",
+    "bigCity": "Highways, loans and office towers open up.",
+    "metropolis": "The airport and the metro come with a metropolis.",
+    "megacity": "Wonders and the tallest towers await."
+  },
+  "chronicle": {
+    "founded": "City founded as {name}.",
+    "stage": "The city became a {stage}.",
+    "arrival": "The city grew by {n} people.",
+    "demandUp": "Demand for {what} rose by {n} points.",
+    "demandDown": "Demand for {what} fell by {n} points.",
+    "tourismFirst": "The first {n} visitors arrived in the city.",
+    "tourismBoom": "Tourists came in numbers: {n} in one day.",
+    "title": "The chronicle of {name}",
+    "foundedYear": "Founded in {year}",
+    "nowYear": "Now {year}",
+    "eras": "Who lives in each era",
+    "erasEmpty": "No homes stand yet, so there is no era to write down.",
+    "eraRow": "{year}s — {homes} homes, {people} people",
+    "oldTimers": "Old-timers still standing",
+    "oldTimerRow": "{name} — built {year}, {people} people",
+    "oldTimersEmpty": "No building here is {years} years old yet.",
+    "log": "The days worth remembering"
+  },
+  "feed": {
+    "title": "City feed",
+    "openHint": "What the city is saying (F)",
+    "empty": "Nothing new just yet. Go and build something.",
+    "history": "Earlier posts",
+    "historyEmpty": "No earlier posts.",
+    "likes": "{n} likes",
+    "reposts": "{n} reposts",
+    "repeats": "×{n}",
+    "unread": "{n} unread",
+    "bell": "Notifications",
+    "bellHint": "Open the city feed",
+    "ticker": "City headlines",
+    "tickerEmpty": "The city is quiet.",
+    "verbosity": "How much the city says",
+    "verbosityHint": "Quiet only shows warnings. Chatty shows the small talk too.",
+    "verbosityLevel": {
+      "chatty": "Chatty",
+      "normal": "To the point",
+      "quiet": "Quiet"
+    },
+    "rail": {
+      "label": "City information",
+      "feed": "Feed",
+      "advisors": "Advisors",
+      "quests": "Quests",
+      "city": "City",
+      "region": "Region",
+      "soon": "Arrives in a later phase",
+      "worried": "{n} advisors are worried",
+      "disasters": "Disasters"
+    },
+    "role": {
+      "guide": "Guide",
+      "cityhall": "City Hall",
+      "utility": "Water & Power Board",
+      "builder": "Builder",
+      "citizen": "Citizen",
+      "treasurer": "City Treasurer",
+      "police": "Police chief",
+      "health": "Health & schools",
+      "transport": "Transport",
+      "utilities": "Utilities"
+    },
+    "post": {
+      "welcome": "Welcome to {name}. Start with a street — nothing reaches a door without one.",
+      "tipRoad": "Pick Roads in the bottom bar, then drag along the ground. The price shows before you let go.",
+      "tipZone": "Zoned land waits for a street. Paint a few homes beside a road and people will come.",
+      "step": {
+        "look": "That is the whole trick to looking around: drag to turn, scroll to zoom. Take your time.",
+        "street": "One street changes everything. Now there is a line the city can grow along.",
+        "homes": "Homes on the map. Give them a road and a little patience and the builders will come.",
+        "power": "Power is on its way. Nothing in this city opens without it, so that one matters.",
+        "water": "Water and drains both. A house can wait a long time for a school; it cannot wait for water.",
+        "speed": "Let the days run. Cities grow on the calendar, not on the clock on the wall.",
+        "budget": "The books are open. Look at the upkeep line first: it is the one that surprises people.",
+        "school": "A school nearby lifts the whole street. Land value follows it, and so do families.",
+        "approval": "The advisors are honest with you. If one is worried, there is a number behind it.",
+        "style": "A style pen gives a district its own character. Pick one and watch the next buildings follow it."
+      },
+      "firstRoad": "Our first street is down — {n} tiles of it. The city can grow along that now.",
+      "firstZone": "Zoned land on the map: {n} tiles. Give it a road and the builders will do the rest.",
+      "noPower": "{n} places have no power. Nothing there can open until a plant reaches it.",
+      "noWater": "{n} places have no water. Homes will not fill without it.",
+      "noSewage": "{n} places have no sewage. Fourteen days without it and the homes empty out.",
+      "garbage": "The landfill is taking on more than it can collect. {n} places are piling up rubbish.",
+      "ribbonCutting": "The ribbon is cut: {name} is open and serving the city today.",
+      "dailyProfit": "The books closed {amount} to the good. That is one more day of building.",
+      "dailyLoss": "The day closed {amount} short. Worth a look at the tax sliders and the upkeep.",
+      "stageChange": "Terra Nova is a {stage} now. Word is getting out.",
+      "arrival": "{n} new people moved in today. Somebody is doing something right.",
+      "approvalDrop": "Mood in the city fell {n} points today. People are grumbling about the basics.",
+      "unemployment": "{n} people are looking for work. Shops, offices or industry would take them.",
+      "commute": "The drive to work averages {n} minutes. That is a long way from home.",
+      "schooling": "Only half the pupils have a school to go to. A school would change that.",
+      "fireStarted": "Fire at {name}! Engines are on their way — tap Show to fly there.",
+      "fireOut": "The fire at {name} is out. The crew is packing up.",
+      "ruin": "{name} is a ruin. Nobody was hurt, but the building is gone.",
+      "noRoadLot": "{name} is finished but has no street beside it, so nothing can reach it.",
+      "sandboxMoney": "Sandbox city: no taxes, no upkeep, no bills. Build what you like.",
+      "dealRequest": "{town} would like to talk about a deal.",
+      "neighbourNews": "Word from {town} travels fast these days.",
+      "shelvesEmpty": "The shops are running on empty shelves. Nobody can buy what nobody made.",
+      "disasterFire": "Fire on {name}. Crews are on the way.",
+      "disasterTornado": "A tornado has cut through the city. Keep clear of the ruins.",
+      "disasterEarthquake": "An earthquake has shaken the city. Streets are broken and fires have started.",
+      "disasterMeteor": "A meteor has landed. The crater will take work to clear.",
+      "disasterFlood": "The water is up. {n} buildings are closed for three days.",
+      "disasterRecovered": "The last ruin is cleared. The city is whole again.",
+      "busLine": "New bus line open. If it runs where people live, they will leave the car at home.",
+      "jam": "{n} streets are busy tonight. A wider road or a bus line would give people a way round.",
+      "disconnected": "Some homes have no street at all. Their people cannot reach a job until one is built.",
+      "scenarioStage": "Stage cleared in {stage}. The council has more to ask of you.",
+      "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it.",
+      "achievement": "{badge} earned."
+    }
+  },
+  "advisor": {
+    "title": "Your advisors",
+    "subtitle": "Five people whose job is to tell you what the numbers mean.",
+    "quietNote": "Quiet shows only the advisors with something wrong to say.",
+    "mood": {
+      "calm": "Calm",
+      "worried": "Worried",
+      "angry": "Angry"
+    },
+    "value": {
+      "money": "Today's balance",
+      "points": "Crime index",
+      "percent": "People ill",
+      "minutes": "Average commute",
+      "places": "Places without a utility"
+    },
+    "money": {
+      "calm": "The books balance and the treasury is holding. Keep it that way.",
+      "worried": "We are spending more than we take in. One of the sliders has to move.",
+      "angry": "The treasury is empty. Nothing new gets built until that changes."
+    },
+    "safety": {
+      "calm": "The streets are quiet. The police have the room they need.",
+      "worried": "Crime is creeping up in a few blocks. Another station would help.",
+      "angry": "People do not feel safe walking home. We need police cover now."
+    },
+    "health": {
+      "calm": "The city is healthy. Clinics are keeping up with the smog and the water.",
+      "worried": "Illness is above where it should be. Check the air, the water and the clinics.",
+      "angry": "Too many people are ill. They will start leaving if this holds."
+    },
+    "transport": {
+      "calm": "People get to work quickly enough. The streets are doing their job.",
+      "worried": "The commute is getting long. A shorter route or a closer job would help.",
+      "angry": "Nobody wants a drive this long. The roads cannot carry the city."
+    },
+    "utilities": {
+      "calm": "Power, water and sewage reach every door we can see.",
+      "worried": "Some places are still waiting for a utility. They cannot open without it.",
+      "angry": "A lot of the city has no power, water or sewage. Fix that before anything else."
+    }
+  },
+  "quests": {
+    "title": "Quests",
+    "subtitle": "Seasonal goals with a small reward.",
+    "seasonLength": "A season lasts {days} days.",
+    "status": {
+      "offered": "Coming up",
+      "active": "Running",
+      "done": "Done",
+      "expired": "Missed"
+    },
+    "reward": "Reward {amount}",
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn",
+      "winter": "Winter"
+    },
+    "springHomes": {
+      "name": "Room for the spring arrivals",
+      "goal": "Build enough homes for the people moving in this season.",
+      "reward": "A grant from the region for new housing."
+    },
+    "summerJobs": {
+      "name": "Summer work",
+      "goal": "Find work for everyone who wants it before the season ends.",
+      "reward": "A training grant that pays for itself."
+    },
+    "autumnSchools": {
+      "name": "School bells in autumn",
+      "goal": "Get every pupil at that age into a school.",
+      "reward": "A school fund from the county."
+    },
+    "winterParks": {
+      "name": "A green winter",
+      "goal": "Put a park within reach of every home.",
+      "reward": "A parks grant for the new year."
+    },
+    "toastPaid": "Quest done: {amount} Coins added.",
+    "daysLeft": "{days} days left in this season"
+  },
+  "city": {
+    "title": "The city",
+    "tab": {
+      "graphs": "Graphs",
+      "chronicle": "Chronicle"
+    },
+    "graph": {
+      "population": "Population",
+      "money": "Treasury",
+      "approval": "Approval",
+      "waiting": "The graph starts once a day has closed.",
+      "approvalWaiting": "Approval starts on the first day you play after this update. Days from before it have no mood to draw.",
+      "day": "Day {day}: {value}",
+      "days": "{n} days",
+      "now": "Today"
+    },
+    "note": "Population and money come from the midnight close. Approval is the mood it closed with."
+  },
+  "region": {
+    "title": "Region",
+    "subtitle": "The towns next door, the deals you sign, and the trade across the edge.",
+    "tabs": {
+      "towns": "Towns",
+      "deals": "Deals",
+      "manager": "Manager",
+      "industry": "Industry"
+    },
+    "town": {
+      "willowbrook": "Willowbrook",
+      "ashford": "Ashford",
+      "millvale": "Millvale",
+      "northgate": "Northgate"
+    },
+    "role": {
+      "market": "Market town",
+      "industry": "Mill town",
+      "resort": "Lakeside resort",
+      "port": "River port"
+    },
+    "mood": {
+      "unfriendly": "Unfriendly",
+      "neutral": "Neutral",
+      "friendly": "Friendly"
+    },
+    "score": "Score {score}",
+    "population": "{n} people · target {target}",
+    "tax": "Tax {rate}%",
+    "commute": {
+      "in": "{n} come here to work",
+      "out": "{n} of ours work there",
+      "none": "No cross-border commute"
+    },
+    "reason": {
+      "help": "Helped when asked",
+      "decline": "A request turned down",
+      "ignore": "A request left unanswered",
+      "project": "Chipped in on a joint project",
+      "outfall": "Sewage outfall at the edge"
+    },
+    "event": {
+      "drought": "Drought: keen to buy water",
+      "factory": "New factory: needs power, water and workers",
+      "election": "Election: tax may change",
+      "days": "{n} days left"
+    },
+    "project": {
+      "title": "Joint project",
+      "offer": "{town} proposes a shared road. Our share is {cost}.",
+      "chipIn": "Chip in",
+      "decline": "Decline",
+      "running": "Under way, {n} days left",
+      "done": "Built. Both towns grow a little faster.",
+      "growth": "Both towns' growth targets are {n}% higher.",
+      "none": "No joint project offered."
+    },
+    "deal": {
+      "title": "Requests from the neighbours",
+      "none": "No requests right now.",
+      "offer": "{town} asks for {amount} {unit} of {resource} for {days} days at {price} a day.",
+      "help": "Help",
+      "decline": "Decline",
+      "running": "Running, {n} days left",
+      "expired": "Deadline passed",
+      "completed": "Finished",
+      "declined": "Declined",
+      "noSpare": "You don't have {amount} spare."
+    },
+    "trade": {
+      "title": "Trade",
+      "linked": "Linked to the map edge",
+      "unlinked": "No edge connection yet",
+      "net": "{amount} a day from trade",
+      "deals": "Deals {amount}",
+      "contracts": "Contracts {amount}",
+      "imports": "Imports −{amount}",
+      "stock": "{n} goods in store",
+      "open": "Trade"
+    },
+    "dealsTab": {
+      "title": "Your trade contracts",
+      "hint": "Sell what you have spare, or hand over what a neighbour needs. Contracts run until you change them.",
+      "resource": "Resource",
+      "spare": "Spare {n} {unit}",
+      "shortage": "Short {n} {unit}",
+      "edge": "Goods cross the edge only with a road, railway or port to it. Deals and contracts with the towns work without one.",
+      "sell": "Sell",
+      "handOver": "Hand over",
+      "perDay": "{amount} a day",
+      "none": "No contract",
+      "quantity": "Amount",
+      "small": "−1",
+      "smallPlus": "+1",
+      "large": "−10",
+      "largePlus": "+10"
+    },
+    "manager": {
+      "title": "District manager",
+      "locked": "Unlocks at {n} residents.",
+      "progress": "{n} of {target}",
+      "note": "A manager runs one district for you: it buys that district’s power and water shortfall at the market price, and takes its fee every 30 days. It does not change service funding.",
+      "buyNote": "The manager buys the district’s power and water shortfall at the market price, every day that there is one.",
+      "fee": "Fee: {percent} % of the district’s taxes every {days} days, at least {min}.",
+      "pick": "Pick the district the manager should run.",
+      "noDistricts": "Make a district first: a manager serves one district.",
+      "hire": "Hire for {name}",
+      "hired": "A manager runs {name}.",
+      "nextFee": "Next fee in {n} days.",
+      "lastFee": "The last fee was charged on day {day}.",
+      "noFeeYet": "No fee has been charged yet.",
+      "return": "Take the manager back",
+      "returned": "The manager has gone. The district runs itself again.",
+      "shortfall": "Today the manager is buying {power} power and {water} water shortfalls.",
+      "covered": "The manager buys that district’s power and water shortfall only.",
+      "none": "No manager hired."
+    },
+    "unit": {
+      "power": "MW",
+      "water": "K m3",
+      "sewage": "K m3",
+      "garbage": "t"
+    },
+    "unitLong": {
+      "power": "MW a day",
+      "water": "thousand m3 a day",
+      "sewage": "thousand m3 a day",
+      "garbage": "tonnes a day"
+    },
+    "openHint": "The towns next door (R)",
+    "resource": {
+      "power": "power",
+      "water": "water",
+      "sewage": "sewage capacity",
+      "garbage": "garbage pickup"
+    },
+    "sandbox": "Sandbox: trade and joint projects cost nothing."
+  },
+  "industry": {
+    "title": "Industry",
+    "subtitle": "Chains make goods, shops sell them, and the edge buys the rest.",
+    "chain": {
+      "farming": "Farming",
+      "forestry": "Forestry",
+      "ore": "Ore",
+      "oil": "Oil",
+      "general": "General goods"
+    },
+    "resource": {
+      "farmland": "farmland",
+      "forest": "forest",
+      "ore": "ore",
+      "oil": "oil"
+    },
+    "card": {
+      "farmFields": "Open fields",
+      "foodPlant": "Food plant",
+      "forestryPlot": "Managed wood",
+      "sawmill": "Sawmill",
+      "oreMine": "Ore mine",
+      "steelWorks": "Steel works",
+      "oilWell": "Oil well",
+      "refinery": "Refinery",
+      "generalFactory": "General factory"
+    },
+    "report": {
+      "stock": "Goods in the warehouse",
+      "made": "{n} a day",
+      "shops": "Shops",
+      "demand": "{n} needed a day",
+      "empty": "The shelves are empty. Shop income is halved until goods arrive.",
+      "full": "The shelves are full.",
+      "depleted": "The deposit is worked out. Processors import the rest.",
+      "noRaw": "Needs {resource} under its footprint.",
+      "raw": "Raw units waiting",
+      "imports": "Imports cost {amount} a day",
+      "chains": "Chains"
+    },
+    "tab": "Industry"
+  },
+  "disaster": {
+    "title": "Disasters",
+    "subtitle": "Rare events that test a city. Pick one, then click the map.",
+    "counts": "{ruins} ruins · {wrecked} wrecked streets · {closed} closed",
+    "randomOn": "Random disasters can strike this city.",
+    "randomOff": "Random disasters are off for this city.",
+    "randomTough": "Tough cities are hit by chance, about once every two years.",
+    "randomToggle": "Random disasters",
+    "kind": {
+      "fire": "Fire",
+      "tornado": "Tornado",
+      "earthquake": "Earthquake",
+      "meteor": "Meteor",
+      "flood": "Flood"
+    },
+    "intro": {
+      "fire": "Sets one building alight. It spreads to its neighbours.",
+      "tornado": "Drag a path: about half of what it crosses is ruined.",
+      "earthquake": "Shakes everything within 300 m, wrecks streets and starts fires.",
+      "meteor": "A shadow warns for 10 seconds, then a 40 m crater lands.",
+      "flood": "Closes low buildings beside water for three days."
+    },
+    "aftermath": "Aftermath",
+    "clear": "Clear the rubble",
+    "clearValue": "{n} ruins · {price}",
+    "clearEmpty": "No ruins",
+    "repair": "Repair the streets",
+    "repairValue": "{n} tiles · {price}",
+    "repairEmpty": "No wrecked streets",
+    "rebuild": "Rebuild one ruin",
+    "rebuildHint": "Click a ruin on the map to clear it.",
+    "restore": "Restore the city",
+    "restoreHint": "Sandbox only: put the city back within one game hour.",
+    "restoreClosed": "The hour for putting the city back has passed.",
+    "alertTitle": "{name}!",
+    "alertShow": "Show",
+    "alertPause": "Pause",
+    "alertDismiss": "Dismiss",
+    "alertBody": {
+      "fire": "{name} is on fire.",
+      "tornado": "A tornado cut through the city.",
+      "earthquake": "An earthquake shook the city.",
+      "meteor": "A meteor struck the city.",
+      "flood": "{n} buildings are closed by the flood."
+    },
+    "warnMeteor": "A meteor’s shadow is over the city. It lands in {seconds} s.",
+    "pill": {
+      "fire": "Set {name} on fire",
+      "tornado": "Tornado path here · {n} buildings",
+      "earthquake": "Earthquake here · {n} buildings in 300 m",
+      "meteor": "Meteor here · {n} buildings in 40 m",
+      "flood": "Flood here · {n} buildings in reach"
+    },
+    "toastClear": "{n} ruins cleared · {price}",
+    "toastRepair": "{n} street tiles repaired · {price}",
+    "toastRebuild": "{name} cleared · {price}",
+    "toastRestore": "The city is back as it was.",
+    "restoreNoSnapshot": "No disaster to put back yet."
+  },
+  "dev": {
+    "title": "Developer",
+    "subtitle": "Testing tools. A normal game never shows this panel.",
+    "money": "Add money",
+    "skipDay": "Skip a day",
+    "spawn": "Spawn a disaster",
+    "next": "Next random disaster now",
+    "counts": "Ruins {ruins} · Wrecked {wrecked} · Fires {fires} · FPS {fps}",
+    "unlock": "Unlock everything",
+    "hint": "Ctrl+Shift+D opens and closes this panel.",
+    "nextNone": "Nothing rolled — no random disaster this time."
+  },
+  "traffic": {
+    "panel": {
+      "title": "Transport",
+      "tab": {
+        "bus": "Bus",
+        "controls": "Controls"
+      },
+      "close": "Close",
+      "placeStop": "Place a bus stop",
+      "newLine": "New line",
+      "claim": "Click each stop in order, then press Finish.",
+      "finish": "Finish line",
+      "cancel": "Cancel",
+      "stops": "Bus stops",
+      "lines": "Bus lines",
+      "noLines": "No bus lines yet. Place two stops and press New line.",
+      "coverage": "{percent} % of residents have a stop within a short walk.",
+      "riders": "{n} riders a day",
+      "stopPrice": "{cost} a stop",
+      "stop": "Stop {n}"
+    },
+    "line": {
+      "name": "Line {n}",
+      "buses": "Buses",
+      "fare": "Fare",
+      "headway": "Every {minutes} min",
+      "riders": "{n} riders a day",
+      "load": "{percent} % full",
+      "fares": "{amount} a day in fares",
+      "cost": "{amount} a day to run",
+      "waiting": "{n} waiting now",
+      "status": {
+        "active": "Running",
+        "paused": "Paused",
+        "suspended": "Not running",
+        "draft": "Needs stops"
+      },
+      "pause": "Pause line",
+      "resume": "Resume line",
+      "delete": "Delete line",
+      "removeStop": "Take off the line",
+      "freeFare": "Free"
+    },
+    "control": {
+      "signal": "Signal",
+      "stop": "Stop sign",
+      "giveWay": "Give-way sign",
+      "noLeftTurn": "No left turn",
+      "remove": "Remove",
+      "heading": "Traffic control",
+      "pick": "Click a junction on the map to set what stands on its arms.",
+      "none": "Nothing here yet.",
+      "signals": "{n} signals",
+      "stops": "{n} stop signs",
+      "giveWays": "{n} give-way signs",
+      "set": "Set",
+      "arm": "Arm {n}",
+      "vehicles": "Service vehicles",
+      "response": "{minutes} min",
+      "hint": "Each arm carries one control. Remove puts it back the way it was."
+    },
+    "layer": {
+      "name": "Traffic",
+      "clear": "Clear",
+      "busy": "Busy",
+      "slow": "Slow",
+      "jammed": "Jammed",
+      "headline": "The commute to work",
+      "average": "{minutes} min average",
+      "busyStreets": "{percent} % of streets busy",
+      "free": "Free"
+    },
+    "advice": {
+      "clear": "Traffic is flowing well.",
+      "busy": "Some streets are getting busy. A wider road or a bus line would help.",
+      "jammed": "Traffic is jammed. Widen the road or give people another way to travel.",
+      "parking": "Parking is short. Curbside parking and parking lots will help.",
+      "disconnected": "Some homes have no street, so their people cannot reach work."
+    },
+    "kind": {
+      "sedan": "Sedan",
+      "hatchback": "Hatchback",
+      "suv": "SUV",
+      "sports": "Sports car",
+      "van": "Van",
+      "truck": "Truck",
+      "police": "Police car",
+      "fire": "Fire engine",
+      "ambulance": "Ambulance",
+      "garbage": "Garbage truck",
+      "hearse": "Hearse"
+    }
+  },
+  "scenario": {
+    "card": {
+      "stage": "Stage {current} of {total}",
+      "holding": "holding… {hours} h to go",
+      "bonus": "Optional goals",
+      "stars": "{stars} of 3 stars",
+      "hoursLeft": "{hours} h left",
+      "overtime": "Past the deadline: this stage can still be won, but its star is gone.",
+      "brief": "Read the brief"
+    },
+    "popup": {
+      "begin": "Begin",
+      "continue": "Close",
+      "later": "Decide later",
+      "stageOf": "Stage {current} of {total}",
+      "deadline": "{hours} game hours to finish it",
+      "forkTitle": "A fork in the road",
+      "forkMoney": "+{amount} Coins",
+      "forkLocked": "This choice is saved and cannot be changed.",
+      "cleared": "Cleared",
+      "clearedText": "The city's yours, keep playing.",
+      "keepPlaying": "Keep playing",
+      "freePlay": "Leave and keep the city",
+      "failed": "Out of time",
+      "failedText": "The stage gave you {hours} game hours and they ran out. Try again from the start.",
+      "retry": "Try again",
+      "dailyDone": "Today's challenge is done",
+      "score": "Score: {score}"
+    },
+    "toast": {
+      "overtime": "The deadline passed: this stage can still be won, but its star is gone.",
+      "freePlay": "You are playing this city as free play now."
+    },
+    "title": "Scenarios",
+    "goal": {
+      "populationAtLeast": "Grow to {value} residents",
+      "treasuryAtLeast": "Hold {value} Coins in the treasury",
+      "netPerDayAtLeast": "Earn {value} Coins a day",
+      "debtBelow": "Owe no more than {value} Coins",
+      "approvalAtLeast": "Reach {value}% approval",
+      "trafficJamBelow": "Keep jammed streets under {value}%",
+      "waterOkFor": "Give every home clean water",
+      "noAbandoned": "Let no building stand abandoned",
+      "avgTaxAtMost": "Keep the average tax at or below {value}%",
+      "serviceCoverageAtLeast": "Cover {value}% of homes with {service}",
+      "budgetPositiveFor": "Keep the day in the black"
+    },
+    "daily": {
+      "name": "The Daily Tide",
+      "desc": "One city, the same for everyone today. Grow it, keep it happy and finish it before the day runs out."
+    },
+    "riverBend": {
+      "name": "River Bend",
+      "desc": "A single street by a river wants to become a town. Steady hands, small purses.",
+      "cover": "RB",
+      "s1": {
+        "title": "The first street",
+        "intro": "The council has one road, a small purse and a river between two hills. Give people a reason to stay."
+      },
+      "s2": {
+        "title": "Crossing town",
+        "intro": "Word got out. Families are coming, and a town that cannot read or learn will not keep them."
+      },
+      "s3": {
+        "title": "The mill",
+        "intro": "The mill wants the north bank. Factories pay, and factories need people."
+      },
+      "fork": {
+        "prompt": "The mill owner and the resort developer both want the riverbank. Only one can have it.",
+        "mill": {
+          "label": "Back the mill",
+          "desc": "Industry, jobs and a bigger purse.",
+          "intro": "The mill is yours. Smoke on the north bank, wages on both."
+        },
+        "resort": {
+          "title": "The river resort",
+          "label": "Back the resort",
+          "desc": "Cleaner air, more visitors, more money now.",
+          "intro": "The resort is yours. Boats on the water and money at the door."
+        }
+      }
+    },
+    "harbourWatch": {
+      "name": "Harbour Watch",
+      "desc": "Ships are coming. Keep the docks calm, the streets clear and the night watch awake.",
+      "cover": "HW",
+      "s1": {
+        "title": "The ship arrives",
+        "intro": "The first ship docks this week. A port with nobody watching it becomes a port nobody visits."
+      },
+      "s2": {
+        "title": "Dock crowd",
+        "intro": "Stevedores, carts and shoppers share one road. Somebody has to keep it moving."
+      },
+      "s3": {
+        "title": "Night watch",
+        "intro": "The harbour never sleeps. Neither can the watch, and neither can the town behind it."
+      },
+      "fork": {
+        "prompt": "The harbour board offers you a choice: a bigger watch, or a festival to bring the crowds back.",
+        "patrol": {
+          "label": "Fund the night patrol",
+          "desc": "Safer streets, no extra money.",
+          "intro": "The night patrol walks the docks. Lanterns on every corner."
+        },
+        "festival": {
+          "label": "Hold the harbour festival",
+          "desc": "A purse now, a busier town after.",
+          "intro": "The festival is on. Music, lamps and crowds on the quay."
+        }
+      }
+    },
+    "highPlains": {
+      "name": "High Plains",
+      "desc": "Dry ground and hard winters. Water, wind and patience build this one.",
+      "cover": "HP",
+      "s1": {
+        "title": "Dry land",
+        "intro": "The wells are shallow and the wind is constant. Water first, everything else after."
+      },
+      "s2": {
+        "title": "Windbreak",
+        "intro": "The town is growing where nothing grew before. Keep it fed and keep it sheltered."
+      },
+      "s3": {
+        "title": "Skyline",
+        "intro": "Half the plains are watching now. Show them a city, not a camp."
+      },
+      "fork": {
+        "prompt": "The bank offers a loan to grow fast, and the farmers ask you to keep the town small and steady.",
+        "growth": {
+          "label": "Grow fast",
+          "desc": "Money now, more mouths to feed.",
+          "intro": "The loan is signed. Cranes on the skyline before the snow."
+        },
+        "steady": {
+          "label": "Keep it steady",
+          "desc": "No debt, no promises.",
+          "intro": "You promised the farmers slow growth. The town breathes easier."
+        }
+      }
+    },
+    "noCredit": {
+      "name": "No Credit",
+      "desc": "The bank has closed its doors to this town. Every coin has to be earned.",
+      "cover": "NC"
+    },
+    "rushHour": {
+      "name": "Rush Hour",
+      "desc": "A busy town with one road in. Keep the traffic moving.",
+      "cover": "RH"
+    },
+    "flatPurse": {
+      "name": "Flat Purse",
+      "desc": "Taxes are capped by the charter. Build a town that pays for itself at a low rate.",
+      "cover": "FP"
+    },
+    "stormSeason": {
+      "name": "Storm Season",
+      "desc": "The sky has it in for this valley. Build back every time it hits.",
+      "cover": "SS"
+    },
+    "rule": {
+      "noLoans": "No loans: the bank will not lend in this challenge.",
+      "jamWatch": "The traffic report is watched: keep jammed streets under the goal line.",
+      "taxCap": "Charter cap: no tax slider may go above {value}%.",
+      "forcedDisasters": "Storm season: a disaster strikes every {hours} game hours."
+    }
+  },
+  "decor": {
+    "title": "Yard",
+    "subtitle": "Small things that make a street feel lived in. Every piece lifts the value of the land around it.",
+    "hotkey": "V",
+    "note": "A yard piece snaps to the grid: one piece to a cell.",
+    "pick": "Pick a piece, then click a tile.",
+    "live": "{name} · {cost}",
+    "liveFree": "{name} · free",
+    "count": "{n} pieces placed",
+    "limitNote": "{n} of {max}",
+    "bonus": "+{value} land value within {radius} m",
+    "noCard": "Pick a yard piece first.",
+    "item": {
+      "flowerBed": "Flower Bed",
+      "shrub": "Shrub",
+      "hedge": "Hedge",
+      "planter": "Planter",
+      "rockGarden": "Rock Garden",
+      "bench": "Bench",
+      "picnicTable": "Picnic Table",
+      "parasol": "Parasol",
+      "pergola": "Pergola",
+      "gazebo": "Gazebo",
+      "birdBath": "Bird Bath",
+      "fountain": "Fountain",
+      "pond": "Pond",
+      "waterfall": "Waterfall",
+      "lampPost": "Lamp Post",
+      "festoonLights": "Festoon Lights",
+      "globeLight": "Globe Light",
+      "fireBasket": "Fire Basket",
+      "swing": "Swing Set",
+      "slide": "Slide",
+      "sandbox": "Sandpit",
+      "climbingFrame": "Climbing Frame",
+      "skateRamp": "Skate Ramp",
+      "marketStall": "Market Stall",
+      "kiosk": "Kiosk",
+      "newsStand": "News Stand",
+      "bikeRack": "Bike Rack",
+      "binPost": "Litter Bin",
+      "busShelter": "Bus Shelter",
+      "phoneBox": "Phone Box",
+      "noticeBoard": "Notice Board",
+      "flagPole": "Flag Pole"
+    },
+    "tab": {
+      "garden": "Garden",
+      "seating": "Seating",
+      "water": "Water",
+      "lighting": "Lighting",
+      "play": "Play",
+      "market": "Market",
+      "utility": "Street"
+    }
+  },
+  "surface": {
+    "title": "Surfaces",
+    "subtitle": "Paint the ground with a material. Surfaces are a look only: they never change value, taxes or growth.",
+    "toolLabel": "Tool",
+    "materialLabel": "Material",
+    "pick": "Pick a material, then paint.",
+    "note": "A whole stroke is one undo step.",
+    "live": "{name} · {cells} cells · {cost}",
+    "liveFree": "{name} · {cells} cells · free",
+    "perTile": "{cost} a cell",
+    "colour": "Colour {n}",
+    "tool": {
+      "brush": "Brush",
+      "rect": "Rectangle",
+      "fill": "Fill"
+    },
+    "hint": {
+      "brush": "Click a cell, or drag across the ground, to paint every cell the pointer touches.",
+      "rect": "Press one corner, drag to the other, and let go.",
+      "fill": "Click a cell to repaint every connected cell that shares its surface. One fill stops at {max} cells."
+    },
+    "material": {
+      "lawn": "Lawn",
+      "sand": "Sand",
+      "asphalt": "Asphalt",
+      "brick": "Brick",
+      "tiles": "Tiles",
+      "decking": "Decking",
+      "stone": "Stone",
+      "sports": "Sports"
+    },
+    "count_one": "{count} cell painted",
+    "count_other": "{count} cells painted",
+    "live_one": "{name} · {cells} cell · {cost}",
+    "live_other": "{name} · {cells} cells · {cost}",
+    "liveFree_one": "{name} · {cells} cell · free",
+    "liveFree_other": "{name} · {cells} cells · free"
+  },
+  "tourism": {
+    "off": "The tourism module is off. Turn it on in Settings, under Game.",
+    "attractiveness": "Attractiveness",
+    "total": "Total",
+    "scoreValue": "{n} points",
+    "row": {
+      "landmarks": "Landmarks",
+      "parks": "Parks",
+      "heritage": "Heritage districts",
+      "beaches": "Beaches",
+      "safety": "Safety",
+      "cleanliness": "Cleanliness"
+    },
+    "weatherLine": "Weather",
+    "weatherValue": "×{factor}",
+    "access": "Access",
+    "accessRoad": "Road link",
+    "accessHighway": "Highway link",
+    "accessNone": "No road reaches the map edge, so nobody can drive in.",
+    "accessValue": "×{factor}",
+    "visitors": "Visitors a day",
+    "beds": "Hotel beds",
+    "bedsValue": "{beds} of {visitors} stay overnight",
+    "dayTrippersValue": "{n} of {visitors}, spending 40 %",
+    "income": "Tourism income",
+    "cap": "Capped at {share} % of city income: {amount} a day.",
+    "sandbox": "Sandbox: visitors come, but the city charges and earns nothing.",
+    "capHit": "The cap is holding the income down today.",
+    "ceiling": "A small city takes at most {n} visitors a day.",
+    "disaster": "A disaster is keeping visitors away: half the usual visitors for {days} more days.",
+    "noHotels": "No hotels yet. Visitors come for the day and spend 40 %.",
+    "hotelHint": "Build a guesthouse or a hotel from the Shops tab.",
+    "history": "Visitors, last days",
+    "historyEmpty": "No visitors yet. Landmarks, parks and a highway bring them.",
+    "historyDay": "Day {day}: {visitors} visitors, {amount}"
+  },
+  "landmark": {
+    "title": "Landmarks",
+    "subtitle": "One of each per city. A landmark pays no tax and needs no road, but the whole city feels it.",
+    "hotkey": "N",
+    "pick": "Pick a landmark, then click the map.",
+    "note": "The card is anchored at the tile you click and claims its whole footprint. It cannot be stretched.",
+    "built": "Built",
+    "one": "One per city",
+    "size": "Footprint {w} × {d}",
+    "unlock": "Unlocks at {n} residents",
+    "taxFree": "Pays no tax · needs no road",
+    "live": "{name} · {size} · {cost}",
+    "liveFree": "{name} · {size} · free",
+    "count": "{n} of {max} landmarks built",
+    "bonus": {
+      "approval": "Approval +{n}",
+      "landValue": "Land value +{n} within {radius} m",
+      "shop": "Shops earn +{n} %",
+      "attraction": "Tourism +{n}",
+      "none": "No city-wide bonus"
+    },
+    "monument": {
+      "name": "Founders' Monument",
+      "desc": "A stone column on a quiet lawn, where the first settlers are remembered."
+    },
+    "courthouse": {
+      "name": "Clock Dome Courthouse",
+      "desc": "A brick courthouse under a white dome. The square around it is worth more."
+    },
+    "depot": {
+      "name": "Rail Depot",
+      "desc": "A brick station with a long platform roof. Freight brings shoppers to the whole city."
+    },
+    "theater": {
+      "name": "Marquee Theater",
+      "desc": "A main-street picture house with a lit marquee that turns heads at dusk."
+    },
+    "stadium": {
+      "name": "Hometown Stadium",
+      "desc": "A small ballpark with wooden stands and floodlights. The city comes out to cheer."
+    }
+  },
+  "catalogue": {
+    "title": "Find a card",
+    "subtitle": "Every building, service, landmark, yard piece and surface, in one list.",
+    "placeholder": "Search every card…",
+    "idle": "Type a name to search.",
+    "empty": "No card matches “{query}”.",
+    "new": "New",
+    "newCount": "{n} new",
+    "hotkey": "/",
+    "open": "Search",
+    "free": "free",
+    "close": "Close",
+    "kind": {
+      "placed": "Building",
+      "service": "Service",
+      "landmark": "Landmark",
+      "decor": "Yard",
+      "surface": "Surface"
+    },
+    "results_one": "{count} card",
+    "results_other": "{count} cards"
+  },
+  "photo": {
+    "title": "Photo mode",
+    "hint": "Drag to turn the city and scroll to zoom. Shift+P or Esc leaves photo mode.",
+    "exit": "Leave photo mode",
+    "filterLabel": "Filter",
+    "filter": {
+      "normal": "Normal",
+      "warm": "Warm",
+      "cool": "Cool",
+      "film": "Film",
+      "mono": "Black and white",
+      "tilt": "Tilt-shift"
+    },
+    "speedLabel": "Camera speed",
+    "speed": "{percent}%",
+    "timeLabel": "Time of day",
+    "timeHint": "Changes the light in this picture only. The city's own clock does not move.",
+    "saveHint": "Saves a PNG without the interface: 2× on a computer, 1× on a phone.",
+    "save": "Save picture",
+    "saving": "Saving…",
+    "saved": "Picture saved",
+    "failed": "That picture could not be saved."
+  },
+  "time": {
+    "title": "Time",
+    "cycle": "Day turns into night",
+    "presets": "Fixed light",
+    "hint": "Turn the cycle off to hold one light, or pick a preset to hold that hour.",
+    "preset": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
     }
   }
 }

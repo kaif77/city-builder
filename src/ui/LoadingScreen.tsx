@@ -5,6 +5,7 @@ import { buildWorld, type BuildStage } from '../engine/mapBuilder';
 import type { NewCityConfig } from '../engine/wizard';
 import type { TerrainWorld } from '../engine/world';
 import { mapThumbnail } from './mapThumbnail';
+import { DAILY, startScenario } from '../engine/scenarios';
 
 interface Props {
   config: NewCityConfig;
@@ -33,13 +34,22 @@ export function LoadingScreen({ config, onReady, onFailed }: Props) {
 
   useEffect(() => {
     let alive = true;
-    void mapThumbnail(config.mapId).then((url) => alive && setThumb(url));
+    // A custom map has no generated look to draw: its library card carries its picture.
+    if (config.customThumbnail) setThumb(config.customThumbnail);
+    else if (!config.customMap) void mapThumbnail(config.mapId).then((url) => alive && setThumb(url));
     const timer = window.setInterval(() => setTip((value) => (value + 1) % TIP_COUNT), TIP_MS);
     const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
     (async () => {
       try {
         const reached: BuildStage[] = [];
         const world = await buildWorld(config, (next) => reached.push(next));
+        // A campaign, challenge or the Daily Challenge starts on the fresh map (Phase 12): its own
+        // purse, its runner and its rule. Free play is untouched, so nothing changes for it.
+        if (config.scenario) {
+          startScenario(world, config.scenario.id, { day: 1, difficulty: config.difficulty });
+        } else if (config.dailyDate) {
+          startScenario(world, DAILY.id, { day: 1, date: config.dailyDate, difficulty: 'casual' });
+        }
         for (const next of STAGES) {
           if (!alive) return;
           if (!reached.includes(next)) continue;

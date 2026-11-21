@@ -145,11 +145,14 @@ describe('other road bugs', () => {
       expect(planRoadStart(world, id, { x: 5, z: 5 }, OPTS).tiles, id).toHaveLength(4);
     }
     expect(planRoadStart(world, 'street', { x: 5, z: 5 }, OPTS).tiles).toHaveLength(1);
-    expect(planRoadStart(world, 'boulevard', { x: 31, z: 31 }, OPTS).tiles).toHaveLength(1);
+    // A wide road snaps to its 2-tile block (owner decision 2026-11-15), so even at the last cell the
+    // block is the whole, in-bounds 2 x 2 square it will build on.
+    expect(planRoadStart(world, 'boulevard', { x: 31, z: 31 }, OPTS).tiles).toHaveLength(4);
   });
 
   it('P2-B-02: a wide road is red when the extra cells it needs are blocked', () => {
-    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 6, 5)] });
+    // (5, 5) snaps to the 4..5 x 4..5 block, so the blocked extra cell is (4, 4).
+    const world = flatWorld({ size: 32, scenery: [scenery('stoneBarn', 4, 4)] });
     expect(planRoadStart(world, 'boulevard', { x: 5, z: 5 }, OPTS)).toMatchObject({ allowed: false, reasonKey: 'msg.place.blocked' });
   });
 

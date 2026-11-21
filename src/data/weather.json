@@ -1,0 +1,52 @@
+{
+  "_note": "seasons-weather.md §19, approved 2026-11-19. `states` is that approved table exactly: solar and wind multiply a plant's output, `traffic` is the fraction of normal road capacity (rain −5 %, snow −20 %, fog −10 %, storm −15 %), `pollution` halves air pollution in rain, `fire` is a multiplier on the spread chance (storm −50 %), `tourism` reads −10 % in fog, and `heating` raises power demand by 10 % in snow. `climates` are the roll weights per map climate; a state with weight 0 can never roll there (no snow in the tropics).",
+  "seasons": ["spring", "summer", "autumn", "winter"],
+  "months": {
+    "1": "winter",
+    "2": "winter",
+    "3": "spring",
+    "4": "spring",
+    "5": "spring",
+    "6": "summer",
+    "7": "summer",
+    "8": "summer",
+    "9": "autumn",
+    "10": "autumn",
+    "11": "autumn",
+    "12": "winter"
+  },
+  "changeHours": { "min": 6, "max": 24 },
+  "toughEffect": 1.25,
+  "states": {
+    "clear": { "solar": 1.0, "wind": 1.0, "traffic": 1.0, "pollution": 1.0, "tourism": 1.0, "fire": 1.0, "heating": 1.0 },
+    "cloudy": { "solar": 0.5, "wind": 1.0, "traffic": 1.0, "pollution": 1.0, "tourism": 1.0, "fire": 1.0, "heating": 1.0 },
+    "rain": { "solar": 0.3, "wind": 1.1, "traffic": 0.95, "pollution": 0.5, "tourism": 1.0, "fire": 1.0, "heating": 1.0 },
+    "snow": { "solar": 0.2, "wind": 1.0, "traffic": 0.8, "pollution": 1.0, "tourism": 1.0, "fire": 1.0, "heating": 1.1 },
+    "fog": { "solar": 0.4, "wind": 0.6, "traffic": 0.9, "pollution": 1.0, "tourism": 0.9, "fire": 1.0, "heating": 1.0 },
+    "storm": { "solar": 0.1, "wind": 1.4, "traffic": 0.85, "pollution": 1.0, "tourism": 1.0, "fire": 0.5, "heating": 1.0 }
+  },
+  "names": {
+    "clear": "weather.state.clear",
+    "cloudy": "weather.state.cloudy",
+    "rain": "weather.state.rain",
+    "snow": "weather.state.snow",
+    "fog": "weather.state.fog",
+    "storm": "weather.state.storm",
+    "spring": "weather.season.spring",
+    "summer": "weather.season.summer",
+    "autumn": "weather.season.autumn",
+    "winter": "weather.season.winter"
+  },
+  "climates": {
+    "cold": { "clear": 2, "cloudy": 3, "rain": 2, "snow": 4, "fog": 1, "storm": 1 },
+    "temperate": { "clear": 4, "cloudy": 3, "rain": 3, "snow": 1, "fog": 1, "storm": 1 },
+    "tropical": { "clear": 5, "cloudy": 2, "rain": 4, "snow": 0, "fog": 0, "storm": 2 }
+  },
+  "mapClimate": {
+    "green-valley": "temperate",
+    "tea-slopes": "temperate",
+    "coral-bay": "tropical",
+    "twin-lakes": "cold"
+  },
+  "fallbackClimate": "temperate"
+}

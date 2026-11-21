@@ -1,0 +1,67 @@
+{
+  "constructionDays": 1,
+  "cards": [
+    {
+      "id": "sewageOutfall",
+      "categoryId": "sewage",
+      "nameKey": "utility.name.sewageOutfall",
+      "w": 2,
+      "d": 2,
+      "cost": 3000,
+      "output": 20,
+      "upkeep": 20,
+      "radiusTiles": 0,
+      "unlockResidents": 0,
+      "needs": "water",
+      "waterPollution": 30,
+      "look": "outfall"
+    },
+    {
+      "id": "smallTreatment",
+      "categoryId": "sewage",
+      "nameKey": "utility.name.smallTreatment",
+      "w": 3,
+      "d": 2,
+      "cost": 6000,
+      "output": 20,
+      "upkeep": 50,
+      "radiusTiles": 0,
+      "unlockResidents": 500,
+      "needs": "ground",
+      "waterPollution": 6,
+      "look": "plant"
+    },
+    {
+      "id": "treatmentPonds",
+      "categoryId": "sewage",
+      "nameKey": "utility.name.treatmentPonds",
+      "w": 4,
+      "d": 3,
+      "cost": 9000,
+      "output": 60,
+      "upkeep": 70,
+      "radiusTiles": 0,
+      "unlockResidents": 2000,
+      "needs": "ground",
+      "waterPollution": 4,
+      "look": "ponds"
+    },
+    {
+      "id": "sewagePlant",
+      "categoryId": "sewage",
+      "nameKey": "utility.name.sewagePlant",
+      "w": 4,
+      "d": 3,
+      "cost": 16000,
+      "output": 90,
+      "upkeep": 150,
+      "radiusTiles": 0,
+      "unlockResidents": 4000,
+      "needs": "ground",
+      "waterPollution": 1,
+      "look": "plant"
+    }
+  ],
+  "sewageShareOfWater": 0.9,
+  "noSewage": { "happinessPenalty": 10, "emptyAfterDays": 14 }
+}

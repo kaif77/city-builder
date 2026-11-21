@@ -11,6 +11,23 @@ function makeCommand(log: string[], name: string, moneyDelta = 0): Command {
 }
 
 describe('command/undo bus', () => {
+  it('keeps only the last 100 actions, so 101 actions undo 100 times (bulldoze-undo aspect 17)', () => {
+    const log: string[] = [];
+    const bus = new CommandBus();
+    for (let index = 0; index < 101; index += 1) bus.execute(makeCommand(log, `a${index}`));
+    expect(bus.undoCount).toBe(100);
+    let undone = 0;
+    while (bus.canUndo()) {
+      bus.undo();
+      undone += 1;
+    }
+    expect(undone).toBe(100);
+    // The first action fell off the stack; the other 100 came back in reverse order.
+    expect(log.filter((entry) => entry.startsWith('undo:'))).toHaveLength(100);
+    expect(log).not.toContain('undo:a0');
+    expect(log[log.length - 1]).toBe('undo:a1');
+  });
+
   it('executes a command and records its money', () => {
     const log: string[] = [];
     const bus = new CommandBus(100);
@@ -89,6 +106,21 @@ describe('command/undo bus', () => {
     bus.execute(boom);
     expect(bus.undo()).toEqual({ ok: false, reasonKey: 'msg.undo.failed' });
     expect(bus.undoCount).toBe(1);
+  });
+
+  it('names the command that Ctrl+Z would take back, so the toast can say "Undone: Road" (F-2.5)', () => {
+    const log: string[] = [];
+    const bus = new CommandBus(100);
+    expect(bus.undoCommand).toBeUndefined();
+    bus.execute(makeCommand(log, 'a'));
+    bus.execute(makeCommand(log, 'b'));
+    expect(bus.undoCommand?.labelKey).toMatch(/cmd\./);
+    const top = bus.undoCommand;
+    bus.undo();
+    // After the undo the next one down is the one it would take back next.
+    expect(bus.undoCommand).not.toBe(top);
+    bus.undo();
+    expect(bus.undoCommand).toBeUndefined();
   });
 
   it('clears the log on load', () => {

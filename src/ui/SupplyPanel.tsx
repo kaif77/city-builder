@@ -1,0 +1,165 @@
+import { useTranslation } from 'react-i18next';
+import type { BuildingSupplyInfo, Checklist, PlantInfo } from '../engine/supplyInfo';
+import type { UtilityCategoryId } from '../engine/utilities';
+
+export type SupplyView =
+  | { kind: 'checklist' }
+  | { kind: 'building'; info: BuildingSupplyInfo }
+  | { kind: 'plant'; info: PlantInfo };
+
+interface Props {
+  view: SupplyView;
+  checklist: Checklist;
+  onBuild: (kind: UtilityCategoryId) => void;
+  onShow: (kind: UtilityCategoryId) => void;
+  onClose: () => void;
+}
+
+const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
+
+/**
+ * The utilities card (R1 and R3 of the utility review). Three faces of one panel: the checklist
+ * that the HUD's "No utility" number opens (power → water → sewage → garbage, with the first
+ * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
+ * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
+ */
+export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props) {
+  const { t } = useTranslation();
+
+  return (
+    <section className="tool-panel supply-panel" data-testid="tool-panel" data-panel="supply" data-view={view.kind}>
+      <header className="panel-header">
+        <h2 data-testid="supply-title">
+          {view.kind === 'checklist'
+            ? t('supply.title')
+            : t(view.kind === 'building' ? view.info.nameKey : view.info.nameKey)}
+        </h2>
+        <button type="button" onClick={onClose} data-testid="panel-close">
+          {t('common.close')}
+        </button>
+      </header>
+
+      {view.kind === 'checklist' ? (
+        <>
+          <p className="zone-note">{t('supply.hint')}</p>
+          {checklist.built === 0 ? (
+            <p className="zone-note" data-testid="supply-empty">
+              {t('supply.none')}
+            </p>
+          ) : null}
+          <ol className="supply-list" data-testid="supply-list">
+            {checklist.rows.map((row, index) => (
+              <li
+                key={row.kind}
+                className={row.missing > 0 ? (row.next ? 'supply-row problem next' : 'supply-row problem') : 'supply-row ok'}
+                data-testid={`supply-row-${row.kind}`}
+                data-missing={row.missing}
+                data-next={row.next}
+              >
+                <span className="supply-step" aria-hidden="true">
+                  {row.missing > 0 ? index + 1 : '✓'}
+                </span>
+                <span className="supply-main">
+                  <strong>{t(`supply.kind.${row.kind}`)}</strong>
+                  <span className="supply-why">
+                    {row.missing > 0 ? t('supply.missingN', { n: row.missing }) : t('supply.fine')}
+                    {row.missing > 0 ? ` · ${t(`supply.why.${row.kind}`)}` : ''}
+                  </span>
+                  {row.next ? <span className="supply-next">{t('supply.next')}</span> : null}
+                </span>
+                <span className="supply-actions">
+                  <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
+                    {t('supply.build')}
+                  </button>
+                  <button type="button" data-testid={`supply-show-${row.kind}`} onClick={() => onShow(row.kind)}>
+                    {t('supply.show')}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+          {checklist.built > 0 && checklist.allGood ? (
+            <p className="zone-note" data-testid="supply-allgood">
+              {t('supply.allGood')}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      {view.kind === 'building' ? (
+        <>
+          {view.info.inactive ? (
+            <p className="zone-note bad" data-testid="supply-inactive">
+              {t('supply.inactive')}
+            </p>
+          ) : null}
+          <ul className="supply-list" data-testid="supply-building">
+            {view.info.rows.map((row) => (
+              <li key={row.kind} className={row.ok ? 'supply-row ok' : 'supply-row problem'} data-testid={`supply-brow-${row.kind}`} data-ok={row.ok}>
+                <span className="supply-step" aria-hidden="true">
+                  {row.ok ? '✓' : '!'}
+                </span>
+                <span className="supply-main">
+                  <strong>{t(`supply.kind.${row.kind}`)}</strong>
+                  <span className="supply-why">
+                    {row.ok
+                      ? t('supply.connected')
+                      : row.hasSource
+                        ? t('supply.notReached', { n: row.nearestTiles ?? 0 })
+                        : t('supply.noSource')}
+                  </span>
+                </span>
+                {!row.ok ? (
+                  <span className="supply-actions">
+                    <button type="button" data-testid={`supply-fix-${row.kind}`} onClick={() => onBuild(row.kind)}>
+                      {t('supply.build')}
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      {view.kind === 'plant' ? (
+        <>
+          <ul className="supply-list" data-testid="supply-plant">
+            <li className="supply-row ok">
+              <span className="supply-main">
+                <span className="supply-why" data-testid="supply-plant-state">
+                  {t(`supply.state.${view.info.state}`)}
+                </span>
+                <span className="supply-why" data-testid="supply-plant-output">
+                  {t(`supply.unit.${view.info.kind}`, { n: view.info.output })}
+                </span>
+                <span className="supply-why" data-testid="supply-plant-city">
+                  {t('supply.cityUse', {
+                    kind: t(`supply.kind.${view.info.kind}`),
+                    used: Math.round(view.info.cityDemand),
+                    made: Math.round(view.info.citySupply),
+                  })}
+                </span>
+                <span className="supply-why" data-testid="supply-plant-reach">
+                  {t('supply.reach', { n: view.info.radiusTiles, buildings: view.info.inReach })}
+                </span>
+              </span>
+            </li>
+          </ul>
+        </>
+      ) : null}
+
+      {view.kind !== 'checklist' ? (
+        <div className="panel-actions">
+          <button type="button" onClick={() => onShow(view.kind === 'plant' ? view.info.kind : firstMissing(view.info))} data-testid="supply-show">
+            {t('supply.show')}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function firstMissing(info: BuildingSupplyInfo): UtilityCategoryId {
+  return info.rows.find((row) => !row.ok)?.kind ?? MAP_LAYERS[0];
+}

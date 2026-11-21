@@ -1,0 +1,58 @@
+{
+  "constructionDays": 1,
+  "cards": [
+    {
+      "id": "landfill",
+      "categoryId": "garbage",
+      "nameKey": "utility.name.landfill",
+      "w": 3,
+      "d": 3,
+      "cost": 6000,
+      "output": 90,
+      "upkeep": 30,
+      "radiusTiles": 6,
+      "unlockResidents": 0,
+      "needs": "flat",
+      "storage": 30000,
+      "groundPollution": 18,
+      "look": "landfill"
+    },
+    {
+      "id": "recyclingCentre",
+      "categoryId": "garbage",
+      "nameKey": "utility.name.recyclingCentre",
+      "w": 3,
+      "d": 2,
+      "cost": 14000,
+      "output": 25,
+      "upkeep": 60,
+      "radiusTiles": 8,
+      "unlockResidents": 2000,
+      "needs": "ground",
+      "storage": 0,
+      "groundPollution": 4,
+      "cityVolumePercent": 25,
+      "look": "recycling"
+    },
+    {
+      "id": "incinerator",
+      "categoryId": "garbage",
+      "nameKey": "utility.name.incinerator",
+      "w": 3,
+      "d": 3,
+      "cost": 30000,
+      "output": 100,
+      "upkeep": 120,
+      "radiusTiles": 10,
+      "unlockResidents": 4000,
+      "needs": "road",
+      "storage": 0,
+      "airPollution": 18,
+      "look": "incinerator"
+    }
+  ],
+  "perPersonPerDayTonnes": 0.012,
+  "perJobPerDayTonnes": 0.02,
+  "fullWarnPercent": 90,
+  "parkConversionCost": 5000
+}

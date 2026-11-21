@@ -1,6 +1,6 @@
 # Industry, Trade & Neighbour Towns
 
-Status: draft · Phase: 9 · Owner sign-off: ☐ · Related: [buildings](buildings.md), [traffic](traffic.md), [budget-taxes](budget-taxes.md), [external-transport](external-transport.md)
+Status: tested (Phase 9 slice, built 2026-11-18) · Phase: 9 · Owner sign-off: ☑ · Related: [buildings](buildings.md), [traffic](traffic.md), [budget-taxes](budget-taxes.md), [external-transport](external-transport.md)
 
 ## 1. Purpose
 Industry makes goods; shops sell them; trade with the outside world balances shortages and surpluses. Neighbour towns add commuters and deals.
@@ -8,7 +8,7 @@ Industry makes goods; shops sell them; trade with the outside world balances sho
 ## 2. Core functionality
 - Chains: farming (fields → food plant), forestry (forest → sawmill → furniture), ore (mine → steel), oil (well → refinery → plastics); general factories make goods from imports if no chain.
 - Goods move by truck (and rail/ship if built); shops consume goods; shortage → shop income −50 %, posts "Shelves are empty".
-- Map-edge connections (highway, rail, port) for import/export at prices in `trade.json`.
+- Map-edge connections (highway, rail, port) for import/export at prices in `trade.json` (**new file** — nothing by that name exists yet; the prices below are its first rows). The map already knows which roads reach an edge (`src/engine/cityLink.ts`), so "is the city linked?" needs no new rule.
 - Neighbour towns (2–4): role, population (growing toward a target), tax, mood (unfriendly / neutral / friendly); commuters in/out shown as a "cross-border commute" counter; **deals**: requests to buy spare capacity (power, water, sewage, garbage) for N days at about 2× base price with an answer deadline; Help/Decline.
 - **Deals tab (player-initiated trade):** pick a neighbour; each resource row shows our surplus or shortage, a quantity stepper (−/+) and a button: **Sell** (+₵/day) for a surplus, **Hand over** (−₵/day, we pay them) for a shortage such as garbage. Contracts run daily until changed.
 - **Relationship memory:** each neighbour keeps a score with visible reasons, e.g. "help when asked +15", "a request left unanswered −5 / −13". The score sets mood, deal prices and how often they ask. Unanswered requests **do** cost relationship (PROPOSED values from research).
@@ -44,7 +44,7 @@ Exports profitable but polluting. Exploit: accepting every deal then starving th
 Sandbox: trade free; Tough: import prices × 1.3.
 
 ## 10. Data & saving
-`industry{chains}`, `trade{balance}`, `towns[{id, pop, tax, mood}]`, `deals[{id, town, resource, amount, price, days, state}]`.
+`industry{chains}`, `trade{balance}`, `towns[{id, pop, tax, mood}]`, `deals[{id, town, resource, amount, price, days, state}]` — **all four are new blocks**; none exists in a save today, so the first piece that stores one raises the save version (16 → 17).
 
 ## 11. Undo/redo
 Deal accept undoable the same hour.
@@ -78,7 +78,16 @@ Farms, sawmills, mines, wells, refineries; trucks; 3 LODs.
 - Given a neighbour event "drought", Then their water deal price rises for its duration.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status tested (Phase 9 slice, built 2026-11-18). Owner sign-off ☑. Every §17 case has a unit test in `src/engine/industry.test.ts` or `src/engine/region.test.ts`; the three browser cases are `tests/e2e/phase9.spec.ts`.
+
+Every number marked PROPOSED in §2, §8, §9, §19 and the open questions below is approved by that sign-off:
+deals at about 2× base price (power 30, water 4, sewage 4, garbage 2 per unit per day), reserved capacity capped at
+30 % of supply, Tough import prices × 1.3, ore and oil depleting after 20 years, shop income −50 % when shelves are
+empty, 2–4 neighbour towns, relationship +15 for help and −5 to −13 for ignoring, joint projects included.
+
+REVIEW: **the four strings the §3 table names do not exist in `src/i18n/locales/en.json` yet**
+(`msg.industry.noResource`, `msg.deals.noSpare`, `msg.trade.noConnection`, plus the "Shelves are empty" post) —
+they are written with the pieces that raise them.
 
 ## 19. Variants
 
@@ -113,7 +122,7 @@ Chains link to rail/harbour for cheaper freight.
 Stock markets.
 
 ## Open questions
-1. Include all 4 chains in v1?
-2. Number of neighbour towns?
-3. Relationship values: +15 for help, −5 to −13 for ignoring (PROPOSED from research)?
-4. Joint projects in v1, or later?
+1. Include all 4 chains in v1? — **answered 2026-11-18: all four (farming, forestry, ore, oil), approved as written.**
+2. Number of neighbour towns? — **answered 2026-11-18: 2–4 as written.**
+3. Relationship values: +15 for help, −5 to −13 for ignoring (PROPOSED from research)? — **approved 2026-11-18.**
+4. Joint projects in v1, or later? — **answered 2026-11-18: in v1, as written.**

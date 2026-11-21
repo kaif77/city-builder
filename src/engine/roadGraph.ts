@@ -14,7 +14,14 @@ export interface RoadNode {
   z: number;
 }
 
-export type RoadProfile = 'follow';
+/** How the road meets the ground: follow it, one constant grade, or one flat level (step C-2.2.4). */
+export type RoadProfile = 'follow' | 'grade' | 'level';
+
+/** What happens to the ground beside the road (art comes later; the choice is saved now). */
+export type RoadSide = 'auto' | 'slope' | 'wall';
+
+/** A structure on an edge (step C-2.4). Piers and portals are derived, never saved. */
+export type RoadStructure = 'bridge' | 'viaduct' | 'tunnel';
 
 export interface RoadEdge {
   id: string;
@@ -23,16 +30,50 @@ export interface RoadEdge {
   typeId: string;
   /** Control point for a curve (step 2.2). null = straight. */
   curve: { cx: number; cz: number } | null;
-  /** Height profile. Step 2.1 only follows the terrain; 2.2 adds constant-grade and level. */
+  /** Height profile of this edge (step C-2.2.4). */
   profile: RoadProfile;
-  /** Per-point levels for bridges, viaducts and tunnels (steps 2.2 and 2.4). Empty = on the ground. */
+  /**
+   * Where the road runs, in metres above sea level: `[from, to]` for a constant-grade or level edge,
+   * drawn straight between those two heights. Empty = the edge drapes on the ground (`follow`).
+   * Bridges, viaducts and tunnels (step 2.4) may add more points.
+   */
   levels: number[];
+  /** Bridge, viaduct or tunnel (step C-2.4); null = a road on the ground. Older saves have no field. */
+  structure?: RoadStructure | null;
   surface: string;
-  sideL: string;
-  sideR: string;
+  sideL: RoadSide;
+  sideR: RoadSide;
   builtDay: number;
   /** Cell indices this edge claims. Not saved: rebuilt from the shape when a save loads. */
   cells: number[];
+}
+
+/**
+ * A junction record for a node. A node with 3 or more arms is an auto junction on its own, so only
+ * the non-default kind is saved (a roundabout; the spec's `kind: "auto"` rows are implied by the
+ * arm count). Traffic control (signals, signs) arrives with a later step and fills `controls`.
+ */
+export interface RoadJunction {
+  nodeId: string;
+  kind: 'roundabout';
+  /** Roundabout size id from `junctions.json` (small / large). */
+  size: string;
+  /** Centre island choice (grass / tree / fountain). */
+  island: string;
+  /** Whole coins paid when it was built, so removal can refund it. */
+  builtCost: number;
+  builtDay: number;
+  /** Per-arm traffic control (`armId: "signal" | "stop" | ...`). Empty until that step. */
+  controls: Record<string, string>;
+}
+
+export type SavedJunction = Omit<RoadJunction, 'controls'> & { controls: Record<string, string> };
+
+/** One junction-record edit, with the value it replaces so undo is exact. */
+export interface JunctionEdit {
+  nodeId: string;
+  from: RoadJunction | null;
+  to: RoadJunction | null;
 }
 
 /** One undoable edit of the graph. Applying and reverting it are exact opposites. */
@@ -41,6 +82,8 @@ export interface RoadChange {
   removeNodes: RoadNode[];
   addEdges: RoadEdge[];
   removeEdges: RoadEdge[];
+  /** Junction records set by this edit (a roundabout conversion, or records pruned by an edit). */
+  setJunctions?: JunctionEdit[];
 }
 
 export type SavedRoadEdge = Omit<RoadEdge, 'cells'>;
@@ -48,6 +91,8 @@ export type SavedRoadEdge = Omit<RoadEdge, 'cells'>;
 export interface SavedRoadNetwork {
   nodes: RoadNode[];
   edges: SavedRoadEdge[];
+  /** Junction records (roundabouts). Saves from before this field may leave it out. */
+  junctions?: SavedJunction[];
   nextNode: number;
   nextEdge: number;
 }
@@ -62,6 +107,8 @@ export interface CellHooks {
 export class RoadNetwork {
   readonly nodes = new Map<string, RoadNode>();
   readonly edges = new Map<string, RoadEdge>();
+  /** Junction records (roundabouts) keyed by node id. */
+  readonly junctions = new Map<string, RoadJunction>();
   private readonly owners = new Map<number, Set<string>>();
   private nextNode = 1;
   private nextEdge = 1;
@@ -133,15 +180,39 @@ export class RoadNetwork {
     this.edges.delete(edge.id);
   }
 
+  private setJunction(nodeId: string, record: RoadJunction | null): void {
+    if (record) this.junctions.set(nodeId, record);
+    else this.junctions.delete(nodeId);
+  }
+
   apply(change: RoadChange): void {
     for (const edge of change.removeEdges) this.removeEdgeRaw(edge);
-    for (const node of change.removeNodes) this.nodes.delete(node.id);
+    for (const node of change.removeNodes) {
+      this.nodes.delete(node.id);
+      // A junction record on a removed node goes with it; the edit is recorded on the change so
+      // undo can put the record back (no builder removes nodes yet — road bulldoze is step 2.5).
+      const record = this.junctions.get(node.id);
+      if (record) {
+        change.setJunctions = [...(change.setJunctions ?? []), { nodeId: node.id, from: record, to: null }];
+        this.junctions.delete(node.id);
+      }
+    }
     for (const node of change.addNodes) this.nodes.set(node.id, node);
     for (const edge of change.addEdges) this.addEdgeRaw(edge);
+    for (const edit of change.setJunctions ?? []) this.setJunction(edit.nodeId, edit.to);
+    this.versionCounter += 1;
+  }
+
+  /**
+   * Junction records changed outside a full graph change (a roundabout conversion or removal).
+   * The renderer watches `version`, so the ring and the island are redrawn.
+   */
+  markChanged(): void {
     this.versionCounter += 1;
   }
 
   revert(change: RoadChange): void {
+    for (const edit of [...(change.setJunctions ?? [])].reverse()) this.setJunction(edit.nodeId, edit.from);
     for (const edge of change.addEdges) this.removeEdgeRaw(edge);
     for (const node of change.addNodes) this.nodes.delete(node.id);
     for (const node of change.removeNodes) this.nodes.set(node.id, node);
@@ -152,6 +223,7 @@ export class RoadNetwork {
   clear(): void {
     for (const edge of [...this.edges.values()]) this.removeEdgeRaw(edge);
     this.nodes.clear();
+    this.junctions.clear();
     this.nextNode = 1;
     this.nextEdge = 1;
     this.versionCounter += 1;
@@ -165,6 +237,7 @@ export class RoadNetwork {
         curve: rest.curve ? { ...rest.curve } : null,
         levels: [...rest.levels],
       })),
+      junctions: [...this.junctions.values()].map((record) => ({ ...record, controls: { ...record.controls } })),
       nextNode: this.nextNode,
       nextEdge: this.nextEdge,
     };
@@ -179,6 +252,9 @@ export class RoadNetwork {
       const to = this.nodes.get(raw.to);
       if (!from || !to) continue;
       this.addEdgeRaw({ ...raw, curve: raw.curve ? { ...raw.curve } : null, levels: [...raw.levels], cells: cellsFor(raw, from, to) });
+    }
+    for (const record of saved.junctions ?? []) {
+      if (this.nodes.has(record.nodeId)) this.junctions.set(record.nodeId, { ...record, controls: { ...record.controls } });
     }
     this.nextNode = Math.max(saved.nextNode, this.nextNode);
     this.nextEdge = Math.max(saved.nextEdge, this.nextEdge);

@@ -1,6 +1,6 @@
 # Disasters
 
-Status: draft · Phase: 10 · Owner sign-off: ☐ · Related: [fire](fire.md), [bulldoze-undo](bulldoze-undo.md), [game-modes](game-modes.md), [buildings](buildings.md)
+Status: approved (owner, 2026-11-18, as written) · Phase: 10 · Owner sign-off: ☑ 2026-11-18 · Related: [fire](fire.md), [bulldoze-undo](bulldoze-undo.md), [game-modes](game-modes.md), [buildings](buildings.md)
 
 ## 1. Purpose
 Rare events that test the city: fire, tornado, earthquake, meteor, flood. Players can trigger them manually (Sandbox/test) or face them randomly (Tough). Recovery tools let players rebuild.
@@ -75,7 +75,7 @@ Original effects; ruin models per size; crater decal.
 - Given re-ignite, Then `msg.fire.alreadyBurning`.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-18 (owner, as written). Owner sign-off ☑ 2026-11-18. Its two open questions are answered in the Phase 10 question list and recorded in `docs/DECISIONS.md`.
 
 ## 19. Variants
 

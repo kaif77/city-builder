@@ -1,6 +1,6 @@
 # Services (shared rules)
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [education](education.md), [health](health.md), [police](police.md), [fire](fire.md), [deathcare](deathcare.md), [parks](parks.md), [budget-taxes](budget-taxes.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [education](education.md), [health](health.md), [police](police.md), [fire](fire.md), [deathcare](deathcare.md), [parks](parks.md), [budget-taxes](budget-taxes.md)
 
 ## 1. Purpose
 Shared rules for all public service buildings: how they cover the city, how capacity and staff work, how they are funded, extended or switched off. Each service's own spec adds its specifics.
@@ -73,7 +73,7 @@ Each service building recognisable at a glance (cross on clinics, garage doors o
 - Per reach mode (variants), coverage uses the right distance.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 

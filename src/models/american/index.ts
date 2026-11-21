@@ -29,6 +29,35 @@ import { buildPocketPark, VARIANTS as pocketVariants } from './pocketPark';
 import { buildRailDepot, VARIANTS as depotVariants } from './railDepot';
 import { buildRanchBungalow, VARIANTS as ranchVariants } from './ranchBungalow';
 import { buildRoadsidePlaza, VARIANTS as plazaVariants } from './roadsidePlaza';
+import { buildCountyHospital, VARIANTS as hospitalVariants } from './countyHospital';
+import { buildPrecinctHeadquarters, VARIANTS as precinctVariants } from './precinctHeadquarters';
+import { buildQuadHall, VARIANTS as quadVariants } from './quadHall';
+import { buildReedLibrary, VARIANTS as libraryVariants } from './reedLibrary';
+import { buildFireCommand, VARIANTS as fireCommandVariants } from './fireCommand';
+import { buildPaintedPonyCarousel, VARIANTS as carouselVariants } from './paintedPonyCarousel';
+import { buildQuietGroveCrematorium, VARIANTS as crematoriumVariants } from './quietGroveCrematorium';
+import { buildRestHillCemetery, VARIANTS as cemeteryVariants } from './restHillCemetery';
+import { buildHarvestMarket, VARIANTS as marketSquareVariants } from './harvestMarket';
+import { buildIronRidgeCoalPlant, VARIANTS as coalVariants } from './ironRidgeCoalPlant';
+import { buildSunfieldSolarFarm, VARIANTS as solarVariants } from './sunfieldSolarFarm';
+import { buildWillowBendFarm, VARIANTS as petFarmVariants } from './willowBendFarm';
+import { buildGridlineSubstation, VARIANTS as substationVariants } from './gridlineSubstation';
+import { buildRiverbankIntake, VARIANTS as intakeVariants } from './riverbankIntake';
+import { buildSpringheadWell, VARIANTS as wellVariants } from './springheadWell';
+import { buildStillwaterDam, VARIANTS as damVariants } from './stillwaterDam';
+import { buildClearwellWaterworks, VARIANTS as waterworksVariants } from './clearwellWaterworks';
+import { buildHeadwallOutfall, VARIANTS as outfallVariants } from './headwallOutfall';
+import { buildLagoonPonds, VARIANTS as lagoonVariants } from './lagoonPonds';
+import { buildNeighbourhoodTreatment, VARIANTS as treatmentVariants } from './neighbourhoodTreatment';
+import { buildCinderHillIncinerator, VARIANTS as incineratorVariants } from './cinderHillIncinerator';
+import { buildIronstoneMine, VARIANTS as mineVariants } from './ironRidgeMine';
+import { buildPrairieOilWell, VARIANTS as oilWellVariants } from './prairieOilWell';
+import { buildSecondLifeRecycling, VARIANTS as recyclingVariants } from './secondLifeRecycling';
+import { buildAnvilSteelWorks, VARIANTS as anvilVariants } from './anvilSteelWorks';
+import { buildCedarCreekSawmill, VARIANTS as sawmillVariants } from './cedarCreekSawmill';
+import { buildHarborPointRefinery, VARIANTS as refineryVariants } from './harborPointRefinery';
+import { buildPlowlandFarm, VARIANTS as plowlandVariants } from './plowlandFarm';
+import { buildTimberlinePlot, VARIANTS as timberlineVariants } from './timberlinePlot';
 import { buildSavingsBank, VARIANTS as bankVariants } from './savingsBank';
 import { buildSewagePlant, VARIANTS as sewageVariants } from './sewagePlant';
 import { buildSheriffOffice, VARIANTS as sheriffVariants } from './sheriffOffice';
@@ -86,5 +115,34 @@ export const americanModels: Record<string, ModelDef> = {
   'us-playground': { build: buildPlaygroundPark, variants: playgroundVariants.length },
   'us-town-green': { build: buildTownGreen, variants: greenVariants.length },
   'us-picnic-grove': { build: buildPicnicGrove, variants: groveVariants.length },
+  'us-reed-library': { build: buildReedLibrary, variants: libraryVariants.length },
+  'us-quad-hall': { build: buildQuadHall, variants: quadVariants.length },
+  'us-county-hospital': { build: buildCountyHospital, variants: hospitalVariants.length },
+  'us-precinct-headquarters': { build: buildPrecinctHeadquarters, variants: precinctVariants.length },
+  'us-fire-command': { build: buildFireCommand, variants: fireCommandVariants.length },
+  'us-rest-hill-cemetery': { build: buildRestHillCemetery, variants: cemeteryVariants.length },
+  'us-quiet-grove-crematorium': { build: buildQuietGroveCrematorium, variants: crematoriumVariants.length },
+  'us-painted-pony-carousel': { build: buildPaintedPonyCarousel, variants: carouselVariants.length },
+  'us-willow-bend-farm': { build: buildWillowBendFarm, variants: petFarmVariants.length },
+  'us-harvest-market': { build: buildHarvestMarket, variants: marketSquareVariants.length },
+  'us-sunfield-solar-farm': { build: buildSunfieldSolarFarm, variants: solarVariants.length },
+  'us-iron-ridge-coal-plant': { build: buildIronRidgeCoalPlant, variants: coalVariants.length },
+  'us-stillwater-dam': { build: buildStillwaterDam, variants: damVariants.length },
+  'us-gridline-substation': { build: buildGridlineSubstation, variants: substationVariants.length },
+  'us-springhead-well': { build: buildSpringheadWell, variants: wellVariants.length },
+  'us-riverbank-intake': { build: buildRiverbankIntake, variants: intakeVariants.length },
+  'us-clearwell-waterworks': { build: buildClearwellWaterworks, variants: waterworksVariants.length },
+  'us-headwall-outfall': { build: buildHeadwallOutfall, variants: outfallVariants.length },
+  'us-neighbourhood-treatment': { build: buildNeighbourhoodTreatment, variants: treatmentVariants.length },
+  'us-lagoon-ponds': { build: buildLagoonPonds, variants: lagoonVariants.length },
+  'us-second-life-recycling': { build: buildSecondLifeRecycling, variants: recyclingVariants.length },
+  'us-cinder-hill-incinerator': { build: buildCinderHillIncinerator, variants: incineratorVariants.length },
+  'us-ironstone-mine': { build: buildIronstoneMine, variants: mineVariants.length },
+  'us-prairie-oil-well': { build: buildPrairieOilWell, variants: oilWellVariants.length },
+  'us-timberline-plot': { build: buildTimberlinePlot, variants: timberlineVariants.length },
+  'us-plowland-farm': { build: buildPlowlandFarm, variants: plowlandVariants.length },
+  'us-cedar-creek-sawmill': { build: buildCedarCreekSawmill, variants: sawmillVariants.length },
+  'us-harbor-point-refinery': { build: buildHarborPointRefinery, variants: refineryVariants.length },
+  'us-anvil-steel-works': { build: buildAnvilSteelWorks, variants: anvilVariants.length },
   'us-ball-field': { build: buildBallField, variants: ballFieldVariants.length },
 };

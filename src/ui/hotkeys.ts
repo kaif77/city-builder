@@ -1,4 +1,5 @@
 import hotkeysConfig from '../data/hotkeys.json';
+import { DEFAULT_KEYMAP, type Keymap } from './keymap';
 
 export interface KeyEventLike {
   key: string;
@@ -10,8 +11,13 @@ export interface KeyEventLike {
   shiftKey?: boolean;
 }
 
-const KEYS = hotkeysConfig.keys as Record<string, string>;
+/** `hotkeys.json` is the default; App swaps in the player's saved map at startup. */
+let KEYS: Keymap = { ...DEFAULT_KEYMAP };
 export const FIXED_ESCAPE = hotkeysConfig.fixed['system.cancel'];
+
+export function setKeymap(keymap: Keymap): void {
+  KEYS = keymap;
+}
 
 /** Keys whose shifted character differs by layout; we bind them by the physical key. */
 const SHIFTED_CODES: Record<string, string> = {
@@ -54,6 +60,53 @@ export function actionForEvent(event: KeyEventLike): string | null {
 
 export function bindingForAction(action: string): string | undefined {
   return KEYS[action];
+}
+
+/**
+ * While a road tool is armed two keys the rest of the game uses elsewhere belong to the road: the
+ * height profile (V is also the Yard panel) and the side treatment (M is also the Budget panel).
+ * Reading the player's map here means a remapped key still reaches the road, and the key it gave
+ * up goes back to its own panel (accessibility.md §3).
+ */
+export function roadToolIntent(event: KeyEventLike): 'profile' | 'side' | null {
+  const pressed = normalizeKeyEvent(event);
+  if (pressed === bindingForAction('road.profile')) return 'profile';
+  if (pressed === bindingForAction('road.side') || pressed === bindingForAction('road.sideShift')) return 'side';
+  return null;
+}
+
+/** The key each camera axis currently holds, without its modifiers. */
+export interface CameraAxes {
+  forward: string;
+  back: string;
+  left: string;
+  right: string;
+  rotateLeft: string;
+  rotateRight: string;
+  tiltUp: string;
+  tiltDown: string;
+}
+
+/**
+ * The 3D view pans on a held key, so it needs the key alone: Shift+W is still forward while Shift is
+ * held for a straight road. Reading the map here is what makes a remapped camera key actually move
+ * the camera.
+ */
+export function cameraAxes(): CameraAxes {
+  const keyOf = (action: string): string => {
+    const binding = bindingForAction(action) ?? '';
+    return binding.split('+').pop() ?? '';
+  };
+  return {
+    forward: keyOf('camera.forward'),
+    back: keyOf('camera.back'),
+    left: keyOf('camera.left'),
+    right: keyOf('camera.right'),
+    rotateLeft: keyOf('camera.rotateLeft'),
+    rotateRight: keyOf('camera.rotateRight'),
+    tiltUp: keyOf('camera.tiltUp'),
+    tiltDown: keyOf('camera.tiltDown'),
+  };
 }
 
 export type HotkeyHandler = () => void;

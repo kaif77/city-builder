@@ -1,6 +1,6 @@
 # Buildings: Homes, Shops, Offices, Industry
 
-Status: draft · Phase: 3 (growth), 7 (levels) · Owner sign-off: ☐ · Related: [zoning](zoning.md), [building-catalog](building-catalog.md), [city-styles](city-styles.md), [population-demand](population-demand.md), [bulldoze-undo](bulldoze-undo.md)
+Status: approved · Phase: 3 (growth, placing, construction), 7 (levels, decline) · Owner sign-off: ☑ 2026-11-16 · Related: [zoning](zoning.md), [building-catalog](building-catalog.md), [city-styles](city-styles.md), [population-demand](population-demand.md), [bulldoze-undo](bulldoze-undo.md)
 
 ## 1. Purpose
 Buildings are what the city is made of. They grow on zoned lots, house people and jobs, level up as the area improves, and decline when needs are not met. Players may also place and stretch buildings directly.
@@ -8,7 +8,12 @@ Buildings are what the city is made of. They grow on zoned lots, house people an
 ## 2. Core functionality
 - Two ways in: **grown** on zones (automatic) or **placed** from the catalogue (player picks a card and drags an outline).
 - Stretchable buildings: drag a rectangle, the model regenerates to fit (min/max per card); floors with `[` `]`; add a wing (Shift+drag); cut tiles (Ctrl+drag); rotate front (R); variant (Tab).
-- Needs to start construction: road access, power, water. Sewage missing → completes but shows a warning and −happiness.
+- Needs to start construction: **road access and demand only**. **Owner decision 2026-11-17 (supersedes the
+  2026-11-16 utility flag here):** power, water and sewage never block building. A building with no power or
+  no water is placed and built normally, then sits **inactive** — no residents move in, no jobs, no tax — and
+  turns active by itself when supply reaches it ([power](power.md) §20a). Sewage missing → still builds, homes
+  move in, then −happiness and homes empty after 14 days. A half-built site never pauses; a completed building
+  is never deleted for a missing utility.
 - Construction time by size: `buildings.construction.daysPerFloorArea` → about 0.5 day (small) to 2 days (towers) (PROPOSED). Only advances while time runs.
 - Levels 1–5 (homes) / 1–3 (others); each level adds capacity and tax. Upgrade automatic when land value, services and demand pass thresholds (`buildings.levels[n].requires`), or bought early from the inspector with a shown payback ("pays back in N days").
 - Decline: missing utilities, low land value, pollution or no services → unhappy → empty → abandoned.
@@ -38,7 +43,7 @@ Applies to placed buildings; grown buildings are validated by [zoning](zoning.md
 | Upgrade while unhappy | `msg.buildings.cantUpgrade` → "Fix {problem} before upgrading." |
 
 ## 4. Edge cases
-- Utility cut during construction: construction pauses; resumes when restored.
+- Utility cut during construction: construction **still finishes**; the finished building then waits **inactive** until supply is restored (owner decision 2026-11-17).
 - Bulldozed during construction: 100 % refund if placed by the player that day.
 - Lot loses road access after being built: building keeps working 3 days, then declines.
 - Disaster hits: becomes ruin ([disasters](disasters.md)).
@@ -84,7 +89,7 @@ Per style: houses, townhouses, walk-ups, blocks, towers, shops, malls, offices, 
 
 ## 17. Testing
 - Given a waiting lot with power+water+demand, When time runs, Then construction completes in the configured days.
-- Given power cut mid-construction, Then construction pauses.
+- Given power cut mid-construction, Then construction still finishes and the building waits inactive.
 - Given water but no sewage, Then the building completes with a sewage warning.
 - Per variant (each row of aspect 19), Given its upgrade requirements, Then it levels up to the next row's values.
 - Per validation row, one test (blocked, water, slope, size limit, floors, money, locked, outside).
@@ -93,7 +98,12 @@ Per style: houses, townhouses, walk-ups, blocks, towers, shops, malls, offices, 
 - Undo tests for place, stretch, move.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved. Owner sign-off ☑ 2026-11-16, as written: the level table and capacities are the starting
+balance, decline runs 7 / 14 / 30 days, a move after people have moved in costs 25 % of the price, construction
+takes about 0.5–2 days, and the utility needs sit behind `requiresUtilities` until Phase 4.
+
+**Owner update 2026-11-17:** utilities are needed to **operate**, never to build. A lot and its building never wait
+for power or water to be placed or finished; the building only sits inactive afterwards ([power](power.md) §20a).
 
 ## 19. Variants
 
@@ -149,6 +159,5 @@ Waiting ─▶ Constructing ─▶ Built L1 ─▶ … ─▶ Built L5
 Interior views, per-citizen homes in v1 (aggregated).
 
 ## Open questions
-1. Level thresholds and capacities (aspect 19) are PROPOSED.
-2. Decline timings (7 / 14 / 30 days)?
-3. Allow Move after people moved in (25 % fee)?
+None open — answered by the owner on 2026-11-16: the level table is approved **as a starting balance** to tune
+while playing, decline is **7 / 14 / 30 days**, and a **move after move-in costs 25 %**.

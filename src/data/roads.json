@@ -8,7 +8,18 @@
   "minLengthMeters": 8,
   "joinReachMeters": 24,
   "defaultType": "street",
+  "startingRoad": {
+    "_note": "The road a new city already has: one ordinary edge from the map's road entrance to the start cell. It costs nothing and is part of the city, so undo does not take it back.",
+    "typeId": "street"
+  },
   "gradeSampleMeters": 8,
+  "pencil": {
+    "pointSpacingMeters": 8,
+    "smoothPasses": 2,
+    "toleranceMeters": 2,
+    "maxPieceMeters": 96,
+    "maxTrailPoints": 512
+  },
   "slopeCost": [
     {
       "maxGradePercent": 3,
@@ -27,6 +38,75 @@
       "mult": 1.6
     }
   ],
+  "profile": {
+    "levelStepMeters": 5.4,
+    "maxLevelSteps": 7,
+    "fineStepMeters": 1,
+    "superFineStepMeters": 0.5,
+    "steepOverridePercent": 15,
+    "steepOverrideCostMult": 2,
+    "belowGroundToleranceMeters": 0.3,
+    "sides": [
+      "auto",
+      "slope",
+      "wall"
+    ]
+  },
+  "turning": {
+    "_note": "PROPOSED: the radius the C-2.5 geometry gives a dead end past the road's own half width (the room a U-turn needs). The road is no longer DRAWN wider at an end — the owner asked for the side pads to go on 2026-11-16 and an end is now closed by a kerb across the road's own width.",
+    "extraRadiusMeters": 2.5
+  },
+  "surfaces": [
+    { "id": "asphalt", "nameKey": "road.surface.asphalt", "color": "#6f7378", "mix": 0 },
+    { "id": "setts", "nameKey": "road.surface.setts", "color": "#8b8a82", "mix": 0.6 },
+    { "id": "brick", "nameKey": "road.surface.brick", "color": "#9c6a52", "mix": 0.55 },
+    { "id": "cobbles", "nameKey": "road.surface.cobbles", "color": "#7c7a72", "mix": 0.5 },
+    { "id": "gravel", "nameKey": "road.surface.gravel", "color": "#a3906f", "mix": 0.6 },
+    { "id": "dirt", "nameKey": "road.surface.dirt", "color": "#8b7152", "mix": 0.65 }
+  ],
+  "look": {
+    "_note": "PROPOSED look numbers of F-2.5 (the road's own furniture). Lamps every 24 m is the spec's spacing (aspect 2); the sizes, the kerb and the paint widths are ours and the owner judges them in play. `sides` is the spec's side rule: both. A surface only tints its road's own colour (`mix` 0 = no change), so two road types of the same surface still differ — the spec calls surfaces cosmetic.",
+    "lamp": {
+      "spacingMeters": 24,
+      "sides": "both",
+      "staggered": true,
+      "offsetMeters": 0.6,
+      "heightMeters": 5.6,
+      "postMeters": 0.24,
+      "armMeters": 1.4,
+      "headMeters": 0.9,
+      "headThicknessMeters": 0.26,
+      "junctionClearMeters": 9,
+      "color": "#4c5155",
+      "headColor": "#efe3b8"
+    },
+    "kerb": {
+      "widthMeters": 0.4,
+      "heightMeters": 0.14,
+      "color": "#cfc9b8"
+    },
+    "markings": {
+      "color": "#d9d2bb",
+      "widthMeters": 0.16,
+      "edgeWidthMeters": 0.22,
+      "edgeInsetMeters": 0.5,
+      "walkWidthMeters": 1.2,
+      "walkColor": "#c9c2b0",
+      "dashMeters": 2.4,
+      "dashGapMeters": 3.6,
+      "medianWidthMeters": 1.2,
+      "baySpacingMeters": 6,
+      "bayTickMeters": 1.4,
+      "junctionInsetMeters": 4
+    },
+    "farZoom": {
+      "edgeLineColor": "#33383b"
+    },
+    "turningLook": {
+      "_note": "PROPOSED: `edgeLineMeters` is the width of the dark line just inside the kerb that closes a free road end.",
+      "edgeLineMeters": 0.2
+    }
+  },
   "treeClearCost": 25,
   "refund": {
     "sameDayPercent": 100,

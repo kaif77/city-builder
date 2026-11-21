@@ -1,12 +1,12 @@
 # Education
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [population-demand](population-demand.md), [buildings](buildings.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [population-demand](population-demand.md), [buildings](buildings.md)
 
 ## 1. Purpose
 Schools raise the education level of residents, which unlocks offices and high-tech jobs and raises tax income. Shared service rules: [services](services.md).
 
 ## 2. Core functionality
-- Levels: primary, high school, university. Each child/adult needs a place at the level for their age; graduates move up one level after a term (school 1 year, university 2 years in game time, PROPOSED).
+- Levels: primary, high school, university. Each child/adult needs a place at the level for their age; graduates move up one level after a term. **Term lengths approved by the owner 2026-11-18: school 30 game days, university 60 game days** (a game day is 2 real minutes, so a term is visible in a session; Tough ×1.5 still applies).
 - Reach by foot (schools) or road (university).
 - Education shares drive office demand and job matching.
 
@@ -59,7 +59,7 @@ Schools with playgrounds; university campus; 3 LODs.
 - University locked below 6,000.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 
@@ -85,4 +85,4 @@ Library speeds graduation of covered pupils by 10 %.
 Teachers as citizens.
 
 ## Open questions
-1. Term lengths?
+1. ~~Term lengths?~~ Settled 2026-11-18 (owner): school 30 game days, university 60.

@@ -21,7 +21,7 @@ describe('game clock', () => {
     expect(clock.day).toBe(1);
     expect(clock.minute).toBe(8 * 60);
     expect(clock.speed).toBe(1);
-    expect(clock.minutesPerDay).toBe(24);
+    expect(clock.minutesPerDay).toBe(2);
   });
 
   // Variants: speed rows from day-night spec aspect 19.
@@ -32,20 +32,21 @@ describe('game clock', () => {
     [4, 240],
   ];
 
-  it.each(speedRows)('at speed x%i, one real minute advances %i game minutes', (speed, expected) => {
+  // Five real seconds: at the default 2 minutes per day, 1x is 12 game minutes a second.
+  it.each(speedRows)('at speed x%i, five real seconds advance %i game minutes', (speed, expected) => {
     const clock = setSpeed(createClock({ minute: 0 }), speed);
-    expect(Math.round(advanceClock(clock, 60).minute)).toBe(expected);
+    expect(Math.round(advanceClock(clock, 5).minute)).toBe(expected);
   });
 
-  it('at 24 minutes per day, x1 is exactly one game minute per real second', () => {
-    expect(gameMinutesPerRealSecond(createClock())).toBe(1);
+  it('at the default 2 minutes per day, x1 advances twelve game minutes per real second', () => {
+    expect(gameMinutesPerRealSecond(createClock())).toBe(12);
   });
 
   it('rolls into the next day instead of passing 24:00', () => {
     const clock = createClock({ minute: 1439.5, speed: 1 });
     const next = advanceClock(clock, 1);
     expect(next.day).toBe(2);
-    expect(next.minute).toBeCloseTo(0.5);
+    expect(next.minute).toBeCloseTo(11.5);
   });
 
   it('never moves backwards', () => {
@@ -58,10 +59,10 @@ describe('game clock', () => {
     expect(advanceClock(clock, 60).minute).toBe(100);
   });
 
-  it('clamps the minutes-per-day slider to 6..60', () => {
-    expect(clampMinutesPerDay(1)).toBe(6);
-    expect(clampMinutesPerDay(999)).toBe(60);
-    expect(clampMinutesPerDay(30)).toBe(30);
+  it('clamps the minutes-per-day slider to 1..10', () => {
+    expect(clampMinutesPerDay(0.2)).toBe(1);
+    expect(clampMinutesPerDay(999)).toBe(10);
+    expect(clampMinutesPerDay(4)).toBe(4);
   });
 
   it('at 6 minutes per day, one real second advances four game minutes', () => {
@@ -108,13 +109,13 @@ describe('game clock', () => {
       day: -4,
       minute: 99999,
       speed: 7 as Speed,
-      minutesPerDay: 2,
+      minutesPerDay: 0.2,
       fixedPreset: 'bogus' as never,
     });
     expect(loaded.day).toBe(1);
     expect(loaded.minute).toBeLessThan(1440);
     expect(loaded.speed).toBe(1);
-    expect(loaded.minutesPerDay).toBe(6);
+    expect(loaded.minutesPerDay).toBe(1);
     expect(loaded.fixedPreset).toBeNull();
   });
 });

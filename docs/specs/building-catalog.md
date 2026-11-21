@@ -1,6 +1,6 @@
 # Building Catalog & Upgrades
 
-Status: draft · Phase: 13 · Owner sign-off: ☐ · Related: [buildings](buildings.md), [city-styles](city-styles.md), [progression](progression.md), [services](services.md)
+Status: approved (2026-11-19) · Phase: 13B (not built yet) · Owner sign-off: ☑ 2026-11-19 · Related: [buildings](buildings.md), [city-styles](city-styles.md), [progression](progression.md), [services](services.md)
 
 ## 1. Purpose
 The catalogue is every placeable thing, stored as data so content can grow without code changes. It includes landmarks with city-wide bonuses and service extensions.
@@ -86,7 +86,7 @@ Every card has a thumbnail; models meet the detail bar; 3 LODs; licence per asse
 - Quality bar (per building): Given a model file, Then it has 3 LODs, LOD0 is within its triangle budget, its footprint matches the catalogue size, it has a night (emissive) material, and its owner approval is recorded; a building without approval is not loaded in release builds.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status **approved 2026-11-19**. Not built: the piece moved to **Phase 13B** so the styles and districts work could be finished to the bar in one session (DECISIONS 2026-11-19 — Phase 13, `docs/phases/phase-13.md`). The 40 MVP buildings themselves already exist and are approved in `src/data/americanModels.json`; what Phase 13B adds is the searchable catalogue panel, the badge and variant rows, and the five landmark cards with their city-wide bonuses.
 
 ## 19. Variants
 
@@ -211,4 +211,4 @@ Equip upgrades convert services to larger capacity; landmark upgrades add bonus 
 Player-made buildings (asset editor).
 
 ## Open questions
-1. Launch counts per style? — Owner idea 2026-11-14: max 5 per category for the MVP (American Hometown only); list in section 19 approved by the owner 2026-11-14.
+1. ~~Launch counts per style?~~ — **approved 2026-11-19**: the MVP stays at 40 buildings (max 5 a category, American Hometown only) and the post-MVP counts in §19 are targets only; **no new 3D buildings arrive in Phase 13 or 13B** (each new model needs its own owner-approved preview sheet). The five landmark bonuses and the "water tank stays a utility, the courthouse is the look test" line are approved as written.

@@ -1,6 +1,1528 @@
 # Decisions
 
-Important choices and why, newest first. Plain language.
+## 2026-11-20 — Weather matches its approved spec: the switch is in Settings, and the sky is drawn in the scene
+
+- **The effects switch moved from the Weather & Time panel to Settings → Graphics**, which is where §2 puts it. It is
+  shown only inside a running city: the flag lives on the world's weather block (it saves with the city), so the title
+  screen's Settings has nothing to switch. The label reads as the positive ("Weather affects the city"), on by
+  default; off means cosmetics only, and the visuals stay either way.
+- **Rain and snow are drawn in the 3D scene, not as a CSS wash.** `src/render/weatherLook.ts` is the one pure table
+  (§6, §12) that every view reads: what falls, how many particles, whether roads are wet, how much snow lies. The
+  scene turns that into a capped `THREE.Points` field that rides with the camera, glossy darker road material while
+  it rains, and a fragment-shader cap on every up-facing building surface for snow on roofs.
+- **Low graphics and reduced motion keep the tint only** (§12): no points, no wet roads, no roof snow. The CSS layer
+  is the tint in both modes; in full mode it drops to half opacity, because the scene carries the weather.
+- **Snow's heating load now reaches power demand** (§19's "heating demand +10 % power"), applied per consumer in
+  `solveKind` so both the reported demand and the farthest-first shortfall use it.
+- **Found and fixed in the review pass: both the utilities and the traffic solves cached without the weather.** Their
+  cache keys did not include the weather state, so a panel change (or a day-tick roll) left the old solar output and
+  road capacity in place until something else changed. The state, the season and the cosmetics flag are now part of
+  both keys.
+- **Particle size and count are data-shaped choices, not physics**: the field spans 1,040 m across and 260 m high,
+  with 1,100 drops (1,600 in a storm) and 900 flakes, so it reads at the ordinary 300 m zoom without covering the map
+  when zoomed in.
+
+## 2026-11-20 — Day-night §2: the night lights are a second merged buffer with a switch-on threshold
+
+- **Every city mesh is one merged, vertex-coloured buffer lit by the sun, so a lamp head cannot become emissive.**
+  The road, decor and building builders now write the panels that should glow into a second buffer
+  (`src/render/nightLights.ts`), and the scene draws it with one unlit `MeshBasicMaterial` whose strength follows
+  the clock. Three meshes (road, decor, buildings) share that material, so the night is still three draw calls.
+- **Each panel carries its own switch-on point in a per-vertex `aGlow` attribute.** Street lamps and lamp posts use
+  0 (all on at dusk); windows take a hash of the building and pane, spread over 0.06–0.76, and a pane fades in once
+  the clock's strength passes its own number. That is what makes them light one by one through dusk instead of as
+  one switch (§2, §12's "window lights via instance attribute"), and rooms whose hash says so stay dark all night.
+- **The strength is a clock curve, not a boolean.** `glowStrength` is 0 by day, rises through the two-hour dusk
+  (18:30–20:30), stays 1 all night, and fades out over the first hour after dawn (05:30–06:30). A fixed preset pins
+  it (Night 1, Evening 0.6, Morning and Afternoon 0), so the presets now show lit lamps too.
+- **Placed card models bring their own lights.** The model bake keeps a second copy of the triangles whose material
+  has `nightGlow`, in the material's emissive colour, and `appendBakedGlow` puts them under the same transform as the
+  body. Facade materials that light their windows from an **emissive map** are skipped: the merged buffer has no
+  textures, and glowing a whole brick wall instead of its lit panes would be worse than leaving it dark.
+- **The glow buffer is in the scene's centred space, like every other mesh.** The first build wrote the lamp panels
+  in map metres and they stood half a map away; the road test now pins every panel inside the map and over the
+  street, which is what caught it.
+- **The lights rise with the walls.** A finished building grows up for 1.2 s inside a footprint the shader squashes, so
+  the building's night material carries the same rise (one function for both, with the box 0.25 m wider because a pane
+  stands 5 cm proud of its wall). The road and decor lights do not rise. Both night materials come from one function,
+  and three caches a program by `onBeforeCompile.toString()`, so they also set `customProgramCacheKey` — without it the
+  second material silently reused the first compiled program and the panes hung above a half-built building.
+- **Not in this step:** light pools on the ground, the night ambience change (§6), and the service / utility / landmark
+  meshes, which keep their plain vertex colours at night.
+
+## 2026-11-20 — Phase 15A step 5: the filter is one pixel pass, and photo mode owns the screen
+
+- **Filters are data plus one function.** `photo.json` holds each filter's tint, saturation, vignette, grain and
+  blur; the live view gets the part CSS can do (`saturate`, a tint layer, a vignette gradient) and the saved PNG gets
+  `applyFilter`, a single pass over the copied pixels. Grain is a hash of the pixel position, so the same frame saves
+  the same picture twice. No LUT files (the approved answer).
+- **The capture re-renders before it reads.** The WebGL canvas is created without `preserveDrawingBuffer`; the
+  scene's `captureRef` draws one frame and hands the canvas back in the same task, so no per-frame capture flag is
+  needed.
+- **Photo mode is a screen state, not a simulation state.** It pauses the clock through the same `shouldClockRun`
+  gate, hides the HUD with one root attribute and a CSS rule, and gives the scene a clock built from the slider, so
+  the city's own time never moves and nothing is saved.
+- **Hiding the HUD is CSS, not a second render tree.** `data-ui-hidden` on the game root hides every child except the
+  canvas and the photo panel; H uses the same switch, so the two cannot drift.
+- **Reduced motion is one root flag plus one scene prop.** CSS ends animations and transitions; the scene snaps
+  camera flights and drops the pan inertia. Screen shake and head bob do not exist, so the spec's other two effects
+  have nothing to turn off yet.
+- **The time-of-day options went where the spec puts them.** The top bar's time button opens the cycle switch and the
+  four presets; the clock engine already had `setCycle`/`setPreset` and the scene already read them.
+- **Not in this step:** the night window lights and street lamps of day-night §2 (new mesh work and art), the night
+  ambience change, and the map editor's own palette.
+
+## 2026-11-20 — Phase 15A step 4 reviewed: the key map reaches the road tool and the camera
+
+**Why:** the owner played step 4 and found the promise half-kept. With a road tool armed, V cycled the height profile
+and the Budget key cycled the side treatment whatever the player had bound, and the 3D camera still read the letters
+W/S/A/D/Q/E/R/F. A key map that only some code paths read is worse than none, because the Settings list says it works.
+
+**What changed:**
+
+1. **The road's shared keys come from the map.** `hotkeys.ts → roadToolIntent(event)` compares the pressed key with
+   the current `road.profile` and `road.side`/`road.sideShift` bindings before the general lookup, and GameScreen runs
+   it whenever a road tool is armed. No letter is hard-coded any more. The consequence is deliberate: remap the
+   height profile off V and V becomes the Yard panel's key again (it arms the Yard tool), the same for M and Budget.
+   The defaults still collide, so with the default map V and M mean the road while a road tool is armed — the old
+   behaviour, now driven by data instead of a compare against `'v'`.
+2. **The camera reads the map too.** `cameraAxes()` returns the key each `camera.*` action currently holds and the
+   pan loop uses it. It matches the **key alone, without modifiers**, because Shift+W must still pan while Shift is
+   held for a straight road drag; a player who binds `shift+w` deliberately gets W as well, which is the price of
+   keeping the old modifier behaviour.
+3. **Modifier combinations can be captured.** Settings used to end a capture on the first keydown, so Ctrl+Z was
+   impossible: pressing Ctrl alone ended it. A bare modifier (`Shift`, `Control`, `Alt`, `Meta`, …) now leaves the
+   capture open for the key that completes it.
+4. **The swap question gives focus back.** After Swap or Keep mine the focus returns to the key row that started the
+   capture. Before, the conflict box unmounted and focus fell to `<body>`, so the next Tab jumped to the top of a
+   53-row list. The 3 px focus ring and the dialog trap were already right.
+
+**Kept as it was:** Ctrl+S save, Ctrl+Shift+D developer panel, Ctrl+1…9 style pens, the building card's `[ ] R Tab`,
+Shift+R/F/P zone brushes and the Shift straight-line snap. None is a `hotkeys.json` entry, so the approved rule does
+not cover them; a remap can still collide with one of them, which is recorded as a known limitation rather than
+hidden. Reduced motion, the map editor's palette and the legend's missing `warn` chip are reported to the owner, not
+quietly changed.
+
+**Checks:** `tsc -b` and eslint clean, unit suite **2,096 passed in 126 files** (+6), browser **10 passed** — the five
+step-1…4 cases in `phase15a.spec.ts`, the new one saving a map with `road.profile: 8`, `road.side: 9` and
+`camera.forward: arrowup` before the first frame and proving 8/9 move the road, ArrowUp pans, W no longer does, and M
+opens Budget, plus `phase1`'s two camera cases and `phase2`'s three default-key cases.
+
+## 2026-11-19 — Phase 14 built: the saves, the album, the ending and the badges; the map editor carried to 14B
+
+**Owner:** "Approve Phase 13, go" — the two words the stop rule was waiting for. The eleven PROPOSED numbers in
+`achievements.md` and `map-editor.md` were waiting for "a yes with the spec"; this "go" is taken as that yes, and
+is listed under **Assumed, owner to confirm** below so nothing is decided silently.
+
+**Built this session (P-14.1 to P-14.6):**
+
+1. **The ground is in the save (version 24).** `world` now stores `heights` (16-bit corner heights in cm), `types`
+   (a byte a cell), `water` (16-bit levels, `-32768` = none), `start`, the trees still standing and the scenery, plus
+   `customMap` reserved for 14B. The arrays are base64 of little-endian bytes (`src/save/bytes.ts`), so a cell costs
+   5 bytes on disk as `map-editor.md` §10 says. Migration 23 → 24 regenerates the ground of a `{seed}`-only save,
+   which is correct because nothing was ever stored before. Tests read `CURRENT_SAVE_VERSION`.
+2. **A live world from a save.** `captureSave(world, clock)` writes every subsystem; `worldFromSave(save)` rebuilds
+   the ground, roads, zones, districts, utilities, services, buildings and all twelve later blocks, in dependency
+   order. Before this nothing built a world from a `SaveData` at all.
+3. **The album** (`src/save/album.ts`): one IndexedDB database, cards (thumbnail, name, mode, map, people, money,
+   day), Play / Rename / Duplicate / Export / Delete, a storage meter, an in-memory fallback when IndexedDB is
+   missing, and last-3 autosaves per city.
+4. **Autosave and the safety net** (`src/ui/useCitySave.ts`): every real minute while dirty, on `pagehide`, Ctrl/⌘+S,
+   a "saved just now" chip, the unsaved-changes prompt on leaving, a two-tab write lock with a read-only banner
+   (`src/save/tabLock.ts`), and a 256 × 160 top-down thumbnail drawn at save time.
+5. **`.city` export/import** (`src/save/cityFile.ts`): gzipped when the browser can, plain JSON otherwise; a duplicate
+   import always gets a new id; `badFile` and `tooNew` refuse the rest.
+6. **The ending** (`src/engine/cityEnding.ts`): approval below `modes.json → failureApproval` (35) on a month's last
+   day counts; 12 in Classic, 6 in Tough; the takeover screen offers Main menu or Sandbox. The run of months is
+   saved (`approvalRun`). Sandbox, scenarios and an empty city can never end this way.
+7. **Achievements** (`src/data/achievements.json`, `src/engine/achievements.ts`, profile v2): 14 badges, one pure
+   evaluation pass, progress that never falls, ranks at 0 / 5 / 10 / 13, the popup (silent, `soundKey` in data), the
+   feed post, the Profile screen, and the sandbox rule. The Car-free target sits inside the engine's share cap, which
+   moved from a hard-coded 0.5 into `traffic.json → shareCap` so the rule lives in data.
+
+**Not built — Phase 14B: the map editor (`map-editor.md`).** It is a screen of its own on the terrain engine with a
+`.map` format, a 50-map library, edge links, a start cell, test play, city → map and the wizard's Custom section: a
+full session at this bar, like 13B and 11B before it. The phase file carries its step list. Nothing of it was
+half-built.
+
+**Assumed, owner to confirm (recorded, not asked again):**
+
+- The owner's "go" also signs the **eleven PROPOSED numbers** (Hour Planner's one-minute counter, Debt Free counting
+  early payoffs only, the 5-second popup, the 128-cell default map, resize keeping the middle, cut cells not
+  undoable, the 100-step undo, map edits affecting only new cities, no `startBonus` on custom maps, custom maps
+  counting for badges, the four map sources).
+- **Main menu → Continue opens the album** with the newest city first, rather than jumping straight into the last
+  city. It is one click more and never plays the wrong city.
+- **A Sandbox city never raises the numbers stats** (population, treasury, transit share) rather than raising them and
+  hiding the badge afterwards. The effect the spec asks for is the same; this is harder to exploit by hand.
+- **The album's thumbnail is a top-down map drawing** (ground, water, roads, buildings), not a perspective render of
+  the 3D scene: it is cheap, deterministic, and ours.
+- **`approvalRun` and `ending` live at the top level of the save**, not inside the world block, because they are the
+  city's state rather than its ground.
+- **The city is taken over at most once**; choosing Sandbox clears the ending and the run so the city can continue.
+
+## 2026-11-19 — Phase 14 spec pass: two spec corrections and all 16 answers (recommended)
+
+**Owner:** "Fix the two spec problems and then take 'all recommended' for the 16 Phase 14 questions … Don't build
+until I write 'Approve phase 13'."
+
+No approved number is re-opened. `saves` and `game-modes` stay approved and untouched apart from the terrain note;
+`achievements` and `map-editor` were drafts, were completed to 21 aspects the same day, and every question below is
+answered. Nothing is built until "Approve phase 13" and "go".
+
+**Two spec corrections (owner-requested):**
+
+1. **Map file sizes were overstated** in `map-editor.md` by four to six times. A cell costs 5 bytes on disk (height
+   2 + type 1 + water 2): 80 KB / 320 KB / 720 KB raw at 128 / 256 / 384, about 0.1 / 0.4 / 0.9 MB as base64 JSON,
+   less gzipped. The 1 / 3 / 6 MB caps stay as ceilings (answer 5). The editor's **memory** figure was right and is
+   now labelled as memory (32-bit arrays, about 1.3 MB at 384²).
+2. **`saves.md` gained the terrain-storage note**: `world` stores the city's own heights, types and water (16-bit)
+   from Phase 14 on, plus `customMap` for a player-made map, because the seed alone loses terraforming. A v23 save
+   with only `{seed}` regenerates its ground exactly as today, which is correct because nothing was ever stored
+   before. The 3 MB budget covers 0.7 MB of terrain at 384², and the round-trip test now names the ground.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — a city can become a map**: heights, ground types and water only; roads, buildings, districts and money dropped; edges guessed from the roads that touch the border; the city's own start cell is the new map's start. | Reuses a city the player likes, and costs almost nothing because the editor already draws those three arrays. |
+| 2 | **2a — resources are ground types**, not a second layer: farmland → `farmland`, forest → `forest-floor`, ore → `rock`, oil → `gravel`. | `trade.json` already maps them that way and `industry.ts` already refuses a raw card off its ground, so a resource layer would duplicate a rule that works. |
+| 3 | **3a — a custom map travels inside the city save** (`world.customMap`). | Deleting a map from the library can never break a city, and an exported city brings its ground with it. |
+| 4 | **4a — start money in the editor**, clamped to 20,000–200,000 ◉ for Classic and Tough; empty uses the mode's base; Sandbox ignores it. | Lets a hard map be hard for its own reason without handing out a free economy. |
+| 5 | **5a — map file caps stay 1 / 3 / 6 MB** for 128 / 256 / 384. | Real files are 0.1 / 0.4 / 0.9 MB, so the caps are a safety net, not a limit the player meets. |
+| 6 | **6a — the map library holds 50 maps**, and a map a city is playing cannot be deleted (`msg.editor.mapInUse`, naming the city). | Keeps the list light; deleting the ground under a city is the one unrecoverable mistake here. |
+| 7 | **7a — Test play is a throwaway Sandbox city**, discarded when you go back to the editor. | Keeps the editor's own state clean; a test that leaves a save behind would clutter the album. |
+| 8 | **8a — a one-minute draft of unsaved editor work**, offered on the next visit ("Continue your unsaved map?"). | A closed tab costs at most a minute, the same promise the city autosave makes. |
+| 9 | **9a — Sandbox earns only the "made it" badges**: First Plan, Hour Planner, World Traveller, Big Map, Many Pens. Population, treasury, car-free and campaign rows do not count. | A free-money Sandbox city must not earn the numbers badges; a Sandbox player still keeps a record of what they built. One `sandbox` flag per badge in `achievements.json`. |
+| 10 | **10a — Many Pens targets 3 styles**, down from 7. | Only four styles exist (`styles.json`); the ten later ones are Phase 15 art. Seven could never be reached. The target can be raised in data later. |
+| 11 | **11a — Car-free targets 40 % transit share at 20,000 people**, down from 60 %. | `traffic.ts` caps the bus share at 0.5, so 60 % was impossible without changing approved Phase 11 balance. 40 % is hard and reachable. |
+| 12 | **12a — ranks by badges earned**: Councillor 0, Deputy Mayor 5, Mayor 10, Governor 13, in `achievements.json → ranks`. | Simple, visible progress, retunable in data without code. |
+| 13 | **13a — Survivor is deferred** to after v1 with outbreak mode; the MVP ships **14 badges**. | Outbreak mode is out of the MVP (DECISIONS 2026-11-17); a badge nobody can earn would be a false promise. |
+| 14 | **14a — badge popups are silent in Phase 14**, with a `soundKey` in data for Phase 15's audio. | There is no audio system yet; a `soundKey` means the sound lands later without touching the engine. |
+| 15 | **15a — badges are checked every game day, on save and when a scenario ends.** | No per-frame cost, and no badge the player would notice being late. |
+| 16 | **16a — a Classic or Tough city ends when approval is below 35 % on a month's last day for 12 months in a row (Classic) or 6 (Tough).** The screen names the reason and offers Main menu or Classic → Sandbox. | `failureMonths` has been data since Phase 5 and never read; 35 % sits on the existing warning ladder, so a struggling player sees it coming. |
+
+**Assumed, owner to confirm (recorded, not asked again):** a custom map counts for badges exactly like a built-in
+map of the same size; editing a map after a city started affects only new cities; a city's map is copied into its
+save at creation, not re-read on load. All three follow from answers 3 and 7 and are written in the two specs.
+
+**Still PROPOSED, not part of the 16** (listed at the end of each spec's Open questions and in
+`docs/phases/phase-14.md`, for a one-line sign-off with the spec): Hour Planner's one-minute counter; Debt Free
+counting early payoffs only; the badge popup's 5 seconds; the 128-cell default map; resize keeping the middle;
+cut cells not being undoable; the 100-step undo; map edits affecting only new cities; no `startBonus` on custom
+maps; custom maps counting for badges; and the four map sources.
+
+## 2026-11-19 — Phase 13B player-facing half: six answers, a smaller manager and no decor rotation
+
+**Owner:** "Answer every Phase 13B question with the recommended option (1a through 6a), but take 5c so the
+manager only buys the shortfall and takes its fee, and skip storing decor rotation in v1."
+
+These settle the questions the player-facing half raised; no approved Phase 13B number is re-opened.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — surfaces paint the material's first colour only in v1.** The card shows that one colour; choosing among the three colours waits for 13C, with the extra saved number per cell it needs. | Keeps the save at one number per cell, as 19a approved, and never shows a swatch the player cannot use. |
+| 2 | **2a — decor v1 is single placement on the grid, with bulldoze removal.** Row, scatter, copy, eyedropper, size and height move to 13C. | The common case lands now; the second editor gets its own session and tests. |
+| 3 | **3a — the New badge covers every 13B card**: 5 landmarks, 32 decor items and 8 surfaces. A badge clears when its panel opens or the card is placed. | A badge means "new in your game", and the decor tabs are new too. |
+| 4 | **4a — the manager is hired in Region → Manager**, which already exists with its 6,000-resident note. | All the city's money stays in one panel. |
+| 5 | **5c — the manager buys the district's power/water shortfall and takes its fee; it does not promise funding.** The card and the manager screen say only what the map does. | City funding is per service, not per district; a faithful per-district pass was the biggest item on the list, so it is dropped rather than half-built. This overrides 16a's funding sentence. |
+| 6 | **6a — `/` searches name and category over every card**; no Stretchable / Ready-made / Auto filters, because no card in the game carries those traits yet. | Three switches that filter nothing would be the same false promise as a fake bonus. |
+
+**Assumed, owner to confirm (recorded, not asked again):** decor **rotation is not stored in v1** (owner's
+words), so Q/E rotation waits for 13C with the rest of the decor editor. Because of that the save keeps the
+version-23 decor record exactly as built (`{id, cardId, x, z}`) and needs no 24th version.
+
+## 2026-11-19 — Phase 13B: every answer 1a–19a, and the go for the whole phase
+
+**Owner:** "Answer every Phase 13B question with the recommended option (1a through 19a), record the answers in
+DECISIONS.md and docs/phases/phase-13.md, give me the 5-line plan, then take that as my go for the whole phase."
+
+No approved Phase 13 number is re-opened. The two approved specs (`building-catalog.md`,
+`decoration-surfaces.md`) already carry their numbers; these answers settle only what the build had to choose.
+
+| # | Answer (owner, 2026-11-19) | Why / effect |
+| --- | --- | --- |
+| 1 | **1a — landmark cards show approval and shop-income bonuses, not tourism.** | No tourism engine exists. A card that promises tourists would be a lie on screen. |
+| 2 | **2a — one of each landmark per city.** | A monument is a city's monument; a second copy is refused with `msg.landmarks.onlyOne`. |
+| 3 | **3a — a Landmarks tab of its own on the bar, with the five cards.** | `categories.json` already carries the unused `landmarks` row; the cards need their own shelf. |
+| 4 | **4a — `/` opens one search overlay over every card in the game.** | The player learns one search, not eight filters. Esc closes it. |
+| 5 | **5a — the "New" badge reads a saved seen list** (`world.catalogueSeen`), marked read when the card is opened or placed. | A badge that resets every session is decoration; a saved one tells the player what changed in their city. |
+| 6 | **6a — the variant row stays a stepper and gains a swatch strip of the card's own looks.** | The existing `place-variant-*` behaviour is kept; the swatches make the looks visible before placing. |
+| 7 | **7a — post-MVP cards are data only and reuse the approved American models or their parametric form.** | AGENTS.md and the brief: no new 3D models without an owner-approved preview sheet. |
+| 8 | **8a — catalogue prices and sizes read the existing card functions** (`placedPrice`, `serviceCard.cost`, `decor` item price, surface price per tile). | The search can never quote a price the command does not charge. |
+| 9 | **9a — landmark unlocks follow the tabled ladder** (6,000 / 8,000 / 9,000 / 12,000 / 15,000 residents). | Keeps landmarks as a mid-game decision, not a day-one purchase. |
+| 10 | **10a — decor snaps to the tile grid, one item per cell**, as `decoration-surfaces.md` §18 says, overriding §2's older free-placement sentence. | One rule for the brush, the preview and the save; the spec's §2 line is corrected to match. |
+| 11 | **11a — decor is worth +0.5 land value per item within 32 m, capped at +5 per cell.** | The approved number, on the already-built 32 m radius. |
+| 12 | **12a — 32 starter items across 7 tabs at the tabled prices.** | Roughly four a tab as the brief asks; 32 rather than 35 because three suggested items duplicated park cards already in the game. |
+| 13 | **13a — 8 surface materials, 3 colours each, one price per tile as tabled.** | Lawn 10 · Sand 15 · Asphalt 20 · Brick 30 · Tiles 35 · Decking 35 · Stone 40 · Sports 60. |
+| 14 | **14a — the surface tools are brush, rectangle and fill only.** | The approved §18 list; a line tool would be a fourth thing nobody asked for. |
+| 15 | **15a — surfaces are cosmetic: they never change land value or the economy.** | The spec gives them no bonus; decor is where the bonus lives. |
+| 16 | **16a — the district manager costs 2 % of that district's taxes every 30 days (minimum 200), buys its power/water shortfall at the market price, holds the district's service funding at 100 %, and can be taken back at any time.** | `districts.json → manager` already holds the unlock and the fee; the rest is a convenience, not a second economy. |
+| 17 | **17a — the three policy effects act inside their own district**: high-rise ban +5 land value and no high-density growth; neighbourhood watch −15 % crime; night shop hours +10 % shop income and +10 % noise. | A district policy that changed the whole city would make the district boundary meaningless. |
+| 18 | **18a — district names are drawn as sprites above the ground, at most 64, shown from the medium zoom and switched in the Layers panel.** | `districts.md` §12's own limit; sprites keep 64 labels cheap. |
+| 19 | **19a — save version 23 carries decor, surfaces, landmarks, the manager and the seen list in one migration.** | One bump for one phase, as every earlier phase did; a version 22 city loads with none of the five and nothing it built changes. |
+
+**Go:** the owner's message above is the go for the whole phase (catalogue, decor & surfaces, manager, the three policy hooks,
+district labels). Build order: catalogue → decor & surfaces → manager → policy hooks → labels.
+
+## 2026-11-19 — Phase 12 verification: the purse rule, and what a finished run leaves behind
+
+**Why this entry exists.** The verification pass (see `docs/reviews/2026-11-19-phase-12-cleared-and-daily-verify.md`)
+found one rule the wizard was getting wrong and one question this pass could not settle alone.
+
+1. **A map's hard-map start bonus is a free-play rule.** The wizard's summary briefly showed the mode's base
+   purse on maps that pay a bonus (Tough on Twin Lakes read ◉ 50,000 while the city really started with
+   55,000). Fixed: free play adds `map.startBonus`; a scenario shows and starts with its own purse, because a
+   campaign's money is part of its difficulty. Not a new number — restoring the rule `startMoneyWithBonus`
+   already had, and the test is `wizardScenario.test.ts` "free play keeps the map's start bonus".
+2. **"Keep playing" after a clear: open.** The city carries on and the card goes away, but `world.meta.mode`
+   still reads `scenario`. Nothing breaks (that row has no failure rule and Classic's economy), yet the Budget
+   panel's mode line no longer describes the city. Two options for the owner: leave it (a finished story is
+   still a story) or switch the mode to `classic` on "Keep playing". **Assumed for now: leave it**, because the
+   change would alter what the Budget panel says about a city the owner may still think of as the campaign's.
+3. **A saved scenario is not loaded into play.** `applySavedScenario` exists and is tested, but no code builds
+   a live `TerrainWorld` from a `SaveData` yet — that is the Save/Load work of Phase 14 — so spec §15's
+   "unknown scenario id shows a notice" cannot happen until then. Recorded, not built.
+
+Important choices and why, newest first.
+
+## 2026-11-19 — Phase 13 (part): styles and districts approved, and every answer
+
+**Owner:** "All recommended — that's my approval of the three draft specs and my go for the whole phase.
+First tell me in plain words whether all four pieces are realistic in one session and what to cut or move
+to a Phase 13B if not, then record everything and build without stopping."
+
+**Plain answer given:** all four in one session is not realistic at this project's bar; styles + districts
+were built now, and the building catalogue + decoration/surfaces moved to **Phase 13B**. Details in
+`docs/phases/phase-13.md`.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`districts`, `building-catalog` and `decoration-surfaces` are approved (2026-11-19)**, and every `PROPOSED` number in them is signed off with them. | AGENTS.md forbids building on a draft; `city-styles` was already approved. |
+| 2 | **Four looks free at the start** (American Hometown, Garden City, Lankan Fort Town, Tropical Coast); every style added after them unlocks **2,000 residents** further on. | `styles.json → ladder`. Proved by `styles.test.ts` with a gated pen, because no shipped style is locked today. |
+| 3 | **Per-district taxes move within ±5 points of the city rate**, and the district rate is still capped by `budget.json → taxes.maxRate`. | `districts.ts → effectiveTaxRate`; `collectTaxes` calls it, so the panel and the charge share one function. |
+| 4 | **Heritage: 30-year rule, +5 % land value to its buildings, −3 approval for the whole of the day after a revocation, buildings inside cannot be bulldozed.** | `heritage.ts` (read by land value, the bulldozer and the panel), `districts.ts` for the lifecycle, `approval.ts` for the hit. |
+| 5 | **Rebuild now costs 10 % of each building's price and takes 7 game days**; Sandbox is free. | `rebuildNow` marks each building `restyleTo`; `advanceDistrictDays` applies it on the daily pass. |
+| 6 | **The district manager is designed, not built** (2 % fee, 6,000 residents). | It is a convenience robot, not core; it waits in Phase 13B with its own session. |
+| 7 | **District policies are stored and switchable, with their effects waiting.** `highRiseBan`, `neighbourhoodWatch` and `nightShopHours` stay `built: false`. | Their effects need the land-value, crime and shop-income hooks; a policy that promises something the map does not do is a lie on screen (`policies.ts` header rule). |
+| 8 | **Save version 22** stores the districts block (`districts[]`, `nextId`, cells as `index, id` pairs). A version 21 city loads with the City's own land and nothing else changed. | `schema.ts`, `migrations.ts`, `districts.test.ts`. Cells are packed, so a 384² map stays a small file. |
+| 9 | **A grown building takes the style pen of the district it was started in**; a player-placed building keeps the card variant it was given. | `startBuilding` reads `world.districtCells` directly (no import circle), `buildingMesh.ts → lookFor`. Style changes therefore never repaint a finished building; only Rebuild now does. |
+| 10 | **The district brush is a press-and-release square** of 1, 3 or 5 cells, one undo step each, and paints over any land (roads, water and buildings included — a district is a boundary, not a footprint). | Same input path as the zone brush, so Esc, right-click and the hover preview behave as every other tool. |
+| 11 | **Two districts renamed to the same name are refused** (`msg.districts.nameTaken`) and merged only through `mergeDistricts`, which the panel reaches by renaming into an existing name after the owner's confirmation. | Spec §21 allows a merge; refusing first keeps a typo from deleting a neighbourhood. |
+| 12 | **The district panel scrolls inside itself on a phone** (`max-height: calc(100vh - 8.6rem)`). | Play-test found the panel's lower buttons unreachable at 375 px — a real bug, fixed and re-tested. |
+
+### Assumed, owner to confirm (Phase 13)
+
+1. **The heritage penalty covers one whole day** (`revokedOn` holds the day of the revocation and the
+   daily pass clears it once the day after has begun), because approval has no clock of its own.
+2. **District painting is free** — the spec gives the brush no price, so none was invented.
+3. **A style's palette reaches grown buildings only**; plazas, kerbs and street furniture keep their
+   Phase 2.5 colours until the art pass in Phase 15.
+4. **The 64-district cap counts districts, not cells**, and a deleted district's number is never reused.
+
+## 2026-11-19 — Phase 12: game-modes approved, and every answer (scenarios)
+
+**Owner:** "Approve game-modes.md, but first write the missing star, failure and daily-score rules from
+questions 6, 7 and 9 into the spec as PROPOSED so the approved spec is complete. Then use the recommended
+option for every question, record it all, and take that as my go for the whole phase."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`game-modes.md` is approved (2026-11-19)**, after the star, failure and daily-score rules were written into §2 as PROPOSED and signed off with the spec. | The header said draft and AGENTS.md forbids building on a draft. The three rules are now §2's own headings; the spec is marked tested in `docs/specs/README.md`. |
+| 2 | **Classic → Sandbox is allowed, one way, with a confirmation**; the city is then marked Sandbox. Sandbox → Classic is refused with `msg.modes.noDowngrade`. | `canSwitchMode` in `wizard.ts`; the Budget panel offers the switch only in Classic, twice-pressed, and sets `treasury = null`. |
+| 3 | **3 campaigns of 3 stages, each with one fork; 4 challenges; one Daily Challenge.** | `scenarios.json`. Start money 60,000 (River Bend), 90,000 (Harbour Watch), 120,000 (High Plains). |
+| 4 | **Advanced = build prices ×0.7, no hints, strict deadlines.** Casual never fails. | `scenarios.json → difficulties`. A missed Casual deadline costs the par mark and the third star, nothing else. |
+| 5 | **Stars: ★ clear, ★★ every bonus goal, ★★★ every stage inside its `parHours`.** | `starsOf`. Each stage carries its own par hours, so "quick" is measured per stage. |
+| 6 | **The daily score is 100 a goal + 50 a bonus + population ÷ 10 + 2 an hour left + treasury ÷ 1,000 + 250 a star**, rounded down, never negative. | `scenarios.json → scoring`; `scoreOf` is the only place it is computed. |
+| 7 | **The daily seeds from the UTC date**, so every player gets the same city today; the reset is shown as the player's own date. Replays of the last six days raise that day's local best and never the streak; a streak counts a finished run on the day itself. | `utcDateOf`, `seedFromDate`, `profile.ts`. The alternative (local date) would give two players in different time zones different cities, which the spec forbids. |
+| 8 | **The Daily Challenge is the same for everyone in its goals, and it is Casual** (soft deadline) because it is one attempt a day. | `scenarios.json → daily`. |
+| 9 | **Scenario rules change other systems by name, not by a copy of their numbers.** `noLoans` refuses every loan in `planLoan`; `taxCap` clamps `setTaxRate`; `forcedDisasters` asks the screen to run one every N hours; `jamWatch` is the goal only. | `src/engine/scenarioRules.ts` imports nothing but the data, so `loans.ts` and `budget.ts` can read it without a cycle. |
+| 10 | **The runner borrows five city readings instead of importing them.** `GameScreen` hands `scenarios.ts` the approval, net, traffic, coverage and utility functions once, at module load (`setApprovalReader` …). | traffic → pollution → traffic and coverage → services → … would be circles. The runner stays a leaf a unit test drives on its own (all 29 cases do). |
+| 11 | **The runner is called once per game hour**, so "holding… 4 h to go" is game hours and a paused clock cannot lose a stage. | The effect keys on `clock.day * 24 + floor(minute / 60)` and catches up at most 48 hours per call. |
+| 12 | **The fork is offered after `fork.stage` and patches the stage that follows**, keeps its money, and cannot be chosen twice. | `chooseFork`; the branch's `stagePatch` replaces the default stage id and intro. |
+| 13 | **The quests shell is finished**: one season every 30 days, the active quest's reward paid once, a season that turned unpaid reads Expired. | `quests.ts`; `quests.json` is now `enabled: true` with `goalType`/`goalValue`. The Phase 8 shell test was replaced by the engine's own 7 cases. |
+| 14 | **Campaign and challenge records live in browser storage, not the city save.** | `profile.ts` (`terranova.profile.v1`): stars, clears, daily bests (last six days) and the streak. A city save carries only the runner itself. |
+| 15 | **Save version 21** stores `scenario` and `quests`; a version 20 file loads as free play with nothing paid. | `schema.ts`, `migrations.ts`, `scenarioSave.test.ts`. An unknown scenario id on load leaves the city as Classic (spec §15). |
+| 16 | **The wizard has three tabs** (Free play / Scenarios / Challenges); picking a scenario fixes map, size, difficulty and money, and hides the free-play modes. | `wizard.ts` (`setTab`, `selectScenario`, `selectDaily`, `startMoneyOf`), `NewCityWizard.tsx`. |
+| 17 | **A scenario city keeps `meta.mode = 'scenario'`**; Classic rules apply to its money (no Sandbox freebies, loans and funding as usual) and only the runner's own rule changes anything else. | `ModeId` gained `'scenario'`; `modes.json` gained its row; `startMoneyForMode` still answers Classic, and `startScenario` replaces the purse. |
+| 18 | **Below 720 px the objective card sits above the bottom bar** (`bottom: 6.2rem`), measured at 740 px tall. | Play-test found an 11 px overlap with the bottom bar at 375 px; fixed and re-measured (card bottom 641, bar top 655). |
+
+### Assumed, owner to confirm (Phase 12)
+
+1. **A scenario's heart is its money rule, not a second economy**: a campaign uses Classic's taxes, funding
+   and loans unless its rule says otherwise, and only its purse and goals differ.
+2. **The Daily Challenge's goal set is one fixed list** (`scenarios.json → daily.goals`) rather than a
+   rotating list of goals per day; only the map seed changes with the date. This keeps today's page honest
+   about what the day asks for, and a rotating goal list can come in Phase 14 with the modes polish.
+3. **A cleared campaign's city keeps playing as free play when the player chooses "Keep playing"**, and its
+   profile record keeps the best stars ever earned.
+4. **Par hours are hard numbers in data** (72 / 132 / 192 for River Bend and so on) rather than a formula on
+   the stage's deadline, so a designer can tune one stage without touching the others.
+
+## 2026-11-19 — Phase 11 v1, the playable half (P-11.2 … P-11.6)
+
+Built on the approved specs and the 1a–16a answers; no new owner question was needed. These are the choices the
+specs did not spell out, recorded so Claude's review and the owner both see them.
+
+| # | Choice | Why |
+| --- | --- | --- |
+| 1 | **Vehicles are a window, not a second simulation.** `src/engine/vehicles.ts` samples the flows `traffic.ts` already works out, gives each car a short random route along the road cells, and moves it in **real seconds**, whatever the game speed. | The player must see a jam even when the clock is paused or at 4×; the numbers the economy uses still come from the traffic model only. A route that loses its road is dropped (traffic.md §4). |
+| 2 | **Cars are two instanced boxes** (body and cabin), buses the same box in their line's colour. No models, wheels or glass in v1. | One draw call for a thousand vehicles keeps the 60 FPS bar; the detailed three-LOD models are art work for Phase 13. Recorded in ASSETS.md. |
+| 3 | **The car kind list is filtered by what the city owns**: fire engines only with a fire station, police cars with a police post, ambulances with a clinic, hearses with a deathcare building, garbage trucks only with a landfill, vans and trucks only where there are shops or industry. | Otherwise a village draws an ambulance it has never built. The weights themselves stay exactly as `traffic.json` has them. |
+| 4 | **Traffic control changes capacity, not a timetable.** This is the P-11.1 assumption confirmed in play: a signal multiplies the junction cell's capacity by 1.35 per arm, a stop sign by 0.75, a give-way by 0.85 and a no-left-turn by 0.8, floored at 0.2. The card and the preview read the same `planControl` refusals. | One model, no second clock, and the traffic layer shows the difference at once. A real 30 s green/red cycle remains the alternative Claude may prefer. |
+| 5 | **Controls cost their `junctions.md` §19 prices — signal 800◉, each sign 50◉ — and Remove refunds the arm's own price in full.** Signals and no-left-turns unlock at 1,000 residents; Sandbox is free. | Owner asked for the prices on 2026-11-19, after the v1 report. `traffic.json → controls.costs / unlocks` holds the numbers; `planControl` refuses with `msg.place.money` or `msg.lock.population`; `controlCommand` charges on Set, refunds on Remove and is one undo step, with undo/redo restoring the exact treasury. |
+| 6 | **Bus stops and lines are one undo step each** (`transitEditCommand` snapshots the transit state and the treasury), including vehicle/fare steppers, pause and delete. | public-transport.md §11 asks for undoable line edits; the generic command keeps them exact. |
+| 7 | **The new-line flow is "New line → click stops in order → Finish"**, shown as numbered chips in the panel. A stop already on the draft, or a cell with no stop, is refused with the spec's own message. | Matches the spec's §5 and fits 375 px without a map overlay. |
+| 8 | **Traffic noise and exhaust are read through `congestionState`.** The traffic solve publishes each cell's BPR factor into a WeakMap; the pollution pass reads it. | Importing `traffic.ts` from `utilities.ts` would be a circle (traffic → population → pollution → traffic). The cost is one day's lag at most: the noise term follows the last solve. |
+| 9 | **Service response times are displayed, not enforced.** The Transport panel's Controls tab shows the average congested drive (fire, police, ambulance, garbage) from `serviceVehicleReport`; the fire/police/health rules themselves still use road reach as before. Garbage pickup time is reported the same way. | Reading `travelMinutes` inside `fire.ts` would add a traffic import to the service rules and a second source of refusal; the visible number satisfies P-11.5 without changing a balance the owner has played. |
+| 10 | **The traffic layer is an eighth layer** (road cells tinted clear → jammed, a commute headline, the advice line from `traffic.adviceKey`, and a build button that opens Transport). | map-layers.md's shape was already in `layers.json`; the advice line is the layer's own row from traffic.md §2. |
+| 11 | **Feed posts:** one on a new bus line, one on the first day a jam exists, one when a home has no street. Daily, through the Phase 8 rules (cooldowns 1 / 5 / 5 days). | traffic.md §4 and §6 ask for the disconnected post; the jam post is the layer's advice made social. |
+
+## 2026-11-19 — Phase 11 specs approved, and Phase 11 scope
+
+**Owner:** "Before I approve the three Phase 11 specs, tell me in plain words whether this whole phase is
+realistic as one piece, and if not what to cut for v1. Then approve them as written (or as we agree), record it in
+DECISIONS.md and docs/specs/README.md, and give me every Phase 11 question in one numbered list."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`traffic.md`, `public-transport.md` and `external-transport.md` are approved as written (2026-11-19).** Every PROPOSED number in the three specs is signed off with them (list in `docs/specs/README.md`, Phase 11 note). The specs are marked approved in their headers, their §18 and the index. | The spec headers said draft and AGENTS.md forbids building on a draft spec; nothing else was blocking Phase 11. Approving "as written" does not approve a schedule, so nothing is silently dropped. |
+| 2 | **The phase is too big for one build, so it is split: Phase 11 v1 and Phase 11B.** v1 = the traffic model and the travel time every other system reads, visible vehicles and parking, traffic control (signals, stop, give-way, no-left-turn), buses, service vehicles, the traffic layer, the save, feed and tests. **Phase 11B** = tram, metro, rail, harbour, airport, taxis, bikes and footpaths. | Phase 9 and Phase 10 each took six pieces; Phase 11 as written is roughly three of those, and the last third (external transport) depends on art and edge connections that nothing else is waiting for. The cut is question 1 of the 2026-11-19 list and the owner's answer replaces this row. |
+| 3 | **The commute becomes real, and the free-flow model stays the one that decides jobs.** `population.ts` keeps its 60-minute, one-cell-a-minute check for *which* job a person can reach; the reported commute that approval, the advisor, the Townsfolk panel and the feed read becomes the congested travel time from the traffic model. | A jam that appeared at 8 a.m. must not put half the city out of work at 9 a.m.; that would be a city-ending spiral from a number the player cannot fix quickly. Marked as the recommended default until the owner answers question 5. |
+
+### Answers (owner, 2026-11-19): every question answered with the recommended option, 1a through 16a
+
+| # | Answer | Effect |
+| --- | --- | --- |
+| 1 | **1a — split the phase.** v1 = traffic, vehicles, traffic control, buses; Phase 11B = tram, metro, rail, harbour, airport, taxis, bikes, footpaths | The specs stay approved in full; only the build schedule moves. |
+| 2 | **2a — 1,000 vehicles near, fewer zoomed out**, the cap in data | Keeps the 60 FPS bar settable without a code change. |
+| 3 | **3a — BPR, time × (1 + 0.15 (flow/cap)⁴)** | The approved curve; jams stay mild until a road really fills. |
+| 4 | **4a — a jam does not cost anyone a job.** Jobs keep using free-flow distance; the reported commute uses congested time | No city-ending spiral from one bad morning. |
+| 5 | **5a — speeds in data:** street 40, one-way 50, avenue/boulevard 60, four-lane 60, highway 90 km/h | Bigger roads feel worth their price. |
+| 6 | **6a — curbside spaces per road type plus lots; a shortage adds walking minutes and a small approval dip** | The spec's rule, cheapest version. |
+| 7 | **7a — fixed 30 s signal cycle in game time, on any junction with 3+ arms** | Approved number, no hidden adaptive logic. |
+| 8 | **8a — no junction on a bridge span in v1** (closes the Phase 2 REVIEW line) | One rule the player can see. |
+| 9 | **9a — click a junction, one card lists its arms with toggles** (signal / stop / give-way / no-left-turn) plus Remove | One place to learn, fits 375 px. |
+| 10 | **10a — bus stop 350 ◉, 80 ◉ a day a bus, 60 riders, unlock 1,000 residents, bus lanes pass queues** | As written. |
+| 11 | **11a — fare 2 ◉ a ride; +10 % fare ≈ −4 % riders** | Makes the fare stepper meaningful. |
+| 12 | **12a — Transport panel with Bus and Lines, a full line card; no separate Control-centre screen in v1** | The card is where the game happens. |
+| 13 | **13a — service vehicles appear (garbage trucks, and fire / police / ambulance response times read travel time)** | Traffic must hurt something visible. |
+| 14 | **14a — busy streets add a small noise and exhaust term to the existing layers** | A jam costs happiness, not only time. |
+| 15 | **15a — Tough trips × 1.2 as written, and short trips walk** | Small cities do not look like car parks. |
+| 16 | **16a — save version 20 stores parking counts and bus lines; flows are recomputed hourly; traffic is an 8th map layer; clicking a car shows its route** | Matches the spec's own wording. |
+
+**Go:** "take that as my go for the whole phase" (owner, 2026-11-19) — every piece P-11.1 … P-11.6 builds without
+further questions.
+
+### Assumed, owner to confirm (engine half, 2026-11-19)
+
+- **A street cell is one free-flow minute and a faster road costs proportionally less** (`cellMinutes =
+  40 ÷ speed`), so a highway cell is 0.44 min. It keeps the approved 60-minute limit and the approval table
+  working unchanged; the alternative was absolute kilometres, which would have made every commute 12 minutes and
+  the −10 end of the table unreachable.
+- **Speeds per type** follow answer 5a as: one-way 45/50, main street 50, boulevard/four-lane 60, avenue 70,
+  highway 90, ramp 60, the people-only paving 4 and closed to cars.
+- **A signal raises a junction's throughput instead of running a timetable** (× 1.35 per arm), a stop sign lowers
+  it (× 0.75), a give-way sign × 0.85 and a no-left-turn × 0.8, floored at 0.2. This is how "traffic obeys the
+  control" was implemented in the flow model; a real 30-second green/red cycle would be the alternative and is
+  not built.
+- **Every car commuter needs one kerb space.** Parking turns a shortage into up to 10 walking minutes and a
+  2-point approval dip in the report; nothing reads that dip yet (P-11.5 will).
+- **Bus market numbers**: 35 % of the people near a line ride it, a bus does 10 loaded runs a day, a stop costs
+  10 a day to keep, fare elasticity −4 % riders per +10 % fare (answer 11a). Every one is in `transit.json`.
+- **A trip of 12 cells or less is walked** (about 100 m), so a corner shop never draws a car.
+
+## 2026-11-18 — Phase 10 answers and build (disasters)
+
+**Owner:** "Answer every Phase 10 question with the recommended option (1a through 20a) … take this as my go for the
+whole phase and build every piece without stopping to ask." Every recommended default below is approved; no approved
+number was re-opened.
+
+| # | Answer (owner, 2026-11-18) | Why / effect |
+| --- | --- | --- |
+| 1 | **A new left-rail button "Disasters" with its own panel.** | A disaster is neither money nor a service; the rail had room. `DisasterPanel.tsx`, rail glyph **D**. |
+| 2 | **The manual tool is free.** | A Sandbox tester must never be blocked; the damage is the cost. |
+| 3 | **Classic: random disasters off by default**, with a switch in the panel. | The spec's §9 table. Saved per city (`classicRandom`). |
+| 4 | **Tough: one 50 % roll a year** (`toughPerYear` 0.5), so about one disaster every two years. | The spec's §8 ceiling. |
+| 5 | **No random disaster starts while a meteor warning is live**; manual ones may overlap. | Keeps a Tough city survivable; the spec's §4 still allows two at once when the player asks. |
+| 6 | **Flood is in v1** and only fires where water is within 96 m. | It is in the approved §19 table and Green Valley has a river. |
+| 7 | **Earthquake: 35 % ruin chance inside 300 m, one street tile in four wrecked, 2 secondary fires.** | Big and visible, most of the city standing. All in `disasters.json`. |
+| 8 | **Meteor: everything inside 40 m is ruined.** | The spec's crater; a bare crater is ground again once cleared. |
+| 9 | **Tornado: the player drags the path; a click walks 32 m east; half of what it crosses is ruined.** | The spec's §19 row, with the approved wind as the default direction. |
+| 10 | **A wrecked street tile is closed**: road walks, coverage and fire-engine routes go round it until it is repaired. | Makes the repair worth its price; `services.roadDistances` skips `world.wreckedCells`. |
+| 11 | **Prices: 400 ◉ per ruin cleared, 60 ◉ per wrecked tile, rebuilding one ruin at 50 % of what it cost (1,000 for a grown one).** | Cheap enough to recover, dear enough to feel. |
+| 12 | **Only a ruin on a zoned lot comes back by itself**, through Phase 3's ordinary growth after the lot is cleared; nothing else clears itself. | Reuses the growth rules instead of adding a second one. |
+| 13 | **The heritage-district 50 % restore is deferred to Phase 13** and marked REVIEW in `disasters.md` §4. | Districts do not exist yet. |
+| 14 | **Sandbox keeps the one-game-hour restore** (one snapshot per disaster, taken before it runs). | It is the only undo a disaster gets. |
+| 15 | **Fire spreads with the wind:** east 100 % of the approved rate, north/south 65 %, west 35 %. | The pollution wind already blows east; a direction the player can see without relearning the rule. |
+| 16 | **A burning building lights at most 2 neighbours an hour**; the 50-fire cap stays. | Stops one match taking a whole city. |
+| 17 | **One severity-2 feed card per disaster with Show, plus a "recovered" card when the last ruin goes; the alert card pauses the game on its Pause button.** | Phase 8's feed rules; the alert carries Show, Pause and Dismiss. |
+| 18 | **Developer panel (Ctrl+Shift+D): add 10,000 ◉, skip a day, spawn any of the five, next random now, unlock everything, live ruins/wrecked/fires/FPS.** | The spec's §16/§17 testing needs, plus AGENTS.md's own dev-panel rule. |
+| 19 | **Disaster posts live in `feed-templates.json`** at severity 2 and a 10-day cooldown, with their own `disasters.json → feed` numbers. | The same data-driven rule every Phase 8 post follows. |
+| 20 | **Save version 19** holds `disasters` (active warnings, wrecked tiles, closed homes, the dip, the random day and the Classic switch); version 18 loads with an empty block. | One migration; tested with a v18 fixture. |
+
+| # | Assumed, owner to confirm | Why |
+| --- | --- | --- |
+| 1 | The crater is visual damage only: once the rubble is cleared the ground can be built on again. Nothing is permanently blocked. | Blocking every planner was out of proportion for one disaster; the cleared lot matches §21. |
+| 2 | A meteor warning saved mid-shadow lands on the first day played after a reload. | Ten real seconds cannot survive a reload; landing at once is the honest reading. |
+| 3 | The Sandbox restore rewrites the whole building list from its snapshot, so anything built inside that hour is put back too. | It is a one-hour "as it was", not a selective undo. |
+| 4 | A tornado's death toll is `tornado.ruinChance` 0.5, its road damage `wreckChance` 0.25. | The spec says "ruins along a path" without a share. |
+
+## 2026-11-18 — Disasters approved; Phase 10 starts (whole-phase mode)
+
+**Owner:** "Approve docs/specs/disasters.md as written, record it in DECISIONS.md and mark it approved in the spec
+file and docs/specs/README.md, then give me every Phase 10 question in one numbered list … and stop for my go."
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **`disasters.md` is approved as written (2026-11-18).** Every number it marks PROPOSED is signed off with it: tornado 32 m, earthquake radius 300 m, meteor crater 40 m with a 10 s shadow, flood's 3 closed days, approval −10 for 3 days, the Sandbox 1-hour restore, and "some ruins rebuild by themselves". | The spec was the only thing blocking Phase 10 (its 21 aspects were already filled). Marked approved in the spec header, its §18 and the index. |
+| 2 | **`fire.md` needs no new approval.** It was approved as written 2026-11-17 and its Phase 6 slice is built; Phase 10 only adds the half the spec keeps for it — spread, the disaster tool and ruin cleanup — at the approved 8 m / 30 %-an-hour / 3-hour-ruin numbers. | Avoids re-opening a number the owner already signed, which AGENTS.md forbids. Any change to those numbers would need a new answer, so they are listed as confirmations, not questions. |
+| 3 | **No code is written until the owner answers the Phase 10 question list and says "go".** The list covers every PROPOSED number the build still needs (disaster prices, damage shares, random rates), both open questions in `disasters.md`, the wind direction for spread, and the aftermath and developer-panel rules. | Whole-phase mode, step 1: every open question in one list, then one "go" covers all pieces. Answers are recorded here and in `docs/phases/phase-10.md` before building. |
+
+## 2026-11-18 — Phase 9 follow-up (joint projects, the Deals tab and the review)
+
+**Owner:** "Finish the joint-project rule so both city growth targets actually rise, and make the Deals tab usable
+by a young city instead of only showing disabled buttons. Then review the whole Phase 9 change with fresh eyes for
+simplification and any gaps in the money and save rules." Nothing committed, no approved number changed.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A joint project now raises both growth targets.** The town's target rises on Chip in (as before) and our own homes demand rises by the same `jointProject.growthPercent` (10 %) while the project is running or built, read through `jointGrowthPercent` in `population.ts → demandFrom`. | The spec's §17 test says "both growth targets rise"; before this only the town's did. Ours is the homes demand bar, so the effect is visible where the player already reads growth, and it is derived from the towns, so no save field was added. |
+| 2 | **A town deal needs no map-edge connection.** `acceptDeal` no longer refuses with `msg.trade.noConnection`; only the goods sold and imported across the edge need a road, railway or port. | A neighbour is next door, not overseas — and a young city almost never has an edge road yet, so the Deals tab was dead on day one. `cityLink` still gates goods exports and imports. |
+| 3 | **Sell is capped by spare, Hand over by the shortage.** `SpareRow` gained `shortage`; `available` is now `min(spare, 30 % of supply) − running deals − open sell contracts`, and `setContract` clamps a negative amount to the shortage it covers. Both rooms round down to whole units. | Three money bugs in one rule: a sale could promise more than the spare itself, two sell contracts could double-book the same capacity, and the Hand over button was disabled exactly when the city had a shortage to hand over. A young city with demand and no plant can now sign a Hand over contract. |
+| 4 | **The edge takes the goods out of the warehouse once, at the close.** `tradeNet` still quotes the sale, and the new `exportSurplus` (called by `closeDay` only) removes it from `industry.stock`. | Before this the same stock was paid for every day and never left the shelf. Reports stay pure quotes; the midnight close is still the only place money and stock move. |
+| 5 | **Raw imports are charged even without an edge link**, because the processors already run on them at half output. Exports stay edge-gated. | The alternative was free imported raw for a landlocked city, or a second link rule inside `industry.ts` that would import `region.ts` back and make a cycle. Recorded as a known simplification. |
+| 6 | **A declined project leaves the card empty** (`project: null`) and waits the usual 60 days for the next offer, instead of sitting on "Built" forever. | Before this a town that had ever offered a project could never offer another, and the card lied about it. |
+| 7 | **Save version 17 → 18 with a migration.** `trade` keeps only `contracts` and `outfallNoticed` (the unused `balance`/`lastDay` are gone, and the outfall flag is no longer a cast); migration 17 → 18 drops the two dead fields and turns a junk trade block into `null`, so a version 17 file still loads. `applySavedTrade` keeps one whole-number contract per resource; `applySavedTowns` sanitises reasons, events and projects, keeps a target at least as large as its people, and starts `nextDeal` after the highest id already saved. | The Phase 9 blocks were written under version 17, so changing their shape without a step would leave any file already written in the old shape depending on a lenient loader. A migration is the rule in AGENTS.md and is tested with an old-shape fixture. |
+| 9 | **The utility solver still ignores deals and contracts.** A sell contract reserves capacity and is paid, but the power/water/sewage/garbage report still shows the full supply; a hand-over is paid but does not shrink the shortage it was capped by. | The money is counted once, but this is a real gap against the spec's §17 acceptance ("Sell 13 MW … supply drops by 13 MW"). Fixing it means threading the ledger into `solveUtilities`, which imports the other way; recorded as the main open issue rather than a half-fix. |
+| 8 | **Assumed, owner to confirm:** our city's project benefit is the homes demand bar, not a new stored growth counter; deals and contracts with towns do not need the edge road; hand-over capacity is the raw shortage, uncapped beyond it. | Each is a rule the approved spec left open. Tuning stays in `trade.json`. |
+
+## 2026-11-18 — Phase 9 built (industry, trade and the neighbour towns)
+
+**Owner:** "go" on the twenty-two-question list, so every recommended default below is approved and no approved
+number was re-opened. Phase 9 is built; nothing is committed and the owner still writes "Approve phase 9".
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **All four chains plus a general factory:** farming (fields → food plant), forestry (managed wood → sawmill), ore (mine → steel works), oil (well → refinery) and the general factory on imports. Nine new placed cards in the industry category. | The spec's §19 table and the owner's answer 1. A raw card is refused off its resource (`msg.industry.noResource`); a processor never is. |
+| 2 | **Oil yields half and imports the rest.** No map has an oil deposit, so `trade.json → resources.oil.halfOutput` makes a well on gravel produce half and buy the other half. | Owner answer 2: a half-output well rather than new map data. Ore and oil stop producing after **20 years** and their processors run on imports (approved number). |
+| 3 | **One warehouse of goods.** Shops pull `goods.shopPerDay` (2) a day; an empty shelf halves shop tax income exactly (`emptyShelfIncomePercent` 50) and the new `shelvesEmpty` feed post says so once per cooldown. | The approved −50 % rule. One pool keeps the model readable for a player and testable in one place. |
+| 4 | **`trade.json` holds every Phase 9 number:** chain outputs, goods prices, the deal base prices 30 / 4 / 4 / 2, the 2× multiplier, the 30 % reserved cap, the Tough × 1.3 on purchases, +15 / −5 / −13, the 0 / 30 mood lines, offers every 15 days with a 3-day deadline, the joint project 15,000 ◉ / +10 / −5 % / +10 %, and the 20-year depletion. | AGENTS.md's rule that every number lives in data. |
+| 5 | **Three towns, seeded from the map seed** in the 2–4 range and named by us (Willowbrook, Ashford, Millvale, Northgate). Commuters are a counter only and are never taxed. | Owner answers 8 and 11. |
+| 6 | **Competition is demand-only.** A friendly town adds 8 % to homes demand; a hostile one takes 2 % away. Nothing moves population directly. | Owner answer 12 and the spec's "life's nicer there right now". A player can see it in the demand bar. |
+| 7 | **The Region screen is the rail's R button**, with four tabs: Towns, Deals, Industry and Manager. The Industry tab lives in the Region panel rather than a separate Industry panel. | The spec names an Industry panel and a Region panel; one panel with an Industry tab keeps the rail and the phone layout unchanged. Recorded as a difference from the spec's §5 wording. |
+| 8 | **The Deals tab uses ±1 and ±10 steppers at the 2× base price, capped by the 30 % rule; Sell and Hand over are shortcuts of one step.** A contract runs until the player changes it; a town's deal ends when its mood turns unfriendly. | Owner answers 14, 16 and 19. |
+| 9 | **Trade is a ledger line at the midnight close.** Deals, contracts and goods sold over the edge are income; raw imports are a cost. The Budget overview got a Trade line (positive or negative) and `DayRecord.trade` is optional, so older records load untouched. | The spec asks for a trade summary in Budget; one function (`tradeNet`) quotes the day so the panel and the close can never disagree. |
+| 10 | **Save version 17** holds `industry`, `trade` and `towns`. A version 16 city loads with an empty warehouse, an empty ledger and its neighbours met on the first day played. | One migration for the three new blocks, as the spec's §10 predicted. |
+| 11 | **The outfall's −8 lands once**, when a sewage outfall at the map edge is first noticed, for every town. | Phase 4's carried-over "deal penalty" and owner answer 21. |
+| 12 | **Assumed, owner to confirm (all in data):** the import multiplier 1.5 and export multiplier 0.9; goods sell once the warehouse is over a quarter full; shops need 2 goods a day; chain raw and goods outputs (40 / 30 / 20 / 20 and their processors); town targets 2,500–14,500 people and 4–9 % tax; a news event every 45 days for 5 days at +40 % price; a joint project offered every 60 days above score 15 and lasting 30 days; commuters 3 % of a town's people; the manager tab's 6,000 lock. | Each is a starting value with no approved number behind it. Tuning is a JSON edit, not a code change. |
+| 13 | **REVIEW for the next phase:** chain cards use the existing parametric model shapes and the approved American models already in the catalogue (`us-machine-shop`, `us-freight-warehouse`), not new farm/sawmill/refinery art. The spec's §16 art list is therefore met at a stand-in level; Phase 13 owns the real models. | Phase 3's precedent: parametric art until the art phase. Recorded so nobody thinks the art is final. |
+
+## 2026-11-18 — Industry-trade spec approved (Phase 9)
+
+**Owner:** "Approve industry-trade as written." `industry-trade.md` is approved **as written**, which approves every
+number it marks PROPOSED and closes its four open questions: **all four chains in v1** (farming, forestry, ore, oil),
+**2–4 neighbour towns** as written, **relationship +15 for help and −5 to −13 for ignoring**, and **joint projects in
+v1**. No game code changed with this decision; the spec's own text is untouched apart from the status lines, the
+pointer notes and the answer lines under "Open questions".
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The approval also approves the balance numbers the spec lists as PROPOSED:** deals at about 2× base price (power 30, water 4, sewage 4, garbage 2 per unit per day), reserved capacity capped at **30 %** of supply, **Tough import prices ×1.3**, ore and oil **deplete after 20 years**, shop income **−50 %** when shelves are empty. | The phase prompt's rule is that approving "as written" approves every PROPOSED answer; recording them here means no later piece has to ask again. All of them live in data, so tuning after a play-test is an edit, not a re-approval. |
+| 2 | **`trade.json` is a new file and the four save blocks are new** — `industry{chains}`, `trade{balance}`, `towns[]`, `deals[]` exist nowhere in the code today. The spec now says so in §2 and §10. | The Phase 7 precedent: a spec that points at a file the code does not have sends the next piece hunting. The save version stays **16** until the first piece that actually stores one of the four blocks, then rises to **17** once. |
+| 3 | **The "is the city linked?" check is already built.** `src/engine/cityLink.ts` follows roads through junctions and roundabouts to the map edge, and every map has one `road` edge connection (`map.edge.countryRoad`) beside its water ones. Phase 9 reuses it for `msg.trade.noConnection` instead of inventing a second rule. | The spec's §3 refusal and §17 test need an edge-connection answer; it exists, so the piece should read it rather than write one. |
+| 4 | **The three industry chain buildings do not exist yet.** Today's industry is the three zoned types only (workshop 8 jobs, factory 40, plant 130). Fields, food plants, forests, sawmills, mines, steel works, wells and refineries are new placed cards, so the chains are new content, not a reading of what is there. | Recorded so the build order puts the cards before the goods flows, and so nobody reads "industry exists" as "chains exist". |
+| 5 | **The four player strings the spec's §3 table names are not in `en.json` yet** (`msg.industry.noResource`, `msg.deals.noSpare`, `msg.trade.noConnection`, and the "Shelves are empty" post), and neither are the two feed keys' triggers. | Marked REVIEW in §18 of the spec and written with the pieces that raise them, as P-7.4 did with `msg.lock.reward`. |
+| 6 | **The Phase 8 hand-overs Phase 9 inherits:** `feed-templates.json` holds `dealRequest` and `neighbourNews` marked `built: false` with keys and vars ready — Phase 9 turns them on; the left rail's **Region** button is greyed ("Arrives in a later phase") and this phase owns that screen; the approval graph starts on the first day played after Phase 8; and Phase 4's sewage outfall-at-the-map-edge complaint ("deal penalty") lands here as a relationship cost. | Each was written down in Phase 8's report as Phase 9's, so none is dropped silently. The two Phase 7 leftovers stay open and are **not** this phase's: the commute's free end paying +3, and the elite land-value band (86) needing water, a park and three services on one cell. |
+
+## 2026-11-18 — Phase 8 built (feed, advisors, graphs, chronicle, quests)
+
+**Owner:** *“recommended for all”* — every first option in the twenty-question list, so no approved Phase 7 number was
+re-opened and nothing in `city-info-feed.md` changed. The answers are recorded row by row in
+`docs/phases/phase-8.md`; this entry records only the choices the answers left to the builder.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Fires and stage changes are announced once, in the feed.** Their toasts are gone: a fire is a severity-2 card with **Show** on it, and a stage is a City Hall card beside the celebration card. The daily close's balance also moved from a toast to City Hall's post. The Phase 5 and Phase 6 browser cases now read the feed instead of the toast. | The owner's answer to question 2: *“the feed takes over world-event announcements so fires aren't announced twice.”* Player-action toasts (built, undone, refused, loan taken, a decree used) stay, because those answer a click rather than announcing the world. |
+| 2 | **A new city starts at Chatty verbosity**, so the Guide's two starter tips are heard at the default. To the point and Quiet are one click away in the feed panel, and the level is saved. | The Guide writes exactly two tips (question 12) and both are severity 0, which To the point filters out; a tutorial nobody sees is not a tutorial. The spec does not fix a default, so this is a starting value the owner can change. |
+| 3 | **`closeDay` takes the mood as an argument** (`closeDay(world, day, approval)`) instead of `budget.ts` importing `approval.ts`. | `approval.ts` already imports `taxApproval`/`taxZoneOf` from `budget.ts`, so the other direction would make a cycle between the money engine and the mood. Passing the number in keeps the import graph a tree and still writes the field in `budget.ts`. |
+| 4 | **The card window is game time, not real time:** a card stays on the stack for `feed.cardMinutes` (240 game minutes ≈ the spec's 20 real seconds at the default speed). | A real-time window would drift with the speed buttons, freeze while paused, and be untestable. Game minutes are the same clock every other rule uses. |
+| 5 | **Advisor lines live in the advisors panel and the ticker; their domains get separate feed templates** (`noPower`, `garbage`, `unemployment`, `commute`, `schooling`, `approvalDrop`). | The spec asks for five advisors with a mood and a one-line comment *and* for trigger templates. Emitting an advisor post for every incident as well would double every warning; one voice per incident, five voices for the summary. |
+| 6 | **The left rail is Feed, Advisors, Quests and City; Region is shown greyed and disabled.** | The spec's list includes the region, which is Phase 9's screen. A dead button with a plain tooltip is honest; inventing a region panel now would be a second, unapproved feature. |
+| 7 | **The Chronicle screen reads each building's own `builtDay`** for eras, residents by decade, homes by era and old-timers, so no new save field was needed. | Phase 7 left the screen unbuilt and no approved piece owned it; the request said build it from data the game already has. |
+| 8 | **Save version 16 holds `feed`** (the last 100 posts, their cooldowns, the read marker and the verbosity). A version 15 city loads with an empty feed. `DayRecord.approval` stays optional, so the approval field itself needed no bump. | The owner's answer to question 4: the feed is saved. One migration for the one real new block, the Phase 6/7 precedent. |
+| 9 | **Assumed, owner to confirm:** Chatty as the default; 240 game minutes per card; a 7-second ticker; old-timers after 20 years; 30-day quest seasons; the five advisor thresholds in `balance.json → advisors`; the Guide's two tips being “Welcome” and “Start with a street” (the third tip in the data is never emitted). | Each is a starting value with no approved number behind it. All live in `balance.json` or `feed-templates.json`, so tuning is a data edit. |
+
+## 2026-11-18 — Feed spec approved by the owner
+
+**Owner:** "Fix 1a/2a and approve, and go with 3a for the persona names" — `city-info-feed.md` is approved as
+written with three answers. No game code changed with this decision.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Approval is added to the day record** (`DayRecord.approval`, optional) and **the save version does not change.** Population and money graphs keep reading `budget.economy.history[]`; the approval graph reads the new field. Approval itself stays derived; the record keeps only the day's closing value. | The spec asked for an approval graph but approval is not stored anywhere, so there was no history to draw. Making the field optional means an older city's history loads untouched and the graph simply starts on the first day played after Phase 8 — a version bump would have cost a migration for one drawn line. |
+| 2 | **The five advisors stay five:** money, safety, health & schools, transport, utilities. Transport is not folded into growth or dropped. | The phase prompt said four; the spec says five and the owner chose the spec. Utilities and transport are the two domains a player most often cannot see going wrong (power, water, commute), so each keeps its own voice and its own numbers. |
+| 3 | **The builder writes the persona names and handles in `src/data/personas.json`; the owner may rename any later without a code change.** The first set is in the spec's §19 table (June Pell, City Hall, Water & Power Board, Hal Brennan, three citizens, and the five advisors: Marta Finch, Chief Ray Alvarez, Dr. Imani Rhodes, Owen Brady, Nadia Osei). | Names are content, not code: keeping them in data means a rename is one JSON edit and no i18n or component change. Handles are original to us, as the spec's "our own wording" rule requires. |
+
+## 2026-11-18 — Phase 7 approved by the owner
+
+**Owner:** "Approve Phase 7" — the six Phase 7 pieces (P-7.1 to P-7.6) are accepted as built. **No game code changed
+with this decision** and no Phase 7 number was re-opened; the three approved specs stay approved and tested.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The phase is approved as reported in `docs/PROGRESS.md`.** Nothing is committed yet; P-7.1 … P-7.6 stay in the Claude test queue and are still marked "unreviewed by Claude" until the week's test. | Approval is the owner's play-and-accept, not a code review. The commits wait for their own "yes", as AGENTS.md requires. |
+| 2 | **The three carried-over items stay open and move into Phase 8's report**: the full chronicle screen (eras, residents by decade, homes by era, old-timers), the commute's free end paying +3 to any city with employment, and the elite land-value band needing water + a park + all three services on one cell. | The owner approved the phase without changing them; they are recorded so Phase 8 either owns them or proposes them, and never drops them silently. |
+
+## 2026-11-18 — P-7.1 people, jobs and the four demand bars
+
+**Owner:** "go — start P-7.1". The Phase 3 demand stand-in is replaced by the approved model
+(`population-demand.md` §2), the numbers moved from `buildings.json → demand` to `balance.json → demand`, and the
+HUD gained the four bars plus the Townsfolk panel. No approved rule was re-opened and no number in the phase file
+changed; the numbers below are **new starting values the owner can tune**.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **P-7.1 stores nothing, so there is no save version change.** Every per-building counter (residents, workers, ages, schooling, wealth) is derived from `building.residents`, `building.capacity` and the education block. | The plan's own rule is that version 15 arrives with the first piece that genuinely stores state; this piece does not, so a version 14 city loads with no migration and v15 moves to levels (P-7.3) or `progression{}` (P-7.4). |
+| 2 | **The four bars and their terms are data (`balance.json → demand`):** homes 10 floor + 55 base + 6 per open job − 20 × unemployment share − 2 per tax point above the 5 % default − 15 × pollution share; shops 15 + 2 per resident-per-shop-job (cap 20) − 30 × oversupply; industry 45 + 0.5 per unemployed low-education worker (cap 40) + 0 trade; offices 10 + 0.6 per educated unemployed worker (cap 40), × (1 + the P-6.7 graduate boost), and **0 without a high school covering the city**. | The approved spec's own sentence for each bar, kept close to the old bars' numbers so the first house still appears within three days. The tax term is homes only, because the spec only gives it there. |
+| 3 | **One road cell is one minute of commute** (`demand.metersPerMinute` 8 = the 8 m cell), so the approved 60 minutes is 60 cells of street. The distance is measured between the road cells the two buildings touch, not through their doors. | Without a conversion the 60-minute cap would cover a whole map and mean nothing. The test pins 59, exactly 60 and 61 minutes. |
+| 4 | **Jobs are matched in passes, nearest-with-room first, best-schooled first.** A pass rebuilds the commute field from the workplaces that still have room and sends each home's remaining workers to their nearest one; passes stop when nobody can move (12 is the cap). | The single-nearest cut left 436 of 660 workers unemployed beside 1,674 open jobs in the 50-year sample — a whole street queued behind the shop that filled first. Passes bring that to 520 employed, the rest genuinely without a job of their tier inside the commute. |
+| 5 | **`pollutionGrids` is memoised** on what the grids read (industry footprints, road cells and their types, trees, plants, terrain revision, rain), not on every building change. | It costs ~12 ms per call on a 64 map and the daily demand pass reads it; the 50-year test went past 280 s without finishing. The 50-year run is now 4.2 s, and the approval HUD gets the same memo. |
+| 6 | **Age and schooling are read from what the game already knows:** children are a home's kindergarten and primary pupils, seniors are `population.seniorShare` (12 %) of its people, and a pupil who has started high school counts as old enough to work; a worker's credential is the highest level they finished. Wealth reads land value, so every home is modest until P-7.2. | The education model keeps school levels, not ages, and there is no ageing pass until P-7.5; deriving everything means no new save block and no counter that can drift. |
+| 7 | **The education test that expected graduates alone to raise office demand now expects the approved rule** (offices 0 until a high school covers the city); the graduate boost itself is still tested. | The old assertion pinned the Phase 3 stand-in, not the approved §4 rule. Changing the test follows the rule; it does not weaken it. |
+| 8 | **Travel mode share, commuters to neighbour towns, births, deaths and ageing are not built in this piece**, and the Townsfolk panel shows no mobility row rather than one full of zeros. | Traffic is Phase 11 and neighbours Phase 9; a row of zeros would claim a feature the game does not have. |
+
+## 2026-11-18 — Phase 7 approved; the three specs' references checked
+
+**Owner:** "treat the specs as approved, mark them approved, and start Phase 7" — `population-demand`,
+`land-value` and `progression` are approved **as written**, which approves every answer they mark PROPOSED
+(commute 60 minutes; homes-demand floor 10 %; unemployment −10 approval, 0.25 % of people leaving a day and a
+1 % home-loss cap; bands 0–39 / 40–69 / 70–85 / 86–100; seven stages at 0 / 100 / 1,000 / 4,000 / 10,000 /
+25,000 / 60,000; no land-buying in v1; Tough thresholds × 1.25; a memorial park worth 2.5 once; park cap +12;
+the 32 m decoration radius). No game code changed with this decision.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Every spec-vs-code reference in the three specs was checked before approval. Eight were wrong or pointed at nothing yet, and are fixed in the specs.** (a) `balance.json → demand` does not exist — today's demand numbers are `buildings.json → demand` (`max`, `sandbox`, `classic`), and Phase 7 adds the new block, so the spec now says which is which. (b) `balance.json → landValue` does not exist either — Phase 7 creates it; the numbers that already exist are each park card's own value, `balance.json → parks.landValueCap` (12), `parks.memorialBonus` (2.5) and `deathcare.landValue` (−5 / +5). (c) `stats.history[]` never existed — the daily graph record is `budget.economy.history[]` (P-5.7, one record per close, kept `budget.json → history.days` = 365). (d) `msg.lock.reward` is not in `en.json` — marked as a new string to add with P-7.4. (e) `progression.json` is a new file in `src/data` — marked as new. (f) `unlock{population\|stage\|reward}` is not a field — every card, road type and policy carries `unlockResidents`, which stays the only gate, and `unlockReward` is new. (g) The 32 m tree and field radius was credited to `parks.md` §2 — it is `balance.json → parks.decorRadiusMeters` (P-6.9 #3), and "cover nobody" is `parks.md` §19's empty "Serves" column. (h) The memorial-park line cited an owner confirmation of "2.5, not 7.5" made "in chat" that is not recorded anywhere — the real record is DECISIONS 2026-11-18 — P-6.9 #4, "a memorial park gives 2.5, not a park's 5". | A spec that points at a file or field the code does not have sends the next piece hunting. Every corrected pointer now names a real path, or says plainly that the thing arrives with Phase 7. |
+| 2 | **Five more pointers were made precise rather than corrected:** `parks.landValueCap` → `balance.json → parks.landValueCap`; "one law for who a park helps" → DECISIONS 2026-11-17 — P-6.4 crime #3; "P-6.9 left approval out" → P-6.9 #8; `roadDistances` → `src/engine/services.ts → roadDistances`; and the card gates' range in `progression.md` now reads 0–6,000 services, 0–10,000 roads and zones, 0–2,000 policies, across the six panels that actually grey a card. | The same "point at the real place" rule, for references that existed but left the reader guessing. |
+| 3 | **No number and no rule changed in this check.** The only additions are two REVIEW lines: `land-value.md` §6's "Prices are rising in {district}" cannot name a district before Phase 13, so Phase 7 posts it without one; `population-demand.md` §10's "kept 365 days, then weekly" is not built and the 365-day cap stays as P-5.7 set it. | Correcting a pointer must not quietly rewrite an approved rule; the two doubts are visible in the specs for the owner to answer. |
+| 4 | **Phase 7 is proposed as six pieces, P-7.1 to P-7.6** (the agent's proposal — the owner approved the *specs*, not this split), one per session, in the order in `docs/phases/phase-7.md`: people and the bars, the land-value grid, levels and decline, stages and unlocks, chronicle and approval, then the phase finish. | Same shape as Phase 5 and Phase 6: a piece is small enough to play and test in one session, and the shared rules land before the screens that show them. |
+| 5 | **Save version 15 arrives with the first piece that genuinely stores new state** (per-building counters or a level), and `progression{stage, unlocked[], rewards[]}` is added inside that same block later in the phase, so there is one migration from 14, not two. The migration seeds `unlocked[]` from the loading city's population. | The Phase 6 precedent (one bump per real change, fields added inside a block afterwards) keeps the migration chain short and the "old saves still load" test cheap. |
+| 6 | **Stages stay milestones, not a second lock.** Every panel asks "is it in `unlocked[]`?", and `unlocked[]` is seeded from what the city could already build, so nothing the owner can build today disappears on load. | `progression.md`'s own conflict note; approving the stage table must move nothing the player already has. |
+
+## 2026-11-18 — Services panel UI brought in line with Buildings
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The Services panel is now a wide bar docked above the toolbar**, like Homes / Shops / Offices / Industry and Utilities, and every service card carries a thumbnail baked from the game's own procedural service art. | The owner asked for the "toolbar UI issue in the service tab" to look the same as the Buildings fix. No game rule, price, save or undo behaviour changed. |
+| 2 | **Service tabs gained the same plain glyphs as the Buildings category chips**, drawn from our own shapes; no hotkey chip because a service tab is not a hotkey. | Visual parity without inventing shortcuts that do not exist. |
+| 3 | **While "Fill an area" is armed the card strip, coverage line and placed list fold away**, leaving the header, the button and the live line. | The wider, taller panel covered the map point where the 4×4 drag ends; the Phase 6 area-generator browser case failed until the panel folded, exactly as the Road panel folds for the roundabout tool. |
+
+## 2026-11-18 — P-6.9 parks, land value and the area generator
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The eleven park items stay ordinary service cards**; walking reach, capacity and crowding come from the shared solve unchanged. | `parks.md` §2 asks for exactly the coverage the solve already does, and P-6.7/P-6.8 already proved the farthest-first rule. No second coverage model to keep in step. |
+| 2 | **Land value is a derived per-building number** (`parkLandValue`), capped at **12** (PROPOSED), because the grid arrives with Phase 7. A park adds its card value to every home it covers; the cap stops park spam (`parks.md` §8). | The pattern P-6.6/P-6.7/P-6.8 used. Nothing is stored, so Phase 7 can read the function and later own the grid without a migration. |
+| 3 | **Trees and fields add their own card value within 32 m** and cover nobody (`decoration-surfaces.md` §2's radius). | The §19 table gives them a land value and no places; this keeps field and tree placement meaningful without inventing coverage they do not have. |
+| 4 | **A memorial park gives 2.5, not a park's 5** (owner decision 2026-11-18) and keeps its +5 from `deathcareLandValue`. **Phase 7 must not credit the +5 twice.** | Smaller than a real park, as the owner asked, and one effect instead of two when the grid arrives. |
+| 5 | **The generator fills whole 2×2 blocks** of the drawn area, each a Park card, as one charge and one undo step; a drawn area smaller than 2×2 is refused with `msg.parks.tooSmall`. | `parks.md` §2/§3 gives the words and the size; whole blocks keep every park a legal card footprint, and one command keeps the stroke one undo step. An odd row or column of the drawn area stays empty — noted as a limit. |
+| 6 | **The generator is a drag tool of its own** (`PARK_AREA_TOOL`), armed by a **Fill an area** button in the parks tab, and added to the 3D scene's stroke list. | The zone brush's machinery is the only drag system we have; the scene's hard-coded tool list had to learn the new tool or the drag never started (found by the browser case). |
+| 7 | **A single click with the generator armed says “That area is too small for a park.”** and a click fired by a drag's release is swallowed. | The browser fires a click after every drag; without swallowing it, the click re-planned a 1×1 area and overwrote the real toast. |
+| 8 | **Parks do not affect approval yet.** | `parks.md` §7 lists approval through land value, but approval is derived from its own inputs and the land-value grid is Phase 7's; adding a park approval term now would duplicate a number Phase 7 will own. Recorded here as a deliberate gap. |
+| 9 | **Save stays at version 14.** | Parks are ordinary service records; the land-value bonus is derived. Nothing new to store, so no migration. |
+
+## 2026-11-18 — P-6.8 deathcare, plots and the memorial park
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Deaths are a share of the residents a year** (`balance.json → deathcare.deathsPerYear`, **0.8 % — approved by the owner 2026-11-18**, close to real-world rates) with a fractional carry between days. About one burial every 15 game days in a 3,000-person town (≈30 real minutes at ×1, ≈8 at ×4), visible without being constant. **If cemeteries rarely fill, tune their capacity later — do not inflate deaths to force it.** | `deathcare.md` §2 names a `population.deathRate` that does not exist in the data; the share lives with the other balance numbers and the carry is what lets a 1,200-person town see a burial at all. |
+| 2 | **A cemetery spends its card's 3,000 plots; a crematorium reads its 40 as bodies a day.** Collection checks reach, road, power and water, but not the people-counting capacity. | The shared solve counts people, and a home of 4,000 residents would never fit in a 40-place building. The card's `capacityUnit` already says `perDay`; this reads it honestly. |
+| 3 | **Three uncollected days cost 15 happiness as a derived approval complaint** (`approval.deathcare`), never a stored number. | `deathcare.md` §2 and `approval.md` §19; a complaint is the one thing the mood already knows how to show and to explain. |
+| 4 | **A full cemetery stops accepting but keeps standing; a player closes it from the inspector.** A closed cemetery keeps its upkeep and stops collecting. | `deathcare.md` §20 (Open → Full → Closed). Closing is a setting like the switch, so it is not an undo step; the upkeep stays because a memorial park is still maintained. |
+| 5 | **The flat-ground refusal is the cemetery card's own** (`maxSlopePercent: 8` plus a new `slopeMessageKey: msg.deathcare.flat`). | The number was already in the services data from P-6.1; the placement path needed one optional key instead of a special case for one service. |
+| 6 | **Land value is a derived sum** (−5 per working cemetery, +5 per memorial park) and does not touch approval. | `deathcare.md` §7 asks for it, but there is no land-value grid before Phase 7; the function is ready for that grid and nothing stores it. |
+| 7 | **There is no Deathcare layer.** | `map-layers.md` lists 19 layers and none is deathcare; the inspector's plots line and the approval complaint are the feedback. Adding a layer would have contradicted the approved layer list. |
+| 8 | **A memorial park counts as a park from P-6.9** (owner decision 2026-11-18): a closed cemetery is a park with a **smaller** bonus than a real park, and it keeps its **+5** land value. **Phase 7 note: land value must not be credited twice** — the closed cemetery's +5 and the parks coverage bonus are one effect, not two. | 
+| 9 | **Save version 14**: `deathcare: { waiting[], carried }`, with plots and the park flag inside the existing service records. | Bodies are simulation state and must survive a reload; plots belong to the building, so the services block already carries them. A version 13 city loads with nobody waiting. |
+
+## 2026-11-18 — P-6.7 follow-up: the term pace the owner approved
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A school term is 30 game days and a university course 60** (`balance.json → education.levels[].termDays`), replacing the PROPOSED 365/730. Tough still ×1.5 (45 / 90). | Owner decision 2026-11-18: one game day is two real minutes (30 s at ×4), so a 365-day term was a 12-hour wait and nobody would ever see a graduation. Thirty days is under an hour at ×4, and four levels still take a while. Written into `education.md` §2 as approved. |
+| 2 | **`pupilShare` 0.5 is approved as written**, not just PROPOSED. | Owner decision 2026-11-18: it is a game number and the §19 capacities and the tests are tuned around it. |
+
+## 2026-11-18 — P-6.7 education, terms and the Education layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The numbers live in `balance.json → education`**, not a new data file. | `education.md` §2 leaves the term lengths open (PROPOSED) and the other two per-day engines (`health`, `fire`) keep their numbers there; one place for balance numbers, as AGENTS.md asks. |
+| 2 | **Half of every home's people are pupils** (`pupilShare` 0.5, PROPOSED), and every pupil starts at kindergarten. | The spec gives a share of no kind. Starting all pupils at kindergarten is the literal reading of §4 ("no skipping levels"), so a high school alone produces no high-school pupils — which is the exploit §8 wants to avoid. |
+| 3 | **Each level runs the shared coverage solve with its own pupils as the “people”.** `serviceCoverage` gained one optional `places` input for this; schools stay foot reach, the library and university stay road reach. | The phase's rule is to reuse the farthest-first solve rather than write a second one; passing pupils in keeps capacity, funding, supply, parking and equip identical to every other service. |
+| 4 | **A term is 30 days (60 for university) and a whole cohort moves together.** The lengths were PROPOSED in the spec and the owner approved these shorter ones on 2026-11-18 (365/730 made a graduation invisible in a session). Counts, not children, is enough for an aggregate model and makes every rule testable in milliseconds; a mixed cohort that joins a level already in progress shares its progress, which is the one simplification. |
+| 5 | **Tough lengthens the term ×1.5; a library covering the home speeds it ×1.1.** | §9 and §21. Speed multiplies the days credited, so the library is a real head start without a second progress bar. |
+| 6 | **Graduates (university finished) feed office demand and a derived approval lift**, both read from `graduates ÷ (population × 0.25)` and both capped. | §2 and §7. They are read, never stored: approval stays derived and `demandFor` keeps the Phase 3 shape for Phase 7 to replace. Land value (+) waits for Phase 7's grid. |
+| 7 | **The university's 6,000-resident lock is the card's existing `unlockResidents`.** | `planServicePlacement` already refuses with `msg.lock.population`; adding a second lock would have split the one unlock rule. |
+| 8 | **Save version 13**: `education: { buildings[] }` with `at[4]`, `progress[4]` and `graduated`; a version 12 city loads with nobody enrolled. | Pupils are simulation state (never undo steps) and belong in the file. The migration is a `null`, the honest reading of a town whose schools were never simulated. |
+
+## 2026-11-18 — P-6.6 illness, treatment and the Health layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Sickness is a share of a building's people** (target = people × share), capped at 25 %, and it walks towards that target over days rather than jumping. | `health.md` §2 gives rates, not counts; a share makes a tower and a cottage age alike while differing in people, and the slow walk is what makes a clinic worth building before a street is empty. |
+| 2 | **The numbers live in `balance.json → health`** and the smog and dirty-water inputs come from the Phase 4 pollution grids at the building's centre. | `health.md` §2 names that file, and the grids already carry the smog threshold the air layer uses; one law for what “in smog” means. |
+| 3 | **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
+| 4 | **Approval reads each building's own sick share**, charged up to −8 when a quarter of its people are ill. | The spec gives the component and not the number (PROPOSED); reading the door matches crime, so a sick street and a healthy one feel different. |
+| 5 | **Illness steps once a game day**, in one shared `advanceHealth` used by the clock and the test hook. | The coverage solve is the expensive part, a day is the spec's own unit, and sharing the path is what makes the leaving alert always accompany the drop (found while testing). |
+| 6 | **A clinic's `capacityUnit: 'perDay'` is read as people covered today**, like every other service card. | The shared solve counts people; inventing a second capacity currency for health would have split the one coverage law. Flagged for Claude in the review note. |
+| 7 | **The queue line is one alert at 95 % load**, not a post per building per day. | `health.md` §6 asks for the post; one alert keeps the toast honest and readable. |
+| 8 | **Save version 12** keeps the sick and their uncovered days per building; a version 11 city loads with nobody ill. | Illness is simulation state, so it belongs in the file; the migration is a `null`, because nobody was ever counted before. |
+
+## 2026-11-18 — P-6.5 fire, engines and the Firefighters layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The fire numbers live in `balance.json → fire`**, not a data file of their own. | `fire.md` §2 names that file, and the AGENTS rule says balance numbers go there; crime's own file stays as it is. |
+| 2 | **A ruin removes the building and leaves a scorched record** (footprint + day + name); the lot and its zone stay free to grow again. | `fire.md` §20 wants residents gone and the lot cleared; Phase 7 can give ruins a lifetime without re-deriving anything. The renderer draws the footprint as a burnt pad with two broken walls. |
+| 3 | **Engine response is read from each station's own reach and roads**, not from the coverage solve's `coveredBy`. | A burning building has no people left, so it is not a "place" the solve can cover — the station's reach plus `roadDistances` is the honest source, and the road-time rule stays in one place. |
+| 4 | **Water for hydrants is the Phase 4 network's answer**: no tower at all means nobody has water, so the douse doubles. | Water coverage is city-wide once one tower exists; the rule is tested through `douseMinutesFor` instead of a contrived street of dry houses. |
+| 5 | **Fire time burns in slices of at most the douse length (15 minutes).** | Found while playing: one long jump (a whole day in a test, a paused tab) ruined buildings the engines would have saved. Slices keep the order of arrival, douse and ruin correct. |
+| 6 | **The fire-safety policy is read in the risk roll** (`policies.json → effects.fireRisk`, −30 %). | The decree already promised it; leaving it unread would have been a silent lie. |
+| 7 | **A fire is announced as a toast with one action (Show), not a feed panel.** | The game has no feed yet; the toast reuses the Home button's flying camera through a new `focus` prop, so Show really goes there. Phase 10's disasters can grow the same alert. |
+| 8 | **`fire.abandonedRisk` stays unbuilt** until Phase 7 gives buildings an abandoned state. | Same "Not built yet" rule as the crime data's abandoned weight. |
+| 9 | **Save version 11** keeps `fires` and `ruins` in one block; a version 10 save loads with nothing burning. | A fire is an event, so its state is a list of records, not a building flag: nothing else in a save changes. |
+
+## 2026-11-17 — P-6.4 crime, the police's reach and the Police layer
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Crime has its own module and data file** (`src/engine/crime.ts`, `src/data/crime.json`), not a section of `services.ts`. | It owns a grid, a daily clock and a save block of its own, and `services.ts` is already the shared coverage engine every service reads. The phase plan's row is updated to match. |
+| 2 | **Abandoned buildings are not a crime source yet.** The weight sits in `crime.json` marked unbuilt. | `police.md` §2 lists them, but a building cannot be abandoned until Phase 7 gives it that state; the P-5.3/P-5.6 "Not built yet" precedent keeps the number in data instead of inventing a rule now. |
+| 3 | **Land value is read from parks coverage**: a place a park covers gains less crime. | There is no land-value grid until Phase 7, and the parks' own `landValue` numbers already exist; using the shared solve means one law for who a park helps. |
+| 4 | **Crime moves on the daily tick by at most `risePerDay` (15, i.e. 100 ÷ 7) or `fallPerDay` (9).** | That is exactly `police.md` §4's "rises over 7 days, not instantly" without a second timer, and a cut police budget slows the fall as well. |
+| 5 | **Tough multiplies the crime target × 1.3, not the step.** | §9 says crime *grows* faster in Tough; a higher target is where a Tough city settles, and the step limit keeps the pace readable. |
+| 6 | **Approval samples the grid at each building's door** and charges a straight line to −10. | `approval.md` §19 gives the range, not the shape; sampling per building is what makes a rough street and a safe one feel different, and the existing gripe list carries the sentence. |
+| 7 | **The crime layer's button opens Services on its police tab, and `layers.json` gained `buildTab`/`buildLabelKey`.** | The layer has to say what it wants built ("Build police…"), and the utilities' generic "Build a utility" would have sent the player to the wrong panel. |
+| 8 | **A police station still being built holds no crime down.** | The shared solve treats an unfinished building as covering nobody; a station that has not opened cannot patrol. |
+| 9 | **Save version 10** stores the grid as `{res, cells[]}` whole numbers; a version 9 save loads with none. | 128 × 128 is 16,384 small integers — the honest shape for a coarse grid, and the migration needs no per-cell work. |
+
+## 2026-11-17 — P-6.3 extensions, parking and the inspector
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **An extension costs 40 % of the card's own price and adds 20 % to its upkeep, per step; both are data.** | No approved spec gives an extension a price (`services.md` §2 only says `+upkeep`), and a flat price for everything would make extending a park cost as much as extending a hospital. `services.json → rules.equip.steps` holds `costPercent` and `upkeepPercent`, so the owner can tune them after playing. |
+| 2 | **Parking goes live in the coverage solve.** Spaces = the plot's tiles × 3, needs = one per member of staff; a shortfall cuts the reach by the data file's 10 %. | The rule and its 10 % were already data (P-6.1 decision #6) but nothing applied them, and the P-6.3 inspector would then print a cut the game did not make. This changes the reach of the three biggest buildings (hospital, university, police HQ), which the review note flags for Claude. |
+| 3 | **Visitor cars are not counted yet; parking is staff-only today.** | They arrive with Phase 11's traffic; a visitor number without traffic would be invented. The data file's note says so. |
+| 4 | **The third extension is a disabled button reading "This building is fully equipped."** | The refusal is visible before the click instead of only after it, while the engine still refuses with `msg.services.maxEquip` for any caller. |
+| 5 | **The inspector is a panel in the same stack as every other panel**, replacing the Services panel while it is open; Esc returns to the Services panel. | One Esc order, one place panels live, and no second overlay to keep in front of the toolbar on a phone. |
+| 6 | **The inspect tool has no hotkey.** | Every free letter is taken and the panel's own button is one click away; adding a key here would collide with a later phase's tool. |
+| 7 | **A service building's extension is recorded on the existing `equipLevel` field, so the save stays version 9.** | P-6.2 already stores the level; this piece only starts moving it, and the undo record keeps money and level together without a new migration. |
+
+## 2026-11-17 — P-6.2 placing service buildings, the panel, the switch and the save
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A service building is a world record in `world.services`**, placed and bulldozed by their own commands, with the same money path, one undo step and the utilities' refund rule (everything back the day it was built, half after). | One model for every build tool: the player learns the utilities' behaviour once. Save version 9 stores the records; the cells come back on load. |
+| 2 | **Power and water for a service building are the simple rule**: a running plant of that category covers the building's centre, or a pylon line runs beside it. | The utility solver's demand is typed on `BuildingRecord`, so making service buildings demand nodes means touching `solveKind`. This ships the rule the specs ask for without rewriting Phase 4's solver; the honest full join is a follow-up. Recorded as the first cut in the review note. |
+| 3 | **The five Phase 6 funding rows are live** (`built: true`): a police, fire, health, education or parks budget can be cut before its first building stands, and its charge is 0 until then. Deathcare still has no row (P-6.8). | Phase 5's `built: false` was a stopgap for "the service's own buildings do not exist yet". They exist now, so the panel and the grumble rule follow the spec instead of a placeholder. |
+| 4 | **The kill switch is a setting, not an undo step.** Switching a building off removes its coverage and its upkeep at once; the last building of a service warns in a toast. | The specs list "switch off" beside funding and tax rates, not beside building actions; a player who cuts a service to save money expects it to stay cut, not to be undone with the next Ctrl+Z. |
+| 5 | **The Parks bottom-bar button opens the Services panel on its parks tab**, not a panel of its own. | Parks are one of the six services and share the same rules; one panel with six tabs is what the plan and the owner's "Services (C)" ask for. |
+| 6 | **Service buildings are drawn as our own boxes** in one merged mesh (a park pad with a path and two trees, a cemetery with stones, a block with a belfry / cross / tower / red door). | Phase 13 brings the catalogue models. The shapes say which service a building is from the camera's height, and the mesh is one draw call like the utilities. |
+
+## 2026-11-17 — P-6.1 how service coverage is worked out
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Service buildings are records handed to the engine (`ServiceRecord[]`), not world state yet.** | P-6.1 is rules and data only; handing the records in keeps save version at 8. P-6.2 puts them in `world.services` with the 8 → 9 migration and passes them where this piece takes a list. |
+| 2 | **Reach is measured along the road network from the road cells beside the building**, one cell at a time, and stops at the reach; a straight line only for `radius` cards. | `services.md` §19 gives three modes and §12 asks for a road pass. The vehicles cannot start inside the building's plot, so the search starts on the street (my first cut started on the footprint and found nothing — the tests now cover a cut street). |
+| 3 | **Drive *time* is road *distance* until Phase 11.** | Traffic is Phase 11's system; a distance proxy is honest, testable now, and the reach numbers are metres in every spec. The change is one function when traffic lands. |
+| 4 | **"The farthest lose coverage first" is implemented as "serve the nearest first".** | The spec says who loses, not the loop order. Serving farthest-first admitted the edge of the reach and dropped the nearest people — the §17 case caught it. A place that does not fit is skipped, not a stop, exactly as the utility solver treats a shortfall. |
+| 5 | **Every service's demand is residents plus jobs today.** | Pupils (P-6.7), patients (P-6.6) and plots (P-6.8) need their own models; counting people keeps one honest number per service until then. |
+| 6 | **Equip is two steps (reach +9 %/+18 %, capacity +15 %/+30 %), parking costs 10 % of reach, and each building's staff and size are PROPOSED.** | None of these are in the approved tables. They are data in `services.json` so the owner can tune them after playing, and the tests read the data rather than literals. |
+| 7 | **Power and water arrive as a `supplied` callback; `serviceEffects()` returns zeroes for now.** | Service buildings join the utility solve in P-6.2, and crime/sickness/land value belong to P-6.4, P-6.6 and P-6.9. The seams and their tests exist so approval is not re-plumbed later. |
+| 8 | **Cemeteries and crematoria are fully funded until P-6.8** adds the deathcare row to the budget's funding list. | Phase 5 built seven funding rows; `budget-taxes` §2 does list deathcare, so the row comes with the piece that gives it something to fund, and that piece updates the funding panel's row-count test. |
+
+## 2026-11-17 — Phase 6 approved; how it is split and built
+
+**Owner:** "approve phase 6" — all eight Phase 6 specs approved as written and signed in one go.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Every Phase 6 service building and every shared number lives in one `services.json`, solved by one `services.ts`.** | The eight specs already inherit their rules from `services.md`, so seven modules would copy one coverage solver seven times. One data file also means the funding rows, the panel and the layers all read the same table (the Phase 4 utility table is the precedent). |
+| 2 | **Coverage is solved farthest-first, exactly like the utility solver, and a building needs road, power and water to operate.** | `services.md` §2 puts both rules in the shared spec; reusing the Phase 4 shape keeps one mental model for the player ("the edge of the circle loses first") across plants and services. |
+| 3 | **The phase is ten pieces (P-6.1 to P-6.10), one per session, in the order in `docs/phases/phase-6.md`.** | The specs are six services plus a shared engine; doing them at once would be a single unreviewable session. The shared rules land first so each service piece is small. |
+| 4 | **Save version 9 arrives with P-6.2**, the first piece that actually stores service state (equip level, switched off, plots, grids). | P-6.1 is rules and data only, so it needs no file change. One migration per real change keeps the chain short. |
+| 5 | **Fire spread over a whole city and the disaster Fire tool stay in Phase 10.** Phase 6 builds the daily risk roll, the burning state, engines by road time, the extinguish and the ruin. | `fire.md` is explicitly "Phase 6 (service), 10 (spread)"; the disasters spec owns the tool, the storms and the ruin cleanup. |
+| 6 | **The inspector is a Phase 6 slice that shows service numbers only.** | Phase 3's approval postponed the Phase 8 inspector; this phase's goal and the owner's prompt ask for "the inspector that explains one building's numbers", so the slice is limited to jobs, served, reach, load, parking, cost, upkeep and badges — no Phase 8 content. |
+| 7 | **Equip is per building and lives in the save; the third equip is refused with `msg.services.maxEquip`.** | `services.md` §2 and §21 give one or two extensions and §17 tests the refusal; storing the level beside `switchedOff` keeps both on the building's own record. |
+| 8 | **Crime, sickness and land value join approval as real components, with their caps from the specs.** | P-5.4 left them at 0 on purpose ("their phases own the data"). This is that phase, so the placeholders are replaced rather than left beside the new numbers. |
+
+## 2026-11-17 — Phase 5 approved by the owner
+
+**Owner:** "approve phase 5" — after playing the build, with P-5.8 committed (`4c155d0` code and tests, `cf7330b`
+docs).
+
+- The phase is approved as built: the money engine and daily close, the four tax sliders, service funding,
+  approval and happiness, loans and credit, policies and decrees, the budget panel with its charts, and the
+  failure ladder with the 50-year balance test.
+- The four Phase 5 specs stay marked **tested** in `docs/specs/README.md`.
+- **Nothing is reviewed by Claude yet**; every Phase 5 piece is in `docs/reviews/CLAUDE_TEST_QUEUE.md` for the
+  week's test pass.
+- Open points the owner has not answered are carried forward rather than closed: the phone Approval stat, the
+  approval base and noise feel, "debt/income > 3" as years or days, the greyed policy rows, the bank on the
+  Overview, a red treasury in the top bar, and the 50-year finding that a built-out small city banks far more
+  money than it can spend.
+- **Phase 6 (Services) is next, and none of its eight specs is approved yet** — they are all drafts, so no Phase 6
+  code is written until the owner approves them.
+
+## 2026-11-17 — P-5.8 how the failure ladder behaves
+
+The owner's 2026-11-17 decision (below, "two warnings, then the existing takeover") is now built.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The ladder lives in `src/engine/ladder.ts`, and the build check reads it from there.** | `roads.ts` and `utilities.ts` must ask the ladder before they charge, and `budget.ts` already imports `roads.ts`; a separate module keeps the import graph a tree (no cycle between the money engine and the road planner). |
+| 2 | **A refused build returns `msg.money.inTheRed` in place of `msg.money.notEnough`, inside the plan.** | The refusal has to happen before a command exists, or a refused build could still charge. One function (`buildRefusal`) decides, so every tool refuses with the same line and the hover pill already says it. |
+| 3 | **A cost of zero is never refused by the ladder.** | Dragging over a road that is already there, a free Sandbox action and a bulldoze refund are not "new builds"; refusing them would break undo and the no-op drag. |
+| 4 | **The ladder counts consecutive red closes, and warning 2 lands on the tenth.** | `secondWarningDays` is 10 and the first red close is day 1, so "still below zero after 10 days" is the tenth close. The engine test pins it; if the owner means the eleventh, it is a one-line change in `advanceWarning`. |
+| 5 | **The second warning's −3 approval is a flat component, not a gripe line.** | Same shape as a policy bonus (P-5.6): it is a state of the city, not a complaint with a system behind it, so `approvalBreakdown()`'s top three gripes stay real. It lifts by itself on the recovery close because it reads the budget's stage. |
+| 6 | **The credit step is skipped when the bank already docked the rating that day.** | P-5.5's rule is one step a day at most; a missed payment and the ladder's own step are two reasons for one bad day. City hall yields to the bank. |
+| 7 | **Recovery happens on the close, not on the purchase that brings the money back.** | The decision says "a close back at 0 or above clears both"; a loan taken at noon stops the bleeding but the block lifts at midnight with the books. The panel banner is the only thing that disappears then, so nothing surprising moves. |
+| 8 | **The takeover months are data in `modes.json` (`failureMonths`: 12 Classic, 6 Tough, null Sandbox) and nothing reads them yet.** | `game-modes.md` gives the numbers and the prompt requires them to be data, but the ending (12/6 months of low approval) belongs to Phase 12/14. Holding them now keeps money free of literals and gives that phase one place to read. |
+| 9 | **The 50-year test's ranges live in `balance.json → simulation`.** | AGENTS.md says balance numbers live in the data file; the sample's map size, years, and money / population / demand bounds are tuning, not code. The money ceiling is 1e9 (a runaway detector); the observed behaviour is recorded in `p-5.8-for-claude-review.md` as a balance finding. |
+| 10 | **Save version stays 8.** | `warning` and `warningDays` were written into `economy` by the 7 → 8 migration in P-5.1; this piece only starts moving them. An old or junk stage loads as `'none'`, and a cleared ladder loads with no days. |
+
+## 2026-11-17 — P-5.7 how the budget panel, its history and its charts work
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The panel has exactly four tabs — Overview, Taxes, Funding, Policies — and the bank is a block on the Overview.** | `budget-taxes` §5 lists four sections and `phase-5.md` names the same four; the P-5.5 Loans tab would have made five. Every loan control and test id is unchanged, so nothing was lost in the move. |
+| 2 | **Every Overview figure comes from `budgetOverview()`**, which calls `collectTaxes`, `payUpkeep`, `policiesDailyCost` and `paymentOf`. | §5 asks for the same money the close pays; a second formula in the panel is how a screen starts lying a day later. |
+| 3 | **The panel's net includes the loan payment; `closeDay().net` and the posted balance do not.** | The toast is P-5.5 behaviour and changing it silently would rewrite an approved piece; the panel has to show what really leaves the treasury, or the chart would disagree with the balance it draws. Both figures are named in the code. |
+| 4 | **The history is one record per close, in `budget.economy.history`, trimmed to `budget.json → history.days` (365).** | §10 asks for `history[]` in the budget block. One record a day is the smallest thing that draws both charts; the cap keeps the save small (a year of four numbers) and the load cheap. |
+| 5 | **A month is 30 days counted from day 1, and the chart keeps the last 12.** | §2 says "12-month history" and the game has no calendar beyond its 365-day year, so fixed blocks are the honest reading. `daysPerMonth` and `months` are data, so the owner can change the rhythm later. |
+| 6 | **The charts are inline SVG in our own colours (green in, red out), with a native `<title>` per point.** | No chart library, no asset and no network request — the spec's art rule and the 60 fps bar both favour drawing two polylines ourselves. A browser tooltip is enough for exact numbers; a custom popover is not asked for. |
+| 7 | **Before seven closed days the chart says "N of 7 so far" rather than drawing an empty box**; before a month closes the year chart says so too. | §2 says the chart appears "after a week". An empty axis reads as broken; a sentence tells the player the game is still counting. |
+| 8 | **The budget panel gets a max height and scrolls, with its header and tabs sticky.** | With the summary and charts the panel no longer fitted a laptop or a phone and pushed its own Close button off the top (found in the browser test: "outside of the viewport"). A player could not have closed it. |
+| 9 | **Save version stays 8; the history loads empty from an older file and junk records are dropped.** | Same chain as P-5.5 and P-5.6: the 7 → 8 migration already creates `economy`, and a v8 save written before this piece simply has no days to draw. |
+
+## 2026-11-17 — P-5.6 how policies and decrees behave
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Only the effects whose systems exist today are wired: approval, tax points and garbage.** The other six rows carry `built: false` and a `laterKey` note, and cannot be switched on. | The spec's §19 gives every row an effect in a system that arrives in Phase 6, 7 or 11. Turning a switch on and changing nothing is a broken promise on the player's screen; this is the P-5.3 "Not built yet" precedent, and the numbers stay in the data for the day their system lands. |
+| 2 | **A policy's daily cost is charged at the midnight close, inside the day's expenses; a decree is paid once when it is used.** Neither is an undo step. | `policies.md` §2 charges policies daily, and §11 says toggles are settings and decrees cannot be taken back. Adding the cost to `expenses` also means the forecast and P-5.7's charts read the right total without a second formula. |
+| 3 | **A decree's one day ends at that day's close** (`active[]` is emptied at the close), and its 30-day cooldown counts from the day it was used. | §20's Ready ─▶ Active (1 day) ─▶ Cooldown (30 days) ─▶ Ready. Used on day 1, it is refused on day 30 and ready on day 31 — the piece's own test. |
+| 4 | **A running decree's approval is a flat bonus, not a complaint line.** | Refusal and praise are different things: the gripe list only ever shows negatives, so a +4 mood cannot live there. It is added to every building's happiness, so the HUD number and the per-building tooltip always agree. |
+| 5 | **A Tax Holiday's 4 points are money only; they do not move the approval tax curve.** | The decree already carries its own +6 approval (§19). Feeding the shifted rate into the curve as well would charge the same day's mood twice. |
+| 6 | **Recycling scales what each building puts out, not the landfill's capacity.** | The spec says "garbage −25 %"; cutting it at the source makes the landfill last longer *and* frees collection capacity, which is what a recycling programme does. `solveGarbage` reads the same share for production and for each building's need, so the two can never disagree. |
+| 7 | **The conflict check is data-driven and takes any id, not only policy ids.** | §3's example is a high-rise ban against high-density zoning — a zone, not a policy. `conflictsAmong(ids)` reports a pair whenever both ids are present, so Phase 7 can pass zone-density state in; `policyConflicts` (the live check) is asserted empty today so no false warning can appear. |
+| 8 | **District policies are in the data but not in the panel**, which says districts arrive later. | The prompt's rule: district rows hidden until Phase 7. Their numbers are kept, so Phase 7 only has to unhide them. |
+| 9 | **The policy block lives in `budget.economy.policies` and save version stays 8.** | Same reasoning as P-5.5: the 7 → 8 migration already builds `economy`, a v8 save written before this piece loads with no policies, and no new version means no new migration chain. Unknown ids are dropped on load (§15) rather than kept as rules nothing can run. |
+| 10 | **Sandbox has no Policies tab.** | §9: Sandbox is free and unpoliced. Hiding the tab is the same rule as the Loans tab, and `policiesDailyCost` returns 0 there so nothing can be charged through a path that forgot the check. |
+
+## 2026-11-17 — P-5.5 how loans and the credit rating behave
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A loan's `remaining` is amount plus flat interest, and the daily payment is `remaining ÷ daysLeft`.** | Both numbers the spec states come out exactly: the payment is `(amount × (1+interest)) ÷ term` on day one, and the last payment is whatever is left, so a loan can never be left with a stray coin. Interest already paid is tracked per payment for the panel. |
+| 2 | **Early payoff charges the principal still owed plus the 2 % fee; the interest not yet charged is what the player saves.** | `loans-credit` §2 promises "shows interest saved", which is only true if settling stops the remaining interest. Interest is spread evenly over the term, so the share saved is `interest × daysLeft ÷ termDays`. |
+| 3 | **The rating rises one step after 30 days of on-time payments and falls one step on the first close that ends in the red, at most one step per day.** | §19 and §8 give the direction and the 30-day exploit guard but not the fall rate; one step per day keeps a single bad afternoon from emptying the ladder, and the miss counter still records every miss. |
+| 4 | **"Debt over income 3" is read as three years of tax income (365 days × the day's income).** | Measured per day, a 25,000 starter loan would be "reckless" for the first weeks of every city and the ladder would bottom out before the player could grow. Three years of income is the smallest reading that still punishes runaway borrowing (a 1,000,000 bond against a small city's tax base). |
+| 5 | **A missed payment is a close that ends below zero with a loan open; the payment is taken anyway and the shortfall goes to `arrears`, cleared on the first close in the black.** | §4 and the lifecycle say the payment is taken and the miss counted; the arrears figure is what the ladder (P-5.8) and the panel will read. |
+| 6 | **Taking a loan is one undo step, refused once the treasury has fallen below what it held after the loan.** | §11 asks for "undoable the same game hour if no money was spent since"; the treasury is the game's own record of spending, so no extra flag is needed and nothing has to be saved. |
+| 7 | **The live loans and the rating live in `budget.economy` (`loans`, `credit`), and save version stays 8.** | The phase plan says the economy block carries them; no version bump is needed because the 7 → 8 migration already builds that block, and a v8 save written before this piece loads with an empty list and the starting rating. The old top-level `loans: []` in the save shape is kept as an empty legacy field so older files still pass the shape check. |
+| 8 | **The Bank tab does not exist in Sandbox, and the bond counts as one of the three loans.** | `loans-credit` §9 hides loans in Sandbox; the spec's "max 3 active loans" is about debt, and a bond is debt — the alternative would let a city hold a million-coin bond beside three loans. |
+| 9 | **The rating is not part of approval in P-5.5.** | The approval spec lists no credit component; the ladder's own approval hit (−3 at the second warning) arrives with P-5.8. |
+
+## 2026-11-17 — Phase 5 specs approved · P-5.4 how approval is worked out
+
+**Owner approved all four Phase 5 specs as written** (`budget-taxes`, `loans-credit`, `approval`, `policies`).
+P-5.4 then needed choices the spec leaves open:
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **A building's happiness = base 50 + its components, clamped 0–100; approval is that averaged by residents and jobs.** | `approval.md` §2 says "weighted average of building happiness" and §19 lists the components and their ranges, but gives no base. 50 makes a plain 9 % city read 50, a 5 % city 54, and a 30 % city with everything cut to 25 — all inside the spec's ranges without any component being rescaled. |
+| 2 | **Taxes and funding are charged per building, not once for the city.** | A shop pays its own zone's slider and its people feel it; the funding penalty is city-wide because the sliders are. Averaging then happens naturally, so the spec's "weighted average" is literally what the code does. |
+| 3 | **Sewage's −10 happiness (`sewage.md`) is one of the components.** | Phase 4 promised it; without it the number would ignore a rule the player is already told about. A brand-new city with homes and no works reads 44 % (50 + 4 tax − 10), and the tooltip says "Sewage is not treated". |
+| 4 | **Pollution is the worse of the air and noise grids, charged once, with a noise annoyance line (8).** | `approval.md` gives one "pollution 0 … −15" line, not two. A street's noise (4) must not cost points or every city would be permanently unhappy; a boulevard (8) is the line, a highway (12) is a third of the way down. Air full cost is reached at the existing smog threshold, so the map layer and the mood agree. |
+| 5 | **The base and the noise line are PROPOSED numbers in `balance.json`.** | They are not in any approved spec; they sit beside the other balance numbers so the owner can tune them after playing. |
+| 6 | **Approval is cached per change (world revision, buildings, population, sliders).** | The HUD asks four times a second and the pollution grid is not free; the spec's "hourly, ≤ 1 ms" budget only works with a memo. Any slider or growth invalidates it. |
+| 7 | **Gripes are the averaged component values, worst first, three at most.** | `approval.md` §2 asks for "the top 3 gripes in plain sentences"; sorting the same numbers the mood is built from means the sentence can never disagree with the percentage. |
+| 8 | **An empty city shows "—" and no gripes.** | `approval.md` §4. The HUD used to print a fixed 100; that is now impossible to mistake for a real mood. |
+
+Not built on purpose: commute, crime, health, land value, coverage bonuses, decrees and disaster aftermath. Their
+phases own the data; until then they contribute 0 rather than a guessed number.
+
+## 2026-11-17 — Buildings panel UI improvement approved (plan only, not built)
+
+**Owner approved the plan in `docs/plans/buildings-panel-ui.md` and answered its four questions.**
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | Card thumbnails are **UI polish now**, pulled forward from Phase 13. | Pictures of our own already-approved models; no catalogue work duplicated. Plan only — no game code yet. |
+| 2 | Filter chips / search are **later**, not in this piece. | Only 3 cards per category today, so filters would add clutter without benefit. |
+| 3 | Thumbnails are **faithful small renders of the approved models**, not icons or other art. | Matches the reference and uses art we already own; generated once as images, no live 3D in the panel (60 FPS). |
+| 4 | The panel becomes a **wide bar docked above the toolbar**. | Leaves more map visible than the current centred popup. |
+
+No game code changed by these decisions. The builder now waits for the owner's "go".
+
+## 2026-11-17 — P-5.3 how service funding behaves
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Every service starts at 100 % funding.** | A new city already pays its plants and roads through upkeep; starting below 100 % would greet the player with a grumble they never caused. |
+| 2 | **Only plants and roads scale their charge today; general building upkeep never does.** | A home's upkeep is not a service budget. Police, fire, health, education and parks have no buildings yet, so their charge is 0 until Phase 6 — the row still exists so the level is saved and the penalties are already right. |
+| 3 | **A cut scales the plant's output, not its circle.** | "Coverage shrinks" from `services.md` §2 is met by putting out less at the source: the solver's existing rule then drops the farthest buildings first, and the player sees exactly which ones in the utility panel. A smaller circle would have moved the edge of coverage in a way the spec does not describe. |
+| 4 | **The approval penalty slides: 0 at 70 %, the full spec value at 0 %.** | `approval.md` only gives the 0 % numbers (police −2, fire −1, health −3, education −3, parks −2), so a straight line between "grumble" and "0 %" is the smallest reading of it; P-5.4 folds the sum into real approval. Utilities and roads have no penalty in any spec — their cost is lost coverage — so they show no approval figure. |
+| 5 | **A service with no buildings gets a disabled row that says "Not built yet".** | The slider cannot be moved into a state the game cannot honour; the rules are already there for the day Phase 6's stations arrive. |
+
+## 2026-11-17 — P-5.2 where taxes live
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **The Budget panel opens from the treasury stat and from M.** | The number the player wants to change is the one they are looking at; a bottom-bar category would have to be squeezed into a phone-width row. |
+| 2 | **Each slider row shows the money it earns today and its approval cost**, both read from the engine, not recomputed in the UI. | A slider that promises more than the close pays is a lie the player will notice a day later. |
+| 3 | **The panel shows whole approval points; the engine keeps the exact curve value.** | `approval.md` interpolates smoothly (e.g. 12 % = −2.4), which is right for the simulation but noise in a row of text. |
+| 4 | **A rate over 14 % turns its row red and raises one line** ("Residents are getting angry"). | The spec's anger line is the only feedback a rate needs before the real approval system lands in P-5.4. |
+
+## 2026-11-17 — P-5.1 money model
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Tax base is one number (0.21) times a zone wealth multiplier** (homes 1, shops 1.2, offices 1.35, industry 1.1). | `budget-taxes.md` gives one base per resident per point; the multipliers are the spec's own "wealth factor" made explicit and data-driven, so a shop with 4 jobs pays more than 4 homes' residents. |
+| 2 | **Upkeep is per resident, per job, a small per-building base, the plant's own `upkeep`, and each road edge's `upkeepPerTile` × its cells.** | Every number already existed in data for plants and roads; residents and jobs are what actually grow, so tying upkeep to them keeps a big city expensive without a per-card table of 40 values. |
+| 3 | **The close runs when `clock.day` changes**, once per elapsed day, and posts one balance line. | The clock is the only true "midnight"; a paused clock closes nothing, and several missed days close in order so the treasury never skips a day. |
+| 4 | **The close is not an undoable command.** | `budget-taxes.md` §11 says undo never refunds taxes or upkeep; money moved outside the command bus keeps the undo history honest. |
+| 5 | **Sandbox closes nothing** (`treasury === null`). | Sandbox is a design toy: no taxes, no upkeep, no warnings, and the HUD keeps saying "Sandbox". |
+| 6 | **The money block lives in the save as `budget.economy` (version 8).** | One migration seeds the 5 % rates and the empty funding record; P-5.2, P-5.3, P-5.5 and P-5.8 fill fields that are already there instead of bumping the version again. |
+
+## 2026-11-17 — Phase 5 failure ladder: two warnings, then the mode takeover
+
+**Owner:** "Go with two warnings then the existing takeover." Money never ends a Classic or Tough game by itself.
+
+| Step | When | Effect |
+| --- | --- | --- |
+| Warning 1 | treasury first goes below 0 | feed post "The treasury is empty — take a loan, raise taxes or cut spending"; **new builds refused** (`msg.money.inTheRed`) and nothing charged; bulldoze, undo and panel changes still work |
+| Warning 2 | still below 0 after `budget.failure.secondWarningDays` (PROPOSED 10 game days) | sterner post, approval −3, credit rating −1, once only |
+| Recovery | treasury ≥ 0 at a close | both warnings clear, the build block lifts |
+| The end | never from money | the existing mode rule only: voted out / taken over after 12 months of low approval in Classic, 6 months in Tough (`game-modes.md`) |
+
+Why: `budget-taxes.md` already puts a negative treasury on a ladder and `game-modes.md` already ends a game on
+approval, so this adds warnings without a second ending rule. Sandbox keeps no warnings and no block. Written into
+`docs/phases/phase-5.md` (pieces P-5.1 and P-5.8 and the rules to test).
+
+## 2026-11-17 — Phase 5 starter tax rate
+
+**Owner:** "5% tax" — a new city starts with all four tax sliders (homes, shops, offices, industry) at **5 %**, not
+the 9 % the approval curve calls neutral. Reason: a friendlier first hour; the player raises the rates once the
+first service bill arrives. Written into `docs/phases/phase-5.md`; the tax curve itself is unchanged.
+
+## 2026-11-17 — Phase 4 build choices (Freebuff, unreviewed by Claude)
+
+Choices made while building P-4.1 … P-4.6 that the specs did not settle.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Utilities are their own records** (`world.utilities`, `world.powerLines`), not `BuildingRecord`s. | Phase 4 stays independent of the placed-building stretch/lot machinery that Phase 3 built, and the solver only has to read one small record per plant. |
+| 2 | **Sewage is one city-wide capacity pool.** | `sewage.md` gives treatment works no radius, so the honest reading is a pool: every home counts against the works' daily capacity and nothing is spatial. A pipeline layer can come later without moving the number. |
+| 3 | **Power lines are a drag (stroke) tool** reusing the road/zone stroke plumbing, priced per tile. | One press, one release, one undo step, and Esc / right-click / release-over-a-panel already drop it. |
+| 4 | **Buildings go inactive, nobody is evicted.** | Owner rule 1 says a building without power or water never takes residents; taking residents *away* is decline, which Phase 7 owns. A district that loses power keeps the people it already has until then (recorded as a Phase 7 to-do). |
+| 5 | **Every utility building must have a street within one tile to run** (`waitingRoad`) — settled 2026-11-17: kept, and made visible. | Keeps plants tied to the street network and stops one tower dropped in a field from serving the whole map. The owner asked for the rule to be picked a side on, so it is now written in `power.md`, `water.md`, `sewage.md` and `garbage.md`, and the game says it twice: a feed note when a plant finishes with no road, and a count in the Utilities panel (`utility.waitingRoad`). |
+| 6 | **Garbage coverage and noise are coverage-only numbers in Phase 4.** | Owner rule 4 and 5: inside a facility circle plus a road route; noise from road type and industry. No vehicles, no traffic counts. |
+| 7 | **Dirty water is a grid plus a layer headline**, with no health effect yet. | `sewage.md` puts sickness in Phase 6; the number and the layer exist now so the outfall already has a visible consequence. |
+| 8 | **Utility art is flat own-geometry boxes** (`utilityMesh.ts`), one merged colour buffer, plus a red badge for a building with no supply. | Phase 13 brings the model set; boxes keep the draw cost at one mesh and read clearly at city zoom. Recorded in `docs/ASSETS.md`. |
+| 9 | **The save moved to version 7** with a 6 → 7 migration (`utilities`, `powerLines`, `noSewageDays: 0`). | A save from Phase 3 loads with no plants, no lines and no sewage clock, which is exactly what those cities had. |
+
+## 2026-11-17 — Phase 4 specs approved; utilities block use, not building
+
+**Owner:** "I approve all six Phase 4 specs" (power, water, sewage, garbage, pollution, map-layers), then gave the
+rules below. All six are marked approved ☑ 2026-11-17 in the specs and in `docs/specs/README.md`.
+
+| # | Decision | Why / effect |
+| --- | --- | --- |
+| 1 | **Power, water and sewage never block building.** They block **use**. | A build with no utility is placed, built and paid normally, then sits inactive (no residents, jobs, tax or production) and activates by itself when supply arrives. A half-built site never pauses; a completed building is never deleted. Matches Phase 3's "no road is a warning" rule, which now covers all four. Written into `power.md` §1 / §20a, `water.md` §1 / §20a, `sewage.md` §2, `buildings.md` and `zoning.md`. |
+| 2 | **One HUD counter for all three utilities.** | One live number of buildings missing power, water or sewage, refreshed on every network solve, with a red badge on each building and a feed note; must fit at 375 px. Three separate meters would not fit a phone. |
+| 3 | **Sewage is the delayed utility:** −10 happiness and homes empty after 14 days, never a refusal. | Gives sewage a consequence without making placement rules inconsistent with the other utilities. |
+| 4 | **Garbage collection is coverage only in Phase 4.** Served = inside a facility circle AND a road route exists. | Trucks and routing belong to traffic (Phase 11); a coverage solve is testable now and cannot lie about vehicles that do not exist yet. |
+| 5 | **Noise from roads by type and industry only** in Phase 4. | Traffic-derived noise and exhaust, and airport/rail noise, need the Phase 11 traffic system. |
+| 6 | **Hydrants/traffic exhaust move out:** traffic exhaust → Phase 11, airport/rail noise → Phase 11, weather wind → Phase 15. | Listed per spec under "Moved to a later phase" and in `docs/phases/phase-4.md`. |
+| 7 | **No storage batteries in v1.** | Power spec Q1 answered no; batteries remain a post-MVP idea. |
+| 8 | **Power plant table approved as written** (costs, MW, upkeep, radii, unlocks, line price). | Spec Q2 answered yes; values are starting values the owner can tune later. |
+| 9 | **Drought is Tough-only** (−30 % intakes and wells). | Spec `water.md` Q1 answered yes; Classic and Sandbox see no drought output loss. |
+| 10 | **Landfill → park conversion approved at 5,000 ◉**, and the six utility layers are the Phase 4 slice of the 19-layer list. | Garbage spec Q1 answered yes; the other thirteen layers stay with Phases 6, 7, 11 and 13. |
+| 11 | **Wind is fixed east by default, per map.** | Spec `pollution.md` Q1 answered; weather-driven wind waits for Phase 15. |
+
+No game code changed by these decisions; the spec wording was corrected where it said utilities were "needed to be
+built" or that construction pauses.
+
+## 2026-11-17 — Phase 3 approved; P-3.6 finish work stays uncommitted
+
+- The owner approved **Phase 3** (zones, lots and buildings, P-3.1 … P-3.7) and accepted the finish
+  recommendations: keep each model's own height (no stretching; revisit in Phase 13), keep **move-only** for a
+  full building until Phase 7's decline/eviction work, and do not pull zone thumbnails (Phase 13 art) or the
+  building inspector (Phase 8) forward.
+- The owner said **"don't commit yet"** for the P-3.6 finish work. It stays uncommitted; a separate chat
+  confirmation is needed before any commit.
+- Phase 4 start-up check: all six Phase 4 specs (`power`, `water`, `sewage`, `garbage`, `pollution`,
+  `map-layers`) are still **draft** with empty owner sign-off boxes, so no Phase 4 code is built until they
+  are approved.
+
+## 2026-11-17 — Outbreak (zombie) mode is out of the MVP (owner instruction)
+
+**Owner:** "i dont wont zombie for mvp exlcude it".
+
+- Outbreak mode — the optional cartoon zombie-survival mode — is **excluded from the MVP** (v1). It is a
+  post-MVP idea only. This locks in the 2026-11-13 decision already recorded in `outbreak-mode.md`, the
+  specs index and `phase-15.md`.
+- Do not build it in any MVP phase (Phase 0–16), Phase 15 included: no code, data, UI, i18n keys, art or
+  tests for it belong in the MVP. The spec stays in the repo as a draft for a possible free update after v1.
+- The mode is already out of scope in `disasters.md` ("Zombie disaster"). One leftover in an active spec was
+  found and marked rather than deleted: the **Survivor** badge in `achievements.md` ("survive 5 outbreak
+  nights") cannot be earned without the mode, so it is deferred to after v1 with the rest of the feature.
+- No game code changed by this decision.
+
+## 2026-11-16 — The top bar wraps instead of scrolling (P-3.6, unreviewed)
+
+- **Under 820 px the top bar wraps onto a second row.** It used to scroll sideways (bug B-08), which hid
+  Undo / Redo / Home on a phone; wrapping keeps every control reachable without hiding the map behind a menu.
+  Under 480 px the approval score (100 % until Phase 5) is hidden to leave room for the history buttons.
+- **The toast sits below the bar at 7 rem when the bar wraps**, and is never wider than the screen, so a message can
+  never cover Pause / speed buttons. Both are pinned by browser assertions in `tests/e2e/p36-hunt.spec.ts`.
+
+## 2026-11-16 — The first approved models in the city (P-3.7, unreviewed)
+
+- **One model per card, only at the card's default size and floors.** A placed building whose footprint equals its
+  card's `default` and whose floors equal `card.floors.default` draws that card's approved model; stretched, winged,
+  re-floored and grown buildings keep the parametric shape. The map lives in `placedBuildings.json → cardModels` (data,
+  not code) and a test fails when a card has no model, an id is not in `americanModels.json`, or the model is not
+  approved.
+- **Models are baked into the merged buffer, not added as objects.** `src/render/buildingModels.ts` builds each model
+  once, copies its LOD0 triangles (positions, normals, per-material colours) into the same vertex-coloured buffers the
+  parametric buildings use, and the materials are dropped. One draw call, one buffer, no textures, no per-frame model
+  objects; the bake is cached for the life of the page, so a redraw never rebuilds a model.
+- **Colour comes from the material, or the average of its canvas texture.** The merged shader has no UVs or samplers
+  yet, so a textured material is baked to the average of its 8 × 8 down-sampled canvas. The result is the model's
+  silhouette and palette, **not** its detail; the Phase 13 atlas work replaces this.
+- **A model drawn for a bigger lot is shrunk to fit, never grown.** The scale is the smallest of 1 and the two lot
+  ratios, so a 4 × 2 model on a 3 × 2 card sits inside the lot (rules: `buildingModels.test.ts`). Models keep their own
+  proportions; the lot may have a little empty ground on one side.
+- **The model replaces the parametric look, its colours, and the front door.** The card's look colours (Tab) and the
+  drawn door do not appear on model buildings; the model brings its own front, turned to face the front the plan chose.
+  That is why the panel now says the model is used at the card's own size and floors.
+## 2026-11-16 — Wing, cut and move: three gestures, one price rule (P-3.5 step 4, unreviewed)
+
+- **A wing and a cut use the drag distance, not the pointer cell.** With a card armed, **Shift+drag** a
+  placed building outward and it gains that many cells on the side the drag went; **Ctrl+drag** inward
+  and it loses that many from the edge it moved away from. The opposite edge never moves, so the
+  building stays where it stands. The corner stretch (plain drag) is unchanged: the corner nearest the
+  press stays put.
+- **Move is two clicks from the panel.** A `Move` button puts the tool into "pick up": click one of
+  your own placed buildings, then click an empty spot to put it down at that cell (its top-left corner),
+  keeping its card, size, floors, look and front. `Esc` or the button again puts it back. A panel button
+  rather than a key, because every free letter is taken.
+- **The move fee is 25 % of the building's price, and only after people have moved in** (spec aspect 21,
+  owner-approved). It lives in `placedBuildings.json` as `moveFeePercent`, not in code. Moving an empty
+  or half-built building is free. Sandbox moves are free.
+- **Resizing and moving follow different rules on purpose.** A building with residents or jobs may not
+  be stretched, winged or cut (there is no eviction rule), but it may be **moved** for the fee. That is
+  the spec's own split: stretch while empty or under construction, Move costs 25 % after move-in.
+- **Wing, cut and move reuse the stretch planner and command.** `buildStretchPlan` prices
+  `placedPrice(new size) − paid + fee`, checks water, slope, a blocker (a cell the building already
+  holds is its own), the card limits and the money, and `stretchCommand` is one undo step whatever the
+  gesture was. Its `labelKey` follows the gesture (Wing / Cut / Move / Stretch), so Undo names what it
+  takes back.
+- **A move that changes nothing is a silent no-op** rather than a toast and an undo step.
+
+## 2026-11-16 — Models move into the game in two steps, not one (owner request, P-3.7)
+
+**Owner:** "when will the actual implementation happen using models what i made for buildings" and then "record the
+model hookup slice as P-3.7 (one approved model per card at its default size) with the reasoning".
+
+**The models exist; the game does not use them.** All 40 American Hometown models are built, owner-approved and
+reviewed on `/model-preview.html` (`src/models/american/**`, list in `src/data/americanModels.json`). Phase 3 draws
+its own parametric house / shop / office / workshop (`src/render/buildingMesh.ts`) because that module is one merged
+vertex buffer for the whole city: positions, normals, colours and indices, **one draw call**, no materials, no
+textures.
+
+**Why they cannot simply drop in today (the risks the owner asked about):**
+
+1. **Different rendering shape.** `americanModels` returns `THREE.Group`s of meshes with their own
+   `MeshStandardMaterial`s and canvas textures. One group per building means thousands of draw calls and material
+   switches; the approved `performance.md` bar is 60 FPS at 3,000 buildings. (Not yet measured in the city renderer —
+   this is a design risk, not a benchmark.)
+2. **Footprints do not match.** Models have fixed sizes (2×2, 2×1, 1×1); a Phase 3 card stretches 1×1 → 4×4 and
+   sets 1–16 floors. A fixed mesh cannot stretch without distorting, so a card needs a model ladder by size/floors —
+   a catalogue decision, not an art swap.
+3. **No hooks for the game's states.** Construction scaffolds, the red wrong-zone band, ground-snapping and night
+   lights have no place on a model; the merged mesh has no day/night switch.
+4. **Spec gate.** `docs/specs/building-catalog.md` is still **draft** (only the 40-name MVP list is approved), so the
+   full catalogue cannot be built under `AGENTS.md`'s "spec approved before building" rule.
+5. **Review blast radius.** Mixing a renderer rewrite into the middle of a rules phase makes failures ambiguous and
+   lands more unreviewed work in the Claude queue.
+
+**Decision:** split it. **P-3.7** (owner request; runs after P-3.5 and before the P-3.6 phase finish) hooks **one approved model per card, at the card's
+**default** size and floors**, for hand-placed buildings only; stretched outlines, other floors and grown lots keep the
+parametric form until Phase 13. **Phase 13** keeps the full catalogue: model ladders by size and floors, LOD switching
+by distance (`lodDistances` 0/140/320 m), colour variants, thumbnails, upgrades, instancing and merged chunks.
+**Phase 16** measures the 3,000-building target. The adapter bakes LOD0 into vertex colours and the same merged
+buffer, so P-3.7 adds no draw calls and no materials; it must not edit anything under `src/models/**`.
+
+## 2026-11-16 — Placed buildings: front, variant, floors and stretch rules (P-3.5 step 3, unreviewed)
+
+- **The front defaults to the nearest street and R turns it.** A placed building stores `front` as `N/E/S/W`
+  (`LotEdge`, the same type a grown lot uses). `planPlacement` works the default out from the nearest road within
+  4 cells (N, S, W, E in that order on a tie), the player's R (or the panel's Front button) overrides it for the
+  next placement, and the renderer puts the door and step on that face. This is the reference's "front turns to face
+  the street, R rotates", done with our own numbers. R is free because camera tilt is already switched off whenever
+  a tool is armed (`CityScene`: `noTool ? tilt : 0`).
+- **Variant is a colour look per card, from data.** `placedBuildings.json` gains a `looks` list per card (2–3 wall /
+  roof / accent colours, our own). Tab (or ◀ ▶ in the panel) cycles it, the chosen index is saved on the building
+  (`variant`, already in save version 5) and `buildingMesh` reads `looks[variant % looks.length]`.
+- **Floors: `[` and `]`, clamped, and the box says why.** `[`/`]` are also the terrain brush keys, so the place tool
+  intercepts them only while it is armed; beyond the card's min/max the toast is `msg.place.floorLimit` and nothing
+  changes. Price and people recompute from the same `placedPrice` / `placedCapacity` the pill uses.
+- **Stretching an existing placed building: press it and drag.** With a card armed, pressing one of **your own placed**
+  buildings starts a stretch instead of a placement (you could not place there anyway). The corner nearest the press
+  stays put and the opposite corner follows the pointer, clamped to the card's min/max; the green/red preview shows
+  the new footprint and the price **difference**. Water, slope, a blocker or money refuse exactly as they do for a
+  placement, but only the **added** cells are checked (the existing ones already hold this building). One release is
+  one charge/refund and **one undo step**, which restores the old rectangle, capacity and paid amount.
+- **Stretch is size-only money, so it cannot be farmed.** The difference is `placedPrice(new) − paid`, paid
+  immediately, with no same-day rule: shrinking then growing nets to zero, so there is no refund loop (the bulldoze
+  same-day rule exists because a building goes away; here it does not).
+- **Stretch stops once people have moved in.** Spec aspect 21 allows stretching while empty or under construction and
+  prices a **Move** after move-in at 25 %; it says nothing about stretching a full building, and shrinking a
+  landlord's house under its tenants would need an eviction rule. So `msg.place.stretchMoved` says
+  "People have moved in. Bulldoze it and place a new one to change its size." (REVIEW: if the owner wants a paid
+  stretch after move-in, that belongs with the Phase 7 occupancy work.)
+- **No save change.** `cardId`, `variant`, `front` and `paid` were already saved in version 5; P-3.5 only starts
+  writing real values into them.
+
+## 2026-11-16 — The calendar is tuned so a house appears while you watch (owner pacing report, P-3.4)
+
+- **The problem was the calendar, not the building.** A game day was **24 real minutes at x1** (`time.minutesPerDay` 24,
+  slider 6–60), and growth only ran when a day rolled over, so a new lot waited up to 24 minutes for its site and
+  the first residents took well over an hour.
+- **A game day is now 2 real minutes at x1** (`minutesPerDay` 2, clamped to 1–10; the day-length control the day-night spec
+describes is not in the Settings modal yet, so today this is a data value). Every day-based rule rides the same
+  dial: the 60-day idle decay is now an hour of play, a 7-day decline a few minutes, a 365-day year about 12 hours.
+  `day-night.md` §2 records the new default and the reason.
+- **Growth follows the clock, not the roll of a day.** The `clock.day` effect used to drive it; now the fraction of
+  the day that has passed does, so a site appears as soon as a lot has road and demand and a half-day build really
+  takes half a day.
+- **People and jobs arrive during the move-in day** instead of in one jump at the end: a finished house fills up
+  from empty to full over its `moveInDays`, and each arrival is added to the population as it happens.
+- **A rounding bug froze construction, found while measuring.** The remaining days were rounded to two decimals on
+  every tick; the clock ticks many times a day, so each tiny step rounded straight back and `daysLeft` never moved
+  (the site sat at 0.5 for ever). The remainder is no longer rounded.
+- **Measured on a real (foreground) browser, 3 lots, Sandbox:** at **x1** the site appears 0.5 s after zoning, the
+  house is finished at **60.4 s** and the first residents arrive at **72.4 s**; at **x4** those are 0.9 s, **15.9 s**
+  and **18.9 s**. Before the tune the same first house was 24+ minutes at x1.
+
+## 2026-11-16 — Buildings are saved as a rectangle and a state, and grow only on the clock (P-3.4, unreviewed)
+
+- **A building is a record in `world.buildings`, saved by rectangle.** The cells it occupies and the zone
+  it belongs to are worked out again on load (`buildingsToSave` / `applySavedBuildings`). Save version 4 → 5,
+  one migration that fills an empty list for older saves.
+- **Growth runs on game days, not real seconds.** The clock is the only thing that can pass a day, so a
+  paused game cannot finish a building; the same day tick also drives the 60-day lot decay. Growth is
+  simulation, so it writes **no undo record** — but a bulldoze of a grown building is one.
+- **A grown building pays nothing to build and refunds nothing to bulldoze.** The approved buildings spec
+  says grown buildings give no refund; the price of a grown building is zero, so the bulldoze refund is zero
+  too and the empty lot keeps its zone.
+- **Demand is a named stand-in until Phase 7.** `demandFor(world, mode)` is the single seam: Sandbox returns
+  100 for every type, Classic uses one small rule per type from `buildings.json`. Phase 7 replaces that one
+  function and nothing that reads it changes.
+- **Density is a size ladder in Phase 3.** The approved variants table lists buildings by level; with only L1
+  built, a zone's density picks the form (low = house, medium = townhouse row, high = apartment block) and its
+  residents or jobs. The numbers are the spec's own L1–L3 values, PROPOSED as a starting balance.
+- **"Wrong zone" is read from the zone bytes, never stored.** `buildingWrongZone` compares each cell's zone
+  with the zone the building was grown for, so painting, undo and loading can never leave a stale mark. The
+  building keeps running; the 7-day abandonment belongs with the Phase 7 decline rules.
+- **Every zone brush paints the cells under a building — one rule, both spec sections (settled 2026-11-16).**
+  `zoning.md` §3 said those cells are skipped silently, while §21 (and this piece's brief) needs painting over a
+  building to make the wrong-zone mark; those two cannot both hold, and the mark is the reason the brush exists.
+  Rectangle, fill and paint now all write a building's cells, so a Fill over a block marks every building in it;
+  roads, scenery and water still stop a brush and roads and scenery are still counted as skipped. The fill
+  refusal text no longer mentions buildings. §3, §4, §17 and §21 of `zoning.md` were updated to this rule, and
+  `zones.test.ts` holds one case per brush plus a road-is-never-painted case.
+- **Small buildings keep a yard.** A 4-cell lot drew wall to wall and read as a barn, so houses and rows draw
+  at most 2 cells each way and shops at most 3; taller forms fill the lot. Look only — the footprint the
+  game uses for placement, occupancy and saving is unchanged.
+- **Growth cuts the trees on its lot.** Roads already do this; a building on a tree looked broken. Growth has
+  no undo record, so those trees are gone for good (noted in the review file).
+
+## 2026-11-16 — Lots are worked out from the zones, not saved (P-3.3, unreviewed)
+
+- **No new save field.** A lot is a pure function of the zone bytes and the city seed, so
+  `lots.ts` rebuilds them on load and the save version stays as it is — the same reasoning that let
+  P-3.1 reuse the existing `zones` field. Nothing can go stale or disagree with the zones.
+- **Shapes come from the city seed.** Each lot's width and height are hashed from the seed, the cell
+  and the zone byte, then cut short where the zone changes, so the same city always groups the same
+  way and a re-group is deterministic (needed for undo to restore the same lots).
+- **A lot remembers the road cell it faces and the side it is on.** The frontage is found by walking
+  out from the lot to the 4-cell reach; `N`/`S`/`E`/`W` is what P-3.4 will use to face a building.
+- **A lot that loses its road keeps its zone.** It becomes `noAccess` (red marker, not buildable) and
+  is restored by a new road. Only *waiting* lots count idle days, so a bulldozed street does not
+  quietly delete the player's zoning.
+- **Idle decay is one undo step for all lots that pass 60 days on the same day.** Ages are keyed by
+  the lot's rectangle, so a re-grouped lot starts again; the undo restores the cells and the lots
+  come back with them.
+- **Lot markers are two crossed standing panels, merged into one mesh.** A flat diamond on the
+  ground was unreadable at the normal zoom.
+
+## 2026-11-16 — Zone brushes: what a block is, one cell wide paint, Shift for brush keys (P-3.2, unreviewed)
+
+- **A block ends at roads, buildings, scenery and water — not at the map edge.** Land that also
+  reaches the edge counts as **open**, so Fill refuses it with a reason. With the edge closing a
+  block, every click on dry land would always be a closed block and the "open" case could never
+  happen; this keeps the refusal meaningful and stops one click from zoning half the map.
+- **All three brushes share one rule function** (`planZoneCells`), so green/red, the frontage and
+  slope rules, skipping occupied cells and the cost can never drift between them. Rectangle and
+  paint differ only in the cell list; fill differs only in how that list is found (`enclosedBlock`).
+- **The paint strip is one cell wide**, matching the owner's "cell by cell" wording; a trail that
+  crosses itself writes each cell once and undoes as one stroke.
+- **De-zone uses the same brushes** (a whole block or a strip can be cleared at once). The spec lists
+  the brushes for zoning only; this is the natural extension and costs one line.
+- **Brush keys are Shift+R / Shift+F / Shift+P while the Zones panel is open.** The approved spec
+  asks for plain R and F, but those tilt the camera today; the plan's way out is to move the camera
+  bindings first, which nobody has asked for yet.
+- **Fill spreads across steep cells without stopping at them**: they belong to the block, and the
+  per-cell rule leaves them unpainted. A hill inside a block is drawn around, not walled off.
+
+## 2026-11-16 — Zones: one byte per cell, a square frontage, and a plain overlay (P-3.1, unreviewed)
+
+- **One byte per cell, not a record.** `TerrainWorld.zones` stores `(typeIndex + 1) << 4 | densityIndex`
+  (0 = unzoned). A whole 384 map is 147 KB, saving is a flat `index, value` list, and the renderer walks
+  one array. The save shape already had a `zones` field since version 2, so no migration was needed.
+- **Frontage is measured as a square (Chebyshev), 4 cells in every direction from a road tile.** The
+  approved spec says "within 4 cells" without a measure; a square gives blocks zoned as deep as they are
+  wide, which is what the player draws. The rule lives in one function (`frontageDistance`).
+- **A rectangle's colour comes from the cell under the pointer.** Water, a slope over 35 % or a missing
+  frontage there refuses the whole stroke with one reason; cells merely occupied by a road, building or
+  scenery are skipped and counted. Repainting the same type and density is a green "Already zoned"
+  no-op, not a refusal (found while playing).
+- **The overlay is one merged, see-through mesh in the map's own colours, rebuilt only when the world
+  changes.** The spec's "one texture" wanted a single draw call; the merged mesh gives that with less
+  code, and `zoneMesh.ts` can be swapped for a texture later without touching the rules.
+- **Power and water stay off in Phase 3.** The panel says so in a line of its own, and the flag
+  `requiresUtilities` in `zones.json` is what Phase 4 turns on.
+
+## 2026-11-16 — Phase 3 specs approved, with utilities behind a data flag until Phase 4
+
+- **Owner sign-off.** `zoning.md` and `buildings.md` are **approved as written** (2026-11-16): zoning is free,
+  idle lots decay after 60 days, a "wrong zone" building is abandoned after 7 days, the 14-row level table is
+  the starting balance, decline runs 7 / 14 / 30 days, a move after move-in costs 25 %, construction takes
+  about 0.5–2 days. Their "Open questions" sections are closed rather than left open.
+- **Power and water arrive in Phase 4, so Phase 3 cannot wait for them.** Both specs say a lot needs road,
+  power and water to start building; taken literally, every Phase 3 city would sit frozen. The requirement now
+  lives behind one data flag (`requiresUtilities`), **off** in Phase 3, so a lot needs **road access + demand
+  only**; Phase 4 turns the flag on and the same rules apply without a rewrite. This is a sequencing decision,
+  not a change to the rules.
+- **Phase 3 brings its own minimal demand.** The approved model is `population-demand.md` (Phase 7), so Phase 3
+  grows buildings on a simple stand-in (sandbox: demand on; classic: a small rule) behind the same interface the
+  real model will implement. The stand-in is named in the phase plan so it cannot be mistaken for the real one.
+- **Buildings use our own simple parametric forms until the catalogue.** Phase 3 must not touch the American
+  Hometown models (`src/models/**`, `src/data/americanModels.json`); it draws its own parametric house / shop /
+  office / factory shapes, and Phase 13 replaces them with catalogue detail.
+- **Phase 3 is split into six one-session pieces** (P-3.1 zone data and the rectangle brush → P-3.2 the other
+  brushes and zone rules → P-3.3 lots → P-3.4 grown buildings → P-3.5 placed buildings → P-3.6 phase finish),
+  listed in `docs/phases/phase-3.md`.
+
+## 2026-11-16 — Roundabout arms get their crosswalks, and the wide-road junction offset stays a road-shape question (C-2.6b, unreviewed)
+
+- **The spec wins over the old paint rule.** `junctions.md` says "crosswalks on every arm except
+  highways", and a roundabout is still a junction; the earlier C-2.3 test that asserted *no* paint on a
+  roundabout was removed with its reason. Every non-highway arm of a roundabout now gets a zebra that
+  starts outside the ring (radius + 0.5 m), shifted with the arm's drawn band exactly as a plain
+  junction's is. A large roundabout on short arms can show none: there is no room outside the circle.
+- **The junction asphalt offset for a two-cell road is not a paint bug, and is left alone.** A
+  two-cell road covers exactly the two cells it claims, which sit on one side of the graph line, so
+  `edgePath` draws its band half a cell (4 m) off the node line; two wide roads therefore cross at the
+  corner of their bands. The only honest fix is to recentre the drawn band on the graph line, which
+  would move every two-cell road off the cells it claims and put asphalt over blocked cells — a
+  road-shape decision with a save-format cost, not a paint fix. Recorded with pictures in
+  `docs/reviews/f-2.6b-for-claude-review.md` §2 for the owner to decide in a later phase.
+- **"Tested (Phase 2 slice)" means the phase's own rules, with the rest named.** The four Phase 2 specs
+  are marked tested; rows that belong to a later phase (wear, Wrecked, traffic control, grown-building
+  refunds) are listed in `docs/specs/README.md` so nothing is silently missing. One rule is not
+  enforced at all and is marked REVIEW in the spec: `msg.junctions.onBridge` — a junction on a bridge
+  deck builds like any other; it belongs with Phase 11 traffic.
+- **The 60 fps bar is measured on hardware, not in the hidden preview pane.** When the app's preview
+  tab is not in front, the browser reports the page hidden and pauses `requestAnimationFrame`, so a
+  sample never finishes there. A headed Chromium on the same machine and GPU is a real hardware
+  render and is used instead (Apple M4, 384 map, high quality: 60 fps, the vsync cap).
+
+## 2026-11-16 — A drag's own options carry the steep override, and a roundabout clears lamps by its radius (F-2.6 fixes, unreviewed)
+
+- **The steep override belongs to the drag, not only to a height design.** Shift+V is a choice about the whole
+  stretch being drawn, so it now lives on `RoadPlanOptions`; the grade check accepts it from the drag's options
+  **or** from the height design. Before this, the default "follow ground" profile produced no design line at all,
+  so the override silently did nothing and a legal-to-override road was refused as too steep. The override limit
+  (15 %, ×2 price) and every refusal text are unchanged.
+- **A roundabout's clear space is its own radius.** Street lamps were kept 9 m from a junction centre, which is
+  fine for a plain crossing and far too small for a 28 m roundabout; lamps stood on its carriageway and island.
+  A node with a roundabout record now refuses lamps within that size's radius (plain junctions keep 9 m).
+- **Player feedback never covers the panel it belongs to.** The undo/build toast and the > 10-tile bulldoze
+  confirm bar were drawn over the open tool panel (the toast covered the confirm buttons). Both now sit at the
+  top centre, under the HUD: toast 4.6 rem, confirm bar 8.4 rem. This is a layout rule, not a per-screen fix.
+- **The Bulldoze panel describes the tool it has.** Its hint and armed line now name roads and the drag box as
+  well as buildings; the English text changed, Sinhala and Tamil stay as they are until the MVP.
+- **The browser suite must not test an old build.** `playwright.config.ts` builds and serves `vite preview` with
+  `reuseExistingServer: true`; a server left by an earlier session keeps serving the previous build and turns
+  correct code into red tests. Stop the port's server before the final gate. Left as a note for C-2.6b (changing
+  the config is a review decision, not part of this piece).
+
+## 2026-11-16 — Link to the city (Q5 follow-up): one road entrance per map, and a warning that never refuses (owner answer in chat, 2026-11-16; built by Freebuff, unreviewed)
+
+- **Owner's answer to the question the spec left open.** The 2026-11-15 decision says "new cities start with a
+  road built from the map's `edgeConnections`", but every map's connections were **water only**, so there was
+  no road to start from. Asked with three options, the owner chose: **add one road entrance per map** — placed
+  on the map edge nearest `startHint`, with our own label (`map.edge.countryRoad`, "country road"), and build
+  the starting street from it to the start cell.
+- **The entrance says WHICH edge; the road leaves on the start cell's row.** A straight run along the grid is
+  what a new city should look like, so the starting road leaves the named edge on the start's own row (or
+  column) rather than at the entrance's exact fraction.
+- **If that edge cannot reach the start, the nearest edge that can is used.** Checked in play, three of the
+  four maps have a *cliff* (tea-slopes) or a *lake/sea wide enough that no bridge fits* (twin-lakes,
+  coral-bay) between their named entrance and the start. A city that started unlinked would be stuck with the
+  warning for ever, so the road comes in on the nearest edge it can; the named entrance is always tried
+  first. The chosen edge is not stored — the road's own nodes show where it comes in.
+- **"Linked" is read from the live graph, never stored.** A road is linked when it can be walked through the
+  graph to a road with a node on the map's outer ring; junctions and roundabouts carry the walk (every arm
+  meets at the node). Bulldozing the only link unlinks the rest on the next look, and a loaded save answers
+  exactly as the city it was saved from did (the road is an ordinary edge, so **no save version change**).
+- **The warning is a warning.** `msg.roads.notLinked` ("Not linked to the city yet") sits in the pill beside
+  the length and price, while hovering and while dragging; the road still builds and pays as usual, and the
+  text goes as soon as the road touches the linked network. An empty city has nothing to link to, so it never
+  warns.
+- **The starting road is the map's, not the player's action:** one ordinary edge of `roads.json`'s
+  `startingRoad.typeId` (street), free, not an undo step, and it cuts the trees under it like any road.
+
+## 2026-11-16 — A road end is the road's own width (owner decision; built by Freebuff, unreviewed)
+
+- **No pads at the sides of a road end.** The owner first asked for a paved end and then, seeing it in play,
+  asked for the side pads to go ("it makes the road seem unusual"). A free end is now closed by a kerb strip
+  across the road, exactly its own width: kerb top, a face down to the grass, and nothing wider.
+- **The turning head and its data are deleted**, not hidden: `turningHeadOutline` in `roadLook.ts`, the head
+  loop in `roadMesh.ts`, and `turning.headLengthMeters / noseMeters`, `look.turningLook` from `roads.json`.
+  Dead look data is a trap for the next session.
+- **The C-2.5 turning-circle rule stays.** `turningCircles` still gives every dead end its radius (a U-turn
+  needs the room); nothing visual uses it any more, and the unit tests keep it honest.
+- **No dark line across an end.** It read as a black bar in play; the kerb alone closes the end.
+
+## 2026-11-16 — Every flat or walled strip is wound to the way it should face (owner report; built by Freebuff, unreviewed)
+
+- **A face's winding, not its normal, decides its light.** The road is one merged mesh drawn with
+  `THREE.DoubleSide`, and three.js turns a back-facing triangle's normal over in the shader. A strip pushed
+  with one fixed index order therefore gets lit as if it faced **down** on one side of the road: that is why
+  the kerb was cream on one edge and black on the other (owner report 2026-11-16).
+- **`facingTriangle(a, b, c, nx, ny, nz)` is the rule now** for anything built by hand: it winds the triangle
+  so its face points along the normal the data wants (up for a kerb top, the inward normal for a kerb wall),
+  whichever way the points came in. Kerbs, kerb walls and the pad's kerb ring use it. Zero-area triangles are
+  dropped rather than pushed with a meaningless winding.
+- **A dead-end pad is built on the asphalt as drawn, not on the graph line.** A two-cell road's band sits
+  half a cell (4 m) to one side of its node line (`edgePath`), so a pad on the line left a wedge of apron on
+  one side and none on the other. The pad now takes its centre and direction from `edgePath`, the same line
+  the band uses, so the two can never disagree. One-cell roads are unaffected.
+
+## 2026-11-16 — A dead end is a kerbed head with a paved apron (owner report; built by Freebuff, unreviewed)
+
+- **The owner asked for the reference picture's road end**: a wide, kerbed, stone-paved pad instead of a road
+  that just stops. The plain asphalt disc (F-2.5 bulb) became a **head**: it flares out from the road's own
+  half width over `turning.headLengthMeters` (6 m, **PROPOSED**) and rounds off past the end point.
+- **The outline is anchored to the road, never across it.** The flare starts at exactly the road's half width
+  and widens forward, so the head can never cut a road in two, and its length is clamped to the road's own
+  length minus the radius, so two heads on a very short road cannot reach each other.
+- **The end is square** (owner decision, 2026-11-16, after seeing the first round nose). The pad flares out
+  and then runs straight on for `turning.noseMeters` (4.5 m, **PROPOSED**) and closes with a square front; it
+  is still as wide as the turning circle, so a U-turn still fits at the widest part.
+- **A stone apron sits inside the kerb** (`look.turningLook.pavingWidthMeters` 1.5 m, `pavingColor`,
+  `pavingMix` 0.6), with a dark edge line where it meets the asphalt: that is what makes the end read as a
+  paved place. All of these are **PROPOSED** look numbers; nothing about price, graph or saves changed.
+- **Still derived from the live graph, still laid on the ground.** The head comes from `turningCircles` like
+  before (no stored state), and its asphalt and kerb follow the ground under each of their own points, so the
+  F-2.5 hillside fix holds. It is merged into the one road mesh: no new draw call, no per-frame work.
+
+## 2026-11-16 — The road's own look (F-2.5), and the turning-circle bulb on a hillside (owner report; built by Freebuff, unreviewed)
+
+- **All look numbers live in `roads.json` `look`.** Lamp spacing (24 m, the spec's number), lamp sizes and
+  colours, kerb width and height, paint widths and colours, the bay ticks and the far-zoom edge colour are
+  data. The lamp, kerb and paint sizes are **PROPOSED** look values; only the 24 m spacing comes from the spec.
+- **The furniture is merged into the one road mesh.** No instanced meshes, no second draw call and no
+  per-frame work: a lamp is a handful of quads in the same buffer as the asphalt. `?quality=low` drops the
+  lamp arms and heads, the kerb walls and the bay ticks, because the spec asks for a cheaper low quality.
+- **A surface only tints its road's own colour.** Asphalt leaves the type colour untouched; the other five
+  pull it towards their own colour by a data `mix`, so two types of the same surface still differ. Cosmetics
+  only, no price — the roads spec calls the surface a cosmetic option. **Repaint of an existing road is not
+  built**: the spec says "with Repaint for existing roads" but gives no rule for an edge the upgrade and
+  bulldoze paths also touch, so it was not guessed (question in `docs/reviews/f-2.5-for-claude-review.md` §6).
+- **Lamps stay off structures and out of water and junctions.** A bridge and a viaduct already carry a
+  railing; a lamp on one raised geometry above the deck and broke the F-2.4 look tests. The spec's rule is
+  that a lamp must not float over water, so the check is `lampSpotAllowed` with a 9 m junction clearance.
+- **"Undone: Road" is our wording** (`toast.undone` = `Undone: {name}`, the name from the command's own
+  label key). The phase row wrote "Undone: road"; the command label is capitalised, so the toast is too.
+- **The turning-circle bulb follows the ground, not the highest point under it (owner report 2026-11-16).**
+  The first version drew one flat disc at the highest ground under the whole bulb, so on a hillside the
+  downhill half hung in the air; its rim was also flat paint raised by the kerb height with no wall. The
+  bulb now uses the same rule as the road band — each of its own points takes the ground under it — and sits
+  at the deck height on a level or constant-grade road. It has a kerb ring, an inner kerb wall on High and
+  an outer face down to the grass, so it reads as a paved road end rather than a floating ring. This is a
+  **look** change only: the C-2.5 geometry (radius, which nodes get one) is untouched. The 2.5 m extra
+  radius is still **PROPOSED**.
+
+## 2026-11-16 — Bulldozing with a box, and what a roundabout's centre means (C-2.5; built by Freebuff, unreviewed)
+
+- **One removal core for a click and a box.** `planRoadRemoval` in `src/engine/roads.ts` takes the set of
+  cells to clear, cuts every road that crosses them, rebuilds the kept pieces (structure and levels kept),
+  prices the removed stretch, applies the road refund rule (100 % same day, 50 % later, none in Sandbox),
+  and returns the whole edit as one plan. The single click and the C-2.5 drag box both go through it, so
+  the two can never disagree, and one box is one undo record.
+- **A box that contains a building or scenery is refused as a whole** (`msg.place.blocked`), not skipped
+  over. The spec does not say what a box over a house should do; leaving a house standing in a hole that
+  the player asked to clear felt worse than refusing, and a bulldozer that quietly spares things is how
+  players lose trust in it. Open for the owner to change.
+- **More than 10 road tiles asks once.** The spec's "confirm for drag-box over > 10 items" is applied to
+  the road tiles the box will actually remove (`BULLDOZE_CONFIRM_TILES`), shown with the total refund.
+- **A roundabout's centre cell is not cut when the bulldozer takes the roundabout.** The record is what a
+  roundabout *is*; the arms meeting there run over the centre cell. Removing the record must leave the
+  arms joined at a plain junction (exactly what the roundabout tool's own Remove does), so that cell is
+  skipped by the cut and the refund is the roundabout's own `builtCost` plus nothing for road tiles.
+  Found while playing: the first build cut all four arms and left the picture looking fine with a broken
+  graph underneath.
+- **Turning circles are derived from the live graph, never stored.** `turningCircles(world)` lists every
+  node with exactly one edge and its radius (half the road's width + `roads.json` `turning.extraRadiusMeters`).
+  A removal therefore can never leave a floating circle, and a new dead end always gets one. The radius
+  **2.5 m is PROPOSED**; F-2.5 draws the bulb and the owner can judge the size then.
+- **Replace / Repaint is not built, on purpose.** The approved `bulldoze-undo.md` has no rule for a box
+  that covers only part of another road type, so nothing was guessed; the question is in
+  `docs/reviews/c-2.5-for-claude-review.md` §6 for the owner.
+
+## 2026-11-16 — A crosswalk starts at the asphalt, not at "half the widest road" (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** white stripes inside the crossing, stripes floating off it, and a tilted band where a
+  curved road joined another (owner screenshot of three junctions).
+- **Cause:** the walk began at half the widest road's width from the **node line**. A two-cell road is drawn
+  half a cell to one side of that line, so its asphalt reaches 4 m further on one side than the other; and a
+  curved arm's band used the straight line to its far end instead of its tangent.
+- **Rule now:** each arm's walk begins past the **drawn band of every other arm** (sampled across the arm's
+  full width) plus `crosswalk.startMeters`, and follows the **tangent** at the node. Paint only — no junction,
+  price or save rule moved.
+- **Consequence accepted:** the junction's asphalt is itself offset when a two-cell road meets it (the F-2.2
+  half-cell band shift), so the four walks frame an offset rectangle. Fixing that means moving the asphalt,
+  not the paint, so it is left for the owner to judge in play (`REVIEW:` in
+  `docs/reviews/crosswalk-placement-fix.md`).
+
+## 2026-11-16 — Two decks must clear each other by 6 m (owner report: bridges colliding)
+
+- **What the owner saw:** two bridges built across the same water crossed in one spot, with both decks and
+  their railings cutting through each other (a jumble of torn triangles at the crossing).
+- **Cause:** the C-2.4 check refused two structures only when their decks were within **1 m** of each other.
+  A second bridge held **between 1 m and 6 m** above the first was therefore allowed, and the upper deck,
+  its fascia and its railing ran straight through the lower one. The check also only looked where the two
+  straight centre lines crossed, so an **L corner** landing on another bridge (and the arc piece of an L,
+  which skips the check) went unnoticed.
+- **The rule now:** any deck may cross another only when the surfaces are at least **6 m** apart — the bridge
+  clearance in `structures.json`, the larger of the two structure clearances. Between 0.5 m and 6 m the drag
+  is refused with the new `msg.structures.bridgeClearance` ("Two decks need {metres} m between them to
+  cross. Raise one of them, or leave a gap."); within 0.5 m it is the old `msg.structures.sameLevel`.
+  A **join** at another structure's end node is not a collision, so a bridge can still grow from a bridge's
+  end, and dragging along a bridge (the replacement path) now runs the same check.
+- **Where it is checked:** on the **cells the road claims**, not on the two centre lines, so every shape
+  (straight, L, arc, pencil) and every gesture (a corner landing on a deck) is covered by one rule.
+- **Not changed:** prices, the save format and the renderer. An **existing** city that already has two decks
+  cutting through each other keeps them; bulldozing one tile of either bridge and redrawing it is the way out,
+  because drawing at two nearly the same heights is now refused.
+
+## 2026-11-16 — A corner tighter than the road is wide is a square corner (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** wide roads ended in a circle. The cause was not art: a "Straight (L)" drag that ends one cell off its line rounded its corner with a radius shrunk to fit the 8 m leg, so a 16 m road curled through an 8 m arc and closed on itself.
+- **Rule:** the corner is rounded only when the radius is at least the road's own width. Below that the two legs run straight into the corner and meet there (the same path a corner that lands on another road already takes). Data-driven: no new number, it uses `widthCells × cell size`.
+- **Rejected: refusing short-legged Ls.** A drag that ends a cell off is normal play; it should build, and a square corner is honest about what the two legs are.
+- **The join patch is now the outline of the roads' own end corners** (convex hull) instead of a disc of the road's half width, which stuck out past a bend. No rule depends on it.
+
+## 2026-11-16 — The road hover outline follows the footprint, not the cursor (owner report; built by Freebuff, unreviewed)
+
+- **The complaint:** a wide road's green square looked off-centre, and a two-cell road can never be centred on the cursor — it claims whole cells, so the cursor always sits on one corner of its 2 x 2 block.
+- **The fix is the outline, not the rules.** The faint grid is now the marker grown by one cell on every side: 3 x 3 around a one-cell road, 4 x 4 around a two-cell one. Drawn that way the marker is always in the middle of it, and the owner's earlier rule (wide roads sit on a 2-tile block, `roadBlockStart`) is untouched.
+- **Rejected: moving wide roads to follow the cursor.** It would let a 4-lane road sit between the tiles of 1 x 1 roads, and it would have to change what the press builds, not just what is drawn.
+
+## 2026-11-16 — Piece F-2.4: the look of a bridge, a pier and a portal (built by Freebuff, unreviewed)
+
+- **The renderer reads the style, it never chooses it.** `roadMesh` calls `waterRunAlong` and `bridgeStyleForSpan` from `src/engine/structures.ts` — the same two calls the planner makes — so a beam, arch or cable bridge can never disagree with what the pill says.
+- **An arch is drawn as an arch under the deck.** Two ribs spring from the water at the banks, rise to 0.9 m below the deck at midspan and carry it on posts every 16 m. Trying to show an arch *above* the deck would be a different bridge type; from the game's 3/4 camera the ribs read as a low arc, which is honest.
+- **Cable-stayed spans get two pylons at a third and two thirds**, 18 m tall, with cables every 12 m within 72 m of each tower. Both numbers are art data in `structures.json`, not rules.
+- **A portal is a frame plus a dark mouth and two wing walls.** Nothing is cut into the terrain, so the mouth is a shaded face; that keeps the tunnel rule (deck below ground) untouched while still reading as an entrance.
+- **A pier is a shaft with a wider cap and footing.** Simple boxes; no chamfer at this art budget.
+- **A two-cell road's drawn band is half a cell off its line** — so the renderer now tests water across the road's whole width, not just under the line. This fixed a real C-2.4 bug: a boulevard bridge was drawn following the ground, with no level deck. Rules, prices and saves are unchanged.
+
+## 2026-11-16 — Piece C-2.4: bridges, viaducts and tunnels (built by Freebuff, unreviewed)
+
+- **A structure is a property of the road edge, not a separate object.** `RoadEdge.structure` holds `bridge`, `viaduct` or `tunnel` (null for a plain road); the deck height lives in the existing `levels` array as `profile: 'level'` with both ends equal. One command builds it, one undo removes it, and the save only gains that one field (version 3 → 4, migration fills null).
+- **Choice order is fixed and lives in `planBetween`:** below ground and level ⇒ tunnel (and water below ground is still `tunnelWater`, never a bridge); water ⇒ bridge; a level fill of 4 m or more ⇒ viaduct. That order is why a tunnel under a river is refused instead of silently becoming a bridge, and why a level road over water is a raised bridge rather than a viaduct.
+- **Bridge style follows the span, not the road type.** Beam up to 64 m, arch up to 128 m (1,000 residents), cable-stayed up to 256 m (10,000 residents); the longest run of water under the drag is measured every 2 m and compared with the road type's own maximum, which still refuses with `msg.roads.spanTooLong`. Art for arch and cable shapes is F-2.4.
+- **Prices:** a structure pays the normal price, then × 3 (bridge, `structures.json`) on its water tiles only, or × 4 (viaduct) and × 6 (tunnel) on every tile. Grade counts as 0 for a structure, because a deck is level by definition — so a bridge is never charged for climbing.
+- **Structures do not make junctions.** Roads passing over or under each other skip the junction pass entirely; two structures meeting at the same height are refused with `msg.structures.sameLevel`, and a road may build through cells that only a structure claims (it passes underneath).
+- **Clearance 6 m, navigable 12 m unused.** The spec's 12 m navigable clearance is in data with no reader yet, because the game has no navigable channels; the harbour step will read it.
+- **Replacing a bridge is one drag, one command, one undo.** Dragging along an existing bridge keeps the road type, replaces the span, and charges only the difference (nothing when the span is unchanged).
+
+## 2026-11-15 — The road surface: a full-width band, joined at the point (supersedes the cell version below)
+
+- **Why it changed twice in one day:** the owner first asked for the road to fill the tiles it occupies (it was a narrow ribbon half a cell off the grid), then asked for bends and diagonals to stop looking like stairs. Those two cannot both be true — a surface that fills whole tiles *is* a staircase on a diagonal — so the build keeps the band and makes it line up with the tiles instead.
+- **What the band does now:** it runs down the middle of the claimed cells and is **exactly as wide as them** (8 m for a one-cell road, 16 m for a two-cell road, where it used to be 1.2 m narrower). On a straight road the drawn edge is therefore the tile edge. Curves and diagonals stay smooth.
+- **The end extension follows the drawn line, not `from`/`to`.** `edgePath` samples an edge from its low end to its high end, which is not always the order the edge was built in; the first version matched the free/joined test to `edge.from` and `edge.to`, so half a cell of road was added at a joined end and missing at a free one (found by the owner's 3 x 3 ring: the fill road stopped in the middle of the hole). The band now works out which end of the sampled path belongs to which point and extends only the free one.
+- **Free ends reach the tile edge.** A road end with no other road on it is extended half a cell along its own direction, so the surface covers the whole end tile instead of stopping at its middle (the old "ends look half a tile short" finding). A joined end is not extended — the join patch covers that area instead, so nothing spills onto a neighbouring tile.
+- **Joins are a round patch at the point.** Where two or more roads meet, the best road there draws a disc of its own width over the point. This closes the corner at any angle and replaces the old cap that was drawn at both ends of every edge and flickered as a black disc (RT-09); it is also drawn only once per point, not once per road.
+- **Owner decision, 2026-11-15: smooth roads.** Both looks were built and shown side by side; the whole-tile surface reads as stairs on a diagonal, so it was dropped. The known cost of the choice: on a diagonal or a curve the band covers the claimed tiles only partly, and a little grass shows at the steps. Kerbs and corner art in 2.5 can soften the band further without changing this decision.
+- **Not changed:** which cells a road claims, prices, refusals, the graph, the save format, the hover preview.
+
+## 2026-11-15 — The road surface was drawn from the cells it claims (FIRST ATTEMPT, replaced above)
+
+- **What the owner saw:** the road "is not in with the tile", and where it curved "the tile is filled half only", so the claim and hover squares read as half filled. The surface was a ribbon on the centre line: half a cell off the grid, starting and ending at the middle of the end tiles, and narrower than the cells it owns.
+- **What it is now:** one **full-cell quad per claimed cell**, coloured by the best road at that cell, so the drawn road and the tiles are the same thing. The quad splits on the same diagonal as the ground mesh, which keeps the surface parallel to the terrain triangles under it (RT-10) and means hills cannot poke through.
+- **Junctions:** a cell claimed by two roads is drawn once (higher `upgradeRank` wins, then the lower edge id). The round end caps and their `CAP_SIDES` fan are gone, so the flat black disc at joins (RT-09) cannot come back, and a free road end now reaches the edge of its tile instead of stopping at its centre.
+- **Raised roads:** a level or constant-grade road is drawn at its deck height and gets a plain bank from the deck down to the ground on every side that faces open ground; between two raised cells no wall is drawn. Wall and bank art is still 2.5.
+- **Consequence to accept:** a diagonal or curved road is a **staircase of whole tiles**, not a smooth band. That is the price of the surface matching the grid the player sees (claims, refusals, hover square); kerbs and corner art in 2.5 can round the look without moving any cell.
+- **Not changed:** which cells a road claims, prices, refusals, the graph, the save format, and the hover preview (it already drew the claimed cells). No number moved.
+
+## 2026-11-15 — Piece F-2.2: the road panel's settings row (built by Freebuff, unreviewed)
+
+- **One row, four groups, the same for every shape.** Shape (4 buttons), height profile (3 buttons), the level stepper and the sides sit in the panel's existing settings row (`.road-settings`, `data-testid="road-settings"`), styled like the terrain panel's Size / Strength / Edge row. The row's groups wrap, so at 375 px the panel stays inside the screen (checked by a browser test).
+- **Buttons, not more cycling keys.** C-2.2.4 made the keys cycle; the panel shows the three shapes / profiles / sides at once with the current one pressed (`aria-pressed`), because a cycle button cannot tell you what the other choices are. **G**, **V**, **M** and **Shift+M** are unchanged and now keep the pressed button in step, since both read the same state.
+- **The group keeps the old test id.** The row used to hold one button with `data-testid="road-shape"`; the group now carries that id and each shape button has `road-shape-<id>`. The older browser tests look for the text inside the group, so they still pass without being rewritten.
+- **The stepper stays shut outside Level.** It reads the profile and is disabled in Follow ground and Constant grade with a tooltip saying why, instead of silently doing nothing (that is C-2.2.4's rule, not a new one). The click modifiers are read from the button event, so a click is 5.4 m, Shift 1 m, Alt+Shift 0.5 m — the same three steps as PgUp / PgDn, Shift and Alt+Shift.
+- **The stepper shows the offset, not the absolute height.** "+5.4 m" is what the buttons change (the level height relative to the ground under the drag's start). The absolute height is already in the pill ("level 12.6 m"), and only the plan knows the ground under the start, so the panel does not compute it.
+- **The side view is a picture of numbers the plan already sends.** `RoadProfileSketch` draws two paths in a 96 × 32 box: the road line (flat for Level, leaning by `gradePercent` for Constant grade) and a dashed ground line that leans the other way by `cutMeters` / `fillMeters`, so a level road cut into a hillside reads as one. It appears only when the plan actually reports a cut, a fill or a grade over 1 % — a bare line on flat ground read as a divider while playing, so it is hidden there. It is capped (8 px of cut/fill, 8 px of lean) so the little sketch never draws outside its box, and it invents no rule — no geometry, no prices, no heights.
+- **The panel is wired, not given rules.** `GameScreen` gained `chooseRoadProfile` / `chooseRoadSide` / `setLevelExact` beside the existing cycling callbacks and passes them down; `window.__terraRoad` gained `setProfile` / `setLevelOffset` / `setSide` next to the getters C-2.2.4 added. No file under `src/engine` changed, and no road is planned, priced or saved differently.
+- **A road end one cell away is still a join (F-2.2-B03, engine change, after the owner played it).** `snapAtPoint` only looked at roads on the pointer's own cell, so a drag that started on the empty cell *between* two road ends found nothing and the "fill" it built touched neither road — the owner's report that the gap could not be closed in the same direction. It now also accepts a road point on an **adjacent** cell within one cell + 0.5 m (`touchingNode`); a point two cells away is never taken, so roads are still joined by drawing to them, not by drawing near them. When both ends of a drag snap to the **same** point (pressing in a gap, then dragging onto one of the two ends) `planRoad` gives the start the other end it touches, because the drag would otherwise be 0 m long and refused as "too short". Numbers, prices, the 8 m minimum and the save format are untouched.
+- **Not built, on purpose:** the surface picker (2.5); wall and bank art (2.5); an undo record for a profile or side change (the profile is only read when a road is drawn, so there is nothing to undo); bridges, viaducts, tunnels (2.4); junctions (2.3).
+
+## 2026-11-15 — Piece C-2.2.4: Height profile, level stepper, steep override, side treatment (built by Freebuff, unreviewed)
+
+- **One design line per drag.** The profile is chosen once per drag, not per stretch: `planRoadShape` works out where the whole drag would run, and every piece (a straight leg, the corner arc, each pencil stretch) is then planned against that line. `follow` is the old path exactly — the design line is `null` and nothing below runs — which is why follow-ground roads behave and cost as before.
+- **Level = ground under the drag's start + the stepper.** Absolute metres above sea level, written to `RoadEdge.levels` as `[from, to]` (equal for a level road). This is what the stepper moves, so a level road's height no longer depends on the terrain along it: the pill says "cut N m · fill N m" instead.
+- **Constant grade = one tilted plane between the drag's two ends' ground heights.** Over an L or a pencil the ends are still the drag's ends, so the legs carry different grades and the steepest leg is the one the limit and the override apply to. The alternative (a constant grade measured along the path) was rejected: it needs the pieces' lengths before the pieces exist, and it would make an L's grade disagree with the two points the player picked.
+- **A cut is refused; a fill is allowed.** A design more than 0.3 m below the terrain is `msg.roads.belowGround` with the offending cells red — cutting and tunnels are step 2.4. Filling is built and drawn: the mesh puts a plain bank from the deck down to the ground on both sides so a 5.4 m level road does not float. Consequence the owner should know: on a hillside a level road can go downhill only until 2.4 arrives.
+- **The steep override (Shift+V) raises the limit for every type and costs ×2 — but only above the type's own limit.** A flat road with the override on costs exactly the same as without it, and the multiplier is applied after the existing slope-cost table, so the price never depends on which was applied first. Both numbers live in `roads.json` (`steepOverridePercent` 15, `steepOverrideCostMult` 2).
+- **V is taken by the armed road tool.** `tools.yard` already owns V and the first binding wins, so the profile cycle cannot live in `hotkeys.json`; the keydown handler intercepts V before the action lookup, only while a road tool is armed, and hands it back to the Yard panel everywhere else. `road.profile` stays in `hotkeys.json` for display only.
+- **Side treatment is data, not art.** `M` / `Shift+M` write `slope` / `wall` to both `sideL` and `sideR` of every edge of the drag, so the choice is saved and a later update can draw it. `auto` writes nothing, which keeps old saves and existing roads spelled the same. The mesh bank is deliberately identical for all three choices.
+- **Stepper steps are the owner's:** 5.4 m (one floor of a building), Shift 1 m, Alt+Shift 0.5 m, clamped to ±7 steps each way (`maxLevelSteps`), the same 7 levels the viaduct notes use. In grade or follow profile the stepper does not move anything and says so in the pill (`road.preview.levelOnly`) rather than silently doing nothing.
+- **Save format unchanged.** `profile`, `levels`, `sideL` and `sideR` were already in the saved edge; no version bump, and old saves load with `follow` / `auto`.
+- **Not built, on purpose:** cutting, bridges, viaducts and tunnels (2.4); crossings and junctions (2.3); the panel's shape/profile/level buttons and a side-view drawing in the pill (F-2.2 — the state is exposed on `window.__terraRoad` for those buttons); wall and bank art (2.5); undo of a profile change (the profile is only read when a road is drawn).
+
+## 2026-11-15 — Piece C-2.2.3: Pencil Curve (built by Freebuff, reviewed by Claude)
+
+- **The trail is the road.** Pencil Curve is the fourth shape (**G** cycles Straight → Free → Arc → Curve). Press, drag freely, let go; what you dragged becomes one road. Before it becomes a road the trail is tidied: points closer than one cell are dropped, it gets two gentle averaging passes with both ends held exactly where you pressed and let go, then it is cut into stretches of about 16 m. Each stretch is a straight line when the trail is straight there, otherwise an arc through the point in the middle of the stretch. A stretch that strays more than 2 m from its line or arc is split in half and refitted, so a real corner gets its own small stretch instead of being smoothed away. All the numbers live in `roads.json` under `pencil`.
+- **The road is a chain of ordinary edges.** Each stretch goes through the existing `planBetween` (so house, water, steep, 8 m minimum, money, off the map, snapping and the "already there" rule behave exactly as for straight roads) and the stretches are joined with `combinePlans` (one price, one undo step, redo, trees counted once). `RoadEdge.curve` is still a point ON the arc, so **the save format is unchanged** and older saves load as before.
+- **The minimum radius is judged on the trail itself, not only on the fitted arcs.** Reason: a 90° corner drawn at one-cell steps would otherwise be built as two straight edges meeting at a sharp point, and no radius check would ever see it. The rule now measures the smallest circle through three points in a row of the smoothed trail and refuses with `msg.roads.tooSharp`, with the tight bend the only red cell. The fitted arcs are checked again by `planBetween` as a second guard. Consequence to know: **smoothing widens a bend slightly**, so a trail drawn just under the limit can pass.
+- **A self-crossing trail is refused** (`msg.roads.invalidShape`, red at the crossing). This includes a trail that comes back to where it started: the closing move counts as running into itself. Drawing out and straight back along the same line is refused too. If the owner wants "out and back" to build the first half, that is a later decision, not a guess made here.
+- **Only the two ends of a trail join the road network.** The joints between stretches stay free points, because a road is only cut by a junction (step 2.3). So a pencil road can start and end on existing roads, but crossing a road mid-trail is still the interim "a road is in the way" refusal.
+- **What the player sees.** The pill during a drag reads like an arc's: metres, price, "turn N° · radius N m". A refused trail keeps its metres and price (F-01), with red only where the fault is. The price of a trail whose stretches could not be priced is estimated from its fitted length, so the pill never goes blank.
+- **Every fitted stretch is at least as long as the smallest road (8 m).** Smoothing pulls the last trail point toward its neighbour, so the final stretch could come out at 6 m, and the 8 m minimum would then refuse the whole drag (Claude review F1). The fitter now drops the anchor before the last one while that would happen, so the last stretch takes the stub in. Proven by test: with the rule switched off the review's 11-tile staircase trail builds nothing; with it the road builds.
+- **Guard rails.** The trail stops growing at 512 points (about 4 km) so a runaway drag cannot slow the game; it refuses nothing, the road just stops following the pointer. Shift does nothing in pencil mode (it still snaps the other shapes to 15°).
+- **Pencil corners must be rounded.** A corner drawn as two straight runs is refused as `tooSharp` (its trail bend is 8.6 m against a Street's 12 m). This matches the rule rather than being a bug; rounding such corners automatically is offered as a follow-up, not built.
+- **Not changed:** no road price, catalogue number, save version, or spec text. `roads.md` aspect 5's "Curve is a pencil tool" line is built but not yet marked "built/tested"; that happens at step 2.6 like the other aspects.
+ Plain language.
 
 ## 2026-11-15 — Piece C-2.2.2: Arc, minimum radius, rounded L corner, and the C-2.2.1 fixes (Claude)
 
@@ -407,3 +1929,483 @@ The Phase 0–2 specs were approved later the same day (see above).
 - **Clean diagonal band.** `segmentCells` no longer takes every cell within 6 m of the line (a 3-cell-thick band at 45°). It walks the centre line (`lineCells`): axis roads stay one cell wide; other angles are a thin edge-joined staircase (one cell per step), the same whichever way the road is drawn. Wide roads add their one extra row as before (PROPOSED).
 - **One Tough number (owner confirmed 1.25):** `modes.json` now has `buildCostMult` (Sandbox 0, Classic 1, Tough 1.25) used by roads AND terrain tools; the old `roads.json modes` and `balance.json terrain.modes.toughCostMult` are gone. Terrain Tough prices drop from x1.5 to x1.25; the terrain test was updated.
 - **Chip hover bug fixed once:** `button.chip.active` and `button.terrain-tool.armed` keep their dark fill under hover/focus in every panel (rule right after the global hover rule in `styles.css`; test `src/styleTest/chipHover.test.ts` plus a browser hover check).
+
+## 2026-11-15 — Piece C-2.3 built: junctions and roundabouts (Freebuff, unreviewed by Claude)
+
+- **Junctions are derived, never saved.** A junction is any road node with **three or more arms**; nothing
+  is written for it. Only **roundabout records** are saved (`SavedRoadNetwork.junctions`, one per node:
+  `{nodeId, kind:'roundabout', size, island, builtCost, builtDay, controls:{}}`). Why: a junction that is
+  stored can go stale the moment an undo or a bulldoze puts a road back in one piece, and the graph already
+  knows the truth. When a node is removed its roundabout record is pruned **into the undo change**, so
+  undoing the deletion restores the roundabout with it.
+- **Save version 2 → 3.** Migration key 2 adds `roads.junctions: []`. A version-2 save loads unchanged
+  (tested in `src/save/save.test.ts` and `src/engine/junctions.test.ts`).
+- **Crossing cuts register the arm that *leaves* the junction**, not the one that arrives: `unitDir(b, a)`
+  for a crossing, `unitDir(snap, other)` for a side snap. The 20° rule then measures the corner a driver
+  actually takes. Cuts are spliced into the old edge's chain of pieces, and the new span breaks at the same
+  points, so both roads share one node. A cut that lands on the span's own end reuses that endpoint (0.5 m
+  dedupe); without it the planner inserted a zero-length piece — found by the tests.
+- **J-03 — the 6 % junction-slope rule now applies to roundabouts only.** A plain junction inherits its
+  road's grade check (a street may legally climb 10 %, so a junction on it is legal; otherwise a legal road
+  could contain a junction the game refuses). Recorded in `docs/specs/junctions.md` aspect 3; the old
+  `msg.junctions.tooSteep` key is kept for the traffic and bridge pieces but is not used in Phase 2.
+- **Roundabouts: two sizes, three islands (owner decision 2026-11-15).** Small r 16 m, ◉ 4,000, 2,000
+  residents, no ramp arms; large r 28 m, ◉ 7,000, 4,000 residents, ramp arms allowed. Costs and unlocks are
+  **PROPOSED** (re-derived from the old approved medium/large rows); the old mini size is dropped and
+  aspect 19's table was rewritten in this piece (prep gap J-02). **J-07:** v1 gives both sizes 3–6 arms and
+  no separate `armsForSize` message — the 6-arm cap covers it.
+- **Removal = clicking the roundabout again** (owner rule), priced with the road refund rule:
+  100 % the same game day, 50 % later, using the stored `builtCost` / `builtDay`. **PROPOSED** until the
+  owner sees it in play.
+- **Snapping an empty cell.** On an empty cell only a neighbouring road **node**/end is a snap, never a
+  road *side*: otherwise a road drawn parallel, one cell away, would weld itself to its neighbour. A
+  perpendicular drag begun beside the middle of a road therefore stays 8 m away — recorded as a limit in
+  `docs/reviews/c-2.3-for-claude-review.md` §6.
+- **Pencil joints snap only within half a cell (4 m)** of a straight road line or node, while the trail's
+  own ends keep the strong end snap; this keeps a freehand trail that runs alongside a road from being
+  pulled onto it everywhere.
+- **Arc / curved edges are still cut-free.** Crossing a **curved** road, or cutting the same straight edge
+  twice in one drag, is refused with `msg.roads.crossingLater`. Splitting a curve needs the chain splice to
+  work on arc parameters — left for C-2.4 / C-2.5 rather than guessed at here.
+- **Test hook.** `window.__terraRoad` gained `junctions()`, `planRoundabout(nodeId, sizeId, islandId)` and
+  `commitRoundabout(...)`. They take a **node id** (not "the junction nearest the pointer") because
+  choosing one on the map is the F-2.3 panel's job; the panel UI itself is untouched by this piece.
+
+## 2026-11-15 — Bulldozing roads, one tile at a time (Freebuff)
+
+- **Bulldoze cuts the road, it does not delete an arm or a whole edge.** A click on a road tile removes
+  the stretch of every edge that claims that tile: an end tile shortens the road, a middle tile splits it
+  in two, a junction tile trims every arm and the junction node goes with it. Why: the owner asked for
+  single-tile removal, and a road is drawn along its centre line, so "the tile" is a stretch of that line.
+- **The clicked cell is projected onto each edge**, which handles axis roads, diagonals and wide roads
+  alike; the kept pieces are rebuilt from the same points with the type, curve, height profile, surface,
+  sides and build day carried over, so a level road stays level and a curved road stays curved.
+- **Kept pieces stop a hair (5 cm) inside the removed tile** and never re-claim that cell, so the tile is
+  really empty and a building or a new road can go there.
+- **Money: price of the stretch removed at the road type's per-metre price**, refunded with the road rule
+  (100 % same game day, 50 % later, nothing in Sandbox). One price per edge, summed for the click.
+- **One undo step per click**, restoring the exact graph and the money; undo is refused when something
+  now stands on the cells the road would take back (`msg.undo.blockedByLater`).
+- **Junction records prune themselves:** removing a node takes its roundabout record with it into the
+  undo change (the rule C-2.3 put in `RoadGraph.apply`), so undo brings the roundabout back.
+- **A road's end tile refunds about half a tile**, because a road's centre line stops at the tile centre:
+  an end tile is only half covered. Kept as it is (honest, and it matches what the road actually occupies)
+  and flagged to the owner; if the owner prefers a whole tile, change it here.
+- **Not in this piece:** a drag-box over several road tiles (belongs with C-2.5), refunding a
+  roundabout's own price through the bulldozer, and traffic/street furniture on the removed stretch.
+
+## 2026-11-15 — Piece F-2.3 built: the roundabout tool and its look (Freebuff, unreviewed by Claude)
+
+- **The popover replaces "size chosen in the bar".** `junctions.md` aspect 5 said the size is picked in the
+  toolbar; the owner's F-2.3 prompt asked for a popover opened from the junction itself, and the popover
+  is what was built. The reason: a size only makes sense together with one junction (its arms decide
+  whether a size is even allowed), so showing the price and the refusal beside that junction is clearer
+  than a toolbar setting the player must remember. Costs and unlocks stay in `junctions.json`.
+- **`roundaboutHover` is the only entry point for the preview.** It snaps the pointer to the nearest
+  junction (`nearestJunction`, `roundaboutPickReachMeters` 12 m) and then reports exactly what
+  `planRoundabout` says. The panel, the pill and the popover therefore cannot disagree with a click.
+- **Junction records now bump the render version.** `roundaboutCommand` changes the record map directly
+  (not through `RoadGraph.apply`), so `RoadGraph.markChanged()` was added; without it the ring and the
+  island were never drawn until some other road edit redrew the mesh — a real bug found by playing.
+- **Arms stop at the roundabout's outer edge.** The road band used to run through the junction to its node,
+  which painted four strips across the island. Each arm is now trimmed at `radiusMeters` when the node
+  holds a roundabout record, and the plain join patch is skipped there because the ring covers it.
+- **The ring is flat, in the best road's colour.** A raised carriageway is not part of Phase 2; the ring
+  sits at the road surface height and the island 6 cm above it so the two never fight for a pixel.
+- **Crosswalk paint is data.** `junctions.json` `crosswalk` gives the start past the junction's own square
+  (`halfWidth + startMeters`), the stripe width, the gap, the count and the colour; `roadMesh` draws flat
+  quads 3 cm above the road and follows a road's deck when it has a height profile.
+- **Island colours use the same linear conversion as road colours.** Passing raw sRGB values into vertex
+  colours washed the island out; the renderer now converts them the way the road palette is converted.
+- **The popover re-fits on resize** (ResizeObserver, then clamped to the viewport). Found by the 375 px
+  browser test: the card opened at desktop coordinates stayed off screen after the resize.
+- **Island art is deliberately simple** (a crown cone, a water disc and a jet) and is recorded in
+  ASSETS.md; replacing it later touches `roadMesh.ts` only, never the rules.
+- **A road may not start or end inside a roundabout island.** Found by playing: a drag from the island
+  centre built a stub across the ring. `islandAt()` in `junctions.ts` finds the island, `planBetween`
+  refuses with `msg.junctions.insideRoundabout` and marks the cell red. Roads may only meet a roundabout
+  at its ring.
+- **A wide road starts on its 2-tile block** (owner decision 2026-11-15). A two-cell road can only sit
+  on whole cells, so the cursor always lands on one corner of its green square. The block is now snapped
+  to the 2-tile grid (`roadBlockStart`), so the square stays put as the pointer moves inside it and two
+  wide roads meet neatly. The press starts the drag at that block too, so the road is built where the
+  green square was shown. Cost: a wide road can start up to one tile from the clicked cell.
+- **Art that sits at a junction follows the drawn road, not the graph line.** A two-cell road's band is
+  drawn half a cell (4 m) to one side of the node line, so crosswalks are shifted with their band and
+  roundabout arms are clipped onto the circle instead of being cut on the centre line. A roundabout's
+  carriageway is a solid disc raised to the highest ground under it (the island sits on top), so an arm
+  can never cross the island and the ground can never poke through it (owner's screenshot, 2026-11-15).
+- **A road surface follows the drawn ground exactly.** `TerrainWorld.surfaceHeightAt` returns the height
+  of the terrain triangle under a point (each cell splits along its flatter diagonal, as
+  `buildChunkMesh` does); road surfaces, paint and islands use it instead of the bilinear `heightAt`.
+  The road band is also a grid — 3 m steps along the road (straight edges used to be one quad end to
+  end) and a column every 4 m across its width — so a wide road drapes over a hill instead of staying
+  flat and letting the ground cut it open (owner's screenshot, 2026-11-15: the road vanished when
+  zoomed in).
+- **The crosswalk is a zebra whose bars run with the traffic**, spread across the arm's own asphalt,
+  starting just outside the junction square (the widest road meeting there). The first version laid bars
+  across the whole road from each arm's own half-width; on a wide crossing the stripes ended up outside
+  the asphalt and some went missing (owner's screenshot, 2026-11-15). Bars never leave the road they
+  belong to, so no stripe can hang over the grass again.
+- **A roundabout may not bury a different road.** `roundaboutBlockers` now counts road cells inside the
+  footprint as blockers unless they belong to an edge meeting at that junction (`roundaboutOverRoad`).
+  This closes the C-2.3 §6.3 limit: a large roundabout used to be allowed over a road passing just inside
+  its circle, and the island then covered it.
+- **The roundabout tool folds the road panel away on a narrow screen.** At 700 px and below the panel
+  would cover the map the junction has to be picked on, so arming the tool collapses the type list
+  (header, settings row and live line stay; the chevron opens it again). It also folds if the window is
+  narrowed while the tool is armed.
+- **Clicking empty ground closes an open roundabout card** rather than leaving it for the junction the
+  pointer has left.
+
+## 2026-11-18 — Phase 7 built: people, land value, levels, stages, the chronicle (Freebuff, unreviewed by Claude)
+
+Every number the owner approved on 2026-11-18 is used as written. What is recorded here is what had to be
+decided while building the five pieces (P-7.1 was recorded in its own section above). Everything under
+"Assumed, owner to confirm" is a cosmetic or tunable choice, taken as the recommended default under the
+whole-phase rule, never silently.
+
+### Decided
+
+1. **The land-value grid is derived, never saved** (P-7.2). One `Float32Array` per map cell, cached in a
+   `WeakMap` keyed by the world, rebuilt on load and refreshed once a day. The park side keeps its own numbers
+   and is not counted twice: the base pass skips cells that hold a building.
+2. **`'abandoned'` is a state, `declining` is a flag** (P-7.3). Adding a second state would have broken every
+   `state === 'built'` rule in growth, utilities and services; a flag keeps them working. The new counters are
+   optional in `BuildingState` and always read with `?? 0`, so old fixtures and old saves stay valid.
+3. **A level-down keeps the people** (P-7.3). The spec says capacity falls with the level and the owner never
+   asked for eviction; a building loses a level and its residents stay until the missing need pushes it further.
+4. **One key list, not a second copy of the rule** (P-7.4). `progression.ts` builds `GATES` from the data files
+   themselves, and every panel asks `isLocked(...)` / the engine asks `isUnlocked(...)`. `roadUnlocked` and
+   `toolUnlocked` took an optional `unlocked` list instead of a copy of the rule.
+5. **Two terrain gates were added** (`terrain:hill`, `terrain:mountain`) because the spec says every panel asks
+   the list. They share the approved `hillMountainResidents` number; nothing new is gated.
+6. **A stage never falls back** (P-7.4). A milestone stays reached when a city shrinks, which also means the
+   celebration cannot fire twice for the same stage.
+7. **`progression` in save version 15, seeded on load** (P-7.4). The 14 → 15 migration seeds the stage and the
+   unlock list from `meta.residents`, so a city keeps everything it can already build.
+8. **The commute component is neutral when nobody works** (P-7.5), and follows the approved table (+3 … −10)
+   once people do. Otherwise every brand-new city would be three points happier for a commute nobody makes.
+9. **The day record's new fields are optional and load with zeroes** (P-7.5), so a save from before this piece
+   still draws its charts; `closeDay` writes `population` and the four bars from the one model each.
+10. **The 50-year sample runs the Phase 7 passes for real** — the land-value grid, the level and decline pass and
+    the stage / unlock / chronicle pass — every day beside the growth, so the phase's rules are exercised for
+    fifty years rather than only in their own tests.
+
+### Assumed, owner to confirm (cosmetic or tunable; every one is a data or look choice)
+
+- **The abandoned look** is three boards and a plank in a new `BOARD_WALL` / `BOARD_ROOF` / `BOARD_PLANK` colour
+  trio (`buildingMesh.ts`). Plain by design; the owner may want a colour or a rubble pile instead.
+- **The celebration card** is a centred modal with confetti that pauses nothing; the game keeps running behind it.
+  A paused card or a card in the feed instead are both possible.
+- **Water is worth 25 and each of police / health / education 7** on the land-value grid (approved numbers), which
+  makes the **elite band (86)** reachable only with water + a park + all three services on the same cell. If the top
+  band should be easier, `balance.json → landValue.water.value` is the one number to turn.
+- **A home reads the value at its centre cell**, not the best corner of its footprint, for both the inspector and
+  the wealth band.
+- **The chronicle thresholds** (10 people and 25 % growth; a 25-point bar swing; 200 lines) are starting values.
+- **The chronicle is a section of the Townsfolk panel**, not the full screen the reference has. Era names,
+  residents by decade, homes by era and old-timers are not built; they need their own piece if the owner wants them.
+- **A building's level is read from its own cell's band at the moment it grows**, so a park built beside an old home
+  raises its ceiling but not its level until the next good day.
+
+## 2026-11-19 — Card models replace placeholder boxes (batch 1)
+- Owner approved batch 1 (library, university, hospital, police HQ) from the preview sheet. New models are listed in `americanModels.json` with `approved: null` until the owner approves; only approved ones are mapped in `cardModels.json` (a test now fails if a mapped model has no approval date). The box stays as the fallback for unmapped cards.
+- Models are built at the card's own footprint size (`services.json`), at most 5,000 triangles. The MVP test rule "exactly five per category" became "at least five", since services now has more.
+- Large facades use the shared window-grid texture (`facadeBox`) instead of one window object per window, to stay inside the triangle budget; trees are kept few for the same reason.
+- **Card models, all batches (2026-11-19):** the owner approved 25 new models in seven batches from preview sheets; each is approved in `americanModels.json` and mapped (services/parks/utilities in `cardModels.json`, industry in `placedBuildings.json`). Models are built at the largest footprint a card allows (variable-size industry cards: 3×2 or 4×3) and scale down to the drawn size. Cards still on their own simple shapes on purpose: tree, field. The shared Machine Shop and Freight Warehouse now serve only the workshop, factory, food plant and general factory.
+- **Baker fix:** `averageTextureColour` in `src/render/buildingModels.ts` sampled a window-grid facade at 8×8, which landed only on glass and baked tall buildings navy. It now samples 61×61 (flat-colour bake; the Phase 13 atlas replaces it). Existing window-grid buildings now bake lighter.
+
+## 2026-11-20 — Landmark cards draw their approved models
+
+The five landmark models were approved on 2026-11-14 but the Phase 13B landmark cards drew simple boxes in `landmarkMesh.ts`. The cards now use `appendCardModel` like services do: monument, courthouse, depot and theater were added to `cardModels.json` (the stadium row already existed under the service card of the same id). The box shapes stay as the fallback. The Landmarks panel shows the baked thumbnail instead of a diamond placeholder; `serviceThumbGen.ts` bakes the four new thumbnails. Footprints match the cards (1×1, 3×3, 4×2, 2×3, 5×5). No owner approval needed: the models were already approved.
+
+## 2026-11-19 — Phase 14B closing pass (the map editor)
+
+- **The editor publishes `window.__editor`** (`world`, `size`, `project(x, z)`, `heightAt`, `waterAt`,
+  `start()`), the counterpart of the game scene's `__terra`. A browser test cannot turn a pixel into a
+  cell, so the editor hands its own camera mapping out instead of a test scanning the canvas. It is set
+  in `EditorScene`'s effect and removed on unmount, exactly like `__terra`.
+- **Esc cancels the "save before you leave?" prompt.** Found in the play-test: Escape did nothing on that
+  dialog while it closes every other editor dialog. One keydown branch plus a unit test; no other
+  behaviour changed.
+- **Two approved spec rows are knowingly left without a player path**, and are recorded as REVIEW in
+  `docs/specs/map-editor.md` §18 rather than marked done: a map **library screen** (reopen a saved map,
+  delete one, the 50-map refusal and `msg.editor.mapInUse`) and a **city → map** button. `deleteMap`,
+  its in-use check and `cityToMap` are built and tested; only the screens are missing. The owner decides
+  whether that is the next small piece before Phase 15 or later.
+- **A brush tool paints while the button is held, not on the click** (the scene ticks a stroke every
+  90 ms). The browser case holds the button for that reason; a very fast click paints almost nothing.
+  This is the engine's existing behaviour, not a choice made here.
+
+## 2026-11-19 — Phase 14 approved
+
+**Owner:** "Approve phase 14". Phase 14 is closed: P-14.1 … P-14.6 (saves with the ground in them, the album,
+autosave and the two-tab rule, `.city` files, the Classic/Tough ending, the badges and profile) and P-14.7, the
+map editor, built as Phase 14B. Every spec the phase uses is marked **tested** in `docs/specs/README.md`.
+Step 5 of 14B is **uncommitted** and waits for a per-commit "yes"; nothing is pushed.
+
+**Two approved `map-editor` rows still have no player path**, and the approval does not change that: there is no
+map **library screen** (so a saved map cannot be reopened in the editor or deleted, and the 50-map, in-use and
+delete-confirm rows cannot be played) and no **city → map** button. `deleteMap`, its in-use check and `cityToMap`
+are built and tested; only the screens are missing (REVIEW in `map-editor.md` §18 and in
+`docs/reviews/p-14.7-map-editor-for-claude-review.md`). The owner decides whether that small piece comes before
+Phase 15 or later.
+
+**Next is Phase 15, and it starts with a spec pass, not a build:** nine of the eleven specs its phase file lists
+are drafts (`tutorial`, `audio`, `accessibility`, `graphics-settings`, `photo-mode`, `seasons-weather`, `tourism`,
+`walk-mode`, `drive-mode`), so `AGENTS.md` stops the phase until they are completed to 21 aspects and approved.
+`docs/prompts/NEXT_SESSION_PROMPT.md` is the Phase 15 prompt and says so.
+
+## 2026-11-19 — Phase 14B.6: the map library screen and the city → map button
+
+The owner approved Phase 14 and ordered the two remaining `map-editor` rows built **before Phase 15**. Both had
+tested functions but no screen.
+
+- **Your maps** (`src/ui/MapLibraryScreen.tsx`, from the title screen) reuses the album's card layout and its
+  database. It lists the library, reopens a saved map in the editor (`loadMap` → the editor's `initialMap`) and
+  deletes one after asking with `msg.editor.confirmDelete`. The in-use refusal names the cities via
+  `msg.editor.mapInUseNames` — found while writing the test: the screen first used the generic `mapInUse`, which
+  broke §3's "with the cities named" row. A corrupt entry is still skipped by `listMaps`, and the 50-map cap is
+  still the library's own refusal.
+- **Make a map from this city** (pause menu) runs the approved §21 `cityToMap` on the live world: heights, ground
+  types and water only; edge links guessed from border roads; the city's own start; no roads, buildings, districts
+  or money. The result opens in the editor **unsaved**, so the player edits it before saving; its name is the
+  city's name and the owner can rename it in Details.
+- **No save change.** The map travels inside a city save as before (version 25); deleting a library map never
+  touches a city, which keeps its own copy.
+- **Tests:** `MapLibraryScreen.test.tsx` 4 cases (empty, list newest-first and open, delete-after-asking, in-use
+  refusal) and `tests/e2e/phase14b.spec.ts` 3 cases, including the library delete flow and the pause → make-a-map
+  path at 1440 px, and the library at 375 px.
+
+## 2026-11-19 — Phase 15 spec pass answered; the phase splits into 15A and 15B
+
+The owner read the 39 questions in `docs/reviews/phase-15-spec-pass.md` and took **every recommendation**. All nine
+draft specs are approved (status in each spec and in `docs/specs/README.md`); nothing is built until the owner says go.
+
+- **Split (#1):** 15A = tutorial, settings shell, audio, accessibility, graphics presets, photo mode, day/night
+  polish. 15B = seasons and weather, tourism, walk, drive. **Walk and drive stay Claude-only** (#2); no hand-off.
+- **Tutorial (#4-#7):** the ten steps as written; shown by default in the first Classic, Tough or Sandbox city and
+  never in a scenario; Show me pulses the button **and opens its panel**; the guide reuses an advisor portrait.
+- **Audio (#8-#12):** licensed **CC0** packs recorded in `ASSETS.md`; the browser's **Web Audio API direct** (no
+  Howler); mute on **Shift+M** (M is Budget); ambience as simple zoom-faded loops; channel defaults 100/70/100/80 and
+  a **15 MB** total budget.
+- **Accessibility (#13-#16):** colour-blind palettes **and patterns for overlays, zones and the build preview** (no
+  whole-UI re-theme); the stored **85-130 % scale applies to HUD and panels**; every hotkey is remappable except Esc;
+  keyboard reaches menus, HUD and panels, map placement still needs a pointer, no screen-reader map.
+- **Graphics (#17-#20):** **three** presets (Low/Medium/High) - Ultra is dropped; first launch uses the existing
+  capability check; **auto-drop once per session** under 25 FPS for 10 s with a toast and an opt-out; v1 controls are
+  shadows, resolution scale, LOD, particles and FPS, with no MSAA switching and no distance blur.
+- **Photo mode (#21-#23):** key **Shift+P**; **no depth of field** (filters are a canvas tint, no LUTs); **2x capture
+  on desktop only**; saving is a **PNG download**.
+- **Seasons and weather (#24-#27):** effects **on by default** with a cosmetics-only toggle; seasons follow the
+  **game calendar month**; climate from a **small per-map table** (cold/temperate/tropical, custom maps temperate);
+  the §19 multipliers approved as written.
+- **Tourism (#28-#31):** v1 access is **highway/road only** (rail, harbour and airport arrive with Phase 11B); **two
+  hotels** in v1 (guesthouse, hotel - grand hotel deferred); income **capped near 15 %**; visitors are **counts plus
+  decorative tour buses**, not agents.
+- **Walk (#32-#35):** the clock **pauses while walking**; ambient decorative walkers near the player only; no jump,
+  gamepad later; key **F3** (G is road shape).
+- **Drive (#36-#39):** **kinematic road-following**, no physics dependency; the six cars **reuse the eleven drawn
+  vehicle meshes** with colours; the walk-drive switch is **cut in v1**.
+
+**Why:** the nine drafts asked for systems the engine does not have; each answer keeps the spec buildable this phase
+(tutorial, audio, presets, weather, tourism) or defers the part that would need a new dependency, new art or an
+unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive switch).
+
+## 2026-11-19 — Phase 15A step 1: presets as one table, scale as a root font size
+
+- **Three presets, one table** (`GRAPHICS_PLANS` in `src/render/quality.ts`): Low = no shadows, 1x pixel ratio,
+  plain road detail; Medium = shadows at a 1024 map, 1.25x ratio; High = shadows at 2048, 2x ratio. Medium is new
+  and its numbers are ours; it is the only preset that cannot come from the device check.
+- **First launch picks once and saves.** `detectPreset` runs only while no choice is stored, so a weaker later
+  session does not silently downgrade the player. A `?quality=low|high` flag still overrides everything.
+- **A preset change rebuilds the 3D scene** (`CityScene` keyed by the preset in `GameScreen`) instead of patching a
+  live renderer; it applies at once and the camera returns home. Patching the live loop would mean threading the
+  plan through 1,700 lines for a rare action.
+- **The UI scale is a root font size.** Every panel and HUD size in `styles.css` is in rem (no px font sizes), so
+  `html { font-size: calc(16px * var(--ui-scale)) }` grows the interface and leaves the 3D view alone. The slider
+  moves in 5 % steps between 85 and 130.
+- **Auto-drop under 25 FPS is not built yet:** it needs the FPS counter from the same plan line; both come in a
+  later step.
+
+## 2026-11-19 — Phase 15A step 2: audio is generated in code, mute on F2
+
+- **Sounds are made in code, not downloaded packs.** The owner approved licensed CC0 packs; the build instead
+  synthesizes six effects (tone bursts) and a filtered noise ambience with the Web Audio API. Nothing is copied,
+  there are no sample files or licences, and the asset record stays empty (0 MB) — this is an assumption to
+  confirm, recorded here rather than silently changing the answer.
+- **Mute is F2.** The approved answer said Shift+M, but `shift+m` is already `road.sideShift` in the hotkey table;
+  F2 is free and is named in the Sound hint. The audio spec's key rows were updated.
+- **Volumes live in preferences** and are repaired on load (percent, 0-100). Mute keeps the four numbers so
+  unmuting restores them; the channel gain is master x channel, 0 while muted.
+- **The audio context opens only inside a real gesture** (the browser's autoplay rule), and a hidden tab suspends
+  it. Effects are throttled per type so a drag cannot stack sounds.
+- **Ambience is one loop, not positional**, with its level set by camera distance and reported at most four times a
+  second. It reads as city air; separate traffic/bird/water layers are a later refinement.
+- **Music is one calm, original loop written in code.** Eight bars at 66 bpm in A minor (Am-F-C-G, twice): a
+  triangle pad on each bar's chord, a soft sine bass on its root and a sparse sine melody, about 29 seconds, booked
+  two seconds ahead on the music channel so a heavy frame cannot make it stutter. This is not the spec's "calm
+  tracks rotating, intensity by city size/time of day" - one loop is the step's scope, and more tracks are a later
+  refinement.
+- **Construction completion has no sound**, though the spec lists it; it is open and listed in the step review note.
+
+
+## 2026-11-20 — Phase 15A step 3: the guide is a list of signals, and audio got simpler
+
+- **A step ticks from a signal, not an event listener.** `src/data/tutorial.json` gives each step the signals that
+  complete it and the screen reports one signal at each action it already handles. Out-of-order play then works for
+  free (do step 6 before step 1 and it is already ticked), and a reload cannot leave a step half-done.
+- **Progress lives in the profile, version 3.** A version 1 or 2 profile loads with the guide at the first step, and
+  an unknown signal is dropped, so a renamed step cannot wedge the card.
+- **The card shows in free play only** — Classic, Tough and Sandbox — never in a scenario or a map-editor test play,
+  and never again once hidden or finished; Settings → Tutorial clears the signals and un-hides it.
+- **Show me pulses the button and opens the panel one level deep** (the approved answer) and never closes a panel
+  that is already open.
+- **The guide is June Pell, the existing guide persona, with an initial badge, not a portrait.** The approved answer
+  was "reuse an existing advisor portrait", but the game has no portrait art at all and drawing one would be new
+  art; the initial is the honest stand-in. Assumed, owner to confirm.
+- **Guide posts in the feed are not built.** tutorial.md §6 lists "guide persona posts"; the card carries all the
+  guidance, and posting each step would need ten new feed templates. Open, in the step review note.
+- **Audio reviewed with fresh eyes:** one `unlocked` flag instead of a three-state string, a music loop that reports
+  only what it uses, and a scheduler bounded by the loop rather than a magic number. Behaviour, levels and wiring
+  are unchanged.
+
+## 2026-11-20 — Building level-up is out of the MVP (owner decision)
+- `balance.json → buildings.levels.enabled` is `false`. Buildings stay at level 1: no extra floors, no extra capacity. Decline and abandonment still run (`levels.ts`). The level code, the `buildings.md` §19 rules and their tests stay; the tests turn the flag on for themselves.
+- **Why:** a levelled placed building lost its model and fell back to a plain box; a podium under the model made it float (tried and removed). Real extra floors need per-model floor lines (art work), which is after the MVP.
+- **To bring it back:** set the flag to `true`, then give models a way to grow (cut at a floor line and add a wall band), re-tune the economy.
+
+## 2026-11-20 — Phase 15A step 4: the colour mode is a render palette, and the key map is read late
+
+- **The colour mode recolours, it does not re-theme.** A mode changes the zone fill, the map-layer tint, the lot
+  markers and the build preview; nothing else in the UI or the 3D art moves. That is the approved answer, and it keeps
+  the palette in one leaf module (`src/render/colorBlind.ts`) instead of a theme layer.
+- **Normal keeps the data colours.** `zones.json` stays the source of the default zone fills; each deficient mode
+  carries its own four Okabe–Ito fills and a three-role status set. Shapes (zone marks, the preview hatch, layer
+  lightness) stay on in every mode, so colour is never the only signal.
+- **The key map is read at event time.** `hotkeys.ts` holds a current map that App sets from preferences, so a remap
+  applies without rebuilding the screen. The defaults from `hotkeys.json` are the fallback; an override that would
+  take a key held by an action left at its default is dropped, and an unknown action is ignored.
+- **Default keys deliberately collide** (V is Yard and the road profile, M is Budget and road side). The sanitizer
+  therefore validates an override against the key it would steal, not against the whole table; the armed tool keeps
+  deciding which meaning wins, as it already did.
+- **Esc is fixed and cancellation wins.** It is never assignable; during a capture it only cancels the capture. The
+  conflict prompt applies the swap only after the player confirms it, matching `msg.keys.conflict`'s question.
+- **Dialogs own the keyboard while open.** A single hook traps Tab, focuses the first control, closes on Esc and stops
+  the event before the window-level game shortcuts. The close callback lives in a ref so moving a slider does not
+  remount the trap and yank focus back to the first control (found by the step-1 browser case).
+- **Not in this step:** reduced motion (spec §19; belongs with step 5), the map editor's own scene, and the
+  hard-coded Ctrl+S / Ctrl+Shift+D / zone-brush keys, which are not `hotkeys.json` entries.
+
+
+## 2026-11-20 — Phase 15A gap pass: four rules, one switch each
+
+- **The auto-drop is arithmetic, not a frame-loop hack.** `src/render/fpsMeter.ts` holds a one-second
+  FPS window and an `AutoDrop` that adds frame time only while the measured rate is under 25, fires
+  after ten seconds, and then refuses for the rest of its life. "Once per session" is therefore once
+  per open game screen (a new or loaded city gets a fresh instance); a reloaded page also gets one.
+  The setting starts on and an old preferences file without the key reads as on — the approved default
+  — while an explicit `false` is honoured.
+- **Music rotates by the game calendar and swells with the city.** Three loops, all ours: morning at
+  72 bpm, the original calm loop at 66, evening at 60. The hour picks the track (06:00–12:00 /
+  12:00–18:00 / the rest) and the mix is 0.75 at an empty map growing to 1.0 at 20,000 people, × 0.6
+  at night. A scene change is applied at the **next loop boundary**, so no track ever cuts mid-bar and
+  the scheduler needs no crossfade.
+- **Night ambience is a filter, not a second loop.** `ambienceToneFor(night)` is 700 Hz by day and
+  460 Hz after 18:30; the port moves it with a 1.5 s target so it cannot click. Night in music and in
+  ambience uses the same window as `day-night` §20, so the two never disagree.
+- **The guide's portrait is new, original SVG art.** The approved answer said "reuse an advisor
+  portrait", but the game has no portrait art at all. `src/ui/GuidePortrait.tsx` draws June Pell as
+  flat shapes in our own palette, recorded in `ASSETS.md`; no image file, nothing downloaded. This
+  replaces the initial badge the tutorial step shipped with.
+- **Guide posts are driven by the saved signals, seeded on first render.** An effect over
+  `tutorial.signals` posts one feed row per newly seen signal from `guide`, `once: true`, severity 0;
+  the first run copies the loaded signals into the seen set without posting, so a reloaded city never
+  replays its old lines and an out-of-order tick still gets its own post.
+- **A finished building has a sound.** `built` is a two-tone rise with a 900 ms throttle, played once
+  per day tick that completes a building, not per building in the list.
+
+## 2026-11-20 — Seasons and weather: the calendar, one seed, and one roll a day
+
+- **A month is thirty days, and December keeps the extra five.** `monthOf` is deliberately simple
+  (day 1–30 = January, … 331–365 = December), so a player can predict the seasons from the day
+  counter without a calendar screen. Season = winter (12, 1, 2), spring (3–5), summer (6–8),
+  autumn (9–11), from `weather.json`.
+- **The roll is seeded and squashed twice.** `nextRandom` is an LCG; one round alone gives almost
+  the same first value for neighbouring seeds (the multiplier is small against 2^32), so seeds 1–80
+  all rolled "clear". Two rounds before the draw spread it; the seed is stored in the state, so a
+  reloaded city continues the same sequence.
+- **A day tick rolls at most once, however many days passed.** A week skipped at 4× is one roll, not
+  seven: the city should feel the weather change, not replay a week of it in one frame. The hours
+  left are still spent, so the rhythm stays honest.
+- **Traffic weather is a capacity multiplier.** The approved rows say "−5 %, −20 %, −10 %, −15 %
+  speed"; on the BPR curve the same effect is a smaller capacity, which is one number in one place
+  (`traffic.ts`) and needs no new speed concept.
+- **Solar and wind scale by the plant's `look`** (`turbine`, `solar`) in `runningSources`, the one
+  place that already says "output after weather and daylight". Every other plant is × 1 on every
+  day, which is why no existing test moved.
+- **Rain reaches the air grid by default now.** `pollutionGrids` used to be called with
+  `{ rain: false }` everywhere; the callers now omit it and the function asks the weather (an
+  explicit option still wins). Rain therefore halves air pollution in approval, land value, health
+  and the layers, which is what the table already said it would.
+- **The effects switch lives in the Weather & Time panel, not Settings.** The approved answer put it
+  in Settings; the panel is where the season and weather are picked, and it saves with the city
+  rather than the browser. **Assumed, owner to confirm** — moving it is a small change if she prefers
+  Settings.
+- **The visuals are a CSS wash, not 3D weather.** A fixed overlay tints the picture per state and, on
+  Medium/High and without reduced motion, draws rain streaks or snow dots. Low graphics and reduced
+  motion keep the tint only, as §12 asks. Wet roads, snow on roofs and 3D particles are open.
+- **Save version 26** adds `weather`; migration 25 → 26 is identity because a null block means "make
+  the city's own on the next day tick". Junk fields are repaired one by one; a bad state becomes
+  clear, a bad climate the map's own, and a non-boolean `auto` keeps the approved default (on).
+- **The FPS counter now reads within a quarter second.** It used to wait for a full second and show
+  0, which read as a broken counter; `FpsMeter` takes a provisional reading once 250 ms of frames
+  exist and still resets its window each second.
+
+## 2026-11-21 — Phase 15B step 2: tourism, one score, one visitor count, one capped day
+
+- **Attractiveness is a sum of rows, and every row is a number in `tourism.json`.** Landmarks bring
+  their own `attraction` (the spec's tourism column, added back to `landmarks.json`: 6 for the
+  monument, courthouse and depot, 10 for the theatre and stadium); parks bring up to 12 by the share
+  of people a park covers; each heritage district 6; sand gives 1 point per 40 cells, capped at 15;
+  the crime average takes up to 10 away and uncollected rubbish up to 10 more; the weather multiplier
+  from `weather.json` (fog 0.9) applies to the total. This is the five numbers the owner answered
+  "all recommended" to on 2026-11-20, nothing re-opened.
+- **Cleanliness is the share of the city's rubbish that is collected**, read from the same utility
+  solve the rubbish layer uses, and **the penalty stops at half its weight — 5 of 10 points**
+  (`cleanlinessPenaltyMax`, owner 2026-11-21). A city with buildings and no landfill yet loses 5, so
+  a young city with one landmark and a hotel still has visitors (11, not 6) while the streets are
+  dirty; a fully served city loses nothing. The breakdown shows the −5, and a landfill (unlocked at
+  0 residents) closes the gap.
+- **Access is the road link to the map edge plus a highway, 1 + 0.25 capped at 1.25.** The link check
+  is `linkedEdgeIds` from `cityLink.ts` — the same one trade uses — because a city nobody can drive
+  into has no visitors. Rail, harbour and airport terms wait for Phase 11B, exactly as approved.
+- **Visitors are `round(score × access)`, capped at 400 + 2 % of the residents.** The ceiling only
+  bites a city with a very large score (70 heritage districts reach it in a test); its job is to
+  stop a map full of sand and museums from paying out like a metropolis.
+- **The two hotels are ordinary Shops cards with locked size and floors.** The guesthouse is 2×2,
+  two floors; the hotel 3×3, four floors; both use `perCellFloor` 2.5 and 3.333 so the card's
+  capacity is exactly 20 and 120 and its price exactly ◉3,000 and ◉12,000 — the approved table,
+  checked by a test against `tourism.json`. A hotel's capacity is its **beds**; in the aggregate
+  people model that same number is also the staff it employs, which is the one simplification here.
+  **Assumed, owner to confirm.**
+- **The money is taken at the midnight close**, so the books and the panel cannot disagree: beds pay
+  the full ◉12 a visitor, day-trippers 40 %, and the day is capped at 15 % of that day's **tax**
+  income (trade is left out of the cap so a big contract cannot inflate tourism). The HUD's net
+  forecast reads yesterday's recorded tourism instead of solving parks, rubbish and crime again on
+  every tick.
+- **A disaster halves arrivals for seven days**, opened by the same alert card that tells the player
+  a disaster happened, and stored as the last day of the window so a reload keeps it.
+- **The module switch is the city's, not the browser's**, like the weather's effects switch: it
+  lives in the save block and appears in a new **Settings → Game** section, shown only inside a city.
+  Sandbox cities have no treasury, so they earn nothing; the panel says so instead of quoting a cap
+  of zero (found in the play-test).
+- **The Tourism tab is inside Townsfolk, not a panel of its own.** `tourism.md` §5 says "Tourism tab
+  in Townsfolk/Budget"; the owner's go message repeated "the Tourism panel", which the plan's
+  shorthand had called a new panel. The tab is the spec's own wording and needs no new HUD button.
+- **Save version 27** adds `tourism`; migration 26 → 27 is identity because a null block starts the
+  module on the first day. Junk is repaired: bad numbers clamp, a bad day is dropped, and a missing
+  `enabled` reads as on.
+- **Not built here:** the §6 decorative tour buses (they belong to the Phase 11 vehicle stream, which
+  this piece leaves alone), and the rail/harbour/airport access multipliers (Phase 11B).

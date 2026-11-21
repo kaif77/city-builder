@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createBlankMap } from './mapEditor';
 import en from '../i18n/locales/en.json';
 import {
   DEFAULT_STYLE_ID,
@@ -12,8 +13,10 @@ import {
   mapLock,
   nextStep,
   previousStep,
+  setCustomMap,
   setMap,
   sizeOptions,
+  sizesOf,
   startMoneyForMode,
   storageHasRoom,
   toNewCityConfig,
@@ -151,5 +154,36 @@ describe('wizard lifecycle (maps-new-city aspect 20)', () => {
       difficulty: 'casual',
       startYear: 2000,
     });
+  });
+});
+
+describe("a city on a player's own map (map-editor.md §7)", () => {
+  const map = createBlankMap({ name: 'Field', size: 256, now: '2026-11-19T00:00:00.000Z' });
+
+  it("offers exactly the map's own size, never the built-in list", () => {
+    expect(sizesOf({ mapId: map.id, customMap: map })).toEqual([256]);
+    expect(sizesOf({ mapId: 'green-valley' })).toEqual(sizeOptions('green-valley'));
+  });
+
+  it('picks the map, its size and its picture in one move', () => {
+    const state = setCustomMap(defaultWizardState(), map, 'data:image/png;base64,xx');
+    expect(state.mapId).toBe(map.id);
+    expect(state.size).toBe(256);
+    expect(state.customThumbnail).toBe('data:image/png;base64,xx');
+  });
+
+  it('leaves the map step without asking the built-in list about the map', () => {
+    const result = nextStep(setCustomMap(defaultWizardState(), map));
+    expect(result.errorKey).toBeUndefined();
+    expect(result.state.step).toBe(2);
+    expect(result.state.size).toBe(256);
+  });
+
+  it('sends the map itself with the city config, and drops it when a built-in is picked', () => {
+    const picked = setCustomMap(defaultWizardState(), map);
+    const config = toNewCityConfig({ ...picked, cityName: 'Field City' });
+    expect(config.customMap).toBe(map);
+    expect(config.size).toBe(256);
+    expect(setMap(picked, 'green-valley').customMap).toBeUndefined();
   });
 });

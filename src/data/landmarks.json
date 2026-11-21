@@ -1,0 +1,70 @@
+{
+  "_note": "Phase 13B landmark cards (docs/specs/building-catalog.md §19, owner answers 1a, 2a and 9a 2026-11-19). One of each per city. Phase 15B adds the spec's tourism column back as `attraction`, read by src/engine/tourism.ts (owner answers 2026-11-19 #28-#31, 'all recommended' 2026-11-20); approval and shop income stay beside it.",
+  "cards": [
+    {
+      "id": "monument",
+      "nameKey": "landmark.monument.name",
+      "descriptionKey": "landmark.monument.desc",
+      "cost": 3000,
+      "w": 1,
+      "d": 1,
+      "unlockResidents": 6000,
+      "approval": 2,
+      "attraction": 6,
+      "form": "monument"
+    },
+    {
+      "id": "courthouse",
+      "nameKey": "landmark.courthouse.name",
+      "descriptionKey": "landmark.courthouse.desc",
+      "cost": 10000,
+      "w": 3,
+      "d": 3,
+      "unlockResidents": 8000,
+      "attraction": 6,
+      "landValue": 6,
+      "landValueRadiusMeters": 250,
+      "form": "courthouse"
+    },
+    {
+      "id": "depot",
+      "nameKey": "landmark.depot.name",
+      "descriptionKey": "landmark.depot.desc",
+      "cost": 12000,
+      "w": 4,
+      "d": 2,
+      "unlockResidents": 9000,
+      "approval": 2,
+      "attraction": 6,
+      "shopIncomePercent": 10,
+      "form": "depot"
+    },
+    {
+      "id": "theater",
+      "nameKey": "landmark.theater.name",
+      "descriptionKey": "landmark.theater.desc",
+      "cost": 9000,
+      "w": 2,
+      "d": 3,
+      "unlockResidents": 12000,
+      "approval": 3,
+      "attraction": 10,
+      "form": "theater"
+    },
+    {
+      "id": "stadium",
+      "nameKey": "landmark.stadium.name",
+      "descriptionKey": "landmark.stadium.desc",
+      "cost": 20000,
+      "w": 5,
+      "d": 5,
+      "unlockResidents": 15000,
+      "approval": 4,
+      "attraction": 10,
+      "shopIncomePercent": 10,
+      "form": "stadium"
+    }
+  ],
+  "maxSlopePercent": 20,
+  "priceRounding": 10
+}

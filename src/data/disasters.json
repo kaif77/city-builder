@@ -1,0 +1,56 @@
+{
+  "_note": "disasters.md §2–§21 (Phase 10). Every number the disaster system reads: the random schedule (off in Classic by default, one 50 % roll a year in Tough, at least 120 days between two random ones), the approval dip (−10 for 3 days), the aftermath prices (400 per ruin cleared, 60 per wrecked street tile, 50 % of what the building cost to rebuild, 1,000 for a grown one that was never paid for), the wind weights the fire spread reads (east 100 %, north/south 65 %, west 35 %), two new ignitions an hour per burning building, the tornado's 32 m path, the earthquake's 300 m radius, the meteor's 40 m crater and 10-second shadow, and the flood's 3 closed days. Every number is a starting value the owner approved with the spec (2026-11-18) and can tune here.",
+  "random": {
+    "classicDefault": false,
+    "toughPerYear": 0.5,
+    "minGapDays": 120
+  },
+  "approval": {
+    "hit": -10,
+    "days": 3
+  },
+  "prices": {
+    "clearRuin": 400,
+    "repairTile": 60,
+    "rebuildShare": 0.5,
+    "grownRebuild": 1000
+  },
+  "wind": {
+    "east": 1,
+    "side": 0.65,
+    "west": 0.35
+  },
+  "limits": {
+    "spreadPerHour": 2
+  },
+  "kinds": ["fire", "tornado", "earthquake", "meteor", "flood"],
+  "tornado": {
+    "radiusMeters": 16,
+    "pathCells": 4,
+    "maxPathCells": 24,
+    "ruinChance": 0.5,
+    "wreckChance": 0.25
+  },
+  "earthquake": {
+    "radiusMeters": 300,
+    "ruinChance": 0.35,
+    "wreckChance": 0.25,
+    "secondaryFires": 2,
+    "secondaryFireChance": 0.5
+  },
+  "meteor": {
+    "craterRadiusMeters": 40,
+    "warnSeconds": 10
+  },
+  "flood": {
+    "radiusMeters": 200,
+    "lowMeters": 12,
+    "closedDays": 3,
+    "waterNearMeters": 96
+  },
+  "sandboxRestoreHours": 1,
+  "feed": {
+    "severity": 2,
+    "cooldownDays": 10
+  }
+}

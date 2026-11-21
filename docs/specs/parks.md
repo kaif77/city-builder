@@ -1,6 +1,6 @@
 # Parks & Recreation
 
-Status: draft · Phase: 6 · Owner sign-off: ☐ · Related: [services](services.md), [decoration-surfaces](decoration-surfaces.md), [land-value](land-value.md), [tourism](tourism.md)
+Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: ☑ 2026-11-17 · Related: [services](services.md), [decoration-surfaces](decoration-surfaces.md), [land-value](land-value.md), [tourism](tourism.md)
 
 ## 1. Purpose
 Parks, squares, sports and entertainment make neighbourhoods pleasant, raise land value and help homes level up.
@@ -59,7 +59,7 @@ Original park designs; trees sway; 3 LODs.
 - Given crowding, Then farthest homes uncovered.
 
 ## 18. Documentation & sign-off
-Status draft. Owner sign-off ☐.
+Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 ## 19. Variants
 
@@ -84,6 +84,11 @@ Placed → Open → Crowded → Open; Removed.
 
 ## 21. Combinations & conversions
 Closed landfill/cemetery → park.
+
+**Owner decision 2026-11-18 (P-6.9):** a closed cemetery (a memorial park) counts as a park in this
+service with a **smaller** bonus than a real park, and keeps its **+5** land value from
+[deathcare](deathcare.md) §4/§21. **Phase 7 note:** land value must not be credited twice — the +5 and
+the parks bonus are one effect, not two.
 
 ## Out of scope
 Theme parks.

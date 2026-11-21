@@ -1,0 +1,1061 @@
+import servicesData from '../data/services.json';
+import { fundingShare, type FundingLevels } from './funding';
+import { buildRefusal } from './ladder';
+import type { Command } from './commands';
+import { utilityCard } from './utilities';
+import type { BuildingRecord } from './buildings';
+import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+
+/**
+ * Public services (Phase 6, piece P-6.1): the shared rules every service building follows.
+ *
+ * The rules are `docs/specs/services.md` §2, plus each service's own §19 table for its numbers. The
+ * shape follows the utility solver of Phase 4, so the player learns one model for both ("the edge
+ * of the circle loses first"):
+ *
+ * - a building covers people within its **reach**, measured one of three ways: along the road
+ *   network (`road` and `foot`) or in a straight line (`radius`);
+ * - when a building's capacity runs out, the **farthest people lose coverage first**;
+ * - **funding** (0–100 %) scales the capacity and the upkeep; **equip** extends reach and capacity
+ *   in one or two steps; **switching off** removes coverage and the upkeep;
+ * - a building needs a road beside it, power and water to operate at all (never to be built).
+ *
+ * Nothing here charges money or places anything: `world.treasury` is untouched, the panel and the
+ * placement arrive in P-6.2. The service buildings themselves are passed in as records, because
+ * the world does not carry them yet (P-6.2 adds them with save version 9).
+ */
+
+export type ServiceId = 'education' | 'health' | 'police' | 'fire' | 'deathcare' | 'parks';
+export type ReachMode = 'road' | 'foot' | 'radius';
+
+export interface ServiceDef {
+  id: ServiceId;
+  nameKey: string;
+  /** The Phase 5 funding row this service's money comes from, or null when it has none yet. */
+  fundingId: string | null;
+  /** The default reach mode for its buildings (`services.md` §19). */
+  reachMode: ReachMode;
+  colour: string;
+}
+
+/** One row of a spec's §19 table: a school, a clinic, a station, a park. */
+export interface ServiceCard {
+  id: string;
+  serviceId: ServiceId;
+  nameKey: string;
+  w: number;
+  d: number;
+  cost: number;
+  upkeep: number;
+  /** People, pupils, patients a day, or burial plots — see `capacityUnit`. */
+  capacity: number;
+  capacityUnit: 'people' | 'pupils' | 'perDay' | 'plots';
+  reachMeters: number;
+  reachMode: ReachMode;
+  unlockResidents: number;
+  staff: number;
+  engines?: number;
+  landValue?: number;
+  maxSlopePercent?: number;
+  /** The refusal word for a slope over the limit (a cemetery has its own, `deathcare.md` §3). */
+  slopeMessageKey?: string;
+}
+
+export const SERVICES: ServiceDef[] = servicesData.services as ServiceDef[];
+export const SERVICE_CARDS: ServiceCard[] = servicesData.cards as ServiceCard[];
+export const SERVICE_RULES = servicesData.rules;
+
+const DEF_BY_ID = new Map(SERVICES.map((def) => [def.id, def]));
+const CARD_BY_ID = new Map(SERVICE_CARDS.map((card) => [card.id, card]));
+
+export function serviceDef(id: string | null | undefined): ServiceDef | undefined {
+  return id ? DEF_BY_ID.get(id as ServiceId) : undefined;
+}
+
+export function serviceCard(id: string | null | undefined): ServiceCard | undefined {
+  return id ? CARD_BY_ID.get(id) : undefined;
+}
+
+/** Every card of one service, in the data file's order (the panel's tab order). */
+export function serviceCards(serviceId: string | null | undefined): ServiceCard[] {
+  if (!serviceId) return [];
+  return SERVICE_CARDS.filter((card) => card.serviceId === serviceId);
+}
+
+/** A placed service building. P-6.2 keeps these in the world and the save; today they are passed in. */
+export interface ServiceRecord {
+  id: string;
+  cardId: string;
+  serviceId: ServiceId;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  /** Days of construction left; 0 means it stands. */
+  daysLeft: number;
+  builtDay: number;
+  paid: number;
+  switchedOff: boolean;
+  /** How many equip extensions it has (0 to `SERVICE_RULES.equip.maxSteps`). */
+  equipLevel: number;
+  /** Plots a cemetery has used (P-6.8). Saved with the building; absent on every other card. */
+  plotsUsed?: number;
+  /** A cemetery the player turned into a memorial park: it stops collecting (`deathcare.md` §4). */
+  closedAsPark?: boolean;
+}
+
+export type ServiceState = 'operating' | 'off' | 'constructing' | 'closed';
+
+/** Why a building covers nobody: it is unfinished, off, or missing its road, power or water. */
+export type ServiceBlockReason = 'ok' | 'constructing' | 'off' | 'noRoad' | 'noPower' | 'noWater';
+
+/** One applied equip step: +reach and +capacity, both a percentage. */
+export interface EquipStep {
+  reachPercent: number;
+  capacityPercent: number;
+}
+
+export function equipStep(level: number): EquipStep {
+  const steps = SERVICE_RULES.equip.steps as EquipStep[];
+  const index = Math.min(steps.length, Math.max(0, Math.floor(level))) - 1;
+  return index < 0 ? { reachPercent: 0, capacityPercent: 0 } : steps[index];
+}
+
+/** Reach in metres after `equipLevel` extensions (`services.md` §17: level 1 is +9 %). */
+export function reachOf(card: ServiceCard, equipLevel = 0): number {
+  const step = equipStep(equipLevel);
+  return Math.round(card.reachMeters * (1 + step.reachPercent / 100));
+}
+
+/** A parking shortage costs 10 % of the reach (PROPOSED, `services.md` §2 and its open question). */
+export function reachAfterParking(reachMeters: number, short: boolean): number {
+  if (!short) return reachMeters;
+  return Math.round(reachMeters * (1 - SERVICE_RULES.parking.spacesShortReachPercent / 100));
+}
+
+/**
+ * The parking a building offers and needs (`services.md` §2): staff and visitors park on its own
+ * plot, so a station with more than `spacesPerTile` workers to the tile is short of spaces, and a
+ * shortage costs a share of its reach. Both numbers are data (`services.json → rules.parking`).
+ */
+export interface ParkingInfo {
+  /** Spaces on the building's own plot. */
+  spaces: number;
+  /** Spaces its staff needs (one each; visitor cars arrive with Phase 11's traffic). */
+  needed: number;
+  /** `needed − spaces` when the plot is too small, otherwise 0. */
+  short: number;
+}
+
+export function parkingOf(card: ServiceCard): ParkingInfo {
+  const spaces = Math.max(0, Math.round(card.w * card.d * SERVICE_RULES.parking.spacesPerTile));
+  const needed = Math.max(0, Math.round(card.staff));
+  return { spaces, needed, short: Math.max(0, needed - spaces) };
+}
+
+export interface CapacityInput {
+  equipLevel?: number;
+  /** The service's funding share, 0–1. Defaults to 1 (fully funded). */
+  funding?: number;
+  /** How many of the jobs the building wants are unfilled, 0–1 (the labour market is Phase 7). */
+  staffShortage?: number;
+}
+
+/**
+ * How many people a building can cover: its table capacity, extended by equip, scaled by funding
+ * and by how staffed it is (`services.md` §2: "staff shortage reduces capacity proportionally").
+ */
+export function capacityOf(card: ServiceCard, input: CapacityInput = {}): number {
+  const step = equipStep(input.equipLevel ?? 0);
+  const funding = clamp(input.funding ?? 1, 0, 1);
+  const staffing = clamp(1 - (input.staffShortage ?? 0), 0, 1);
+  const raw = card.capacity * (1 + step.capacityPercent / 100) * funding * staffing;
+  return Math.max(0, Math.round(raw));
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+/** The funding share of one card, from the budget block (a service with no row is fully funded). */
+export function fundingFor(funding: FundingLevels | undefined, card: ServiceCard): number {
+  const id = serviceDef(card.serviceId)?.fundingId;
+  if (!levelsHave(funding, id)) return 1;
+  return fundingShare(funding!, id!);
+}
+
+function levelsHave(funding: FundingLevels | undefined, id: string | null | undefined): boolean {
+  return Boolean(funding && id && typeof funding[id] === 'number');
+}
+
+/** A building or park that asks to be covered, in cells. */
+export interface CoveredPlace {
+  id: string;
+  /** People who live or work there (residents plus jobs). */
+  people: number;
+  x: number;
+  z: number;
+}
+
+/** One service building's coverage after reach, capacity and the farthest-first rule. */
+export interface BuildingCoverage {
+  id: string;
+  cardId: string;
+  serviceId: ServiceId;
+  state: ServiceState;
+  /** When it covers nobody, the one reason the player must fix. */
+  blocked: ServiceBlockReason;
+  /** Reach before the parking cut, so the inspector can say what the shortage took. */
+  baseReachMeters: number;
+  reachMeters: number;
+  /** The spaces on its plot against the spaces its staff needs. */
+  parking: ParkingInfo;
+  capacity: number;
+  /** People this building covers today. */
+  served: number;
+  /** Served ÷ capacity, 0–1 (above 1 is impossible: the extra people are uncovered). */
+  load: number;
+  /** Ids of the covered places, nearest first. */
+  covered: string[];
+}
+
+export interface ServiceSummary {
+  serviceId: ServiceId;
+  buildings: number;
+  operating: number;
+  capacity: number;
+  served: number;
+  /** Places in reach of the service that found no room today. */
+  uncovered: number;
+}
+
+export interface ServicesReport {
+  byService: Record<string, ServiceSummary>;
+  byBuilding: Record<string, BuildingCoverage>;
+  /** For every covered place, the service buildings that cover it. */
+  coveredBy: Record<string, string[]>;
+  /** People nobody covers, per service. */
+  uncoveredPeople: Record<string, number>;
+  people: number;
+}
+
+/** Options a caller can pass; P-6.2 fills `supplied` from the utility solver. */
+export interface CoverageOptions {
+  /** Power and water: `ok`, or the reason the building is closed. Default: `ok`. */
+  supply?: (record: ServiceRecord) => 'ok' | 'noPower' | 'noWater';
+  /** True when a road cell touches the building. Default: one is looked for in `world`. */
+  hasRoad?: (record: ServiceRecord) => boolean;
+  funding?: FundingLevels;
+  /**
+   * What the service covers, when it counts something other than people: education weights a home
+   * by the pupils sitting at one level (P-6.7). Default: every home and workplace with somebody in it.
+   */
+  places?: CoveredPlace[];
+}
+
+/** The centre of a rectangle of cells, in cells (a half cell in from the edges). */
+function centreOf(record: { x0: number; z0: number; x1: number; z1: number }): { x: number; z: number } {
+  return { x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2 };
+}
+
+/** Every cell of a rectangle. */
+export function cellsOfRect(x0: number, z0: number, x1: number, z1: number): TileCoord[] {
+  const cells: TileCoord[] = [];
+  for (let z = z0; z <= z1; z += 1) {
+    for (let x = x0; x <= x1; x += 1) cells.push({ x, z });
+  }
+  return cells;
+}
+
+/** Every road cell beside (8-neighbour) this rectangle: where its vehicles start from. */
+export function roadBesideCells(
+  world: TerrainWorld,
+  record: { x0: number; z0: number; x1: number; z1: number },
+): TileCoord[] {
+  const cells: TileCoord[] = [];
+  for (let z = record.z0 - 1; z <= record.z1 + 1; z += 1) {
+    for (let x = record.x0 - 1; x <= record.x1 + 1; x += 1) {
+      if (!world.inBounds(x, z)) continue;
+      if (world.roadCells.has(world.cellIndex(x, z))) cells.push({ x, z });
+    }
+  }
+  return cells;
+}
+
+/** Is there a road cell beside (8-neighbour) this rectangle? */
+export function roadBeside(world: TerrainWorld, record: { x0: number; z0: number; x1: number; z1: number }): boolean {
+  return roadBesideCells(world, record).length > 0;
+}
+
+/**
+ * Distance in metres from a service building to every road cell it can reach, walking or driving
+ * along the network. One cell of road is `CELL_METERS`; the search stops at `limitMeters`, so a
+ * small reach never walks the whole map. `null` when the building has no road to start from.
+ */
+export function roadDistances(world: TerrainWorld, start: TileCoord[], limitMeters: number): Map<number, number> | null {
+  const limit = Math.max(0, limitMeters);
+  const distances = new Map<number, number>();
+  const queue: Array<{ x: number; z: number; d: number }> = [];
+  for (const cell of start) {
+    if (!world.inBounds(cell.x, cell.z)) continue;
+    const index = world.cellIndex(cell.x, cell.z);
+    // A wrecked tile is closed until it is repaired (disasters.md §2, Phase 10).
+    if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
+    distances.set(index, 0);
+    queue.push({ x: cell.x, z: cell.z, d: 0 });
+  }
+  if (queue.length === 0) return null;
+  let head = 0;
+  while (head < queue.length) {
+    const current = queue[head];
+    head += 1;
+    for (const [dx, dz] of NEIGHBOURS) {
+      const x = current.x + dx;
+      const z = current.z + dz;
+      if (!world.inBounds(x, z)) continue;
+      const index = world.cellIndex(x, z);
+      if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
+      const d = current.d + CELL_METERS;
+      if (d > limit + 1e-9) continue;
+      distances.set(index, d);
+      queue.push({ x, z, d });
+    }
+  }
+  return distances;
+}
+
+const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+/**
+ * How far a place is from a service building, in metres, in the mode the card uses. `Infinity`
+ * means "out of reach" (no road joins them, or the straight line is longer than the reach).
+ */
+function distanceTo(
+  world: TerrainWorld,
+  card: ServiceCard,
+  record: ServiceRecord,
+  place: CoveredPlace,
+  map: Map<number, number> | null,
+): number {
+  if (card.reachMode === 'radius') {
+    const from = centreOf(record);
+    return Math.hypot(place.x - from.x, place.z - from.z) * CELL_METERS;
+  }
+  if (!map) return Infinity;
+  let best = Infinity;
+  for (let z = place.z - 1; z <= place.z + 1; z += 1) {
+    for (let x = place.x - 1; x <= place.x + 1; x += 1) {
+      if (!world.inBounds(x, z)) continue;
+      const d = map.get(world.cellIndex(x, z));
+      // The last step is the walk from the road cell to the door.
+      if (d !== undefined && d + CELL_METERS < best) best = d + CELL_METERS;
+    }
+  }
+  return best;
+}
+
+/** The places a service has to look after: homes and workplaces with somebody in them. */
+export function placesOf(record: BuildingRecord): CoveredPlace | null {
+  const people = record.residents + record.jobs;
+  if (people <= 0 || record.state !== 'built') return null;
+  const centre = centreOf(record);
+  return { id: record.id, people, x: centre.x - 0.5, z: centre.z - 0.5 };
+}
+
+/**
+ * Work out who every service building covers today. Farthest-first inside each building, and a
+ * place may be covered by more than one building (the nearest wins for the "coveredBy" list but
+ * every building that has room counts it as served).
+ */
+export function serviceCoverage(
+  world: TerrainWorld,
+  records: ServiceRecord[],
+  options: CoverageOptions = {},
+): ServicesReport {
+  const places: CoveredPlace[] = options.places ? options.places.slice() : [];
+  if (!options.places) {
+    for (const building of world.buildings) {
+      const place = placesOf(building);
+      if (place) places.push(place);
+    }
+  }
+  const people = places.reduce((sum, place) => sum + place.people, 0);
+
+  const byService: Record<string, ServiceSummary> = {};
+  for (const def of SERVICES) {
+    byService[def.id] = { serviceId: def.id, buildings: 0, operating: 0, capacity: 0, served: 0, uncovered: 0 };
+  }
+  const byBuilding: Record<string, BuildingCoverage> = {};
+  const coveredBy: Record<string, string[]> = {};
+  const uncoveredPeople: Record<string, number> = {};
+
+  for (const record of records) {
+    const card = serviceCard(record.cardId);
+    const def = serviceDef(record.serviceId);
+    if (!card || !def) continue;
+    const summary = byService[record.serviceId];
+    summary.buildings += 1;
+
+    const blocked = blockReason(world, record, options);
+    const funding = fundingFor(options.funding, card);
+    const parking = parkingOf(card);
+    const baseReach = reachOf(card, record.equipLevel);
+    const reach = reachAfterParking(baseReach, parking.short > 0);
+    const capacity = blocked === 'ok' ? capacityOf(card, { equipLevel: record.equipLevel, funding }) : 0;
+    const coverage: BuildingCoverage = {
+      id: record.id,
+      cardId: card.id,
+      serviceId: record.serviceId,
+      state: blocked === 'ok' ? 'operating' : blocked === 'constructing' ? 'constructing' : blocked === 'off' ? 'off' : 'closed',
+      blocked,
+      baseReachMeters: baseReach,
+      reachMeters: reach,
+      parking,
+      capacity,
+      served: 0,
+      load: 0,
+      covered: [],
+    };
+
+    if (blocked === 'ok' && capacity > 0) {
+      summary.operating += 1;
+      summary.capacity += capacity;
+      // Vehicles (and walkers) start from the road cells beside the building, never its own plot.
+      const map = card.reachMode === 'radius' ? null : roadDistances(world, roadBesideCells(world, record), reach);
+      const inReach: Array<{ place: CoveredPlace; distance: number }> = [];
+      for (const place of places) {
+        const distance = distanceTo(world, card, record, place, map);
+        if (distance <= reach + 1e-9) inReach.push({ place, distance });
+      }
+      // Serve the nearest first, so the people at the edge of the reach are the ones who lose
+      // their place when the building is full (services.md §2). A place that does not fit is
+      // skipped rather than ending the round, exactly as the utility solver treats a shortfall.
+      inReach.sort((a, b) => a.distance - b.distance);
+      let room = capacity;
+      const taken: Array<{ place: CoveredPlace; distance: number }> = [];
+      for (const entry of inReach) {
+        if (room < entry.place.people) continue;
+        room -= entry.place.people;
+        taken.push(entry);
+      }
+      for (const entry of taken) {
+        coverage.covered.push(entry.place.id);
+        coverage.served += entry.place.people;
+        (coveredBy[entry.place.id] ??= []).push(record.id);
+      }
+      summary.served += coverage.served;
+      coverage.load = capacity === 0 ? 0 : Math.round((coverage.served / capacity) * 1000) / 1000;
+    }
+    byBuilding[record.id] = coverage;
+  }
+
+  for (const def of SERVICES) {
+    const summary = byService[def.id];
+    let unserved = 0;
+    for (const place of places) {
+      if (!(coveredBy[place.id] ?? []).some((id) => byBuilding[id]?.serviceId === def.id)) unserved += place.people;
+    }
+    summary.uncovered = unserved;
+    summary.served = Math.min(summary.served, people);
+    uncoveredPeople[def.id] = unserved;
+  }
+
+  return { byService, byBuilding, coveredBy, uncoveredPeople, people };
+}
+
+/** Why this building covers nobody right now, in the one order the player fixes them. */
+function blockReason(world: TerrainWorld, record: ServiceRecord, options: CoverageOptions): ServiceBlockReason {
+  if (record.daysLeft > 0) return 'constructing';
+  if (record.switchedOff) return 'off';
+  const hasRoad = options.hasRoad ? options.hasRoad(record) : roadBeside(world, record);
+  if (!hasRoad) return 'noRoad';
+  if (options.supply) {
+    const supply = options.supply(record);
+    if (supply !== 'ok') return supply;
+  }
+  return 'ok';
+}
+
+/**
+ * The numbers the services hand to the rest of the game (Phase 6, pieces P-6.4, P-6.6 and P-6.9):
+ * crime, sickness and land value as approval components. They are 0 today because the crime grid,
+ * the sickness model and the land-value grid arrive with those pieces — the shape and its tests
+ * exist so nothing has to be re-plumbed when they do.
+ */
+export interface ServiceEffects {
+  crime: number;
+  sickness: number;
+  landValue: number;
+}
+
+export function serviceEffects(): ServiceEffects {
+  return { crime: 0, sickness: 0, landValue: 0 };
+}
+
+/**
+ * The upkeep a service building costs a day at its funding level (P-6.2 charges it), raised by
+ * every extension it has bought (P-6.3; `services.md` §2 gives equip an upkeep cost).
+ */
+export function serviceUpkeep(record: ServiceRecord, funding: FundingLevels | undefined): number {
+  if (record.switchedOff || record.daysLeft > 0) return 0;
+  const card = serviceCard(record.cardId);
+  if (!card) return 0;
+  const upgrade = 1 + equipUpkeepPercent(record.equipLevel) / 100;
+  return Math.round(card.upkeep * fundingFor(funding, card) * upgrade * 100) / 100;
+}
+
+/** Switch a service building off or on. A setting, like a tax rate: never an undo step. */
+export function setServiceOff(record: ServiceRecord, off: boolean): ServiceRecord {
+  record.switchedOff = off;
+  return record;
+}
+
+export interface EquipResult {
+  ok: boolean;
+  reasonKey?: string;
+  level: number;
+}
+
+/** Add one equip extension, unless the building already has every one it can take. */
+export function equipService(record: ServiceRecord): EquipResult {
+  const max = SERVICE_RULES.equip.maxSteps;
+  if (record.equipLevel >= max) return { ok: false, reasonKey: 'msg.services.maxEquip', level: record.equipLevel };
+  record.equipLevel += 1;
+  return { ok: true, level: record.equipLevel };
+}
+
+/** True when this is the only building of its service — the switch-off warning (`msg.services.lastOne`). */
+export function isLastOfService(records: ServiceRecord[], record: ServiceRecord): boolean {
+  return records.filter((other) => other.serviceId === record.serviceId).length === 1;
+}
+
+// ---------------------------------------------------------------------------
+// Equip extensions and the inspector (Phase 6, piece P-6.3)
+// ---------------------------------------------------------------------------
+
+/** What buying one extension costs, in the data file: a share of the price, and extra upkeep. */
+export interface EquipCost {
+  /** Share of the card's own price, charged once when the extension is bought. */
+  costPercent: number;
+  /** Points added to the building's daily upkeep for every extension it has. */
+  upkeepPercent: number;
+}
+
+/** The extension bought when a building goes from `level − 1` to `level`. */
+export function equipCostStep(level: number): EquipCost {
+  const steps = SERVICE_RULES.equip.steps as Array<EquipStep & Partial<EquipCost>>;
+  const index = Math.min(steps.length, Math.max(0, Math.floor(level))) - 1;
+  if (index < 0) return { costPercent: 0, upkeepPercent: 0 };
+  return { costPercent: steps[index].costPercent ?? 0, upkeepPercent: steps[index].upkeepPercent ?? 0 };
+}
+
+/** The extra upkeep a building pays after `equipLevel` extensions, as a percentage of its own. */
+export function equipUpkeepPercent(equipLevel: number): number {
+  let total = 0;
+  const max = Math.min(equipLevel, SERVICE_RULES.equip.maxSteps);
+  for (let level = 1; level <= max; level += 1) total += equipCostStep(level).upkeepPercent;
+  return total;
+}
+
+/** The price of the next extension of a building; 0 once it is fully equipped. */
+export function equipPrice(card: ServiceCard, equipLevel: number): number {
+  const next = Math.floor(equipLevel) + 1;
+  if (next > SERVICE_RULES.equip.maxSteps) return 0;
+  return Math.round(card.cost * (equipCostStep(next).costPercent / 100) * 100) / 100;
+}
+
+/** What one extension purchase would do, and why not when it cannot (`services.md` §3). */
+export interface ServiceEquipPlan {
+  record: ServiceRecord;
+  card: ServiceCard;
+  /** The level the building would have afterwards. */
+  level: number;
+  price: number;
+  allowed: boolean;
+  reasonKey?: string;
+  reasonVars?: Record<string, string | number>;
+}
+
+/**
+ * Plan an extension. A switched-off or unfinished building can still be extended (the spec puts
+ * the third-extension refusal in front of nothing else), Sandbox extends free, and the price goes
+ * through the same refusal the build tools use (`msg.money.notEnough`, or the red-treasury rule).
+ */
+export function planServiceEquip(
+  world: TerrainWorld,
+  recordId: string,
+  options: { mode: ModeId; money: number | null },
+): ServiceEquipPlan | null {
+  const record = world.services.find((item) => item.id === recordId);
+  if (!record) return null;
+  const card = serviceCard(record.cardId);
+  if (!card) return null;
+  const free = options.mode === 'sandbox' || options.money === null;
+  const price = free ? 0 : equipPrice(card, record.equipLevel);
+  const plan: ServiceEquipPlan = { record, card, level: record.equipLevel + 1, price, allowed: false };
+  if (record.equipLevel >= SERVICE_RULES.equip.maxSteps) {
+    return { ...plan, reasonKey: 'msg.services.maxEquip' };
+  }
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  return { ...plan, allowed: true };
+}
+
+/** Buy one extension: the level and the money move together, and one undo step takes both back. */
+export function equipServiceCommand(world: TerrainWorld, plan: ServiceEquipPlan): Command | null {
+  if (!plan.allowed) return null;
+  const id = plan.record.id;
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury === null || plan.price === 0) return;
+    world.treasury = Math.round((world.treasury - sign * plan.price) * 100) / 100;
+  };
+  const shift = (delta: number) => {
+    const record = world.services.find((item) => item.id === id);
+    if (!record) return;
+    record.equipLevel = Math.max(0, Math.min(SERVICE_RULES.equip.maxSteps, record.equipLevel + delta));
+    world.touchServices();
+  };
+  return {
+    labelKey: 'cmd.serviceEquip',
+    moneyDelta: -plan.price,
+    canUndo: () => ({ ok: true }),
+    do: () => {
+      shift(1);
+      pay(1);
+    },
+    undo: () => {
+      shift(-1);
+      pay(-1);
+    },
+  };
+}
+
+/**
+ * Everything the inspector shows about one building (`services.md` §5: jobs, serves, reach,
+ * parking, cost, upkeep, the switch and its badges). Every number is read from the same functions
+ * the coverage solve uses, so the panel cannot promise something the game does not do.
+ */
+export interface ServiceInspection {
+  id: string;
+  cardId: string;
+  serviceId: ServiceId;
+  nameKey: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  state: ServiceState;
+  blocked: ServiceBlockReason;
+  /** Jobs the building wants (its staff). */
+  jobs: number;
+  capacityUnit: ServiceCard['capacityUnit'];
+  served: number;
+  capacity: number;
+  /** Served ÷ capacity, 0–1. */
+  load: number;
+  /** Reach with the extensions, before the parking cut. */
+  baseReachMeters: number;
+  /** The reach the game really uses today. */
+  reachMeters: number;
+  parking: ParkingInfo;
+  parkingReachPercent: number;
+  /** The card's price. */
+  cost: number;
+  /** What this building was actually charged when it was placed. */
+  paid: number;
+  /** Its upkeep a day at today's funding and its extensions. */
+  upkeep: number;
+  fundingPercent: number;
+  equipLevel: number;
+  maxEquip: number;
+  nextEquipPrice: number;
+  canEquip: boolean;
+  engines: number | null;
+  landValue: number | null;
+  switchedOff: boolean;
+  daysLeft: number;
+  /** A cemetery's plots; null for every other building (P-6.8). */
+  plots: { used: number; capacity: number } | null;
+  /** True when a cemetery was closed into a memorial park. */
+  closedPark: boolean;
+}
+
+/** Read one building's numbers. `report` is passed in when the screen already solved the city. */
+export function inspectService(
+  world: TerrainWorld,
+  recordId: string | null | undefined,
+  report?: ServicesReport,
+): ServiceInspection | null {
+  if (!recordId) return null;
+  const record = world.services.find((item) => item.id === recordId);
+  const card = record ? serviceCard(record.cardId) : undefined;
+  if (!record || !card) return null;
+  const coverage = (report ?? cityCoverage(world)).byBuilding[record.id];
+  const parking = parkingOf(card);
+  const funding = fundingFor(world.economy.funding, card);
+  const baseReach = reachOf(card, record.equipLevel);
+  return {
+    id: record.id,
+    cardId: card.id,
+    serviceId: card.serviceId,
+    nameKey: card.nameKey,
+    x0: record.x0,
+    z0: record.z0,
+    x1: record.x1,
+    z1: record.z1,
+    state: coverage?.state ?? 'constructing',
+    blocked: coverage?.blocked ?? 'constructing',
+    jobs: card.staff,
+    capacityUnit: card.capacityUnit,
+    served: coverage?.served ?? 0,
+    capacity: coverage?.capacity ?? 0,
+    load: coverage?.load ?? 0,
+    baseReachMeters: coverage?.baseReachMeters ?? baseReach,
+    reachMeters: coverage?.reachMeters ?? reachAfterParking(baseReach, parking.short > 0),
+    parking,
+    parkingReachPercent: SERVICE_RULES.parking.spacesShortReachPercent,
+    cost: card.cost,
+    paid: record.paid,
+    upkeep: serviceUpkeep(record, world.economy.funding),
+    fundingPercent: Math.round(funding * 100),
+    equipLevel: record.equipLevel,
+    maxEquip: SERVICE_RULES.equip.maxSteps,
+    nextEquipPrice: equipPrice(card, record.equipLevel),
+    canEquip: record.equipLevel < SERVICE_RULES.equip.maxSteps,
+    engines: card.engines ?? null,
+    landValue: card.landValue ?? null,
+    switchedOff: record.switchedOff,
+    daysLeft: record.daysLeft,
+    plots:
+      card.id === 'cemetery'
+        ? { used: Math.max(0, Math.round(record.plotsUsed ?? 0)), capacity: card.capacity }
+        : null,
+    closedPark: record.closedAsPark === true,
+  };
+}
+
+/** The service building standing on a cell, for the inspect tool. */
+export function serviceAtCell(world: TerrainWorld, tile: TileCoord): ServiceRecord | undefined {
+  if (!world.inBounds(tile.x, tile.z)) return undefined;
+  const occupant = world.occupantAt(tile.x, tile.z);
+  if (!occupant) return undefined;
+  return world.services.find((record) => record.id === occupant.id);
+}
+
+// ---------------------------------------------------------------------------
+// Placing, charging, the day and the save (Phase 6, piece P-6.2)
+// ---------------------------------------------------------------------------
+
+/** The tool the Services panel arms; the preview and the click both answer to it. */
+export const SERVICE_PLACE_TOOL = 'service';
+
+/** The inspect tool (P-6.3): one click on a service building opens its inspector. */
+export const SERVICE_INSPECT_TOOL = 'service-inspect';
+
+export interface ServicePlaceOptions {
+  mode: ModeId;
+  money: number | null;
+  residents: number;
+  day: number;
+}
+
+/** What one click would put down, and why not when it cannot (`services.md` §3). */
+export interface ServicePlan {
+  card: ServiceCard;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  tiles: TileCoord[];
+  price: number;
+  allowed: boolean;
+  reasonKey: string | null;
+  reasonVars?: Record<string, string | number>;
+  /** Allowed, but worth saying: it covers nobody until a street reaches it. */
+  warningKey?: string;
+}
+
+/**
+ * A service building is placed like any other building: inside the map, on dry ground, not too
+ * steep, on free cells, unlocked by population and paid for. It never refuses because the city has
+ * no power or water — a station with no supply still stands, it just covers nobody (§2), which is
+ * the same promise utilities make.
+ */
+export function planServicePlacement(
+  world: TerrainWorld,
+  cardId: string | null | undefined,
+  tile: TileCoord,
+  options: ServicePlaceOptions,
+): ServicePlan | null {
+  const card = serviceCard(cardId);
+  if (!card) return null;
+  const x0 = tile.x;
+  const z0 = tile.z;
+  const x1 = tile.x + card.w - 1;
+  const z1 = tile.z + card.d - 1;
+  const tiles = world.inBounds(x0, z0) && world.inBounds(x1, z1) ? cellsOfRect(x0, z0, x1, z1) : [];
+  const free = options.mode === 'sandbox' || options.money === null;
+  const price = free ? 0 : Math.round(card.cost * 100) / 100;
+  const plan: ServicePlan = { card, x0, z0, x1, z1, tiles, price, allowed: false, reasonKey: null };
+
+  if (tiles.length === 0) return { ...plan, reasonKey: 'msg.place.outside' };
+  const wet = tiles.find((cell) => world.isWater(cell.x, cell.z));
+  if (wet) return { ...plan, reasonKey: 'msg.place.water' };
+  const maxSlope = card.maxSlopePercent ?? SERVICE_RULES.maxSlopePercent;
+  const steep = tiles.find((cell) => world.slopePercent(cell.x, cell.z) > maxSlope);
+  if (steep) return { ...plan, reasonKey: card.slopeMessageKey ?? 'msg.place.tooSteep' };
+  const blocked = tiles.filter(
+    (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
+  );
+  if (blocked.length > 0) {
+    const occupant = world.occupantAt(blocked[0].x, blocked[0].z);
+    const name = occupant?.nameKey ?? 'map.blocker.road';
+    const more = blocked.length - 1;
+    return {
+      ...plan,
+      reasonKey: more > 0 ? 'msg.place.blockedMore' : 'msg.place.blocked',
+      reasonVars: more > 0 ? { name, n: more } : { name },
+    };
+  }
+  if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
+    return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
+  }
+  const refusal = free ? null : buildRefusal(world, options.money, price);
+  if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  // The street note of §3: allowed, but the building will cover nobody until a road comes.
+  return { ...plan, allowed: true, warningKey: roadBeside(world, plan) ? undefined : 'msg.place.noAccess' };
+}
+
+/** The service building on a cell, if any (the bulldoze and the inspector read this). */
+export function serviceById(world: TerrainWorld, id: string): ServiceRecord | undefined {
+  return world.services.find((record) => record.id === id);
+}
+
+/** Place a service building: its record, its cells, the charge and one undo step. */
+export function placeServiceCommand(
+  world: TerrainWorld,
+  plan: ServicePlan,
+  options: { day: number },
+): Command | null {
+  if (!plan.allowed || plan.tiles.length === 0) return null;
+  const id = `s${world.nextServiceId}`;
+  world.nextServiceId += 1;
+  const cells = plan.tiles.map((cell) => ({ ...cell }));
+  const record: ServiceRecord = {
+    id,
+    cardId: plan.card.id,
+    serviceId: plan.card.serviceId,
+    x0: plan.x0,
+    z0: plan.z0,
+    x1: plan.x1,
+    z1: plan.z1,
+    daysLeft: SERVICE_RULES.constructionDays,
+    builtDay: options.day,
+    paid: plan.price,
+    switchedOff: false,
+    equipLevel: 0,
+  };
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury === null || plan.price === 0) return;
+    world.treasury = Math.round((world.treasury - sign * plan.price) * 100) / 100;
+  };
+  return {
+    labelKey: 'cmd.service',
+    moneyDelta: -plan.price,
+    canUndo: () => ({ ok: true }),
+    do: () => {
+      world.services = [...world.services, record];
+      for (const cell of cells) world.addBuildingCell(cell.x, cell.z, plan.card.nameKey, id);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      pay(1);
+    },
+    undo: () => {
+      world.services = world.services.filter((item) => item.id !== id);
+      for (const cell of cells) world.removeBuildingCell(cell.x, cell.z);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      pay(-1);
+    },
+  };
+}
+
+/** Bulldoze a service building: same-day refund, one undo step (bulldoze-undo rules). */
+export function bulldozeServiceCommand(
+  world: TerrainWorld,
+  record: ServiceRecord,
+  options: { day: number },
+): Command {
+  const cells = cellsOfRect(record.x0, record.z0, record.x1, record.z1);
+  const sameDay = options.day === record.builtDay;
+  const refund = world.treasury === null ? 0 : Math.round(record.paid * (sameDay ? 1 : 0.5) * 100) / 100;
+  const nameKey = serviceCard(record.cardId)?.nameKey ?? 'map.blocker.building';
+  return {
+    labelKey: 'cmd.bulldoze',
+    moneyDelta: refund,
+    canUndo: () => ({ ok: true }),
+    do: () => {
+      world.services = world.services.filter((item) => item.id !== record.id);
+      for (const cell of cells) world.removeBuildingCell(cell.x, cell.z);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      if (world.treasury !== null) world.treasury = Math.round((world.treasury + refund) * 100) / 100;
+    },
+    undo: () => {
+      world.services = [...world.services, record];
+      for (const cell of cells) world.addBuildingCell(cell.x, cell.z, nameKey, record.id);
+      world.markCellsDirty(cells);
+      world.touchServices();
+      if (world.treasury !== null) world.treasury = Math.round((world.treasury - refund) * 100) / 100;
+    },
+  };
+}
+
+/**
+ * One stretch of game time for service buildings: construction counts down, and a finished site
+ * simply stands. Coverage is worked out on demand, so nothing else has to happen here.
+ */
+export function advanceServiceDays(world: TerrainWorld, days: number): ServiceRecord[] {
+  if (!Number.isFinite(days) || days <= 0) return [];
+  const finished: ServiceRecord[] = [];
+  for (const record of world.services) {
+    if (record.daysLeft <= 0) continue;
+    record.daysLeft = Math.max(0, record.daysLeft - days);
+    if (record.daysLeft === 0) finished.push(record);
+    world.touchServices();
+  }
+  return finished;
+}
+
+/** Switch a building off or on, and let the scene and the panel see it. */
+export function switchService(world: TerrainWorld, record: ServiceRecord, off: boolean): ServiceRecord {
+  record.switchedOff = off;
+  world.touchServices();
+  return record;
+}
+
+/**
+ * Whether a service building has power and water.
+ *
+ * A plant does not hand out supply through wires yet for service buildings: the building is
+ * supplied when a **running** plant of that kind covers its centre, or (power) when a pylon line
+ * reaches a cell beside it. This is the simple connection rule P-6.2 ships with; it is recorded in
+ * DECISIONS and the review note as the first cut.
+ */
+export function serviceSupply(world: TerrainWorld, record: ServiceRecord): { power: boolean; water: boolean } {
+  const centre = centreOf(record);
+  const powered = plantCovers(world, 'power', centre) || lineBeside(world, record);
+  const watered = plantCovers(world, 'water', centre);
+  return { power: powered, water: watered };
+}
+
+function plantCovers(
+  world: TerrainWorld,
+  categoryId: 'power' | 'water',
+  centre: { x: number; z: number },
+): boolean {
+  for (const plant of world.utilities) {
+    if (plant.categoryId !== categoryId || plant.state !== 'running') continue;
+    const card = utilityCard(plant.cardId);
+    if (!card || card.radiusTiles <= 0) continue;
+    const dx = (plant.x0 + plant.x1 + 1) / 2 - centre.x;
+    const dz = (plant.z0 + plant.z1 + 1) / 2 - centre.z;
+    if (Math.hypot(dx, dz) <= card.radiusTiles) return true;
+  }
+  return false;
+}
+
+function lineBeside(world: TerrainWorld, record: { x0: number; z0: number; x1: number; z1: number }): boolean {
+  for (const line of world.powerLines) {
+    for (const cell of line.cells) {
+      if (
+        cell.x >= record.x0 - 1 &&
+        cell.x <= record.x1 + 1 &&
+        cell.z >= record.z0 - 1 &&
+        cell.z <= record.z1 + 1
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The `supply` callback `serviceCoverage` takes, bound to one world. */
+export function serviceSupplyCheck(
+  world: TerrainWorld,
+): (record: ServiceRecord) => 'ok' | 'noPower' | 'noWater' {
+  return (record) => {
+    const supply = serviceSupply(world, record);
+    // Power is checked first: it is the one the player connects first, and the one that stops more.
+    if (!supply.power) return 'noPower';
+    if (!supply.water) return 'noWater';
+    return 'ok';
+  };
+}
+
+/** The whole city's coverage, with the funding, the streets and the plant supply filled in. */
+export function cityCoverage(world: TerrainWorld): ServicesReport {
+  return serviceCoverage(world, world.services, {
+    funding: world.economy.funding,
+    supply: serviceSupplyCheck(world),
+  });
+}
+
+/** Save the service buildings as plain records (the rect is enough: cells come back on load). */
+export function servicesToSave(world: TerrainWorld): ServiceRecord[] {
+  return world.services.map((record) => ({ ...record }));
+}
+
+/** Load service buildings from a save. Junk records are skipped, never thrown. */
+export function applySavedServices(world: TerrainWorld, saved: unknown): void {
+  for (const old of world.services) {
+    for (const cell of cellsOfRect(old.x0, old.z0, old.x1, old.z1)) world.removeBuildingCell(cell.x, cell.z);
+  }
+  world.services = [];
+  world.nextServiceId = 1;
+  const list = Array.isArray(saved) ? saved : [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<ServiceRecord>;
+    const card = typeof item.cardId === 'string' ? serviceCard(item.cardId) : undefined;
+    if (!card) continue;
+    const x0 = Math.floor(Number(item.x0));
+    const z0 = Math.floor(Number(item.z0));
+    const x1 = x0 + card.w - 1;
+    const z1 = z0 + card.d - 1;
+    if (!world.inBounds(x0, z0) || !world.inBounds(x1, z1)) continue;
+    const cells = cellsOfRect(x0, z0, x1, z1);
+    const record: ServiceRecord = {
+      id: typeof item.id === 'string' && item.id ? item.id : `s${world.nextServiceId}`,
+      cardId: card.id,
+      serviceId: card.serviceId,
+      x0,
+      z0,
+      x1,
+      z1,
+      daysLeft: Math.max(0, Number(item.daysLeft) || 0),
+      builtDay: Number.isFinite(Number(item.builtDay)) ? Number(item.builtDay) : 0,
+      paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
+      switchedOff: item.switchedOff === true,
+      equipLevel: Math.min(
+        SERVICE_RULES.equip.maxSteps,
+        Math.max(0, Math.floor(Number(item.equipLevel) || 0)),
+      ),
+    };
+    world.services.push(record);
+    for (const cell of cells) world.addBuildingCell(cell.x, cell.z, card.nameKey, record.id);
+    const plots = Number(item.plotsUsed);
+    if (Number.isFinite(plots) && plots > 0) record.plotsUsed = Math.round(plots);
+    if (item.closedAsPark === true) record.closedAsPark = true;
+    const number = Number(String(record.id).replace(/^s/, ''));
+    if (Number.isFinite(number)) world.nextServiceId = Math.max(world.nextServiceId, number + 1);
+  }
+  world.touchServices();
+}
+

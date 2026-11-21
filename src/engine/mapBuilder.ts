@@ -1,7 +1,18 @@
 import { generateWorldData, type NewCityOptions } from './mapGen';
+import { addStartingRoad } from './cityLink';
 import { TerrainWorld, type WorldInit } from './world';
 
 export type BuildStage = 'shaping' | 'water' | 'ready';
+
+/**
+ * A new city's world, with the road from its map's entrance already built (C-2.6). Loading a save
+ * never comes through here, so a reloaded city gets no second starting road.
+ */
+function makeWorld(data: WorldInit): TerrainWorld {
+  const world = new TerrainWorld(data);
+  addStartingRoad(world);
+  return world;
+}
 
 /**
  * Build a new world. The browser uses a Web Worker so a 384×384 map never
@@ -16,7 +27,7 @@ export async function buildWorld(
     const data = generateWorldData(options);
     onStage?.('water');
     onStage?.('ready');
-    return new TerrainWorld(data);
+    return makeWorld(data);
   }
 
   return new Promise((resolve, reject) => {
@@ -29,7 +40,7 @@ export async function buildWorld(
         const data = generateWorldData(options);
         onStage?.('water');
         onStage?.('ready');
-        resolve(new TerrainWorld(data));
+        resolve(makeWorld(data));
       } catch (error) {
         reject(error);
       }
@@ -48,7 +59,7 @@ export async function buildWorld(
           onStage?.('water');
           const data = generateWorldData(options);
           onStage?.('ready');
-          finish(new TerrainWorld(data));
+          finish(makeWorld(data));
         } catch (error) {
           finish(undefined, new Error(event.data.message ?? String(error)));
         }
@@ -56,14 +67,14 @@ export async function buildWorld(
       }
       onStage?.('water');
       onStage?.('ready');
-      finish(new TerrainWorld(event.data.data));
+      finish(makeWorld(event.data.data));
     };
     worker.onerror = (event) => {
       try {
         const data = generateWorldData(options);
         onStage?.('water');
         onStage?.('ready');
-        finish(new TerrainWorld(data));
+        finish(makeWorld(data));
       } catch (error) {
         finish(undefined, event.error ?? error);
       }
@@ -73,5 +84,5 @@ export async function buildWorld(
 }
 
 export function buildWorldSync(options: NewCityOptions): TerrainWorld {
-  return new TerrainWorld(generateWorldData(options));
+  return makeWorld(generateWorldData(options));
 }

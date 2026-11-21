@@ -57,6 +57,11 @@ export class CommandBus {
     return this.recorded[this.recorded.length - 1];
   }
 
+  /** The command Ctrl+Z would take back right now, so the toast can name it ("Undone: Road"). */
+  get undoCommand(): Command | undefined {
+    return this.undoStack[this.undoStack.length - 1];
+  }
+
   canUndo(): boolean {
     return this.undoStack.length > 0;
   }

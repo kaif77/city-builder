@@ -1,6 +1,6 @@
 # City Styles ("pens")
 
-Status: approved · Phase: 0.5 (look), 13 (content) · Owner sign-off: ☑ 2026-11-13 · Related: [districts](districts.md), [building-catalog](building-catalog.md), [buildings](buildings.md)
+Status: approved · **tested (Phase 13 content slice, 2026-11-19)** · Phase: 0.5 (look), 13 (content) · Owner sign-off: ☑ 2026-11-13 · Related: [districts](districts.md), [building-catalog](building-catalog.md), [buildings](buildings.md)
 
 ## 1. Purpose
 A style is a complete look for buildings, street furniture and landmarks. Players pick a style like a pen and paint districts with it, so one city can mix neighbourhoods with different characters. All styles are free in our game.
@@ -66,7 +66,7 @@ Per style: palette, roof/facade kits, 4–5 landmarks, street furniture, icons. 
 - Lifecycle: Locked → Unlocked → Active test.
 
 ## 18. Documentation & sign-off
-Status **approved** by the owner on 2026-11-13. Not built yet.
+Status **approved** by the owner on 2026-11-13. **Content slice built and tested 2026-11-19:** the four looks are free at the start, a later style locks at 2,000 more residents (`styles.json → ladder`), a district carries its pen and its new buildings take it, locked pens refuse with `msg.lock.style`, a missing category falls back to neutral and logs once, and Ctrl/⌘+1…9 picks a pen. 13 cases in `src/engine/styles.test.ts`. Street furniture, kerbs and plazas still wear the Phase 2.5 colours; per-style props and the 10 later looks are Phase 15 art work.
 
 ## 19. Variants
 
@@ -107,6 +107,6 @@ Player-made styles; gameplay bonuses per style.
 
 ## Open questions
 1. ~~Which 3 styles ship first~~ — approved 2026-11-13: Garden City, Lankan Fort Town, Tropical Coast.
-   - Update 2026-11-14 (owner): American Hometown added and made the main look; the three above stay as extras. v1 now ships four looks at start. REVIEW: the "3 at start" unlock line in this spec now means these four; confirm with the owner before Phase 13.
+   - Update 2026-11-14 (owner): American Hometown added and made the main look; the three above stay as extras. v1 now ships four looks at start. **Confirmed by the owner 2026-11-19: four looks free at the start**, every style added after them locks 2,000 residents further on (DECISIONS 2026-11-19 — Phase 13 #2).
 2. ~~Style effect~~ — decided 2026-11-13: looks only.
 3. ~~Unlock schedule~~ — decided 2026-11-13: 3 at start, one more every 2,000 residents.
