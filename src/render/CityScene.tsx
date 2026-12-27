@@ -30,6 +30,37 @@ import {
   wheelGeometry,
   type VehicleShape,
 } from './vehicleMesh';
+import {
+  EXPLORE,
+  WALK,
+  buildWalkCollider,
+  carCamera,
+  createCar,
+  createWalker,
+  emptyInput,
+  groundY as exploreGroundY,
+  resetCar,
+  speedometerKph,
+  carDef,
+  topSpeedMs,
+  stepAmbient,
+  stepCar,
+  stepWalker,
+  toggleCarCamera,
+  walkCamera,
+  yieldsToPlayer,
+  type AmbientWalker,
+  type CameraPose,
+  type CarState,
+  type ExploreCommand,
+  type ExploreConfig,
+  type ExploreEvent,
+  type ExploreInput,
+  type ExploreStatus,
+  type WalkCollider,
+  type WalkerState,
+} from '../engine/explore';
+import { buildCharacter, buildPlayerCar, type Character, type PlayerCar } from './exploreMesh';
 import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
@@ -67,6 +98,18 @@ const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56,
 const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
 const CABIN_GLASS = 0x7f9fb3;
 const NEUTRAL = 0x8a8f96;
+
+/** A tiny seeded generator for the people strolling in walk mode (decoration, never the simulation's). */
+function makeRandomForScene(seed: number): () => number {
+  let state = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export interface StrokeModifiers {
   shift: boolean;
@@ -118,6 +161,18 @@ interface Props extends SceneHandlers {
   reducedMotion?: boolean;
   /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
+  /** Walk or drive mode (walk-mode.md, drive-mode.md): a session to run, or null for the normal view. */
+  explore?: ExploreConfig | null;
+  /** The touch controls' stick and pedals; the scene adds the keyboard and the mouse look to it. */
+  exploreInput?: { current: ExploreInput };
+  /** A button press (reset, change view) waiting for the next frame. */
+  exploreCommand?: { current: ExploreCommand | null };
+  /** Reported about six times a second while exploring. */
+  onExploreStatus?: (status: ExploreStatus) => void;
+  /** Footsteps and the engine (walk-mode.md §6, drive-mode.md §6): the sound to play, by name. */
+  onExploreSound?: (name: 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh') => void;
+  /** The tile under the pointer, or null when it is off the map or over a panel (F3 over a street). */
+  pickCellRef?: { current: (() => TileCoord | null) | null };
 }
 
 interface SceneHooks {
@@ -128,6 +183,7 @@ interface SceneHooks {
   goTo: (x: number, z: number, zoom: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
+  setExplore: (config: ExploreConfig | null) => void;
 }
 
 interface Rig {
@@ -391,6 +447,7 @@ export function CityScene(props: Props) {
     goTo: () => {},
     hidePreview: () => {},
     refreshPreview: () => {},
+    setExplore: () => {},
   });
 
   useEffect(() => {
@@ -1113,8 +1170,11 @@ export function CityScene(props: Props) {
       vehicleViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       vehicleFrustum.setFromProjectionMatrix(vehicleViewMatrix);
       const cellMeters = world.cellMeters;
+      const player = explore?.car ?? null;
       stepVehicles(vehicleSim, world, dt, {
-        zoom: rig.zoom,
+        // Walking or driving sits at street level, so ask for the middle crowd rather than the far one.
+        zoom: explore ? VEHICLE_RULES.midZoom : rig.zoom,
+        giveWay: player ? (cx, cz) => yieldsToPlayer(player, cx * cellMeters, cz * cellMeters) : undefined,
         visible: (cx, cz) => {
           vehicleSphere.center.set(cx * cellMeters - half, rig.targetY, cz * cellMeters - half);
           return vehicleFrustum.intersectsSphere(vehicleSphere);
@@ -1456,7 +1516,46 @@ export function CityScene(props: Props) {
       const iz = Math.min(world.size - 1, Math.max(0, Math.floor(cz)));
       return world.isWater(ix, iz) ? Math.max(h, world.waterLevelAt(ix, iz)) : h;
     };
+    // ---- Walk and drive mode state (the rest of it sits below, after the camera helpers) ----
+    interface ExplorePose {
+      px: number;
+      py: number;
+      pz: number;
+      lx: number;
+      ly: number;
+      lz: number;
+      fov: number;
+    }
+    interface ExploreRuntime {
+      cfg: ExploreConfig;
+      walker: WalkerState | null;
+      car: CarState | null;
+      collider: WalkCollider | null;
+      ambient: AmbientWalker[];
+      ambientChars: Map<number, Character>;
+      character: Character | null;
+      characterLook: number;
+      playerCar: PlayerCar | null;
+      group: THREE.Group;
+      rand: () => number;
+      phase: 'in' | 'on' | 'out';
+      t: number;
+      from: ExplorePose;
+      /** Mouse look since the last frame, in radians. */
+      lookX: number;
+      lookY: number;
+      dragId: number | null;
+      statusAt: number;
+      lastEvent: ExploreEvent | null;
+      pose: ExplorePose;
+      command: ExploreCommand | null;
+      /** Whole strides taken and seconds to the next engine pulse, for the sounds. */
+      strides: number;
+      engineIn: number;
+    }
+    let explore: ExploreRuntime | null = null;
     const applyRig = () => {
+      if (explore) return;
       rig.zoom = clampZoom(rig.zoom);
       rig.tilt = clampTilt(rig.tilt);
       rig.targetX = clampTarget(rig.targetX + half, mapMeters) - half;
@@ -1497,6 +1596,280 @@ export function CityScene(props: Props) {
     observer.observe(mount);
     resize();
     applyRig();
+
+    // ---- Walk and drive mode ------------------------------------------------------
+    const smoothstep = (t: number) => {
+      const x = Math.min(1, Math.max(0, t));
+      return x * x * (3 - 2 * x);
+    };
+    /** Where the normal city camera sits, so leaving walk or drive mode flies back to it. */
+    const rigPose = (): ExplorePose => {
+      const tiltRad = (rig.tilt * Math.PI) / 180;
+      const horizontal = Math.cos(tiltRad) * rig.zoom;
+      const x = rig.targetX + Math.sin(rig.yaw) * horizontal;
+      const z = rig.targetZ + Math.cos(rig.yaw) * horizontal;
+      let y = rig.targetY + Math.sin(tiltRad) * rig.zoom;
+      const floor = groundAtScene(x, z) + CAMERA_LIMITS.minHeightAboveTerrainMeters + 1.5;
+      if (y < floor) y = floor;
+      return { px: x, py: y, pz: z, lx: rig.targetX, ly: rig.targetY, lz: rig.targetZ, fov: 45 };
+    };
+    const currentPose = (): ExplorePose => {
+      const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(40).add(camera.position);
+      return { px: camera.position.x, py: camera.position.y, pz: camera.position.z, lx: look.x, ly: look.y, lz: look.z, fov: camera.fov };
+    };
+    const setCameraPose = (pose: ExplorePose) => {
+      camera.position.set(pose.px, pose.py, pose.pz);
+      camera.lookAt(pose.lx, pose.ly, pose.lz);
+      if (Math.abs(camera.fov - pose.fov) > 0.01) {
+        camera.fov = pose.fov;
+        camera.updateProjectionMatrix();
+      }
+    };
+    const lerpPose = (a: ExplorePose, b: ExplorePose, t: number): ExplorePose => ({
+      px: a.px + (b.px - a.px) * t,
+      py: a.py + (b.py - a.py) * t,
+      pz: a.pz + (b.pz - a.pz) * t,
+      lx: a.lx + (b.lx - a.lx) * t,
+      ly: a.ly + (b.ly - a.ly) * t,
+      lz: a.lz + (b.lz - a.lz) * t,
+      fov: a.fov + (b.fov - a.fov) * t,
+    });
+    const toScenePose = (pose: CameraPose): ExplorePose => {
+      const px = pose.x - half;
+      const pz = pose.z - half;
+      const floor = exploreGroundY(world, pose.x, pose.z) + 0.5;
+      return { px, py: Math.max(pose.y, floor), pz, lx: pose.lookX - half, ly: pose.lookY, lz: pose.lookZ - half, fov: pose.fov };
+    };
+    const exploreTarget = (rt: ExploreRuntime): ExplorePose => {
+      const live = propsRef.current.explore ?? rt.cfg;
+      if (rt.walker) return toScenePose(walkCamera(rt.walker, live.comfort));
+      if (rt.car) return toScenePose(carCamera(rt.car));
+      return rt.pose;
+    };
+    const applyAppearance = (rt: ExploreRuntime) => {
+      const live = propsRef.current.explore ?? rt.cfg;
+      if (rt.walker && rt.characterLook !== live.look) {
+        if (rt.character) {
+          rt.group.remove(rt.character.group);
+          rt.character.dispose();
+        }
+        rt.character = buildCharacter(live.look);
+        rt.characterLook = live.look;
+        rt.group.add(rt.character.group);
+      }
+      if (rt.playerCar) rt.playerCar.setColour(live.colour);
+    };
+    const finishExplore = () => {
+      const rt = explore;
+      if (!rt) return;
+      scene.remove(rt.group);
+      rt.character?.dispose();
+      rt.playerCar?.dispose();
+      for (const c of rt.ambientChars.values()) c.dispose();
+      explore = null;
+      camera.near = 0.5;
+      camera.fov = 45;
+      camera.updateProjectionMatrix();
+      delete mount.dataset.exploreMode;
+      delete mount.dataset.exploreAt;
+      delete mount.dataset.exploreEvents;
+      delete mount.dataset.explorePeople;
+      applyRig();
+    };
+    const setExplore = (cfg: ExploreConfig | null) => {
+      if (cfg) {
+        if (explore && explore.phase !== 'out' && explore.cfg.signal === cfg.signal) {
+          explore.cfg = cfg;
+          applyAppearance(explore);
+          return;
+        }
+        if (explore) finishExplore();
+        const rt: ExploreRuntime = {
+          cfg,
+          walker: null,
+          car: null,
+          collider: null,
+          ambient: [],
+          ambientChars: new Map(),
+          character: null,
+          characterLook: -1,
+          playerCar: null,
+          group: new THREE.Group(),
+          rand: makeRandomForScene(cfg.signal + 11),
+          phase: 'in',
+          t: propsRef.current.reducedMotion ? 1 : 0,
+          from: currentPose(),
+          lookX: 0,
+          lookY: 0,
+          dragId: null,
+          statusAt: 0,
+          lastEvent: null,
+          pose: currentPose(),
+          command: null,
+          strides: 0,
+          engineIn: 0,
+        };
+        if (cfg.mode === 'walk') {
+          rt.walker = createWalker(world, cfg.spot);
+          rt.collider = buildWalkCollider(world);
+        } else {
+          rt.car = createCar(world, cfg.spot, cfg.carId, cfg.colour);
+          rt.playerCar = buildPlayerCar(cfg.carId, cfg.colour);
+          rt.group.add(rt.playerCar.group);
+        }
+        scene.add(rt.group);
+        explore = rt;
+        applyAppearance(rt);
+        camera.near = 0.3;
+        camera.updateProjectionMatrix();
+        mount.dataset.exploreMode = cfg.mode;
+        flight = null;
+        needsDraw = true;
+        return;
+      }
+      if (explore && explore.phase !== 'out') {
+        explore.phase = 'out';
+        explore.t = propsRef.current.reducedMotion ? 1 : 0;
+        explore.from = currentPose();
+      }
+    };
+    /** The keyboard, the touch controls and the mouse look, merged into one input for this frame. */
+    const readExploreInput = (rt: ExploreRuntime, dt: number): ExploreInput => {
+      const axes = cameraAxes();
+      const has = (a: string, b: string) => keys.has(a) || keys.has(b);
+      let moveY = (has(axes.forward, 'arrowup') ? 1 : 0) - (has(axes.back, 'arrowdown') ? 1 : 0);
+      let moveX = (has(axes.right, 'arrowright') ? 1 : 0) - (has(axes.left, 'arrowleft') ? 1 : 0);
+      const touch = propsRef.current.exploreInput?.current;
+      if (touch) {
+        moveY += touch.moveY;
+        moveX += touch.moveX;
+      }
+      moveY = Math.max(-1, Math.min(1, moveY));
+      moveX = Math.max(-1, Math.min(1, moveX));
+      let lookX = rt.lookX;
+      if (rt.walker) {
+        lookX += ((keys.has(axes.rotateRight) ? 1 : 0) - (keys.has(axes.rotateLeft) ? 1 : 0)) * WALK.camera.lookSpeed * dt;
+      }
+      const input: ExploreInput = {
+        moveY,
+        moveX,
+        run: keys.has('shift') || Boolean(touch?.run),
+        brake: keys.has(' ') || Boolean(touch?.brake),
+        lookX,
+        lookY: rt.lookY,
+      };
+      rt.lookX = 0;
+      rt.lookY = 0;
+      return input;
+    };
+    const stepExplore = (dt: number, now: number) => {
+      const rt = explore;
+      if (!rt) return;
+      const live = propsRef.current.explore ?? rt.cfg;
+      const cmdRef = propsRef.current.exploreCommand;
+      const command = rt.command ?? cmdRef?.current ?? null;
+      rt.command = null;
+      if (cmdRef) cmdRef.current = null;
+      const input = rt.phase === 'on' ? readExploreInput(rt, dt) : emptyInput();
+      let event: ExploreEvent | null = null;
+      if (rt.walker && rt.collider) {
+        if (rt.phase !== 'on') {
+          rt.lookX = 0;
+          rt.lookY = 0;
+        }
+        event = stepWalker(world, rt.collider, rt.walker, input, dt);
+        stepAmbient(world, rt.ambient, rt.walker, dt, rt.rand);
+        // One drawn person for each walker nearby; the character itself is the player.
+        const seen = new Set<number>();
+        for (const person of rt.ambient) {
+          seen.add(person.id);
+          let c = rt.ambientChars.get(person.id);
+          if (!c) {
+            c = buildCharacter(person.look);
+            rt.ambientChars.set(person.id, c);
+            rt.group.add(c.group);
+          }
+          c.group.position.set(person.x - half, person.y, person.z - half);
+          c.group.rotation.y = person.yaw;
+          c.animate(person.phase, 1.4);
+        }
+        for (const [id, c] of rt.ambientChars) {
+          if (seen.has(id)) continue;
+          rt.group.remove(c.group);
+          c.dispose();
+          rt.ambientChars.delete(id);
+        }
+        if (rt.character) {
+          rt.character.group.position.set(rt.walker.x - half, rt.walker.y, rt.walker.z - half);
+          rt.character.group.rotation.y = rt.walker.yaw;
+          rt.character.animate(rt.walker.phase, rt.walker.speed);
+        }
+      } else if (rt.car && rt.playerCar) {
+        if (command === 'reset') resetCar(world, rt.car);
+        if (command === 'camera') toggleCarCamera(rt.car);
+        event = stepCar(world, rt.car, input, dt, live.assist);
+        rt.playerCar.group.rotation.order = 'YXZ';
+        rt.playerCar.group.position.set(rt.car.x - half, rt.car.y, rt.car.z - half);
+        rt.playerCar.group.rotation.y = rt.car.yaw;
+        rt.playerCar.group.rotation.x = -rt.car.pitch;
+      }
+      // Sounds: a footstep for each stride (softer on grass) and an engine pulse that climbs with speed.
+      if (rt.phase === 'on') {
+        if (rt.walker) {
+          const strides = Math.floor(rt.walker.phase / Math.PI);
+          if (strides !== rt.strides && rt.walker.speed > 0.5) {
+            const cell = world.cellIndex(Math.floor(rt.walker.x / m), Math.floor(rt.walker.z / m));
+            propsRef.current.onExploreSound?.(world.roadCells.has(cell) ? 'stepRoad' : 'stepGrass');
+          }
+          rt.strides = strides;
+        } else if (rt.car) {
+          rt.engineIn -= dt;
+          if (rt.engineIn <= 0) {
+            rt.engineIn = 0.14;
+            const share = Math.abs(rt.car.speed) / Math.max(1, topSpeedMs(carDef(rt.car.carId)));
+            propsRef.current.onExploreSound?.(share > 0.66 ? 'engineHigh' : share > 0.25 ? 'engineMid' : 'engineLow');
+          }
+        }
+      }
+      // Camera: fly down, follow, or fly back.
+      const target = exploreTarget(rt);
+      if (rt.phase === 'in') {
+        rt.t = Math.min(1, rt.t + dt / Math.max(0.01, EXPLORE.flySeconds));
+        rt.pose = lerpPose(rt.from, target, smoothstep(rt.t));
+        if (rt.t >= 1) rt.phase = 'on';
+      } else if (rt.phase === 'out') {
+        rt.t = Math.min(1, rt.t + dt / Math.max(0.01, EXPLORE.flySeconds));
+        rt.pose = lerpPose(rt.from, rigPose(), smoothstep(rt.t));
+        if (rt.t >= 1) {
+          setCameraPose(rt.pose);
+          finishExplore();
+          return;
+        }
+      } else {
+        rt.pose = target;
+      }
+      setCameraPose(rt.pose);
+      fitShadow(rt.pose.lx, rt.pose.ly, rt.pose.lz, 70);
+      needsDraw = true;
+      if (event) rt.lastEvent = event;
+      if (now - rt.statusAt >= 160 || event) {
+        rt.statusAt = now;
+        const tracked = rt.walker ?? rt.car;
+        if (tracked) {
+          mount.dataset.exploreAt = `${(tracked.x / m).toFixed(2)},${(tracked.z / m).toFixed(2)}`;
+          mount.dataset.exploreEvents = String(tracked.eventCount);
+          mount.dataset.explorePeople = String(rt.ambient.length);
+        }
+        propsRef.current.onExploreStatus?.({
+          mode: rt.cfg.mode,
+          flying: rt.phase !== 'on',
+          speedKph: rt.car ? speedometerKph(rt.car.speed) : 0,
+          camera: rt.car?.camera ?? 'chase',
+          event: tracked ? tracked.lastEvent : null,
+          eventCount: tracked ? tracked.eventCount : 0,
+        });
+      }
+    };
 
     // ---- Picking --------------------------------------------------------
     const raycaster = new THREE.Raycaster();
@@ -1606,6 +1979,17 @@ export function CityScene(props: Props) {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.inside = true;
+      if (explore) {
+        // Walk mode looks round with a drag (any button, or one finger); drive mode has no free look.
+        if (explore.dragId === event.pointerId) {
+          if (explore.walker) {
+            explore.lookX += (event.clientX - last.x) * 0.0045;
+            explore.lookY += (event.clientY - last.y) * 0.0035;
+          }
+          last = { x: event.clientX, y: event.clientY };
+        }
+        return;
+      }
       readMods(event);
       // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
       if (
@@ -1658,6 +2042,11 @@ export function CityScene(props: Props) {
     const onPointerDown = (event: PointerEvent) => {
       downAt = { x: event.clientX, y: event.clientY };
       last = { x: event.clientX, y: event.clientY };
+      if (explore) {
+        explore.dragId = event.pointerId;
+        renderer.domElement.setPointerCapture(event.pointerId);
+        return;
+      }
       velocity = { x: 0, z: 0 };
       readMods(event);
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -1704,6 +2093,11 @@ export function CityScene(props: Props) {
     };
 
     const endPointer = (event: PointerEvent) => {
+      if (explore) {
+        if (explore.dragId === event.pointerId) explore.dragId = null;
+        if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
+        return;
+      }
       touches.delete(event.pointerId);
       if (touches.size < 2) pinch = null;
       if (renderer.domElement.hasPointerCapture(event.pointerId)) {
@@ -1740,6 +2134,7 @@ export function CityScene(props: Props) {
     };
 
     const onClick = (event: MouseEvent) => {
+      if (explore) return;
       const tool = propsRef.current.armedTool;
       // With nothing in hand a plain click asks "what is this?" (the supply card), unless the pointer
       // was dragged to pan the map.
@@ -1764,7 +2159,7 @@ export function CityScene(props: Props) {
       flight = { x: x * m - half, z: z * m - half, zoom };
     };
     const onDoubleClick = (event: MouseEvent) => {
-      if (propsRef.current.armedTool) return;
+      if (explore || propsRef.current.armedTool) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (!tile || !world.occupantAt(tile.x, tile.z)) return;
       const occupant = world.occupantAt(tile.x, tile.z);
@@ -1776,6 +2171,7 @@ export function CityScene(props: Props) {
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (explore) return;
       const tool = propsRef.current.armedTool;
       if (tool && isTerrainTool(tool) && (event.shiftKey || event.altKey)) {
         const delta = event.deltaY || event.deltaX;
@@ -1801,6 +2197,15 @@ export function CityScene(props: Props) {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       keys.add(event.key.toLowerCase());
+      if (explore) {
+        // Space and the arrows steer the car or the walker, never the page.
+        if (event.key === ' ' || event.key.startsWith('Arrow')) event.preventDefault();
+        if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const key = event.key.toLowerCase();
+          if (key === 'r') explore.command = 'reset';
+          if (key === 'c') explore.command = 'camera';
+        }
+      }
       readMods(event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -1945,6 +2350,7 @@ export function CityScene(props: Props) {
     (window as unknown as { __terra?: unknown }).__terra = debug;
 
     hooksRef.current = {
+      setExplore,
       rebuildScenery,
       setLight,
       setElevation: (on) => {
@@ -1961,6 +2367,11 @@ export function CityScene(props: Props) {
     };
     rebuildScenery();
     setLight(propsRef.current.clock);
+    if (propsRef.current.pickCellRef) {
+      propsRef.current.pickCellRef.current = () =>
+        pointer.inside && !overUi(pointer.x, pointer.y) ? tileAt(pointer.x, pointer.y) : null;
+    }
+    if (propsRef.current.explore) setExplore(propsRef.current.explore);
     if (propsRef.current.captureRef) {
       propsRef.current.captureRef.current = () => {
         renderer.render(scene, camera);
@@ -2007,6 +2418,7 @@ export function CityScene(props: Props) {
       }
       syncUtilities();
       syncLayer();
+      stepExplore(dt, now);
       updateVehicles(dt);
       syncWeather();
       updatePrecipitation(dt, (now / 1000) % 1000);
@@ -2039,7 +2451,9 @@ export function CityScene(props: Props) {
       const noTool = !propsRef.current.armedTool;
       const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
       let moved = false;
-      if (flight) {
+      if (explore) {
+        // Walk and drive own the keys and the camera: the city camera and its flights wait.
+      } else if (flight) {
         if (propsRef.current.reducedMotion) {
           rig.targetX = flight.x;
           rig.targetZ = flight.z;
@@ -2054,7 +2468,9 @@ export function CityScene(props: Props) {
         }
         moved = true;
       }
-      if (forward || strafe || rotate || tilt) {
+      if (explore) {
+        // nothing: handled by stepExplore
+      } else if (forward || strafe || rotate || tilt) {
         flight = null;
         const speed = rig.zoom * 0.9 * dt * (propsRef.current.cameraScale ?? 1);
         rig.targetX += (-Math.sin(rig.yaw) * forward + Math.cos(rig.yaw) * strafe) * speed;
@@ -2089,6 +2505,8 @@ export function CityScene(props: Props) {
 
     return () => {
       cancelAnimationFrame(frame);
+      if (explore) finishExplore();
+      if (propsRef.current.pickCellRef) propsRef.current.pickCellRef.current = null;
       observer.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -2143,6 +2561,10 @@ export function CityScene(props: Props) {
     // The scene is created once per world; live props are read through propsRef.
      
   }, [props.world]);
+
+  useEffect(() => {
+    hooksRef.current.setExplore(props.explore ?? null);
+  }, [props.explore]);
 
   useEffect(() => {
     hooksRef.current.rebuildScenery();

@@ -454,6 +454,12 @@ export interface StepOptions {
    * sight when they can. Left out, everything counts as seen (tests, headless runs).
    */
   visible?: (cellX: number, cellZ: number) => boolean;
+  /**
+   * Drive mode (drive-mode.md §7): should the traffic car at this point (cell units) give way to the
+   * player's car? Such a car nearly stops for the frame. It only changes how far the car moves; no
+   * count, flow or rule reads it.
+   */
+  giveWay?: (cellX: number, cellZ: number) => boolean;
 }
 
 /**
@@ -578,7 +584,14 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
     // The last leg of a car's route eases off, so it rolls to a stop rather than halting from speed.
     // A car the camera can see never parks mid-road: it carries on (see below), so it does not brake.
     const braking = !(options.visible && seen) && vehicle.lineId === null && vehicle.leg === vehicle.path.length - 2 ? 1 - 0.7 * vehicle.progress : 1;
-    const cellsPerSecond = (speedKph(typeId) / 3.6 / CELL_METERS) * Math.max(0.15, slow) * braking;
+    let yielding = 1;
+    if (options.giveWay && seen) {
+      const a = world.cellFromIndex(from);
+      const b = world.cellFromIndex(to);
+      const t = Math.max(0, Math.min(1, vehicle.progress));
+      if (options.giveWay(a.x + 0.5 + (b.x - a.x) * t, a.z + 0.5 + (b.z - a.z) * t)) yielding = 0.05;
+    }
+    const cellsPerSecond = (speedKph(typeId) / 3.6 / CELL_METERS) * Math.max(0.15, slow) * braking * yielding;
     vehicle.speed = cellsPerSecond;
     vehicle.progress += cellsPerSecond * dt;
     while (vehicle.progress >= 1) {

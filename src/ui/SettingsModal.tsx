@@ -10,6 +10,7 @@ import { normalizeKeyEvent } from './hotkeys';
 import { KEY_GROUPS, describeBinding, remapKey, resetKeymap, type Keymap } from './keymap';
 import { LanguagePicker } from './LanguagePicker';
 import { useDialogFocus } from './useDialogFocus';
+import { loadExplorePrefs, saveExplorePrefs, type ExplorePrefs } from '../explorePrefs';
 
 interface Props {
   language: Language;
@@ -104,6 +105,12 @@ export function SettingsModal({
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(dialogRef, onClose);
+  // Walk and drive comfort options (walk-mode.md §14, drive-mode.md §14): kept in their own small file.
+  const [explorePrefs, setExplorePrefs] = useState<ExplorePrefs>(() => loadExplorePrefs());
+  const changeExplore = (next: ExplorePrefs) => {
+    setExplorePrefs(next);
+    saveExplorePrefs(next);
+  };
   const [capturing, setCapturing] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** Where focus goes back to when the swap question is answered, so the list is not lost. */
@@ -228,6 +235,26 @@ export function SettingsModal({
             {t('settings.reducedMotion')}
           </label>
           <p className="settings-hint">{t('settings.reducedMotionHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={explorePrefs.comfort}
+              data-testid="settings-walk-comfort"
+              onChange={(event) => changeExplore({ ...explorePrefs, comfort: event.target.checked })}
+            />
+            {t('explore.comfort')}
+          </label>
+          <p className="settings-hint">{t('explore.comfortHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={explorePrefs.assist}
+              data-testid="settings-drive-assist"
+              onChange={(event) => changeExplore({ ...explorePrefs, assist: event.target.checked })}
+            />
+            {t('explore.assist')}
+          </label>
+          <p className="settings-hint">{t('explore.assistHint')}</p>
         </section>
         <section className="settings-section">
           <h3>{t('settings.graphics')}</h3>

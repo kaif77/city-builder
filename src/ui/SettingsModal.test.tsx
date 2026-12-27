@@ -187,3 +187,19 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     expect(props.onClose).toHaveBeenCalled();
   });
 });
+
+describe('walk and drive options (walk-mode.md §14, drive-mode.md §14)', () => {
+  it('has the gentle-camera and steering-help switches, saved apart from the main preferences', () => {
+    localStorage.removeItem('terra-nova.explore');
+    renderModal();
+    const comfort = screen.getByTestId('settings-walk-comfort') as HTMLInputElement;
+    const assist = screen.getByTestId('settings-drive-assist') as HTMLInputElement;
+    expect(comfort.checked).toBe(false);
+    expect(assist.checked).toBe(false);
+    fireEvent.click(comfort);
+    fireEvent.click(assist);
+    const saved = JSON.parse(localStorage.getItem('terra-nova.explore') ?? '{}');
+    expect(saved).toMatchObject({ comfort: true, assist: true });
+    localStorage.removeItem('terra-nova.explore');
+  });
+});

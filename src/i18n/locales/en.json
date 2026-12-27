@@ -12,7 +12,8 @@
     "settings": "Settings",
     "footer": "An original city-builder made by 4BEX.",
     "mapEditor": "Map editor",
-    "yourMaps": "Your maps"
+    "yourMaps": "Your maps",
+    "about": "About & credits"
   },
   "achievement": {
     "earned": "Badge earned",
@@ -507,7 +508,9 @@
         "keys": "Shortcut list",
         "search": "Search cards",
         "hideUi": "Hide the interface",
-        "photo": "Photo mode"
+        "photo": "Photo mode",
+        "walk": "Walk mode",
+        "drive": "Drive mode"
       },
       "road": {
         "shape": "Road shape",
@@ -603,6 +606,17 @@
     "empty": "No maps yet. Make one and it will appear here."
   },
   "msg": {
+    "walk": {
+      "noSpot": "Pick a street or path to start walking.",
+      "noRoad": "Build a street first.",
+      "fell": "You slipped off the edge. Back to the last safe spot.",
+      "stuck": "Stuck for a while. Back on the nearest street."
+    },
+    "drive": {
+      "edge": "End of the map. Turning round.",
+      "fell": "The road gave way. Back on the road.",
+      "reset": "Back on the road."
+    },
     "keys": {
       "conflict": "{key} is already used for {action}. Swap them?",
       "swap": "Swap",
@@ -1175,7 +1189,10 @@
     "close": "Close"
   },
   "error": {
-    "panelCrashed": "A panel failed, but the game keeps running."
+    "panelCrashed": "A panel failed, but the game keeps running.",
+    "crashTitle": "Something went wrong",
+    "crashBody": "This screen stopped working. Your city was saved a moment ago and will open again after a reload.",
+    "crashReload": "Reload the game"
   },
   "toast": {
     "undo": "Undone",
@@ -3006,6 +3023,65 @@
     "results_one": "{count} card",
     "results_other": "{count} cards"
   },
+  "explore": {
+    "walkButton": "Walk",
+    "driveButton": "Drive",
+    "walkTitle": "Walk the streets (F3)",
+    "driveTitle": "Drive a car (F4)",
+    "walking": "Walking",
+    "driving": "Driving",
+    "exit": "Leave",
+    "walkHint": "WASD or arrows walk, Shift runs, drag to look. Esc leaves.",
+    "driveHint": "W and S or arrows drive, A and D steer, Space brakes, R resets, C changes the view. Esc leaves.",
+    "pausedNote": "The city's clock is paused while you explore.",
+    "comfort": "Gentle camera",
+    "comfortHint": "No head bob and a wider view, for players who feel unwell with moving cameras.",
+    "assist": "Steering help",
+    "assistHint": "Gently keeps the car along the road when you are not steering.",
+    "looksLabel": "Walker",
+    "look": {
+      "sky": "Blue jacket",
+      "sun": "Yellow top",
+      "leaf": "Green top",
+      "rose": "Red top"
+    },
+    "stick": "Walking stick",
+    "run": "Run",
+    "steerLeft": "Steer left",
+    "steerRight": "Steer right",
+    "gas": "Go",
+    "brake": "Brake",
+    "reverse": "Back",
+    "reset": "Reset car",
+    "cameraChase": "Chase view",
+    "cameraBumper": "Bumper view",
+    "speed": "{kph} km/h",
+    "speedometer": "Speed",
+    "optionsTitle": "Exploring options"
+  },
+  "drive": {
+    "pickerTitle": "Choose a car",
+    "pickerHint": "Pick a car and a colour, then drive anywhere the roads go.",
+    "colour": "Colour",
+    "colourOption": "Colour {n}",
+    "start": "Start driving",
+    "cancel": "Not now",
+    "topSpeed": "Top speed {kph} km/h",
+    "car": {
+      "hatchback": "Hatchback",
+      "sedan": "Sedan",
+      "suv": "SUV",
+      "sports": "Sports car",
+      "van": "Van",
+      "pickup": "Pickup"
+    },
+    "handling": {
+      "easy": "Easy to handle",
+      "balanced": "Balanced",
+      "heavy": "Heavy",
+      "twitchy": "Twitchy"
+    }
+  },
   "photo": {
     "title": "Photo mode",
     "hint": "Drag to turn the city and scroll to zoom. Shift+P or Esc leaves photo mode.",
@@ -3039,6 +3115,56 @@
       "afternoon": "Afternoon",
       "evening": "Evening",
       "night": "Night"
+    }
+  },
+  "about": {
+    "title": "About Terra Nova",
+    "version": "Version {version}",
+    "build": "build {build}",
+    "tagline": "Terra Nova is a calm city-builder made for the browser.",
+    "madeHere": "All the art, music, sound and code in this game were made for it.",
+    "install": "Install Terra Nova",
+    "noInstall": "This browser plays Terra Nova in a tab. Use Chrome or Edge to install it, or your phone's browser to add it to the home screen.",
+    "installHint": "On iPhone or iPad, tap Share, then Add to Home Screen.",
+    "reset": "Reset the app",
+    "resetConfirm": "Reset the app? Your cities and maps stay. Settings go back to their defaults.",
+    "resetDone": "The app is reset.",
+    "copyErrors": "Copy error details",
+    "copied": "Error details copied.",
+    "noErrors": "No errors recorded.",
+    "errorCount": "Errors recorded: {n}",
+    "rolledBack": "The last update did not start, so the saved offline copy was cleared and the game reloaded.",
+    "cacheFull": "The game could not keep its files for offline play. It still plays, but needs a connection next time."
+  },
+  "update": {
+    "ready": "A new version is ready.",
+    "reload": "Reload now",
+    "saving": "Saving your city before the update…",
+    "later": "Later",
+    "installed": "Terra Nova is installed."
+  },
+  "credits": {
+    "title": "Credits",
+    "assets": "Pictures and sound",
+    "libraries": "Made with open-source software"
+  },
+  "legal": {
+    "privacyTitle": "Privacy",
+    "termsTitle": "Terms",
+    "updated": "Last updated {date}",
+    "contact": "Questions: {contact}",
+    "privacy": {
+      "where": "Your cities, maps, settings and badges stay in this browser. Nothing you build is uploaded, and the game keeps working with no connection.",
+      "noTracking": "There are no accounts, no advertising and no tracking cookies. No company follows you from this page to another.",
+      "errors": "If anonymous error reports are switched on, a crash sends the game version, the size of the map, the graphics setting and the last error lines. It never sends your city, your save or anything you typed.",
+      "counts": "If visitor counts are switched on, they are anonymous totals only: how many people opened the game and whether the page loaded quickly.",
+      "clearing": "Clearing this site's data in your browser deletes your cities for good. Export any city you want to keep first."
+    },
+    "terms": {
+      "asIs": "Terra Nova is a game, offered as it is. It is made with care, but no promise is made that it will always work on every device.",
+      "yours": "Your cities are yours. The game, its pictures, its sounds and its words are not: please do not sell them or pass them off as your own.",
+      "changes": "The game may change. Saves are updated so an older city still opens after an update.",
+      "noAccount": "There are no accounts, so a city that is deleted can never be brought back by us."
     }
   }
 }

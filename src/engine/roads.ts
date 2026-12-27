@@ -572,7 +572,7 @@ function designAgainstGround(world: TerrainWorld, a: Pt, b: Pt, mid: Pt | null, 
 // ---- Structures (C-2.4): bridges, viaducts, tunnels ---------------------------
 
 /** A road edge's own height a fraction of the way along it, or the ground there when it follows it. */
-function edgeHeightAt(world: TerrainWorld, edge: RoadEdge, from: RoadNode, to: RoadNode, t: number): number {
+export function edgeHeightAt(world: TerrainWorld, edge: RoadEdge, from: RoadNode, to: RoadNode, t: number): number {
   if (edge.profile !== 'follow' && edge.levels.length >= 2) {
     return edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
   }

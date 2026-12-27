@@ -61,6 +61,17 @@ import {
 import { TERRAIN, type TerrainWorld } from '../engine/world';
 import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape, roadToolIntent } from './hotkeys';
+import { CarPicker, ExploreHud } from './ExploreHud';
+import {
+  carSpot,
+  emptyInput,
+  walkSpot,
+  type ExploreCommand,
+  type ExploreConfig,
+  type ExploreStatus,
+  type SpotResult,
+} from '../engine/explore';
+import { loadExplorePrefs, saveExplorePrefs, type ExplorePrefs } from '../explorePrefs';
 import { PauseMenu } from './PauseMenu';
 import { TakeoverScreen } from './TakeoverScreen';
 import { BadgePopup } from './BadgePopup';
@@ -394,7 +405,10 @@ import type { Keymap } from './keymap';
 import { audio } from '../audio';
 import { ambienceForZoom, ambienceToneFor, type AudioVolumes } from '../audio/mixer';
 import { isNightMinute, musicSceneFor } from '../audio/music';
-import { AutoDrop, FpsMeter } from '../render/fpsMeter';
+import { AutoDrop, FpsMeter, stepDownPreset } from '../render/fpsMeter';
+import { MemoryWatch, memoryWarning } from '../perf/memoryWatch';
+import perfBudgets from '../data/perf-budgets.json';
+import { SAVE_NOW_EVENT, setUpdatesBlocked } from '../release/updateGate';
 import {
   SEASONS,
   WEATHER_NAMES,
@@ -543,6 +557,23 @@ export function GameScreen({
   const [photoSaving, setPhotoSaving] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  /**
+   * Walk and drive mode (walk-mode.md, drive-mode.md). A session is the scene's whole instruction; the
+   * clock waits while one runs, and the rest of the interface is put away like in photo mode.
+   */
+  const [exploreSession, setExploreSession] = useState<ExploreConfig | null>(null);
+  const exploreRef = useRef<ExploreConfig | null>(null);
+  exploreRef.current = exploreSession;
+  const [drivePicker, setDrivePicker] = useState<{ cell: TileCoord | null } | null>(null);
+  const [explorePrefs, setExplorePrefs] = useState<ExplorePrefs>(() => loadExplorePrefs());
+  const [exploreStatus, setExploreStatus] = useState<ExploreStatus | null>(null);
+  const [exploreNote, setExploreNote] = useState<string | null>(null);
+  const exploreSignal = useRef(0);
+  const exploreInputRef = useRef(emptyInput());
+  const exploreCommandRef = useRef<ExploreCommand | null>(null);
+  const pickCellRef = useRef<(() => TileCoord | null) | null>(null);
+  const exploreNoteTimer = useRef<number | undefined>(undefined);
+  const lastExploreCount = useRef(0);
   /** H hides the whole interface (photo-mode.md §2); it stays until H or Esc. */
   const [hideUi, setHideUi] = useState(false);
   const hideUiRef = useRef(hideUi);
@@ -652,6 +683,26 @@ export function GameScreen({
   const citySave = useCitySave({ world, clock, cityId, revision, language, persist: !testPlay });
   const saveNowRef = useRef(citySave.saveNow);
   saveNowRef.current = citySave.saveNow;
+
+  // pwa-release.md §2g: the update toast asks for a save before it reloads the page.
+  useEffect(() => {
+    const saveNow = () => {
+      void saveNowRef.current();
+    };
+    window.addEventListener(SAVE_NOW_EVENT, saveNow);
+    return () => window.removeEventListener(SAVE_NOW_EVENT, saveNow);
+  }, []);
+
+  // pwa-release.md §5/§20: photo mode and walk/drive own the screen, so the toast waits.
+  useEffect(() => {
+    setUpdatesBlocked('photo', photoMode);
+    return () => setUpdatesBlocked('photo', false);
+  }, [photoMode]);
+
+  useEffect(() => {
+    setUpdatesBlocked('explore', exploreSession !== null);
+    return () => setUpdatesBlocked('explore', false);
+  }, [exploreSession]);
   const [unsavedTarget, setUnsavedTarget] = useState<'new' | 'exit'>('new');
 
   /** Badges (Phase 14): the profile, the popup queue and the real-minutes counter Hour Planner reads. */
@@ -987,6 +1038,113 @@ export function GameScreen({
     setToastFocus(focus ?? null);
   }, []);
 
+  /** Walk and drive mode: start, refuse with the spec's message, and leave (walk-mode.md §3, §20). */
+  const beginExplore = useCallback(
+    (mode: 'walk' | 'drive', spot: SpotResult, prefs: ExplorePrefs) => {
+      if (!spot.ok) {
+        showToast(t(spot.reasonKey));
+        return;
+      }
+      exploreSignal.current += 1;
+      exploreInputRef.current = emptyInput();
+      exploreCommandRef.current = null;
+      lastExploreCount.current = 0;
+      setExploreStatus(null);
+      setExploreNote(null);
+      setArmedTool(null);
+      setOpenPanel(null);
+      setTimeMenu(false);
+      setDrivePicker(null);
+      setExploreSession({
+        signal: exploreSignal.current,
+        mode,
+        spot: { x: spot.x, z: spot.z, yaw: spot.yaw },
+        carId: prefs.carId,
+        colour: prefs.colour,
+        look: prefs.look,
+        comfort: prefs.comfort,
+        assist: prefs.assist,
+      });
+    },
+    // The setters are stable; showToast and t are the only live inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+  const startWalk = useCallback(() => {
+    if (exploreRef.current || photoRef.current) return;
+    // The Settings screen may have changed the comfort options since this screen opened.
+    const prefs = loadExplorePrefs();
+    setExplorePrefs(prefs);
+    beginExplore('walk', walkSpot(world, pickCellRef.current?.() ?? null), prefs);
+  }, [beginExplore, world]);
+  const openDrivePicker = useCallback(() => {
+    if (exploreRef.current || photoRef.current) return;
+    const cell = pickCellRef.current?.() ?? null;
+    const spot = carSpot(world, null);
+    if (!spot.ok) {
+      showToast(t(spot.reasonKey));
+      return;
+    }
+    setExplorePrefs(loadExplorePrefs());
+    setArmedTool(null);
+    setOpenPanel(null);
+    setTimeMenu(false);
+    setDrivePicker({ cell });
+  }, [showToast, t, world]);
+  const startDrive = useCallback(() => {
+    beginExplore('drive', carSpot(world, drivePicker?.cell ?? null), explorePrefs);
+  }, [beginExplore, drivePicker, explorePrefs, world]);
+  const leaveExplore = useCallback(() => {
+    setExploreSession(null);
+    setExploreNote(null);
+    exploreInputRef.current = emptyInput();
+  }, []);
+  const changeExplorePrefs = useCallback((next: ExplorePrefs) => {
+    setExplorePrefs(next);
+    saveExplorePrefs(next);
+    setExploreSession((current) =>
+      current
+        ? { ...current, carId: next.carId, colour: next.colour, look: next.look, comfort: next.comfort, assist: next.assist }
+        : current,
+    );
+  }, []);
+  const handleExploreStatus = useCallback(
+    (status: ExploreStatus) => {
+      setExploreStatus((current) =>
+        current &&
+        current.flying === status.flying &&
+        current.speedKph === status.speedKph &&
+        current.camera === status.camera &&
+        current.eventCount === status.eventCount
+          ? current
+          : status,
+      );
+      if (status.eventCount !== lastExploreCount.current) {
+        lastExploreCount.current = status.eventCount;
+        const key =
+          status.mode === 'walk'
+            ? status.event === 'fell'
+              ? 'msg.walk.fell'
+              : status.event === 'stuck'
+                ? 'msg.walk.stuck'
+                : null
+            : status.event === 'edge'
+              ? 'msg.drive.edge'
+              : status.event === 'fell'
+                ? 'msg.drive.fell'
+                : status.event === 'reset'
+                  ? 'msg.drive.reset'
+                  : null;
+        if (key) {
+          setExploreNote(t(key));
+          window.clearTimeout(exploreNoteTimer.current);
+          exploreNoteTimer.current = window.setTimeout(() => setExploreNote(null), 3500);
+        }
+      }
+    },
+    [t],
+  );
+
   const writeTutorial = useCallback((next: TutorialState) => {
     tutorialRef.current = next;
     setTutorial(next);
@@ -1044,6 +1202,24 @@ export function GameScreen({
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [autoDropFps, graphics, onGraphics, showFps, showToast, t]);
+
+  // performance.md §15: the memory watchdog. Chrome and Edge report the heap; elsewhere this does
+  // nothing, and it never fires twice.
+  useEffect(() => {
+    if (typeof performance === 'undefined' || !('memory' in performance)) return;
+    const watch = new MemoryWatch();
+    const everyMs = perfBudgets.memory.watchSeconds * 1000;
+    const timer = window.setInterval(() => {
+      const result = watch.update(everyMs);
+      if (!result.over) return;
+      console.warn(memoryWarning(result.usedMb ?? 0));
+      const next = stepDownPreset(graphics);
+      if (!next) return;
+      onGraphics(next);
+      showToast(t('settings.autoDropped', { preset: t(PRESET_LABEL_KEYS[next]) }));
+    }, everyMs);
+    return () => window.clearInterval(timer);
+  }, [graphics, onGraphics, showToast, t]);
 
   // seasons-weather.md §20: the calendar's season and the weather roll on the day tick.
   useEffect(() => {
@@ -1303,6 +1479,8 @@ export function GameScreen({
       );
       // Photo mode freezes the city (photo-mode.md §7): the picture must not age while it is set up.
       if (photoRef.current) return;
+      // Walking and driving pause the city's clock (walk-mode.md §2, owner answer 2026-11-19).
+      if (exploreRef.current) return;
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
@@ -4657,6 +4835,20 @@ export function GameScreen({
         return;
       }
       if (unsavedPrompt) return;
+      // Walk and drive mode own the keyboard: Esc (or the key that started it) leaves, and the build
+      // hotkeys wait. The scene reads the movement keys itself.
+      if (exploreRef.current) {
+        const exploreAction = actionForEvent(event);
+        const own = exploreRef.current.mode === 'walk' ? 'system.walk' : 'system.drive';
+        if (event.key === 'Escape' || exploreAction === own) {
+          event.preventDefault();
+          leaveExplore();
+        } else if (exploreAction === 'system.walk' || exploreAction === 'system.drive') {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (drivePicker) return;
       // A building card's own keys (P-3.5 step 3): [ ] floors, Tab look, R front. Handled before
       // the hotkey table because Tab is unbound and [ ] / R belong to other tools otherwise.
       if (armedTool === PLACE_TOOL) {
@@ -4712,6 +4904,16 @@ export function GameScreen({
           setOpenPanel(null);
           setPhotoMinute(clockRef.current.minute);
         }
+        return;
+      }
+      if (action === 'system.walk') {
+        event.preventDefault();
+        startWalk();
+        return;
+      }
+      if (action === 'system.drive') {
+        event.preventDefault();
+        openDrivePicker();
         return;
       }
       if (action === 'system.hideUi') {
@@ -4940,6 +5142,10 @@ export function GameScreen({
     cyclePlaceVariant,
     rotatePlaceFront,
     performSave,
+    drivePicker,
+    leaveExplore,
+    startWalk,
+    openDrivePicker,
   ]);
 
   const requestNewCity = useCallback(() => {
@@ -5513,7 +5719,7 @@ export function GameScreen({
       className="game-root"
       data-testid="game-screen"
       data-elevation={elevation}
-      data-ui-hidden={hideUi || photoMode}
+      data-ui-hidden={hideUi || photoMode || exploreSession !== null}
       data-photo={photoMode}
       data-weather={weather.state}
       style={{ '--photo-filter': filterCss(photoFilter(photoFilterId)) } as React.CSSProperties}
@@ -5543,6 +5749,12 @@ export function GameScreen({
         cameraScale={photoMode ? photoSpeed : 1}
         reducedMotion={reducedMotion}
         captureRef={captureRef}
+        explore={exploreSession}
+        exploreInput={exploreInputRef}
+        exploreCommand={exploreCommandRef}
+        onExploreStatus={handleExploreStatus}
+        onExploreSound={(name) => audio.effect(name)}
+        pickCellRef={pickCellRef}
         elevation={elevation}
         homeSignal={homeSignal}
         focus={
@@ -5565,6 +5777,28 @@ export function GameScreen({
         previewSignal={previewSignal}
         onBrushWheel={stepBrush}
       />
+
+      {/* Walk and drive mode (walk-mode.md §5, drive-mode.md §5): the card, the speedometer and the touch controls. */}
+      {exploreSession ? (
+        <ExploreHud
+          mode={exploreSession.mode}
+          status={exploreStatus}
+          prefs={explorePrefs}
+          onPrefs={changeExplorePrefs}
+          input={exploreInputRef}
+          command={exploreCommandRef}
+          note={exploreNote}
+          onExit={leaveExplore}
+        />
+      ) : null}
+      {drivePicker ? (
+        <CarPicker
+          prefs={explorePrefs}
+          onPrefs={changeExplorePrefs}
+          onStart={startDrive}
+          onCancel={() => setDrivePicker(null)}
+        />
+      ) : null}
 
       {/* Photo mode (photo-mode.md §5–§6): the filter over the picture, the panel beside it. */}
       {photoMode ? (
@@ -5775,6 +6009,24 @@ export function GameScreen({
             title={t('hud.homeHint')}
           >
             {t('hud.home')}
+          </button>
+          <button
+            type="button"
+            className="explore-topbar-button"
+            onClick={startWalk}
+            data-testid="walk-button"
+            title={t('explore.walkTitle')}
+          >
+            {t('explore.walkButton')}
+          </button>
+          <button
+            type="button"
+            className="explore-topbar-button"
+            onClick={openDrivePicker}
+            data-testid="drive-button"
+            title={t('explore.driveTitle')}
+          >
+            {t('explore.driveButton')}
           </button>
         </div>
       </header>
