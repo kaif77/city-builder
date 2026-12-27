@@ -3,7 +3,9 @@ import type { Command, UndoCheck } from './commands';
 import { JUNCTION_RULES, angleBetween, armDirection, cellAt, islandAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
 import { buildRefusal } from './ladder';
 import type { PreviewResult } from './preview';
-import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt } from './roadCurve';
+import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt,
+  endDirection,
+} from './roadCurve';
 import { refundAmount } from './refunds';
 import {
   BRIDGE_VARIANTS,
@@ -814,19 +816,40 @@ function planStructureReplacement(
   };
 }
 
+/**
+ * A drag that starts part-way along a road and runs on past that road's own end is an extension: the
+ * part on the old road is there already, so the new road starts at the end. A better road type keeps
+ * its point, because that drag also means to upgrade.
+ */
+function slideToRoadEnd(world: TerrainWorld, type: RoadType, snap: RoadSnap, other: RoadSnap): RoadSnap {
+  if (snap.kind !== 'side' || !snap.edgeId) return snap;
+  const edge = world.roads.edges.get(snap.edgeId);
+  const owner = edge && roadType(edge.typeId);
+  if (!edge || !owner || edge.curve || edge.structure || owner.upgradeRank < type.upgradeRank) return snap;
+  for (const nodeId of [edge.from, edge.to]) {
+    const node = world.roads.nodes.get(nodeId);
+    if (!node) continue;
+    const hit = distanceToSegment(node.x, node.z, snap.x, snap.z, other.x, other.z);
+    if (hit.distance < 0.5 && hit.t > 0 && hit.t < 1) return nodeSnap(world, node);
+  }
+  return snap;
+}
+
 /** Rules for one road (a line or an arc) between two snapped points. Pure: nothing is changed. */
 export function planBetween(
   world: TerrainWorld,
   type: RoadType,
-  start: RoadSnap,
-  end: RoadSnap,
+  startSnap: RoadSnap,
+  endSnap: RoadSnap,
   ends: TileCoord[],
   options: RoadPlanOptions,
   shapeOptions: BetweenOptions = {},
 ): RoadPlan {
   const typeId = type.id;
-  const arc = shapeOptions.mid ? arcThrough(start, shapeOptions.mid, end) : null;
+  const arc = shapeOptions.mid ? arcThrough(startSnap, shapeOptions.mid, endSnap) : null;
   const mid = arc ? (shapeOptions.mid as Pt) : null;
+  const start = mid ? startSnap : slideToRoadEnd(world, type, startSnap, endSnap);
+  const end = mid ? endSnap : slideToRoadEnd(world, type, endSnap, startSnap);
   const chord = Math.hypot(end.x - start.x, end.z - start.z);
   const length = arc ? arc.length : chord;
   if (chord < roadsData.minLengthMeters) {
@@ -977,7 +1000,15 @@ export function planBetween(
   interior.sort((a, b) => a.t - b.t);
   const chain = [start, ...interior.map((item) => nodeSnap(world, item.node)), end];
   const matches = chain.slice(1).some((snap, i) => edgeBetween(world, chain[i].nodeId, snap.nodeId));
+  // A straight drag across a point where roads already meet (a T, or two pieces end to end) joins them
+  // there. No edge is cut, so without this the drag was refused although it crosses straight over.
+  // Roundabouts keep their own rules, and a bridge, viaduct or tunnel never joins what it passes.
+  const joinsNode = (snap: RoadSnap) =>
+    Boolean(snap.nodeId) &&
+    !net.junctions.has(snap.nodeId as string) &&
+    net.edgesAtNode(snap.nodeId as string).some((edge) => !edge.structure);
   if (matches) points.push(...chain.slice(1));
+  else if (!structure) points.push(...chain.slice(1, -1).filter(joinsNode), end);
   else points.push(end);
 
   const spans: Span[] = [];
@@ -986,11 +1017,13 @@ export function planBetween(
 
   // ---- Crossings become junctions (C-2.3). ------------------------------------
   // Where a straight stretch crosses an existing straight road, the old road is cut there and one
-  // junction node is built, instead of refusing. Arc pieces (a three-point arc, a rounded corner)
-  // do not cut yet: their curve can cross where the chord does not, so those stay refused.
+  // junction node is built, instead of refusing. An arc (a three-point arc, a pencil bend) makes a junction
+  // where one of its ENDS lands on a road; its curve can cross where the chord does not, so a road it
+  // crosses on the way is still refused.
   const cutsByPoint = new Map<string, RoadCut>();
   const spanCutKeys: string[][] = [];
-  if (!mid) {
+  // A rounded corner of an L runs on from the road it touches, so it is no junction.
+  if (!shapeOptions.rounded) {
     for (let i = 0; i < points.length - 1; i += 1) {
       const a = points[i];
       const b = points[i + 1];
@@ -1002,7 +1035,7 @@ export function planBetween(
         else found.set(key, { edge, at, alongEdge, directions: [direction] });
       };
       const existingHere = edgeBetween(world, a.nodeId, b.nodeId);
-      for (const edge of net.edges.values()) {
+      for (const edge of mid ? [] : net.edges.values()) {
         if (edge.curve) continue;
         // Roads that only pass over or under each other make no junction (C-2.4).
         if (edge.structure) continue;
@@ -1021,7 +1054,7 @@ export function planBetween(
         const eb = edge && net.nodes.get(edge.to);
         if (!edge || !ea || !eb || edge.curve) continue;
         const length = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
-        addCut(edge, { x: snap.x, z: snap.z }, Math.hypot(snap.x - ea.x, snap.z - ea.z) / length, unitDir(snap, other));
+        addCut(edge, { x: snap.x, z: snap.z }, Math.hypot(snap.x - ea.x, snap.z - ea.z) / length, mid ? endDirection(a, b, mid, snap === a) : unitDir(snap, other));
       }
       spanCutKeys.push([...found.keys()]);
       for (const cut of found.values()) {
@@ -1770,8 +1803,79 @@ export function planPencil(
   return withDesign(combinePlans(world, typeId, plans, options, curve, []), line, plans, side);
 }
 
+/** How many tiles of a drawn trail say which way its end is heading. */
+const HEADING_TILES = 3;
+
+/**
+ * The road cell just past a drag's end, when that end sits on empty ground right beside a road and the
+ * drag heads square at it. The two bands touch on screen, so the player means a junction. Only a
+ * straight road crossed at more than 45 degrees counts: a parallel street next door stays its own road.
+ */
+function besideRoad(world: TerrainWorld, tile: TileCoord, dx: number, dz: number): TileCoord | null {
+  if (!world.inBounds(tile.x, tile.z) || world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z)).length > 0) return null;
+  const next = { x: tile.x + dx, z: tile.z + dz };
+  if (!world.inBounds(next.x, next.z)) return null;
+  const crosses = world.roads.edgesAtCell(world.cellIndex(next.x, next.z)).some((id) => {
+    const edge = world.roads.edges.get(id);
+    const from = edge && world.roads.nodes.get(edge.from);
+    const to = edge && world.roads.nodes.get(edge.to);
+    if (!edge || !from || !to || edge.curve || edge.structure) return false;
+    const length = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+    return Math.abs(((to.x - from.x) * dx + (to.z - from.z) * dz) / length) < Math.SQRT1_2;
+  });
+  return crosses ? next : null;
+}
+
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
 export function planRoadShape(
+  world: TerrainWorld,
+  typeId: string,
+  startTile: TileCoord,
+  endTile: TileCoord,
+  options: RoadPlanOptions & RoadShapeOptions,
+): RoadPlan {
+  const alongGround = (options.profile ?? 'follow') === 'follow';
+  const drawn = options.shape === 'curve' || options.shape === 'arc';
+  if (alongGround && !drawn && !options.snapAngle) {
+    const dx = endTile.x - startTile.x;
+    const dz = endTile.z - startTile.z;
+    // Only a drag along the grid: its two ends then point the same way, whatever the shape is.
+    if ((dx === 0) !== (dz === 0)) {
+      const from = besideRoad(world, startTile, -Math.sign(dx), -Math.sign(dz));
+      const to = besideRoad(world, endTile, Math.sign(dx), Math.sign(dz));
+      // Both ends first, then either one. A join the junction rules refuse leaves the road as drawn.
+      for (const [a, b] of [[from, to], [from, null], [null, to]]) {
+        if (!a && !b) continue;
+        const joined = planDrawnShape(world, typeId, a ?? startTile, b ?? endTile, options);
+        if (joined.allowed) return joined;
+      }
+    }
+  }
+  if (alongGround && drawn && !options.snapAngle) {
+    // A pencil road or an arc joins the same way: each end looks one tile on, the way the line is heading there.
+    const pencil = options.shape === 'curve' && options.trail && options.trail.length > 1 ? options.trail : null;
+    const inner = pencil ?? [startTile, ...(options.arcMid ? [options.arcMid] : []), endTile];
+    const look = (tile: TileCoord, back: TileCoord) => {
+      const dx = tile.x - back.x;
+      const dz = tile.z - back.z;
+      if (dx === 0 && dz === 0) return null;
+      return Math.abs(dx) >= Math.abs(dz) ? besideRoad(world, tile, Math.sign(dx), 0) : besideRoad(world, tile, 0, Math.sign(dz));
+    };
+    const last = inner.length - 1;
+    const step = pencil ? HEADING_TILES : 1;
+    const from = look(inner[0], inner[Math.min(step, last)]);
+    const to = look(inner[last], inner[Math.max(0, last - step)]);
+    for (const [a, b] of [[from, to], [from, null], [null, to]]) {
+      if (!a && !b) continue;
+      const trail = pencil ? [...(a ? [a] : []), ...pencil, ...(b ? [b] : [])] : options.trail;
+      const joined = planDrawnShape(world, typeId, a ?? startTile, b ?? endTile, { ...options, trail });
+      if (joined.allowed) return joined;
+    }
+  }
+  return planDrawnShape(world, typeId, startTile, endTile, options);
+}
+
+function planDrawnShape(
   world: TerrainWorld,
   typeId: string,
   startTile: TileCoord,
@@ -1995,7 +2099,7 @@ export function roadCommand(world: TerrainWorld, plan: RoadPlan): Command | null
         }
       }
       const refusal = buildRefusal(world, world.treasury, cost);
-      if (refusal) return { ok: false, reasonKey: refusal };
+      if (refusal) return { ok: false, reasonKey: refusal, reasonVars: { cost } };
       return { ok: true };
     },
   };
