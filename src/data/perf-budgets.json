@@ -1,15 +1,50 @@
 {
   "tolerancePercent": 10,
-  "engineTickMs": { "128": 4, "256": 6, "384": 8 },
+  "engineTickMs": {
+    "128": 4,
+    "256": 6,
+    "384": 8
+  },
   "renderMs": 12,
   "targetFps": {
-    "midLaptop": { "preset": "high", "fps": 60, "mapSize": 384, "buildings": 3000 },
-    "lowLaptop": { "preset": "medium", "fps": 45, "mapSize": 256, "buildings": 2000 },
-    "midPhone": { "preset": "low", "fps": 30, "mapSize": 256, "buildings": 1500 }
+    "midLaptop": {
+      "preset": "high",
+      "fps": 60,
+      "mapSize": 384,
+      "buildings": 3000
+    },
+    "lowLaptop": {
+      "preset": "medium",
+      "fps": 45,
+      "mapSize": 256,
+      "buildings": 2000
+    },
+    "midPhone": {
+      "preset": "low",
+      "fps": 30,
+      "mapSize": 256,
+      "buildings": 1500
+    }
   },
   "testCity": {
     "currentMapSize": 128,
     "tickSamples": 200,
     "maxTickMs": 16
+  },
+  "city": {
+    "buildings": 3000,
+    "roadSpacing": 8,
+    "runs": 3,
+    "dayTickMs": {
+      "256": 300,
+      "384": 450
+    },
+    "tourismTabMs": 30,
+    "walkFrameMs": 1.5,
+    "tourRouteMs": 2
+  },
+  "memory": {
+    "watchSeconds": 30,
+    "heapLimitMb": 900
   }
 }
