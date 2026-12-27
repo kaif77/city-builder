@@ -41,7 +41,8 @@
     },
     "tourismTabMs": 30,
     "walkFrameMs": 1.5,
-    "tourRouteMs": 2
+    "tourRouteMs": 2,
+    "roadMeshMs": 3000
   },
   "memory": {
     "watchSeconds": 30,

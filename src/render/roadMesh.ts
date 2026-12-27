@@ -70,6 +70,36 @@ const FAR_EDGE_COLOR = hexToLinear(ROAD_LOOK.farZoom.edgeLineColor);
 const LAMP_COLOR = hexToLinear(ROAD_LOOK.lamp.color);
 const LAMP_HEAD_COLOR = hexToLinear(ROAD_LOOK.lamp.headColor);
 
+/** One road's drawn end at a point where roads meet: its two corners and the way the road leaves. */
+interface RoadEnd {
+  first: number;
+  last: number;
+  angle: number;
+  kerbed: boolean;
+}
+
+/** How finely a kerb piece is cut where it may run into another road. */
+const KERB_CUTS = 8;
+
+/** Is a point on a road's flat band (square ends, no round cap)? */
+export function insideBand(x: number, z: number, path: Array<{ x: number; z: number }>, halfWidth: number): boolean {
+  for (let i = 1; i < path.length; i += 1) {
+    const a = path[i - 1];
+    const b = path[i];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+    if (length === 0) continue;
+    const along = ((x - a.x) * dx + (z - a.z) * dz) / length;
+    // Inner joints of a curve overlap a little, so no sliver opens between two pieces.
+    const before = i > 1 ? 0.5 : 0;
+    const after = i < path.length - 1 ? 0.5 : 0;
+    if (along < -before || along > length + after) continue;
+    if (Math.abs((x - a.x) * dz - (z - a.z) * dx) / length < halfWidth) return true;
+  }
+  return false;
+}
+
 /** How much detail to draw: phones and software renderers get plain lamp posts and no bay ticks. */
 export type RoadDetail = 'high' | 'low';
 
@@ -252,7 +282,45 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
    * The two corners of each road's drawn end at a point where roads meet: the outline the join patch
    * is filled in from. A free end has no entry.
    */
-  const nodeEnds = new Map<string, number[]>();
+  const nodeEnds = new Map<string, RoadEnd[]>();
+  const addEnd = (nodeId: string, end: RoadEnd) => {
+    const ends = nodeEnds.get(nodeId);
+    if (ends) ends.push(end);
+    else nodeEnds.set(nodeId, [end]);
+  };
+
+  /** How far from the point two roads can still overlap: a shallow fork stays together for longer. */
+  const bandReach = (one: { id: string }, two: { id: string }, at: { x: number; z: number }, widths: number) => {
+    const heading = (id: string) => {
+      const edge = world.roads.edges.get(id)!;
+      const a = world.roads.nodes.get(edge.from)!;
+      const b = world.roads.nodes.get(edge.to)!;
+      return endDirection(a, b, edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null, a.x === at.x && a.z === at.z);
+    };
+    const p = heading(one.id);
+    const q = heading(two.id);
+    return p.x * q.x + p.z * q.z > 0.3 ? widths * 4 : widths * 1.5;
+  };
+
+  /** The other roads' bands near an edge's two ends: its kerb stops where it runs into one of them. */
+  const bandsMeeting = (edge: { id: string; from: string; to: string }, halfWidth: number) => {
+    const bands: Array<{ path: Array<{ x: number; z: number }>; halfWidth: number; at: { x: number; z: number }; reach: number }> = [];
+    for (const nodeId of [edge.from, edge.to]) {
+      const at = world.roads.nodes.get(nodeId);
+      // A roundabout's ring already ends its arms.
+      if (!at || world.roads.junctions.has(nodeId)) continue;
+      for (const other of world.roads.edgesAtNode(nodeId)) {
+        const a = world.roads.nodes.get(other.from);
+        const b = world.roads.nodes.get(other.to);
+        const otherType = roadType(other.typeId);
+        if (other.id === edge.id || !a || !b || !otherType || other.structure === 'tunnel') continue;
+        const otherHalf = (otherType.widthCells * m) / 2;
+        const middle = other.curve ? { x: other.curve.cx, z: other.curve.cz } : null;
+        bands.push({ path: edgePath(a, b, middle, otherType.widthCells, STEP), halfWidth: otherHalf, at, reach: bandReach(edge, other, at, halfWidth + otherHalf) });
+      }
+    }
+    return bands;
+  };
 
   const bestAt = (nodeId: string) => {
     let best: { id: string; rank: number } | null = null;
@@ -427,8 +495,14 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       }
     }
     // A joined end leaves its two drawn corners for the join patch below.
-    if (!startFree) nodeEnds.set(headNode, [grid[0][0], grid[0][columns]]);
-    if (!endFree) nodeEnds.set(tailNode, [grid[grid.length - 1][0], grid[grid.length - 1][columns]]);
+    const kerbed = edge.structure !== 'tunnel';
+    const endAt = (row: number, inward: number): RoadEnd => {
+      const dx = stations[inward].x - stations[row].x;
+      const dz = stations[inward].z - stations[row].z;
+      return { first: grid[row][0], last: grid[row][columns], angle: Math.atan2(dz, dx), kerbed };
+    };
+    if (!startFree) addEnd(headNode, endAt(0, 1));
+    if (!endFree) addEnd(tailNode, endAt(grid.length - 1, grid.length - 2));
 
     // The two outer rails, for the banks of a raised road below.
     const left = grid.map((row) => row[0]);
@@ -469,6 +543,11 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       return stationHeight(i, stations[i].x + nx * across, stations[i].z + nz * across) + LANE_LIFT;
     };
 
+    const meetingBands = bandsMeeting(edge, halfWidth);
+    /** Is this point of the road's edge out on another road's asphalt? */
+    const onOtherRoad = (x: number, z: number) =>
+      meetingBands.some((band) => Math.hypot(x - band.at.x, z - band.at.z) < band.reach && insideBand(x, z, band.path, band.halfWidth - 0.05));
+
     // Kerbs: a low band along each drawn edge with a small wall facing the road.
     if (edge.structure !== 'tunnel') {
       const kerbWidth = Math.min(ROAD_LOOK.kerb.widthMeters, halfWidth * 0.4);
@@ -482,9 +561,35 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           const length = Math.hypot(dx, dz) || 1;
           return { x: dx / length, z: dz / length, y: at.y, at };
         };
+        type KerbPoint = ReturnType<typeof inwardAt>;
+        const between = (p: KerbPoint, q: KerbPoint, t: number): KerbPoint => {
+          const mix = (from: number, to: number) => from + (to - from) * t;
+          const y = mix(p.y, q.y);
+          return { x: mix(p.x, q.x), z: mix(p.z, q.z), y, at: { x: mix(p.at.x, q.at.x), y, z: mix(p.at.z, q.at.z) } };
+        };
+        const kerbRuns: Array<[KerbPoint, KerbPoint]> = [];
         for (let i = 0; i < rail.length - 1; i += 1) {
-          const a = inwardAt(i);
-          const c = inwardAt(i + 1);
+          const p = inwardAt(i);
+          const q = inwardAt(i + 1);
+          const nearBand = meetingBands.some((band) => Math.hypot(p.at.x - band.at.x, p.at.z - band.at.z) < band.reach + STEP);
+          if (!nearBand) {
+            kerbRuns.push([p, q]);
+            continue;
+          }
+          // Cut the piece finely and keep the runs that are off the other roads.
+          let open = -1;
+          for (let cut = 0; cut <= KERB_CUTS; cut += 1) {
+            const t = (cut + 0.5) / KERB_CUTS;
+            const middle = between(p, q, t);
+            const clear = cut < KERB_CUTS && !onOtherRoad(middle.at.x, middle.at.z);
+            if (clear && open < 0) open = cut;
+            if (!clear && open >= 0) {
+              kerbRuns.push([between(p, q, open / KERB_CUTS), between(p, q, cut / KERB_CUTS)]);
+              open = -1;
+            }
+          }
+        }
+        for (const [a, c] of kerbRuns) {
           const aInner = { x: a.at.x + a.x * kerbWidth, z: a.at.z + a.z * kerbWidth };
           const cInner = { x: c.at.x + c.x * kerbWidth, z: c.at.z + c.z * kerbWidth };
           // Sit on the higher of the drawn band and the ground under this corner, so a kerb never
@@ -609,6 +714,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           walked += step;
           if (!on) continue;
           if (start < paintFrom || walked > paintTo) continue;
+          if (line.kind === 'edge') {
+            const over = (p: { x: number; z: number }) => onOtherRoad(p.x + nx * line.offsetMeters, p.z + nz * line.offsetMeters);
+            if (over(a) || over(c)) continue;
+          }
           const low = line.offsetMeters - line.widthMeters / 2;
           const high = line.offsetMeters + line.widthMeters / 2;
           const aLow = push(a.x + nx * low, paintHeight(i - 1, low), a.z + nz * low, 0, 1, 0, colour);
@@ -984,15 +1093,15 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     if (edges.length < 2) continue;
     // A roundabout draws its own ring and island, so the plain join patch is not needed there.
     if (world.roads.junctions.has(node.id)) continue;
-    const corners = nodeEnds.get(node.id);
-    if (!corners || corners.length < 4) continue;
+    const ends = nodeEnds.get(node.id);
+    if (!ends || ends.length < 2) continue;
     const winner = bestAt(node.id);
     if (!winner) continue;
     const edge = world.roads.edges.get(winner);
     const type = edge && roadType(edge.typeId);
     if (!edge || !type) continue;
     const rgb = roadColor(type.color, edge.surface);
-    const outline = corners.map((index) => {
+    const outline = ends.flatMap((end) => [end.first, end.last]).map((index) => {
       const at = vertexAt(index);
       return { x: at.x, z: at.z, y: at.y + CAP_LIFT };
     });
@@ -1004,6 +1113,54 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const centre = push(midX, midY, midZ, 0, 1, 0, rgb);
     const ring = hull.map((p) => push(p.x, p.y, p.z, 0, 1, 0, rgb));
     for (let k = 0; k < ring.length; k += 1) flatTriangle(centre, ring[k], ring[(k + 1) % ring.length]);
+
+    // The outside of a bend: where the roads leave more than half a turn open, round the corner from
+    // one road's edge to the next and carry the kerb round it.
+    const turn = Math.PI * 2;
+    const sorted = [...ends].sort((p, q) => p.angle - q.angle);
+    for (let k = 0; k < sorted.length; k += 1) {
+      const from = sorted[k];
+      const to = sorted[(k + 1) % sorted.length];
+      const open = (((to.angle - from.angle) % turn) + turn) % turn;
+      if (open < Math.PI + 0.03) continue;
+      /** The corner of a road's end that looks into the opening: `sign` 1 is the side of growing angle. */
+      const cornerOf = (end: RoadEnd, sign: number) => {
+        const p = vertexAt(end.first);
+        const q = vertexAt(end.last);
+        const across = (at: { x: number; z: number }) => (Math.cos(end.angle) * (at.z - node.z) - Math.sin(end.angle) * (at.x - node.x)) * sign;
+        return across(p) > across(q) ? p : q;
+      };
+      const start = cornerOf(from, 1);
+      const stop = cornerOf(to, -1);
+      const startAngle = Math.atan2(start.z - node.z, start.x - node.x);
+      const sweep = (((Math.atan2(stop.z - node.z, stop.x - node.x) - startAngle) % turn) + turn) % turn;
+      if (sweep > Math.PI) continue;
+      const startRadius = Math.hypot(start.x - node.x, start.z - node.z);
+      const stopRadius = Math.hypot(stop.x - node.x, stop.z - node.z);
+      const pieces = Math.max(1, Math.ceil(sweep / 0.2));
+      const kerbWidth = ROAD_LOOK.kerb.widthMeters;
+      const kerbRise = ROAD_LOOK.kerb.heightMeters;
+      const arc = Array.from({ length: pieces + 1 }, (_, n) => {
+        const t = n / pieces;
+        const angle = startAngle + sweep * t;
+        const radius = startRadius + (stopRadius - startRadius) * t;
+        const place = (r: number) => ({ x: node.x + Math.cos(angle) * r, z: node.z + Math.sin(angle) * r });
+        const outer = place(radius);
+        const inner = place(Math.max(0, radius - kerbWidth));
+        const level = start.y + (stop.y - start.y) * t;
+        const y = Math.max(level, world.surfaceHeightAt(outer.x / m, outer.z / m) + LIFT);
+        return { outer, inner, y };
+      });
+      const fan = arc.map((p) => push(p.outer.x, p.y + CAP_LIFT, p.outer.z, 0, 1, 0, rgb));
+      for (let n = 0; n < pieces; n += 1) flatTriangle(centre, fan[n], fan[n + 1]);
+      if (!from.kerbed || !to.kerbed) continue;
+      const outers = arc.map((p) => push(p.outer.x, p.y + kerbRise, p.outer.z, 0, 1, 0, KERB_COLOR));
+      const inners = arc.map((p) => push(p.inner.x, p.y + kerbRise, p.inner.z, 0, 1, 0, KERB_COLOR));
+      for (let n = 0; n < pieces; n += 1) {
+        facingTriangle(outers[n], outers[n + 1], inners[n], 0, 1, 0);
+        facingTriangle(inners[n], outers[n + 1], inners[n + 1], 0, 1, 0);
+      }
+    }
   }
 
   /** A flat disc at (x, z), y = height, in one colour. */
@@ -1257,6 +1414,8 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
             z: centreZ + arm.dirZ * bandEnd + arm.normalZ * inner,
           },
         ];
+        // On a curved arm the outer bar can land past the kerb: leave it out.
+        if (corners.some((corner) => !insideBand(corner.x, corner.z, arm.path, halfWidth))) continue;
         const points = corners.map((corner, index) =>
           push(
             corner.x,

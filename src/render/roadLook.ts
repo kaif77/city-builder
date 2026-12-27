@@ -172,6 +172,43 @@ export function lampSpots(
   return spots;
 }
 
+interface JunctionSpot {
+  x: number;
+  z: number;
+  clear: number;
+}
+
+/** Junctions are sorted into squares this wide, so a lamp only asks the ones beside it. */
+const SPOT_METERS = 32;
+const spotKey = (x: number, z: number) => x * 4096 + z;
+const spotCache = new WeakMap<TerrainWorld, { version: string; clear: number; squares: Map<number, JunctionSpot[]> }>();
+
+/** Every junction's clear space, by the squares it reaches into; worked out once per road change. */
+function junctionSpots(world: TerrainWorld, clearMeters: number): Map<number, JunctionSpot[]> {
+  const version = `${world.roads.version}|${world.roads.junctions.size}`;
+  const known = spotCache.get(world);
+  if (known && known.version === version && known.clear === clearMeters) return known.squares;
+  const squares = new Map<number, JunctionSpot[]>();
+  for (const node of world.roads.nodes.values()) {
+    const record = world.roads.junctions.get(node.id);
+    if (record === undefined && world.roads.edgesAtNode(node.id).length < 3) continue;
+    // A roundabout's ring is much wider than a plain junction's clear space, so measure from its
+    // own radius: the fixed 9 m left lamps standing on the carriageway and the island (F-2.6).
+    const size = record ? roundaboutSize(record.size) : undefined;
+    const clear = size ? Math.max(clearMeters, size.radiusMeters) : clearMeters;
+    const spot = { x: node.x, z: node.z, clear };
+    for (let sx = Math.floor((node.x - clear) / SPOT_METERS); sx <= Math.floor((node.x + clear) / SPOT_METERS); sx += 1) {
+      for (let sz = Math.floor((node.z - clear) / SPOT_METERS); sz <= Math.floor((node.z + clear) / SPOT_METERS); sz += 1) {
+        const list = squares.get(spotKey(sx, sz));
+        if (list) list.push(spot);
+        else squares.set(spotKey(sx, sz), [spot]);
+      }
+    }
+  }
+  spotCache.set(world, { version, clear: clearMeters, squares });
+  return squares;
+}
+
 /**
  * May a lamp stand here? Not over water (the spec's "must not float over water"), not inside a
  * junction or a roundabout, and not in a tunnel mouth.
@@ -186,15 +223,7 @@ export function lampSpotAllowed(
   const cellZ = Math.floor(z / world.cellMeters);
   if (!world.inBounds(cellX, cellZ)) return false;
   if (world.isWater(cellX, cellZ)) return false;
-  for (const node of world.roads.nodes.values()) {
-    const record = world.roads.junctions.get(node.id);
-    const junction = record !== undefined || world.roads.edgesAtNode(node.id).length >= 3;
-    if (!junction) continue;
-    // A roundabout's ring is much wider than a plain junction's clear space, so measure from its
-    // own radius: the fixed 9 m left lamps standing on the carriageway and the island (F-2.6).
-    const size = record ? roundaboutSize(record.size) : undefined;
-    const clear = size ? Math.max(junctionClearMeters, size.radiusMeters) : junctionClearMeters;
-    if (Math.hypot(node.x - x, node.z - z) < clear) return false;
-  }
+  const near = junctionSpots(world, junctionClearMeters).get(spotKey(Math.floor(x / SPOT_METERS), Math.floor(z / SPOT_METERS)));
+  for (const spot of near ?? []) if (Math.hypot(spot.x - x, spot.z - z) < spot.clear) return false;
   return true;
 }

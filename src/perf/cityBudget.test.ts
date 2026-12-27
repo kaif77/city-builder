@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measureCity, profileCityDay, buildTestCity, CITY_BUDGETS } from '../test/perfCity';
+import { buildRoadMesh } from '../render/roadMesh';
 import { limitFor, withinBudget } from './budget';
 
 /**
@@ -54,4 +55,26 @@ describe('the 3,000-building test city', () => {
     expect(CITY_BUDGETS.buildings).toBe(3000);
     expect(limitFor(100)).toBeCloseTo(110, 6);
   });
+});
+
+/**
+ * Every road placed or removed redraws the whole network, so this time is a freeze the player feels.
+ * Before 2026-12-27 a town of 648 roads took 8.5 seconds: each lamp asked each junction, and each
+ * junction searched every road. The test runner is about three times slower than the game (0.7 s there
+ * for these 2,048 roads), so the budget only catches a return of that growth.
+ */
+describe('drawing the road network of a big city', () => {
+  it('stays inside its budget on a 256 map', () => {
+    const world = buildTestCity(256, 1).world;
+    const times = Array.from({ length: 3 }, () => {
+      const start = performance.now();
+      buildRoadMesh(world);
+      return performance.now() - start;
+    });
+    const best = Math.min(...times);
+    const result = withinBudget(best, CITY_BUDGETS.roadMeshMs);
+    console.info(`${world.roads.edges.size} roads drawn in ${best.toFixed(0)} ms (limit ${result.limitMs.toFixed(0)})`);
+    expect(world.roads.edges.size).toBeGreaterThan(1500);
+    expect(result.pass).toBe(true);
+  }, 60_000);
 });

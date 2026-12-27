@@ -110,6 +110,8 @@ export class RoadNetwork {
   /** Junction records (roundabouts) keyed by node id. */
   readonly junctions = new Map<string, RoadJunction>();
   private readonly owners = new Map<number, Set<string>>();
+  /** The edges at each node, so a big city never searches every road to count the arms of one junction. */
+  private readonly arms = new Map<string, Set<RoadEdge>>();
   private nextNode = 1;
   private nextEdge = 1;
   private versionCounter = 0;
@@ -140,9 +142,7 @@ export class RoadNetwork {
 
   /** Edges that start or end at a node. */
   edgesAtNode(nodeId: string): RoadEdge[] {
-    const out: RoadEdge[] = [];
-    for (const edge of this.edges.values()) if (edge.from === nodeId || edge.to === nodeId) out.push(edge);
-    return out;
+    return [...(this.arms.get(nodeId) ?? [])];
   }
 
   private claim(edge: RoadEdge): void {
@@ -172,12 +172,23 @@ export class RoadNetwork {
 
   private addEdgeRaw(edge: RoadEdge): void {
     this.edges.set(edge.id, edge);
+    for (const nodeId of [edge.from, edge.to]) {
+      const set = this.arms.get(nodeId);
+      if (set) set.add(edge);
+      else this.arms.set(nodeId, new Set([edge]));
+    }
     this.claim(edge);
   }
 
   private removeEdgeRaw(edge: RoadEdge): void {
     this.release(edge);
+    const held = this.edges.get(edge.id) ?? edge;
     this.edges.delete(edge.id);
+    for (const nodeId of [held.from, held.to]) {
+      const set = this.arms.get(nodeId);
+      set?.delete(held);
+      if (set?.size === 0) this.arms.delete(nodeId);
+    }
   }
 
   private setJunction(nodeId: string, record: RoadJunction | null): void {
