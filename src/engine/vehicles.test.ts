@@ -22,6 +22,9 @@ import {
   vehicleTotals,
 } from './vehicles';
 import { trafficReport } from './traffic';
+import { CommandBus } from './commands';
+import { centrePath } from './roadCurve';
+import { planRoadShape, roadCommand } from './roads';
 import { CELL_METERS } from './world';
 
 function street(world: TerrainWorld, fromX: number, toX: number, z: number): void {
@@ -154,7 +157,8 @@ describe('visible cars', () => {
     const sim = createVehicleSim(11);
     // The count fills up at the spawn rate, then holds steady as cars park and new ones appear.
     for (let frame = 0; frame < 40; frame += 1) stepVehicles(sim, world, 0.25, { cap: 8 });
-    expect(sim.vehicles.filter((vehicle) => !vehicle.arrived && vehicle.leaving === null).length).toBe(8);
+    // On the road or just parked at the kerb: both hold a place in the count.
+    expect(sim.vehicles).toHaveLength(8);
     for (let frame = 0; frame < 200; frame += 1) {
       stepVehicles(sim, world, 0.25, { cap: 8 });
       expect(sim.vehicles.length).toBeLessThanOrEqual(8);
@@ -420,5 +424,91 @@ describe('cars in sight never park mid-road', () => {
     expect(cars.length).toBeGreaterThan(0);
     expect(cars.some((v) => v.arrived)).toBe(false);
     expect(cars.length).toBe(sim.vehicles.length);
+  });
+});
+
+describe('traffic moves smoothly', () => {
+  /** Streets every four cells both ways: plenty of corners. */
+  function grid(): TerrainWorld {
+    const world = flatWorld({ size: 40 });
+    for (let line = 4; line <= 28; line += 4) {
+      for (let along = 4; along <= 28; along += 1) {
+        world.addRoadCell(along, line);
+        world.addRoadCell(line, along);
+      }
+    }
+    home(world, 'h', 5, 5, 4000);
+    resetTrafficCache();
+    return world;
+  }
+
+  it('no car jumps sideways at a corner or changes speed at once', () => {
+    const world = grid();
+    const sim = createVehicleSim(11);
+    const dt = 1 / 60;
+    const last = new Map<number, { x: number; z: number; speed: number }>();
+    let turned = 0;
+    let worst = 0;
+    let worstSpeed = 0;
+    for (let frame = 0; frame < 2400; frame += 1) {
+      stepVehicles(sim, world, dt, { zoom: 1, visible: () => true });
+      const speeds = new Map(sim.vehicles.map((vehicle) => [vehicle.id, vehicle.speed]));
+      for (const pose of vehiclePoses(world, sim, (x, z) => ({ x, z }), () => 0)) {
+        const speed = speeds.get(pose.id)!;
+        const before = last.get(pose.id);
+        if (before) {
+          worst = Math.max(worst, Math.hypot(pose.x - before.x, pose.z - before.z));
+          worstSpeed = Math.max(worstSpeed, Math.abs(speed - before.speed));
+          if (Math.abs(Math.sin(2 * pose.yaw)) > 0.5) turned += 1;
+        }
+        last.set(pose.id, { x: pose.x, z: pose.z, speed });
+      }
+    }
+    expect(turned).toBeGreaterThan(50);
+    // A street car covers about 0.2 m a frame; the old corner was a jump of more than 1.7 m.
+    expect(worst).toBeLessThan(0.45);
+    expect(worstSpeed).toBeLessThan(0.1);
+  });
+
+  it('a car follows the drawn curve, never the staircase of tiles under it', () => {
+    const world = flatWorld({ size: 40 });
+    const arc = planRoadShape(world, 'street', { x: 6, z: 30 }, { x: 30, z: 6 }, {
+      money: 1e6, mode: 'classic', residents: 20000, day: 1, shape: 'arc', snapAngle: false, arcMid: { x: 13, z: 13 },
+    });
+    new CommandBus().execute(roadCommand(world, arc)!);
+    home(world, 'h', 5, 5, 4000);
+    resetTrafficCache();
+    const edge = [...world.roads.edges.values()][0];
+    const path = centrePath(world.roads.nodes.get(edge.from)!, world.roads.nodes.get(edge.to)!, { x: edge.curve!.cx, z: edge.curve!.cz }, 1);
+    const sim = createVehicleSim(5);
+    let seen = 0;
+    for (let frame = 0; frame < 600; frame += 1) {
+      stepVehicles(sim, world, 1 / 30, { zoom: 1, visible: () => true });
+      for (const pose of vehiclePoses(world, sim, (x, z) => ({ x, z }), () => 0)) {
+        seen += 1;
+        const off = Math.min(...path.map((point) => Math.hypot(point.x - pose.x, point.z - pose.z)));
+        // The lane is 1.3 m from the middle; the street's own edge is 4 m from it.
+        expect(off).toBeLessThan(2.2);
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it('a car mostly keeps straight on instead of turning at every chance', () => {
+    const world = grid();
+    const random = makeRandom(3);
+    let straight = 0;
+    let crossings = 0;
+    for (let run = 0; run < 200; run += 1) {
+      const route = randomRoute(world, world.cellIndex(16, 14), random, 12);
+      for (let step = 2; step < route.length; step += 1) {
+        const at = world.cellFromIndex(route[step - 1]);
+        if (at.x % 4 !== 0 || at.z % 4 !== 0 || at.x <= 4 || at.x >= 28 || at.z <= 4 || at.z >= 28) continue;
+        crossings += 1;
+        if (route[step] - route[step - 1] === route[step - 1] - route[step - 2]) straight += 1;
+      }
+    }
+    expect(crossings).toBeGreaterThan(100);
+    expect(straight / crossings).toBeGreaterThan(0.6);
   });
 });

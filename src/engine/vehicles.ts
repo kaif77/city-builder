@@ -22,6 +22,7 @@
  *   never swaps hundreds of cars in one frame.
  */
 import trafficData from '../data/traffic.json';
+import { roadLinePoint } from './roadLine';
 import { CELL_METERS, TERRAIN, type TerrainWorld } from './world';
 import { trafficReport, type TrafficReport } from './traffic';
 import { carTypeAt, neighboursOf, speedKph } from './roadWalk';
@@ -57,6 +58,8 @@ export interface Vehicle {
   speed: number;
   /** It reached the end of its path (cars park and fade away, buses start their circle again). */
   arrived: boolean;
+  /** The cell before `path[0]`, when the route was extended on the move: the corner between them is still drawn round. */
+  came?: number;
   /** Seconds since it appeared; drives the grow-in. */
   age: number;
   /** Seconds it has been parked at the end of its route. */
@@ -206,16 +209,17 @@ export function randomRoute(
   const path: number[] = [start];
   const blocked = new Set<number>(avoid !== null ? [avoid] : []);
   let cell = start;
-  let direction: number | null = null;
+  let direction: number | null = avoid !== null ? start - avoid : null;
   while (path.length < maxCells) {
     const options = neighboursOf(world, cell).filter((next) => !path.includes(next) && !blocked.has(next));
     if (options.length === 0) break;
     const next: number =
-      direction !== null && options.includes(direction) && random() < 0.7
-        ? direction
+      direction !== null && options.includes(cell + direction) && random() < 0.7
+        ? cell + direction
         : options[Math.floor(random() * options.length)];
     path.push(next);
-    direction = next;
+    // The step just taken, so "the same way" is one more of it.
+    direction = next - cell;
     cell = next;
   }
   return path;
@@ -592,15 +596,23 @@ export function stepVehicles(sim: VehicleSim, world: TerrainWorld, dtSeconds: nu
       if (options.giveWay(a.x + 0.5 + (b.x - a.x) * t, a.z + 0.5 + (b.z - a.z) * t)) yielding = 0.05;
     }
     const cellsPerSecond = (speedKph(typeId) / 3.6 / CELL_METERS) * Math.max(0.15, slow) * braking * yielding;
-    vehicle.speed = cellsPerSecond;
-    vehicle.progress += cellsPerSecond * dt;
+    // Speed changes ease in, so a queue forming or clearing does not switch cars between two speeds.
+    const response = yielding < 1 ? VEHICLE_RULES.brakeResponse : VEHICLE_RULES.speedResponse;
+    vehicle.speed += (cellsPerSecond - vehicle.speed) * (1 - Math.exp(-dt * response));
+    // Tiles under a curve lie closer together along the drawn road, so a leg is measured, not counted as one tile.
+    const legFrom = roadLinePoint(world, from);
+    const legTo = roadLinePoint(world, to);
+    vehicle.progress += (vehicle.speed * dt) / Math.max(0.3, Math.hypot(legTo.x - legFrom.x, legTo.z - legFrom.z));
+    // In sight, the next stretch is chosen before the last corner, so the car already knows which way to bend.
+    if (options.visible && seen && vehicle.lineId === null && vehicle.leaving === null && vehicle.leg === vehicle.path.length - 2 && vehicle.progress < 0.5) {
+      extendRoute(world, vehicle, sim.random);
+    }
     while (vehicle.progress >= 1) {
       vehicle.progress -= 1;
       vehicle.leg += 1;
       if (vehicle.leg >= vehicle.path.length - 1) {
         if (vehicle.lineId !== null) {
           vehicle.leg = 0;
-          vehicle.progress = 0;
         } else if (options.visible && seen && vehicle.leaving === null && carryOn(world, vehicle, sim.random)) {
           // Still in sight: keep driving on a fresh stretch instead of stopping in the middle of the road.
           continue;
@@ -637,9 +649,30 @@ function carryOn(world: TerrainWorld, vehicle: Vehicle, random: () => number): b
   let next = randomRoute(world, last, random, VEHICLE_RULES.pathCells, before);
   if (next.length < 2 && before !== null) next = [last, before];
   if (next.length < 2) return false;
+  vehicle.came = before ?? undefined;
   vehicle.path = next;
   vehicle.leg = 0;
   return true;
+}
+
+/** Add a fresh stretch behind the leg a car is on now. */
+function extendRoute(world: TerrainWorld, vehicle: Vehicle, random: () => number): void {
+  const [from, to] = vehicle.path.slice(-2);
+  let next = randomRoute(world, to, random, VEHICLE_RULES.pathCells, from);
+  if (next.length < 2) next = [to, from];
+  if (vehicle.leg > 0) vehicle.came = vehicle.path[vehicle.leg - 1];
+  vehicle.path = [from, ...next];
+  vehicle.leg = 0;
+}
+
+/** The cells either side of the leg a vehicle is on: a bus goes round its loop, a car has a start and an end. */
+function legNeighbours(vehicle: Vehicle): { before?: number; after?: number } {
+  const { path, leg } = vehicle;
+  const loops = vehicle.lineId !== null && path.length > 2 && path[0] === path[path.length - 1];
+  return {
+    before: leg > 0 ? path[leg - 1] : loops ? path[path.length - 2] : vehicle.came,
+    after: leg + 2 < path.length ? path[leg + 2] : loops ? path[1] : undefined,
+  };
 }
 
 /** Where one vehicle is drawn: metres in scene space, its facing and its body size. */
@@ -674,28 +707,57 @@ export function vehiclePoses(
     const from = vehicle.path[vehicle.leg];
     const to = vehicle.path[vehicle.leg + 1];
     if (from === undefined) continue;
-    const a = world.cellFromIndex(from);
-    const b = to !== undefined ? world.cellFromIndex(to) : a;
+    const a = roadLinePoint(world, from);
+    const b = to !== undefined ? roadLinePoint(world, to) : a;
     const t = Math.max(0, Math.min(1, vehicle.progress));
-    const cx = a.x + 0.5 + (b.x - a.x) * t;
-    const cz = a.z + 0.5 + (b.z - a.z) * t;
     // A parked car (no next cell) keeps facing the way it arrived.
-    const before = to === undefined && vehicle.leg > 0 ? world.cellFromIndex(vehicle.path[vehicle.leg - 1]) : null;
-    const dx = before ? a.x - before.x : b.x - a.x;
-    const dz = before ? a.z - before.z : b.z - a.z;
+    const parkedFrom = to === undefined && vehicle.leg > 0 ? roadLinePoint(world, vehicle.path[vehicle.leg - 1]) : null;
+    const dx = parkedFrom ? a.x - parkedFrom.x : b.x - a.x;
+    const dz = parkedFrom ? a.z - parkedFrom.z : b.z - a.z;
     // A lane to the right of the direction of travel, so two-way streets do not overlap.
-    const length = Math.hypot(dx, dz) || 1;
-    const lane = Math.min(2.4, m * 0.16);
-    const lx = (-dz / length) * lane;
-    const lz = (dx / length) * lane;
-    const point = toScene(cx * m + lx, cz * m + lz);
+    const lane = Math.min(2.4, m * 0.16) / m;
+    const side = (sx: number, sz: number) => {
+      const length = Math.hypot(sx, sz) || 1;
+      return { x: (-sz / length) * lane, z: (sx / length) * lane };
+    };
+    const here = side(dx, dz);
+    let cx = a.x + (b.x - a.x) * t + here.x;
+    let cz = a.z + (b.z - a.z) * t + here.z;
+    let yaw = Math.atan2(dx, dz);
+    // Round a corner on a curve, from the middle of one leg to the middle of the next. Switching lanes
+    // at the corner itself made every turning car jump sideways.
+    const near = to === undefined ? {} : legNeighbours(vehicle);
+    const other = t < 0.5 ? near.before : near.after;
+    if (to !== undefined && other !== undefined) {
+      const o = roadLinePoint(world, other);
+      const corner = t < 0.5 ? a : b;
+      const inX = t < 0.5 ? a.x - o.x : dx;
+      const inZ = t < 0.5 ? a.z - o.z : dz;
+      const outX = t < 0.5 ? dx : o.x - b.x;
+      const outZ = t < 0.5 ? dz : o.z - b.z;
+      if (inX !== outX || inZ !== outZ) {
+        const u = t < 0.5 ? t + 0.5 : t - 0.5;
+        const laneIn = side(inX, inZ);
+        const laneOut = side(outX, outZ);
+        const p0 = { x: laneIn.x - inX / 2, z: laneIn.z - inZ / 2 };
+        // The point where the two lanes would cross: further out on a sharp turn, the lane itself on a slight one.
+        const bend = Math.max(0.5, 1 + (laneIn.x * laneOut.x + laneIn.z * laneOut.z) / (lane * lane));
+        const p1 = { x: (laneIn.x + laneOut.x) / bend, z: (laneIn.z + laneOut.z) / bend };
+        const p2 = { x: laneOut.x + outX / 2, z: laneOut.z + outZ / 2 };
+        const v = 1 - u;
+        cx = corner.x + v * v * p0.x + 2 * v * u * p1.x + u * u * p2.x;
+        cz = corner.z + v * v * p0.z + 2 * v * u * p1.z + u * u * p2.z;
+        yaw = Math.atan2(v * (p1.x - p0.x) + u * (p2.x - p1.x), v * (p1.z - p0.z) + u * (p2.z - p1.z));
+      }
+    }
+    const point = toScene(cx * m, cz * m);
     poses.push({
       id: vehicle.id,
       kind: vehicle.kind,
       x: point.x,
-      y: groundAt(cx * m + lx, cz * m + lz) + 0.15,
+      y: groundAt(cx * m, cz * m) + 0.15,
       z: point.z,
-      yaw: Math.atan2(dx, dz),
+      yaw,
       length: vehicle.length,
       width: vehicle.width,
       height: vehicle.height,

@@ -51,6 +51,8 @@
     "midZoom": 0.25,
     "metersPerSecond": 9,
     "pathCells": 18,
+    "speedResponse": 2.5,
+    "brakeResponse": 9,
     "fadeInSeconds": 0.5,
     "fadeOutSeconds": 0.5,
     "parkSeconds": 1.2,
