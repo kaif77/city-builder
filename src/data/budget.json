@@ -49,6 +49,13 @@
       "industry": 2
     }
   },
+  "starterGrant": {
+    "_note": "Owner play-test 2026-12-27 (C5): Casual only. A young town gets a daily grant from its first resident; it fades out in a straight line between fadeFrom and untilResidents, so there is no cliff.",
+    "difficulty": "casual",
+    "perDay": 400,
+    "fadeFrom": 600,
+    "untilResidents": 1000
+  },
   "history": {
     "_note": "P-5.7: the close keeps one record a day. Seven days make the line chart, a month is 30 days and twelve of them are the long history (budget-taxes spec \u00a72, \u00a77 and \u00a710).",
     "days": 365,

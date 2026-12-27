@@ -1,5 +1,14 @@
 # Progress
 
+**2026-12-27 — Played to 10,000 people, built one of everything, then fixed what hurt (Claude Opus 5.6). Not committed.**
+Green Valley, Classic, Casual: 11,075 people on Day 102. Every available card, road and tool was then tried in that city.
+28 of 34 points in `docs/plans/GAME_IMPROVEMENT_PLAN.md` are done; C6, C7, C8, E5, E6 and F6 are left.
+Rule changes: `docs/DECISIONS.md` (2026-12-27). Tests: `src/engine/playtestFixes.test.ts`, `src/ui/playtestUi.test.tsx`.
+**Verified:** lint and `tsc -b` clean; 2,413 unit tests and 226 browser tests pass against the production build (18 skipped);
+60 frames a second in the grown city on the owner's Mac. Browser tests: `tests/e2e/improvement-plan.spec.ts`.
+**For the owner to feel:** late-game money is now generous (about 18,700 coins a day at 14,000 people), and approval
+stays near 38 %, mostly from smoke, so watch both in the next play.
+
 **2026-12-27 — Play-test, fixes and animation pass on Green Valley (Claude Opus 5.6). Committed locally, not pushed.**
 Every tool, card, panel and mode was played in Classic and Sandbox. 24 groups of bugs were fixed, the largest being that
 back-row homes never got power or water, that undoing a bus stop reset the whole treasury, and that redo could build on

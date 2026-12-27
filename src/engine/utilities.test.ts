@@ -461,11 +461,15 @@ describe('garbage and pollution (P-4.4)', () => {
   });
 
   it('does not collect from outside every circle, however good the road', () => {
-    const world = flatWorld({ size: 40 });
-    street(world, 4, 30, 12);
+    const world = flatWorld({ size: 96 });
+    street(world, 4, 90, 12);
     put(world, 'landfill', 4, 13);
-    addBuilding(world, 'faraway', 28, 11);
-    expect(run(world).garbage.unserved).toContain('faraway');
+    addBuilding(world, 'district', 28, 11);
+    addBuilding(world, 'faraway', 86, 11);
+    const report = run(world);
+    expect(report.garbage.unserved).toContain('faraway');
+    // A truck drives across a district: it used to stop after 6 tiles (play-test 2026-12-27).
+    expect(report.garbage.unserved).not.toContain('district');
   });
 
   it('makes smog drift east of a factory, and rain halves it', () => {

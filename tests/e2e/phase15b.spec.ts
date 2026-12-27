@@ -156,9 +156,8 @@ test.describe('Phase 15B — seasons and weather', () => {
     await expect(page.getByTestId('pause-menu')).toBeVisible();
     await page.getByTestId('pause-main-menu').click();
     await expect(page.getByTestId('title-screen')).toBeVisible();
+    // Continue goes straight back into the last city.
     await page.getByTestId('title-continue').click();
-    await expect(page.getByTestId('album-screen')).toBeVisible();
-    await page.getByTestId('album-play').first().click();
     await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
 
     // The weather block came back with the city, not with the session.

@@ -17,6 +17,7 @@ import {
 } from './placedBuildings';
 import type { LotEdge } from './lots';
 import { industryPlacementRefusal } from './industry';
+import { supplyWarning } from './utilities';
 import { hasFrontage, zoneValue } from './zones';
 import { buildRefusal } from './ladder';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
@@ -191,7 +192,9 @@ export function planPlacement(
   return {
     ...plan,
     allowed: true,
-    warningKey: reached ? undefined : 'msg.place.noAccess',
+    warningKey: reached
+      ? supplyWarning(world, { x0: rect.x0, z0: rect.z0, x1: rect.x1, z1: rect.z1, typeId: card.typeId, capacity })
+      : 'msg.place.noAccess',
   };
 }
 

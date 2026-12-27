@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-12-27 — Rules changed after playing Green Valley to 10,000 people
+
+The owner gave full freedom to change rules that make the game better to play ("All the game rules can be override at
+anypoint if needed"). Evidence for each is in `docs/plans/GAME_IMPROVEMENT_PLAN.md`. Every number is in `src/data`.
+
+- **Empty places fill again.** A finished, supplied building takes in 8 % of its places a day while its kind is in
+  demand (`buildings.json`). Before, people who left never came back and a city shrank with homes demand at 100 %.
+- **Garbage reach is 60 tiles for the landfill and recycling centre, 80 for the incinerator** (was 6, 8 and 10; overrides
+  `garbage.md`). A road is still needed, and tonnes a day are the real limit.
+- **Casual starter grant:** 400 coins a day from the first resident, fading from 600 people to nothing at 1,000
+  (`budget.json`). It is not counted as income for the credit rating. Advanced, Sandbox and scenarios get none.
+- **An unlock holds on the map too.** Tools compare their lock with `gateResidents`, the biggest gate ever passed.
+- **Raw industry may stand near its resource:** rock within 6 tiles for a mine; 4 trees within 2 tiles for managed wood
+  (`trade.json`, overrides `industry-trade.md`). No tile of Green Valley could take either.
+- **A placement with no spare power or water is allowed with a warning.** It is not refused, so building first and
+  connecting after still works.
+- **Exception to the hover-preview rule:** on the tile where something was just built, nothing is drawn until the
+  pointer moves. Red "Blocked by" the thing just placed read as an error.
+- **The sun stands on the starting camera's side, and night is moonlit.** Daytime windows are drawn in the shader, so they
+  add no triangles. Only grown buildings vary in height and colour; a placed building keeps its card's look.
+- **Continue opens the last city played**; Load Game opens the album. Leaving asks to save only when something changed.
+
 ## 2026-11-21 — Phase 16 built: budgets from measured reality, a rollback that clears rather than restores
 
 - **All 25 Phase 16 recommendations taken** (owner message of 2026-11-21), recorded in `pwa-release.md` §18. Hosting is

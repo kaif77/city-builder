@@ -268,6 +268,17 @@ export function fundingCosts(world: TerrainWorld): Record<string, FundingCost> {
 
 export type BudgetStatus = 'empty' | 'lasts' | 'growing';
 
+/** The Casual starter grant for one day: whole for a small town, gone at `untilResidents`. */
+export function starterGrant(world: TerrainWorld): number {
+  const rules = budgetConfig.starterGrant;
+  if (world.treasury === null || world.scenario) return 0;
+  if (world.meta.difficulty !== rules.difficulty) return 0;
+  const people = world.population;
+  if (people <= 0 || people >= rules.untilResidents) return 0;
+  const left = (rules.untilResidents - people) / (rules.untilResidents - rules.fadeFrom);
+  return Math.round(rules.perDay * Math.min(1, left));
+}
+
 export interface BudgetForecast {
   income: number;
   /** The tourism share of `income` (Phase 15B). */
@@ -285,7 +296,7 @@ export function budgetForecast(world: TerrainWorld): BudgetForecast {
   // solving the whole city's parks, rubbish and crime again (that is the day tick's job).
   const taxes = collectTaxes(world).total;
   const tourism = lastTourismIncome(world);
-  const income = round2(taxes + tourism);
+  const income = round2(taxes + tourism + starterGrant(world));
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   const net = round2(income - expenses + tradeNet(world));
   const treasury = world.treasury;
@@ -329,7 +340,9 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // Visitors spend at the close (tourism.md §2), and the day's row is written here — once, from the
   // same tax income the books take — so the history, the panel and the books cannot disagree.
   const tourism = advanceTourismDays(world, day, taxes.total)?.income ?? 0;
-  const income = round2(taxes.total + tourism);
+  const earned = round2(taxes.total + tourism);
+  // The bank rates what the city earns itself, so the grant is not part of that figure.
+  const income = round2(earned + starterGrant(world));
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
@@ -341,7 +354,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
   // treasury into the red — that is exactly the missed payment the spec describes.
   const ratingBefore = world.economy.credit.rating;
-  const loans = closeLoans(world, income);
+  const loans = closeLoans(world, earned);
   // A decree lasts the day it was used, so it stops being in force at that day's close.
   expireDecrees(world);
   const treasury = world.treasury ?? 0;
@@ -429,6 +442,8 @@ export interface BudgetOverview {
   income: TaxBreakdown;
   /** Coins a day from visitors, already inside `net` (Phase 15B). */
   tourism: number;
+  /** The Casual starter grant, already inside `net`. */
+  grant: number;
   expenses: ExpenseLines;
   net: number;
   /** Coins a day from trade, positive when the city earns on it (Phase 9). */
@@ -453,7 +468,8 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   // Trade is its own line: a positive figure is income, a negative one a bill (Phase 9).
   const trade = tradeNet(world);
   const tourism = lastTourismIncome(world);
-  const net = round2(income.total + tourism - total + trade);
+  const grant = starterGrant(world);
+  const net = round2(income.total + tourism + grant - total + trade);
   const treasury = world.treasury;
   let status: BudgetStatus = 'growing';
   let daysLeft: number | null = null;
@@ -467,6 +483,7 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   return {
     income,
     tourism,
+    grant,
     expenses: {
       buildings: upkeep.buildings,
       utilities: upkeep.utilities,

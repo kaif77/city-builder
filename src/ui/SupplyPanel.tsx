@@ -63,8 +63,19 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props
                   <strong>{t(`supply.kind.${row.kind}`)}</strong>
                   <span className="supply-why">
                     {row.missing > 0 ? t('supply.missingN', { n: row.missing }) : t('supply.fine')}
-                    {row.missing > 0 ? ` · ${t(`supply.why.${row.kind}`)}` : ''}
+                    {row.missing > 0
+                      ? ` · ${
+                          row.short > 0
+                            ? t(`supply.short.${row.kind}`, { n: Math.ceil(row.short) })
+                            : t(`supply.why.${row.kind}`)
+                        }`
+                      : ''}
                   </span>
+                  {checklist.built > 0 ? (
+                    <span className="supply-why" data-testid={`supply-use-${row.kind}`}>
+                      {t(`supply.use.${row.kind}`, { used: Math.ceil(row.demand), made: Math.floor(row.supply) })}
+                    </span>
+                  ) : null}
                   {row.next ? <span className="supply-next">{t('supply.next')}</span> : null}
                 </span>
                 <span className="supply-actions">

@@ -1514,7 +1514,10 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
     await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
     expect((await junctions(page)).length).toBe(1);
     await grow(page, 5000);
-    // The guide's card would cover the strip of map a small phone has left.
+    // The guide's card would cover the strip of map a small phone has left. It folds itself once a
+    // town has grown, so it is opened again to reach Hide.
+    await expect(page.locator('.tutorial-card')).toHaveClass(/collapsed/);
+    await page.locator('.tutorial-card [aria-expanded]').click();
     await page.getByTestId('tutorial-hide').click();
     await page.setViewportSize({ width: 375, height: 700 });
     await page.waitForTimeout(300);

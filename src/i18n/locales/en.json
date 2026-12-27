@@ -242,10 +242,14 @@
     "approvalEmpty": "—",
     "approvalNothing": "Nobody lives here yet",
     "approvalDetail": "Approval is the average mood of everyone in the city.",
-    "home": "Home",
+    "home": "Centre",
     "homeHint": "Fly back to the town centre (Home key)",
     "play": "Play",
-    "utilities": "No utility"
+    "utilities": "No utility",
+    "menu": "Menu",
+    "menuHint": "Save, load, settings or go to the main menu (Esc)",
+    "save": "Save",
+    "saveHint": "Save this city now"
   },
   "demand": {
     "title": "What the city wants",
@@ -315,7 +319,37 @@
     "none": "Nobody has a complaint",
     "health": "Too many people are ill",
     "deathcare": "People are not being laid to rest",
-    "disaster": "A disaster has hit the city"
+    "disaster": "A disaster has hit the city",
+    "landValue": "The ground here is worth little",
+    "commute": "The drive to work is too long",
+    "line": {
+      "base": "Everyone starts at",
+      "taxes": "Taxes",
+      "funding": "Service funding",
+      "pollution": "Smoke and noise",
+      "sewage": "Sewage",
+      "crime": "Crime",
+      "health": "Illness",
+      "deathcare": "Deathcare",
+      "landValue": "Pleasant surroundings",
+      "commute": "Drive to work",
+      "disaster": "Disaster",
+      "other": "Policies, schools and landmarks"
+    },
+    "fix": {
+      "taxes": "Lower a tax rate in the Budget.",
+      "funding": "Raise the funding in the Budget.",
+      "pollution": "Keep plants and factories away from homes, and downwind.",
+      "sewage": "Build a treatment plant beside a road.",
+      "crime": "Build a police post near homes.",
+      "health": "Build a clinic, and have the rubbish collected.",
+      "deathcare": "Build a cemetery.",
+      "landValue": "Add parks, trees and yard items.",
+      "commute": "Put jobs closer to homes, or add a bus line.",
+      "disaster": "This passes in a few days."
+    },
+    "panelTitle": "Why people feel this way",
+    "panelHint": "Average points for each reason, worst first."
   },
   "speed": {
     "pause": "Pause",
@@ -653,7 +687,10 @@
       "sizeLimit": "This building can be {min}–{max} tiles.",
       "floorLimit": "{min}–{max} floors for this building.",
       "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
-      "movePickBad": "Only a building you placed can be moved."
+      "movePickBad": "Only a building you placed can be moved.",
+      "noPower": "No power to spare here. It will stand empty until you add some.",
+      "noWater": "No water to spare here. It will stand empty until you add some.",
+      "noPowerWater": "No power or water to spare here. It will stand empty until you add some."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -749,7 +786,9 @@
       "newCityHint": "Starting a new city closes this one.",
       "dontSave": "Don't save",
       "readOnly": "Another tab is playing this city, so this tab is read-only.",
-      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved."
+      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved.",
+      "exitPrompt": "Save before you leave?",
+      "exitHint": "You have changes that are not saved yet."
     },
     "saved": "Saved",
     "savedJustNow": "Saved just now",
@@ -1653,7 +1692,19 @@
     },
     "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
     "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
-    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist."
+    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist.",
+    "short": {
+      "power": "Your plants are full. Add {n} MW more.",
+      "water": "Your water sources are full. Add {n} thousand m³ a day more.",
+      "sewage": "Your treatment is full. Add {n} thousand m³ a day more.",
+      "garbage": "Your sites are full. Add room for {n} tonnes a day more."
+    },
+    "use": {
+      "power": "{used} MW needed, {made} MW made",
+      "water": "{used} needed, {made} made, in thousand m³ a day",
+      "sewage": "{used} needed, {made} treated, in thousand m³ a day",
+      "garbage": "{used} tonnes a day made, room for {made}"
+    }
   },
   "layer": {
     "list": "Map layers",
@@ -1892,7 +1943,8 @@
         "policies": "Policies",
         "loans": "Loan payments",
         "trade": "Trade",
-        "tourism": "Tourism"
+        "tourism": "Tourism",
+        "grant": "Starter grant"
       }
     },
     "failure": {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { badgeById } from '../engine/achievements';
 
@@ -13,13 +13,16 @@ export function BadgePopup({ queue, onDismiss }: Props) {
   const { t } = useTranslation();
   const current = queue[0] ?? null;
   const [key, setKey] = useState(0);
+  // The parent hands in a new function on every HUD tick; depending on it restarted the timer for ever.
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
 
   useEffect(() => {
     if (!current) return undefined;
     setKey((value) => value + 1);
-    const timer = window.setTimeout(() => onDismiss(current), 5000);
+    const timer = window.setTimeout(() => dismissRef.current(current), 5000);
     return () => window.clearTimeout(timer);
-  }, [current, onDismiss]);
+  }, [current]);
 
   if (!current) return null;
   const badge = badgeById(current);

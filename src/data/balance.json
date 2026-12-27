@@ -1,6 +1,8 @@
 {
   "game": {
     "title": "Terra Nova",
+    "repeatNewsDays": 10,
+    "guideFoldsAt": 500,
     "currencySymbol": "◉",
     "startYear": 1950,
     "defaultMapSize": 128

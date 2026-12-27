@@ -190,6 +190,8 @@ export interface PreviewResult {
   /** Road drags only: when set, just these tiles are red/hatched and the rest of `tiles` stay neutral. */
   badTiles?: TileCoord[];
   targetNameKey?: string;
+  /** True on the spot something was just built: nothing is drawn until the pointer moves on. */
+  quiet?: boolean;
   warningKey?: string;
   warningVars?: Record<string, string | number>;
   /** Full terrain detail (cost, height change, brush) when a terrain tool is armed. */

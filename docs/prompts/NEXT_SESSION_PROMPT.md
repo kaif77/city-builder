@@ -10,7 +10,7 @@ You are working on **Terra Nova**, a calm browser city-builder in this repo, wit
 Read first: `AGENTS.md`; the Agent Build Spec; `docs/DECISIONS.md` (the 2026-12-27 entry and the Phase 16 entries);
 `docs/PROGRESS.md` (the two newest entries); `docs/specs/README.md`; `docs/phases/phase-16.md`;
 `docs/specs/performance.md`; `docs/specs/pwa-release.md`; `docs/reviews/phase-16-release-checklist.md`;
-`docs/reviews/play-test-2026-12-27.md`. **Stop and name any of those specs that is not approved.**
+`docs/reviews/play-test-2026-12-27.md`; `docs/plans/GAME_IMPROVEMENT_PLAN.md`. **Stop and name any of those specs that is not approved.**
 
 ## Where the work stands
 
@@ -20,7 +20,13 @@ Read first: `AGENTS.md`; the Agent Build Spec; `docs/DECISIONS.md` (the 2026-12-
   commits are local; nothing has been pushed.
 - The hosted preview is older than these fixes. It needs a new preview deployment, with the owner's yes.
 
+- **A second pass played the game to 10,000 people** and built 28 of the 34 points in
+  `docs/plans/GAME_IMPROVEMENT_PLAN.md`. Check `git status` first: the owner may not have approved those commits yet.
+
 ## What is left
+
+0. The six open points of the improvement plan: C6 (one-tile road extension), C7 (unemployment and homes demand), C8
+   ("Now open" messages), E5 (people on pavements), E6 (reach ring), F6 (shorter Services panel).
 
 1. The unticked rows in `docs/reviews/phase-16-release-checklist.md`. Most need the owner: a real install, reading the
    Privacy and Terms wording, the analytics and crash-report choices, playing the hosted build, the go for production.
@@ -38,3 +44,6 @@ this file rewritten for what comes next (the old one copied to `docs/prompts/old
 
 **Running the browser tests on this Mac:** without the graphics chip four at a time overload it and tests time out.
 Chromium launched with `--use-angle=metal --enable-gpu` runs them several times faster.
+
+**Run them against the build, not a dev server:** set `E2E_PORT` to a free port. A dev server already on 4173 is reused
+silently, and then the offline tests fail because the service worker exists only in the production build.

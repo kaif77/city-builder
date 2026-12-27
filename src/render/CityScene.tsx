@@ -237,10 +237,38 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+  if (data.facade) geometry.setAttribute('aFacade', new THREE.BufferAttribute(data.facade, 2));
   geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
   geometry.computeBoundingSphere();
   geometry.computeBoundingBox();
   return geometry;
+}
+
+/**
+ * Daytime windows, drawn in the shader so a tower costs no extra triangles: each wall vertex carries
+ * its column and floor, and every whole square of that grid gets one pane. Far away, where a pane is
+ * smaller than a pixel, the grid fades to the wall's average so it never shimmers.
+ */
+function addFacadeShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 aFacade;\nvarying vec2 vFacade;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = aFacade;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vFacade;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      if (vFacade.x >= 0.0) {
+        vec2 cell = fract(vFacade);
+        vec2 blur = fwidth(vFacade) + 0.002;
+        vec2 low = smoothstep(vec2(0.27, 0.30) - blur, vec2(0.27, 0.30) + blur, cell);
+        vec2 high = 1.0 - smoothstep(vec2(0.73, 0.80) - blur, vec2(0.73, 0.80) + blur, cell);
+        float pane = low.x * low.y * high.x * high.y;
+        pane = mix(pane, 0.23, smoothstep(0.35, 0.8, max(blur.x, blur.y)));
+        vec3 glass = mix(vec3(0.05, 0.09, 0.14), vec3(0.20, 0.30, 0.38), cell.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, glass, pane * 0.88);
+      }`,
+    );
 }
 
 /** A pan that stopped this long before the release does not glide on. */
@@ -497,11 +525,12 @@ export function CityScene(props: Props) {
     renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x4a5838, 0.75);
+    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x8d8f78, 1.15);
     scene.add(hemi);
-    // A fairly low sun from the north-west so slopes and bumps read clearly.
+    // The sun stands behind the player's shoulder at the starting camera (south-east), so the walls that
+    // face the player are lit. It used to stand behind the city and every home read as a dark box.
     const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
-    const sunDirection = new THREE.Vector3(-0.7, 0.55, -0.45).normalize();
+    const sunDirection = new THREE.Vector3(0.24, 0.72, 0.65).normalize();
     sun.position.copy(sunDirection).multiplyScalar(1000);
     sun.castShadow = shadows;
     sun.shadow.mapSize.set(plan.shadowMapSize, plan.shadowMapSize);
@@ -867,6 +896,11 @@ export function CityScene(props: Props) {
     const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     applyRise(buildingMaterial, buildingRise);
     applySnow(buildingMaterial, 'snow-buildings');
+    const withoutWindows = buildingMaterial.onBeforeCompile.bind(buildingMaterial);
+    buildingMaterial.onBeforeCompile = (shader, owner) => {
+      withoutWindows(shader, owner);
+      addFacadeShader(shader);
+    };
     const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
     buildingMesh.castShadow = true;
     buildingMesh.receiveShadow = true;
@@ -2041,6 +2075,11 @@ export function CityScene(props: Props) {
         return;
       }
       const result = p.getPreview(tool, tile);
+      if (result.quiet) {
+        hidePreview();
+        p.onPreview(null, pointer.x, pointer.y);
+        return;
+      }
       const footprint = result.tiles.length ? result.tiles : [tile];
       showFootprint(footprint, result.allowed, Boolean(result.road?.noop), result.badTiles);
       showLocalGrid(isRoadTool(tool) ? footprint : null);
@@ -2375,9 +2414,14 @@ export function CityScene(props: Props) {
       const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
       return t * t * (3 - 2 * t);
     };
-    const nightColor = new THREE.Color(0x0a111f);
+    const nightColor = new THREE.Color(0x1a2a45);
     const dayColor = new THREE.Color(0xa9cfe0);
     const warmColor = new THREE.Color(0xd9a77c);
+    const daySun = new THREE.Color(0xfff0d2);
+    const duskSun = new THREE.Color(0xffc890);
+    const moonColor = new THREE.Color(0x8fb0ff);
+    const daySky = new THREE.Color(0xeef4ff);
+    const moonSky = new THREE.Color(0x7f9be0);
     const mixed = new THREE.Color();
     const setLight = (clock: ClockState) => {
       const preset = clock.fixedPreset;
@@ -2395,9 +2439,11 @@ export function CityScene(props: Props) {
       mixed.copy(nightColor).lerp(dayColor, day).lerp(warmColor, warmth * 0.75);
       (scene.background as THREE.Color).copy(mixed);
       scene.fog?.color.copy(mixed);
-      sun.intensity = 0.06 + 2.54 * day - 0.7 * warmth * day;
-      sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
-      hemi.intensity = 0.12 + 0.63 * day;
+      // Moonlight, not darkness: a player must be able to build at night (play-test 2026-12-27).
+      sun.intensity = 0.55 + 1.95 * day - 0.6 * warmth * day;
+      sun.color.copy(moonColor).lerp(warmth > 0.5 ? duskSun : daySun, day);
+      hemi.intensity = 0.62 + 0.53 * day;
+      hemi.color.copy(moonSky).lerp(daySky, day);
       // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
       nightStrength.value = glowStrength(clock);
       daylight = 1 - nightStrength.value;

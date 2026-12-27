@@ -1063,6 +1063,36 @@ function solveSewage(world: TerrainWorld): KindReport {
   };
 }
 
+/**
+ * What a new building would lack here, asked before it is placed (owner play-test 2026-12-27): ten of
+ * twenty-one hand-placed buildings stood without supply and were abandoned, and nothing had said so.
+ * A spot is served when a running plant's circle covers it or a supplied street or line touches it,
+ * and the city still has enough to spare for a building of this size.
+ */
+export function supplyWarning(
+  world: TerrainWorld,
+  site: { x0: number; z0: number; x1: number; z1: number; typeId: string; capacity: number },
+): string | undefined {
+  const report = solveUtilities(world);
+  const cells: TileCoord[] = [];
+  for (let z = site.z0; z <= site.z1; z += 1) for (let x = site.x0; x <= site.x1; x += 1) cells.push({ x, z });
+  const probe = { ...site, cells } as unknown as BuildingRecord;
+  const lacks = (kind: 'power' | 'water'): boolean => {
+    const net = report[kind];
+    const need = kind === 'power' ? demandPower(probe) : demandWater(probe);
+    if (net.supply - net.demand + 1e-9 < need) return true;
+    const direct = runningSources(world, kind).some(
+      ({ record, card }) => card.radiusTiles > 0 && inReach(record, probe, card.radiusTiles),
+    );
+    return !direct && !ringCells(world, probe).some((index) => net.roads?.get(index) === ROAD_OK);
+  };
+  const power = lacks('power');
+  const water = lacks('water');
+  if (power && water) return 'msg.place.noPowerWater';
+  if (power) return 'msg.place.noPower';
+  return water ? 'msg.place.noWater' : undefined;
+}
+
 let cache: { world: TerrainWorld; key: string; report: UtilityReport } | null = null;
 
 /**

@@ -11,6 +11,8 @@ export interface MeshData {
   normals: Float32Array;
   colors: Float32Array;
   indices: Uint32Array;
+  /** Two numbers a vertex for walls with windows: columns along the wall and floors up it; −1 for none. */
+  facade?: Float32Array;
 }
 
 /** sRGB (as written in terrain.json) → linear, which is what the lit shader expects. */

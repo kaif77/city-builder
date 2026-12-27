@@ -4536,7 +4536,7 @@ button.speed.active:focus-visible {
     white-space: nowrap;
   }
 }
-@media (min-width: 901px) and (max-width: 1420px) {
+@media (min-width: 901px) and (max-width: 1640px) {
   .topbar {
     gap: 0.2rem;
     padding-inline: 0.45rem;
@@ -6460,4 +6460,130 @@ html[data-reduced-motion='true'] .weather-layer {
 .celebration-card .panel-note,
 .celebration-card .settings-hint {
   color: #f0e6cf;
+}
+
+/* ---- Play-test 2026-12-27 ---- */
+.menu-group {
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+}
+.menu-group button {
+  padding: 0.5rem 0.65rem;
+  font-weight: 700;
+}
+/* What a HUD number just gained or lost: on the label line, so the bar never changes size. */
+.population-stat,
+.money-stat {
+  position: relative;
+}
+.stat-delta {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.3rem;
+  padding: 0 0.25rem;
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: stat-delta-rise 1.6s ease-out both;
+}
+.stat-delta.up {
+  color: #236b42;
+}
+.stat-delta.down {
+  color: #a3291c;
+}
+@keyframes stat-delta-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0.9rem);
+  }
+  18%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.3rem);
+  }
+}
+/* Every tool in sight: the buttons share the bar's width instead of running off its end. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  .bottom-bar {
+    width: calc(100vw - 1rem);
+    gap: 0;
+    padding: 0.35rem 0.25rem;
+  }
+  .category {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.4rem 0.1rem;
+  }
+  .category-label {
+    font-size: 0.68rem;
+  }
+}
+@media (max-width: 900px) {
+  .bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    width: calc(100vw - 1rem);
+    gap: 0;
+    padding: 0.2rem;
+    overflow: visible;
+  }
+  .category {
+    min-width: 0;
+    padding: 0.2rem 0;
+    justify-content: center;
+  }
+}
+/* A message keeps clear of an open guide card. */
+@media (min-width: 901px) {
+  body:has(.tutorial-card:not(.collapsed)) .toast {
+    max-width: min(32rem, calc(100vw - 42rem));
+  }
+}
+/* The two-row phone bar is taller than the old scrolling one: everything above it moves up, and the
+   Menu and Save buttons share the city card's line, so the top bar gains no height. */
+@media (max-width: 900px) {
+  .tool-panel,
+  .left-rail {
+    bottom: 7.4rem;
+  }
+  .badge-popup {
+    bottom: 11rem;
+  }
+}
+@media (max-width: 480px) {
+  .topbar .city-card {
+    flex: 1 1 0;
+    gap: 0.1rem 0.4rem;
+    overflow: hidden;
+  }
+  .menu-group button {
+    padding: 0.35rem 0.5rem;
+  }
+}
+/* Menu and Save joined the bar: from here down to where it wraps, the read-only parts give way. */
+@media (min-width: 901px) and (max-width: 1420px) {
+  .menu-group {
+    gap: 0.15rem;
+  }
+  .menu-group button {
+    padding: 0.4rem 0.42rem;
+    font-size: 0.82rem;
+  }
+  .topbar .demand-bar {
+    min-width: 46px;
+    padding-inline: 0.2rem;
+  }
+  .topbar .city-card [data-testid='city-name'] {
+    max-width: 6rem;
+  }
 }

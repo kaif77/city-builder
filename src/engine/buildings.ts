@@ -117,6 +117,8 @@ export const BUILDING_RULES = {
   daysPerFloor: buildingData.construction.daysPerFloor,
   daysPerCell: buildingData.construction.daysPerCell,
   moveInDays: buildingData.construction.moveInDays,
+  /** Share of a building's places that fills again each day after people left. */
+  refillSharePerDay: buildingData.construction.refillSharePerDay,
 } as const;
 
 const TYPES = buildingData.types as Record<string, Record<string, BuildingForm>>;
@@ -275,6 +277,44 @@ export interface GrowthEvents {
   movedIn: BuildingRecord[];
 }
 
+/** Part-people waiting to arrive: the clock ticks many times a day, so a small step is carried over. */
+const refillCarry = new WeakMap<BuildingRecord, number>();
+
+/**
+ * Empty places fill again (owner play-test 2026-12-27). People who left through illness or bad days
+ * used to leave their home empty for ever, so a city shrank while its homes demand read 100 %. A
+ * finished, supplied building now takes in `refillSharePerDay` of its places a day while its kind
+ * is in demand.
+ */
+function refillBuildings(
+  world: TerrainWorld,
+  days: number,
+  demand: Demand,
+  isActive?: (building: BuildingRecord) => boolean,
+): void {
+  for (const building of world.buildings) {
+    if (building.state !== 'built' || building.declining || building.moveInLeft > 0) continue;
+    const homes = building.typeId === 'homes';
+    const empty = building.capacity - (homes ? building.residents : building.jobs);
+    if (empty <= 0) {
+      refillCarry.delete(building);
+      continue;
+    }
+    if ((demand[building.typeId as DemandTypeId] ?? 0) <= 0) continue;
+    if (isActive && !isActive(building)) continue;
+    const due = (refillCarry.get(building) ?? 0) + building.capacity * BUILDING_RULES.refillSharePerDay * days;
+    const arriving = Math.min(empty, Math.floor(due + 1e-9));
+    refillCarry.set(building, arriving === empty ? 0 : due - arriving);
+    if (arriving <= 0) continue;
+    if (homes) {
+      building.residents += arriving;
+      world.population += arriving;
+    } else {
+      building.jobs += arriving;
+    }
+  }
+}
+
 /**
  * One day of growth: finish what was under construction, move in what finished, then start
  * construction on every lot that can. Called once per game day, so it only advances while the
@@ -324,6 +364,7 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
   }
 
   const demand = options.demand ?? demandFor(world, options.mode);
+  refillBuildings(world, days, demand, options.isActive);
   for (const lot of lotsOf(world)) {
     if (!lotReadyToGrow(world, lot, demand)) continue;
     const building = startBuilding(world, lot);

@@ -114,6 +114,7 @@ describe('the failure ladder: warning 1 (P-5.8)', () => {
 describe('the failure ladder: warning 2 (P-5.8)', () => {
   it('waits the data file\'s days, then lands once with the approval and credit hits', () => {
     const world = city(-50);
+    world.meta.difficulty = 'advanced'; // the Casual grant would lift it out of the red
     addHouse(world);
     // No taxes, so the house's upkeep really does keep the city in the red every close.
     for (const zone of ['homes', 'shops', 'offices', 'industry'] as const) setTaxRate(world, zone, 0);

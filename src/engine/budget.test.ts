@@ -6,6 +6,7 @@ import {
   applySavedEconomy,
   budgetForecast,
   budgetMonths,
+  budgetOverview,
   closeDay,
   collectTaxes,
   defaultEconomy,
@@ -14,6 +15,7 @@ import {
   fundingCosts,
   payUpkeep,
   setTaxRate,
+  starterGrant,
   taxAngers,
   taxApproval,
   taxZoneOf,
@@ -184,6 +186,7 @@ describe('upkeep (P-5.1)', () => {
 describe('the daily close (P-5.1)', () => {
   it('moves the treasury once by the day net, and says what happened', () => {
     const world = flatWorld({ size: 16, mode: 'classic' });
+    world.meta.difficulty = 'advanced'; // no starter grant: this is the plain sum
     addBuilding(world, 'h1', 'homes', 10, 0);
     const before = world.treasury as number;
     const day = closeDay(world, 3);
@@ -221,9 +224,40 @@ describe('the daily close (P-5.1)', () => {
   });
 });
 
+describe('the Casual starter grant (play-test 2026-12-27)', () => {
+  const town = (people: number) => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.meta.difficulty = 'casual';
+    world.population = people;
+    return world;
+  };
+
+  it('starts with the first resident, fades from 600 people and ends at 1,000', () => {
+    expect([0, 1, 600, 800, 999, 1000, 5000].map((people) => starterGrant(town(people)))).toEqual([0, 400, 400, 200, 1, 0, 0]);
+  });
+
+  it('is for Casual only, and never for Sandbox', () => {
+    const hard = town(100);
+    hard.meta.difficulty = 'advanced';
+    expect(starterGrant(hard)).toBe(0);
+    const sandbox = town(100);
+    sandbox.treasury = null;
+    expect(starterGrant(sandbox)).toBe(0);
+  });
+
+  it('is paid at the close, and the overview promises the same figure', () => {
+    const world = town(100);
+    const before = world.treasury as number;
+    expect(budgetOverview(world).grant).toBe(400);
+    expect(closeDay(world, 2)!.net).toBe(400);
+    expect(world.treasury).toBe(before + 400);
+  });
+});
+
 describe('the forecast (P-5.1)', () => {
   it('reads growing, lasts N more days, or empty', () => {
     const world = flatWorld({ size: 32, mode: 'classic' });
+    world.meta.difficulty = 'advanced';
     addBuilding(world, 'h1', 'homes', 10, 0);
     expect(budgetForecast(world).status).toBe('growing');
     expect(budgetForecast(world).daysLeft).toBeNull();

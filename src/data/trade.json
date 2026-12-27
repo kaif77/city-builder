@@ -103,13 +103,13 @@
     },
     "forest": {
       "nameKey": "industry.resource.forest",
-      "terrain": [
+      "reachTiles": 2, "minTrees": 4, "note": "Trees standing within reachTiles count as a forest, since no made map has forest-floor ground (play-test 2026-12-27).", "terrain": [
         "forest-floor"
       ]
     },
     "ore": {
       "nameKey": "industry.resource.ore",
-      "terrain": [
+      "reachTiles": 6, "note": "Rock is nearly always too steep to build on, so a mine works rock within reachTiles (play-test 2026-12-27).", "terrain": [
         "rock"
       ]
     },

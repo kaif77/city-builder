@@ -11,7 +11,8 @@
     "maxDays": 2,
     "daysPerFloor": 0.1,
     "daysPerCell": 0.03,
-    "moveInDays": 1
+    "moveInDays": 1,
+    "refillSharePerDay": 0.08
   },
   "types": {
     "homes": {

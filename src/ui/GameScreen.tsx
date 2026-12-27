@@ -102,6 +102,8 @@ import {
   type PhotoFilterId,
 } from '../render/photoFilter';
 import { TutorialCard } from './TutorialCard';
+import { ApprovalPanel } from './ApprovalPanel';
+import { StatDelta } from './StatDelta';
 import {
   TUTORIAL_STEPS,
   currentStep,
@@ -324,6 +326,7 @@ import { advanceBuildingLevels, buildingCondition } from '../engine/levels';
 import {
   advanceProgression,
   isUnlocked,
+  gateResidents,
   progressionOf,
   stageReport,
   unlockedNames,
@@ -711,6 +714,8 @@ export function GameScreen({
   const [tutorial, setTutorial] = useState<TutorialState>(() => loadProfile().tutorial);
   const tutorialRef = useRef(tutorial);
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
+  /** The Approval number's own card: each reason in points. */
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [tutorialFlash, setTutorialFlash] = useState(false);
   const [tutorialPulse, setTutorialPulse] = useState<{ selector: string; at: number } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -1022,7 +1027,6 @@ export function GameScreen({
     },
     [refreshPreviewNow, t],
   );
-  const changedRef = useRef(false);
 
   const numberFormatter = useMemo(
     () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }),
@@ -1268,6 +1272,19 @@ export function GameScreen({
     audio.setAmbienceTone(ambienceToneFor(isNightMinute(clock.minute)));
   }, [clock.minute]);
 
+  // The guide steps aside by itself once the town stands on its own; one press opens it again.
+  const guideFolded = useRef(false);
+  const townGrown = stats.population >= balance.game.guideFoldsAt;
+  useEffect(() => {
+    if (!townGrown || guideFolded.current) return;
+    guideFolded.current = true;
+    setTutorialCollapsed(true);
+  }, [townGrown]);
+
+  useEffect(() => {
+    if (openPanel || supplyView) setApprovalOpen(false);
+  }, [openPanel, supplyView]);
+
   // A short flash when a step ticks, so the card shows the tick animation (tutorial.md §6).
   const doneSoFar = doneCount(tutorial.signals);
   const lastDone = useRef(doneSoFar);
@@ -1422,7 +1439,7 @@ export function GameScreen({
     () => ({
       money: world.treasury,
       mode: world.meta.mode,
-      residents: world.population,
+      residents: gateResidents(world),
       day: clockRef.current.day,
     }),
     [world],
@@ -1493,7 +1510,6 @@ export function GameScreen({
   }, [world]);
 
   const afterHistory = useCallback(() => {
-    changedRef.current = true;
     setHistory((value) => value + 1);
     setRevision((value) => value + 1);
     setStats({ money: world.treasury, population: world.population });
@@ -2097,6 +2113,7 @@ export function GameScreen({
     afterHistory();
   }, [afterHistory, bumpFeed, clock.day, clock.minute, showToast, t, world]);
 
+  const healthQueueSaidRef = useRef(-Infinity);
   /** One run of illness: the clock's days and the test hook both go through here, so the city
    *  always says the same thing when people leave or a clinic fills up. */
   const advanceHealth = useCallback(
@@ -2107,7 +2124,11 @@ export function GameScreen({
         showToast(t('toast.healthLeft', { name: t(building.nameKey) }), { x: building.x0, z: building.z0 });
         afterHistory();
       }
-      if (events.queued.length > 0) showToast(t('toast.healthQueue'));
+      // Said once, then not again for a while: the same line every day is noise.
+      if (events.queued.length > 0 && day - healthQueueSaidRef.current >= balance.game.repeatNewsDays) {
+        healthQueueSaidRef.current = day;
+        showToast(t('toast.healthQueue'));
+      }
       return events;
     },
     [afterHistory, showToast, t, world],
@@ -2630,7 +2651,10 @@ export function GameScreen({
     [],
   );
 
-  const getPreview = useCallback(
+  /** The tile something was just built on. Its own "Blocked by" is no news until the pointer moves. */
+  const justBuiltRef = useRef<string | null>(null);
+
+  const planPreview = useCallback(
     (tool: string, tile: TileCoord | null): PreviewResult => {
       if (isTerrainTool(tool)) {
         const terrain = editorRef.current.preview(tile, tool, editorOptions());
@@ -2666,14 +2690,14 @@ export function GameScreen({
           side: roadSideRef.current,
           money: world.treasury,
           mode: world.meta.mode,
-          residents: world.population,
+          residents: gateResidents(world),
           day: clockRef.current.day,
         });
       }
       return previewForTool(tool, tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
         // Phase 10: the disaster's own footprint, including a tornado's trail so far.
         disasterKind: disasterKindRef.current ?? undefined,
@@ -2712,6 +2736,19 @@ export function GameScreen({
     [controlType, editorOptions, junctionOptions, world],
   );
 
+  const getPreview = useCallback(
+    (tool: string, tile: TileCoord | null): PreviewResult => {
+      const result = planPreview(tool, tile);
+      if (!justBuiltRef.current) return result;
+      if (!tile || justBuiltRef.current !== `${tile.x},${tile.z}`) {
+        justBuiltRef.current = null;
+        return result;
+      }
+      return result.allowed ? result : { ...result, quiet: true };
+    },
+    [planPreview],
+  );
+
   /** Put a picked-up building down at the click, charging the move fee when its people came along. */
   const commitMove = useCallback(
     (tile: TileCoord) => {
@@ -2730,7 +2767,7 @@ export function GameScreen({
       const plan = planMove(world, building, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan) {
         stop();
@@ -2772,7 +2809,7 @@ export function GameScreen({
       const plan = planUtilityPlacement(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!plan) return;
@@ -2783,6 +2820,7 @@ export function GameScreen({
       const command = placeUtilityCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
       const card = utilityCard(cardId);
       if (card) noteTutorial(card.categoryId);
@@ -2823,7 +2861,7 @@ export function GameScreen({
       const plan = planServicePlacement(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!plan) return;
@@ -2834,6 +2872,7 @@ export function GameScreen({
       const command = placeServiceCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
       if (plan.card.serviceId === 'education') noteTutorial('school');
       afterHistory();
@@ -3178,7 +3217,7 @@ export function GameScreen({
         surface: roadSurfaceRef.current,
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       const command = roadCommand(world, plan);
@@ -3276,7 +3315,7 @@ export function GameScreen({
       const result = previewForTool('bulldoze', tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!result.allowed) {
@@ -3472,7 +3511,7 @@ export function GameScreen({
       const end = tile ?? (trail?.[trail.length - 1] ?? start);
       const tool = armedRef.current === DEZONE_TOOL ? 'dezone' : 'zone';
       const value = tool === 'dezone' ? 0 : zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId);
-      const rules = { mode: world.meta.mode, residents: world.population };
+      const rules = { mode: world.meta.mode, residents: gateResidents(world) };
       const brush = zoneBrushRef.current;
       const plan =
         brush === 'fill'
@@ -3675,7 +3714,7 @@ export function GameScreen({
       const plan = planLandmark(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan) return;
       if (!plan.allowed) {
@@ -3913,7 +3952,7 @@ export function GameScreen({
         const resize = {
           mode: world.meta.mode,
           money: world.treasury,
-          residents: world.population,
+          residents: gateResidents(world),
         };
         const mode = edgeModeRef.current;
         const plan = building
@@ -3929,7 +3968,7 @@ export function GameScreen({
         const command = stretchCommand(world, plan);
         if (!command) return;
         busRef.current.execute(command);
-      audio.effect('place');
+        audio.effect('place');
         const name = String(t(plan.card.nameKey));
         const grew = plan.kind === 'wing' ? 'toast.buildingWing' : 'toast.buildingStretched';
         const shrank = plan.kind === 'cut' ? 'toast.buildingCut' : 'toast.buildingStretchedBack';
@@ -3949,7 +3988,7 @@ export function GameScreen({
       const plan = planPlacement(world, card, start, tile ?? start, placePickRef.current.floors, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         variant: placePickRef.current.variant,
         front: placePickRef.current.front,
       });
@@ -3960,6 +3999,7 @@ export function GameScreen({
       const command = placeCommand(world, plan, { day: clockRef.current.day, mode: world.meta.mode });
       if (!command) return;
       busRef.current.execute(command);
+      if (tile) justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
       const name = String(t(card.nameKey));
       showToast(
@@ -4039,7 +4079,7 @@ export function GameScreen({
       const plan = planStop(world, tile, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan.allowed) {
         showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad', plan.reasonVars));
@@ -4211,7 +4251,7 @@ export function GameScreen({
         const plan = planControl(world, card.nodeId, edgeId, control, {
           money: world.treasury,
           mode: world.meta.mode,
-          residents: world.population,
+          residents: gateResidents(world),
         });
         if (!plan.allowed) {
           showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction', plan.reasonVars));
@@ -4340,7 +4380,7 @@ export function GameScreen({
       const result = previewForTool(tool, tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!result.allowed) {
@@ -5140,7 +5180,7 @@ export function GameScreen({
       onExitToTitle();
       return;
     }
-    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+    if (citySave.dirty) {
       setUnsavedTarget('new');
       setUnsavedPrompt(true);
       return;
@@ -5155,7 +5195,7 @@ export function GameScreen({
       onExitToTitle();
       return;
     }
-    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+    if (citySave.dirty) {
       setUnsavedTarget('exit');
       setUnsavedPrompt(true);
       return;
@@ -5624,7 +5664,7 @@ export function GameScreen({
         const plan = planControl(world, controlCard.nodeId, arm.id, controlType, {
           money: world.treasury,
           mode: world.meta.mode,
-          residents: world.population,
+          residents: gateResidents(world),
         });
         return {
           id: arm.id,
@@ -5857,6 +5897,17 @@ export function GameScreen({
       ) : null}
 
       <header className="topbar" ref={topbarRef}>
+        {/* Always in sight: a phone has no Esc key, and nobody found the menu behind it. */}
+        <div className="menu-group">
+          <button type="button" data-testid="menu-button" title={t('hud.menuHint')} onClick={() => setPaused(true)}>
+            {t('hud.menu')}
+          </button>
+          {!testPlay ? (
+            <button type="button" data-testid="save-button" title={t('hud.saveHint')} disabled={citySave.saving} onClick={performSave}>
+              {t('hud.save')}
+            </button>
+          ) : null}
+        </div>
         <div className="city-card" data-testid="city-card">
           <strong data-testid="city-name" title={world.meta.cityName}>{world.meta.cityName}</strong>
           <div className="city-date">
@@ -5907,7 +5958,10 @@ export function GameScreen({
           title={t('townsfolk.openHint')}
           onClick={() => setOpenPanel((previous) => (previous === 'townsfolk' ? null : 'townsfolk'))}
         >
-          <span className="stat-label">{t('hud.population')}</span>
+          <span className="stat-label">
+            {t('hud.population')}
+            <StatDelta value={stats.population} least={10} format={(n) => numberFormatter.format(n)} testId="population-delta" />
+          </span>
           <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </button>
         <button
@@ -5931,7 +5985,10 @@ export function GameScreen({
           title={t('cmd.budget')}
           onClick={() => setOpenPanel((previous) => (previous === 'budget' ? null : 'budget'))}
         >
-          <span className="stat-label">{t('hud.money')}</span>
+          <span className="stat-label">
+            {t('hud.money')}
+            <StatDelta value={stats.money} least={10} format={(n) => numberFormatter.format(n)} testId="money-delta" />
+          </span>
           <span className="stat-value" data-testid="money-value">
             {stats.money === null
               ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
@@ -5966,14 +6023,25 @@ export function GameScreen({
             {utilityReport.missing.total}
           </span>
         </button>
-        <div className="stat" data-testid="approval" title={approvalHint}>
+        <button
+          type="button"
+          className={approvalOpen ? 'stat bell-stat active' : 'stat bell-stat'}
+          data-testid="approval"
+          title={approvalHint}
+          aria-pressed={approvalOpen}
+          onClick={() => {
+            setOpenPanel(null);
+            setSupplyView(null);
+            setApprovalOpen((open) => !open);
+          }}
+        >
           <span className="stat-label">{t('hud.approval')}</span>
           <span className="stat-value" data-testid="approval-value">
             {approval.approval === null
               ? t('hud.approvalEmpty')
               : t('hud.approvalValue', { value: approval.approval })}
           </span>
-        </div>
+        </button>
         {/* The unread badge (Phase 8): opening the feed clears it. */}
         <button
           type="button"
@@ -6182,6 +6250,10 @@ export function GameScreen({
         onRetry={retryScenario}
         onFreePlay={leaveScenario}
       />
+
+      {approvalOpen && !openPanel && !supplyView ? (
+        <ApprovalPanel report={approval} onClose={() => setApprovalOpen(false)} />
+      ) : null}
 
       <nav className="bottom-bar" aria-label={t('common.more')}>
         {CATEGORIES.map((category) => (
@@ -6898,8 +6970,8 @@ export function GameScreen({
       {unsavedPrompt ? (
         <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">
           <div className="modal">
-            <h2>{t('msg.save.newCityPrompt')}</h2>
-            <p>{t('msg.save.newCityHint')}</p>
+            <h2>{t(unsavedTarget === 'new' ? 'msg.save.newCityPrompt' : 'msg.save.exitPrompt')}</h2>
+            <p>{t(unsavedTarget === 'new' ? 'msg.save.newCityHint' : 'msg.save.exitHint')}</p>
             <div className="menu-row">
               <button type="button" onClick={() => setUnsavedPrompt(false)} data-testid="unsaved-cancel">
                 {t('common.cancel')}

@@ -208,6 +208,12 @@ export function BudgetPanel({
               <span className="budget-line-name">{t('bank.overview.line.tourism')}</span>
               <span className="budget-line-value in">+{formatMoney(overview.tourism)}</span>
             </div>
+            {overview.grant > 0 ? (
+              <div className="budget-line" data-testid="overview-in-grant">
+                <span className="budget-line-name">{t('bank.overview.line.grant')}</span>
+                <span className="budget-line-value in">+{formatMoney(overview.grant)}</span>
+              </div>
+            ) : null}
             {/* Trade is its own line (Phase 9): deals, contracts and goods over the edge. */}
             <div className="budget-line" data-testid="overview-in-trade">
               <span className="budget-line-name">{t('bank.overview.line.trade')}</span>

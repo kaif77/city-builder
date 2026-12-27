@@ -23,6 +23,11 @@ export interface ChecklistRow {
   missing: number;
   /** True when this is the first row with a problem: "do this next". */
   next: boolean;
+  /** What the running plants make and what the city asks for, in the utility's own unit. */
+  supply: number;
+  demand: number;
+  /** How much more is needed, or 0 when the plants could serve everyone and only the reach is wrong. */
+  short: number;
 }
 
 export interface Checklist {
@@ -45,7 +50,9 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
   const rows = CHECKLIST_ORDER.map((kind) => {
     const next = !nextSet && missing[kind] > 0;
     if (next) nextSet = true;
-    return { kind, missing: missing[kind], next };
+    const supply = kind === 'garbage' ? report.garbage.capacity : report[kind].supply;
+    const demand = kind === 'garbage' ? report.garbage.produced : report[kind].demand;
+    return { kind, missing: missing[kind], next, supply, demand, short: Math.max(0, demand - supply) };
   });
   return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: !nextSet };
 }

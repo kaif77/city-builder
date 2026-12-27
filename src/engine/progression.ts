@@ -162,6 +162,19 @@ export function isUnlocked(world: TerrainWorld, key: string, unlockResidents: nu
 }
 
 /**
+ * The population a tool's lock is measured against: today's people, or the biggest gate the city has
+ * already passed. An unlock is never taken back, so a city that shrinks keeps its tools.
+ */
+export function gateResidents(world: TerrainWorld): number {
+  const earned = new Set(progressionOf(world).unlocked);
+  let most = world.population;
+  for (const gate of GATES) {
+    if (gate.unlockResidents > most && earned.has(gate.key)) most = gate.unlockResidents;
+  }
+  return most;
+}
+
+/**
  * The same question for a panel that only has plain numbers (no world): the list, the gate and the
  * mode. Kept here so a panel and the engine can never answer differently.
  */

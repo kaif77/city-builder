@@ -14,7 +14,7 @@ import { setKeymap } from './ui/hotkeys';
 import type { Keymap } from './ui/keymap';
 import { audio } from './audio';
 import type { AudioVolumes } from './audio/mixer';
-import { freshCityId, type CityRecord } from './save/album';
+import { freshCityId, listCities, loadCity, type CityRecord } from './save/album';
 import { loadProfile, restartTutorial, saveProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { worldFromSave } from './save/worldState';
@@ -327,6 +327,14 @@ export default function App() {
     [],
   );
 
+  /** Continue means the city played last; the album stays behind Load Game. */
+  const continueLatest = useCallback(() => {
+    void listCities()
+      .then((cities) => (cities[0] ? loadCity(cities[0].id) : null))
+      .then((record) => (record ? playRecord(record) : setScreen('album')))
+      .catch(() => setScreen('album'));
+  }, [playRecord]);
+
   return (
     <>
       {screen === 'title' ? (
@@ -337,7 +345,7 @@ export default function App() {
             startNewCity();
             openWizard();
           }}
-          onContinue={() => setScreen('album')}
+          onContinue={continueLatest}
           onLoadGame={() => setScreen('album')}
           onProfile={() => setProfileOpen(true)}
           onStyleTest={() => setScreen('styles')}

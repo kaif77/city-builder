@@ -109,7 +109,7 @@ describe('building mesh: look and front (P-3.5 step 3)', () => {
   it('keeps the whole city in one merged, vertex-coloured buffer (no materials)', () => {
     const { world } = placed(0, null);
     const mesh = buildBuildingMesh(world);
-    expect(Object.keys(mesh).sort()).toEqual(['colors', 'indices', 'normals', 'positions']);
+    expect(Object.keys(mesh).sort()).toEqual(['colors', 'facade', 'indices', 'normals', 'positions']);
     expect(mesh.positions.length).toBeGreaterThan(0);
     expect(mesh.positions.length).toBe(mesh.colors.length);
     expect(mesh.positions.length).toBe(mesh.normals.length);
