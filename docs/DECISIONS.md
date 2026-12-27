@@ -1,5 +1,78 @@
 # Decisions
 
+## 2026-11-21 — Phase 16 built: budgets from measured reality, a rollback that clears rather than restores
+
+- **All 25 Phase 16 recommendations taken** (owner message of 2026-11-21), recorded in `pwa-release.md` §18. Hosting is
+  Freebuff Sites now with Cloudflare Pages later; the domain is deferred; 1.0.0 is the number at MVP approval.
+- **The budgets are regression guards measured from the engine, not targets.** A real 3,000-building city costs
+  206 ms (256) and 290 ms (384) for a day, so the lines are 300/450 ms; the small numbers (walk frame, tour route) were
+  measured for the first time here. This replaces the Phase 0 harness, which timed arithmetic.
+- **The rollback cannot restore an older release.** A static host only serves the newest build, so the approved
+  "two failed boots → rollback" is implemented as: drop this build's cache, unregister the worker, reload a clean copy.
+  It is the recovery for a poisoned or interrupted cache, not for a broken release (that needs a fixed build or Reset).
+  Skipped when offline, so a working offline copy is never thrown away. Player-facing wording says "the saved offline
+  copy was cleared".
+- **Cache lookups ignore `Vary`.** `vite preview` (and possibly the host) sends `Vary: Origin`; a module-script fetch
+  carries an `Origin` header, so exact-request matching missed every asset and offline reload broke. The worker only
+  handles same-origin GETs, so `ignoreVary` is safe and makes the cache independent of header noise.
+- **The service worker exists only in production builds.** Under the dev server it would cache hot-reload output and
+  hide edits; `serviceWorkerUsable()` is the single gate, unit-tested.
+- **Sentry is in the bundle but never fetched without a DSN.** The chunk is 114 KB gzipped, downloaded only when
+  `crash.dsn` is set; the local 20-entry buffer is the whole mechanism until the owner's key arrives.
+- **The download budget fails the build.** `scripts/check-size.mjs` runs inside `npm run build` and exits non-zero over
+  3 MB raw / 0.8 MB gz shell or 6 MB cached, so the line is enforced rather than agreed.
+
+
+## 2026-11-21 — Phase 16 spec pass: the release layer is a draft, and the performance spec has two targets
+
+- **The phase stops at the spec, not at the code.** `pwa-release.md` was a draft in `docs/specs/README.md`, so per
+  `AGENTS.md` nothing under `src/` or `tests/` was written. The draft is now complete (21/21) and checked against the
+  engine, every added number is **PROPOSED**, and six rows carry **REVIEW** with the reason. The 25 owner questions
+  are in `docs/reviews/phase-16-spec-pass.md`; the answers become this phase's approval.
+- **Target conflict recorded.** `performance.md` §2/§19 ask for 60 FPS at 384×384 with 3,000 buildings; `AGENTS.md`'s
+  quality bar asks for 60 FPS at 256×256 with 3,000 and 384×384 "smoothly playable". `AGENTS.md` says the spec wins
+  when they disagree, so the spec's number is the authority and the plan is to **measure and report both** — the
+  `AGENTS.md` bar is the pass line for a mid laptop, the spec's 384 target is the stretch line. PROPOSED until the
+  owner answers question 21.
+- **The performance harness is not evidence.** `src/perf/budget.ts` times a loop of arithmetic, not a city, so the
+  "tested (Phase 0 slice)" row means the budget file and the pass/fail helper work, not that the engine meets a
+  budget. Phase 16 replaces it with a real deterministic 3,000-building city (question 22).
+- **Crash reporting is a Phase 16 debt, not a Phase 4 feature.** `AGENTS.md` has required it since Phase 4 and no
+  handler or service exists; it lands here with an error boundary, a lazy Sentry client (no personal data) when the
+  owner's key exists, and a local error buffer so a report is possible with no account.
+- **No release layer exists today** (no service worker, manifest, icons, favicon, analytics). The proposed shape is
+  a hand-written service worker registered only in production builds, everything precached (3.0 MB), a waiting-worker
+  update with save-before-reload, and a two-failed-boot rollback plus a Reset button that never touches the album.
+- **Assumed, owner to confirm:** none yet — the spec pass made no build decision. Every proposed number is listed
+  as a question.
+
+## 2026-11-21 — Phase 15B steps 3 and 4: walk mode and drive mode (Claude)
+
+- **Two separate modes, one engine file.** `src/engine/explore.ts` holds every rule in map metres and touches no
+  simulation state; `src/data/explore.json` holds every number. The scene only draws and calls it. No save field,
+  no migration: choices live in their own small preference file (`terra-nova.explore`) so a failure there can never
+  lose the keymap or volumes.
+- **The city clock pauses for the whole session** (owner answer 2026-11-19) by one check in the 250 ms timer. That
+  also pauses scenario timers, as the spec's "paused instead" says. The car picker does **not** pause the clock; the
+  pause starts when the drive does.
+- **Drive is kinematic and cell-held.** The car may only be where `carRoad` allows (centre plus a nose probe). It
+  takes its height from the road edge, so bridges, viaducts and tunnels work; a road removed under it drops it for
+  3 s and returns it to the last safe road. No physics engine, no new dependency (Rapier stays unapproved).
+- **Mouse look is a drag, not pointer lock** (changed from the 5-line plan): pointer lock needs a second Esc to
+  leave and does not exist on touch; a drag works the same with a mouse and a finger.
+- **Keys:** F3 walks, F4 drives, both remappable; WASD / arrows come from the camera actions (so remapping works);
+  Shift runs; Space brakes; R resets and C changes the view are fixed while driving; Esc or the entry key leaves.
+- **Speeds:** the spec's 130–240 km/h are shown on the speedometer, but the car moves at half that (`speedScale` 0.5)
+  because the map is small: 240 still crosses a 256 map in about a minute.
+- **Cells under a bridge or viaduct count as the deck.** The road graph claims them and the engine has no separate
+  ground layer to stand on. Recorded as a limit, not a rule.
+- **Assumed, owner to confirm:** (1) F4 for drive and the two top-bar buttons; (2) a walker may walk on any open
+  ground, not only streets (entering needs a street or a painted path); (3) the stuck teleport goes to the nearest
+  street cell centre, because the engine has no sidewalk geometry; (4) steering help is off by default and in
+  Settings; (5) traffic "reacts" by a visible car within 14 m nearly stopping; (6) the four walker looks are
+  chosen on the walk card, the six cars and eight colours in the picker; (7) no tyre sounds in v1.
+- **Walk ↔ drive switch stays cut** (owner answer). Gamepad stays later.
+
 ## 2026-11-21 — Tour buses are pictures on the vehicle stream, not a new system
 
 - **They reuse the line-bus path in `vehicles.ts`.** A tour bus is a `Vehicle` with

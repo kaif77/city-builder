@@ -79,3 +79,25 @@ Multiplayer networking performance.
 
 ## Open questions
 1. Reference device models?
+
+## REVIEW notes (2026-11-21, Phase 16 spec pass)
+
+Nothing above was deleted. These are gaps found by checking this approved spec against the engine; the owner's
+answers are questions 21–25 in `docs/reviews/phase-16-spec-pass.md`.
+
+- **REVIEW: two different targets.** §2 and §19 ask for 60 FPS at 384×384 with 3,000 buildings; `AGENTS.md`'s quality
+  bar asks for 60 FPS at 256×256 with 3,000 and 384×384 "smoothly playable". `AGENTS.md` says this spec wins, so the
+  conflict is recorded in `DECISIONS.md` (2026-11-21). PROPOSED: build and report against both, per the §19 table.
+- **REVIEW: the budget harness measures a placeholder.** `src/perf/budget.ts → simulateTestCityTick` sums arithmetic
+  over 128×128 cells; it builds no city and ticks no system, so its CI pass says nothing about the game. PROPOSED: a
+  real deterministic 3,000-building city measured against `perf-budgets.json` (question 22).
+- **REVIEW: no simulation worker.** §2 lists "worker simulation". The only `Worker` in the project generates maps
+  (`src/engine/mapBuilder.ts`); the day tick runs on the main thread. PROPOSED: measure first, move it only if the
+  measurement demands it (question 24).
+- **REVIEW: no 3 LOD levels.** §2 and the feature standard's aspect 16 ask for three; the renderer merges buildings
+  per chunk and has one `detail` flag that trims road decoration only. PROPOSED: no LODs in the MVP, recorded as a
+  gap (question 23).
+- **REVIEW: no memory watchdog.** §15 promises one; nothing reads memory today. PROPOSED: a small check that drops
+  one preset past a data-file threshold and logs once (question 25).
+- **REVIEW: the test city is 128×128.** `perf-budgets.json → testCity.currentMapSize` is 128 while the approved
+  `engineTickMs` table is 128/256/384. It moves to 384 (or the chosen target size) when the real harness lands.
