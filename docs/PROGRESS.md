@@ -1,8 +1,14 @@
 # Progress
 
-**2026-12-27 — Played to 10,000 people, built one of everything, then fixed what hurt (Claude Opus 5.6). Not committed.**
+**2026-12-27 — All 34 points of the improvement plan are built (Claude Opus 5.6). Committed locally, not pushed.**
+One-tile road extension, homes demand that listens to unemployment, the "Now open" card, people on pavements, the reach
+glow and a shorter Services panel. Choices: `docs/DECISIONS.md` (2026-12-27).
+**Verified:** lint, `tsc -b` and the build clean; 2,429 unit and speed tests and 232 browser tests pass against the production
+build (18 skipped). Tests: `src/engine/playtestFixes.test.ts`, `tests/e2e/improvement-plan.spec.ts`.
+
+**2026-12-27 — Played to 10,000 people, built one of everything, then fixed what hurt (Claude Opus 5.6). Committed locally (`9f3fca7`), not pushed.**
 Green Valley, Classic, Casual: 11,075 people on Day 102. Every available card, road and tool was then tried in that city.
-28 of 34 points in `docs/plans/GAME_IMPROVEMENT_PLAN.md` are done; C6, C7, C8, E5, E6 and F6 are left.
+28 of 34 points in `docs/plans/GAME_IMPROVEMENT_PLAN.md` were done in this pass; the entry above has the rest.
 Rule changes: `docs/DECISIONS.md` (2026-12-27). Tests: `src/engine/playtestFixes.test.ts`, `src/ui/playtestUi.test.tsx`.
 **Verified:** lint and `tsc -b` clean; 2,413 unit tests and 226 browser tests pass against the production build (18 skipped);
 60 frames a second in the grown city on the owner's Mac. Browser tests: `tests/e2e/improvement-plan.spec.ts`.

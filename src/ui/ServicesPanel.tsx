@@ -102,12 +102,15 @@ export function ServicesPanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  /** The list of placed buildings stays shut until asked for: open, it hid half of the map (F6). */
+  const [listOpen, setListOpen] = useState(false);
   const fold = usePanelFold();
   const sandbox = mode === 'sandbox';
   const def = serviceDef(serviceId);
   const cards = SERVICE_CARDS.filter((card) => card.serviceId === serviceId);
   const summary = report.byService[serviceId];
   const placed = records.filter((record) => record.serviceId === serviceId);
+  const trouble = placed.filter((record) => ['noRoad', 'noPower', 'noWater'].includes(report.byBuilding[record.id]?.blocked ?? 'ok')).length;
 
   return (
     <section
@@ -202,11 +205,6 @@ export function ServicesPanel({
                 </span>
                 <span className="place-name">{t(card.nameKey)}</span>
                 <span className="place-price" data-testid={`service-price-${card.id}`}>
-                  {!sandbox && money !== null ? (
-                    <span className="place-coin" aria-hidden="true">
-                      ◉
-                    </span>
-                  ) : null}
                   {sandbox || money === null ? t('place.free') : formatMoney(card.cost)}
                 </span>
                 <span className="place-detail">
@@ -253,7 +251,7 @@ export function ServicesPanel({
         </p>
       ) : null}
 
-      {placed.length > 0 ? (
+      {placed.length > 0 && listOpen ? (
         <ul className="service-list" data-testid="service-list">
           {placed.map((record) => {
             const card = serviceCard(record.cardId);
@@ -291,6 +289,18 @@ export function ServicesPanel({
       ) : null}
 
       <div className="service-footer-row">
+        {placed.length > 0 ? (
+          <button
+            type="button"
+            className={listOpen ? 'chip active' : 'chip'}
+            aria-expanded={listOpen}
+            data-testid="service-list-toggle"
+            onClick={() => setListOpen((open) => !open)}
+          >
+            {t(listOpen ? 'service.listHide' : 'service.listShow')}
+            {trouble > 0 ? <span className="service-trouble"> · {t('service.listTrouble', { n: trouble })}</span> : null}
+          </button>
+        ) : null}
         <button
           type="button"
           className={inspectArmed ? 'chip active' : 'chip'}
@@ -312,15 +322,14 @@ export function ServicesPanel({
             {t('service.fillArea')}
           </button>
         ) : null}
+        <p
+          className={liveAllowed === false ? 'terrain-live bad' : liveAllowed ? 'terrain-live ok' : 'terrain-live'}
+          data-testid="service-live"
+          aria-live="polite"
+        >
+          {armed ? liveLabel || t('service.howTo') : t('service.pick')}
+        </p>
       </div>
-
-      <p
-        className={liveAllowed === false ? 'terrain-live bad' : liveAllowed ? 'terrain-live ok' : 'terrain-live'}
-        data-testid="service-live"
-        aria-live="polite"
-      >
-        {armed ? liveLabel || t('service.howTo') : t('service.pick')}
-      </p>
 
       <div id="services-help" className="place-help" data-testid="services-help" hidden={!helpOpen}>
         <strong>{t('service.help')}</strong>

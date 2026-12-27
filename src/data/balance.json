@@ -3,6 +3,7 @@
     "title": "Terra Nova",
     "repeatNewsDays": 10,
     "guideFoldsAt": 500,
+    "nowOpenSeconds": 14,
     "currencySymbol": "◉",
     "startYear": 1950,
     "defaultMapSize": 128
@@ -29,7 +30,7 @@
     "commuteMinutes": 60,
     "metersPerMinute": 8,
     "matchPasses": 12,
-    "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 20, "taxWeight": 2, "pollutionWeight": 15 },
+    "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 40, "taxWeight": 2, "pollutionWeight": 15 },
     "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "oversupplyWeight": 30 },
     "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
     "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40 },

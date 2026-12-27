@@ -14,6 +14,8 @@ import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from
 import { weatherEffectsOf, weatherOf, type WeatherId } from '../engine/weather';
 import { emptyMotion } from './buildingModels';
 import { CityMotion, type FootprintBox } from './cityMotion';
+import { CrowdMesh } from './crowdMesh';
+import { ReachRing, type ReachCell } from './reachRing';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
@@ -156,6 +158,8 @@ interface Props extends SceneHandlers {
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
   focus?: { x: number; z: number; zoom: number; signal: number };
+  /** A service was just built: the cells it reaches light up once (a new object each time). */
+  reachFlash?: { cells: ReachCell[] } | null;
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
   onZoom?: (zoom: number) => void;
   /** Photo mode (photo-mode.md §2): a 1/0.5/0.25/0.1 multiplier on the camera's pan and rotate speed. */
@@ -609,6 +613,8 @@ export function CityScene(props: Props) {
     const riseClock = { value: 0 };
     // Smoke, turning parts, and the crumble of a demolished building. Low graphics leaves them out.
     const cityMotion = new CityMotion(scene, shadows);
+    const crowd = new CrowdMesh(scene, shadows);
+    const reachRing = new ReachRing(scene);
     const motionSink = () => (shadows ? emptyMotion() : undefined);
     /** 0 at night to 1 in full day, so smoke is lit like everything else. */
     let daylight = 1;
@@ -2469,7 +2475,7 @@ export function CityScene(props: Props) {
         return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
       },
       /** What is moving besides the traffic (browser tests of the animations). */
-      motion: () => ({ ...cityMotion.counts(), sway: swayAmount.value, trees: trunks.count }),
+      motion: () => ({ ...cityMotion.counts(), people: crowd.count(), reach: reachRing.visible(), sway: swayAmount.value, trees: trunks.count }),
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       /**
        * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
@@ -2574,6 +2580,7 @@ export function CityScene(props: Props) {
     let treesDirty = true;
     let treesTaken = '';
     let lastDraw = 0;
+    let reachShown = propsRef.current.reachFlash ?? null;
     /** Smoke, turning parts, dust and the wind in the trees; all still with reduced motion. */
     const stepMotion = (dt: number, now: number) => {
       const moving = shadows && !propsRef.current.reducedMotion;
@@ -2581,6 +2588,27 @@ export function CityScene(props: Props) {
       swayAmount.value = moving ? motionRules.sway.calm * wind : 0;
       swayTime.value = ((now - sceneStart) / 1000) * motionRules.sway.speed;
       cityMotion.setVisible(moving);
+      const people = crowd.update(world, {
+        dt, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom, daylight,
+        on: moving && !explore,
+        place: (x, z, out) => {
+          const sx = x * world.cellMeters - half;
+          const sz = z * world.cellMeters - half;
+          out.set(sx, groundAtScene(sx, sz) + 0.12, sz);
+        },
+      });
+      if (people) needsDraw = true;
+      const flash = propsRef.current.reachFlash ?? null;
+      if (flash !== reachShown) {
+        reachShown = flash;
+        const corner = (x: number, z: number) => {
+          const sx = x * world.cellMeters - half;
+          const sz = z * world.cellMeters - half;
+          return [sx, groundAtScene(sx, sz) + 0.45, sz] as const;
+        };
+        reachRing.show(flash?.cells ?? [], corner, now / 1000);
+      }
+      if (reachRing.update(now / 1000, !moving)) needsDraw = true;
       if (!moving) return;
       const pixels = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
       if (cityMotion.update({ time: (now - sceneStart) / 1000, dt, wind, light: daylight, pixels })) needsDraw = true;
@@ -2766,6 +2794,8 @@ export function CityScene(props: Props) {
       gridMat.dispose();
       badBaseMat.dispose();
       cityMotion.dispose();
+      crowd.dispose();
+      reachRing.dispose();
       for (const mesh of [roadMesh, serviceMesh, utilityMesh, badgeMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

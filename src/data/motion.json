@@ -5,6 +5,12 @@
   "smoke": { "puffs": 14, "seconds": 7, "rise": 2.3, "drift": 1.5, "size": 1.9, "growth": 2.6, "opacity": 0.42, "maxSources": 160 },
   "sway": { "calm": 0.16, "speed": 1.25 },
   "camera": { "zoomEase": 13 },
+  "people": {
+    "max": 90, "residentsPerWalker": 8, "maxZoom": 330, "nightShare": 0.2, "speed": [1.1, 1.8], "edgeMeters": 0.75,
+    "radiusPerZoom": 0.55, "minRadiusCells": 6, "farScale": 1.9, "stepsPerMeter": 1.3, "turnChance": 0.08,
+    "spawnTries": 14, "spawnPerStep": 4, "noPavement": ["highway", "ramp"]
+  },
+  "reach": { "spreadSeconds": 1.8, "holdSeconds": 0.7, "fadeSeconds": 0.9, "crestMeters": 26, "nearerMeters": 5, "color": "#ffc93c" },
   "maxSpinners": 96,
   "movers": [
     { "model": "us-wind-turbine", "names": ["rotor"], "axis": "z", "speed": 1.25, "wind": true },

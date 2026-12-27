@@ -75,6 +75,7 @@ import { loadExplorePrefs, saveExplorePrefs, type ExplorePrefs } from '../explor
 import { PauseMenu } from './PauseMenu';
 import { TakeoverScreen } from './TakeoverScreen';
 import { BadgePopup } from './BadgePopup';
+import { NowOpenCard } from './NowOpenCard';
 import { ProfileScreen } from './ProfileScreen';
 import { useCitySave } from './useCitySave';
 import { checkCityEnding } from '../engine/cityEnding';
@@ -195,6 +196,7 @@ import {
   markCatalogueSeen,
   unseenCatalogueCount,
   type CatalogueEntry,
+  catalogueEntries,
 } from '../engine/catalogue';
 import { hireManager, managerOf, managerReport, managerShortfall, returnManager } from '../engine/manager';
 import { TransportPanel, type TransportTab } from './TransportPanel';
@@ -238,6 +240,7 @@ import {
   equipServiceCommand,
   inspectService,
   placeServiceCommand,
+  reachCells,
   planServiceEquip,
   planServicePlacement,
   serviceAtCell,
@@ -328,6 +331,7 @@ import {
   isUnlocked,
   gateResidents,
   progressionOf,
+  type Gate,
   stageReport,
   unlockedNames,
   type StageDef,
@@ -630,6 +634,9 @@ export function GameScreen({
   /** Traffic control (P-11.3): the control picked and the junction card that is open. */
   const [controlType, setControlType] = useState<ControlType>('signal');
   const [controlCard, setControlCard] = useState<{ nodeId: string; x: number; y: number } | null>(null);
+  /** What the city just earned (P-7.4), and the glow over a new service's reach. */
+  const [nowOpen, setNowOpen] = useState<Gate[]>([]);
+  const [reachFlash, setReachFlash] = useState<{ cells: ReturnType<typeof reachCells> } | null>(null);
   /** The celebration card a stage change opens (P-7.4); null when nothing was reached. */
   const [celebration, setCelebration] = useState<{
     stage: StageDef;
@@ -2189,6 +2196,8 @@ export function GameScreen({
   const runProgressionDay = useCallback(() => {
     const events = advanceProgression(world);
     const year = chronicleYear(world, clockRef.current.day);
+    // On a new stage's day it waits behind the stage card, which only has room for four names.
+    if (events.unlocked.length > 0 && world.meta.mode !== 'sandbox') setNowOpen(events.unlocked);
     if (events.stage && events.from) {
       setCelebration({
         stage: events.stage,
@@ -2874,6 +2883,8 @@ export function GameScreen({
       busRef.current.execute(command);
       justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
+      const built = world.services[world.services.length - 1];
+      if (built) setReachFlash({ cells: reachCells(world, built) });
       if (plan.card.serviceId === 'education') noteTutorial('school');
       afterHistory();
       showToast(
@@ -3782,6 +3793,36 @@ export function GameScreen({
     },
     [decorTab, pickDecorCard, pickLandmarkCard, pickSurfaceMaterial, refreshPreviewNow, world],
   );
+
+  /** "Show me" on the Now open card: the panel that owns the thing, with the thing picked where it can be. */
+  const showUnlocked = (gate: Gate) => {
+    setNowOpen([]);
+    const [kind, id] = gate.key.split(':');
+    const entry = catalogueEntries().find((item) => item.id === (kind === 'card' ? `service:${id}` : gate.key));
+    if (entry) {
+      openCatalogueEntry(entry);
+      return;
+    }
+    setSupplyView(null);
+    setInspectId(null);
+    if (kind === 'utility') {
+      const card = utilityCard(id);
+      if (card) setUtilityCategory(card.categoryId);
+      setOpenPanel('utilities');
+      pickUtilityCard(id);
+    } else if (kind === 'policy') {
+      setArmedTool(null);
+      setOpenPanel('budget');
+    } else if (kind === 'terrain') {
+      setArmedTool(null);
+      setOpenPanel('terrain');
+    } else {
+      setOpenPanel('roads');
+      const type = kind === 'road' ? roadType(id) : undefined;
+      if (type) pickRoadType(type);
+      else setArmedTool(ROUNDABOUT_TOOL);
+    }
+  };
 
   /** The district manager (P-13.4): hire for one district, or take it back at any time. */
   const hireDistrictManager = useCallback(
@@ -5802,6 +5843,7 @@ export function GameScreen({
             ? { x: toastFocus.x, z: toastFocus.z, zoom: 180, signal: focusSignal }
             : undefined
         }
+        reachFlash={reachFlash}
         layerId={layerId}
         colorMode={colorMode}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
@@ -6627,7 +6669,7 @@ export function GameScreen({
           armed={armedTool === LANDMARK_TOOL}
           mode={world.meta.mode}
           money={world.treasury}
-          residents={world.population}
+          residents={gateResidents(world)}
           builtIds={world.landmarks.map((record) => record.cardId)}
           formatMoney={formatMoney}
           liveLabel={preview?.result.landmark ? previewText : ''}
@@ -6878,6 +6920,10 @@ export function GameScreen({
           onUnlock={devUnlock}
           onClose={() => setDevOpen(false)}
         />
+      ) : null}
+
+      {nowOpen.length > 0 && !celebration ? (
+        <NowOpenCard gates={nowOpen} onShow={showUnlocked} onClose={() => setNowOpen([])} />
       ) : null}
 
       {toast ? (

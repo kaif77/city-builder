@@ -208,11 +208,6 @@ export function PlacePanel({
                 </span>
                 <span className="place-name">{t(entry.nameKey)}</span>
                 <span className="place-price" data-testid={`place-price-${entry.id}`}>
-                  {!sandbox && money !== null ? (
-                    <span className="place-coin" aria-hidden="true">
-                      ◉
-                    </span>
-                  ) : null}
                   {priced(entry)}
                 </span>
                 <span className="place-detail">

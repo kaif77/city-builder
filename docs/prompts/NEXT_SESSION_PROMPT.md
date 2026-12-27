@@ -20,13 +20,10 @@ Read first: `AGENTS.md`; the Agent Build Spec; `docs/DECISIONS.md` (the 2026-12-
   commits are local; nothing has been pushed.
 - The hosted preview is older than these fixes. It needs a new preview deployment, with the owner's yes.
 
-- **A second pass played the game to 10,000 people** and built 28 of the 34 points in
+- **A second pass played the game to 10,000 people** and built all 34 points in
   `docs/plans/GAME_IMPROVEMENT_PLAN.md`. Check `git status` first: the owner may not have approved those commits yet.
 
 ## What is left
-
-0. The six open points of the improvement plan: C6 (one-tile road extension), C7 (unemployment and homes demand), C8
-   ("Now open" messages), E5 (people on pavements), E6 (reach ring), F6 (shorter Services panel).
 
 1. The unticked rows in `docs/reviews/phase-16-release-checklist.md`. Most need the owner: a real install, reading the
    Privacy and Terms wording, the analytics and crash-report choices, playing the hosted build, the go for production.

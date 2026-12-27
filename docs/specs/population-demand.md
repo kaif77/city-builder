@@ -12,6 +12,7 @@ The living part of the simulation: how many people live and work in the city, wh
 - Jobs per building by type/level; workers matched by education to job tiers; commuters to/from neighbour towns.
 - Four demand bars, 0–100 %. The numbers live in `balance.json → demand`, added by P-7.1 on 2026-11-18; the Phase 3 stand-in that used to sit in `buildings.json → demand` has been removed, not copied:
   - Homes: rises with open jobs and land value; falls with unemployment, high tax, pollution.
+    **Changed 2026-12-27 (play-test, `DECISIONS.md`):** only open jobs beyond the number of people out of work count, and unemployment weighs 40.
   - Shops: rises with residents per shop job; falls with oversupply.
   - Industry: rises with unemployed low-education workers and trade demand.
   - Offices: rises with educated unemployed workers; zero without high school coverage.

@@ -119,4 +119,6 @@ export function collectErrors(page: Page): string[] {
 /** On a short window a card panel folds to its header once a card is picked; open it to read its list. */
 export async function unfoldPanel(page: Page) {
   if ((await page.locator('[data-testid="tool-panel"].folded').count()) > 0) await page.getByTestId('panel-fold').click();
+  const list = page.locator('[data-testid="service-list-toggle"][aria-expanded="false"]');
+  if ((await list.count()) > 0) await list.click();
 }

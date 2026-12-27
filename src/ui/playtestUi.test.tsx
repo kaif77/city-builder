@@ -1,10 +1,12 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
 import { ACHIEVEMENT_IDS } from '../engine/achievements';
 import { APPROVAL } from '../engine/approval';
 import { ApprovalPanel } from './ApprovalPanel';
+import { GATES } from '../engine/progression';
 import { BadgePopup } from './BadgePopup';
+import { NowOpenCard } from './NowOpenCard';
 import { StatDelta } from './StatDelta';
 
 const i18n = createI18n();
@@ -62,5 +64,28 @@ describe('the approval card (C4)', () => {
     expect(rows).toEqual(['-14', '-3', '4']);
     expect(screen.getByTestId('approval-line-pollution').textContent).toContain('downwind');
     expect(screen.queryByTestId('approval-line-other')).toBeNull();
+  });
+});
+
+describe('the Now open card (C8)', () => {
+  const gates = [GATES.find((gate) => gate.key === 'placed:townhouse') ?? GATES[0], GATES[1], GATES[2]];
+  it('names the first thing, counts the rest, hands it to Show me and leaves by itself', () => {
+    const shown: string[] = [];
+    let closed = 0;
+    const card = () => <NowOpenCard gates={gates} onShow={(gate) => shown.push(gate.key)} onClose={() => (closed += 1)} />;
+    const view = render(card());
+    expect(screen.getByTestId('now-open').textContent).toContain('and 2 more');
+    fireEvent.click(screen.getByTestId('now-open-show'));
+    expect(shown).toEqual([gates[0].key]);
+    // Redraws must not start the timer again.
+    for (let tick = 0; tick < 60; tick += 1) {
+      act(() => void vi.advanceTimersByTime(250));
+      view.rerender(card());
+    }
+    expect(closed).toBe(1);
+  });
+
+  it('has a real name for everything that can open', () => {
+    for (const gate of GATES) expect(i18n.t(gate.nameKey), gate.key).not.toBe(gate.nameKey);
   });
 });

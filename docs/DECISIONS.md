@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-27 — The last six points of the improvement plan
+
+- **Homes demand counts only jobs the city cannot fill itself** (open jobs minus people out of work), and unemployment
+  weighs 40 instead of 20 (`balance.json`). The played city read 100 % with two thirds of its workers idle; it reads 17 %.
+  The bar is advice: growth still needs only demand above zero, so no city slows down because of this.
+- **A drag along a road may end one tile past its end.** The empty tile used to snap back onto the road's own end. A
+  one-tile gap between two roads in line still joins both.
+- **"Now open" card** for everything a city earns, landmarks included. It waits behind the stage card. A card that an
+  update adds under a gate already passed is unlocked quietly. Landmarks now stay unlocked too when a city shrinks.
+- **People on pavements are decoration**, never saved or counted. At most 90, on straight ground-level streets, hidden
+  with Reduced motion, on Low graphics, from far away, and in Walk and Drive.
+- **The reach glow shows the real coverage**: the cells the coverage rule reaches, not a circle. Reduced motion shows it
+  still.
+- **The Services panel keeps its building list shut**, and its button says how many are not working. Prices show one
+  coin sign instead of two.
+
 ## 2026-12-27 — Rules changed after playing Green Valley to 10,000 people
 
 The owner gave full freedom to change rules that make the game better to play ("All the game rules can be override at

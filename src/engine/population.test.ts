@@ -278,6 +278,18 @@ describe('population — the four demand bars (population-demand.md §2, §4, §
     expect(demandFor(hiring, 'classic').homes).toBeGreaterThan(demandFor(empty, 'classic').homes);
   });
 
+  it('asks for fewer homes while people are out of work, even with some jobs open (C7)', () => {
+    const world = streetWorld();
+    // A shop too far to reach leaves its jobs open and these people without one.
+    workplace(world, 'w1', 5, 'shops', 20);
+    home(world, 'h1', 90, 200);
+    const report = populationReport(world);
+    expect(report.jobs.open).toBeGreaterThan(0);
+    expect(report.unemployed).toBeGreaterThan(report.jobs.open);
+    const { min, base, unemploymentWeight } = DEMAND_RULES.homes;
+    expect(demandFor(world, 'classic').homes).toBeCloseTo(min + base - unemploymentWeight * (report.unemployed / report.workers), 0);
+  });
+
   it('never lets homes demand fall under the approved floor, even with everybody out of work', () => {
     const world = streetWorld();
     home(world, 'h1', 10, 400);

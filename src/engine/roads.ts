@@ -490,6 +490,24 @@ type Span =
       deck?: number;
     };
 
+/**
+ * A drag that runs along a road and one tile past its end wants that tile. The empty tile touches the
+ * road's end, so its point snapped back onto that end and the road came out zero metres long ("too
+ * short", or "already a street here"; improvement plan C6). When the end it snapped to lies on the drag
+ * itself, the tile keeps its own centre, or takes the next road straight ahead when it fills a gap.
+ */
+function growPastEnd(world: TerrainWorld, snap: RoadSnap, tile: TileCoord, other: RoadSnap, otherTile: TileCoord): RoadSnap {
+  if (snap.kind !== 'node' || world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z)).length > 0) return snap;
+  const centre = tileCentre(tile);
+  const back = tileCentre(otherTile);
+  const onDrag = distanceToSegment(snap.x, snap.z, back.x, back.z, centre.x, centre.z);
+  if (onDrag.distance > 0.5 || Math.hypot(snap.x - centre.x, snap.z - centre.z) <= roadsData.snap.endMeters) return snap;
+  const ahead = touchingNode(world, centre, roadsData.cellMeters + 0.5, snap.nodeId);
+  if (ahead && ahead.id === other.nodeId) return snap;
+  const straight = ahead && distanceToSegment(centre.x, centre.z, back.x, back.z, ahead.x, ahead.z).distance < 0.5;
+  return straight ? nodeSnap(world, ahead) : { kind: 'free', x: centre.x, z: centre.z, reachEdges: [] };
+}
+
 /** Rules for a straight road from one tile to another. Pure: nothing is changed. */
 export function planRoad(
   world: TerrainWorld,
@@ -518,6 +536,10 @@ export function planRoad(
   if (start.kind === 'node' && end.kind === 'node' && start.nodeId === end.nodeId) {
     const other = touchingNode(world, tileCentre(startTile), roadsData.cellMeters + 0.5, start.nodeId);
     if (other) start = nodeSnap(world, other);
+  }
+  if (!midTile) {
+    end = growPastEnd(world, end, endTile, start, startTile);
+    start = growPastEnd(world, start, startTile, end, endTile);
   }
   // Both ends on the same road side: treat the second as a free point (no double split).
   if (start.kind === 'side' && end.kind === 'side' && start.edgeId === end.edgeId) {

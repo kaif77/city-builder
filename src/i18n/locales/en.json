@@ -1886,6 +1886,11 @@
       "body": "You moved on from {from} to {stage}. Everything you already built keeps working."
     }
   },
+  "unlock": {
+    "nowOpen": "Now open: {name}",
+    "nowOpenMore": "Now open: {name} and {n} more",
+    "show": "Show me"
+  },
   "land": {
     "band": {
       "modest": "modest",
@@ -2116,6 +2121,9 @@
     "deathcare": "Deathcare",
     "parks": "Parks",
     "inspect": "Inspect {name}",
+    "listShow": "Show buildings",
+    "listHide": "Hide buildings",
+    "listTrouble": "{n} not working",
     "inspectTool": "Inspect a building",
     "inspectPick": "Click a service building on the map to see what it does.",
     "inspectPill": "Inspect {name}",

@@ -51,9 +51,9 @@ to 18,700 coins a day.
 | C3 | "Needs a power plant with a road" when the plants are connected but full | The checklist cannot tell "not connected" from "not enough" | Show used and available, and "short by 27 MW" | Built |
 | C4 | Approval is 32 % and nothing says why | The reasons are only in a hover tip, with no numbers. Smoke alone cost 14 points. | Click Approval to see each reason, its points and what to do | Built |
 | C5 | The first 15 days run out of money | A 300-a-day plant against 400 a day of tax | Casual only: a daily starter grant until the town reaches 1,000 people | Built |
-| C6 | A street cannot be made one tile longer: "too short", or "Already a Street here". A 6,500-coin water intake sat one tile from the road. | A 1-tile drag is under the 8 m minimum | Accept a one-tile extension from the end of a street | Next |
-| C7 | 2,697 people without work while homes demand says 100 % | Unemployment barely lowers homes demand | Tune the weight, with the 50-year test | Next |
-| C8 | Nothing says medium homes opened at 500 people | Only the seven stages are announced | "Now open: townhouses" message with a button | Next |
+| C6 | A street cannot be made one tile longer: "too short", or "Already a Street here". A 6,500-coin water intake sat one tile from the road. | A 1-tile drag is under the 8 m minimum | Accept a one-tile extension from the end of a street | Built |
+| C7 | 2,697 people without work while homes demand says 100 % | Unemployment barely lowers homes demand | Tune the weight, with the 50-year test | Built: only jobs the city cannot fill itself draw newcomers |
+| C8 | Nothing says medium homes opened at 500 people | Only the seven stages are announced | "Now open: townhouses" message with a button | Built |
 
 ### D. Messages get in the way
 
@@ -85,7 +85,7 @@ Same city, real menus and normal prices. Large buildings were bought as the city
 | F3 | **10 of 21 hand-placed buildings were abandoned after 21 days**, the 16,200-coin office tower among them | They had no power or water. Nothing said so when placing, and "No utility" reads 0 again once they are abandoned | Say "no power here" or "no water here" before the click | Built |
 | F4 | Managed wood and ore mine look buyable but can never be built on this map | The card does not look at the map | Mark the card "Not on this map" | Built: a mine works rock within 6 tiles, and managed wood needs 4 trees within 2 tiles |
 | F5 | A recycling centre and an incinerator changed nothing: 0.5 of 222 tonnes collected | Same as C2: their reach is 8 and 10 tiles | C2, for all three garbage buildings | Built (C2) |
-| F6 | The Services panel hides more than half of the map | Cards, a status line and a row per building are stacked | Later: a shorter panel | Later |
+| F6 | The Services panel hides more than half of the map | Cards, a status line and a row per building are stacked | Later: a shorter panel | Built: the list of buildings stays shut until asked for |
 | F7 | After placing, the spot turns red with "Blocked by" the thing just built | The tool stays armed on the same tile | No red until the pointer moves to another tile | Built |
 
 ## 3. Animation and feel
@@ -96,14 +96,14 @@ Same city, real menus and normal prices. Large buildings were bought as the city
 | E2 | Confetti and a pulse when the city reaches a new stage | Reaching 10,000 was a small dark box | Already there |
 | E3 | Coins float up from the treasury when a day closes in profit | Makes the daily income felt | Built with E1 |
 | E4 | Buttons and panels ease in; the tool bar lifts under the pointer | The interface feels stiff | Already there; tool bar and panels checked |
-| E5 | People walking on the pavements near the camera | Streets have cars but no life | Next |
-| E6 | A soft ring spreads from a new school, clinic or park to show who it reaches | Teaches coverage without a panel | Next |
+| E5 | People walking on the pavements near the camera | Streets have cars but no life | Built |
+| E6 | A soft ring spreads from a new school, clinic or park to show who it reaches | Teaches coverage without a panel | Built: the glow follows the streets the building really covers |
 
 All of it must stop when "reduced motion" is on.
 
 ## 4. Order of work
 
 1. **Built on 2026-12-27:** A1–A5, B1–B4, C1–C5, D1–D4, E1–E4, F1–F5, F7. These are what made the playthrough hard or dull.
-2. **Next:** C6, C7, C8, E5, E6, F6.
+2. **Built the same day, second pass:** C6, C7, C8, E5, E6, F6.
 3. **After that:** a reason to choose. From 4,000 people money is never a problem again. Ideas: district requests,
    rising service costs, a rival town, a yearly city review.

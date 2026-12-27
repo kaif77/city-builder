@@ -89,15 +89,29 @@ describe('the Services panel (P-6.2)', () => {
     render(<ServicesPanel {...panelProps(world)} onSwitch={onSwitch} />);
     expect(screen.getByTestId('service-summary').textContent).toContain('1 built');
     // It has a street beside it but no power yet, and the row says so.
+    fireEvent.click(screen.getByTestId('service-list-toggle'));
     expect(screen.getByTestId('service-state-s1').textContent).toBe('No power');
     fireEvent.click(screen.getByTestId('service-switch-s1'));
     expect(onSwitch).toHaveBeenCalledWith('s1');
+  });
+
+  it('keeps the list of buildings shut until asked, and says on the button when one is not working', () => {
+    const world = worldWithPark();
+    render(<ServicesPanel {...panelProps(world)} />);
+    expect(screen.queryByTestId('service-list')).toBeNull();
+    const toggle = screen.getByTestId('service-list-toggle');
+    expect(toggle.textContent).toContain('1 not working');
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('service-list')).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('service-list')).toBeNull();
   });
 
   it('shows a switched-off building as off, with the button reading Switch on', () => {
     const world = worldWithPark();
     world.services[0].switchedOff = true;
     render(<ServicesPanel {...panelProps(world)} report={cityCoverage(world)} />);
+    fireEvent.click(screen.getByTestId('service-list-toggle'));
     expect(screen.getByTestId('service-state-s1').textContent).toBe('Switched off');
     expect(screen.getByTestId('service-switch-s1').textContent).toBe('Switch on');
   });
@@ -107,6 +121,7 @@ describe('the Services panel (P-6.2)', () => {
     const onInspect = vi.fn();
     const onInspectTool = vi.fn();
     render(<ServicesPanel {...panelProps(world)} onInspect={onInspect} onInspectTool={onInspectTool} />);
+    fireEvent.click(screen.getByTestId('service-list-toggle'));
     fireEvent.click(screen.getByTestId('service-open-s1'));
     expect(onInspect).toHaveBeenCalledWith('s1');
     fireEvent.click(screen.getByTestId('service-inspect-tool'));

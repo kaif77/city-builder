@@ -143,11 +143,6 @@ export function UtilityPanel({
                 </span>
                 <span className="place-name">{t(card.nameKey)}</span>
                 <span className="place-price" data-testid={`utility-price-${card.id}`}>
-                  {!sandbox && money !== null ? (
-                    <span className="place-coin" aria-hidden="true">
-                      ◉
-                    </span>
-                  ) : null}
                   {sandbox || money === null ? t('place.free') : formatMoney(card.cost)}
                 </span>
                 <span className="place-detail">

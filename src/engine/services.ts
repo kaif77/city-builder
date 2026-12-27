@@ -328,6 +328,27 @@ const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
+/** Every cell a service building reaches, with its distance: the streets for a drive or a walk, the ground for a park. */
+export function reachCells(world: TerrainWorld, record: ServiceRecord): Array<{ x: number; z: number; meters: number }> {
+  const card = serviceCard(record.cardId);
+  if (!card) return [];
+  const reach = reachOf(card, record.equipLevel);
+  if (card.reachMode !== 'radius') {
+    const map = roadDistances(world, roadBesideCells(world, record), reach);
+    return [...(map ?? [])].map(([index, meters]) => ({ ...world.cellFromIndex(index), meters }));
+  }
+  const from = centreOf(record);
+  const span = Math.ceil(reach / CELL_METERS);
+  const cells: Array<{ x: number; z: number; meters: number }> = [];
+  for (let z = Math.floor(from.z) - span; z <= from.z + span; z += 1) {
+    for (let x = Math.floor(from.x) - span; x <= from.x + span; x += 1) {
+      const meters = Math.hypot(x + 0.5 - from.x, z + 0.5 - from.z) * CELL_METERS;
+      if (meters <= reach && world.inBounds(x, z)) cells.push({ x, z, meters });
+    }
+  }
+  return cells;
+}
+
 /**
  * How far a place is from a service building, in metres, in the mode the card uses. `Infinity`
  * means "out of reach" (no road joins them, or the straight line is longer than the reach).

@@ -5,7 +5,10 @@ import { BUILDING_RULES, growCity, type BuildingRecord } from './buildings';
 import { industryPlacementRefusal } from './industry';
 import { planPlacement } from './placed';
 import { placedCard } from './placedBuildings';
-import { gateResidents, progressionOf } from './progression';
+import { advanceProgression, gateResidents, progressionOf } from './progression';
+import { PEOPLE, createCrowd, crowdSize, stepCrowd } from './crowd';
+import { planRoadShape, roadCommand } from './roads';
+import { SERVICE_CARDS, placeServiceCommand, planServicePlacement, reachCells } from './services';
 import { utilityChecklist } from './supplyInfo';
 import { placeUtilityCommand, planUtilityPlacement } from './utilities';
 import { terrainTypeIndex, type TerrainWorld } from './world';
@@ -87,6 +90,22 @@ describe('an unlock is never taken back (F2)', () => {
   });
 });
 
+describe('what is announced as now open (C8)', () => {
+  it('names each thing once, landmarks too, and stays quiet about old ground', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.population = 8_000;
+    advanceProgression(world);
+    expect(advanceProgression(world).unlocked).toEqual([]);
+    world.population = 12_000;
+    expect(advanceProgression(world).unlocked.map((gate) => gate.key)).toContain('landmark:theater');
+    // A card that an update adds under a gate already passed is usable, but it is not today's news.
+    const state = progressionOf(world);
+    state.unlocked = state.unlocked.filter((key) => key !== 'placed:townhouse');
+    expect(advanceProgression(world).unlocked).toEqual([]);
+    expect(state.unlocked).toContain('placed:townhouse');
+  });
+});
+
 describe('the supply warning before a click (F3)', () => {
   const plan = (world: TerrainWorld, x = 10) => planPlacement(world, placedCard('cottage')!, { x, z: 10 }, { x, z: 10 }, 2, OPTIONS);
   const put = (world: TerrainWorld, cardId: string, x: number, z: number) => {
@@ -144,5 +163,122 @@ describe('raw industry near its resource (F4)', () => {
   it('keeps repeated news and the guide fold as data', () => {
     expect(balance.game.repeatNewsDays).toBe(10);
     expect(balance.game.guideFoldsAt).toBe(500);
+  });
+});
+
+describe('one more tile of road (C6)', () => {
+  const ROAD = { ...OPTIONS, money: 1_000_000, day: 1, shape: 'straight' as const, snapAngle: false };
+  const draw = (world: TerrainWorld, a: [number, number], b: [number, number], type = 'street') => {
+    const plan = planRoadShape(world, type, { x: a[0], z: a[1] }, { x: b[0], z: b[1] }, ROAD);
+    roadCommand(world, plan)?.do();
+    return plan;
+  };
+
+  it.each([
+    ['from the end tile', [15, 20], [16, 20]],
+    ['back onto the end tile', [16, 20], [15, 20]],
+    ['from a tile before the end', [13, 20], [16, 20]],
+    ['past the other end', [6, 20], [4, 20]],
+  ] as Array<[string, [number, number], [number, number]]>)('adds one tile: %s', (_name, a, b) => {
+    for (const type of ['street', 'avenue']) {
+      const world = flatWorld({ size: 48 });
+      draw(world, [5, 20], [15, 20], type);
+      const before = world.roadCells.size;
+      const plan = draw(world, a, b, type);
+      expect(plan).toMatchObject({ allowed: true, lengthMeters: 8 });
+      expect(plan.noop).toBeFalsy();
+      expect(plan.cost).toBeGreaterThan(0);
+      expect(world.roadCells.size).toBeGreaterThan(before);
+    }
+  });
+
+  it('still joins two roads across a one-tile gap, from either side', () => {
+    for (const [a, b] of [[[15, 20], [16, 20]], [[13, 20], [16, 20]], [[16, 20], [17, 20]]] as Array<[[number, number], [number, number]]>) {
+      const world = flatWorld({ size: 48 });
+      draw(world, [5, 20], [15, 20]);
+      draw(world, [17, 20], [25, 20]);
+      expect(draw(world, a, b).allowed).toBe(true);
+      expect(world.roadCells.has(world.cellIndex(16, 20))).toBe(true);
+      expect(world.roads.nodes.size, `${a}`).toBe(4);
+    }
+  });
+
+  it('refuses the extension over a building, and a press without a drag is still too short', () => {
+    const world = flatWorld({ size: 48 });
+    draw(world, [5, 20], [15, 20]);
+    const tower = planUtilityPlacement(world, 'waterTower', { x: 16, z: 20 }, { ...OPTIONS, mode: 'sandbox', day: 1 })!;
+    placeUtilityCommand(world, tower, { day: 1 })!.do();
+    expect(draw(world, [15, 20], [16, 20]).allowed).toBe(false);
+    expect(draw(world, [30, 30], [30, 30]).reasonKey).toBe('msg.roads.tooShort');
+  });
+});
+
+describe('what a new service reaches (E6)', () => {
+  const service = (world: TerrainWorld, cardId: string) => {
+    const plan = planServicePlacement(world, cardId, { x: 10, z: 10 }, { ...OPTIONS, mode: 'sandbox', day: 1 })!;
+    placeServiceCommand(world, plan, { day: 1 })!.do();
+    return reachCells(world, world.services[0]);
+  };
+
+  it('follows the street for a clinic, and is nothing without a street', () => {
+    const cells = service(street(flatWorld({ size: 40 })), 'clinic');
+    expect(cells.length).toBeGreaterThan(10);
+    expect(cells.every((cell) => cell.z === 9)).toBe(true);
+    expect(Math.min(...cells.map((cell) => cell.meters))).toBe(0);
+    expect(service(flatWorld({ size: 40 }), 'clinic')).toEqual([]);
+  });
+
+  it('never passes the card\'s own reach', () => {
+    for (const card of SERVICE_CARDS.filter((item) => item.w <= 4)) {
+      const cells = service(street(flatWorld({ size: 40 })), card.id);
+      expect(Math.max(0, ...cells.map((cell) => cell.meters)), card.id).toBeLessThanOrEqual(card.reachMeters);
+    }
+  });
+});
+
+describe('people on the pavements (E5)', () => {
+  const VIEW = { x: 16, z: 9, radius: 20, count: 30 };
+  /** A repeatable stand-in for Math.random. */
+  const dice = () => {
+    let seed = 7;
+    return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  };
+
+  it('grows with the city, thins out at night, and is nobody from far away or in an empty city', () => {
+    expect(crowdSize(100_000, 100, 1)).toBe(PEOPLE.max);
+    expect(crowdSize(100_000, 100, 0)).toBe(Math.round(PEOPLE.max * PEOPLE.nightShare));
+    expect(crowdSize(100_000, PEOPLE.maxZoom + 1, 1)).toBe(0);
+    expect(crowdSize(0, 100, 1)).toBe(0);
+  });
+
+  it('keeps everybody on the outer edge of a street for minutes of walking', () => {
+    const world = street(flatWorld({ size: 40 }));
+    for (let z = 10; z <= 30; z += 1) world.addRoadCell(16, z);
+    const sim = createCrowd();
+    const random = dice();
+    let moved = 0;
+    for (let step = 0; step < 3000; step += 1) {
+      const before = new Map(sim.walkers.map((walker) => [walker.id, walker.px + walker.pz]));
+      stepCrowd(sim, world, 0.05, VIEW, random);
+      for (const walker of sim.walkers) {
+        expect(world.roadCells.has(world.cellIndex(Math.floor(walker.px), Math.floor(walker.pz)))).toBe(true);
+        if (Math.abs((before.get(walker.id) ?? 0) - walker.px - walker.pz) > 0.001) moved += 1;
+      }
+    }
+    expect(sim.walkers).toHaveLength(VIEW.count);
+    expect(moved).toBeGreaterThan(10_000);
+  });
+
+  it('sends people home when their street is bulldozed, and never uses a highway', () => {
+    const world = street(flatWorld({ size: 40 }));
+    const sim = createCrowd();
+    for (let step = 0; step < 50; step += 1) stepCrowd(sim, world, 0.05, VIEW, dice());
+    world.roadCells.clear();
+    stepCrowd(sim, world, 0.05, VIEW, dice());
+    expect(sim.walkers).toHaveLength(0);
+    const fast = flatWorld({ size: 40 });
+    roadCommand(fast, planRoadShape(fast, 'highway', { x: 4, z: 9 }, { x: 30, z: 9 }, { ...OPTIONS, mode: 'sandbox', day: 1, shape: 'straight', snapAngle: false }))!.do();
+    for (let step = 0; step < 50; step += 1) stepCrowd(sim, fast, 0.05, VIEW, dice());
+    expect(sim.walkers).toHaveLength(0);
   });
 });

@@ -558,6 +558,9 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
 
   const report = populationReport(world);
   const unemployment = report.workers > 0 ? report.unemployed / report.workers : 0;
+  // Newcomers come for jobs the city cannot fill itself. Counting every open job kept homes demand at
+  // 100 % with 2,697 people out of work (improvement plan C7).
+  const newJobs = Math.max(0, report.jobs.open - report.unemployed);
   const pollution = cityPollutionShare(world);
   const taxAbove = Math.max(0, world.economy.taxRates.homes - budgetConfig.taxes.defaultRate);
   const shopSlots = report.slotsByType.shops;
@@ -574,7 +577,7 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
     homes:
       (DEMAND_RULES.homes.min +
       DEMAND_RULES.homes.base +
-      report.jobs.open * DEMAND_RULES.homes.openJobWeight -
+      newJobs * DEMAND_RULES.homes.openJobWeight -
       unemployment * DEMAND_RULES.homes.unemploymentWeight -
       taxAbove * DEMAND_RULES.homes.taxWeight -
       pollution * DEMAND_RULES.homes.pollutionWeight) *
