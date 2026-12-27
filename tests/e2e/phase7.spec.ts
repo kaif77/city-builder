@@ -270,7 +270,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
 });
 
 test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () => {
-  test('1440 px: a home levels up on good ground, and loses everything when its power goes', async ({ page }) => {
+  test('1440 px: a home stays at level 1 (level-up is off), and loses everything when its power goes', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -291,7 +291,6 @@ test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () 
     await grow(page, 1);
     await grow(page, 4);
     await grow(page, 1);
-    // Three more days beside good ground level the first homes up (buildings.md §20).
     await grow(page, 4);
     await page.waitForTimeout(400);
     const levels = await page.evaluate(() => {
@@ -301,7 +300,8 @@ test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () 
       return world.buildings.map((building) => ({ state: building.state, level: building.level, residents: building.residents }));
     });
     expect(levels.length).toBeGreaterThan(0);
-    expect(Math.max(...levels.map((building) => building.level))).toBeGreaterThan(1);
+    // Level-up is out of the MVP (DECISIONS 2026-11-20); decline and abandonment still run.
+    expect(Math.max(...levels.map((building) => building.level))).toBe(1);
 
     // Take the power away: after seven days the buildings decline, after twenty-one they are empty.
     await page.evaluate(() => {

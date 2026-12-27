@@ -25,7 +25,8 @@ test.describe('Phase 14 — saves, the album and the profile', () => {
 
     await page.goto('/');
     // The two buttons that were placeholders are real now, and the profile is reachable.
-    await expect(page.getByTestId('title-continue')).toBeEnabled();
+    // Nothing to continue yet: the button waits for the first save.
+    await expect(page.getByTestId('title-continue')).toBeDisabled();
     await expect(page.getByTestId('title-load')).toBeEnabled();
     await page.getByTestId('title-profile').click();
     await expect(page.getByTestId('profile-screen')).toBeVisible();

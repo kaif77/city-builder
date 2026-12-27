@@ -1514,6 +1514,8 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
     await drag(page, await cellPoint(page, row.x + 4, row.z - 2), await cellPoint(page, row.x + 4, row.z + 4));
     expect((await junctions(page)).length).toBe(1);
     await grow(page, 5000);
+    // The guide's card would cover the strip of map a small phone has left.
+    await page.getByTestId('tutorial-hide').click();
     await page.setViewportSize({ width: 375, height: 700 });
     await page.waitForTimeout(300);
     await expect(page.getByTestId('road-card-roundabout')).toBeVisible();
@@ -1521,6 +1523,8 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
     // The types fold away, so the map under the panel is reachable again.
     await expect(page.getByTestId('road-card-street')).toHaveCount(0);
     await expect(page.getByTestId('road-settings')).toBeVisible();
+    // The phone's bar is tall: bring the crossing into the open strip under it.
+    await centerOn(page, row.x + 4, row.z, 260, 0.1);
     const cross = await cellPoint(page, row.x + 4, row.z);
     await page.mouse.click(cross.x, cross.y);
     await expect(page.getByTestId('roundabout-popover')).toBeVisible();

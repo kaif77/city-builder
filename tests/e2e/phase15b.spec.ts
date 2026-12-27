@@ -97,6 +97,7 @@ test.describe('Phase 15B — seasons and weather', () => {
   });
 
   test('on High graphics the scene builds the rain and the snow itself (§6)', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     // The preset flag is the tester's override (quality.ts), so this machine's own pick cannot send

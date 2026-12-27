@@ -692,13 +692,27 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     await growDays(page, 4);
     const finished = await buildingsNow(page);
     expect(finished.every((building) => building.state === 'built')).toBe(true);
-    await expect.poll(() => sawToast(page, 'is finished'), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => sawToast(page, 'waiting for its utility'), { timeout: 5000 }).toBe(true);
 
-    // One more day: residents move in and the HUD counts them.
+    // Nobody moves into a home with no power or water (Phase 4). Supply it, and a day later they do.
     await growDays(page, 1);
-    const movedIn = await buildingsNow(page);
-    const residents = movedIn.reduce((sum, building) => sum + building.residents, 0);
-    expect(residents).toBeGreaterThan(0);
+    const residentsNow = async () => (await buildingsNow(page)).reduce((sum, building) => sum + building.residents, 0);
+    expect(await residentsNow()).toBe(0);
+    for (const card of ['coalPlant', 'waterTower'] as const) {
+      await page.evaluate((cardId) => {
+        const world = (window as unknown as { __terra: { world: { utilities: Array<Record<string, unknown>>; roadCells: Set<number>; size: number; touchUtilities: () => void } } }).__terra.world;
+        const road = [...world.roadCells][0];
+        const x = road % world.size;
+        const z = Math.floor(road / world.size) - 1;
+        world.utilities.push({
+          id: `test-${cardId}`, cardId, categoryId: cardId === 'coalPlant' ? 'power' : 'water', nameKey: `utility.${cardId}`,
+          x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'running', daysLeft: 0, builtDay: 1, paid: 0, stored: 0,
+        });
+        world.touchUtilities();
+      }, card);
+    }
+    await growDays(page, 1);
+    expect(await residentsNow()).toBeGreaterThan(0);
     await expect(page.getByTestId('population')).not.toContainText('0');
     expect(errors).toEqual([]);
   });
@@ -1127,8 +1141,7 @@ test('P-3.7: a default-sized house draws its approved model, a stretched one kee
   );
   expect(built).toHaveLength(1);
   expect(built[0].x1 - built[0].x0 + 1).toBe(2);
-  // A cottage is two floors at level 1, and the level ladder adds one per level (Phase 7,
-  // levels.ts); four grown days take it to level 2, so it draws three floors of the same model.
-  expect(built[0].floors).toBe(3);
+  // A cottage is two floors, and it stays that way: level-up is out of the MVP (DECISIONS 2026-11-20).
+  expect(built[0].floors).toBe(2);
   expect(errors).toEqual([]);
 });

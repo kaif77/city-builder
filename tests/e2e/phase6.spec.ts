@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, unfoldPanel } from './helpers';
 
 type Point = { x: number; z: number };
 
@@ -84,6 +84,7 @@ test.describe('Phase 6 — services', () => {
     // Education is the default tab; the parks tab brings its own cards.
     await page.getByTestId('service-tab-parks').click();
     await expect(page.getByTestId('service-card-park')).toBeVisible();
+    await unfoldPanel(page);
     await expect(page.getByTestId('service-summary')).toBeVisible();
     await page.getByTestId('service-card-park').click();
 
@@ -95,6 +96,7 @@ test.describe('Phase 6 — services', () => {
     const placed = await services(page);
     expect(placed).toHaveLength(1);
     expect(placed[0].cardId).toBe('park');
+    await unfoldPanel(page);
     await expect(page.getByTestId(`service-row-${placed[0].id}`)).toBeVisible();
 
     await page.getByTestId('undo').click();
@@ -119,6 +121,7 @@ test.describe('Phase 6 — services', () => {
     expect(placed).toHaveLength(1);
     const id = placed[0].id;
     // Building: the row says so, and the switch cannot be used yet.
+    await unfoldPanel(page);
     await expect(page.getByTestId(`service-state-${id}`)).toHaveText('Still being built');
     await expect(page.getByTestId(`service-switch-${id}`)).toBeDisabled();
 
@@ -127,11 +130,14 @@ test.describe('Phase 6 — services', () => {
     await page.waitForTimeout(250);
     expect((await services(page))[0].daysLeft).toBe(0);
     // No power and no water anywhere: the row names what it is missing.
+    await unfoldPanel(page);
     await expect(page.getByTestId(`service-state-${id}`)).toHaveText('No power');
 
+    await unfoldPanel(page);
     await page.getByTestId(`service-switch-${id}`).click();
     await expect(page.getByTestId(`service-state-${id}`)).toHaveText('Switched off');
     expect((await services(page))[0].switchedOff).toBe(true);
+    await unfoldPanel(page);
     await page.getByTestId(`service-switch-${id}`).click();
     expect((await services(page))[0].switchedOff).toBe(false);
     expect(errors).toEqual([]);
@@ -178,6 +184,7 @@ test.describe('Phase 6 — services', () => {
     await page.waitForTimeout(250);
 
     // Its row in the Services panel opens the inspector.
+    await unfoldPanel(page);
     await page.getByTestId(`service-open-${id}`).click();
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
     await expect(page.getByTestId('inspector-name')).toHaveText('Park');
@@ -701,6 +708,7 @@ test.describe('Phase 6 — services', () => {
     // Switch the clinic off in the Services panel, and the same week starts emptying the street.
     await page.keyboard.press('c');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+    await unfoldPanel(page);
     await page.getByTestId('service-switch-s1').click();
     await page.waitForTimeout(150);
     const populationBefore = await page.evaluate(
@@ -1042,6 +1050,7 @@ test.describe('Phase 6 — services', () => {
     expect(after.plotsUsed).toBeGreaterThanOrEqual(5);
 
     // The inspector shows the plots, and closing the cemetery turns it into a memorial park.
+    await unfoldPanel(page);
     await page.getByTestId('service-open-s1').click();
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
     await expect(page.getByTestId('inspector-plots')).toContainText('plots used');
@@ -1197,6 +1206,7 @@ test.describe('Phase 6 — services', () => {
     const parkPoint = await cellPoint(page, seed.spot!.x, seed.spot!.z);
     await page.mouse.click(parkPoint.x, parkPoint.y);
     await page.evaluate(() => (window as unknown as { __terraLots: { grow: (d: number) => void } }).__terraLots.grow(3));
+    await unfoldPanel(page);
     await page.getByTestId('service-open-s1').click();
     await expect(page.getByTestId('inspector-served')).toContainText('1200');
     await page.getByTestId('panel-close').click();
