@@ -1,5 +1,12 @@
 # Progress
 
+**2026-12-27 — Play-test, fixes and animation pass on Green Valley (Claude Opus 5.6). Committed locally, not pushed.**
+Every tool, card, panel and mode was played in Classic and Sandbox. 24 groups of bugs were fixed, the largest being that
+back-row homes never got power or water, that undoing a bus stop reset the whole treasury, and that redo could build on
+occupied ground. New animation: buildings rise and sink, smoke, trees, river, turbines, smooth traffic and camera.
+Bugs, tests and the checked list: `docs/reviews/play-test-2026-12-27.md`. Rules: `docs/DECISIONS.md` (2026-12-27).
+**For the owner:** see "Left for the owner" in that note (starter-town money, policies that do nothing yet, and others).
+
 **2026-11-21 — Phase 16 pieces P-16.1…P-16.5 built: the release layer exists (`pwa-release` approved) — unreviewed by Claude.**
 The owner took all 25 Phase 16 recommendations, so this session built the release layer instead of stopping at the spec.
 **P-16.1 performance:** `src/test/perfCity.ts` generates a real deterministic city of 3,000 buildings through the

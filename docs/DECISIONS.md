@@ -2508,3 +2508,26 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   `enabled` reads as on.
 - **Not built here:** the §6 decorative tour buses (they belong to the Phase 11 vehicle stream, which
   this piece leaves alone), and the rail/harbour/airport access multipliers (Phase 11B).
+
+## 2026-12-27 — Play-test pass: rules that changed while fixing bugs
+
+Full list: `docs/reviews/play-test-2026-12-27.md`. No price or balance number changed.
+
+- **One rule for "is this building on a street"** (`engine/access.ts`): a grown building counts up to 4 tiles back from
+  its street, a placed one must touch it. Utilities, services, fire, death care and traffic all ask it. Before, each had
+  its own version, and back rows never got power.
+- **A service gets power and water from its street**, not only from inside a plant's circle, the same as homes do.
+- **Redo checks the ground and the money again** (`engine/redoCheck.ts`); undo and redo move only the price of the thing,
+  never the whole treasury.
+- **Nothing grows on uncleared ruins** (this is Phase 10 answer 12, which the code did not do).
+- **A graphics change keeps the camera.**
+- **"1 floors" is corrected in one place** (`i18n/oneThing.ts`, English only) rather than with two copies of ~70 strings.
+- **Reduced motion follows the computer's own setting** until the player picks one in Settings.
+- **Animation numbers** live in `src/data/motion.json` and `traffic.json → vehicles`. New movement is off with reduced
+  motion and on low graphics.
+- **Traffic keeps straight on 70 % of the time at a crossing.** The code always said so, but compared the wrong thing.
+- **A curve's end is a junction** (`planBetween`): a pencil road or an arc that ends on a straight road's side, or on the
+  tile beside it, cuts that road under the same angle and spacing rules as a straight road. An arc that only crosses a road
+  on its way is still refused, and rounded corners of an L are not junctions.
+- **Cars are drawn on the road's line** (`engine/roadLine.ts`), while routes are still planned tile by tile.
+- **`perf-budgets.json → city.roadMeshMs` (3,000)** is a guard in the slow test runner, not a target for the game.
