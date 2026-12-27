@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import balance from '../data/balance.json';
+import motionRules from '../data/motion.json';
 import type { ClockState } from '../engine/clock';
 import type { PreviewResult, TileCoord } from '../engine/preview';
 import { isRoadTool } from '../engine/roads';
@@ -10,12 +11,14 @@ import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
 import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
 import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from './weatherLook';
-import type { WeatherId } from '../engine/weather';
+import { weatherEffectsOf, weatherOf, type WeatherId } from '../engine/weather';
+import { emptyMotion } from './buildingModels';
+import { CityMotion, type FootprintBox } from './cityMotion';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
-import { buildBuildingMesh, siteStageSignature } from './buildingMesh';
+import { buildBuildingMesh, darkBuildings, siteStageSignature } from './buildingMesh';
 import { buildFireMesh } from './fireMesh';
 import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { buildServiceMesh } from './serviceMesh';
@@ -186,6 +189,9 @@ interface SceneHooks {
   setExplore: (config: ExploreConfig | null) => void;
 }
 
+/** Where the camera of each open city is, so a rebuilt scene picks it up again. */
+const lastView = new WeakMap<object, Rig>();
+
 interface Rig {
   targetX: number;
   targetZ: number;
@@ -237,6 +243,9 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   return geometry;
 }
 
+/** A pan that stopped this long before the release does not glide on. */
+const PAN_RELEASE_MS = 90;
+
 /** How many footprints can be growing at once, and how long one takes. */
 const RISE_SLOTS = 8;
 const RISE_SECONDS = 1.2;
@@ -252,7 +261,9 @@ interface RiseState {
   clock: { value: number };
   slots: RiseSlot[];
   next: number;
+  /** The footprints of the last pass, by id, so one that has gone can be pulled down. */
   known: Set<string> | null;
+  boxes: Map<string, FootprintBox>;
 }
 
 /**
@@ -530,6 +541,8 @@ export function CityScene(props: Props) {
       shader.uniforms.uTime = waterTime;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
+        // Water lies flat: a sloping river lit by its own triangles showed every facet.
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uTime;')
@@ -540,7 +553,14 @@ export function CityScene(props: Props) {
           float wave = sin(p.x * 0.113 + p.y * 0.071 + uTime * 0.8)
             + 0.7 * sin(p.x * -0.067 + p.y * 0.157 - uTime * 0.6)
             + 0.4 * sin(p.x * 0.31 - p.y * 0.23 + uTime * 1.3);
-          gl_FragColor.rgb *= 0.97 + wave * 0.022;`,
+          gl_FragColor.rgb *= 0.97 + wave * 0.03;
+          // Thin glints that open and close along the ripples. The two trains are bent by a slow drift
+          // first: straight ones cross in a grid and the river looked dotted.
+          float near = 1.0 - smoothstep(250.0, 700.0, vViewPosition.z);
+          vec2 q = p + vec2(sin(p.y * 0.083 + uTime * 0.31), cos(p.x * 0.071 - uTime * 0.27)) * 4.5;
+          float line = sin(q.x * 0.34 + q.y * 0.52 + uTime * 0.9 + sin(q.x * 0.19 - q.y * 0.11) * 2.2);
+          float patchy = smoothstep(0.15, 0.95, sin(q.x * 0.117 - q.y * 0.063 + uTime * 0.4) * sin(q.x * 0.053 + q.y * 0.129 - uTime * 0.23) + 0.35);
+          gl_FragColor.rgb += gl_FragColor.rgb * 0.28 * smoothstep(0.9, 1.0, line) * patchy * near;`,
         );
     };
     const skirtMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -558,6 +578,12 @@ export function CityScene(props: Props) {
     // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
     // squashes anything inside them towards the ground for the first 1.2 s.
     const riseClock = { value: 0 };
+    // Smoke, turning parts, and the crumble of a demolished building. Low graphics leaves them out.
+    const cityMotion = new CityMotion(scene, shadows);
+    const motionSink = () => (shadows ? emptyMotion() : undefined);
+    /** 0 at night to 1 in full day, so smoke is lit like everything else. */
+    let daylight = 1;
+    const sceneStart = performance.now();
     const makeRise = (): RiseState => ({
       clock: riseClock,
       slots: Array.from(
@@ -566,44 +592,69 @@ export function CityScene(props: Props) {
       ),
       next: 0,
       known: null,
+      boxes: new Map(),
     });
     const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
       material.onBeforeCompile = (shader) => addRiseShader(shader, state);
     };
-    /** Compare the finished records with the last pass and start a rise for each new one. */
+    /** A footprint in scene metres, with the lowest ground under it. */
+    const footprintOf = (record: { x0: number; z0: number; x1: number; z1: number }): FootprintBox => {
+      const middle = (world.size * world.cellMeters) / 2;
+      let base = Infinity;
+      for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
+        for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
+          base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
+        }
+      }
+      return {
+        x0: record.x0 * world.cellMeters - middle - 0.1,
+        z0: record.z0 * world.cellMeters - middle - 0.1,
+        x1: (record.x1 + 1) * world.cellMeters - middle + 0.1,
+        z1: (record.z1 + 1) * world.cellMeters - middle + 0.1,
+        base,
+      };
+    };
+    /**
+     * Compare the records with the last pass: a new one rises, and one that has gone crumbles out of
+     * the old mesh (so call this before that is thrown away). Reduced motion does neither.
+     */
     const noteRises = (
       state: RiseState,
       records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
+      old: THREE.BufferGeometry,
     ) => {
       // A site and the finished building share an id; the key tells them apart, so finishing rises too.
       const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
       const ids = new Set(records.map(keyOf));
-      if (state.known) {
-        const half = (world.size * world.cellMeters) / 2;
+      const boxes = new Map(records.map((record) => [record.id, state.boxes.get(record.id) ?? footprintOf(record)]));
+      if (state.known && !propsRef.current.reducedMotion) {
+        if (shadows) {
+          let pulled = 0;
+          for (const [id, box] of state.boxes) {
+            if (boxes.has(id)) continue;
+            cityMotion.crumble(old, box);
+            pulled += 1;
+            if (pulled >= motionRules.crumble.maxAtOnce) break;
+          }
+        }
         for (const record of records) {
           if (state.known.has(keyOf(record))) continue;
-          let base = Infinity;
-          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
-            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
-              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
-            }
-          }
+          const box = footprintOf(record);
+          boxes.set(record.id, box);
           const slot = state.slots[state.next % RISE_SLOTS];
           state.next += 1;
-          slot.box.set(
-            record.x0 * world.cellMeters - half - 0.1,
-            record.z0 * world.cellMeters - half - 0.1,
-            (record.x1 + 1) * world.cellMeters - half + 0.1,
-            (record.z1 + 1) * world.cellMeters - half + 0.1,
-          );
-          slot.info.set(base, riseClock.value);
+          slot.box.set(box.x0, box.z0, box.x1, box.z1);
+          slot.info.set(box.base, riseClock.value);
         }
       }
       state.known = ids;
+      state.boxes = boxes;
     };
     const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
     const buildingRise = makeRise();
     const serviceRise = makeRise();
+    const utilityRise = makeRise();
+    const landmarkRise = makeRise();
 
     // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
     // clock's material; the buildings get their own copy that also grows with the rise, so the lit
@@ -648,6 +699,7 @@ export function CityScene(props: Props) {
       material.customProgramCacheKey = () => key;
       material.needsUpdate = true;
     };
+    applySnow(cityMotion.solid, 'snow-motion');
     const rainTexture = makePrecipitationTexture('rain');
     const snowTexture = makePrecipitationTexture('snow');
     const precipMaterial = new THREE.PointsMaterial({
@@ -678,9 +730,10 @@ export function CityScene(props: Props) {
       if (key === weatherKey) return;
       weatherKey = key;
       // Wet asphalt: darker and glossier, so the sun and the night lamps catch on it.
-      roadMaterial.roughness = look.wet ? 0.28 : 0.9;
-      roadMaterial.metalness = look.wet ? 0.45 : 0;
-      roadMaterial.color.setHex(look.wet ? 0x9aa4ad : 0xffffff);
+      // Any glossier and a low sun turns whole streets into one white glare (play-test 2026-12-27).
+      roadMaterial.roughness = look.wet ? 0.5 : 0.9;
+      roadMaterial.metalness = look.wet ? 0.12 : 0;
+      roadMaterial.color.setHex(look.wet ? 0x858f98 : 0xffffff);
       snowAmount.value = look.snow;
       if (look.particles && look.count > 0) {
         const field = particleField(look.particles, look.count, 20261120);
@@ -822,16 +875,31 @@ export function CityScene(props: Props) {
     const buildingNight = makeNightMesh(buildingNightMaterial);
     let buildingVersion = -1;
     let siteSignature = 0;
+    let dark = new Set<string>();
+    let darkKey = '';
+    let darkDrawn = '';
+    let darkChecked = 0;
     const syncBuildings = () => {
       // A site fills in step by step as days pass, which does not bump the revision.
       const signature = siteStageSignature(world.buildings);
-      if (buildingVersion === world.buildingRevision && signature === siteSignature) return;
+      // Who has a light on changes with the power and the people, not with the building list: looked at
+      // twice a second.
+      const at = performance.now();
+      if (buildingVersion !== world.buildingRevision || at - darkChecked > 500) {
+        darkChecked = at;
+        dark = darkBuildings(world);
+        darkKey = [...dark].join();
+      }
+      if (buildingVersion === world.buildingRevision && signature === siteSignature && darkKey === darkDrawn) return;
       buildingVersion = world.buildingRevision;
       siteSignature = signature;
-      noteRises(buildingRise, world.buildings);
+      darkDrawn = darkKey;
+      noteRises(buildingRise, world.buildings, buildingMesh.geometry);
       buildingMesh.geometry.dispose();
       const glow = emptyGlow();
-      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow));
+      const motion = motionSink();
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow, motion, dark));
+      if (motion) cityMotion.setSources('buildings', motion);
       setGlowGeometry(buildingNight, toGlowMesh(glow));
       needsDraw = true;
     };
@@ -857,9 +925,11 @@ export function CityScene(props: Props) {
     const syncServices = () => {
       if (serviceVersion === world.serviceRevision) return;
       serviceVersion = world.serviceRevision;
-      noteRises(serviceRise, world.services);
+      noteRises(serviceRise, world.services, serviceMesh.geometry);
       serviceMesh.geometry.dispose();
-      serviceMesh.geometry = toGeometry(buildServiceMesh(world));
+      const motion = motionSink();
+      serviceMesh.geometry = toGeometry(buildServiceMesh(world, motion));
+      if (motion) cityMotion.setSources('services', motion);
       needsDraw = true;
     };
 
@@ -907,6 +977,7 @@ export function CityScene(props: Props) {
 
     // Landmarks (Phase 13B): five own-shape buildings, one merged mesh.
     const landmarkMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applyRise(landmarkMaterial, landmarkRise);
     applySnow(landmarkMaterial, 'snow-landmarks');
     const landmarkMesh = new THREE.Mesh(new THREE.BufferGeometry(), landmarkMaterial);
     landmarkMesh.castShadow = true;
@@ -917,6 +988,7 @@ export function CityScene(props: Props) {
     const syncLandmarks = () => {
       if (landmarkVersion === world.landmarkRevision) return;
       landmarkVersion = world.landmarkRevision;
+      noteRises(landmarkRise, world.landmarks, landmarkMesh.geometry);
       landmarkMesh.geometry.dispose();
       landmarkMesh.geometry = toGeometry(buildLandmarkMesh(world));
       needsDraw = true;
@@ -1042,6 +1114,8 @@ export function CityScene(props: Props) {
 
     // Utilities (P-4.2 – 4.4): plants, pylons and the red badges, plus the tint of the open layer.
     const utilityMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    applyRise(utilityMaterial, utilityRise);
+    applySnow(utilityMaterial, 'snow-utilities');
     const utilityMesh = new THREE.Mesh(new THREE.BufferGeometry(), utilityMaterial);
     utilityMesh.castShadow = true;
     utilityMesh.receiveShadow = true;
@@ -1076,9 +1150,12 @@ export function CityScene(props: Props) {
       const key = `${world.utilityRevision}:${world.buildingRevision}:${utilitySiteSignature(world.utilities)}`;
       if (utilityVersion === key) return;
       utilityVersion = key;
+      noteRises(utilityRise, world.utilities, utilityMesh.geometry);
       utilityMesh.geometry.dispose();
       badgeMesh.geometry.dispose();
-      utilityMesh.geometry = toGeometry(buildUtilityMesh(world));
+      const motion = motionSink();
+      utilityMesh.geometry = toGeometry(buildUtilityMesh(world, motion));
+      if (motion) cityMotion.setSources('utilities', motion);
       badgeMesh.geometry = toGeometry(buildBadgeMesh(world, solveUtilities(world).affected));
       needsDraw = true;
     };
@@ -1289,7 +1366,32 @@ export function CityScene(props: Props) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
     const cones = new THREE.InstancedMesh(coneGeo, crownMat, maxTrees);
     const rounds = new THREE.InstancedMesh(roundGeo, crownMat.clone(), maxTrees);
-    for (const mesh of [trunks, cones, rounds]) mesh.castShadow = true;
+    // The wind in the trees: a push in the scene's own direction, turned into each tree's space, that
+    // grows with the height so the trunk stays planted.
+    const swayTime = { value: 0 };
+    const swayAmount = { value: 0 };
+    for (const mesh of [trunks, cones, rounds]) {
+      (mesh.material as THREE.Material).onBeforeCompile = (shader) => {
+        shader.uniforms.uSwayTime = swayTime;
+        shader.uniforms.uSway = swayAmount;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSway;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              vec3 root = instanceMatrix[3].xyz;
+              float gust = 0.6 + 0.4 * sin(uSwayTime * 0.31 + root.x * 0.008 + root.z * 0.005);
+              float bend = uSway * gust * (sin(uSwayTime + root.x * 0.06 + root.z * 0.04) + 0.35 * sin(uSwayTime * 2.3 + root.z * 0.11));
+              float lift = position.y / 9.0;
+              vec3 push = vec3(1.0, 0.0, 0.35) * bend * lift * lift * 4.0;
+              mat3 turn = mat3(instanceMatrix);
+              transformed += transpose(turn) * push / dot(turn[0], turn[0]);
+            #endif`,
+          );
+      };
+      mesh.castShadow = true;
+    }
     scene.add(trunks, cones, rounds);
     const matrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
@@ -1505,6 +1607,11 @@ export function CityScene(props: Props) {
       tilt: 48,
       yaw: Math.PI * 0.22,
     };
+    // The scene is rebuilt when the graphics preset changes (by hand, or by the automatic drop on a slow
+    // machine). The player keeps looking at the same place instead of being sent back to the start.
+    const kept = lastView.get(world);
+    if (kept) Object.assign(rig, kept);
+    lastView.set(world, rig);
     let needsDraw = true;
     let lastZoomReport = 0;
     let lastZoom = rig.zoom;
@@ -1576,7 +1683,10 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
     rig.targetY = groundAtScene(rig.targetX, rig.targetZ);
+    /** Where the wheel is taking the zoom, and the ground point it keeps under the cursor. */
+    let zoomGoal: { zoom: number; at: { x: number; z: number } | null } | null = null;
     const goHome = () => {
+      zoomGoal = null;
       rig.targetX = startScene.x;
       rig.targetZ = startScene.z;
       rig.zoom = homeZoom;
@@ -1951,6 +2061,8 @@ export function CityScene(props: Props) {
     let rmbMoved = 0;
     let last = { x: 0, y: 0 };
     let velocity = { x: 0, z: 0 };
+    /** When the last pan move arrived: a hand that has stopped must not fling the map on release. */
+    let pannedAt = 0;
     let strokeTile: TileCoord | null = null;
     const touches = new Map<number, { x: number; y: number }>();
     let pinch: { distance: number; angle: number; mid: { x: number; y: number } } | null = null;
@@ -1961,7 +2073,11 @@ export function CityScene(props: Props) {
       const mz = (-Math.sin(rig.yaw) * dx + Math.cos(rig.yaw) * dy) * factor;
       rig.targetX -= mx;
       rig.targetZ -= mz;
-      velocity = { x: -mx, z: -mz };
+      // Metres a second, smoothed over the last few moves, so the glide after a pan matches the hand.
+      const at = performance.now();
+      const seconds = Math.max(0.004, Math.min(0.1, (at - pannedAt) / 1000));
+      pannedAt = at;
+      velocity = { x: velocity.x * 0.5 - (mx / seconds) * 0.5, z: velocity.z * 0.5 - (mz / seconds) * 0.5 };
     };
 
     const pinchState = () => {
@@ -2124,6 +2240,7 @@ export function CityScene(props: Props) {
         strokeTile = null;
       }
       if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
+      if (performance.now() - pannedAt > PAN_RELEASE_MS) velocity = { x: 0, z: 0 };
       dragging = 'none';
       refreshPreview();
     };
@@ -2156,6 +2273,7 @@ export function CityScene(props: Props) {
     let flight: { x: number; z: number; zoom: number } | null = null;
     /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
     const goTo = (x: number, z: number, zoom: number) => {
+      zoomGoal = null;
       flight = { x: x * m - half, z: z * m - half, zoom };
     };
     const onDoubleClick = (event: MouseEvent) => {
@@ -2169,6 +2287,22 @@ export function CityScene(props: Props) {
       flight = { x: cx * m - half, z: cz * m - half, zoom: 120 };
     };
 
+    /** Take `share` (0 to 1) of the way that is left. */
+    const stepZoom = (share: number) => {
+      if (!zoomGoal) return;
+      const before = rig.zoom;
+      const done = share >= 1 || Math.abs(zoomGoal.zoom - before) < before * 0.002;
+      const next = done ? zoomGoal.zoom : before + (zoomGoal.zoom - before) * share;
+      if (zoomGoal.at) {
+        const pull = 1 - next / before;
+        rig.targetX += (zoomGoal.at.x - rig.targetX) * pull;
+        rig.targetZ += (zoomGoal.at.z - rig.targetZ) * pull;
+      }
+      rig.zoom = next;
+      if (done) zoomGoal = null;
+      applyRig();
+      refreshPreview();
+    };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       if (explore) return;
@@ -2179,23 +2313,29 @@ export function CityScene(props: Props) {
         refreshPreview();
         return;
       }
-      // Zoom toward the point under the cursor.
-      const before = rig.zoom;
-      const next = clampZoom(before * Math.exp(event.deltaY * 0.0012));
+      // Zoom toward the point under the cursor, eased so a notched wheel glides instead of jumping.
+      const wanted = clampZoom((zoomGoal?.zoom ?? rig.zoom) * Math.exp(event.deltaY * 0.0012));
       const hit = pickAt(event.clientX, event.clientY);
-      if (hit) {
-        const pull = 1 - next / before;
-        rig.targetX += (hit.x * m - half - rig.targetX) * pull;
-        rig.targetZ += (hit.z * m - half - rig.targetZ) * pull;
-      }
-      rig.zoom = next;
-      applyRig();
-      refreshPreview();
+      flight = null;
+      zoomGoal = { zoom: wanted, at: hit ? { x: hit.x * m - half, z: hit.z * m - half } : null };
+      if (propsRef.current.reducedMotion) stepZoom(1);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      // A shortcut (Cmd+S, Ctrl+Z) is not a camera key. macOS never sends the letter's keyup while Cmd is
+      // down, so a letter added here would scroll the map until it was pressed again.
+      if (event.metaKey || event.ctrlKey) {
+        keys.clear();
+        readMods(event);
+        return;
+      }
+      // A dialog (the pause menu, the car picker) owns the keyboard: the map behind it stays put.
+      if (document.querySelector('[aria-modal="true"]')) {
+        keys.clear();
+        return;
+      }
       keys.add(event.key.toLowerCase());
       if (explore) {
         // Space and the arrows steer the car or the walker, never the page.
@@ -2260,6 +2400,7 @@ export function CityScene(props: Props) {
       hemi.intensity = 0.12 + 0.63 * day;
       // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
       nightStrength.value = glowStrength(clock);
+      daylight = 1 - nightStrength.value;
       needsDraw = true;
     };
 
@@ -2281,6 +2422,8 @@ export function CityScene(props: Props) {
         const cell = nodeId ? nodeCell(world, nodeId) : null;
         return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
       },
+      /** What is moving besides the traffic (browser tests of the animations). */
+      motion: () => ({ ...cityMotion.counts(), sway: swayAmount.value, trees: trunks.count }),
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       /**
        * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
@@ -2383,14 +2526,26 @@ export function CityScene(props: Props) {
     let frame = 0;
     let previous = performance.now();
     let treesDirty = true;
+    let treesTaken = '';
     let lastDraw = 0;
+    /** Smoke, turning parts, dust and the wind in the trees; all still with reduced motion. */
+    const stepMotion = (dt: number, now: number) => {
+      const moving = shadows && !propsRef.current.reducedMotion;
+      const wind = weatherEffectsOf(weatherOf(world)).wind;
+      swayAmount.value = moving ? motionRules.sway.calm * wind : 0;
+      swayTime.value = ((now - sceneStart) / 1000) * motionRules.sway.speed;
+      cityMotion.setVisible(moving);
+      if (!moving) return;
+      const pixels = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      if (cityMotion.update({ time: (now - sceneStart) / 1000, dt, wind, light: daylight, pixels })) needsDraw = true;
+    };
     const animate = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       waterTime.value = (now / 1000) % 1000;
       riseClock.value = now / 1000;
-      if (riseActive(buildingRise) || riseActive(serviceRise)) needsDraw = true;
+      if ([buildingRise, serviceRise, utilityRise, landmarkRise].some(riseActive)) needsDraw = true;
 
       if (dragging === 'stroke' && strokeTile) {
         propsRef.current.onStrokeTick(strokeTile, dt, { ...mods });
@@ -2422,6 +2577,7 @@ export function CityScene(props: Props) {
       updateVehicles(dt);
       syncWeather();
       updatePrecipitation(dt, (now / 1000) % 1000);
+      stepMotion(dt, now);
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -2439,6 +2595,12 @@ export function CityScene(props: Props) {
         previewKey = '';
         needsDraw = true;
       }
+      // Whatever takes a cell takes its tree: a new building must not have a pine through its roof.
+      const taken = `${world.buildingRevision}:${world.serviceRevision}:${world.utilityRevision}:${world.landmarkRevision}`;
+      if (taken !== treesTaken) {
+        treesTaken = taken;
+        treesDirty = true;
+      }
       if (treesDirty) {
         updateTrees();
         treesDirty = false;
@@ -2450,6 +2612,8 @@ export function CityScene(props: Props) {
       const rotate = (keys.has(axes.rotateLeft) ? 1 : 0) - (keys.has(axes.rotateRight) ? 1 : 0);
       const noTool = !propsRef.current.armedTool;
       const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
+      if (explore) zoomGoal = null;
+      stepZoom(1 - Math.exp(-dt * motionRules.camera.zoomEase));
       let moved = false;
       if (explore) {
         // Walk and drive own the keys and the camera: the city camera and its flights wait.
@@ -2478,11 +2642,13 @@ export function CityScene(props: Props) {
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
         moved = true;
-      } else if (!propsRef.current.reducedMotion && dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
+      } else if (!propsRef.current.reducedMotion && dragging === 'none' && Math.hypot(velocity.x, velocity.z) > rig.zoom * 0.004) {
         // Gentle inertia after a pan.
-        rig.targetX += velocity.x;
-        rig.targetZ += velocity.z;
-        velocity = { x: velocity.x * 0.88, z: velocity.z * 0.88 };
+        rig.targetX += velocity.x * dt;
+        rig.targetZ += velocity.z * dt;
+        // The same fade whatever the frame rate is.
+        const fade = Math.exp(-dt * 7);
+        velocity = { x: velocity.x * fade, z: velocity.z * fade };
         moved = true;
       }
       if (moved || Math.abs(groundAtScene(rig.targetX, rig.targetZ) - rig.targetY) > 0.05) applyRig();
@@ -2553,6 +2719,11 @@ export function CityScene(props: Props) {
       snowTexture.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
+      cityMotion.dispose();
+      for (const mesh of [roadMesh, serviceMesh, utilityMesh, badgeMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
       renderer.dispose();
       if (canvas.parentElement === mount) mount.removeChild(canvas);
       const holder = window as unknown as { __terra?: unknown };

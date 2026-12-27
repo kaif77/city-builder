@@ -1,6 +1,7 @@
 import { buildingWrongZone, constructionDaysForSize, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
+import { solveUtilities } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import {
   hash01,
@@ -11,7 +12,7 @@ import {
   type GlowBuffers,
 } from './nightLights';
 import type { MeshData } from './terrainMesh';
-import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf } from './buildingModels';
+import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, type MotionSink } from './buildingModels';
 
 /**
  * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
@@ -64,6 +65,7 @@ interface Buffers {
   normals: number[];
   colors: number[];
   indices: number[];
+  motion?: MotionSink;
 }
 
 function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], rgb: readonly [number, number, number]) {
@@ -285,11 +287,35 @@ export function siteStageSignature(buildings: readonly BuildingRecord[]): number
   return sum;
 }
 
-export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): MeshData {
-  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
+/**
+ * The finished buildings nobody has a light on in: no power, or a home with nobody living in it. They
+ * keep dark windows at night and their chimneys stand cold (play-test 2026-12-27: a town with no power
+ * plant used to light up at dusk like any other).
+ */
+export function darkBuildings(world: TerrainWorld): Set<string> {
+  const supply = solveUtilities(world).byBuilding;
+  const dark = new Set<string>();
+  for (const building of world.buildings) {
+    if (building.state !== 'built') continue;
+    const empty = building.typeId === 'homes' && building.residents <= 0;
+    if (empty || supply[building.id]?.power === false) dark.add(building.id);
+  }
+  return dark;
+}
+
+export function buildBuildingMesh(
+  world: TerrainWorld,
+  glowTarget?: GlowBuffers,
+  motion?: MotionSink,
+  dark: ReadonlySet<string> = new Set(),
+): MeshData {
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], motion };
   const half = (world.size * world.cellMeters) / 2;
 
   for (const building of world.buildings) {
+    const awake = building.state === 'built' && !dark.has(building.id);
+    const glow = awake ? glowTarget : undefined;
+    if (motion) motion.running = awake;
     const look = lookFor(building);
     const abandoned = building.state === 'abandoned';
     const wall = rgbOf(abandoned ? BOARD_WALL : look.wall);
@@ -386,6 +412,9 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
         1.4,
         accent,
       );
+      if (motion && awake) {
+        motion.smoke.push({ x: cx + width * 0.3, y: base + height + Math.max(3, height * 0.35), z: cz - depth * 0.25, radius: 0.8 });
+      }
     } else {
       pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
     }

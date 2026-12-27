@@ -7,6 +7,7 @@
 // brings an atlas).
 import * as THREE from 'three';
 import manifest from '../data/americanModels.json';
+import motion from '../data/motion.json';
 import { americanModels } from '../models/american';
 import type { GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
@@ -23,7 +24,30 @@ export function rgbOf(hex: string): [number, number, number] {
   ];
 }
 
+/** A part of a model that turns (a rotor, a winding wheel, a carousel's ponies), around its own pivot. */
+export interface MovingPart {
+  geometry: MeshData;
+  pivot: [number, number, number];
+  axis: 'x' | 'y' | 'z';
+  /** Radians a second at full speed. */
+  speed: number;
+  /** True when the wind drives it, so the weather sets its speed. */
+  wind: boolean;
+}
+
+/** Where a model lets smoke out: the top of a chimney, in model space, and how thick its plume is. */
+export interface SmokeOutlet {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+}
+
 export interface BakedModel extends MeshData {
+  /** The triangles that stand still. The moving parts are in `indices` too, for a scene with no motion. */
+  still: Uint32Array;
+  moving: MovingPart[];
+  smoke: SmokeOutlet[];
   /** Triangles in the baked model (its LOD0). */
   triangles: number;
   /** Ground-plan size in metres, before fitting into a lot. */
@@ -106,6 +130,24 @@ function materialColour(material: THREE.Material): [number, number, number] {
   return rgbOf(`#${hex}`);
 }
 
+interface Mover {
+  model: string;
+  names: string[];
+  axis: string;
+  speed: number;
+  wind: boolean;
+  pivot?: number[];
+}
+
+/** `smoke()` in the model kit draws one plume as this many puffs, the lowest one first. */
+const PUFFS_PER_PLUME = 4;
+
+/** True when the mesh, or a group it sits in, is one of the named moving parts. */
+function isPartOf(node: THREE.Object3D, names: readonly string[]): boolean {
+  for (let at: THREE.Object3D | null = node; at; at = at.parent) if (names.includes(at.name)) return true;
+  return false;
+}
+
 /** Copy one model's triangles out of its materials and into one vertex-coloured buffer. */
 function bakeModel(modelId: string): BakedModel | null {
   const definition = americanModels[modelId];
@@ -130,11 +172,36 @@ function bakeModel(modelId: string): BakedModel | null {
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
+  const still: number[] = [];
+  const smoke: SmokeOutlet[] = [];
+  let puffs = 0;
+  // Each mover is baked twice: into the body (for a scene with no motion) and on its own, around its pivot.
+  const movers = (motion.movers as Mover[])
+    .filter((mover) => mover.model === modelId)
+    .map((mover) => {
+      const at = new THREE.Vector3();
+      if (mover.pivot) at.fromArray(mover.pivot);
+      else root.getObjectByName(mover.names[0])?.getWorldPosition(at);
+      return { mover, at, positions: [] as number[], normals: [] as number[], colors: [] as number[], indices: [] as number[] };
+    });
 
   root.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!(mesh.isMesh === true) || !mesh.visible) return;
     const geometry = mesh.geometry as THREE.BufferGeometry;
+    if (mesh.name === 'smoke') {
+      // The kit's puffs are see-through blobs; baked they were solid grey boulders over the chimney.
+      // Only the outlet is kept, and the scene draws a moving plume from it.
+      if (puffs % PUFFS_PER_PLUME === 0) {
+        mesh.getWorldPosition(vertex);
+        geometry.computeBoundingSphere();
+        const radius = (geometry.boundingSphere?.radius ?? 0.5) * mesh.getWorldScale(normal).x;
+        smoke.push({ x: vertex.x, y: vertex.y, z: vertex.z, radius });
+      }
+      puffs += 1;
+      return;
+    }
+    const part = movers.find((item) => isPartOf(mesh, item.mover.names));
     const position = geometry.getAttribute('position');
     if (!position) return;
     const index = geometry.getIndex();
@@ -175,6 +242,17 @@ function bakeModel(modelId: string): BakedModel | null {
         }
         const base = positions.length / 3 - 3;
         indices.push(base, base + 1, base + 2);
+        if (part) {
+          const from = part.positions.length / 3;
+          for (let i3 = base * 3; i3 < base * 3 + 9; i3 += 3) {
+            part.positions.push(positions[i3] - part.at.x, positions[i3 + 1] - part.at.y, positions[i3 + 2] - part.at.z);
+            part.normals.push(normals[i3], normals[i3 + 1], normals[i3 + 2]);
+            part.colors.push(colors[i3], colors[i3 + 1], colors[i3 + 2]);
+          }
+          part.indices.push(from, from + 1, from + 2);
+        } else {
+          still.push(base, base + 1, base + 2);
+        }
         if (glowColour) {
           const glowBase = glowPositions.length / 3 - 3;
           glowIndices.push(glowBase, glowBase + 1, glowBase + 2);
@@ -189,6 +267,22 @@ function bakeModel(modelId: string): BakedModel | null {
     normals: new Float32Array(normals),
     colors: new Float32Array(colors),
     indices: new Uint32Array(indices),
+    still: new Uint32Array(still),
+    smoke,
+    moving: movers
+      .filter((part) => part.indices.length > 0)
+      .map((part) => ({
+        geometry: {
+          positions: new Float32Array(part.positions),
+          normals: new Float32Array(part.normals),
+          colors: new Float32Array(part.colors),
+          indices: new Uint32Array(part.indices),
+        },
+        pivot: [part.at.x, part.at.y, part.at.z] as [number, number, number],
+        axis: part.mover.axis as MovingPart['axis'],
+        speed: part.mover.speed,
+        wind: part.mover.wind,
+      })),
     triangles: indices.length / 3,
     size: { x: maxX - minX, z: maxZ - minZ },
     offset: { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 },
@@ -224,11 +318,45 @@ export function resetModelBakeCache(): void {
   textureColours.clear();
 }
 
+/** One plume in the scene, in scene metres. */
+export interface SmokeSource {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+}
+
+/** One turning part in the scene: which model part, where its pivot is, and how it is turned and scaled. */
+export interface Spinner {
+  part: MovingPart;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scale: number;
+}
+
+/**
+ * What the mesh builders found that should move. A builder that is given one leaves the turning parts
+ * out of its merged buffer and lists them here instead; without one everything is drawn standing still.
+ */
+export interface MotionSink {
+  smoke: SmokeSource[];
+  spinners: Spinner[];
+  /** Set by the builder before each record: a stopped plant does not smoke and its rotor stands still. */
+  running: boolean;
+}
+
+export function emptyMotion(): MotionSink {
+  return { smoke: [], spinners: [], running: true };
+}
+
 export interface BufferTarget {
   positions: number[];
   normals: number[];
   colors: number[];
   indices: number[];
+  motion?: MotionSink;
 }
 
 /** The yaw that turns a model's +z front towards `front` on the map. */
@@ -252,7 +380,19 @@ export function appendBakedModel(
   front: string | null,
   scale: number,
 ): void {
-  appendBakedGeometry(target, baked, baked, x, base, z, front, scale);
+  const sink = target.motion;
+  // A stopped rotor is part of the body, exactly as it is without motion.
+  const turning = sink?.running === true && baked.moving.length > 0;
+  appendBakedGeometry(target, turning ? { ...baked, indices: baked.still } : baked, baked, x, base, z, front, scale);
+  if (!sink?.running) return;
+  const yaw = yawFor(front);
+  const place = (px: number, py: number, pz: number) => {
+    const dx = (px - baked.offset.x) * scale;
+    const dz = (pz - baked.offset.z) * scale;
+    return { x: x + dx * Math.cos(yaw) + dz * Math.sin(yaw), y: base + py * scale, z: z - dx * Math.sin(yaw) + dz * Math.cos(yaw) };
+  };
+  for (const part of baked.moving) sink.spinners.push({ part, ...place(...part.pivot), yaw, scale });
+  for (const outlet of baked.smoke) sink.smoke.push({ ...place(outlet.x, outlet.y, outlet.z), radius: outlet.radius * scale });
 }
 
 /** The same transform for any of a model's buffers; `frame` supplies the centre it is fitted to. */

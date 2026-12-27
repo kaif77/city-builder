@@ -1,6 +1,7 @@
 import { solveUtilities, UTILITY_RULES } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { appendCardModel } from './cardModel';
+import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { SITE_STAGES, stageOf } from './buildingMesh';
 
@@ -36,6 +37,8 @@ export interface Buffers {
   normals: number[];
   colors: number[];
   indices: number[];
+  /** Given only when the scene animates: turning parts and chimneys are listed here. */
+  motion?: MotionSink;
 }
 
 export function pushQuad(buffers: Buffers, a: number[], b: number[], c: number[], d: number[], rgb: Rgb) {
@@ -199,10 +202,14 @@ function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: 
 }
 
 /** Every plant and every pylon: one merged, vertex-coloured buffer. */
-export function buildUtilityMesh(world: TerrainWorld): MeshData {
+export function buildUtilityMesh(world: TerrainWorld, motion?: MotionSink): MeshData {
   const buffers = emptyBuffers();
+  buffers.motion = motion;
   const half = (world.size * world.cellMeters) / 2;
-  for (const record of world.utilities) drawPlant(world, buffers, half, record);
+  for (const record of world.utilities) {
+    if (motion) motion.running = record.state === 'running';
+    drawPlant(world, buffers, half, record);
+  }
   for (const line of world.powerLines) {
     for (const cell of line.cells) {
       const ground = world.cellHeight(cell.x, cell.z);
