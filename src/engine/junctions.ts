@@ -419,7 +419,7 @@ export function roundaboutCommand(world: TerrainWorld, plan: JunctionPlan): Comm
       if (plan.record && !world.roads.nodes.has(plan.nodeId)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
       if (!plan.removing) {
         const refusal = buildRefusal(world, world.treasury, plan.cost);
-        if (refusal) return { ok: false, reasonKey: refusal };
+        if (refusal) return { ok: false, reasonKey: refusal, reasonVars: { cost: plan.cost } };
       }
       return { ok: true };
     },

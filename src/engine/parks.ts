@@ -10,6 +10,7 @@ import {
   type ServicesReport,
 } from './services';
 import type { ModeId, TerrainWorld } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Parks (parks.md, P-6.9).
@@ -290,6 +291,7 @@ export function parkAreaCommand(world: TerrainWorld, plan: ParkAreaPlan, options
     labelKey: 'cmd.parksArea',
     moneyDelta: -price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, plan.tiles, price),
     do: () => {
       world.services = [...world.services, ...records()];
       for (const { id, block } of made) {

@@ -2,6 +2,7 @@ import landmarkData from '../data/landmarks.json';
 import type { Command } from './commands';
 import { decorCard } from './decor';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Landmarks (Phase 13B, `docs/specs/building-catalog.md` §19; owner answers 1a, 2a and 9a).
@@ -151,6 +152,7 @@ export function landmarkCommand(world: TerrainWorld, plan: LandmarkPlan, day: nu
     // The prop refund is part of the same step, so the recorded delta is what the city actually paid.
     moneyDelta: -charge,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, plan.tiles, charge),
     do: () => {
       world.landmarks = [...world.landmarks, record];
       for (const cell of plan.tiles) world.addBuildingCell(cell.x, cell.z, plan.card.nameKey, record.id);

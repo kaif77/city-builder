@@ -419,7 +419,7 @@ export function rebuildNow(world: TerrainWorld, id: number, ctx?: { money?: numb
   const cost = rebuildNowCost(world, id);
   const money = ctx?.money === undefined ? world.treasury : ctx.money;
   if (money !== null && cost > money) {
-    return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { n: cost } };
+    return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost } };
   }
   if (money !== null) world.treasury = money - cost;
   for (const building of world.buildings) {

@@ -156,6 +156,15 @@ export function lotHasBuilding(world: TerrainWorld, lot: ZoneLot): boolean {
 /** A waiting lot with road access, demand above zero and nothing built on it yet. */
 export function lotReadyToGrow(world: TerrainWorld, lot: ZoneLot, demand: Demand): boolean {
   if (lot.state !== 'waiting' || !lot.frontage) return false;
+  // Rubble has to be cleared first (disasters.md §21, Phase 10 owner answer 12): a home never rises
+  // out of its own ruin.
+  if (
+    world.ruins.some((ruin) =>
+      lot.cells.some((cell) => cell.x >= ruin.x0 && cell.x <= ruin.x1 && cell.z >= ruin.z0 && cell.z <= ruin.z1),
+    )
+  ) {
+    return false;
+  }
   if (lotHasBuilding(world, lot)) return false;
   // A district's high-rise ban refuses high-density growth inside it (Phase 13B, answer 17a), so
   // the policy's land-value bonus is paid for with the towers the district gives up.
@@ -352,7 +361,8 @@ export function buildingsSummary(world: TerrainWorld): {
   let jobs = 0;
   for (const record of world.buildings) {
     if (record.state === 'built') built += 1;
-    else building += 1;
+    // An abandoned building is neither: it used to be counted as a building site.
+    else if (record.state === 'constructing') building += 1;
     if (buildingWrongZone(world, record)) wrongZone += 1;
     residents += record.residents;
     jobs += record.jobs;

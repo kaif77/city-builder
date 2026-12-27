@@ -68,6 +68,15 @@ describe('grown buildings (P-3.4)', () => {
     expect(demandFor(world, 'sandbox')).toEqual({ homes: 100, shops: 100, offices: 100, industry: 100 });
   });
 
+  it('starts nothing on uncleared rubble, and grows again once it is cleared', () => {
+    const world = streetWorld();
+    paint(world, 10, 10, 16, 13, zoneValue('homes', 'low'));
+    world.ruins = [{ x0: 10, z0: 10, x1: 16, z1: 13, day: 1 }];
+    expect(growCity(world, 1, { day: 2, mode: 'sandbox', demand: ALL_DEMAND }).started).toHaveLength(0);
+    world.ruins = [];
+    expect(growCity(world, 1, { day: 3, mode: 'sandbox', demand: ALL_DEMAND }).started.length).toBeGreaterThan(0);
+  });
+
   it('starts nothing on a lot that lost its road', () => {
     const world = streetWorld();
     paint(world, 10, 10, 16, 13, zoneValue('homes', 'low'));

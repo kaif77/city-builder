@@ -145,16 +145,13 @@ function stationRoads(world: TerrainWorld, coverage: ServicesReport): Map<number
 function roadMetresTo(
   world: TerrainWorld,
   maps: Map<number, number>[],
-  building: { x0: number; z0: number; x1: number; z1: number },
+  building: { x0: number; z0: number; x1: number; z1: number; placedBy?: string },
 ): number | null {
   let best = Infinity;
   for (const map of maps) {
-    for (let z = building.z0 - 1; z <= building.z1 + 1; z += 1) {
-      for (let x = building.x0 - 1; x <= building.x1 + 1; x += 1) {
-        if (!world.inBounds(x, z)) continue;
-        const metres = map.get(world.cellIndex(x, z));
-        if (metres !== undefined) best = Math.min(best, metres + CELL_METERS);
-      }
+    for (const cell of roadBesideCells(world, building)) {
+      const metres = map.get(world.cellIndex(cell.x, cell.z));
+      if (metres !== undefined) best = Math.min(best, metres + CELL_METERS);
     }
   }
   return Number.isFinite(best) ? best : null;

@@ -525,6 +525,20 @@ describe('placing a service building (P-6.2)', () => {
     expect(serviceSupply(far, far.services[0]).power).toBe(true);
   });
 
+  it('a fed street carries power and water to a service far outside the plant circle', () => {
+    const world = flatWorld({ size: 60 });
+    for (let x = 2; x <= 50; x += 1) world.addRoadCell(x, 10);
+    placeAt(world, 'clinic', 45, 11, 1);
+    const record = world.services[0];
+    expect(serviceSupply(world, record)).toEqual({ power: false, water: false });
+    plant(world, 'coalPlant', 3, 11);
+    plant(world, 'waterTower', 9, 11);
+    expect(serviceSupply(world, record)).toEqual({ power: true, water: true });
+    // Cut the street and the far side goes dark again.
+    world.removeRoadCell(40, 10);
+    expect(serviceSupply(world, record)).toEqual({ power: false, water: false });
+  });
+
   it('round-trips through a save: cells come back, junk is dropped and the equip level is capped', () => {
     const world = streetWorld();
     placeAt(world, 'park', 3, 7, 1);

@@ -86,6 +86,7 @@ export function junctionAtCell(world: TerrainWorld, index: number): string | nul
 export interface ControlPlan {
   allowed: boolean;
   reasonKey?: string;
+  reasonVars?: Record<string, string | number>;
   control: ControlType;
   nodeId: string;
   edgeId: string;
@@ -137,7 +138,7 @@ export function planControl(
   const taken = controlsAt(world, nodeId).find((row) => row.edgeId === edgeId);
   if (taken) return { ...plan, reasonKey: 'msg.control.taken' };
   if (mode !== 'sandbox' && residents < controlUnlock(control)) {
-    return { ...plan, reasonKey: 'msg.lock.population' };
+    return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: controlUnlock(control) } };
   }
   if (money !== null && money < cost) return { ...plan, reasonKey: 'msg.place.money' };
   return { ...plan, allowed: true };
@@ -181,19 +182,23 @@ export function controlCommand(
   options: ControlOptions = {},
 ): Command {
   const before = controlsOf(world).map((row) => ({ ...row }));
-  const beforeMoney = world.treasury;
   const beforeVersion = world.trafficControlVersion ?? 0;
   const mode = options.mode ?? world.meta.mode;
   const previous = before.find((row) => row.nodeId === nodeId && row.edgeId === edgeId) ?? null;
   const base = next ? controlCost(next) : previous ? controlCost(previous.control) : 0;
-  const price = mode === 'sandbox' || beforeMoney === null ? 0 : next ? base : -base;
+  const price = mode === 'sandbox' || world.treasury === null ? 0 : next ? base : -base;
+  // Move the price, never the whole balance: days may pass before an undo.
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury === null || price === 0) return;
+    world.treasury = Math.round((world.treasury - sign * price) * 100) / 100;
+  };
 
   const after = before.filter((row) => !(row.nodeId === nodeId && row.edgeId === edgeId));
   if (next) after.push({ nodeId, edgeId, control: next });
 
   const apply = () => {
     world.trafficControls = after.map((row) => ({ ...row }));
-    if (beforeMoney !== null) world.treasury = beforeMoney - price;
+    pay(1);
     widget(world);
   };
   return {
@@ -202,7 +207,7 @@ export function controlCommand(
     do: apply,
     undo: () => {
       world.trafficControls = before.map((row) => ({ ...row }));
-      world.treasury = beforeMoney;
+      pay(-1);
       world.trafficControlVersion = beforeVersion + 1;
     },
   };

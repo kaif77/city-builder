@@ -112,6 +112,7 @@ describe('the bus-stop tool preview (P-11.4)', () => {
     expect(planStop(world, { x: 6, z: 6 }, { money: 5000, mode: 'classic', residents: 400 })).toEqual({
       allowed: false,
       reasonKey: 'msg.lock.population',
+      reasonVars: { n: 1000 },
       cost: 350,
       cell: world.cellIndex(6, 6),
     });

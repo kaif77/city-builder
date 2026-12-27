@@ -20,6 +20,7 @@ import { industryPlacementRefusal } from './industry';
 import { hasFrontage, zoneValue } from './zones';
 import { buildRefusal } from './ladder';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Placing a building from a card (P-3.5): the outline the player drags, every refusal the spec
@@ -250,6 +251,7 @@ export function placeCommand(
     labelKey: 'cmd.place',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, cells, plan.price),
     do: () => {
       world.buildings = [...world.buildings, building];
       for (const cell of cells) world.addBuildingCell(cell.x, cell.z, card.nameKey, id);
@@ -652,6 +654,7 @@ export function stretchCommand(world: TerrainWorld, plan: StretchPlan): Command 
       }
       return { ok: true };
     },
+    canRedo: () => redoCheck(world, touched, plan.delta, building.id),
     do: () => {
       apply(after);
       cutTreesAt(world, plan.added);

@@ -6,6 +6,7 @@ import powerData from '../data/power.json';
 import sewageData from '../data/sewage.json';
 import waterData from '../data/water.json';
 import type { Command } from './commands';
+import { streetCellsOf } from './access';
 import { fundingShare } from './funding';
 import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
@@ -13,6 +14,7 @@ import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
 import { weatherEffectsOf, weatherOf } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
+import { redoCheck } from './redoCheck';
 
 /**
  * Utilities (Phase 4): power, water, sewage, garbage and the pollution grids.
@@ -329,6 +331,7 @@ export function placeUtilityCommand(
     labelKey: 'cmd.utility',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, cells, plan.price),
     do: () => {
       world.utilities = [...world.utilities, record];
       for (const cell of cells) world.addBuildingCell(cell.x, cell.z, record.nameKey, id);
@@ -493,6 +496,7 @@ export function buildPowerLineCommand(world: TerrainWorld, plan: LinePlan, optio
     labelKey: 'cmd.powerLine',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, [], plan.price),
     do: () => {
       world.powerLines = [...world.powerLines, line];
       world.touchUtilities();
@@ -717,7 +721,7 @@ function distanceToRecord(record: UtilityRecord, building: BuildingRecord): numb
   return best;
 }
 
-/** Cells around a building's footprint that may carry a pipe or cable. */
+/** Cells that may carry a pipe or cable to a building: those round its footprint, and the street its lot is on. */
 function ringCells(world: TerrainWorld, building: BuildingRecord): number[] {
   const out: number[] = [];
   for (let z = building.z0 - 1; z <= building.z1 + 1; z += 1) {
@@ -727,6 +731,7 @@ function ringCells(world: TerrainWorld, building: BuildingRecord): number[] {
       out.push(world.cellIndex(x, z));
     }
   }
+  for (const cell of streetCellsOf(world, building)) out.push(world.cellIndex(cell.x, cell.z));
   return out;
 }
 
