@@ -1,0 +1,22 @@
+{
+  "ownWork": [
+    "Every model, building, tree, vehicle, lamp and icon in this game is a shape drawn by the game's own code.",
+    "Every sound, every city sound and all the music are made by the game's own synthesizer while you play.",
+    "The maps, the guide, the names and all the words are written for Terra Nova."
+  ],
+  "libraries": [
+    { "name": "React", "licence": "MIT", "url": "https://react.dev" },
+    { "name": "React DOM", "licence": "MIT", "url": "https://react.dev" },
+    { "name": "three.js", "licence": "MIT", "url": "https://threejs.org" },
+    { "name": "i18next", "licence": "MIT", "url": "https://www.i18next.com" },
+    { "name": "react-i18next", "licence": "MIT", "url": "https://react.i18next.com" },
+    { "name": "Sentry browser SDK", "licence": "MIT", "url": "https://sentry.io" }
+  ],
+  "assetGroups": [
+    "Buildings, streets, bridges, plants and landmarks: our own low-poly shapes, made in code.",
+    "Building card pictures and item icons: baked from those same models by our own scripts.",
+    "Ground, water, weather, night lights and sky: our own colours and shaders.",
+    "Interface, guide portrait and app icon: drawn by us for this game.",
+    "No third-party art, model, texture or sound pack is used anywhere in Terra Nova."
+  ]
+}

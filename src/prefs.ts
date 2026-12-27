@@ -93,6 +93,18 @@ export function savePreferences(prefs: Preferences, storage: StorageLike | null 
   }
 }
 
+/** Forget every saved preference (About → Reset the app). The album is never touched. */
+export function resetPreferences(storage: StorageLike | null = safeStorage()): Preferences {
+  if (storage) {
+    try {
+      (storage as { removeItem?: (key: string) => void }).removeItem?.(STORAGE_KEY);
+    } catch {
+      // A blocked storage has nothing to forget.
+    }
+  }
+  return loadPreferences(storage);
+}
+
 /**
  * Apply the UI scale (accessibility.md §2, approved 2026-11-19). Every panel and HUD size in
  * `styles.css` is in rem, so one root font size grows the interface and leaves the 3D view alone.
