@@ -51,6 +51,11 @@ function safeStorage(): StorageLike | null {
   }
 }
 
+/** Until the player chooses in Settings, "reduced motion" follows the computer's own setting. */
+export function systemReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)')?.matches === true;
+}
+
 export function clampUiScale(value: number): number {
   if (!Number.isFinite(value)) return DEFAULTS.uiScale;
   const stepped = Math.round(value / UI_SCALE_STEP) * UI_SCALE_STEP;
@@ -58,10 +63,10 @@ export function clampUiScale(value: number): number {
 }
 
 export function loadPreferences(storage: StorageLike | null = safeStorage()): Preferences {
-  if (!storage) return { ...DEFAULTS };
+  if (!storage) return { ...DEFAULTS, reducedMotion: systemReducedMotion() };
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULTS };
+    if (!raw) return { ...DEFAULTS, reducedMotion: systemReducedMotion() };
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     const language =
       typeof parsed.language === 'string' && isEnabledLanguage(parsed.language)
@@ -74,13 +79,13 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
     const audio = normalizeAudio(parsed.audio);
     const colorMode = isColorMode(parsed.colorMode) ? parsed.colorMode : DEFAULTS.colorMode;
     const keymap = sanitizeKeymap(parsed.keymap);
-    const reducedMotion = parsed.reducedMotion === true;
+    const reducedMotion = typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : systemReducedMotion();
     const showFps = parsed.showFps === true;
     // On unless the player turned it off: an old preference file keeps the approved default.
     const autoDropFps = parsed.autoDropFps !== false;
     return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps };
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, reducedMotion: systemReducedMotion() };
   }
 }
 

@@ -216,6 +216,8 @@
     "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
+    "bulldozeIdle": "The bulldozer is put away.",
+    "armBulldoze": "Pick up the bulldozer",
     "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
     "moreTitle": "Other views",
     "openDistricts": "Districts",
@@ -422,7 +424,7 @@
     "steps": {
       "look": {
         "title": "Look around",
-        "text": "Drag on the ground to turn the city and scroll to zoom in and out. Nothing you do here can go wrong yet."
+        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Nothing you do here can go wrong yet."
       },
       "street": {
         "title": "Lay a street",
@@ -657,6 +659,9 @@
       "nothing": "Nothing to bulldoze here",
       "refund": "Refund {amount}",
       "noRefund": "No refund",
+      "target": "Remove {name}",
+      "confirmTarget": "Remove {name}?",
+      "powerLine": "Power line",
       "boxTiles": "{count} road tiles",
       "confirmTitle": "Remove roads",
       "confirm": "Remove {count} road tiles?",
@@ -1251,7 +1256,8 @@
     "servicePlaced": "{name} built for {cost}.",
     "servicePlacedFree": "{name} built.",
     "serviceReady": "{name} is ready.",
-    "serviceRemoved": "Service building removed.",
+    "removed": "{name} removed",
+    "removedRefund": "{name} removed · {cost} back",
     "serviceEquipped": "{name} extended · {cost}",
     "serviceEquippedFree": "{name} extended",
     "fireStarted": "Fire! {name} is burning",
@@ -1267,8 +1273,6 @@
     "parksFilledFree": "{count} parks built",
     "decorPlaced": "{name} placed · {cost}",
     "decorPlacedFree": "{name} placed",
-    "decorRemoved": "{name} removed · {cost} back",
-    "decorRemovedFree": "{name} removed",
     "surfacePainted": "{n} cells painted · {cost}",
     "surfacePaintedFree": "{n} cells painted",
     "landmarkBuilt": "{name} built · {cost}",

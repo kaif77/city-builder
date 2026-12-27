@@ -47,8 +47,13 @@ button {
   transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-button:hover:not(:disabled) {
+/* A selected button (a tab, a chip, a speed) keeps its own fill under the pointer: most of them have
+   white text, which this light fill would hide. */
+button:hover:where(:not(:disabled, .active)) {
   background: #fffdf8;
+}
+
+button:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(35, 48, 58, 0.15);
 }
 
@@ -883,6 +888,11 @@ button.speed.active:focus-visible {
   }
 
   .topbar [data-testid='approval'] {
+    display: none;
+  }
+
+  /* The Time tile already shows the hour; a second clock only makes the bar taller. */
+  .topbar .clock {
     display: none;
   }
 
@@ -2858,6 +2868,8 @@ button.speed.active:focus-visible {
   display: block;
   width: 100%;
   height: auto;
+  /* The panel is a scrolling column: without this the chart is squeezed to nothing on a full panel. */
+  flex: none;
   margin: 0.2rem 0 0.25rem;
 }
 
@@ -3110,7 +3122,7 @@ button.speed.active:focus-visible {
   width: 4.5rem;
   height: 0.35rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(35, 48, 58, 0.18);
   overflow: hidden;
 }
 .stage-bar > span {
@@ -4487,6 +4499,83 @@ button.speed.active:focus-visible {
   flex: none;
   padding: 0.3rem 0.4rem;
 }
+/* The card keeps its own width: squeezed, its milestone line ran out under the next stat. */
+.topbar .city-card {
+  flex: none;
+}
+.city-date {
+  display: flex;
+}
+/* A laptop-wide bar is tight: the big clock repeats the Time stat beside it, so it steps aside and
+   Walk and Drive stay in reach without scrolling the bar. */
+@media (min-width: 901px) and (max-width: 1700px) {
+  .topbar .clock {
+    display: none;
+  }
+  .topbar {
+    gap: 0.35rem;
+  }
+  .topbar .speed-group button,
+  .topbar .history-group button {
+    padding: 0.4rem 0.55rem;
+  }
+  .topbar .demand-bar {
+    min-width: 68px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1600px) {
+  .topbar .city-stage-next {
+    display: none;
+  }
+  /* A long city name ends in dots instead of pushing the last buttons off the screen. */
+  .topbar .city-card [data-testid='city-name'] {
+    display: block;
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 901px) and (max-width: 1420px) {
+  .topbar {
+    gap: 0.2rem;
+    padding-inline: 0.45rem;
+  }
+  .topbar .city-card {
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+  .topbar .stage-bar {
+    width: 3rem;
+  }
+  .topbar .stat {
+    padding-inline: 0.25rem;
+  }
+  .topbar .stat-label {
+    letter-spacing: 0;
+    font-size: 0.64rem;
+  }
+  .topbar .demand-bars {
+    gap: 0.2rem;
+  }
+  .topbar .demand-bar {
+    min-width: 58px;
+    padding-inline: 0.3rem;
+  }
+  .topbar .demand-label {
+    font-size: 0.6rem;
+    letter-spacing: 0;
+  }
+  .topbar .speed-group,
+  .topbar .history-group {
+    gap: 0.15rem;
+  }
+  .topbar .speed-group button,
+  .topbar .history-group button {
+    padding: 0.4rem 0.42rem;
+    font-size: 0.82rem;
+  }
+}
 .topbar .clock,
 .topbar .speed-group,
 .topbar .history-group {
@@ -4975,8 +5064,8 @@ button.speed.active:focus-visible {
 }
 
 button.danger {
-  border-color: rgba(255, 120, 110, 0.6);
-  color: #ffb4ac;
+  border-color: rgba(163, 50, 43, 0.55);
+  color: #a3322b;
 }
 
 .takeover-modal,
@@ -6364,4 +6453,11 @@ html[data-reduced-motion='true'] .weather-layer {
     flex-wrap: wrap;
     bottom: 10px;
   }
+}
+
+/* The celebration card is dark: a panel note's own grey-brown ink disappears on it. */
+.celebration-card p,
+.celebration-card .panel-note,
+.celebration-card .settings-hint {
+  color: #f0e6cf;
 }

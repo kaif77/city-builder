@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
-import { CommandBus, MAX_UNDO_STEPS, type Command } from '../engine/commands';
+import { CommandBus, MAX_UNDO_STEPS } from '../engine/commands';
 import {
   MINUTES_PER_DAY,
   advanceClock,
@@ -173,7 +173,6 @@ import {
   decorCardsInTab,
   decorCommand,
   planDecorPlacement,
-  removeDecorCommand,
 } from '../engine/decor';
 import {
   SURFACE_MATERIALS,
@@ -233,7 +232,6 @@ import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
   advanceServiceDays,
-  bulldozeServiceCommand,
   cityCoverage,
   equipServiceCommand,
   inspectService,
@@ -365,7 +363,7 @@ import {
 import { toggleDistrictPolicy } from '../engine/policies';
 import { STYLES } from '../engine/styles';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
-import { bulldozeBuildingCommand, buildingsSummary, demandFor, growCity } from '../engine/buildings';
+import { buildingsSummary, demandFor, growCity } from '../engine/buildings';
 import { populationReport } from '../engine/population';
 import {
   DEZONE_TOOL,
@@ -406,6 +404,7 @@ import { audio } from '../audio';
 import { ambienceForZoom, ambienceToneFor, type AudioVolumes } from '../audio/mixer';
 import { isNightMinute, musicSceneFor } from '../audio/music';
 import { AutoDrop, FpsMeter, stepDownPreset } from '../render/fpsMeter';
+import { bulldozeTarget, bulldozeTargetCommand, type BulldozeTarget } from '../engine/bulldoze';
 import { MemoryWatch, memoryWarning } from '../perf/memoryWatch';
 import perfBudgets from '../data/perf-budgets.json';
 import { SAVE_NOW_EVENT, setUpdatesBlocked } from '../release/updateGate';
@@ -938,11 +937,14 @@ export function GameScreen({
   movingIdRef.current = movingId;
   /** A box over more than 10 road tiles, waiting for the player's Remove. */
   const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
+  /** The one building a bulldoze click is asking about, until the player answers. */
+  const [confirmTarget, setConfirmTarget] = useState<BulldozeTarget | null>(null);
   // Putting the bulldoze tool away always drops a pending box.
   useEffect(() => {
     if (armedTool !== 'bulldoze') {
       bulldozeBoxRef.current = null;
       setConfirmBox(null);
+      setConfirmTarget(null);
     }
   }, [armedTool]);
   /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
@@ -1392,10 +1394,13 @@ export function GameScreen({
   const handleChipIn = useCallback(
     (townId: string) => {
       const result = chipInProject(world, townId, clockRef.current.day);
-      if (!result.ok) showToast(String(t(result.refusal ?? 'region.project.none')));
+      if (!result.ok) {
+        const short = Math.max(0, (result.town?.project?.cost ?? 0) - (world.treasury ?? 0));
+        showToast(String(t(result.refusal ?? 'region.project.none', { amount: formatMoney(short) })));
+      }
       bumpRegion();
     },
-    [bumpRegion, showToast, t, world],
+    [bumpRegion, formatMoney, showToast, t, world],
   );
   const handleDeclineProject = useCallback(
     (townId: string) => {
@@ -2610,14 +2615,14 @@ export function GameScreen({
     const result = busRef.current.undo();
     afterHistory();
     const name = target ? t(target.labelKey) : '';
-    showToast(result.ok ? (name ? t('toast.undone', { name }) : t('toast.undo')) : reasonText(result.reasonKey));
+    showToast(result.ok ? (name ? t('toast.undone', { name }) : t('toast.undo')) : reasonText(result.reasonKey, result.reasonVars));
   }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const handleRedo = useCallback(() => {
     finishStroke();
     const result = busRef.current.redo();
     afterHistory();
-    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey));
+    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey, result.reasonVars));
   }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const editorOptions = useCallback(
@@ -3025,6 +3030,7 @@ export function GameScreen({
       // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
       if (tool === 'bulldoze') {
         setConfirmBox(null);
+        setConfirmTarget(null);
         bulldozeBoxRef.current = tile;
         return true;
       }
@@ -3246,22 +3252,27 @@ export function GameScreen({
   }, [refreshPreviewNow]);
 
   /** The single-item bulldoze (a click that never becomes a box): a road tile or a scenery item. */
+  /** Take one thing off the map: its refund, one undo step, and a toast that names both. */
+  const removeTarget = useCallback(
+    (target: BulldozeTarget) => {
+      const command = bulldozeTargetCommand(world, target, clockRef.current.day);
+      if (!command) return;
+      busRef.current.execute(command);
+      audio.effect('place');
+      const name = t(target.nameKey);
+      showToast(
+        target.refund > 0
+          ? t('toast.removedRefund', { name, cost: formatMoney(target.refund) })
+          : t('toast.removed', { name }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, refreshPreviewNow, showToast, t, world],
+  );
+
   const bulldozeSingle = useCallback(
     (tile: TileCoord) => {
-      // A yard piece goes back first: it has no occupant and no road, so the road rules below would
-      // tell the player there is nothing here (P-13.4, lifecycle "Removed").
-      const prop = world.decor.find((item) => item.x === tile.x && item.z === tile.z);
-      if (prop && !world.occupantAt(tile.x, tile.z) && !world.roadCells.has(world.cellIndex(tile.x, tile.z))) {
-        const decorCommandToRun = removeDecorCommand(world, prop.id);
-        if (decorCommandToRun) {
-          const card = decorCard(prop.cardId);
-          busRef.current.execute(decorCommandToRun);
-          showToast(t('toast.decorRemoved', { name: t(card?.nameKey ?? 'decor.title') }));
-          afterHistory();
-          refreshPreviewNow();
-          return;
-        }
-      }
       const result = previewForTool('bulldoze', tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
@@ -3272,47 +3283,10 @@ export function GameScreen({
         if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
         return;
       }
-      const occupant = world.occupantAt(tile.x, tile.z);
-      if (occupant?.kind === 'building') {
-        // A service building goes back through its own command: the same-day refund rule and one
-        // undo step, with the coverage and the upkeep leaving with it (P-6.2).
-        const service = world.serviceById(occupant.id);
-        if (service) {
-          busRef.current.execute(bulldozeServiceCommand(world, service, { day: clockRef.current.day }));
-          showToast(t('toast.serviceRemoved'));
-          afterHistory();
-          refreshPreviewNow();
-          return;
-        }
-        // A grown building: no refund (it was never paid for, buildings §8), zone kept, one undo.
-        const building = world.buildingById(occupant.id);
-        if (!building) return;
-        busRef.current.execute(bulldozeBuildingCommand(world, building));
-        showToast(t('msg.bulldoze.noRefund'));
-        afterHistory();
-        return;
-      }
-      if (occupant) {
-        const item = occupant.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
-        if (!item) return;
-        const command: Command = {
-          labelKey: 'cmd.bulldoze',
-          moneyDelta: 0,
-          do: () => world.removeScenery(item),
-          undo: () => world.restoreScenery(item),
-          canUndo: () => {
-            for (let dx = 0; dx < item.w; dx += 1) {
-              for (let dz = 0; dz < item.d; dz += 1) {
-                if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
-              }
-            }
-            return { ok: true };
-          },
-        };
-        busRef.current.execute(command);
-      audio.effect('place');
-        showToast(t('msg.bulldoze.noRefund'));
-        afterHistory();
+      if (result.removal) {
+        // A service, a utility or a landmark asks once (bulldoze-undo.md §2, §19); the rest just goes.
+        if (result.removal.confirm) setConfirmTarget(result.removal);
+        else removeTarget(result.removal);
         return;
       }
       // A road tile: cut the road back one tile, with the road refund rule and one undo step.
@@ -3339,7 +3313,7 @@ export function GameScreen({
       }
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, removeTarget, showToast, t, world],
   );
 
   /** Run a road-bulldoze plan: one undo step, one toast, the same numbers the pill showed. */
@@ -3406,7 +3380,15 @@ export function GameScreen({
   /** The pending box is confirmed: plan it again from the world as it is now, then run it. */
   const confirmBulldoze = useCallback(() => {
     const pending = confirmBox;
+    const asked = confirmTarget;
     setConfirmBox(null);
+    setConfirmTarget(null);
+    if (asked) {
+      // Read it again: the day (and so the refund) may have moved on while the question was open.
+      const now = bulldozeTarget(world, asked.tiles[0], clockRef.current.day);
+      if (now && now.id === asked.id) removeTarget(now);
+      return;
+    }
     if (!pending) return;
     const plan = planRoadBulldozeBox(world, pending.box, { day: clockRef.current.day, mode: world.meta.mode });
     if (!plan.allowed) {
@@ -3414,7 +3396,7 @@ export function GameScreen({
       return;
     }
     applyBulldozePlan(plan);
-  }, [applyBulldozePlan, confirmBox, reasonText, showToast, world]);
+  }, [applyBulldozePlan, confirmBox, confirmTarget, reasonText, removeTarget, showToast, world]);
 
   const onStrokeAbort = useCallback(() => {
     lineStartRef.current = null;
@@ -3432,8 +3414,9 @@ export function GameScreen({
   const handleCancel = useCallback(() => {
     setJunctionOpen(null);
     // A pending bulldoze box is cancelled by its own Remove/Cancel or one right-click.
-    if (confirmBox) {
+    if (confirmBox || confirmTarget) {
       setConfirmBox(null);
+      setConfirmTarget(null);
       return;
     }
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
@@ -3445,7 +3428,7 @@ export function GameScreen({
     resetArc();
     trailRef.current = null;
     setArmedTool(null);
-  }, [arcStepBack, confirmBox, resetArc]);
+  }, [arcStepBack, confirmBox, confirmTarget, resetArc]);
 
   /** Let go of the parks area: one charge, one undo step (P-6.9, parks.md §3). */
   const commitParkArea = useCallback(
@@ -3784,7 +3767,7 @@ export function GameScreen({
     const name = world.districts.find((district) => district.id === current?.districtId)?.name ?? '';
     const result = returnManager(world);
     if (!result.ok) {
-      showToast(reasonText(result.reasonKey ?? 'msg.manager.none'));
+      showToast(reasonText(result.reasonKey ?? 'msg.manager.none', result.reasonVars));
       return;
     }
     showToast(t('toast.managerReturned', { name }));
@@ -4059,7 +4042,7 @@ export function GameScreen({
         residents: world.population,
       });
       if (!plan.allowed) {
-        showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad'));
+        showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad', plan.reasonVars));
         return;
       }
       const command = transitEditCommand(world, 'traffic.panel.placeStop', () => {
@@ -4231,7 +4214,7 @@ export function GameScreen({
           residents: world.population,
         });
         if (!plan.allowed) {
-          showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction'));
+          showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction', plan.reasonVars));
           return;
         }
       }
@@ -4992,8 +4975,9 @@ export function GameScreen({
           setJunctionOpen(null);
           return;
         }
-        if (confirmBox) {
+        if (confirmBox || confirmTarget) {
           setConfirmBox(null);
+          setConfirmTarget(null);
           return;
         }
         if (armedTool === 'bulldoze' && bulldozeBoxRef.current) {
@@ -5121,6 +5105,7 @@ export function GameScreen({
     paused,
     junctionOpen,
     confirmBox,
+    confirmTarget,
     unsavedPrompt,
     handleUndo,
     handleRedo,
@@ -5412,6 +5397,14 @@ export function GameScreen({
     if (world.treasury === null) return name;
     return `${name} · ${t('msg.bulldoze.refund', { amount: formatMoney(info.refund) })}`;
   };
+  /** The bulldozer over a building: its name, and what comes back (bulldoze-undo.md §2). */
+  const removalLabel = (target: BulldozeTarget): string => {
+    const parts = [String(t('msg.bulldoze.target', { name: t(target.nameKey) }))];
+    if (world.treasury !== null) {
+      parts.push(target.refund > 0 ? t('msg.bulldoze.refund', { amount: formatMoney(target.refund) }) : t('msg.bulldoze.noRefund'));
+    }
+    return parts.join(' · ');
+  };
   /** The roundabout tool's pill: the same plan the popover shows, in one line. */
   const roundaboutLabel = (result: PreviewResult): string => {
     const info = result.junction;
@@ -5497,6 +5490,8 @@ export function GameScreen({
     const text = String(t('zone.live', { count: info.cells, type: typeName, density: densityName }));
     return info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text;
   };
+  // A plant or a clinic with no street beside it builds but never opens, so the pill says so first.
+  const warned = preview?.result.allowed && preview.result.warningKey ? ` · ${t(preview.result.warningKey)}` : '';
   const previewText = preview
     ? noteShown
       ? String(pillNote)
@@ -5529,7 +5524,7 @@ export function GameScreen({
           d: preview.result.service.d,
           cost:
             world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.service.price),
-        })
+        }) + warned
       : preview.result.utility
       ? t('utility.pill', {
           name: t(preview.result.utility.nameKey),
@@ -5537,7 +5532,7 @@ export function GameScreen({
           d: preview.result.utility.d,
           cost:
             world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.utility.price),
-        })
+        }) + warned
       : preview.result.line
       ? t('utility.linePill', {
           n: preview.result.line.cells,
@@ -5571,6 +5566,8 @@ export function GameScreen({
       ? zoneLabel(preview.result)
       : preview.result.road
       ? roadLabel(preview.result)
+      : preview.result.removal
+      ? removalLabel(preview.result.removal)
       : preview.result.bulldoze
       ? bulldozeLabel(preview.result)
       : preview.result.junction
@@ -5623,17 +5620,20 @@ export function GameScreen({
   const controlCounts = controlTotals(world);
   const serviceVehicleView = openPanel === 'transport' ? serviceVehicleReport(world) : { rows: [], pickupMinutes: null };
   const controlArmsView: CardArm[] = controlCard
-    ? armsOf(world, controlCard.nodeId).map((arm) => ({
-        id: arm.id,
-        typeId: arm.typeId,
-        nameKey: roadType(arm.typeId)?.nameKey,
-        reasonKey:
-          planControl(world, controlCard.nodeId, arm.id, controlType, {
-            money: world.treasury,
-            mode: world.meta.mode,
-            residents: world.population,
-          }).reasonKey ?? null,
-      }))
+    ? armsOf(world, controlCard.nodeId).map((arm) => {
+        const plan = planControl(world, controlCard.nodeId, arm.id, controlType, {
+          money: world.treasury,
+          mode: world.meta.mode,
+          residents: world.population,
+        });
+        return {
+          id: arm.id,
+          typeId: arm.typeId,
+          nameKey: roadType(arm.typeId)?.nameKey,
+          reasonKey: plan.reasonKey ?? null,
+          reasonVars: plan.reasonVars,
+        };
+      })
     : [];
   const draftStopMap = new Map(transportStops.map((stop) => [stop.id, stop]));
   const restoreAvailable = canRestore(world, { day: clock.day, minute: clock.minute });
@@ -5858,11 +5858,25 @@ export function GameScreen({
 
       <header className="topbar" ref={topbarRef}>
         <div className="city-card" data-testid="city-card">
-          <strong data-testid="city-name">{world.meta.cityName}</strong>
-          <span data-testid="year">{t('hud.year', { year })}</span>
-          <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+          <strong data-testid="city-name" title={world.meta.cityName}>{world.meta.cityName}</strong>
+          <div className="city-date">
+            <span data-testid="year">{t('hud.year', { year })}</span>
+            <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+          </div>
           {/* The stage ladder (P-7.4): where the city is and how far to the next milestone. */}
-          <div className="city-stage" data-testid="city-stage" data-stage={stageState.stage.id}>
+          <div
+            className="city-stage"
+            data-testid="city-stage"
+            data-stage={stageState.stage.id}
+            title={
+              stageState.next
+                ? t('hud.stageNext', {
+                    stage: t(stageState.next.nameKey),
+                    n: numberFormatter.format(stageState.nextThreshold ?? 0),
+                  })
+                : t('hud.stageTop')
+            }
+          >
             <span className="city-stage-name" data-testid="city-stage-name">
               {t(stageState.stage.nameKey)}
             </span>
@@ -6720,18 +6734,25 @@ export function GameScreen({
         </div>
       ) : null}
 
-      {confirmBox ? (
-        <div className="confirm-bar" role="dialog" aria-label={t('msg.bulldoze.confirmTitle')} data-testid="bulldoze-confirm-bar">
+      {confirmBox || confirmTarget ? (
+        <div
+          className="confirm-bar"
+          role="dialog"
+          aria-label={confirmTarget ? t('msg.bulldoze.confirmTarget', { name: t(confirmTarget.nameKey) }) : t('msg.bulldoze.confirmTitle')}
+          data-testid="bulldoze-confirm-bar"
+        >
           <span>
-            {t('msg.bulldoze.confirm', { count: confirmBox.count })}
-            {world.treasury !== null && confirmBox.refund > 0
-              ? ` · ${t('msg.bulldoze.confirmRefund', { amount: formatMoney(confirmBox.refund) })}`
+            {confirmTarget
+              ? t('msg.bulldoze.confirmTarget', { name: t(confirmTarget.nameKey) })
+              : t('msg.bulldoze.confirm', { count: confirmBox?.count ?? 0 })}
+            {world.treasury !== null && (confirmTarget ?? confirmBox)!.refund > 0
+              ? ` · ${t('msg.bulldoze.confirmRefund', { amount: formatMoney((confirmTarget ?? confirmBox)!.refund) })}`
               : ''}
           </span>
           <button type="button" className="primary" data-testid="bulldoze-confirm" onClick={confirmBulldoze}>
             {t('msg.bulldoze.confirmButton')}
           </button>
-          <button type="button" data-testid="bulldoze-cancel" onClick={() => setConfirmBox(null)}>
+          <button type="button" data-testid="bulldoze-cancel" onClick={() => { setConfirmBox(null); setConfirmTarget(null); }}>
             {t('common.cancel')}
           </button>
         </div>

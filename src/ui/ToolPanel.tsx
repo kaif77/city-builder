@@ -37,11 +37,13 @@ export function ToolPanel({ categoryId, armed, onArm, onClose, onOpenPanel }: Pr
         <div className="panel-body">
           <p className="panel-title">{t('panel.bulldozeHint')}</p>
           <p className={armed ? 'panel-note armed' : 'panel-note'} data-testid="bulldoze-armed">
-            {t('panel.bulldozeArmed')}
+            {t(armed ? 'panel.bulldozeArmed' : 'panel.bulldozeIdle')}
           </p>
-          <button type="button" className="primary" onClick={onArm} data-testid="arm-tool">
-            {t('panel.armTool')}
-          </button>
+          {armed ? null : (
+            <button type="button" className="primary" onClick={onArm} data-testid="arm-tool">
+              {t('panel.armBulldoze')}
+            </button>
+          )}
         </div>
       ) : (
         <div className="panel-body">

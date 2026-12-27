@@ -1,6 +1,7 @@
 import i18n, { type i18n as I18nInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
+import { oneThingPlugin } from './oneThing';
 
 export const SUPPORTED_LANGUAGES = ['en', 'si', 'ta'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
@@ -42,6 +43,7 @@ export function reportMissingKey(lngs: readonly string[], key: string): void {
 
 export function createI18n(): I18nInstance {
   const instance = i18n.createInstance();
+  instance.use(oneThingPlugin);
   void instance.init({
     resources: { en: { translation: en } },
     lng: FALLBACK_LANGUAGE,
@@ -49,6 +51,7 @@ export function createI18n(): I18nInstance {
     supportedLngs: [...SUPPORTED_LANGUAGES],
     // Our text files use single braces (`{day}`), the format in the build spec.
     interpolation: { escapeValue: false, prefix: '{', suffix: '}' },
+    postProcess: ['oneThing'],
     returnNull: false,
     saveMissing: true,
     missingKeyHandler: (lngs, _ns, key) => reportMissingKey(lngs, key),
