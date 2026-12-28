@@ -717,6 +717,39 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     expect(errors).toEqual([]);
   });
 
+  test('homes appear a few at a time, from staked-out plots (owner request 2026-12-28)', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 6, row.z + 2, 190, 0.3);
+    await layStreet(page, row, 14);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x, row.z + 1), await cellPoint(page, row.x + 13, row.z + 4));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    const plots = await page.evaluate(
+      () => (window as unknown as { __terraLots: { summary: () => { waiting: number } } }).__terraLots.summary().waiting,
+    );
+    expect(plots).toBeGreaterThan(5);
+
+    // The first plot starts at once; the others wait their turn, and all of them get one.
+    await growDays(page, 1 / 144);
+    expect((await buildingsNow(page)).length).toBe(1);
+    await growDays(page, 0.25);
+    const some = (await buildingsNow(page)).length;
+    expect(some).toBeGreaterThan(1);
+    expect(some).toBeLessThan(plots);
+    for (let day = 0; day < 6; day += 1) await growDays(page, 1);
+    expect((await buildingsNow(page)).length).toBe(plots);
+
+    expect(errors).toEqual([]);
+  });
+
   test('painting another zone over a house marks it wrong-zone, and its own zone clears it', async ({ page }) => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1440, height: 900 });

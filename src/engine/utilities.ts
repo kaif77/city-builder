@@ -743,7 +743,7 @@ function reachCells(world: TerrainWorld, record: UtilityRecord, radius: number):
 }
 
 /** A building's cells are in a unit's own square neighbourhood, so a plant covers its own site. */
-function inReach(record: UtilityRecord, building: BuildingRecord, radius: number): boolean {
+export function inReach(record: UtilityRecord, building: BuildingRecord, radius: number): boolean {
   const cx = (record.x0 + record.x1 + 1) / 2;
   const cz = (record.z0 + record.z1 + 1) / 2;
   for (const cell of building.cells) {

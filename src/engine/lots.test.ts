@@ -5,6 +5,7 @@ import {
   LOT_RULES,
   ageLots,
   buildLots,
+  frontageOf,
   lotDecayCommand,
   lotsOf,
   lotsSummary,
@@ -151,5 +152,25 @@ describe('lots (P-3.3)', () => {
     const ages: LotAges = {};
     expect(ageLots(world, ages, LOT_RULES.decayDays + 10)).toHaveLength(0);
     expect(world.zones.some((value) => value !== 0)).toBe(true);
+  });
+});
+
+describe('the side a plot faces (2026-12-28)', () => {
+  it('is its own street, not a road tile at its corner', () => {
+    const world = flatWorld({ size: 40 });
+    for (let z = 8; z <= 24; z += 1) world.addRoadCell(20, z);
+    expect(frontageOf(world, 21, 12, 22, 13)?.edge).toBe('W');
+    expect(frontageOf(world, 18, 12, 19, 13)?.edge).toBe('E');
+    for (let x = 2; x < 20; x += 1) world.addRoadCell(x, 8);
+    expect(frontageOf(world, 4, 9, 5, 10)?.edge).toBe('N');
+    expect(frontageOf(world, 4, 6, 5, 7)?.edge).toBe('S');
+  });
+
+  it('still gives access past a corner when no street runs along the plot', () => {
+    const world = flatWorld({ size: 40 });
+    world.addRoadCell(10, 10);
+    expect(frontageOf(world, 11, 11, 12, 12)).not.toBeNull();
+    expect(frontageOf(world, 14, 14, 15, 15)).not.toBeNull();
+    expect(frontageOf(world, 15, 15, 16, 16)).toBeNull();
   });
 });

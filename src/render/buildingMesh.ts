@@ -5,13 +5,16 @@ import { solveUtilities } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import {
   hash01,
+  houseWindow,
   seedOf,
   windowThreshold,
   WINDOW_GLOW,
   glowQuad,
   type GlowBuffers,
 } from './nightLights';
+import { homeShape, type HomeColour, type HomeShape } from './homeShapes';
 import type { MeshData } from './terrainMesh';
+import { workShape } from './workShapes';
 import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, type MotionSink } from './buildingModels';
 
 /**
@@ -25,7 +28,6 @@ import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, type MotionSink }
 
 const FLOOR_HEIGHT = 3.2;
 const WALL_INSET = 0.7;
-const TALL_INSET = 1.7;
 const SCAFFOLD_POST = 0.32;
 
 /** Wall, roof/trim and accent colour per zone type. Ours, not copied from anywhere. */
@@ -315,6 +317,150 @@ function pushWindows(
   }
 }
 
+/** Siding a street mixes in with its style's own wall colour, and the fixed colours of a home's parts. */
+const SIDING = [rgbOf('#f1ece0'), rgbOf('#e6cf8e'), rgbOf('#a9b89a'), rgbOf('#9fb2c2'), rgbOf('#b5654c'), rgbOf('#d9b99a')];
+const FRONT_DOORS = [rgbOf('#2f4a6b'), rgbOf('#8c3b32'), rgbOf('#3f6148'), rgbOf('#5a4636')];
+/** Awnings, bands and containers. */
+const BRIGHT = [rgbOf('#b8483a'), rgbOf('#2f6f8f'), rgbOf('#3f7a52'), rgbOf('#d09a33'), rgbOf('#74507f')];
+const HOME_COLOURS = {
+  trim: rgbOf('#f3efe4'),
+  stone: rgbOf('#b7b2a6'),
+  brick: rgbOf('#8f4f3b'),
+  path: rgbOf('#cdbf9f'),
+  hedge: rgbOf('#4f7a3a'),
+  leaf: rgbOf('#6b9a4a'),
+  trunk: rgbOf('#6b4a30'),
+  glass: rgbOf('#5d7f92'),
+  steel: rgbOf('#9aa1a6'),
+  dark: rgbOf('#5c5d5f'),
+} as const;
+/** On ground steeper than this across the plot the yard is left out: fences would hang in the air. */
+const YARD_MAX_DROP = 1.2;
+
+/** A roof with its ends in the wall colour, or a plant: the parts `pushBox` cannot draw. */
+function pushRoof(
+  buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, d: number, alongX: boolean,
+  roof: readonly [number, number, number], end: readonly [number, number, number],
+) {
+  // Worked out with the ridge along x; for the other way x and z change places (and so the winding).
+  const hx = (alongX ? w : d) / 2;
+  const hz = (alongX ? d : w) / 2;
+  const p = (a: number, py: number, b: number) => (alongX ? [cx + a, y + py, cz + b] : [cx - b, y + py, cz + a]);
+  pushQuad(buffers, p(-hx, 0, hz), p(hx, 0, hz), p(hx, h, 0), p(-hx, h, 0), roof);
+  pushQuad(buffers, p(hx, 0, -hz), p(-hx, 0, -hz), p(-hx, h, 0), p(hx, h, 0), roof);
+  pushTriangle(buffers, p(hx - 0.3, 0, hz), p(hx - 0.3, 0, -hz), p(hx - 0.3, h, 0), end);
+  pushTriangle(buffers, p(-hx + 0.3, 0, -hz), p(-hx + 0.3, 0, hz), p(-hx + 0.3, h, 0), end);
+}
+
+function pushPlant(
+  buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, pointed: boolean, rgb: readonly [number, number, number],
+) {
+  const sides = 6;
+  const middle = pointed ? y : y + h * 0.45;
+  for (let i = 0; i < sides; i += 1) {
+    const a = (i / sides) * Math.PI * 2;
+    const b = ((i + 1) / sides) * Math.PI * 2;
+    const from = [cx + (Math.cos(a) * w) / 2, middle, cz + (Math.sin(a) * w) / 2];
+    const to = [cx + (Math.cos(b) * w) / 2, middle, cz + (Math.sin(b) * w) / 2];
+    pushTriangle(buffers, to, from, [cx, y + h, cz], rgb);
+    if (!pointed) pushTriangle(buffers, from, to, [cx, y, cz], rgb);
+  }
+}
+
+/** A chimney, a tank or a pipe: eight sides and a lid. */
+function pushDrum(buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, rgb: readonly [number, number, number]) {
+  const sides = 8;
+  for (let i = 0; i < sides; i += 1) {
+    const a = (i / sides) * Math.PI * 2;
+    const b = ((i + 1) / sides) * Math.PI * 2;
+    const at = (angle: number, py: number) => [cx + (Math.cos(angle) * w) / 2, py, cz + (Math.sin(angle) * w) / 2];
+    pushQuad(buffers, at(b, y), at(a, y), at(a, y + h), at(b, y + h), rgb);
+    pushTriangle(buffers, at(b, y + h), at(a, y + h), [cx, y + h, cz], rgb);
+  }
+}
+
+/** Turn a spot in the plot's own frame (+z is the street side) towards the street it faces. */
+function turned(front: string | null, x: number, z: number): [number, number] {
+  if (front === 'N') return [-x, -z];
+  if (front === 'E') return [z, -x];
+  if (front === 'W') return [-z, x];
+  return [x, z];
+}
+
+/** Draw a grown building's parts. `low` is the lowest ground under the plot, for the foundation and the yard. */
+function pushHome(
+  buffers: Buffers,
+  world: TerrainWorld,
+  shape: HomeShape,
+  front: string | null,
+  at: { cx: number; cz: number; base: number; low: number; half: number },
+  colours: Record<HomeColour, readonly [number, number, number]>,
+) {
+  const sideways = front === 'E' || front === 'W';
+  const { body } = shape;
+  const [bx, bz] = turned(front, body.x, body.z);
+  const drop = at.base - at.low;
+  // The foundation reaches down to the lowest ground, so a home on a slope never floats.
+  pushBox(buffers, at.cx + bx, at.low - 0.2, at.cz + bz, (sideways ? body.d : body.w) + 0.3, drop + 0.55, (sideways ? body.w : body.d) + 0.3, colours.stone);
+  for (const part of shape.parts) {
+    if (part.yard && drop > YARD_MAX_DROP) continue;
+    const [px, pz] = turned(front, part.x, part.z);
+    const x = at.cx + px;
+    const z = at.cz + pz;
+    const w = sideways ? part.d : part.w;
+    const d = sideways ? part.w : part.d;
+    const plain = colours[part.colour];
+    const rgb = part.tint ? tint(plain, part.tint) : plain;
+    const ground = part.yard ? world.surfaceHeightAt(Math.floor((x + at.half) / CELL_METERS), Math.floor((z + at.half) / CELL_METERS)) : at.base;
+    if (part.kind === 'walls') pushWalls(buffers, x, ground + part.y, z, w, part.h, d, rgb);
+    else if (part.kind === 'gable') {
+      const alongX = (part.ridge === 'x') !== sideways;
+      pushRoof(buffers, x, ground + part.y, z, w, part.h, d, alongX, rgb, colours.wall);
+    } else if (part.kind === 'box') {
+      // Yard pieces go a little into the ground, so gentle slopes show no gap.
+      const sink = part.yard ? 0.3 : 0;
+      pushBox(buffers, x, ground + part.y - sink, z, w, part.h + sink, d, rgb);
+    } else if (part.kind === 'drum') pushDrum(buffers, x, ground + part.y, z, part.w, part.h, rgb);
+    else pushPlant(buffers, x, ground + part.y, z, part.w, part.h, part.kind === 'cone', rgb);
+  }
+}
+
+/** One home's finished triangles, kept so that a new house elsewhere does not work out the whole city again. */
+interface HomeChunk {
+  key: string;
+  positions: Float32Array;
+  normals: Float32Array;
+  colors: Float32Array;
+  indices: Uint32Array;
+  facade: Float32Array;
+}
+const homeChunks = new WeakMap<BuildingRecord, HomeChunk>();
+
+/** Two numbers a corner: which window column and floor it is at, or -1 where there are no windows. */
+function facadeOf(buffers: Buffers): Float32Array {
+  const facade = new Float32Array((buffers.positions.length / 3) * 2).fill(-1);
+  for (const part of buffers.facades ?? []) facade.set(part.data, part.start * 2);
+  return facade;
+}
+
+/** The home as drawn last time, or drawn afresh when anything it is made from has changed. */
+function homeChunk(building: BuildingRecord, key: string, draw: (buffers: Buffers) => void): HomeChunk {
+  const kept = homeChunks.get(building);
+  if (kept?.key === key) return kept;
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], facades: [] };
+  draw(buffers);
+  const chunk: HomeChunk = {
+    key,
+    positions: new Float32Array(buffers.positions),
+    normals: new Float32Array(buffers.normals),
+    colors: new Float32Array(buffers.colors),
+    indices: new Uint32Array(buffers.indices),
+    facade: facadeOf(buffers),
+  };
+  homeChunks.set(building, chunk);
+  return chunk;
+}
+
 /** How many visible steps a building site goes through before it is finished. */
 export const SITE_STAGES = 5;
 
@@ -366,6 +512,7 @@ export function buildBuildingMesh(
 ): MeshData {
   const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], motion, facades: [] };
   const half = (world.size * world.cellMeters) / 2;
+  const homes: HomeChunk[] = [];
 
   for (const building of world.buildings) {
     const awake = building.state === 'built' && !dark.has(building.id);
@@ -391,21 +538,41 @@ export function buildBuildingMesh(
       building.form === 'house' ? 2 : building.form === 'row' ? 2 : building.form === 'shop' ? 3 : Infinity;
     // Tall grown blocks step back from each other, so light and street show between them.
     const tall = grown && (building.form === 'block' || building.form === 'office');
-    const inset = tall ? TALL_INSET : WALL_INSET;
-    const width = Math.min(spanX, cappedCells) * CELL_METERS - inset * 2;
-    const depth = Math.min(spanZ, cappedCells) * CELL_METERS - inset * 2;
-    const cx = ((building.x0 + building.x1 + 1) / 2) * CELL_METERS - half;
-    const cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
+    let width = Math.min(spanX, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    let depth = Math.min(spanZ, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    let cx = ((building.x0 + building.x1 + 1) / 2) * CELL_METERS - half;
+    let cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
     // Sit on the highest ground under the footprint, so nothing floats on a slope.
     let base = -Infinity;
+    let low = Infinity;
     for (let dx = 0; dx <= building.x1 - building.x0 + 1; dx += 1) {
       for (let dz = 0; dz <= building.z1 - building.z0 + 1; dz += 1) {
-        base = Math.max(base, world.cornerHeight(building.x0 + dx, building.z0 + dz));
+        const corner = world.cornerHeight(building.x0 + dx, building.z0 + dz);
+        base = Math.max(base, corner);
+        low = Math.min(low, corner);
       }
     }
     // Whole floors only, so the windows still line up.
     const drawnFloors = tall ? Math.max(2, Math.round(building.floors * varied(37, 0.28))) : building.floors;
     const height = Math.max(FLOOR_HEIGHT, drawnFloors * FLOOR_HEIGHT);
+
+    // A grown building is drawn from its own parts; the scaffold, the lit windows and the marks follow its body.
+    const plot = { cx, cz, base, low, half };
+    let shape: HomeShape | null = null;
+    if (grown) {
+      const sideways = building.front === 'E' || building.front === 'W';
+      const across = (sideways ? spanZ : spanX) * CELL_METERS;
+      const deep = (sideways ? spanX : spanZ) * CELL_METERS;
+      shape =
+        building.typeId === 'homes'
+          ? homeShape(building.form, seed, across, deep, drawnFloors, building.level)
+          : workShape(building.typeId, building.densityId, seed, across, deep, drawnFloors, building.level);
+      const [bx, bz] = turned(building.front, shape.body.x, shape.body.z);
+      cx += bx;
+      cz += bz;
+      width = sideways ? shape.body.d : shape.body.w;
+      depth = sideways ? shape.body.w : shape.body.d;
+    }
 
     if (building.state === 'constructing') {
       pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
@@ -432,10 +599,52 @@ export function buildBuildingMesh(
         if (model) {
           const scale = Math.min(1, (spanX * CELL_METERS) / model.size.x, (spanZ * CELL_METERS) / model.size.z);
           appendBakedModel(buffers, model, cx, base, cz, building.front, scale);
-          appendBakedGlow(glow, model, cx, base, cz, building.front, scale);
+          appendBakedGlow(glow, model, cx, base, cz, building.front, scale, undefined, (wall, index, count) => houseWindow(seed, wall, index, count));
           continue;
         }
       }
+    }
+
+    if (shape) {
+      const parts = shape;
+      const key = [plot.cx, plot.cz, base, low, spanX, spanZ, building.front, building.form, drawnFloors, building.level, building.densityId, look.wall, look.roof, look.accent].join();
+      homes.push(
+        homeChunk(building, key, (target) => {
+          const pick = (list: ReadonlyArray<[number, number, number]>, salt: number) => list[Math.floor(hash01(seed + salt) * list.length)];
+          const homes = building.typeId === 'homes';
+          const mix = homes && building.form !== 'block' ? 0.6 : 0.35;
+          pushHome(target, world, parts, building.front, plot, {
+            ...HOME_COLOURS,
+            wall: blend(wall, pick(SIDING, 43), mix),
+            wall2: blend(wall, pick(SIDING, 47), 0.6),
+            roof,
+            // Shops, offices and factories carry a strong colour on awnings and bands, mixed with their style's own.
+            accent: blend(accent, pick(BRIGHT, 59), 0.65),
+            door: homes ? pick(FRONT_DOORS, 53) : pick(BRIGHT, 61),
+          });
+        }),
+      );
+      const sideways = building.front === 'E' || building.front === 'W';
+      for (const wallOf of shape.lit ?? [{ ...shape.body, y: 0 }]) {
+        const [lx, lz] = turned(building.front, wallOf.x, wallOf.z);
+        const [lw, ld] = sideways ? [wallOf.d, wallOf.w] : [wallOf.w, wallOf.d];
+        pushWindows(glow, building, plot.cx + lx, base + wallOf.y, plot.cz + lz, lw, ld, wallOf.h);
+      }
+      if (motion && awake) {
+        for (const outlet of shape.smoke ?? []) {
+          const [sx, sz] = turned(building.front, outlet.x, outlet.z);
+          motion.smoke.push({ x: plot.cx + sx, y: base + outlet.y, z: plot.cz + sz, radius: outlet.radius });
+        }
+      }
+      // A stair house on top of flats, off centre and not always on the same side.
+      if (building.form === 'block') {
+        const side = hash01(seed + 51) > 0.5 ? 1 : -1;
+        pushBox(buffers, cx + side * width * 0.2, base + height + 0.7, cz, width * 0.3, 2.4, depth * 0.28, tint(wall, 0.86));
+      }
+      if (buildingWrongZone(world, building)) {
+        pushBox(buffers, cx, base + FLOOR_HEIGHT - 0.7, cz, width + 0.5, 0.35, depth + 0.5, WRONG_ZONE);
+      }
+      continue;
     }
 
     const windowed = !abandoned && building.form !== 'workshop';
@@ -487,15 +696,6 @@ export function buildBuildingMesh(
     } else {
       pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
     }
-    // A stair and lift house on top, off centre and never in the same place twice.
-    if (tall) {
-      const top = base + height + 0.4;
-      const sideX = hash01(seed + 51) > 0.5 ? 1 : -1;
-      const sideZ = hash01(seed + 67) > 0.5 ? 1 : -1;
-      pushBox(buffers, cx + sideX * width * 0.2, top, cz + sideZ * depth * 0.18, width * 0.3, 2.4, depth * 0.28, tint(wall, 0.86));
-      pushBox(buffers, cx - sideX * width * 0.24, top, cz + sideZ * depth * 0.1, 1.5, 1.1, 1.5, accent);
-    }
-
     // The door faces the front: the nearest street for a placed building, R to turn it.
     if (building.front) pushDoor(buffers, cx, base, cz, width, depth, building.front);
 
@@ -505,14 +705,30 @@ export function buildBuildingMesh(
     }
   }
 
-  const facade = new Float32Array((buffers.positions.length / 3) * 2).fill(-1);
-  for (const part of buffers.facades ?? []) facade.set(part.data, part.start * 2);
-
-  return {
-    facade,
-    positions: new Float32Array(buffers.positions),
-    normals: new Float32Array(buffers.normals),
-    colors: new Float32Array(buffers.colors),
-    indices: new Uint32Array(buffers.indices),
+  // Everything else first, then the kept homes copied in behind it.
+  let corners = buffers.positions.length / 3;
+  let count = buffers.indices.length;
+  const total = homes.reduce((sum, home) => sum + home.positions.length / 3, corners);
+  const mesh = {
+    facade: new Float32Array(total * 2),
+    positions: new Float32Array(total * 3),
+    normals: new Float32Array(total * 3),
+    colors: new Float32Array(total * 3),
+    indices: new Uint32Array(homes.reduce((sum, home) => sum + home.indices.length, count)),
   };
+  mesh.facade.set(facadeOf(buffers));
+  mesh.positions.set(buffers.positions);
+  mesh.normals.set(buffers.normals);
+  mesh.colors.set(buffers.colors);
+  mesh.indices.set(buffers.indices);
+  for (const home of homes) {
+    mesh.facade.set(home.facade, corners * 2);
+    mesh.positions.set(home.positions, corners * 3);
+    mesh.normals.set(home.normals, corners * 3);
+    mesh.colors.set(home.colors, corners * 3);
+    for (let i = 0; i < home.indices.length; i += 1) mesh.indices[count + i] = home.indices[i] + corners;
+    corners += home.positions.length / 3;
+    count += home.indices.length;
+  }
+  return mesh;
 }

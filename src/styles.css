@@ -6747,3 +6747,72 @@ html[data-reduced-motion='true'] .weather-layer {
     font-size: 0.56rem;
   }
 }
+
+/* ---- Budget lines that open (2026-12-28) ---- */
+.budget-line-open {
+  width: 100%;
+  padding: 0.15rem 0.1rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+.budget-line-open:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.budget-line-arrow {
+  display: inline-block;
+  width: 0.9rem;
+}
+.budget-line-count {
+  margin-left: 0.45rem;
+  color: #6b6558;
+  font-size: 0.74rem;
+}
+.budget-lines > .budget-line .budget-line-name {
+  padding-left: 1rem;
+}
+.budget-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 14rem;
+  margin: 0.1rem 0 0.4rem 0.9rem;
+  padding: 0.3rem 0.45rem;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.045);
+  list-style: none;
+}
+.budget-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+.budget-group-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.budget-line .budget-line-value,
+.budget-group .budget-line-value {
+  flex: none;
+  white-space: nowrap;
+}
+.budget-group-show {
+  flex: none;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.74rem;
+}
+/* The heading stays while the list scrolls: it reaches the panel's edge, so nothing peeks out above it. */
+.budget-panel > .panel-header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.2rem -1rem 0;
+  background: var(--paper);
+}

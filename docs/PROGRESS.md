@@ -1,5 +1,46 @@
 # Progress
 
+**2026-12-28 — Automatic upgrades are on (Claude Opus 5.6).** `levels.ts`, `levelLook.ts`, the building card, `balance.json`, `buildings.json`.
+Choices and balance: `docs/DECISIONS.md`. Pictures: `docs/reviews/img/level-*.png`. Tests: `levels`, `homeShapes`, `balance`, `SupplyUi`.
+**Verified:** lint, `tsc -b`, 2,581 unit tests, the upgrade play test in `phase7.spec.ts`. Browser set phase3, phase4, phase7, supply on low graphics, in a private copy: 43 passed, 4 skipped, 0 failed.
+**Known:** several phase3 browser tests use `?quality=high`; on this Mac that runs at 2 to 4 frames a second and they fail at random, on the last commit too.
+
+**2026-12-28 — Detached houses have lit windows on every side (Claude Opus 5.6).**
+`clapboardHome.ts`, `buildingModels.ts`, `nightLights.ts`, one line of `buildingMesh.ts`. Choices: `docs/DECISIONS.md`. Tests:
+`buildingModels.test.ts`, `nightLights.test.ts`. Picture: `docs/reviews/img/houses-night.png` (checked in the built game). **Verified:** lint, `tsc -b`,
+Vite build, all 2,579 unit tests. The full browser test run was not repeated.
+
+**2026-12-28 — Zoned homes look like real homes (Claude Opus 5.6).**
+New `src/render/homeShapes.ts`; `buildingMesh.ts`, `lots.ts`, `buildings.ts`, `CityScene.tsx` changed. Choices: `docs/DECISIONS.md`. Pictures:
+`docs/reviews/img/homes-detailed.png`, `homes-detailed-dense.png`. Tests: `homeShapes.test.ts`, `lots.test.ts`, `buildings.test.ts`.
+**Verified:** lint, `tsc -b`, 2,565 unit tests, looked at in the game. Browser tests: see the upgrades entry above.
+Shops, offices and industry were done the same day (`workShapes.ts`, pictures `docs/reviews/img/zoned-*.png`).
+
+**2026-12-28 — A broken road is plain to see, and the supply cards name it (Claude Opus 5.6).**
+New: `src/engine/roadGaps.ts` (finds the break), a red pin over it (`supplyPins.ts`), "Show the gap" on the building card and the
+checklist. `roadMesh.ts` no longer draws a loose road end outside its own tiles, which used to hide a one-tile hole.
+Tests: `roadGaps.test.ts`, `roadMesh.test.ts`, `SupplyUi.test.tsx`, last case of `supply.spec.ts`. Choices: `docs/DECISIONS.md`.
+Pictures: `docs/reviews/img/road-gap-1440.png`, `road-gap-375.png`.
+
+**2026-12-28 — Homes appear a few at a time (Claude Opus 5.6).**
+`src/engine/buildings.ts` (`startWaitingLots`), `buildings.json → startPace`, stakes in `src/render/lotMesh.ts`. Choices:
+`docs/DECISIONS.md`; reference check: `docs/reviews/zoning-growth-vs-reference.md`. Tests: `buildings.test.ts`,
+`lotMesh.test.ts`, `phase3.spec.ts`. **Verified:** lint, `tsc -b`, build and
+2,554 unit tests pass (the 50-year money test included). Browser tests that depend on growth (phases 3 to 7, P-3.6 hunt, card models), one
+at a time: 43 passed, 16 failed on a busy computer with high graphics; the same 16 all passed again with low graphics. The rest
+of the browser tests were not run. **Speed:** a day in the 3,000-building city is over its
+330 ms limit on this busy computer both without the change (650 and 550 ms) and with it (458 and 783 ms). The growth step alone took 5 to
+10 ms before and 14 to 43 ms now on the days after the first, because plots are still starting then. Measure again on a quiet computer.
+Grown homes looked plain; done the same day, see above.
+
+**2026-12-28 — The budget shows how many and which behind every total (Claude Opus 5.6).**
+New: `src/engine/budgetLines.ts`. Changed: `BudgetPanel.tsx`, the Services line, the panel's heading. Choices: `docs/DECISIONS.md`.
+Tests: `budgetLines.test.ts`, `BudgetPanel.test.tsx`, two browser tests at 1440 and 375 px in `supply.spec.ts`.
+**Verified:** alone, 2,538 unit tests and the full browser run (241 passed, 18 skipped, 0 failed). Together with the uncommitted
+broken-road work: 2,554 unit tests and the 15 budget and supply browser tests. The lists take about 10 ms with 3,000 buildings.
+**Still open:** the speed tests are over their limits on this busy computer, before and after this work alike; run
+`npx vitest run src/perf` once when it is quiet.
+
 **2026-12-28 — Fair supply, map pins, cards that help, early money (Claude Opus 5.6).**
 All 13 fixes of `docs/reviews/first-hour-help-vs-reference.md`; choices in `docs/DECISIONS.md` (2026-12-28).
 New: `src/render/supplyPins.ts`, `utilityIcons.ts`, `src/ui/SupplyMeters.tsx`, `SupplyNotice.tsx`. Also: the top bar no longer

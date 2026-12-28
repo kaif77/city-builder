@@ -180,7 +180,10 @@ describe('building windows light at night', () => {
     // The model's own lamps and lit windows (the ones `setNight` switches on in the preview tool)
     // are baked into the glow buffer too, a little after the street lamps.
     expect(glow.thresholds.length).toBeGreaterThan(0);
-    expect(glow.thresholds.every((value) => value === 0.12)).toBe(true);
+    // The front comes on together; the back and side windows one by one, and some stay dark (2).
+    expect(glow.thresholds.filter((value) => value === 0.12).length).toBeGreaterThan(0);
+    expect(glow.thresholds.every((value) => value === 0.12 || value === 2 || (value >= 0.06 && value < 0.8))).toBe(true);
+    expect(glow.thresholds.some((value) => value !== 0.12 && value < 0.8)).toBe(true);
     const half = (world.size * world.cellMeters) / 2;
     for (let i = 0; i < glow.positions.length; i += 3) {
       expect(Math.abs(glow.positions[i])).toBeLessThanOrEqual(half);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandBus } from '../engine/commands';
 import { centrePath } from '../engine/roadCurve';
-import { planRoad, roadCommand, roadType } from '../engine/roads';
+import { bulldozeRoadCommand, planRoad, planRoadBulldoze, roadCommand, roadType } from '../engine/roads';
 import { flatWorld } from '../test/worlds';
 import { buildRoadMesh, insideBand } from './roadMesh';
 import { hexToLinear, roadColor, ROAD_LOOK } from './roadLook';
@@ -386,5 +386,32 @@ describe('roads meet cleanly (owner picture 2026-12-27)', () => {
     build(world, { x: 8, z: 5 }, { x: 14, z: 5 });
     const xs = kerbTops(world).map((p) => p.x).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i += 1) expect(xs[i] - xs[i - 1]).toBeLessThan(3.1);
+  });
+});
+
+describe('a broken road (owner report 2026-12-28)', () => {
+  const cut = (world: TerrainWorld, x: number, z: number) => {
+    const command = bulldozeRoadCommand(world, planRoadBulldoze(world, { x, z }, { day: 1, mode: 'classic' }));
+    expect(command).toBeTruthy();
+    new CommandBus().execute(command!);
+  };
+
+  it('shows the whole missing tile, and still reaches the end of its own tiles', () => {
+    for (const [from, to, hole, along] of [
+      [{ x: 4, z: 10 }, { x: 20, z: 10 }, { x: 12, z: 10 }, 'x'],
+      [{ x: 10, z: 4 }, { x: 10, z: 20 }, { x: 10, z: 12 }, 'z'],
+    ] as const) {
+      const world = flatWorld({ size: 32 });
+      build(world, from, to);
+      const at = (d: number): [number, number] => (along === 'x' ? [d, 10.5] : [10.5, d]);
+      cut(world, hole.x, hole.z);
+      expect(world.roadCells.has(world.cellIndex(hole.x, hole.z))).toBe(false);
+      const mesh = buildRoadMesh(world);
+      for (const d of [12.02, 12.25, 12.5, 12.75, 12.98]) expect(covered(mesh, world, ...at(d)), `${along} ${d}`).toBe(false);
+      for (const d of [4.05, 11.95, 13.05, 20.95]) expect(covered(mesh, world, ...at(d)), `${along} ${d}`).toBe(true);
+      // Joined again, the road is whole.
+      build(world, along === 'x' ? { x: 11, z: 10 } : { x: 10, z: 11 }, along === 'x' ? { x: 13, z: 10 } : { x: 10, z: 13 });
+      expect(covered(buildRoadMesh(world), world, ...at(12.5))).toBe(true);
+    }
   });
 });

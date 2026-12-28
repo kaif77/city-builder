@@ -1714,6 +1714,21 @@
       "garbage": "{used} tonnes a day made, room for {made}"
     },
     "showNext": "Show next",
+    "showGap": "Show the gap",
+    "level": {
+      "now": "Level {level} of {top}.",
+      "top": "It cannot get any better than this.",
+      "time": "Things are going well here. It will upgrade by itself in a few days.",
+      "land": "It upgrades when land value here reaches {needed}. Now it is {now}. Parks, police, clinics and schools nearby help.",
+      "highway": "Its last upgrade needs a highway within 1 km.",
+      "needs": "It cannot upgrade until it has power, water, sewage and its own zone."
+    },
+    "broken": "The road is broken and cuts off {n} buildings.",
+    "gap": {
+      "power": "The road is broken {away} tiles from here, so power cannot pass. Draw road over the missing {n} tiles.",
+      "water": "The road is broken {away} tiles from here, so water cannot pass. Draw road over the missing {n} tiles.",
+      "garbage": "The road is broken {away} tiles from here, so trucks cannot pass. Draw road over the missing {n} tiles."
+    },
     "meter": {
       "ok": "{name}: {used} of {made} in use",
       "near": "{name} is nearly full: {used} of {made} in use",
@@ -1999,7 +2014,34 @@
         "loans": "Loan payments",
         "trade": "Trade",
         "tourism": "Tourism",
-        "grant": "Starter grant"
+        "grant": "Starter grant",
+        "services": "Services"
+      },
+      "count": {
+        "homes": "{n} homes · {people} residents",
+        "shops": "{n} shops · {people} jobs",
+        "offices": "{n} offices · {people} jobs",
+        "industry": "{n} factories · {people} jobs",
+        "buildings": "{n} buildings",
+        "utilities": "{n} plants",
+        "roads": "{n} tiles",
+        "services": "{n} buildings",
+        "policies": "{n} policies",
+        "loans": "{n} loans"
+      },
+      "group": {
+        "one": "{name}",
+        "many": "{name} × {n}",
+        "road": "{name} · {n} tiles",
+        "each": "about {amount} each",
+        "show": "Show on the map: {name}"
+      },
+      "note": {
+        "empty": "empty, pays nothing",
+        "abandoned": "abandoned, pays nothing",
+        "building": "still being built",
+        "waitingRoad": "no street beside it, not running",
+        "off": "switched off"
       }
     },
     "failure": {

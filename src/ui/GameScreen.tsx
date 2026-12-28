@@ -298,6 +298,7 @@ import {
   utilityCard,
   type UtilityCategoryId,
 } from '../engine/utilities';
+import { budgetLines, type BudgetGroup } from '../engine/budgetLines';
 import {
   budgetForecast,
   budgetMonths,
@@ -326,7 +327,7 @@ import {
   recordStage,
   recordTourism,
 } from '../engine/chronicle';
-import { advanceBuildingLevels, buildingCondition } from '../engine/levels';
+import { advanceBuildingLevels, levelNews, buildingCondition } from '../engine/levels';
 import {
   advanceProgression,
   isUnlocked,
@@ -662,7 +663,9 @@ export function GameScreen({
   /** Where a toast's Show button flies the camera (P-6.5: the alert for a fire). */
   const [toastFocus, setToastFocus] = useState<TileCoord | null>(null);
   /** Where the camera was last sent; apart from `toastFocus`, or an unrelated message grew a Show button. */
-  const [flyTarget, setFlyTarget] = useState<TileCoord | null>(null);
+  const [flyTarget, setFlyTarget] = useState<(TileCoord & { side?: number; lift?: number }) | null>(null);
+  /** Which thing of each budget group was shown last, so the button walks through them. */
+  const budgetShownRef = useRef(new Map<string, string>());
   const [focusSignal, setFocusSignal] = useState(0);
   /** Disasters (Phase 10): the picked disaster, its tornado trail, the alert card, the dev panel. */
   const [disasterKind, setDisasterKind] = useState<DisasterKind | null>(null);
@@ -1865,8 +1868,9 @@ export function GameScreen({
         },
       });
       if (levels.upgraded.length > 0) {
-        const up = levels.upgraded[0];
-        showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
+        // Said once for each level the city reaches, not for every house.
+        const up = levelNews(world, levels.upgraded);
+        if (up) showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
         afterHistory();
       }
       if (levels.declining.length > 0) {
@@ -5701,6 +5705,22 @@ export function GameScreen({
   else if (viewedBuilding && supplyView?.kind === 'building') {
     supplyCard = { kind: 'building', info: buildingSupplyInfo(world, viewedBuilding), lack: supplyView.lack };
   } else if (viewedPlantInfo) supplyCard = { kind: 'plant', info: viewedPlantInfo };
+  /** Fly to the next thing behind a budget line and light up its tiles. The budget stays open beside it. */
+  const showBudgetGroup = (group: BudgetGroup) => {
+    const id = nextOf(group.spots.map((spot) => spot.id), budgetShownRef.current.get(group.key) ?? null);
+    const spot = group.spots.find((entry) => entry.id === id);
+    if (!spot) return;
+    budgetShownRef.current.set(group.key, spot.id);
+    // The panel stands in the middle of a wide screen, so the place goes to its left; a phone has no room for both,
+    // and there it goes to the lower half, clear of the tall top bar and the guide.
+    const wide = window.innerWidth > 900;
+    if (!wide) setOpenPanel(null);
+    const pixels = window.innerWidth / 4 + 78;
+    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? (pixels * 0.83) / window.innerHeight : 0, lift: wide ? 0 : -0.17 });
+    setFocusSignal((value) => value + 1);
+    const meters = (cell: TileCoord) => Math.hypot(cell.x - spot.x, cell.z - spot.z) * world.cellMeters;
+    setReachFlash({ cells: spot.cells.map((cell) => ({ ...cell, meters: meters(cell) })) });
+  };
   /** Fly from one building that lacks a utility to the next, with its card open. */
   const showNextLacking = (kind: UtilityCategoryId) => {
     const id = nextOf(lackingBuildings(world, kind), supplyView?.kind === 'building' ? supplyView.id : null);
@@ -5885,7 +5905,7 @@ export function GameScreen({
         homeSignal={homeSignal}
         focus={
           flyTarget
-            ? { x: flyTarget.x, z: flyTarget.z, zoom: 180, signal: focusSignal, lift: supplyCard ? 0.18 : 0 }
+            ? { x: flyTarget.x, z: flyTarget.z, zoom: 180, signal: focusSignal, lift: flyTarget.lift ?? (supplyCard ? 0.18 : 0), side: flyTarget.side ?? 0 }
             : undefined
         }
         reachFlash={reachFlash}
@@ -6387,6 +6407,14 @@ export function GameScreen({
           view={supplyCard}
           checklist={utilityChecklist(world)}
           onNext={showNextLacking}
+          onShowGap={(gap) => {
+            // On a phone the card fills the screen, so it makes way for what it points at, and the hole is
+            // shown low on the screen: the guide's card covers the middle.
+            const phone = window.matchMedia?.('(max-width: 700px)').matches;
+            if (phone) setSupplyView(null);
+            setFlyTarget({ ...gap.tiles[Math.floor(gap.tiles.length / 2)], lift: phone ? -0.14 : undefined });
+            setFocusSignal((value) => value + 1);
+          }}
           formatMoney={formatMoney}
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
@@ -6585,6 +6613,8 @@ export function GameScreen({
           loans={loansReport(world)}
           policies={policiesReport(world, clock.day)}
           overview={budgetOverview(world)}
+          lines={budgetLines(world)}
+          onShowGroup={showBudgetGroup}
           history={recentDays(world)}
           months={budgetMonths(world)}
           failure={failureReport(world)}

@@ -14,6 +14,9 @@ Buildings are what the city is made of. They grow on zoned lots, house people an
   turns active by itself when supply reaches it ([power](power.md) §20a). Sewage missing → still builds, homes
   move in, then −happiness and homes empty after 14 days. A half-built site never pauses; a completed building
   is never deleted for a missing utility.
+- **Pace (owner request 2026-12-28):** ready lots start a few at a time, not all at once: per zone type,
+  (`startPace.basePerDay` + `shareOfWaiting` × waiting lots) a day, slower at low demand; the first starts at once, the street
+  side goes first. A waiting lot is staked out with pegs and string.
 - Construction time by size: `buildings.construction.daysPerFloorArea` → about 0.5 day (small) to 2 days (towers) (PROPOSED). Only advances while time runs.
 - Levels 1–5 (homes) / 1–3 (others); each level adds capacity and tax. Upgrade automatic when land value, services and demand pass thresholds (`buildings.levels[n].requires`), or bought early from the inspector with a shown payback ("pays back in N days").
 - Decline: missing utilities, low land value, pollution or no services → unhappy → empty → abandoned.
@@ -85,10 +88,13 @@ Building names and stats translated; warning icons have text tooltips.
 Missing model → placeholder box with a log entry (never shown in release builds).
 
 ## 16. Art & assets
+**Grown homes (owner request 2026-12-28):** own light parts by density: porch, door, chimney, dormer, wing or garage, path, fence or hedge and trees; terraces with bays; flats with balconies. The front faces the plot's own street. Shops, offices and industry follow the same way (`workShapes.ts`), one set per density.
+
 Per style: houses, townhouses, walk-ups, blocks, towers, shops, malls, offices, factories; detail bar from the Build Guide (window frames, roofs, shopfronts); 3 LODs; parametric facade kits for stretchable buildings.
 
 ## 17. Testing
 - Given a waiting lot with power+water+demand, When time runs, Then construction completes in the configured days.
+- Given a long street of waiting lots, When time runs, Then one starts at once, the rest follow over days, and all of them start.
 - Given power cut mid-construction, Then construction still finishes and the building waits inactive.
 - Given water but no sewage, Then the building completes with a sewage warning.
 - Per variant (each row of aspect 19), Given its upgrade requirements, Then it levels up to the next row's values.
@@ -123,6 +129,8 @@ for power or water to be placed or finished; the building only sits inactive aft
 | Industry | 1 | workshop | 8–20 | 1–2 | 6 | — |
 | Industry | 2 | factory | 40–100 | 2–3 | 30 | freight access |
 | Industry | 3 | large plant | 130–400 | 3–4 | 120 | highway within 1 km |
+
+**Built 2026-12-28 (owner: automatic upgrades on):** land value decides for homes, shops and offices, a highway within 1 km for industry level 3; the other needs in this table are not separate rules yet. See `docs/DECISIONS.md`.
 
 All PROPOSED, in `buildings.json` + `balance.json → buildings.levels`.
 

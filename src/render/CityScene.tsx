@@ -159,7 +159,7 @@ interface Props extends SceneHandlers {
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
-  focus?: { x: number; z: number; zoom: number; signal: number; lift?: number };
+  focus?: { x: number; z: number; zoom: number; signal: number; lift?: number; side?: number };
   /** The pins over buildings that lack a utility; off in photo mode. */
   supplyPins?: boolean;
   /** A service was just built: the cells it reaches light up once (a new object each time). */
@@ -191,7 +191,7 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
-  goTo: (x: number, z: number, zoom: number, lift?: number) => void;
+  goTo: (x: number, z: number, zoom: number, lift?: number, side?: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
   setExplore: (config: ExploreConfig | null) => void;
@@ -894,7 +894,8 @@ export function CityScene(props: Props) {
       // Reading the lots works them out when they are dirty, which is what moves the revision.
       lotsOf(world);
       const mode = propsRef.current.colorMode ?? 'normal';
-      const revision = `${world.lotRevision}:${mode}`;
+      // A plot that gets its builders loses its marker and pegs, which moves the buildings, not the lots.
+      const revision = `${world.lotRevision}:${world.buildingRevision}:${mode}`;
       if (lotVersion === revision) return;
       lotVersion = revision;
       lotMarkers.geometry.dispose();
@@ -2343,10 +2344,11 @@ export function CityScene(props: Props) {
     // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
     let flight: { x: number; z: number; zoom: number } | null = null;
     /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
-    const goTo = (x: number, z: number, zoom: number, lift = 0) => {
+    const goTo = (x: number, z: number, zoom: number, lift = 0, side = 0) => {
       zoomGoal = null;
-      // `lift` moves the spot up the screen by a share of the distance, clear of a card below it.
-      flight = { x: x * m - half + Math.sin(rig.yaw) * zoom * lift, z: z * m - half + Math.cos(rig.yaw) * zoom * lift, zoom };
+      // `lift` moves the spot up the screen by a share of the distance, clear of a card below it;
+      // `side` moves it to the left, clear of a panel in the middle.
+      flight = { x: x * m - half + (Math.sin(rig.yaw) * lift + Math.cos(rig.yaw) * side) * zoom, z: z * m - half + (Math.cos(rig.yaw) * lift - Math.sin(rig.yaw) * side) * zoom, zoom };
     };
     const onDoubleClick = (event: MouseEvent) => {
       if (explore || propsRef.current.armedTool) return;
@@ -2865,12 +2867,12 @@ export function CityScene(props: Props) {
   const focusX = props.focus?.x;
   const focusZ = props.focus?.z;
   const focusZoom = props.focus?.zoom;
-  const focusLift = useRef(0);
-  focusLift.current = props.focus?.lift ?? 0;
+  const focusShift = useRef({ lift: 0, side: 0 });
+  focusShift.current = { lift: props.focus?.lift ?? 0, side: props.focus?.side ?? 0 };
   const focusTick = props.focus?.signal ?? 0;
   useEffect(() => {
     if (focusTick <= 0 || focusX === undefined || focusZ === undefined || focusZoom === undefined) return;
-    hooksRef.current.goTo(focusX, focusZ, focusZoom, focusLift.current);
+    hooksRef.current.goTo(focusX, focusZ, focusZoom, focusShift.current.lift, focusShift.current.side);
   }, [focusTick, focusX, focusZ, focusZoom]);
 
   useEffect(() => {

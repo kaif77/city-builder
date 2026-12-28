@@ -7,7 +7,8 @@ import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { americanModels } from '../models/american';
 import { flatWorld } from '../test/worlds';
 import { buildBuildingMesh } from './buildingMesh';
-import { bakeCount, bakedModel, modelFootprint, resetModelBakeCache } from './buildingModels';
+import { appendBakedGlow, bakeCount, bakedModel, modelFootprint, resetModelBakeCache } from './buildingModels';
+import { emptyGlow, houseWindow, seedOf } from './nightLights';
 
 /**
  * P-3.7: one approved American Hometown model per placed card, at the card's default size.
@@ -144,5 +145,52 @@ describe('a placed card at its default size draws its model (P-3.7)', () => {
     world.touchBuildings();
     buildBuildingMesh(world);
     expect(bakeCount(modelForCard('cottage') as string)).toBe(1);
+  });
+});
+
+describe('the back and side windows of the detached house (owner request 2026-12-28)', () => {
+  const house = () => bakedModel('us-clapboard-home')!;
+  const lightsOf = (seed: number) => {
+    const glow = emptyGlow();
+    appendBakedGlow(glow, house(), 0, 0, 0, 'S', 1, undefined, (...pane) => houseWindow(seed, ...pane));
+    return house().variedPanes.map((pane) => ({ wall: pane.wall, at: glow.thresholds[pane.start] }));
+  };
+
+  it('has four windows on each side and two on the back that can light', () => {
+    const perWall = [0, 1, 2].map((wall) => house().variedPanes.filter((pane) => pane.wall === wall).length);
+    expect(perWall).toEqual([4, 4, 2]);
+    // Back windows look away from the road (-z), side windows to the left and right.
+    const { glow, variedPanes } = house();
+    const spread = (wall: number, axis: number) => {
+      const values = variedPanes.filter((pane) => pane.wall === wall).map((pane) => glow!.positions[pane.start * 3 + axis]);
+      return Math.max(...values) - Math.min(...values);
+    };
+    expect(spread(0, 0)).toBeLessThan(0.1);
+    expect(spread(1, 0)).toBeLessThan(0.1);
+    expect(spread(2, 2)).toBeLessThan(0.1);
+  });
+
+  it('lights at least one window on every such wall of every house, before full night', () => {
+    for (let id = 1; id <= 300; id += 1) {
+      const lights = lightsOf(seedOf(`b${id}`));
+      for (const wall of [0, 1, 2]) expect(lights.some((pane) => pane.wall === wall && pane.at < 0.8), `b${id} wall ${wall}`).toBe(true);
+    }
+  });
+
+  it('differs from house to house, and is always the same for one house', () => {
+    const looks = new Set(Array.from({ length: 40 }, (_, i) => lightsOf(seedOf(`b${i + 1}`)).map((pane) => (pane.at < 1 ? 1 : 0)).join('')));
+    expect(looks.size).toBeGreaterThan(20);
+    expect(lightsOf(seedOf('b7'))).toEqual(lightsOf(seedOf('b7')));
+  });
+
+  it('leaves the front and every other model as they were', () => {
+    const glow = emptyGlow();
+    appendBakedGlow(glow, house(), 0, 0, 0, 'S', 1, undefined, (...pane) => houseWindow(seedOf('b1'), ...pane));
+    const varied = house().variedPanes.reduce((sum, pane) => sum + pane.end - pane.start, 0);
+    expect(glow.thresholds.filter((value) => value === 0.12)).toHaveLength(house().glow!.positions.length / 3 - varied);
+    for (const card of PLACED_CARDS) {
+      const id = modelForCard(card.id)!;
+      if (id !== 'us-clapboard-home') expect(bakedModel(id)!.variedPanes, id).toEqual([]);
+    }
   });
 });

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CommandBus } from './commands';
+import { planRoad, roadCommand } from './roads';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import { buildingWrongZone } from './buildings';
@@ -10,6 +12,10 @@ import {
   advanceBuildingLevels,
   capacityAtLevel,
   buildingCondition,
+  highwayNear,
+  levelInfoOf,
+  levelNews,
+  levelUpDaysFor,
   maxLevelFor,
   resetBuildingLevels,
 } from './levels';
@@ -17,7 +23,7 @@ import { clearLandValue, computeLandValue } from './landValue';
 import { placedCard } from './placedBuildings';
 import type { ModeId, TerrainWorld } from './world';
 
-// Level-up is switched off in the data for the MVP; these tests are about the rule itself, so they turn it on.
+// These tests are about the rule itself, whatever the data's switch says.
 const levelsWere = LEVEL_RULES.levels.enabled;
 beforeAll(() => {
   LEVEL_RULES.levels.enabled = true;
@@ -107,12 +113,12 @@ describe('levels — the ceiling a band allows (buildings.md §19, land-value.md
     expect(capacityAtLevel(house, 3)).toBe(Math.round(one * (1 + LEVEL_RULES.levels.capacityPerLevel * 2)));
   });
 
-  it('levels up after three days beside good ground, and not after two', () => {
+  it('levels up after its own few days beside good ground, and not a day earlier', () => {
     const world = streetWorld();
     const house = home(world, 'h1', 10, 6);
     clearLandValue(world);
 
-    const two = advanceBuildingLevels(world, 2, { day: 2, active: always });
+    const two = advanceBuildingLevels(world, levelUpDaysFor(house) - 1, { day: 2, active: always });
     expect(house.level).toBe(1);
     expect(two.upgraded).toHaveLength(0);
 
@@ -259,7 +265,110 @@ describe('the abandoned state reaches the rest of the city (P-7.3 rule hookup)',
   });
 });
 
-describe('level-up is off for the MVP', () => {
+describe('upgrades switched on (owner request 2026-12-28)', () => {
+  it('is on in the data', () => {
+    expect(levelsWere).toBe(true);
+  });
+
+  it('spreads a street of new homes over several days, never sooner than the rule', () => {
+    const world = streetWorld();
+    for (let i = 0; i < 40; i += 1) home(world, `b${i + 1}`, 3 + i, 5);
+    const perDay: number[] = [];
+    for (let day = 1; day <= 9; day += 1) perDay.push(advanceBuildingLevels(world, 1, { day, active: always }).upgraded.length);
+    expect(perDay.slice(0, 2)).toEqual([0, 0]);
+    expect(perDay.reduce((sum, n) => sum + n, 0)).toBe(40);
+    expect(Math.max(...perDay)).toBeLessThan(16);
+    expect(perDay.filter((n) => n > 0).length).toBeGreaterThan(4);
+  });
+
+  it('never upgrades a placed building, and puts one from an old save back on its card', () => {
+    const world = streetWorld();
+    const placed = home(world, 'h1', 10, 4);
+    placed.cardId = 'cottage';
+    placed.placedBy = 'player';
+    for (let day = 1; day <= 30; day += 1) advanceBuildingLevels(world, 1, { day, active: always });
+    expect(placed.level).toBe(1);
+    expect(levelInfoOf(world, placed, true)).toBeNull();
+    const grown = home(world, 'h2', 14, 4);
+    placed.level = 3;
+    placed.floors = 5;
+    grown.level = 2;
+    expect(resetBuildingLevels(world, true)).toBe(1);
+    expect(placed.floors).toBe(placedCard('cottage')!.floors.default);
+    expect(grown.level).toBe(2);
+  });
+
+  it('drops a level after fourteen days on ground that no longer carries it', () => {
+    const world = streetWorld();
+    const house = home(world, 'h1', 10, 20);
+    house.level = 4;
+    advanceBuildingLevels(world, LEVEL_RULES.levels.downgradeDays - 1, { day: 1, active: always });
+    expect(house.level).toBe(4);
+    const events = advanceBuildingLevels(world, 1, { day: 14, active: always });
+    expect(house.level).toBe(3);
+    expect(events.downgraded).toHaveLength(1);
+  });
+
+  it('lets a factory reach the top only with a highway within a kilometre, whatever its land is worth', () => {
+    const world = streetWorld();
+    const plant = home(world, 'h1', 10, 5);
+    Object.assign(plant, { typeId: 'industry', form: 'workshop', residents: 0 });
+    expect(maxLevelFor(plant, 0)).toBe(2);
+    expect(maxLevelFor(plant, 100)).toBe(2);
+    expect(maxLevelFor(plant, 0, true)).toBe(3);
+    plant.level = 2;
+    expect(levelInfoOf(world, plant, true)?.next).toBe('highway');
+    const reach = LEVEL_RULES.levels.industryHighwayMeters / 8;
+    expect(highwayNear(plant, [{ x: plant.x1 + reach, z: plant.z0 }])).toBe(true);
+    expect(highwayNear(plant, [{ x: plant.x1 + reach + 1, z: plant.z0 }])).toBe(false);
+    const highway = planRoad(world, 'highway', { x: 4, z: 40 }, { x: 30, z: 40 }, {
+      mode: 'sandbox',
+      money: null,
+      residents: 0,
+      day: 1,
+    });
+    expect(highway.allowed, highway.reasonKey ?? '').toBe(true);
+    new CommandBus().execute(roadCommand(world, highway)!);
+    expect(levelInfoOf(world, plant, true)?.next).toBe('time');
+    for (let day = 1; day <= 12; day += 1) advanceBuildingLevels(world, 1, { day, active: always });
+    expect(plant.level).toBe(3);
+  });
+
+  it('stops each type at its own number of floors', () => {
+    const world = streetWorld();
+    const house = home(world, 'h1', 10, 5);
+    house.level = 5;
+    advanceBuildingLevels(world, 14, { day: 14, active: always });
+    expect(house.level).toBe(4);
+    expect(house.floors).toBe(3);
+  });
+
+  it('tells the player what the next level waits for', () => {
+    const world = streetWorld();
+    const house = home(world, 'h1', 10, 5);
+    expect(levelInfoOf(world, house, true)).toMatchObject({ level: 1, top: 5, next: 'time' });
+    expect(levelInfoOf(world, house, false)?.next).toBe('needs');
+    house.level = 2;
+    expect(levelInfoOf(world, house, true)).toMatchObject({ next: 'land', needed: 40 });
+    house.level = 5;
+    expect(levelInfoOf(world, house, true)?.next).toBe('top');
+  });
+
+  it('is announced once for each new level the city reaches', () => {
+    const world = streetWorld();
+    const first = home(world, 'h1', 10);
+    const second = home(world, 'h2', 12);
+    first.level = 2;
+    expect(levelNews(world, [first])).toBe(first);
+    second.level = 2;
+    expect(levelNews(world, [second])).toBeNull();
+    second.level = 3;
+    expect(levelNews(world, [second])).toBe(second);
+    expect(levelNews(world, [])).toBeNull();
+  });
+});
+
+describe('with the switch off', () => {
   it('keeps every building at level 1 and at its own floors while the flag is off', () => {
     LEVEL_RULES.levels.enabled = false;
     try {

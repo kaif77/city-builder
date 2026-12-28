@@ -133,6 +133,18 @@ function waterCells(world: TerrainWorld): Uint8Array {
   return water;
 }
 
+/** Every tile a highway runs over, for the rules that ask how far away the nearest one is. */
+export function highwayTiles(world: TerrainWorld): Array<{ x: number; z: number }> {
+  let any = false;
+  for (const edge of world.roads.edges.values()) any ||= edge.typeId === 'highway';
+  if (!any) return [];
+  const tiles: Array<{ x: number; z: number }> = [];
+  highwayCells(world).forEach((on, index) => {
+    if (on) tiles.push({ x: index % world.size, z: Math.floor(index / world.size) });
+  });
+  return tiles;
+}
+
 /** A cell grid of the road cells that carry a highway (`land-value.md` §2 and §17). */
 function highwayCells(world: TerrainWorld): Uint8Array {
   const size = world.size;

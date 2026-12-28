@@ -10,12 +10,15 @@ const ONE: Record<string, string> = {
   children: 'child',
   cities: 'city',
   buses: 'bus',
+  factories: 'factory',
+  policies: 'policy',
 };
 const COUNTED = [
   'tiles', 'days', 'residents', 'cells', 'buildings', 'homes', 'places', 'points', 'jobs', 'floors', 'loans',
   'parks', 'visitors', 'ruins', 'minutes', 'pieces', 'pylons', 'streets', 'years', 'spaces', 'riders', 'months',
   'saves', 'letters', 'stages', 'roads', 'lanes', 'trees', 'tonnes', 'pupils', 'plots', 'likes', 'reposts',
   'advisors', 'signals', 'landmarks', 'cards', 'stops', 'lots', 'cars', 'trips', 'hours', 'seats', 'metres',
+  'shops', 'offices', 'plants',
 ];
 for (const noun of COUNTED) ONE[noun] = noun.slice(0, -1);
 

@@ -51,6 +51,7 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Road crossing a zone: zone cells under the road are cleared; buildings are not.
 - Road along a riverbank with partial water cells: becomes an embankment (cost × 1.3) if water depth < 1 m, else bridge.
 - Two roads overlapping along the same line: merge into one with the higher type.
+- A road is drawn only on the tiles it claims, so a hole left by the bulldozer shows at its full size (owner request 2026-12-28).
 - Ending a road in the middle of nowhere: allowed (dead end); turnaround added if length > 64 m.
   - **OWNER DECISION 2026-11-15 (replaces the 64 m limit):** every dead end gets a turning circle, whatever its length. A click without a drag shows `msg.roads.tooShort`. Built in steps 2.2a (message) and 2.5 (turning circle). See DECISIONS 2026-11-15.
   - **OWNER DECISION 2026-11-15:** a new road not joined to the city network shows a "not linked to the city" warning (new key, own wording) in the pill but still builds. New cities start with a road built from the map's `edgeConnections`. Step 2.6.

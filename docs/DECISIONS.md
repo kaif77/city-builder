@@ -1,5 +1,92 @@
 # Decisions
 
+## 2026-12-28 — Upgrades switched on, automatic
+
+Owner: "Switch on automatic", with the balance retested and each level looking different. Replaces the decision of 2026-11-20.
+
+- **Zoned buildings only.** A placed building keeps the model and capacity its card promised.
+- **A few days apart.** A level takes 3 days plus 0 to 6 of the building's own (`growthSpreadDays`), so a street does not change at once.
+- **Levels can be lost** after 14 days without the building's needs, and now also after 14 days on ground too poor for the level
+  (`buildings.md` §20).
+- **Industry follows its own rule.** Its smoke takes its land value to 0, so it could never pass level 2. As `buildings.md` §19 says, level 3
+  asks for a highway within 1 km (`industryHighwayMeters`).
+- **Not built from the §19 table:** separate needs for schools, parks, transit, customers and educated workers. They count only through
+  land value. Buying an upgrade early is not built either.
+- **Looks** (`src/render/levelLook.ts`): 2 painted corners and flower beds, plus a sign, roof garden or vents; 3 stone foot, lamps, and a
+  balcony, solar panels, flags or water tower; 4 (homes) turret or top storey; 5 (homes) second turret, or crown and mast.
+- **Told once.** The notice appears the first time the city reaches a level. A building's card shows its level and what it waits for.
+- **Balance, 50 years, sample city:** 1,320 people and 7,745 a day (all level 2), against 825 and 5,949 with upgrades off. Steady from about day 30.
+  With every home at level 5: 2,475 people and 6,400 a day. More people need more power, water, sewage and garbage room.
+- **`hash01` has its own file:** the new shapes had joined an old import loop, and the built game stopped at start-up. Unit tests did not see it.
+
+## 2026-12-28 — The detached house lights its back and side windows
+
+Owner request: "back and side windows of the detached house only, varied per house". From behind, a full and powered house looked dark.
+
+- **Each placed detached house lights its own mix** of its ten back and side windows, about half of them, one by one after dusk.
+  The mix is worked out from the house's id, so it is the same every night and nothing is saved.
+- **Every one of those three walls has at least one lit window.** The front and the porch lamp are unchanged.
+- **Empty, abandoned or unpowered houses stay dark**, as before. Other placed buildings are unchanged.
+- A wall in a model is marked with `userData.variedLights`; `houseWindow` in `nightLights.ts` decides. `buildingModels.ts` may import
+  only types from `nightLights.ts`: a real import makes a loop that crashes the game while it loads, and unit tests do not see it.
+
+## 2026-12-28 — Zoned homes get porches, doors, garages and gardens
+
+Owner request: "make the zoned homes look better like the placed ones and enable upgrade options later".
+
+- **Our own light shapes, not the placed models** (`src/render/homeShapes.ts`). A placed model has 2,400 to 4,500 triangles and fits
+  two plot sizes; a grown home has about 215 to 250 and fits every plot from 1×1 to 4×4. The home's own number picks its look.
+- **A finished home is kept, not worked out again** on every change in the city. Redrawing 3,000 buildings takes 0.19 s, was 0.77 s.
+- **A plot faces its own street** (`lots.ts → frontageOf`). A road tile at the plot's corner used to win, so homes on north–south
+  streets were turned sideways. Homes in older saves are turned when the city loads; hand-placed ones keep their side.
+- **Marker and pegs go when the builders come.** They used to stay, hidden inside the box houses.
+- **Steep plots** (more than 1.2 m from corner to corner) get a foundation but no garden.
+- **Shops, offices and industry too** (same day, owner: "make the zoned shops, offices and factories look better too";
+  `src/render/workShapes.ts`): shops with awnings, malls with a glass entrance, office blocks with fins, stepped towers, workshops
+  with roller doors, factories with ridged roofs, chimneys and tanks. Signs stay blank. Under 420 triangles each. Redrawing
+  3,000 buildings: 0.06 s, was 0.48 s in the same run; the first drawing after loading a city is slower, 1.0 s, was 0.5 s.
+- **Upgrades stay off** (owner decision 2026-11-20, `balance.json → buildings.levels.enabled`); the owner wants them later.
+
+## 2026-12-28 — Homes appear a few at a time, and zoning stays free
+
+Owner request: "make the homes appear gradually". Every ready plot used to start building at the same moment.
+
+- **Each zone type starts a few plots a day**: (8 + half of the waiting plots), times 0.4 at no demand up to 1 at full demand
+  (`buildings.json → startPace`; numbers assumed, owner to confirm). Shops, offices and industry follow the same rule.
+- **The first plot starts at once**, so the player sees that zoning worked. Waiting never saves up starts.
+- **Order:** the street side first, then the plots nearest the city's start, slightly mixed. The same city always gives the same order.
+- **Nothing is saved.** Loading a city only means its next plot starts straight away. Old saves need no change.
+- **Waiting plots are staked out** with pegs and string next to the existing marker, until their builders come.
+- **Zoning and grown buildings stay free.** Checked in the reference's money mode, played with the owner's agreement: painting
+  cost nothing, two houses then grew and nothing was charged; only things placed by hand were paid for. Notes:
+  `docs/reviews/zoning-growth-vs-reference.md`. **Kept different on purpose:** there a plot waits for power and water before it
+  is built; ours is built first and stands empty (owner decision 2026-11-17).
+
+## 2026-12-28 — A broken road is plain to see, and the supply cards name it
+
+Owner request: "Draw breaks clearly and make the power message name and show the break." In the owner's city one missing street
+tile left seven houses dark while the plant made 64 MW of the 4 needed; the road looked whole and the card blamed the distance.
+
+- **A road is never drawn outside the tiles it claims.** A loose end was always drawn half a tile longer, which closed a
+  one-tile hole from both sides. A road that ends mid-tile still reaches the far edge of its tile.
+- **A gap is up to 3 missing tiles** (`buildings.json → roadGap.maxTiles`; assumed, owner to confirm) in front of a loose road
+  end, on free dry ground, where joining brings the utility. Streets that only run side by side are not a break.
+- **Power, water and garbage use it.** Sewage does not need a road to reach a building, so it is never blamed on one.
+- **The card offers "Show the gap" instead of "Build"**: another plant would not help. When the plants are also full, the
+  checklist says that first. With two gaps in a row, the one nearer the building is named first.
+- **A red pin stands over the hole** while it leaves a building without something. On a phone the card closes to show it.
+
+## 2026-12-28 — The budget says how many, and which
+
+Owner: the budget "only shows the total and not from how many". Approved: counts, lists that open with Show, a Services line.
+
+- **Every Overview line shows its count**, and a click opens the list behind it, biggest first (`engine/budgetLines.ts`).
+  Amounts come from the functions the books use, so a list adds up to its line; a test checks this at full and half funding.
+- **What pays or costs nothing is listed apart with the reason**: empty, abandoned, being built, no street, switched off.
+- **Show flies to the next one and lights up its tiles.** On a wide screen the budget stays open beside it; on a phone it closes.
+- **Services were charged but had no line.** They have one now. No price or tax changed.
+- Tourism, trade and the grant stay plain lines: no single building stands behind them.
+
 ## 2026-12-28 — Fair supply, map pins, cards that help, early money
 
 Owner request: "Build all four. Fair supply first, then map pins, better cards and early money." The comparison behind it is

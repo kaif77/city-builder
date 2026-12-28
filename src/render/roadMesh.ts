@@ -24,10 +24,14 @@ const STEP = 3;
 const CAP_LIFT = 0.01;
 /**
  * A free road end is drawn half a cell past its last point, so the surface reaches the far edge of
- * its end tile instead of stopping in the middle of it (owner report 2026-11-15). A joined end is
- * not extended: the join patch there fills the corner.
+ * its end tile instead of stopping in the middle of it (owner report 2026-11-15). It never leaves the
+ * tiles the road claims: a bulldozed road ends at a tile's edge already, and going on from there closed
+ * a one-tile hole from both sides, so a broken road looked whole (owner report 2026-12-28). A joined end
+ * is not extended: the join patch there fills the corner.
  */
 const END_EXTENSION = 0.5;
+/** How finely the way to the edge of the end tile is measured, in metres. */
+const END_STEP = 0.05;
 /** How many segments a roundabout ring and its island are drawn with. */
 const RING_SEGMENTS = 40;
 /** How far the crosswalk paint floats above the road, so the two never flicker. */
@@ -364,19 +368,28 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const tailNode = lowIsFrom ? edge.to : edge.from;
     const startFree = meeting(headNode) < 2;
     const endFree = meeting(tailNode) < 2;
+    /** A free end carried on to the edge of the tiles this road claims, half a cell at most. */
+    const extended = (end: { x: number; z: number }, inner: { x: number; z: number }, length: number) => {
+      const dx = (end.x - inner.x) / length;
+      const dz = (end.z - inner.z) / length;
+      // Both sides of the line are asked: a two-cell road runs along the seam between its cells.
+      const claimed = (d: number) =>
+        [-0.2, 0.2].some((side) => {
+          const x = Math.floor((end.x + dx * d - dz * side) / m);
+          const z = Math.floor((end.z + dz * d + dx * side) / m);
+          return world.inBounds(x, z) && edge.cells.includes(world.cellIndex(x, z));
+        });
+      let reach = 0;
+      while (reach + END_STEP <= END_EXTENSION * m + 1e-6 && claimed(reach + END_STEP / 2)) reach += END_STEP;
+      return reach > 0 ? [{ x: end.x + dx * reach, z: end.z + dz * reach }] : [];
+    };
     const stations: Array<{ x: number; z: number }> = [];
     if (startFree) {
-      stations.push({
-        x: head.x + ((head.x - second.x) / startLength) * END_EXTENSION * m,
-        z: head.z + ((head.z - second.z) / startLength) * END_EXTENSION * m,
-      });
+      stations.push(...extended(head, second, startLength));
     }
     stations.push(...path);
     if (endFree) {
-      stations.push({
-        x: tail.x + ((tail.x - beforeTail.x) / endLength) * END_EXTENSION * m,
-        z: tail.z + ((tail.z - beforeTail.z) / endLength) * END_EXTENSION * m,
-      });
+      stations.push(...extended(tail, beforeTail, endLength));
     }
 
     // A straight road arrives as just its two ends (edgePath only samples curves). Drawn as one

@@ -59,33 +59,30 @@ function shapeHash(seed: number, x: number, z: number, value: number): number {
   return h >>> 0;
 }
 
-function frontageOf(
+/**
+ * The road a plot faces: the nearest one straight across from a side of it. A road that only passes a corner
+ * (the end of a side street, or the tile beside a plot on a north–south street) counts when nothing else is in
+ * reach: it gives access, but no home should turn its door to it while its own street runs past.
+ */
+export function frontageOf(
   world: TerrainWorld,
   x0: number,
   z0: number,
   x1: number,
   z1: number,
 ): LotFrontage | null {
+  const isRoad = (x: number, z: number) => world.inBounds(x, z) && world.roadCells.has(world.cellIndex(x, z));
   const reach = ZONE_RULES.maxDepthCells;
-  for (let d = 1; d <= reach; d += 1) {
-    const left = x0 - d;
-    const right = x1 + d;
-    const top = z0 - d;
-    const bottom = z1 + d;
-    for (let x = left; x <= right; x += 1) {
-      if (world.inBounds(x, top) && world.roadCells.has(world.cellIndex(x, top))) {
-        return { x, z: top, edge: 'N' };
+  for (const corners of [false, true]) {
+    for (let d = 1; d <= reach; d += 1) {
+      const more = corners ? d : 0;
+      for (let x = x0 - more; x <= x1 + more; x += 1) {
+        if (isRoad(x, z0 - d)) return { x, z: z0 - d, edge: 'N' };
+        if (isRoad(x, z1 + d)) return { x, z: z1 + d, edge: 'S' };
       }
-      if (world.inBounds(x, bottom) && world.roadCells.has(world.cellIndex(x, bottom))) {
-        return { x, z: bottom, edge: 'S' };
-      }
-    }
-    for (let z = top + 1; z < bottom; z += 1) {
-      if (world.inBounds(left, z) && world.roadCells.has(world.cellIndex(left, z))) {
-        return { x: left, z, edge: 'W' };
-      }
-      if (world.inBounds(right, z) && world.roadCells.has(world.cellIndex(right, z))) {
-        return { x: right, z, edge: 'E' };
+      for (let z = z0 - more; z <= z1 + more; z += 1) {
+        if (isRoad(x0 - d, z)) return { x: x0 - d, z, edge: 'W' };
+        if (isRoad(x1 + d, z)) return { x: x1 + d, z, edge: 'E' };
       }
     }
   }

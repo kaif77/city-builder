@@ -54,10 +54,10 @@ describe('the four meters', () => {
 
 describe('a building card', () => {
   const row = (over: Partial<BuildingSupplyRow>): BuildingSupplyRow => ({
-    kind: 'power', ok: true, reason: 'ok', used: 4.2, made: 4, hasSource: true, nearestTiles: 50, ...over,
+    kind: 'power', ok: true, reason: 'ok', used: 4.2, made: 4, hasSource: true, nearestTiles: 50, gap: null, gapTiles: 0, ...over,
   });
   const info: BuildingSupplyInfo = {
-    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0,
+    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0, level: null,
     rows: [
       row({ ok: false, reason: 'full' }),
       row({ kind: 'water', ok: false, reason: 'reach' }),
@@ -65,13 +65,34 @@ describe('a building card', () => {
       row({ kind: 'garbage', ok: false, reason: 'building' }),
     ],
   };
-  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2 }] };
+  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2, broken: null }] };
   const panel = (over: Partial<Parameters<typeof SupplyPanel>[0]> = {}) => (
     <SupplyPanel
       view={{ kind: 'building', info }} checklist={checklist} sandbox={false} formatMoney={money}
-      onBuild={nothing} onShow={nothing} onNext={nothing} onClose={nothing} {...over}
+      onBuild={nothing} onShow={nothing} onNext={nothing} onShowGap={nothing} onClose={nothing} {...over}
     />
   );
+
+  it('names a broken road and shows it, instead of offering another plant', () => {
+    const onShowGap = vi.fn();
+    const gap = { tiles: [{ x: 29, z: 70 }] };
+    const cut = { ...info, rows: [row({ ok: false, reason: 'gap', gap, gapTiles: 7 }), row({ kind: 'garbage', ok: false, reason: 'gap', gap, gapTiles: 1 })] };
+    const { rerender } = render(panel({ view: { kind: 'building', info: cut }, onShowGap }));
+    expect(screen.getByTestId('supply-brow-power').textContent).toContain('The road is broken 7 tiles from here, so power cannot pass. Draw road over the missing 1 tile.');
+    expect(screen.getByTestId('supply-brow-garbage').textContent).toContain('broken 1 tile from here, so trucks cannot pass');
+    expect(screen.queryByTestId('supply-fix-power')).toBeNull();
+    fireEvent.click(screen.getByTestId('supply-gap-power'));
+    expect(onShowGap).toHaveBeenCalledWith(gap);
+    const list = (short: number): Checklist => ({ built: 9, allGood: false, rows: [{ kind: 'power', missing: 7, next: true, supply: 64, demand: 4, short, broken: { gap, buildings: 7 } }] });
+    rerender(panel({ view: { kind: 'checklist' }, checklist: list(0), onShowGap }));
+    expect(screen.getByTestId('supply-row-power').textContent).toContain('The road is broken and cuts off 7 buildings.');
+    expect(screen.getByTestId('supply-gap-power').className).toBe('primary');
+    expect(screen.getByTestId('supply-build-power').className).toBe('');
+    // Full plants come first: joining the road would not help yet.
+    rerender(panel({ view: { kind: 'checklist' }, checklist: list(3), onShowGap }));
+    expect(screen.getByTestId('supply-row-power').textContent).toContain('Your plants are full');
+    expect(screen.queryByTestId('supply-gap-power')).toBeNull();
+  });
 
   it('gives the real reason for each utility, and the money', () => {
     render(panel());
@@ -82,6 +103,16 @@ describe('a building card', () => {
     expect(screen.getByTestId('supply-brow-garbage').textContent).toContain('going up');
     expect(screen.getByTestId('supply-people').textContent).toBe('0 of 6');
     expect(screen.getByTestId('supply-tax')).toBeTruthy();
+  });
+
+  it('says its level and what the next one waits for, and nothing for a placed building', () => {
+    const { rerender } = render(panel());
+    expect(screen.queryByTestId('supply-level')).toBeNull();
+    const level = { level: 2, top: 5, next: 'land' as const, landValue: 31, needed: 40 };
+    rerender(panel({ view: { kind: 'building', info: { ...info, level } } }));
+    expect(screen.getByTestId('supply-level').textContent).toMatch(/Level 2 of 5.*reaches 40.*it is 31/);
+    rerender(panel({ view: { kind: 'building', info: { ...info, level: { ...level, level: 5, next: 'top' } } } }));
+    expect(screen.getByTestId('supply-level').textContent).toMatch(/Level 5 of 5/);
   });
 
   it('goes on to the next building with the same trouble', () => {

@@ -14,6 +14,8 @@ reaches it (§20a). Choosing power sources is a trade-off between cost, output a
   **Changed 2026-12-28 (owner: "Fair supply first"):** the farthest rule above no longer holds. The oldest buildings are served first and the newest wait, so nothing
   built later can switch off a building that works. Use is 0.02 MW a resident and 0.017 MW a job; plants cost upkeep only while running.
 - Output varies: solar by daylight/season/cloud, wind by weather (±40 %), hydro needs a river or dam site.
+- **Broken road** (owner request 2026-12-28): when up to 3 missing road tiles are what cuts a building off, its card and the
+  checklist say so and "Show the gap" flies there; a red pin marks the hole (`src/engine/roadGaps.ts`). Water and garbage do the same.
 - HUD meter: "supply / demand MW"; power layer shows networks (coloured = working, grey dashes = disconnected).
 - **Never blocks building** (owner decision 2026-11-17): a building with no power is built normally, then sits
   **inactive** — no residents move in, no jobs, no tax, no production — and turns active by itself when supply
@@ -80,6 +82,7 @@ Plants per kind, pylons, substations (3 LODs), animated turbines.
 ## 17. Testing
 - Given a wind turbine (4 MW) and 10 houses (0.3 MW each), Then all powered.
 - Given demand > supply, Then the farthest buildings go dark first. **Changed 2026-12-28 (owner: "Fair supply first"):** the newest go dark first.
+- Given one road tile is missing between plant and house, Then the card names the gap, a pin marks it, and joining the road brings power (`roadGaps.test.ts`, `supply.spec.ts`).
 - Given a building without supply, Then a pin with the utility's symbol stands over it at one screen size, joined with near ones when far away.
 - Given fog or dark skies cut a plant, Then the player is warned beforehand and the building's card names the weather.
 - Per variant, Given placement, Then output/pollution/upkeep match the table; hydro off-river refused.

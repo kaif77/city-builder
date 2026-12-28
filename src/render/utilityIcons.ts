@@ -10,3 +10,6 @@ export const UTILITY_MARK: Record<UtilityCategoryId, { path: string; color: stri
   sewage: { path: 'M3 4h7v4h7a4 4 0 0 1 4 4v3h-6v-2H8a5 5 0 0 1-5-5ZM15 17h6v3h-6Z', color: '#7a5636' },
   garbage: { path: 'M4 6h5V4h6v2h5v2.5H4ZM5.5 10h13L17.5 21h-11Z', color: '#4d6b45' },
 };
+
+/** The mark of a broken road: two road ends with a hole between them. White on red, so it is never taken for a utility. */
+export const BREAK_MARK = 'M1.5 7.5h8L7 12l2.5 4.5h-8ZM22.5 7.5h-8L17 12l-2.5 4.5h8Z';

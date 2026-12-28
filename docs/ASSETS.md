@@ -113,7 +113,10 @@ replaced or altered by this phase. Building thumbnails under `public/thumbs/` st
 phase baked from those models.
 | Landmark cards wired to their models (2026-11-20): Founders' Monument, Clock Dome Courthouse, Rail Depot, Marquee Theater (Hometown Stadium was already mapped) | `src/data/cardModels.json`, `src/render/landmarkMesh.ts`, thumbs `public/thumbs/{monument,courthouse,depot,theater}.png` | Models approved 2026-11-14 (already listed above); thumbnails baked from them by `scripts/gen-thumbs.mjs` | Ours (4BEX) | No new art; the old box shapes stay in `landmarkMesh.ts` only as a fallback. |
 | Walker character (four looks) | `src/render/exploreMesh.ts`, `src/data/explore.json` | Ours (4BEX) | Boxes and spheres built in code, coloured from our own hex values. No model or texture files. |
-| Utility pins and meter symbols (bolt, drop, pipe, bin) | `src/render/utilityIcons.ts`, `src/render/supplyPins.ts` | Ours (4BEX) | Four own vector paths, drawn on a canvas for the map and as SVG in the top bar. |
+| Utility pins and meter symbols (bolt, drop, pipe, bin) and the broken-road pin | `src/render/utilityIcons.ts`, `src/render/supplyPins.ts` | Ours (4BEX) | Five own vector paths, drawn on a canvas for the map and as SVG in the top bar. |
+| Zoned homes: houses, terraces, flats and their gardens | `src/render/homeShapes.ts`, `src/render/buildingMesh.ts` | Ours (4BEX) | Boxes, simple roofs and six-sided plants built in code; our own colours. No model or texture files. |
+| Zoned shops, malls, offices, towers, workshops and factories | `src/render/workShapes.ts` | Ours (4BEX) | Boxes, simple roofs and eight-sided drums built in code; blank signs, our own colours. No model or texture files. |
+| Upgrade details (turrets, signs, roof gardens, solar panels, water towers) | `src/render/levelLook.ts` | Ours (4BEX) | Boxes, drums and cones built in code; blank signs. No model or texture files. |
 | Traffic lights (post, head, three lamps) | `src/render/signalMesh.ts` | Ours (4BEX) | Plain cylinders and a box, instanced. |
 | Player car (six cars) | `src/render/exploreMesh.ts` | Ours (4BEX) | The same drawn vehicle bodies the traffic uses (`vehicleMesh.ts`) with a colour choice. |
 | Footsteps and engine sounds | `src/audio/effects.ts` | Ours (4BEX) | Short oscillator tones built at play time; no sample files. |

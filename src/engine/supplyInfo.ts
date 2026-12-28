@@ -1,6 +1,8 @@
 import buildingData from '../data/buildings.json';
 import { taxOf, upkeepOf } from './budget';
 import type { BuildingRecord } from './buildings';
+import { levelInfoOf, needsMet, type LevelInfo } from './levels';
+import { supplyGaps, worstGap, type RoadGap } from './roadGaps';
 import { placedCard, placedCapacity } from './placedBuildings';
 import {
   powerByWeather,
@@ -35,6 +37,8 @@ export interface ChecklistRow {
   demand: number;
   /** How much more is needed, or 0 when the plants could serve everyone and only the reach is wrong. */
   short: number;
+  /** The broken road that cuts off the most buildings, and how many it cuts off. */
+  broken: { gap: RoadGap; buildings: number } | null;
 }
 
 export interface Checklist {
@@ -59,7 +63,7 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
     if (next) nextSet = true;
     const supply = kind === 'garbage' ? report.garbage.capacity : report[kind].supply;
     const demand = kind === 'garbage' ? report.garbage.produced : report[kind].demand;
-    return { kind, missing: missing[kind], next, supply, demand, short: Math.max(0, demand - supply) };
+    return { kind, missing: missing[kind], next, supply, demand, short: Math.max(0, demand - supply), broken: missing[kind] > 0 ? worstGap(world, kind) : null };
   });
   return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: !nextSet };
 }
@@ -146,15 +150,18 @@ export function housesServed(card: UtilityCard): number | null {
 
 /**
  * Why a building goes without: `none` no plant at all, `building` one is going up, `noRoad` the plants
- * have no street to run on, `full` it is reached but newer than the supply goes, `weather` the same but
- * only for today, `reach` too far.
+ * have no street to run on, `full` it is reached but newer than the supply goes, `weather` the same but only for today, `gap` a road
+ * runs there but is broken on the way, `reach` too far.
  */
-export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'reach';
+export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'gap' | 'reach';
 
 function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityCategoryId, id: string): SupplyReason {
   if (!report[kind].unserved.includes(id)) return 'ok';
   const plants = world.utilities.filter((record) => record.categoryId === kind);
-  if (plants.some((record) => record.state === 'running')) return report[kind].waiting.includes(id) ? 'full' : 'reach';
+  if (plants.some((record) => record.state === 'running')) {
+    if (report[kind].waiting.includes(id)) return 'full';
+    return kind !== 'sewage' && supplyGaps(world)[kind].has(id) ? 'gap' : 'reach';
+  }
   if (plants.some((record) => record.state === 'constructing')) return 'building';
   return plants.length > 0 ? 'noRoad' : 'none';
 }
@@ -170,6 +177,9 @@ export interface BuildingSupplyRow {
   hasSource: boolean;
   /** Tiles to the nearest running plant of this kind (null when there is none). */
   nearestTiles: number | null;
+  /** The break in the road to join, when that is the reason, and how far from the building it is. */
+  gap: RoadGap | null;
+  gapTiles: number;
 }
 
 export interface BuildingSupplyInfo {
@@ -185,6 +195,8 @@ export interface BuildingSupplyInfo {
   /** What it pays and costs a day right now. */
   tax: number;
   upkeep: number;
+  /** Its level and what the next one waits for; null for a building that never upgrades. */
+  level: LevelInfo | null;
 }
 
 function centre(record: { x0: number; z0: number; x1: number; z1: number }) {
@@ -216,11 +228,15 @@ export function buildingSupplyInfo(world: TerrainWorld, building: BuildingRecord
     capacity: building.capacity,
     tax: taxOf(world, building),
     upkeep: upkeepOf(building),
+    level: levelInfoOf(world, building, needsMet(world, building, () => !(report.byBuilding[building.id]?.inactive ?? false))),
     rows: CHECKLIST_ORDER.map((kind) => {
       const why = supplyReason(world, report, kind, building.id);
       const reason = why === 'full' && usage.get(kind)?.weather ? 'weather' : why;
+      const gap = reason === 'gap' && kind !== 'sewage' ? (supplyGaps(world)[kind].get(building.id) ?? null) : null;
       return {
         kind,
+        gap,
+        gapTiles: gap ? Math.max(1, Math.round(Math.hypot(gap.tiles[0].x + 0.5 - from.x, gap.tiles[0].z + 0.5 - from.z))) : 0,
         ok: reason === 'ok',
         reason,
         used: usage.get(kind)?.used ?? 0,

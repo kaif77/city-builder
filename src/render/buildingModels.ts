@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import manifest from '../data/americanModels.json';
 import motion from '../data/motion.json';
 import { americanModels } from '../models/american';
+// Types only: `nightLights.ts` needs this file while it loads, so a real import here would crash the game.
 import type { GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
 
@@ -56,6 +57,19 @@ export interface BakedModel extends MeshData {
   offset: { x: number; z: number };
   /** The model's own night lights (lamps, lit windows), in the same model space; null when it has none. */
   glow: MeshData | null;
+  /**
+   * The lit windows that differ from house to house: a wall marked `userData.variedLights` in the
+   * model gives one entry per window, as a range of `glow` vertices. Empty for every other model.
+   */
+  variedPanes: VariedPane[];
+}
+
+export interface VariedPane {
+  /** Which marked wall it is on, counted from 0. */
+  wall: number;
+  /** First `glow` vertex, and one past the last. */
+  start: number;
+  end: number;
 }
 
 /**
@@ -148,6 +162,12 @@ function isPartOf(node: THREE.Object3D, names: readonly string[]): boolean {
   return false;
 }
 
+/** The marked wall a mesh stands on, or null. */
+function variedWallOf(node: THREE.Object3D): THREE.Object3D | null {
+  for (let at: THREE.Object3D | null = node; at; at = at.parent) if (at.userData.variedLights) return at;
+  return null;
+}
+
 /** Copy one model's triangles out of its materials and into one vertex-coloured buffer. */
 function bakeModel(modelId: string): BakedModel | null {
   const definition = americanModels[modelId];
@@ -166,6 +186,8 @@ function bakeModel(modelId: string): BakedModel | null {
   const glowNormals: number[] = [];
   const glowColors: number[] = [];
   const glowIndices: number[] = [];
+  const variedPanes: VariedPane[] = [];
+  const variedWalls: THREE.Object3D[] = [];
   const vertex = new THREE.Vector3();
   const normal = new THREE.Vector3();
   let minX = Infinity;
@@ -212,6 +234,7 @@ function bakeModel(modelId: string): BakedModel | null {
     const groups =
       geometry.groups.length > 0 ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
 
+    const glowStart = glowPositions.length / 3;
     for (const group of groups) {
       const material = materials[group.materialIndex ?? 0] ?? materials[0];
       if (!material || material.visible === false) continue;
@@ -259,6 +282,12 @@ function bakeModel(modelId: string): BakedModel | null {
         }
       }
     }
+    const glowEnd = glowPositions.length / 3;
+    const wall = glowEnd > glowStart ? variedWallOf(mesh) : null;
+    if (wall) {
+      if (!variedWalls.includes(wall)) variedWalls.push(wall);
+      variedPanes.push({ wall: variedWalls.indexOf(wall), start: glowStart, end: glowEnd });
+    }
   });
 
   if (indices.length === 0) return null;
@@ -295,6 +324,7 @@ function bakeModel(modelId: string): BakedModel | null {
             indices: new Uint32Array(glowIndices),
           }
         : null,
+    variedPanes,
   };
 }
 
@@ -425,7 +455,8 @@ function appendBakedGeometry(
 /**
  * Append a model's own night lights to the glow buffer, in the same place and turn as its body.
  * They come on just after the street lamps, so a placed building's windows and signage light with
- * the rest of the city (day-night §2).
+ * the rest of the city (day-night §2). `paneAt` gives each window on a marked wall its own switch-on
+ * point (`houseWindow` in `nightLights.ts`), so every house lights a different mix.
  */
 export function appendBakedGlow(
   target: GlowBuffers | undefined,
@@ -436,10 +467,20 @@ export function appendBakedGlow(
   front: string | null,
   scale: number,
   threshold = 0.12,
+  paneAt?: (wall: number, index: number, count: number) => number,
 ): void {
   if (!target || !baked.glow) return;
   const before = target.positions.length / 3;
   appendBakedGeometry(target, baked.glow, baked, x, base, z, front, scale);
   const added = target.positions.length / 3 - before;
+  const first = target.thresholds.length;
   for (let i = 0; i < added; i += 1) target.thresholds.push(threshold);
+  if (!paneAt) return;
+  const walls = new Map<number, VariedPane[]>();
+  for (const pane of baked.variedPanes) walls.set(pane.wall, [...(walls.get(pane.wall) ?? []), pane]);
+  for (const [wall, panes] of walls) {
+    panes.forEach((pane, index) => {
+      target.thresholds.fill(paneAt(wall, index, panes.length), first + pane.start, first + pane.end);
+    });
+  }
 }

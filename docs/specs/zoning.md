@@ -17,6 +17,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
   **CORRECTED 2026-11-17 (owner):** utilities are needed to **operate**, never to build. A lot therefore never
   waits for power, water or sewage; its building finishes and only then sits inactive until supply arrives
   ([power](../specs/power.md) §20a). Road access and demand are the only conditions on a lot.
+- When the conditions hold, lots start a few at a time (owner request 2026-12-28; see [buildings](buildings.md) §2).
 - Painting cost: `zoning.costPerCell` = 0 in v1 (PROPOSED: zoning is free; buildings pay for themselves).
 - Live counter: "Zone: 12 tiles · Homes · European".
 

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { BuildingSupplyInfo, Checklist, PlantInfo } from '../engine/supplyInfo';
 import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
+import type { RoadGap } from '../engine/roadGaps';
 import type { UtilityCategoryId } from '../engine/utilities';
 
 export type SupplyView =
@@ -15,6 +16,8 @@ interface Props {
   onShow: (kind: UtilityCategoryId) => void;
   /** Fly to the next building that lacks this utility and open its card. */
   onNext: (kind: UtilityCategoryId) => void;
+  /** Fly to the break in a road, with the card still open. */
+  onShowGap: (gap: RoadGap) => void;
   formatMoney: (value: number) => string;
   /** Sandbox has no money, so the card leaves tax and upkeep out. */
   sandbox: boolean;
@@ -29,7 +32,7 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMoney, sandbox, onClose }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -73,7 +76,9 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMo
                       ? ` · ${
                           row.short > 0
                             ? t(`supply.short.${row.kind}`, { n: Math.ceil(row.short) })
-                            : t(`supply.why.${row.kind}`)
+                            : row.broken
+                              ? t('supply.broken', { n: row.broken.buildings })
+                              : t(`supply.why.${row.kind}`)
                         }`
                       : ''}
                   </span>
@@ -85,7 +90,12 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMo
                   {row.next ? <span className="supply-next">{t('supply.next')}</span> : null}
                 </span>
                 <span className="supply-actions">
-                  <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
+                  {row.broken && row.short <= 0 ? (
+                    <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-gap-${row.kind}`} onClick={() => row.broken && onShowGap(row.broken.gap)}>
+                      {t('supply.showGap')}
+                    </button>
+                  ) : null}
+                  <button type="button" className={row.next && (!row.broken || row.short > 0) ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
                     {t('supply.build')}
                   </button>
                   {row.missing > 0 ? (
@@ -133,6 +143,12 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMo
               {t(`supply.building.${view.info.state}`)}
             </p>
           ) : null}
+          {view.info.level ? (
+            <p className="zone-note" data-testid="supply-level" data-level={view.info.level.level}>
+              <strong>{t('supply.level.now', { level: view.info.level.level, top: view.info.level.top })}</strong>{' '}
+              {t(`supply.level.${view.info.level.next}`, { now: view.info.level.landValue, needed: view.info.level.needed })}
+            </p>
+          ) : null}
           {view.info.inactive ? (
             <p className="zone-note bad" data-testid="supply-inactive">
               {t('supply.inactive')}
@@ -152,9 +168,15 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMo
                 </span>
                 {!row.ok ? (
                   <span className="supply-actions">
-                    <button type="button" data-testid={`supply-fix-${row.kind}`} onClick={() => onBuild(row.kind)}>
-                      {t('supply.build')}
-                    </button>
+                    {row.gap ? (
+                      <button type="button" className="primary" data-testid={`supply-gap-${row.kind}`} onClick={() => row.gap && onShowGap(row.gap)}>
+                        {t('supply.showGap')}
+                      </button>
+                    ) : (
+                      <button type="button" data-testid={`supply-fix-${row.kind}`} onClick={() => onBuild(row.kind)}>
+                        {t('supply.build')}
+                      </button>
+                    )}
                   </span>
                 ) : null}
               </li>
@@ -208,6 +230,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMo
 
 /** Why this building goes without, in one plain sentence: the reason the solve gives, not a guess. */
 function reasonOf(row: BuildingSupplyRow, t: (key: string, vars?: Record<string, unknown>) => unknown): string {
+  if (row.gap) return String(t(`supply.gap.${row.kind}`, { away: row.gapTiles, n: row.gap.tiles.length }));
   if (row.reason === 'reach') return String(t('supply.notReached', { n: row.nearestTiles ?? 0 }));
   if (row.reason === 'full' || row.reason === 'weather') {
     const amount = t(`supply.amount.${row.kind}`, { used: supplyNumber(row.used), made: supplyNumber(row.made) });

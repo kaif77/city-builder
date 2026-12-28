@@ -7,6 +7,7 @@ import { budgetOverview, closeDay, type DayRecord, type MonthRecord } from '../e
 import { failureReport } from '../engine/ladder';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
+import { budgetLines, type BudgetGroup } from '../engine/budgetLines';
 import { BudgetPanel } from './BudgetPanel';
 
 /**
@@ -33,6 +34,8 @@ const costs = {
 };
 
 const baseProps = {
+  lines: budgetLines(flatWorld({ size: 16, mode: 'classic' })),
+  onShowGroup: () => undefined,
   income,
   funding,
   costs,
@@ -254,10 +257,41 @@ describe('the Budget panel overview tab (P-5.7)', () => {
     for (const zone of ['homes', 'shops', 'offices', 'industry']) {
       expect(screen.getByTestId(`overview-in-${zone}`)).toBeTruthy();
     }
-    for (const line of ['buildings', 'utilities', 'roads', 'policies', 'loans']) {
+    for (const line of ['buildings', 'utilities', 'roads', 'services', 'policies', 'loans']) {
       expect(screen.getByTestId(`overview-out-${line}`)).toBeTruthy();
     }
     expect(screen.getByTestId('overview-status').textContent).toBe('The treasury is growing.');
+  });
+
+  it('counts what is behind a line, opens the list, and sends the picked group to the map', () => {
+    const onShowGroup = vi.fn();
+    const spot = { id: 'a', x: 1, z: 1, cells: [{ x: 1, z: 1 }] };
+    const group = (over: Partial<BudgetGroup>): BudgetGroup => ({ key: 'k', nameKey: 'utility.name.windTurbine', count: 2, amount: 50, note: null, spots: [spot, { ...spot, id: 'b' }], ...over });
+    const lines = {
+      ...baseProps.lines,
+      utilities: { count: 3, people: 0, groups: [group({}), group({ key: 'w', count: 1, amount: 0, note: 'waitingRoad', spots: [spot] })] },
+      homes: { count: 1, people: 1, groups: [group({ key: 'h', nameKey: 'building.name.house', count: 1, amount: 6 })] },
+      loans: { count: 1, people: 0, groups: [group({ key: 'l', nameKey: 'bank.loans.size.small', count: 1, amount: 9, spots: [] })] },
+    };
+    render(<BudgetPanel {...baseProps} rates={rates} overview={overview} formatMoney={money} lines={lines} onShowGroup={onShowGroup} />);
+    expect(screen.getByTestId('overview-out-utilities-count').textContent).toBe('3 plants');
+    expect(screen.getByTestId('overview-in-homes-count').textContent).toBe('1 home · 1 resident');
+    expect(screen.queryByTestId('overview-out-utilities-list')).toBeNull();
+    const open = screen.getByTestId('overview-out-utilities-open');
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    const list = screen.getByTestId('overview-out-utilities-list');
+    expect(list.textContent).toContain('Wind turbine × 2about ◉ 25 each−◉ 50');
+    expect(list.textContent).toContain('no street beside it, not running');
+    fireEvent.click(list.querySelectorAll('button')[0]);
+    expect(onShowGroup).toHaveBeenCalledWith(lines.utilities.groups[0]);
+    // One list at a time; a loan stands nowhere, so it has no Show; an empty line has nothing to open.
+    fireEvent.click(screen.getByTestId('overview-out-loans-open'));
+    expect(screen.queryByTestId('overview-out-utilities-list')).toBeNull();
+    expect(screen.getByTestId('overview-out-loans-list').querySelector('button')).toBeNull();
+    expect(screen.queryByTestId('overview-in-offices-open')).toBeNull();
+    fireEvent.click(screen.getByTestId('overview-out-loans-open'));
+    expect(screen.queryByTestId('overview-out-loans-list')).toBeNull();
   });
 
   it('says how many days a losing city has left', () => {
