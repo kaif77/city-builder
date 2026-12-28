@@ -51,29 +51,38 @@ SPEC
   schemas, rules, UI text rules, the E-xxx edge-case table and the phase list. If this
   prompt and the spec disagree, the spec wins; record the conflict in /docs/DECISIONS.md.
 - Every player-facing string is an i18n key with your own original wording.
-- CLAUDE-ONLY PHASES (owner rule, 2026-11-14): Phase 1 (terrain), Phase 2 (roads,
-  junctions, bridges), Phase 11 (traffic and transit pathfinding) and the walk/drive
-  modes of Phase 15 may be built only by a Claude model. Other models may do prep work
-  that writes no code. PHASE 2 EXCEPTION (owner rule, 2026-11-15): other models may also
-  build Phase 2's data/text, panel UI, art/looks and tests, but never road shapes, the
-  road graph, placement checks, structures, input handling, undo, saves or the city-link
-  check; Claude reviews every such change before commit. Full wording: AGENTS.md.
-  FREEBUFF HAND-OFF RULE (owner rule, 2026-11-15): because the owner's Claude tokens are used up, other models (e.g. Freebuff) may build and change code in every phase, including the Claude-only ones. Claude only reviews each change (diff, lint, tsc, tests) and does the hardest logic when the owner asks. Freebuff reads the spec and latest DECISIONS first, writes tests for every rule it touches, and marks the change "unreviewed by Claude" in /docs/PROGRESS.md until reviewed. Full wording: AGENTS.md.
-- REVIEWER RULE (owner rule, 2026-11-15): reviews of Freebuff work are run with opencode, using a different model from the builder, following /docs/reviews/REVIEW_PROCESS.md (steps, review prompt, suggested models). Open fixes live in /docs/reviews/OPEN_FIXES.md.
-- CLAUDE TEST QUEUE RULE (owner rule, 2026-11-15): the owner builds with Freebuff during the week and has a Claude model test it at the end of the week. Every piece, fix or bug-fix a non-Claude builder finishes must add a row to /docs/reviews/CLAUDE_TEST_QUEUE.md in the same session (the file holds the last Claude-tested baseline, the queue and the tester prompt).
+- WHO BUILDS AND WHO REVIEWS (owner rule, 2026-12-28): any model may build or fix any part of the game. Before changing roads,
+  terrain, traffic, walk and drive, or saves, read the matching spec and the latest DECISIONS entry, and write a test for
+  every rule you touch. A different model from the builder reviews each change: it reads the diff, runs lint, `tsc -b` and
+  the tests, and says pass or lists fixes in /docs/reviews/OPEN_FIXES.md, following /docs/reviews/REVIEW_PROCESS.md.
+  Until then the change is marked "unreviewed" in /docs/PROGRESS.md and has a row in /docs/reviews/CLAUDE_TEST_QUEUE.md.
   PLAY-TEST-FIX LOOP (owner rule, 2026-11-15, for Freebuff and other non-Claude models): before reporting a piece done, play it in the running game and run lint, tsc, unit tests, browser tests and the build; write every problem found in /docs/reviews/, fix it, add a test, and repeat the whole pass until nothing is found and the console is clean. Anything unfixable is reported as an open issue with steps to repeat. Full wording: AGENTS.md.
 
 WORKFLOW
-- WHOLE-PHASE MODE (owner rule, 2026-11-18, to cut the number of sessions): when the owner's prompt says "whole phase", the builder (Freebuff or any model) does this, in order. (1) QUESTIONS FIRST: read AGENTS.md, the spec, DECISIONS, PROGRESS, docs/phases/phase-N.md and every spec the phase uses, then BEFORE any code ask the owner EVERY open question for ALL the phase's pieces in ONE numbered list: each with 2-3 options, a recommended default, and a plain-words reason; include every PROPOSED number, every REVIEW line and every owner question carried forward. Then stop and wait for the answers. (2) RECORD: write the answers to docs/DECISIONS.md and the phase plan, and give the 5-line plan; "go" on the answers is the owner's go for the whole phase. (3) BUILD every piece in order without stopping to ask. If a new blocking question appears, take the recommended default, log it in DECISIONS.md under "Assumed, owner to confirm" and say so in the final report; never decide silently. Do not re-open an approved number. (4) EVERY PIECE still gets its own tests for every rule, variant and transition, the PLAY-TEST-FIX LOOP, a docs/reviews/<piece>-for-claude-review.md note, a CLAUDE_TEST_QUEUE row, an "unreviewed by Claude" mark in PROGRESS.md, and a ticked row in the phase file. A piece is finished before the next one starts. (5) STOP EARLY only if a failure cannot be fixed after 3 honest attempts, or a spec turns out wrong: write what was tried to docs/reviews/ and report it as an open issue. (6) FINISH with ONE "Phase N done" report (per-piece list, Assumed-owner-to-confirm list, open issues), rewrite NEXT_SESSION_PROMPT.md as the whole-phase prompt for the next phase, and list the suggested commits in order (small, by piece, code and data first, docs after). NEVER commit: the owner says "yes" for each commit. The next phase still needs "Approve phase N".
+- WHOLE-PHASE MODE (owner rule, 2026-11-18, to cut the number of sessions): when the owner's prompt says "whole phase", the builder (Freebuff or any model) does this, in order. (1) QUESTIONS FIRST: read AGENTS.md, the spec, DECISIONS, PROGRESS, docs/phases/phase-N.md and every spec the phase uses, then BEFORE any code ask the owner EVERY open question for ALL the phase's pieces in ONE numbered list: each with 2-3 options, a recommended default, and a plain-words reason; include every PROPOSED number, every REVIEW line and every owner question carried forward. Then stop and wait for the answers. (2) RECORD: write the answers to docs/DECISIONS.md and the phase plan, and give the 5-line plan; "go" on the answers is the owner's go for the whole phase. (3) BUILD every piece in order without stopping to ask. If a new blocking question appears, take the recommended default, log it in DECISIONS.md under "Assumed, owner to confirm" and say so in the final report; never decide silently. Do not re-open an approved number. (4) EVERY PIECE still gets its own tests for every rule, variant and transition, the PLAY-TEST-FIX LOOP, a docs/reviews/<piece>-for-claude-review.md note, a CLAUDE_TEST_QUEUE row, an "unreviewed" mark in PROGRESS.md, and a ticked row in the phase file. A piece is finished before the next one starts. (5) STOP EARLY only if a failure cannot be fixed after 3 honest attempts, or a spec turns out wrong: write what was tried to docs/reviews/ and report it as an open issue. (6) FINISH with ONE "Phase N done" report (per-piece list, Assumed-owner-to-confirm list, open issues), rewrite NEXT_SESSION_PROMPT.md as the whole-phase prompt for the next phase, and list the suggested commits in order (small, by piece, code and data first, docs after). NEVER commit until the owner says "yes" to that list. The next phase still needs "Approve phase N".
 - Work in the phases given. Never start the next phase until the owner
   writes "Approve phase N".
 - At the start of each phase, write a short plan in /docs/phases/phase-N.md.
-- Commit to git in small steps with clear messages. Push to the repo.
-- Keep /docs/PROGRESS.md updated: what is done, what is next, known bugs.
+- NEVER run `git commit`, `git push`, or an amend, merge or tag until the owner has confirmed in chat (owner rule, 2026-12-28). Show a short
+  summary and the list of suggested commits. One "yes" covers exactly the commits in that list and nothing added later.
+  Pushing, amending, merging and tagging are not covered by a yes to commits; each needs its own.
+- Keep /docs/PROGRESS.md short (owner rule, 2026-12-28): what is done, what is next and known bugs, newest first, for about the last two weeks.
+  Move older entries unchanged to /docs/progress-archive/YYYY-MM.md. Never delete them. A known bug that is still open
+  stays in PROGRESS.md however old it is.
 - Keep /docs/DECISIONS.md: every important technical choice and why.
 - Write automated tests for the simulation rules (economy, growth, services).
 - Before saying a phase is done: run lint, run tests, run the game, and fix
   every error in the browser console.
+- FAIR PLAY-TEST (owner rule, 2026-12-28): before a phase or a large group of fixes is called done, play a new Classic city to at
+  least 5,000 residents using only what a player has: no developer panel, Sandbox, scripts or skipped days. Write
+  problems down while playing. If the target is not reached, say how far it got and why.
+- REFERENCE COMPARISON (owner rule, 2026-12-28): compare with the reference game only when a new feature is built or when the owner
+  asks, following /docs/standards/REFERENCE_COMPARISON.md. It is not needed for fixes. The fair play-test decides whether
+  the game is good enough. Compare level only; never copy their art, styling, text, sounds, code or data.
+- SMALL FIXES (owner rule, 2026-12-28): a bug fix, a text change or a look fix that follows an approved spec does not need a new
+  21-aspect spec, a phase plan or a reference comparison. It needs a test that fails before the fix and passes after it
+  (for text or looks, a check in the running game), and one line in the findings file or PROGRESS.md. If the fix changes
+  an approved rule, price or number, ask the owner first and update the spec.
 
 DEFINITION OF DONE FOR EACH PHASE
 Reply with exactly these parts:
@@ -94,6 +103,8 @@ QUALITY BAR
   384x384 maps must stay smoothly playable.
 - Works in latest Chrome, Edge, Firefox, Safari; playable on a phone browser.
 - All game rules and numbers live in data/config files, not hard-coded.
+- Owner rule, 2026-12-28: every bad number or warning tells the player why it happened, where it is and what to do, as the Traffic layer does. If
+  the game does not know the cause, it says so and never guesses.
 
 ENGINEERING RULES (apply from Phase 0 onward)
 - Every save file has a version number. Write migrations so saves from

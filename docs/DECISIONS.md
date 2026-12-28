@@ -1,5 +1,18 @@
 # Decisions
 
+## 2026-12-28 — Seven working rules changed (AGENTS.md)
+
+Owner: "Approve all seven". What each one replaces and gives up: `docs/plans/agents-rules-draft.md`.
+
+- **Any model may build; a different model reviews.** Ends the Claude-only phases and their exceptions. Older specs, plans and
+  prompts that still say "Claude-only" are out of date on that point.
+- **Small fixes** need a failing-then-passing test and one line of notes, not a new spec.
+- **One "yes" covers a listed group of commits.** Push, amend, merge and tag each need their own.
+- **A fair play-test** to 5,000 residents, without the developer panel, before a phase or large group of fixes is done.
+- **PROGRESS.md keeps about two weeks.** Older entries go to `docs/progress-archive/`. Not moved yet.
+- **Reference comparison** only for new features or when the owner asks.
+- **Every bad number says why, where and what to do.**
+
 ## 2026-12-28 — Zones grow the catalogue's own buildings
 
 Owner request: "the zone building looks like boxes ... compare the zone buildings in cityrt and check do they build the existing design or
