@@ -3,9 +3,9 @@ import balance from '../data/balance.json';
 import crimeData from '../data/crime.json';
 import transitData from '../data/transit.json';
 import { APPROVAL, approvalReport, commuteCharge, landValueLift, type ApprovalReasonId, type ApprovalReport } from './approval';
-import { BUDGET, collectTaxes, fundingApprovalOf, fundingCosts, FUNDING_SERVICES, taxApproval } from './budget';
+import { BUDGET, collectTaxes, FUNDING, fundingApprovalOf, fundingCosts, FUNDING_SERVICES, taxApproval } from './budget';
 import type { BuildingRecord } from './buildings';
-import { crimeOfBuilding, crimePenalty } from './crime';
+import { crimeOfBuilding, crimePenalty, crimeSources } from './crime';
 import { DEATHCARE, deathcareReport } from './deathcare';
 import { EDUCATION, educationApprovalBonus } from './education';
 import { healthContext, healthDetail, healthPenalty, illnessCauses, sickInBuilding, type IllnessCause } from './health';
@@ -108,9 +108,10 @@ function build(world: TerrainWorld, id: string, points: number, cardId: string):
 
 /** Options that can be built now come first, then the biggest gain. A tip with nothing to offer is no tip. */
 function tip(id: string, reason: ApprovalTip['reason'], title: Sentence, place: ApprovalTip['place'], options: TipOption[]): ApprovalTip | null {
-  const useful = options.filter((item) => item.points >= TIPS.minGain).sort((a, b) => Number(Boolean(a.unlockAt)) - Number(Boolean(b.unlockAt)) || b.points - a.points);
-  if (useful.length === 0) return null;
-  const points = Math.max(...useful.map((item) => item.points));
+  const useful = options.filter((item) => item.points >= TIPS.minOption).sort((a, b) => Number(Boolean(a.unlockAt)) - Number(Boolean(b.unlockAt)) || b.points - a.points);
+  const points = Math.max(0, ...useful.map((item) => item.points));
+  // The best way must be worth it; a lesser second way is still a choice (131, part 1).
+  if (points < TIPS.minGain) return null;
   return { id, reason, title, place, options: useful.slice(0, 3), points, size: gainSize(points) };
 }
 
@@ -129,8 +130,9 @@ function taxTip(world: TerrainWorld): ApprovalTip | null {
     return { ...option(id, taxApproval(to) - taxApproval(rate), { kind: 'coins', once: 0, daily: cost } as TipCost, { kind: 'panel', panel: 'budget' }) };
   };
   const step = Math.max(BUDGET.taxes.defaultRate, rate - TIPS.taxStep);
-  const options = [lower('taxStep', step)];
-  if (step > BUDGET.taxes.defaultRate) options.push(lower('taxDefault', BUDGET.taxes.defaultRate));
+  const options = [lower('taxDefault', BUDGET.taxes.defaultRate)];
+  if (step > BUDGET.taxes.defaultRate) options.push(lower('taxStep', step));
+  else options.push(lower('taxLow', Math.max(BUDGET.taxes.minRate, BUDGET.taxes.defaultRate - TIPS.taxStep)));
   return tip('taxes', 'taxes', { key: 'tip.title.taxes', vars: { rate } }, null, options);
 }
 
@@ -140,9 +142,10 @@ function fundingTips(world: TerrainWorld): Array<ApprovalTip | null> {
     const lost = -fundingApprovalOf(world.economy.funding, service.id);
     if (lost <= 0) return null;
     const cost = costs[service.id];
-    const daily = cost ? Math.max(0, Math.round(cost.base - cost.cost)) : 0;
+    const upTo = (percent: number) => (cost ? Math.max(0, Math.round((cost.base * percent) / FUNDING.max - cost.cost)) : 0);
     return tip(`funding:${service.id}`, 'funding', { key: 'tip.title.funding', names: { service: service.nameKey } }, null, [
-      option('fund', lost, { kind: 'coins', once: 0, daily }, { kind: 'panel', panel: 'budget' }),
+      option('fund', lost, { kind: 'coins', once: 0, daily: upTo(FUNDING.max) }, { kind: 'panel', panel: 'budget' }),
+      option('fundEnough', lost, { kind: 'coins', once: 0, daily: upTo(FUNDING.grumbleBelow) }, { kind: 'panel', panel: 'budget' }),
     ]);
   });
 }
@@ -150,16 +153,17 @@ function fundingTips(world: TerrainWorld): Array<ApprovalTip | null> {
 function smokeTips(world: TerrainWorld): Array<ApprovalTip | null> {
   const report = smokeReport(world);
   const zones: TipAction = { kind: 'panel', panel: 'zones' };
+  const away = (points: number) => option('moveHomes', points, FREE, zones);
   const trees = (points: number) => option('trees', points * TIPS.treesCut, VARIES, { kind: 'service', tab: 'parks' });
   const tips = report.sources.map((source): ApprovalTip | null => {
     const place = { x: Math.floor(source.x), z: Math.floor(source.z), tiles: source.tiles };
     const vars = { n: source.count, homes: source.homes };
     const title: Sentence = { key: `tip.title.smoke.${source.kind}`, vars, names: { name: source.nameKey } };
-    if (source.kind === 'factories') return tip(source.id, 'pollution', title, place, [option('moveFactories', source.points, VARIES, zones), trees(source.points)]);
-    if (source.kind === 'traffic') return tip(source.id, 'pollution', title, place, [busLine(world, source.points * TIPS.busFumesCut), trees(source.points)]);
-    if (source.kind === 'roads') return tip(source.id, 'pollution', title, place, [option('quietRoad', source.points, VARIES, { kind: 'panel', panel: 'roads' }), option('moveHomes', source.points, FREE, zones)]);
+    if (source.kind === 'factories') return tip(source.id, 'pollution', title, place, [option('moveFactories', source.points, VARIES, zones), away(source.points), trees(source.points)]);
+    if (source.kind === 'traffic') return tip(source.id, 'pollution', title, place, [busLine(world, source.points * TIPS.busFumesCut), away(source.points), trees(source.points)]);
+    if (source.kind === 'roads') return tip(source.id, 'pollution', title, place, [option('quietRoad', source.points, VARIES, { kind: 'panel', panel: 'roads' }), away(source.points)]);
     const power = utilityCard(world.utilities.find((record) => `u:${record.id}` === source.id)?.cardId ?? '')?.categoryId === 'power';
-    const clean = power ? [build(world, 'windInstead', source.points, 'windTurbine'), build(world, 'solarInstead', source.points, 'solarFarm')] : [build(world, 'landfillInstead', source.points, 'landfill')];
+    const clean = power ? [build(world, 'windInstead', source.points, 'windTurbine'), build(world, 'solarInstead', source.points, 'solarFarm')] : [build(world, 'landfillInstead', source.points, 'landfill'), away(source.points)];
     return tip(source.id, 'pollution', title, place, [...clean, trees(source.points)]);
   });
   // So much smoke from so many places that closing any one of them changes nothing (play-test 114).
@@ -184,6 +188,7 @@ function sewageTip(world: TerrainWorld, lost: number): ApprovalTip | null {
     const cell = row.broken.gap.tiles[0];
     return tip('sewage:gap', 'sewage', { key: 'tip.title.sewageGap', vars: { n: row.broken.buildings } }, { x: cell.x, z: cell.z, tiles: row.broken.gap.tiles }, [
       option('joinRoad', lost, VARIES, { kind: 'panel', panel: 'roads' }),
+      build(world, 'ownOutfall', lost, 'sewageOutfall'),
     ]);
   }
   return tip('sewage', 'sewage', { key: 'tip.title.sewage', vars: { n: row?.missing ?? 0 } }, place, [
@@ -201,10 +206,14 @@ function crimeTip(world: TerrainWorld): ApprovalTip | null {
   // A park takes away the "nobody cares for this street" part of the crime, police or not.
   const parkCut = crimeData.weights.lowValue / (crimeData.weights.unemployment + crimeData.weights.density + crimeData.weights.lowValue);
   const parks = overHomes(world, (home) => wonBack(home, parkCut));
+  // Fewer people without work, police or not (the first of the three sources in `crime.ts`).
+  const idle = crimeSources(world).unemployment * crimeData.weights.unemployment;
+  const work = overHomes(world, (home) => wonBack(home, idle / (idle + crimeData.weights.density + crimeData.weights.lowValue)));
   return tip('crime', 'crime', { key: police.gain >= TIPS.minGain ? 'tip.title.crime' : 'tip.title.crimeCovered' }, police.place ?? parks.place, [
     build(world, 'policePost', police.gain, 'policePost'),
     build(world, 'policeStation', police.gain, 'policeStation'),
     build(world, 'parkCrime', parks.gain, 'pocketPark'),
+    option('jobsCrime', work.gain, FREE, { kind: 'panel', panel: 'zones' }),
   ]);
 }
 
@@ -222,9 +231,9 @@ function healthTip(world: TerrainWorld, day: number): ApprovalTip | null {
     return all > 0 ? wonBack(home, 1 - causes[cause] / all) : 0;
   });
   const cures: Record<IllnessCause, TipOption[]> = {
-    smoke: [option('clearSmoke', cleared.gain, VARIES, { kind: 'panel', panel: 'zones' })],
-    dirtyWater: [build(world, 'cleanWater', cleared.gain, 'smallTreatment')],
-    garbage: [build(world, 'collectRubbish', cleared.gain, 'landfill')],
+    smoke: [option('clearSmoke', cleared.gain, VARIES, { kind: 'panel', panel: 'zones' }), option('moveHomes', cleared.gain, FREE, { kind: 'panel', panel: 'zones' })],
+    dirtyWater: [build(world, 'cleanWater', cleared.gain, 'smallTreatment'), option('moveHomes', cleared.gain, FREE, { kind: 'panel', panel: 'zones' })],
+    garbage: [build(world, 'collectRubbish', cleared.gain, 'landfill'), build(world, 'recycleRubbish', cleared.gain, 'recyclingCentre')],
     age: [],
     base: [],
   };
@@ -285,8 +294,12 @@ function driveTip(world: TerrainWorld): ApprovalTip | null {
 
 function disasterTip(world: TerrainWorld, lost: number): ApprovalTip | null {
   if (lost <= 0) return null;
+  const rate = world.economy.taxRates.homes;
+  const eased = Math.max(BUDGET.taxes.minRate, rate - TIPS.taxStep);
+  const relief = Math.round(collectTaxes(world).byZone.homes * (rate > 0 ? 1 - eased / rate : 0));
   return tip('disaster', 'disaster', { key: 'tip.title.disaster', vars: { n: world.disasters?.approvalHitDays ?? 0 } }, null, [
     option('waitDisaster', lost, FREE, { kind: 'panel', panel: 'disasters' }),
+    option('taxRelief', taxApproval(eased) - taxApproval(rate), { kind: 'coins', once: 0, daily: relief }, { kind: 'panel', panel: 'budget' }),
   ]);
 }
 

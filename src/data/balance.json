@@ -34,9 +34,10 @@
     "metersPerMinute": 8,
     "matchPasses": 12,
     "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 40, "taxWeight": 2, "pollutionWeight": 15 },
-    "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "fairPerJob": 5, "oversupplyWeight": 30 },
-    "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
-    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40, "newcomerWeight": 0.5, "newcomerMax": 25 },
+    "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "fairPerJob": 5, "oversupplyWeight": 30, "taxWeight": 3 },
+    "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40, "taxWeight": 3 },
+    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40, "newcomerWeight": 0.5, "newcomerMax": 25, "taxWeight": 3 },
+    "_taxWeight": "Play-test 20k (115): demand points lost for every 1 % of tax above the default rate. Homes also pay with approval; shops, offices and industry only pay here, so theirs is higher.",
     "modes": { "tough": -10 }
   },
   "population": {
@@ -117,6 +118,8 @@
     "maxHomeLevel": { "modest": 2, "middle": 3, "upscale": 4, "elite": 5 },
     "water": { "radiusMeters": 64, "value": 25 },
     "service": { "police": 7, "health": 7, "education": 7 },
+    "_wellServed": "Play-test 20k (129): a building that police, health care, a school and a park all reach is 'very well served' and gets this much on top of stackCap. Base 30 + three services 21 + a park 5 + 21 - the noise of a quiet street about 6 = 71, level 4, without any water. Beside water the view (25) already does this job and the bonus is left out, so level 5 is as hard to reach as before.",
+    "wellServed": 21,
     "decoration": 5,
     "transit": 0,
     "heritage": 0,

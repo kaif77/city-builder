@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_SAVE_VERSION } from '../save/schema';
+import { buildingHappiness } from './approval';
+import { demandReasons } from './demandPace';
+import { clearLandValue, landValueOf } from './landValue';
+import { demandFrom, taxDemandCost } from './population';
+import { buildingSupplyInfo } from './supplyInfo';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import {
@@ -20,6 +25,7 @@ import {
   taxApproval,
   taxZoneOf,
   expectedEarnings,
+  goodAreaFactor,
   smallTownTaxFactor,
   taxOf,
   upkeepOf,
@@ -341,22 +347,18 @@ describe('the money block in a save (P-5.1)', () => {
 });
 
 describe('the tax curve (P-5.2)', () => {
-  it('reads the six approved points and the line between them', () => {
-    expect(taxApproval(0)).toBe(6);
-    expect(taxApproval(5)).toBe(4);
-    expect(taxApproval(9)).toBe(0);
-    expect(taxApproval(14)).toBe(-4);
-    expect(taxApproval(20)).toBe(-14);
-    expect(taxApproval(30)).toBe(-25);
-    // Halfway between 5 % (+4) and 9 % (0) is 7 % at +2.
-    expect(taxApproval(7)).toBe(2);
-    // Between 9 % (0) and 14 % (-4): 12 % is three fifths of the way, so -2.4.
-    expect(taxApproval(12)).toBe(-2.4);
+  it('reads the points of the curve and the line between them (play-test 20k: 115)', () => {
+    expect([0, 5, 14, 20, 30].map(taxApproval)).toEqual([14, 4, -14, -28, -45]);
+    // Two points for every 1 % up to the anger line, so 1 % against 3 % is a choice worth four points.
+    for (let rate = 1; rate <= 14; rate += 1) expect(taxApproval(rate - 1) - taxApproval(rate)).toBeCloseTo(2, 5);
+    expect(taxApproval(1) - taxApproval(3)).toBe(4);
+    // Above it each step costs more than that.
+    expect(taxApproval(16) - taxApproval(17)).toBeGreaterThan(2);
   });
 
-  it('never leaves the approved range, even for a junk rate', () => {
-    expect(taxApproval(-10)).toBe(6);
-    expect(taxApproval(90)).toBe(-25);
+  it('never leaves its range, even for a junk rate', () => {
+    expect(taxApproval(-10)).toBe(14);
+    expect(taxApproval(90)).toBe(-45);
   });
 
   it('marks the rates residents complain about', () => {
@@ -556,5 +558,79 @@ describe('the small-town tax help (owner decision 2026-12-28)', () => {
     building.state = 'constructing';
     expect(taxOf(world, building)).toBe(0);
     expect(upkeepOf(building)).toBe(0);
+  });
+});
+
+describe('homes on better land pay more tax (play-test 20k: 127)', () => {
+  it('is the normal tax up to 40, a straight line, and 20 % more from 86', () => {
+    expect([0, 39, 40, 86, 100].map(goodAreaFactor)).toEqual([1, 1, 1, 1.2, 1.2]);
+    expect(goodAreaFactor(50)).toBeCloseTo(1.043, 3);
+    expect(goodAreaFactor(63)).toBeCloseTo(1.1, 3);
+    expect(goodAreaFactor(70)).toBeCloseTo(1.13, 3);
+  });
+
+  it('counts homes only, costs no approval, and card, books and Budget agree', () => {
+    // A river along x = 6 lifts the ground beside it to 55.
+    const water = Array.from({ length: 16 }, (_, z) => ({ x: 6, z }));
+    const world = flatWorld({ size: 16, water });
+    world.meta.difficulty = 'advanced';
+    const home = addBuilding(world, 'h1', 'homes', 100, 0);
+    const shop = addBuilding(world, 's1', 'shops', 0, 100);
+    for (const building of [home, shop]) {
+      building.x0 = building.x1 = 4;
+    }
+    clearLandValue(world);
+    const value = landValueOf(world, home);
+    expect(value).toBeGreaterThan(40);
+    const factor = goodAreaFactor(value);
+    const rate = BUDGET.taxes.defaultRate * BUDGET.taxes.basePerPoint;
+    expect(taxOf(world, home)).toBeCloseTo(100 * rate * factor, 4);
+    expect(taxOf(world, shop)).toBeCloseTo(100 * rate * BUDGET.taxes.wealthMultiplier.shops, 4);
+    const books = collectTaxes(world);
+    expect(books.byZone.homes).toBeCloseTo(taxOf(world, home), 1);
+    expect(books.goodAreas).toBeCloseTo(100 * rate * (factor - 1), 1);
+    expect(budgetOverview(world).income.goodAreas).toBe(books.goodAreas);
+    expect(buildingSupplyInfo(world, home).goodArea).toBe(Math.round((factor - 1) * 100));
+    expect(buildingSupplyInfo(world, shop).goodArea).toBe(0);
+    // The tax line of approval reads the rate alone.
+    expect(buildingHappiness(world, home).reasons.taxes).toBe(taxApproval(BUDGET.taxes.defaultRate));
+    // A card has no place yet, so it promises the normal tax and never more than the home pays.
+    expect(expectedEarnings(world, 'homes', 100)).toBeLessThan(taxOf(world, home) - upkeepOf(home));
+  });
+
+  it('shrinks when smoke lowers the land value', () => {
+    const water = Array.from({ length: 16 }, (_, z) => ({ x: 6, z }));
+    const world = flatWorld({ size: 16, water });
+    const home = addBuilding(world, 'h1', 'homes', 100, 0);
+    home.x0 = home.x1 = 4;
+    clearLandValue(world);
+    const clean = taxOf(world, home);
+    const plant = addBuilding(world, 'f1', 'industry', 0, 100);
+    plant.x0 = plant.x1 = 3;
+    world.touchBuildings();
+    clearLandValue(world);
+    expect(taxOf(world, home)).toBeLessThan(clean);
+  });
+});
+
+describe('shops, offices and industry pay for a high tax with demand (play-test 20k: 115)', () => {
+  it('costs nothing up to the default rate and three points a step above it, on its own bar only', () => {
+    for (const zone of ['shops', 'offices', 'industry'] as const) {
+      expect(taxDemandCost(zone, 5)).toBe(0);
+      expect(taxDemandCost(zone, 8)).toBe(9);
+    }
+    const world = flatWorld({ size: 16 });
+    addBuilding(world, 'h1', 'homes', 100, 0);
+    const before = demandFrom(world, 'classic');
+    setTaxRate(world, 'industry', 10);
+    const after = demandFrom(world, 'classic');
+    expect(after.industry).toBeCloseTo(before.industry - 15, 1);
+    expect(after.shops).toBe(before.shops);
+    expect(after.homes).toBe(before.homes);
+    setTaxRate(world, 'shops', 10);
+    expect(demandFrom(world, 'classic').shops).toBeCloseTo(before.shops - 15, 1);
+    setTaxRate(world, 'industry', 30);
+    expect(demandFrom(world, 'classic').industry).toBe(0);
+    expect(demandReasons(world, 'industry')).toContainEqual({ up: false, key: 'demand.why.tax', vars: { rate: 30, points: 75 } });
   });
 });

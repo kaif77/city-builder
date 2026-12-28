@@ -91,7 +91,7 @@ drought is Tough-only, and water is needed to **operate**, never to build (§1, 
 | Water tower | 3,500 | 12 | 20 (was 30; changed 2026-12-28) | 16 | — | start |
 | Artesian well | 7,000 | 20 | 50 | 12 | groundwater | 1,000 res |
 | Water intake | 6,500 | 40 | 60 | 20 | river/lake | 1,000 res |
-| Waterworks | 26,000 | 100 | 200 | 24 | river/lake | 6,000 res |
+| Waterworks | 26,000 | 200 (was 100; changed 2026-12-28) | 240 (was 200) | 24 | river/lake | 6,000 res |
 
 Every value in this table is **approved as a starting value** (owner, 2026-11-17) and lives in `water.json`.
 Groundwater for a well means **any cell that is not rock** (approved 2026-11-17).

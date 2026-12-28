@@ -54,6 +54,8 @@ export interface DistrictRecord {
   /** Points added to the city rate for a zone, inside ±`taxRangePoints`. */
   taxOverrides: Partial<Record<TaxZoneId, number>>;
   heritage: boolean;
+  /** True while the player holds growth here: nothing new starts and nothing climbs a level. Missing means off. */
+  pauseGrowth?: boolean;
   /** The day the player revoked heritage (‑1 when it never was). A one-day −3 approval hit. */
   revokedOn: number;
 }
@@ -241,6 +243,18 @@ export function effectiveTaxRate(world: TerrainWorld, zone: TaxZoneId, districtI
 /** The district a building stands in, by its centre cell. */
 export function districtIdOfBuilding(world: TerrainWorld, building: BuildingRecord): number {
   return districtIdOfRect(world, building);
+}
+
+/**
+ * Hold or release growth in a district (play-test 20k: 92). Empty plots do not start, homes do not climb a level
+ * and no marked home is rebuilt. What is already going up is finished and lived in, and nobody leaves.
+ */
+export function setPauseGrowth(world: TerrainWorld, id: number, paused: boolean): DistrictResult {
+  const district = districtById(world, id);
+  if (!district) return { ok: false, reasonKey: 'msg.districts.unknown' };
+  district.pauseGrowth = paused;
+  world.touchDistricts();
+  return { ok: true, district };
 }
 
 /* -------------------------------------------------------------- heritage */
@@ -507,6 +521,7 @@ export function applySavedDistricts(world: TerrainWorld, saved: SavedDistricts |
       styleId: typeof district.styleId === 'string' ? district.styleId : world.styleId,
       taxOverrides: district.taxOverrides && typeof district.taxOverrides === 'object' ? district.taxOverrides : {},
       heritage: district.heritage === true,
+      ...(district.pauseGrowth === true ? { pauseGrowth: true } : {}),
       revokedOn: typeof district.revokedOn === 'number' ? district.revokedOn : -1,
     }));
   const known = new Set(world.districts.map((district) => district.id));

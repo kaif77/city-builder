@@ -25,6 +25,12 @@ export function heritageAt(world: TerrainWorld, x: number, z: number): boolean {
   return world.districts.some((district) => district.id === id && district.heritage);
 }
 
+/** True when the player paused growth in the district covering a cell (play-test 20k: 92). */
+export function growthPausedAt(world: TerrainWorld, x: number, z: number): boolean {
+  const id = districtIdAt(world, x, z);
+  return id > 0 && world.districts.some((district) => district.id === id && district.pauseGrowth === true);
+}
+
 /** The land-value multiplier a cell's heritage status gives (1.05 inside, 1 outside). */
 export function heritageFactorAt(world: TerrainWorld, x: number, z: number): number {
   return heritageAt(world, x, z) ? 1 + HERITAGE_RULES.landValuePercent / 100 : 1;

@@ -42,6 +42,8 @@ export interface UtilityCard {
   radiusTiles: number;
   unlockResidents: number;
   needs: string;
+  /** It may stand in the water it needs, as long as one tile stays on the bank (play-test 20k: 55). */
+  inWater?: boolean;
   look: string;
   airPollution?: number;
   groundPollution?: number;
@@ -235,7 +237,8 @@ export function planUtilityPlacement(
   // hears the useful reason first.
   if (card.needs === 'water') {
     if (!touchesWater(world, tiles)) return { ...plan, reasonKey: needsKey(card) };
-    if (anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
+    if (!card.inWater && anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
+    if (tiles.every((cell) => world.isWater(cell.x, cell.z))) return { ...plan, reasonKey: 'msg.power.damBank' };
   } else {
     if (anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
   }

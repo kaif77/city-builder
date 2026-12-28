@@ -208,7 +208,13 @@
     "managerLocked": "Unlocks at 6,000 residents.",
     "managerLater": "District policies arrive with their own systems in a later update.",
     "lockedStyle": "Locked",
-    "close": "Close"
+    "close": "Close",
+    "growth": "Growth",
+    "growthPause": "Pause growth",
+    "growthResume": "Let it grow again",
+    "growthPaused": "Growth is paused here",
+    "growthNote": "Pause it when jobs, power or services cannot keep up.",
+    "growthPausedNote": "Growth is paused: no new building starts on empty plots and nothing upgrades. What is already going up is finished, and nobody has to leave."
   },
   "panel": {
     "fold": "Fold this panel away",
@@ -280,7 +286,6 @@
         "jobs": "Jobs waiting for new people: {n}",
         "unemployed": "People here without work: {n}",
         "noJobs": "No open jobs that would bring new people in.",
-        "tax": "The home tax of {rate} % keeps some people away.",
         "smoke": "Smoke over the homes: {n} % of the worst it can be",
         "fix": "To raise it, build workplaces that the people here cannot fill alone."
       },
@@ -302,7 +307,8 @@
         "graduates": "People with a diploma looking for work: {n}",
         "noGraduates": "Nobody with a diploma is looking for work.",
         "fix": "To raise it, build high schools and a university."
-      }
+      },
+      "tax": "The {rate} % tax takes {points} points off this bar."
     }
   },
   "townsfolk": {
@@ -784,7 +790,9 @@
       "rating": "The bank won't lend at this credit rating.",
       "short": "You're {amount} short. Payments come out on their own.",
       "sandbox": "No loans in Sandbox.",
-      "unknown": "That loan is not here any more."
+      "unknown": "That loan is not here any more.",
+      "oneBond": "You already have a City bond. Pay it off first.",
+      "noIncome": "The bond is worked out from your income. Close a day with money coming in first."
     },
     "policies": {
       "cityOnly": "That policy belongs to a district, not the whole city.",
@@ -919,7 +927,8 @@
     "power": {
       "needsRiver": "Hydro plants need a river or a dam site.",
       "lineTooLong": "Add a pylon: lines can't span that far.",
-      "lineExists": "A line already runs here."
+      "lineExists": "A line already runs here.",
+      "damBank": "A dam must reach the bank: keep at least one of its tiles on dry land."
     },
     "water": {
       "needsWater": "This building draws from a river or lake, so one side has to touch the water.",
@@ -1688,7 +1697,8 @@
     "moveLive": "Move {name} · {size} · {price}",
     "moveFeeNote": "includes a {amount} move fee",
     "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape.",
-    "earns": "earns about {amount} a day when full"
+    "earns": "earns about {amount} a day when full",
+    "earnsHome": "earns about {amount} a day when full, more on good land"
   },
   "building": {
     "name": {
@@ -1822,7 +1832,8 @@
       "highway": "Its last upgrade needs a highway within 1 km.",
       "needs": "It cannot upgrade until it has power, water, sewage and its own zone.",
       "holds": "Room now: {now}. At the next level: {next}.",
-      "holdsTop": "Room now: {now}, the most this kind can hold."
+      "holdsTop": "Room now: {now}, the most this kind can hold.",
+      "paused": "You paused growth in this district, so it stays at this level."
     },
     "broken": "The road is broken and cuts off {n} buildings.",
     "gap": {
@@ -1881,7 +1892,8 @@
       "garbage": "Being built: room for {n} tonnes a day more, ready in about {days} days"
     },
     "snowNow": "Snow makes every building ask for {percent} % more power.",
-    "snowTomorrow": "Snow tomorrow: about {need} MW will be needed. You make {made} MW."
+    "snowTomorrow": "Snow tomorrow: about {need} MW will be needed. You make {made} MW.",
+    "goodArea": "Good area: +{n} % tax. People pay more to live here, and approval does not change."
   },
   "layer": {
     "list": "Map layers",
@@ -2091,7 +2103,7 @@
     "approval": "Approval {value}",
     "sandbox": "Free in Sandbox",
     "angry": "Residents are getting angry about these rates.",
-    "hint": "Higher rate: more money, slower growth. Above {n}% residents get angry.",
+    "hint": "Homes tax changes approval with every step, and above {n}% residents get angry. Shops, offices and industry do not vote, but above {free}% fewer of them want to open.",
     "approvalHint": "What this rate does to how much people like you",
     "funding": {
       "tab": "Funding",
@@ -2154,7 +2166,8 @@
         "building": "still being built",
         "waitingRoad": "no street beside it, not running",
         "off": "switched off"
-      }
+      },
+      "goodAreas": "Homes in good areas add {amount} of this."
     },
     "failure": {
       "title": "The treasury is in the red",
@@ -2188,7 +2201,8 @@
         "medium": "Medium loan",
         "large": "Large loan",
         "bond": "City bond"
-      }
+      },
+      "basis": "{days} days of your income, now {income} a day. At most {most}."
     },
     "policies": {
       "tab": "Policies",
@@ -2211,7 +2225,10 @@
       "fair": "Fair",
       "poor": "Poor",
       "bad": "Bad"
-    }
+    },
+    "demandHint": "What this rate does to how many businesses want to open here",
+    "demandCost": "Demand −{n}",
+    "demandFree": "Demand 0"
   },
   "policy": {
     "freeTransit": {
@@ -3479,7 +3496,9 @@
       "noDemand": "Nobody wants to build here now: {type} demand is 0%.",
       "waiting": "Waiting its turn. {type} demand is {percent}%; the higher it is, the sooner builders start.",
       "ruin": "There is rubble here. Clear the ruin first.",
-      "banned": "This district bans high-rise buildings, so nothing tall is built here."
+      "banned": "This district bans high-rise buildings, so nothing tall is built here.",
+      "taxed": "The {rate} % tax also keeps builders away. Lower it in the Budget.",
+      "paused": "You paused growth in this district. Open Districts to let it grow again."
     }
   },
   "smoke": {
@@ -3580,10 +3599,16 @@
       "jobsNear": "Zone shops and offices close to homes",
       "waitDisaster": "Clear the rubble and wait",
       "primarySchool": "Build a primary school",
-      "highSchool": "Build a high school"
+      "highSchool": "Build a high school",
+      "taxLow": "Go below the normal homes tax",
+      "fundEnough": "Pay just enough to stop the complaints",
+      "ownOutfall": "Build an outfall on this side of the break",
+      "jobsCrime": "Zone work for the people without a job",
+      "recycleRubbish": "Build a recycling centre",
+      "taxRelief": "Lower the homes tax until people feel better"
     },
     "good": {
-      "taxStep": "Works at once.",
+      "taxStep": "Works at once: every percent counts.",
       "taxDefault": "Works at once, and more people want to move in.",
       "fund": "Works at once.",
       "moveFactories": "The smoke is gone for good.",
@@ -3614,10 +3639,16 @@
       "jobsNear": "Fixes the cause: people drive less.",
       "waitDisaster": "The mood comes back by itself.",
       "primarySchool": "Children start learning.",
-      "highSchool": "Its graduates also fill office jobs."
+      "highSchool": "Its graduates also fill office jobs.",
+      "taxLow": "A bigger lift: people feel every percent.",
+      "fundEnough": "Cheaper than paying in full.",
+      "ownOutfall": "No road to mend.",
+      "jobsCrime": "Less crime everywhere, and more tax.",
+      "recycleRubbish": "Takes away the rubbish without a dump.",
+      "taxRelief": "Works at once."
     },
     "bad": {
-      "taxStep": "You earn a bit less every day.",
+      "taxStep": "You earn less every day.",
       "taxDefault": "You earn much less every day.",
       "fund": "Costs more every day.",
       "moveFactories": "Slow: the old factories take 7 days to close, and their jobs go.",
@@ -3648,7 +3679,13 @@
       "jobsNear": "Slow, and it needs land.",
       "waitDisaster": "Ruins stay until you clear them.",
       "primarySchool": "It takes years before they finish school.",
-      "highSchool": "Pupils must finish primary school first."
+      "highSchool": "Pupils must finish primary school first.",
+      "taxLow": "You earn much less every day.",
+      "fundEnough": "The service still reaches fewer people.",
+      "ownOutfall": "It dirties the water, and you pay for it every day.",
+      "jobsCrime": "Slow, and factories bring smoke.",
+      "recycleRubbish": "Takes less rubbish than a landfill.",
+      "taxRelief": "You earn less every day."
     }
   },
   "mood": {
@@ -3682,7 +3719,9 @@
     },
     "road": {
       "near": "{road} is nearly full: {cars} of {room} cars an hour at its busiest spot. Past that, drives to work get much longer.",
-      "full": "{road} is full: {cars} cars an hour on a road for {room}. Drives to work are getting longer."
+      "full": "{road} is full: {cars} cars an hour on a road for {room}. Drives to work are getting longer.",
+      "soon": "This {road} will be full in about {days} days if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes.",
+      "tomorrow": "This {road} will be full in about a day if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes."
     },
     "noCemetery": "Your town has no cemetery. Families have nowhere to lay people to rest, and that costs approval.",
     "fix": {
@@ -3695,7 +3734,8 @@
       "noSewage": "Add treatment",
       "moneyLow": "Open the budget",
       "approvalDrop": "See why",
-      "emptying": "Open zones"
+      "emptying": "Open zones",
+      "roadFilling": "Traffic layer"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3723,7 +3763,8 @@
     "wait": {
       "demand": "It waits because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
       "supply": "It waits because this is nearly full: {kind}. Add more and the rebuilding goes on.",
-      "ban": "It waits because this district does not allow high-rise homes."
+      "ban": "It waits because this district does not allow high-rise homes.",
+      "paused": "It waits because you paused growth in this district."
     }
   },
   "messages": {

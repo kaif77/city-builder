@@ -81,11 +81,20 @@ describe('the Budget panel taxes tab (P-5.2)', () => {
     expect(onRate).toHaveBeenCalledWith('homes', 12);
   });
 
+  it('shows what a work tax costs in demand, and never calls it angry residents (play-test 20k: 115)', () => {
+    render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 5, shops: 18, offices: 5 }} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
+    expect(screen.queryByTestId('tax-angry')).toBeNull();
+    expect(screen.queryByTestId('tax-approval-shops')).toBeNull();
+    expect(screen.getByTestId('tax-demand-shops').textContent).toBe('Demand −39');
+    expect(screen.getByTestId('tax-demand-offices').textContent).toBe('Demand 0');
+  });
+
   it('warns once a slider is over the anger line, and shows a negative mood', () => {
     render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 18 }} />);
     fireEvent.click(screen.getByTestId('budget-tab-taxes'));
     expect(screen.getByTestId('tax-angry')).toBeTruthy();
-    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -11');
+    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -23');
     expect(screen.getByTestId('tax-row-homes').className).toContain('angry');
   });
 

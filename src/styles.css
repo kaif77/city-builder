@@ -2627,7 +2627,13 @@ button.speed.active:focus-visible {
   grid-template-areas:
     'name amount button'
     'terms terms terms'
+    'basis basis basis'
     'daily daily daily';
+}
+
+.loan-basis {
+  grid-area: basis;
+  font-size: 0.74rem;
 }
 
 /* A loan fits a phone: the name gets the whole line, then the money and the button. */

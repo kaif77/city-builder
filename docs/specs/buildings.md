@@ -151,7 +151,7 @@ Waiting ─▶ Constructing ─▶ Built L1 ─▶ … ─▶ Built L5
 | --- | --- | --- | --- | --- |
 | Waiting | Constructing | road + power + water + demand | missing need | Placed: cost paid at placement |
 | Constructing | Paused | power/water lost | — | — |
-| Constructing | Built L1 | time elapsed | paused | Residents/workers move in over 1 day |
+| Constructing | Built L1 | time elapsed | paused | Residents/workers move in over 1 day; medium homes 2 days, high-density homes 4 days (2026-12-28) |
 | Built Ln | Built Ln+1 | requirements met for 3 days, or bought | unhappy, money | Capacity rises; tax rises |
 | Built Ln | Built Ln−1 | requirement lost for 14 days (downgrade) | — | Extra residents move out |
 | Built | Declining | a need unmet 7 days | — | Happiness falls; some leave |

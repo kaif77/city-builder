@@ -14,6 +14,7 @@ The living part of the simulation: how many people live and work in the city, wh
 - Aggregate model (no individual citizens in v1): per building residents, workers, age groups (child, adult, senior), wealth band (modest, middle, well-off), education level (none, primary, high school, university).
 - Jobs per building by type/level; workers matched by education to job tiers; commuters to/from neighbour towns.
 - Four demand bars, 0–100 %. The numbers live in `balance.json → demand`, added by P-7.1 on 2026-11-18; the Phase 3 stand-in that used to sit in `buildings.json → demand` has been removed, not copied:
+  - Shops, offices, industry (2026-12-28): tax above the default takes 3 points a percent.
   - Homes: rises with open jobs and land value; falls with unemployment, high tax, pollution.
     **Changed 2026-12-27 (play-test, `DECISIONS.md`):** only open jobs beyond the number of people out of work count, and unemployment weighs 40.
   - Shops: rises with residents per shop job; falls with oversupply.
@@ -93,7 +94,7 @@ Status approved 2026-11-18 (owner, as written). Owner sign-off ☑ 2026-11-18.
 | High school | — | + offices L1–2 | |
 | University | — | + offices L3, high-tech | |
 
-**Approved 2026-12-28, not built yet:** the tax multiplier for homes becomes a smooth rise with land value (1.0 at 40 to 1.2 at 86) instead of these steps. Rules: `docs/DECISIONS.md`, "Homes on better land pay more tax".
+**Approved and built 2026-12-28, unreviewed:** the tax multiplier for homes becomes a smooth rise with land value (1.0 at 40 to 1.2 at 86) instead of these steps. Rules: `docs/DECISIONS.md`, "Homes on better land pay more tax".
 
 ## 20. Lifecycle
 

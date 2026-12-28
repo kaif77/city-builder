@@ -20,6 +20,7 @@ import type { BudgetGroup, BudgetLine, BudgetLineId } from '../engine/budgetLine
 import { FUNDING, fundingLevel } from '../engine/funding';
 import type { FailureReport } from '../engine/ladder';
 import { LOANS, type LoansReport } from '../engine/loans';
+import { taxDemandCost } from '../engine/population';
 import { policyDef, type PoliciesReport } from '../engine/policies';
 import type { ModeId } from '../engine/world';
 
@@ -191,7 +192,8 @@ export function BudgetPanel({
   /** The Overview line whose list is open; one at a time keeps the panel short. */
   const [openId, setOpenId] = useState<BudgetLineId | null>(null);
   const sandbox = mode === 'sandbox' || money === null;
-  const angry = TAX_ZONES.some((zone) => taxAngers(rates[zone]));
+  // Only residents have an opinion, so only the homes tax can make them angry (play-test 20k: 115).
+  const angry = taxAngers(rates.homes);
   const grumbles = grumbling(funding);
   const activeTab: Tab = sandbox && (tab === 'overview' || tab === 'policies') ? 'taxes' : tab;
   const tabs: Array<{ id: Tab; labelKey: string; testId: string }> = [];
@@ -290,6 +292,11 @@ export function BudgetPanel({
           <h3 className="loan-heading">{t('bank.overview.moneyIn')}</h3>
           <div className="budget-lines">
             {TAX_ZONES.map((zone) => openLine(zone, `overview-in-${zone}`, `bank.tax.${zone}`, overview.income.byZone[zone], '+'))}
+            {overview.income.goodAreas >= 1 ? (
+              <p className="zone-note" data-testid="overview-good-areas">
+                {t('bank.overview.goodAreas', { amount: formatMoney(overview.income.goodAreas) })}
+              </p>
+            ) : null}
             {/* Tourism is its own line (Phase 15B): what visitors spent, already capped. */}
             <div className="budget-line" data-testid="overview-in-tourism">
               <span className="budget-line-name">{t('bank.overview.line.tourism')}</span>
@@ -435,6 +442,15 @@ export function BudgetPanel({
                 <span className="loan-terms" data-testid={`loan-terms-${offer.id}`}>
                   {t('bank.loans.terms', { pct: offer.interestPct, days: offer.termDays })}
                 </span>
+                {offer.basis ? (
+                  <span className="loan-basis" data-testid={`loan-basis-${offer.id}`}>
+                    {t('bank.loans.basis', {
+                      days: offer.basis.days,
+                      income: formatMoney(offer.basis.income),
+                      most: formatMoney(offer.basis.most),
+                    })}
+                  </span>
+                ) : null}
                 {offer.allowed ? (
                   <span className="loan-daily" data-testid={`loan-daily-${offer.id}`}>
                     {t('bank.perDay', { amount: formatMoney(offer.daily) })}
@@ -456,24 +472,36 @@ export function BudgetPanel({
               const rate = rates[zone];
               const approval = taxApproval(rate);
               const shown = Math.round(approval);
+              const homes = zone === 'homes';
+              const demand = taxDemandCost(zone, rate);
               return (
                 <div
                   key={zone}
-                  className={taxAngers(rate) ? 'tax-row angry' : 'tax-row'}
+                  className={homes && angry ? 'tax-row angry' : 'tax-row'}
                   data-testid={`tax-row-${zone}`}
                 >
                   <span className="tax-name">{t(`bank.tax.${zone}`)}</span>
                   <span className="tax-rate" data-testid={`tax-rate-${zone}`}>
                     {t('bank.rate', { n: rate })}
                   </span>
-                  <span
-                    className={approval >= 0 ? 'tax-approval ok' : 'tax-approval bad'}
-                    data-testid={`tax-approval-${zone}`}
-                    title={t('bank.approvalHint')}
-                  >
-                    {/* The curve is smooth; the panel shows whole points so the row stays readable. */}
-                    {t('bank.approval', { value: shown > 0 ? `+${shown}` : `${shown}` })}
-                  </span>
+                  {homes ? (
+                    <span
+                      className={approval >= 0 ? 'tax-approval ok' : 'tax-approval bad'}
+                      data-testid={`tax-approval-${zone}`}
+                      title={t('bank.approvalHint')}
+                    >
+                      {/* The curve is smooth; the panel shows whole points so the row stays readable. */}
+                      {t('bank.approval', { value: shown > 0 ? `+${shown}` : `${shown}` })}
+                    </span>
+                  ) : (
+                    <span
+                      className={demand > 0 ? 'tax-approval bad' : 'tax-approval ok'}
+                      data-testid={`tax-demand-${zone}`}
+                      title={t('bank.demandHint')}
+                    >
+                      {demand > 0 ? t('bank.demandCost', { n: demand }) : t('bank.demandFree')}
+                    </span>
+                  )}
                   <input
                     className="tax-slider"
                     type="range"
@@ -500,7 +528,7 @@ export function BudgetPanel({
               {t('bank.angry')}
             </p>
           ) : null}
-          <p className="zone-note">{t('bank.hint', { n: BUDGET.taxes.angerAbove })}</p>
+          <p className="zone-note">{t('bank.hint', { n: BUDGET.taxes.angerAbove, free: BUDGET.taxes.defaultRate })}</p>
         </>
       ) : activeTab === 'funding' ? (
         <>

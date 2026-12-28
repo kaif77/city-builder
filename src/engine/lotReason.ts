@@ -1,6 +1,8 @@
 import { demandFor, lotHasBuilding, lotReadyToGrow, type DemandTypeId } from './buildings';
+import { growthPausedAt } from './heritage';
 import { lotsOf, type ZoneLot } from './lots';
 import { officeWait } from './officeWait';
+import { taxDemandCost } from './population';
 import type { TerrainWorld, TileCoord } from './world';
 
 /** A sentence for the screen: a text key, its numbers, and names that are text keys themselves. */
@@ -34,12 +36,15 @@ export function lotReason(world: TerrainWorld, lot: ZoneLot): Sentence[] {
   const percent = Math.round(demand[lot.typeId as DemandTypeId] ?? 0);
   if ((demand[lot.typeId as DemandTypeId] ?? 0) <= 0) {
     const wait = lot.typeId === 'offices' ? officeWaitSentence(world) : null;
-    return [{ key: 'info.lot.noDemand', names: { type: `zone.type.${lot.typeId}` } }, ...(wait ? [wait] : [])];
+    const rate = world.economy.taxRates[lot.typeId as DemandTypeId];
+    const taxed = taxDemandCost(lot.typeId as DemandTypeId, rate) > 0;
+    return [{ key: 'info.lot.noDemand', names: { type: `zone.type.${lot.typeId}` } }, ...(wait ? [wait] : []), ...(taxed ? [{ key: 'info.lot.taxed', vars: { rate } }] : [])];
   }
   // Demand is there and the plot still may not start: rubble, or the district's high-rise ban.
   if (!lotReadyToGrow(world, lot, demand)) {
     const ruin = world.ruins.some((item) => lot.cells.some((cell) => cell.x >= item.x0 && cell.x <= item.x1 && cell.z >= item.z0 && cell.z <= item.z1));
-    return [{ key: ruin ? 'info.lot.ruin' : 'info.lot.banned' }];
+    const paused = growthPausedAt(world, Math.floor((lot.x0 + lot.x1) / 2), Math.floor((lot.z0 + lot.z1) / 2));
+    return [{ key: ruin ? 'info.lot.ruin' : paused ? 'info.lot.paused' : 'info.lot.banned' }];
   }
   const lines: Sentence[] = [{ key: 'info.lot.waiting', vars: { percent }, names: { type: `zone.type.${lot.typeId}` } }];
   const wait = lot.typeId === 'offices' ? officeWaitSentence(world) : null;

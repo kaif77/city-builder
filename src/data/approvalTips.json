@@ -1,8 +1,9 @@
 {
-  "_note": "The 'Raise your approval' list (owner, 2026-12-28). Sizes: an option worth at least mediumFrom points is 'medium', at least largeFrom 'large'. minGain: anything smaller is not worth a tip. shown: tips before 'See all'. A finished tip stays keepDays game days so slow gains (crime falls over days) can show. The cuts are estimates the game cannot work out exactly: how much of the drive each kind of fix takes away. aloneShare: when closing every smoking place one by one would win back less than this share of the whole charge, one tip says the smoke comes from many places at once. treesCut is the approved 10 % of pollution.md.",
+  "_note": "The 'Raise your approval' list (owner, 2026-12-28). Sizes: an option worth at least mediumFrom points is 'medium', at least largeFrom 'large'. minGain: anything smaller is not worth a tip. minOption: a lesser way is still listed beside a better one, so the player has a choice. shown: tips before 'See all'. A finished tip stays keepDays game days so slow gains (crime falls over days) can show. The cuts are estimates the game cannot work out exactly: how much of the drive each kind of fix takes away. aloneShare: when closing every smoking place one by one would win back less than this share of the whole charge, one tip says the smoke comes from many places at once. treesCut is the approved 10 % of pollution.md.",
   "mediumFrom": 2,
   "largeFrom": 5,
   "minGain": 0.3,
+  "minOption": 0.05,
   "shown": 5,
   "keepDays": 3,
   "taxStep": 3,

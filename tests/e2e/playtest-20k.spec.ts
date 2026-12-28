@@ -462,3 +462,86 @@ test('the budget offers Sandbox on its overview only, and its tabs stay where th
   }
   expect(tops.size).toBe(1);
 });
+
+test.describe('group 5: money and growth', () => {
+  /** A straight stretch of river three to five tiles wide, with dry ground on both sides: where a dam would stand. */
+  const riverSpot = (page: Page) =>
+    page.evaluate(() => {
+      const w = (window as any).__terra.world;
+      for (let dz = 0; dz < w.size / 2; dz += 1) {
+        for (const z of [w.start.z + dz, w.start.z - dz]) {
+          for (let x = 2; x < w.size - 8; x += 1) {
+            if (!w.inBounds(x, z) || !w.inBounds(x + 4, z + 1)) continue;
+            const row = [0, 1, 2, 3, 4].map((i) => w.isWater(x + i, z) && w.isWater(x + i, z + 1));
+            if (!row[0] && row[1] && row[2] && !w.isWater(x, z) && !w.occupantAt(x, z)) return { x, z };
+          }
+        }
+      }
+      return null;
+    });
+
+  test('a dam stands in the river, shows above the bank, and undoes (55, 76, 121)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    const at = await riverSpot(page);
+    if (!at) throw new Error('no river');
+    await page.keyboard.press('l');
+    await page.getByTestId('utility-card-hydroDam').click();
+    await centerOn(page, at.x, at.z, 150, 0.2);
+    const point = await cellPoint(page, at.x, at.z);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await page.mouse.click(point.x, point.y);
+    const built = () => page.evaluate(() => (window as any).__terra.world.utilities.map((item: any) => ({ x0: item.x0, z0: item.z0 })));
+    expect(await built()).toEqual([{ x0: at.x, z0: at.z }]);
+    await page.evaluate(() => {
+      const w = (window as any).__terra.world;
+      w.utilities[0].state = 'running';
+      w.utilities[0].daysLeft = 0;
+      w.touchUtilities();
+    });
+    if (process.env.SHOT_DIR) {
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `${process.env.SHOT_DIR}/dam.png` });
+    }
+    await page.keyboard.press('ControlOrMeta+z');
+    expect(await built()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {
+    test(`the bond says what it is based on, taxes on work cost demand, and a district can wait, at ${size.width} px (66, 70, 71, 92, 115)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page, { mode: 'classic', path: '/?quality=low' });
+      await page.getByTestId('money').click();
+      await page.getByTestId('budget-tab-overview').click();
+      await expect(page.getByTestId('loan-basis-bond')).toContainText('20 days of your income');
+      await expect(page.getByTestId('loan-locked-bond')).not.toBeEmpty();
+      await page.getByTestId('budget-tab-taxes').click();
+      await expect(page.getByTestId('tax-approval-homes')).toContainText('+4');
+      await expect(page.getByTestId('tax-approval-shops')).toHaveCount(0);
+      const slider = page.getByTestId('tax-slider-shops');
+      await slider.fill('10');
+      await expect(page.getByTestId('tax-demand-shops')).toContainText('−');
+      const box = await page.getByTestId('tax-row-shops').boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+      await page.getByTestId('panel-close').first().click();
+      await page.locator('button[data-category="more"]').click();
+      await page.getByTestId('panel-open-districts').click();
+      await page.getByTestId('district-new-name').fill('Old Town');
+      await page.getByTestId('district-new-save').click();
+      const pause = page.getByTestId('district-pause-growth');
+      await pause.click();
+      await expect(pause).toHaveAttribute('aria-pressed', 'true');
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/district-${size.width}.png` });
+      expect(await page.evaluate(() => (window as any).__terra.world.districts[0].pauseGrowth)).toBe(true);
+      await pause.click();
+      await expect(pause).toHaveAttribute('aria-pressed', 'false');
+      expect(errors).toEqual([]);
+    });
+  }
+});

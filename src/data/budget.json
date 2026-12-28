@@ -12,32 +12,20 @@
       "offices": 1.35,
       "industry": 1.1
     },
+    "_approvalCurve": "Owner, 2026-12-28 (play-test 20k: 115). Homes tax only: 2 approval points for every 1 % of tax, more above 14 %, so a low tax is a real choice. The default 5 % is worth what it always was (+4).",
     "approvalCurve": [
-      {
-        "rate": 0,
-        "approval": 6
-      },
-      {
-        "rate": 5,
-        "approval": 4
-      },
-      {
-        "rate": 9,
-        "approval": 0
-      },
-      {
-        "rate": 14,
-        "approval": -4
-      },
-      {
-        "rate": 20,
-        "approval": -14
-      },
-      {
-        "rate": 30,
-        "approval": -25
-      }
+      { "rate": 0, "approval": 14 },
+      { "rate": 5, "approval": 4 },
+      { "rate": 14, "approval": -14 },
+      { "rate": 20, "approval": -28 },
+      { "rate": 30, "approval": -45 }
     ]
+  },
+  "goodArea": {
+    "_note": "Owner, 2026-12-28 (play-test 20k: 127). Homes on better land pay more: the normal tax up to land value `from`, rising in a straight line to `atFull` times the tax at `full` and above. Homes only, and approval reads the tax rate alone, so it costs none.",
+    "from": 40,
+    "full": 86,
+    "atFull": 1.2
   },
   "upkeep": {
     "perResident": 0.05,

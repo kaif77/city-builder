@@ -12,6 +12,7 @@ Districts are named areas the player paints. Each district can have its own styl
 - **Two kinds of district tools** (as seen in research): a **style brush** (paints the style pen onto cells) and a **named district** made by **outlining a block** and giving it a name, which then shows on the map. Taxes, policies and heritage apply to named districts.
 - Heritage district: from an old building's inspector ("Historic district…") the game asks the player to outline the block and name it, then declare it historic; buildings inside cannot be bulldozed or replaced; +5 % land value (PROPOSED).
 - **District manager** (unlocks at 6,000 residents, Region → Manager): hand a finished named district to an automatic manager who buys extra power and water from neighbours when short, keeps its services funded and handles complaints, for a monthly fee (PROPOSED 2 % of the district's taxes). The player can take the district back at any time.
+- **Pause growth (2026-12-28, play-test 92):** a switch for each district. No new building starts, none climbs a level or is rebuilt; what is going up is finished. Saved with the district; older saves have it off.
 - Max districts: `districts.max` = 64.
 - Names shown on the map (toggle "hide names").
 

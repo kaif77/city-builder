@@ -9,7 +9,7 @@ import zoneData from '../data/zones.json';
 import type { Command } from './commands';
 import { buildingDef, demandFor, startBuilding, type BuildingRecord } from './buildings';
 import { districtPolicyOn } from './heritage';
-import { heritageAt } from './heritage';
+import { growthPausedAt, heritageAt } from './heritage';
 import { lotsOf, type ZoneLot } from './lots';
 import type { Sentence } from './lotReason';
 import { SUPPLY_WARNING } from './supplyInfo';
@@ -244,7 +244,7 @@ export function advanceRebuilding(world: TerrainWorld): { gone: BuildingRecord[]
       if (left <= 0) break;
       if (!home.rebuild || !world.buildingById(home.id)) continue;
       if (held(rank(home.rebuild.value) > rank(home.zoneValue))) continue;
-      if (banned(world, home)) continue;
+      if (banned(world, home) || growthPausedAt(world, home.x0, home.z0)) continue;
       const plot = plotFor(world, home, lots);
       if (plot === 'waits') continue;
       // A plot with more homes than the day has left waits for tomorrow, unless it is the day's first.
@@ -274,6 +274,8 @@ export function rebuildNote(world: TerrainWorld, home: BuildingRecord): Sentence
   const lines: Sentence[] = [{ key: 'rebuild.note', names: { density: `zone.density.${zone?.densityId ?? 'low'}` } }];
   const hold: Sentence | null = banned(world, home)
     ? { key: 'rebuild.wait.ban' }
+    : growthPausedAt(world, home.x0, home.z0)
+    ? { key: 'rebuild.wait.paused' }
     : rebuildHold(world, rank(home.rebuild.value) > rank(home.zoneValue));
   lines.push(hold ?? { key: 'rebuild.soon', vars: { n: home.rebuild.perDay } });
   return lines;

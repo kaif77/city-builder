@@ -35,11 +35,18 @@
       "nameKey": "bank.loans.size.bond",
       "amount": 1000000,
       "interestPct": 6,
-      "termDays": 365,
+      "termDays": 120,
       "unlockResidents": 10000,
       "bond": true
     }
   ],
+  "bondRules": {
+    "_note": "Owner, 2026-12-28 (play-test 20k: 66, 70). The City bond lends incomeDays days of the city's own income, never more than its amount above. Income is the average of the last averageDays closed days, so one lucky day does not count. The amount is rounded down to roundTo Coins. Only maxOpen bonds at once; bonds in older saves keep their own terms.",
+    "incomeDays": 20,
+    "averageDays": 7,
+    "roundTo": 1000,
+    "maxOpen": 1
+  },
   "rating": {
     "_note": "The rating ladder, worst first. Interest is in points added to a loan's own rate; 'allowed' is which products the bank still sells at that rating (loans-credit spec §19).",
     "start": "A",

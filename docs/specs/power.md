@@ -28,6 +28,7 @@ reaches it (§20a). Choosing power sources is a trade-off between cost, output a
 | Blocked case | Message key → English |
 | --- | --- |
 | Placement blocked/water/slope/money/locked | standard placement messages ([buildings](buildings.md)) |
+| Dam with no tile on dry land (2026-12-28: it may cover water) | `msg.power.damBank` → "A dam must reach the bank: keep at least one of its tiles on dry land." |
 | Hydro not on a river or dam site | `msg.power.needsRiver` → "Hydro plants need a river or a dam site." |
 | Power line over a building | `msg.place.blocked` |
 | Power line longer than 2 km per segment | `msg.power.lineTooLong` → "Add a pylon: lines can't span that far." |

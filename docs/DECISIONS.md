@@ -49,6 +49,18 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 4 | A road wider than one tile that is refused for want of room tries the lines one tile beside it, and the preview shows the one that fits | Finding 98 | `roads.json` → `snap.nudgeTiles` |
 | 4 | A bus stop snaps to a road 1 tile away; while making a line, a click within 3 tiles of a stop means that stop | Finding 53 | `transit.json` → `pick` |
 | 4 | Each panel has one fixed height; more text scrolls inside. A panel folded by hand stays folded until the page is closed | Findings 5, 6, 13, 27, 43, 54, 57, 61 | end of `src/styles.css`, `panelFold.ts` |
+| 5 | City bond: when it is smaller than the 300,000 loan it is still offered, with its real amount and the line "20 days of your income, now X a day. At most 1,000,000". Amounts are rounded down to 1,000. No income means no bond. | An honest small bond is cheaper than a loan, so hiding it would hurt the player. | `loans.json → bondRules` |
+| 5 | Homes tax moves approval by 2 points for each percent up to 14 %: +14 at 0 %, +4 at the default 5 %, 0 at 7 %, −14 at 14 %, −28 at 20 %, −45 at 30 %. | At one point for three times the money, low tax was never worth it (115). The default keeps its +4, so running cities do not jump. | `budget.json → taxes.approvalCurve` |
+| 5 | Tax on shops, offices and industry above the default costs 3 points of demand for each percent (homes keep 2). It no longer touches approval. | Work leaves sooner than families do, and it needs a price of its own. | `balance.json → demand.taxWeight` |
+| 5 | A card before placing promises only the normal tax and adds "more on good land". The home's own card shows the extra percent. | The game cannot promise land value that may change. | `budget.json → goodArea` |
+| 5 | New homes fill in 1 day (low), 2 days (medium), 4 days (high). | A tower brings as many people as ten houses; 4 days leave time to react at 4x. | `buildings.json → homesMoveInDays` |
+| 5 | Pause growth stops new buildings, level-ups and rebuilding in one district. What is already going up is finished and filled, and nobody leaves. | A pause that empties homes would punish the player for using it. | `districts.ts → setPauseGrowth` |
+| 5 | Waterworks: 200 thousand m3 (was 100) and 240 a day (was 200), same price. | 130 Coins a unit against 163 for the intake, and less upkeep a unit. | `water.json` |
+| 5 | Pocket park, park, town square and playground may stand up to 8 tiles from a street, over dry land. The walk counts towards their reach, and their power and water come from those streets. | 8 tiles reach the middle of a 16 x 16 block. | `services.json → walkIn`, `walkInTiles` |
+| 5 | A dam may cover water if one tile stays on dry land. In the river it is drawn at the water; on land every plant stands on its highest ground with a concrete foot. | Findings 55, 76 and 121 are one problem. | `power.json → inWater`, `src/render/plantBase.ts` |
+| 5 | A building reached by police, health care, a school and a park gets 21 more land value, on top of the +40 cap. Beside water the bonus is left out. | Street noise takes about 6 points everywhere, so 14 was not enough. Level 5 stays as hard as before. | `balance.json → landValue.wellServed` |
+| 5 | Road forecast: the busiest road is noted every midnight. The player is told when it stands at 50 % or more and will be full within 4 days at the pace of the last 3 days. It goes away once the road is 3 percent emptier. | Early enough to act, late enough to be true. | `traffic.json → warning.forecast` |
+| 5 | Every approval tip has at least two ways. A second way may be small (from 0.05 points) when the first is worth a tip. After a disaster at 0 % homes tax only waiting is left. | Part 1 of 131. | `approvalTips.json → minOption` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
@@ -270,7 +282,7 @@ recovers; the message and its link; save and load (the average must survive); an
 **For the builder to settle first:** whether it slows the homes demand bar or the moving-in itself, not both; and how "almost nobody"
 fits the approved 10 % floor on homes demand, which stays.
 
-## 2026-12-28 — A City bond that fits the city (design approved, NOT built)
+## 2026-12-28 — A City bond that fits the city (built 2026-12-28, unreviewed)
 
 Owner request, same reason. Play-test findings 66, 70 and 71: one click gave 1,000,000 Coins at 10,000 residents and ended every
 money decision, and up to three bonds could be open. No code changed yet.
@@ -357,7 +369,7 @@ covered; nothing new below 1,000 residents; rubbish per level; and the 50-year c
 **For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
 more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
 
-## 2026-12-28 — Choices that make the player think (design approved, NOT built)
+## 2026-12-28 — Choices that make the player think (parts 1 and 3 built 2026-12-28, unreviewed; parts 2 and 4 NOT built)
 
 Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
 taxes are never worth it, so the trade is not felt). No code changed yet.
@@ -504,7 +516,7 @@ the day limit, the red number, posting pace at 1x and 4x and on each setting, fo
 **For the builder to settle first:** the unread number (part 4 above) and the red problem number must not look alike, and what
 Quiet does to resident posts, since `city-info-feed.md` says Quiet shows only warnings.
 
-## 2026-12-28 — Homes on better land pay more tax (design approved, NOT built)
+## 2026-12-28 — Homes on better land pay more tax (built 2026-12-28, unreviewed)
 
 Owner decision, after finding that buildings and decorations never let the city earn more per person. The approved specs already
 ask for it (`population-demand.md` §19, `land-value.md` §2), but `budget.ts` never reads the wealth band. No code changed yet.

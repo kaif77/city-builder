@@ -13,7 +13,7 @@ import { powerTomorrow, solveUtilities, type UtilityCategoryId } from './utiliti
 import { weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'noCemetery';
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'noCemetery';
 
 /** Something that will go wrong soon, or stands still unseen: what, where, and what to do about it. */
 export interface CityWarning extends Sentence {
@@ -144,6 +144,40 @@ function roadWarning(world: TerrainWorld, shown: boolean): CityWarning | null {
   };
 }
 
+/**
+ * Days until the busiest road is full at the pace of the last days, or null when it is not filling up or the
+ * player has just eased it. Read from the midnight records, so it stays the same all day.
+ */
+export function daysUntilRoadFull(world: TerrainWorld): number | null {
+  const rules = ROAD.forecast;
+  const road = busiestRoad(world);
+  const days = world.economy.history.filter((item) => item.roadPercent !== undefined).slice(-(rules.trendDays + 1));
+  if (!road || days.length < 2) return null;
+  const last = days[days.length - 1];
+  const pace = (last.roadPercent! - days[0].roadPercent!) / (last.day - days[0].day);
+  if (!(pace > 0) || road.percent < last.roadPercent! - rules.easedPercent) return null;
+  const now = Math.max(road.percent, last.roadPercent!);
+  if (now < rules.fromPercent || now >= ROAD.nearFullPercent) return null;
+  const left = Math.ceil((100 - now) / pace);
+  return left <= rules.maxDays ? left : null;
+}
+
+/** Said while acting is still cheap; `roadWarning` takes over when the road is nearly full (131, part 3). */
+function roadForecast(world: TerrainWorld): CityWarning | null {
+  const days = daysUntilRoadFull(world);
+  const road = days === null ? null : busiestRoad(world);
+  if (days === null || !road) return null;
+  return {
+    id: 'roadFilling',
+    level: 'soon',
+    key: days === 1 ? 'warn.road.tomorrow' : 'warn.road.soon',
+    vars: { days, percent: Math.round(road.percent) },
+    names: { road: roadType(road.typeId)?.nameKey ?? 'bar.roads' },
+    spot: { x: road.cell % world.size, z: Math.floor(road.cell / world.size) },
+    fix: { panel: 'layers', layer: 'traffic' },
+  };
+}
+
 /** A grown city that never built a cemetery was never told it needs one (play-test 20k: 109). */
 function cemeteryWarning(world: TerrainWorld): CityWarning | null {
   if (world.population < balance.deathcare.remindFromResidents) return null;
@@ -157,6 +191,7 @@ function cemeteryWarning(world: TerrainWorld): CityWarning | null {
  */
 export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySet<WarningId> = new Set()): CityWarning[] {
   if (world.meta.mode === 'sandbox' && world.buildings.length === 0) return [];
+  const busyRoad = roadWarning(world, shown.has('roadNearFull'));
   return [
     fireWarning(world),
     ...missingWarnings(world),
@@ -165,6 +200,7 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
     emptyingWarning(world),
     approvalWarning(world),
     powerWarning(world, day),
-    roadWarning(world, shown.has('roadNearFull')), cemeteryWarning(world),
+    busyRoad ?? roadForecast(world),
+    cemeteryWarning(world),
   ].filter((item): item is CityWarning => item !== null);
 }

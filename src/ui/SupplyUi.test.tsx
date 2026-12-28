@@ -57,7 +57,7 @@ describe('a building card', () => {
     kind: 'power', ok: true, reason: 'ok', used: 4.2, made: 4, hasSource: true, nearestTiles: 50, gap: null, gapTiles: 0, ...over,
   });
   const info: BuildingSupplyInfo = {
-    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0, level: null,
+    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0, goodArea: 0, level: null,
     rows: [
       row({ ok: false, reason: 'full' }),
       row({ kind: 'water', ok: false, reason: 'reach' }),
@@ -150,7 +150,7 @@ describe('cards that help decide', () => {
 
   it('a house says what it earns, and nothing about money in Sandbox', () => {
     const { rerender } = render(place('classic'));
-    expect(screen.getByTestId('place-earns-cottage').textContent).toBe('earns about ◉ 12 a day when full');
+    expect(screen.getByTestId('place-earns-cottage').textContent).toBe('earns about ◉ 12 a day when full, more on good land');
     rerender(place('sandbox'));
     expect(screen.queryByTestId('place-earns-cottage')).toBeNull();
   });

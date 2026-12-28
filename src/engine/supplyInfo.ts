@@ -1,5 +1,5 @@
 import buildingData from '../data/buildings.json';
-import { taxOf, upkeepOf } from './budget';
+import { goodAreaOf, taxOf, upkeepOf } from './budget';
 import type { BuildingRecord } from './buildings';
 import { levelInfoOf, needsMet, type LevelInfo } from './levels';
 import { supplyGaps, worstGap, type RoadGap } from './roadGaps';
@@ -209,6 +209,8 @@ export interface BuildingSupplyInfo {
   /** What it pays and costs a day right now. */
   tax: number;
   upkeep: number;
+  /** How many percent a good area adds to its tax; 0 when it adds nothing. */
+  goodArea: number;
   /** Its level and what the next one waits for; null for a building that never upgrades. */
   level: LevelInfo | null;
 }
@@ -242,6 +244,7 @@ export function buildingSupplyInfo(world: TerrainWorld, building: BuildingRecord
     capacity: building.capacity,
     tax: taxOf(world, building),
     upkeep: upkeepOf(building),
+    goodArea: Math.round((goodAreaOf(world, building) - 1) * 100),
     level: levelInfoOf(world, building, needsMet(world, building, () => !(report.byBuilding[building.id]?.inactive ?? false))),
     rows: CHECKLIST_ORDER.map((kind) => {
       const why = supplyReason(world, report, kind, building.id);

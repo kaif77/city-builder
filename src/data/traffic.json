@@ -1,6 +1,6 @@
 {
   "_note": "Traffic rules and numbers (traffic.md, approved 2026-11-19). Every speed, share, price and threshold the traffic, vehicle, control and bus code uses lives here; nothing of it is hard-coded. Speeds are km/h and set both the visual pace of a vehicle and the free-flow cost of a road cell (a street's cell is one minute, the unit the approved commute table already uses).",
-  "warning": { "_note": "Play-test 20k (93): say that a road is nearly full before it jams, like the utilities do. Share of its cars an hour; said again only after it has dropped below clearPercent. Roads with fewer cars than minFlow are left out.", "nearFullPercent": 90, "clearPercent": 75, "minFlow": 200 },
+  "warning": { "_note": "Play-test 20k (93): say that a road is nearly full before it jams, like the utilities do. Share of its cars an hour; said again only after it has dropped below clearPercent. Roads with fewer cars than minFlow are left out.", "nearFullPercent": 90, "clearPercent": 75, "minFlow": 200, "forecast": { "_note": "Play-test 20k (131, part 3): the busiest road is read at every midnight. When it grew over the last trendDays days, it stands at fromPercent or more, and at that pace it is full within maxDays days, the player hears it early. Gone as soon as the road is easedPercent emptier than at the last midnight.", "trendDays": 3, "fromPercent": 50, "maxDays": 4, "easedPercent": 3 } },
   "shareCap": 0.5,
   "speeds": {
     "street": 40,

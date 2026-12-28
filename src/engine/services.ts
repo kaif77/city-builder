@@ -61,6 +61,8 @@ export interface ServiceCard {
   covers?: number;
   reachMeters: number;
   reachMode: ReachMode;
+  /** A small park or square that people walk into from the streets around it, so it needs no road beside it. */
+  walkIn?: boolean;
   unlockResidents: number;
   staff: number;
   engines?: number;
@@ -292,40 +294,69 @@ export function roadBeside(world: TerrainWorld, record: { x0: number; z0: number
 }
 
 /**
+ * Where a service building meets the streets, with the metres already walked there. That is the road beside it;
+ * a park inside a block has none, so people walk to it from the streets around (play-test 20k: 72).
+ */
+export function entrancesOf(world: TerrainWorld, record: Pick<ServiceRecord, 'cardId' | 'x0' | 'z0' | 'x1' | 'z1'>): RoadStart[] {
+  const beside = roadBesideCells(world, record);
+  if (beside.length > 0 || !serviceCard(record.cardId)?.walkIn) return beside;
+  const span = SERVICE_RULES.walkInTiles;
+  const found: RoadStart[] = [];
+  for (let z = record.z0 - span; z <= record.z1 + span; z += 1) {
+    for (let x = record.x0 - span; x <= record.x1 + span; x += 1) {
+      if (!world.inBounds(x, z) || !world.roadCells.has(world.cellIndex(x, z))) continue;
+      const from = { x: Math.min(record.x1, Math.max(record.x0, x)), z: Math.min(record.z1, Math.max(record.z0, z)) };
+      const tiles = Math.hypot(x - from.x, z - from.z);
+      if (tiles <= span && dryWalk(world, from, { x, z })) found.push({ x, z, d: Math.ceil(tiles - 1e-9) * CELL_METERS });
+    }
+  }
+  return found;
+}
+
+/** True when a straight walk between two tiles crosses no water. */
+function dryWalk(world: TerrainWorld, from: TileCoord, to: TileCoord): boolean {
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.z - from.z));
+  for (let step = 1; step < steps; step += 1) {
+    if (world.isWater(Math.round(from.x + ((to.x - from.x) * step) / steps), Math.round(from.z + ((to.z - from.z) * step) / steps))) return false;
+  }
+  return true;
+}
+
+/** A road cell to start from, and the whole tiles of walking (in metres) it took to get there. */
+export type RoadStart = TileCoord & { d?: number };
+
+/**
  * Distance in metres from a service building to every road cell it can reach, walking or driving
  * along the network. One cell of road is `CELL_METERS`; the search stops at `limitMeters`, so a
  * small reach never walks the whole map. `null` when the building has no road to start from.
  */
-export function roadDistances(world: TerrainWorld, start: TileCoord[], limitMeters: number): Map<number, number> | null {
+export function roadDistances(world: TerrainWorld, start: RoadStart[], limitMeters: number): Map<number, number> | null {
   const limit = Math.max(0, limitMeters);
   const distances = new Map<number, number>();
   const queue: Array<{ x: number; z: number; d: number }> = [];
-  for (const cell of start) {
-    if (!world.inBounds(cell.x, cell.z)) continue;
-    const index = world.cellIndex(cell.x, cell.z);
+  const enter = (x: number, z: number, d: number) => {
+    if (!world.inBounds(x, z) || d > limit + 1e-9) return;
+    const index = world.cellIndex(x, z);
     // A wrecked tile is closed until it is repaired (disasters.md §2, Phase 10).
-    if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
-    distances.set(index, 0);
-    queue.push({ x: cell.x, z: cell.z, d: 0 });
-  }
-  if (queue.length === 0) return null;
+    if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) return;
+    distances.set(index, d);
+    queue.push({ x, z, d });
+  };
+  // Nearest starts first: a farther one joins when the walk along the streets has come just as far.
+  const waiting = start.map((cell) => ({ x: cell.x, z: cell.z, d: cell.d ?? 0 })).sort((a, b) => a.d - b.d);
+  let next = 0;
   let head = 0;
-  while (head < queue.length) {
+  while (head < queue.length || next < waiting.length) {
+    while (next < waiting.length && (head >= queue.length || waiting[next].d <= queue[head].d)) {
+      enter(waiting[next].x, waiting[next].z, waiting[next].d);
+      next += 1;
+    }
+    if (head >= queue.length) continue;
     const current = queue[head];
     head += 1;
-    for (const [dx, dz] of NEIGHBOURS) {
-      const x = current.x + dx;
-      const z = current.z + dz;
-      if (!world.inBounds(x, z)) continue;
-      const index = world.cellIndex(x, z);
-      if (!world.roadCells.has(index) || world.wreckedCells.has(index) || distances.has(index)) continue;
-      const d = current.d + CELL_METERS;
-      if (d > limit + 1e-9) continue;
-      distances.set(index, d);
-      queue.push({ x, z, d });
-    }
+    for (const [dx, dz] of NEIGHBOURS) enter(current.x + dx, current.z + dz, current.d + CELL_METERS);
   }
-  return distances;
+  return distances.size === 0 ? null : distances;
 }
 
 const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
@@ -341,7 +372,7 @@ export function reachCells(world: TerrainWorld, record: ServiceRecord): Array<{ 
   if (!card) return [];
   const reach = reachOf(card, record.equipLevel);
   if (card.reachMode !== 'radius') {
-    const map = roadDistances(world, roadBesideCells(world, record), reach);
+    const map = roadDistances(world, entrancesOf(world, record), reach);
     return [...(map ?? [])].map(([index, meters]) => ({ ...world.cellFromIndex(index), meters }));
   }
   const from = centreOf(record);
@@ -497,7 +528,7 @@ export function serviceCoverage(
     // A memorial park is a cemetery card that serves as a park, so its own service decides then.
     const group = card.serviceId === record.serviceId ? groupOf(card) : record.serviceId;
     // Vehicles (and walkers) start from the road cells beside the building, never its own plot.
-    const map = card.reachMode === 'radius' ? null : roadDistances(world, roadBesideCells(world, record), reach);
+    const map = card.reachMode === 'radius' ? null : roadDistances(world, entrancesOf(world, record), reach);
     const inReach: Reached[] = [];
     for (const place of places) {
       const distance = distanceTo(world, card, record, place, map);
@@ -605,7 +636,7 @@ export function schoolLines(world: TerrainWorld, report: ServicesReport): School
 function blockReason(world: TerrainWorld, record: ServiceRecord, options: CoverageOptions): ServiceBlockReason {
   if (record.daysLeft > 0) return 'constructing';
   if (record.switchedOff) return 'off';
-  const hasRoad = options.hasRoad ? options.hasRoad(record) : roadBeside(world, record);
+  const hasRoad = options.hasRoad ? options.hasRoad(record) : entrancesOf(world, record).length > 0;
   if (!hasRoad) return 'noRoad';
   if (options.supply) {
     const supply = options.supply(record);
@@ -962,7 +993,7 @@ export function planServicePlacement(
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
   // The street note of §3: allowed, but the building will cover nobody until a road comes.
-  return { ...plan, allowed: true, warningKey: roadBeside(world, plan) ? undefined : 'msg.place.noAccess' };
+  return { ...plan, allowed: true, warningKey: entrancesOf(world, { ...plan, cardId: card.id }).length > 0 ? undefined : 'msg.place.noAccess' };
 }
 
 /** The service building on a cell, if any (the bulldoze and the inspector read this). */
@@ -1094,12 +1125,15 @@ export function serviceSupply(world: TerrainWorld, record: ServiceRecord): { pow
   return { power: powered, water: watered };
 }
 
-/** A street that a running plant feeds runs beside the building. */
+/** A street that a running plant feeds runs beside the building, or round the block a walk-in park stands in. */
 function streetFeeds(
   world: TerrainWorld,
-  record: { x0: number; z0: number; x1: number; z1: number },
+  record: ServiceRecord,
   roads: ReadonlyMap<number, number> | undefined,
 ): boolean {
+  if (serviceCard(record.cardId)?.walkIn) {
+    return entrancesOf(world, record).some((cell) => (roads?.get(world.cellIndex(cell.x, cell.z)) ?? ROAD_NONE) !== ROAD_NONE);
+  }
   for (let z = record.z0 - 1; z <= record.z1 + 1; z += 1) {
     for (let x = record.x0 - 1; x <= record.x1 + 1; x += 1) {
       if (!world.inBounds(x, z)) continue;

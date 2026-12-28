@@ -13,6 +13,7 @@ Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tell
 **Approved 2026-12-28, not built yet:** a "Raise your approval" list in the Approval card, with tips from the city's real causes. Rules: `docs/DECISIONS.md`, "A "Raise your approval" list".
 
 - Approval = weighted average of building happiness, each from components (`balance.json → approval.*`): taxes (curve), service coverage, funding cuts, pollution, commute, crime, health, land value, decrees, disaster aftermath.
+- **Tax curve since 2026-12-28 (play-test 115), homes tax only:** 0 % → +14, 5 % → +4, 7 % → 0, 14 % → −14, 20 % → −28, 30 % → −45. It replaces the next line.
 - Tax curve (PROPOSED, from research scale): 0 % → +6, 5 % → +4, 9 % → 0, 14 % → −4, 20 % → −14, 30 % → −25.
 - Funding at 0 %: police −2, fire −1, health −3, education −3, parks −2 (PROPOSED for last two).
 - `approvalBreakdown()` returns the top 3 gripes in plain sentences for the Approval layer and advisors.
@@ -73,7 +74,7 @@ Approved by the owner 2026-11-17. Built in P-5.4 (2026-11-17). Owner sign-off �
 
 | Component | Range | Source |
 | --- | --- | --- |
-| Taxes | +6 … −25 | tax curve |
+| Taxes (homes only) | +14 … −45 | tax curve |
 | Service coverage | 0 … +10 | services |
 | Funding cuts | 0 … −13 | budget |
 | Pollution | 0 … −15 | pollution |

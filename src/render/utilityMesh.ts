@@ -1,6 +1,7 @@
 import { UTILITY_RULES } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { appendCardModel } from './cardModel';
+import { plantBase } from './plantBase';
 import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { SITE_STAGES, stageOf } from './buildingMesh';
@@ -30,6 +31,9 @@ const CATEGORY_RGB: Record<string, Rgb> = {
 
 const ROOF_RGB = rgbOf('#6f665a');
 const PYLON_RGB = rgbOf('#8d8f93');
+const PLINTH_RGB = rgbOf('#a9a69c');
+/** Ground this even under a plant needs no concrete foot. */
+const LEVEL_ENOUGH = 0.15;
 
 export interface Buffers {
   positions: number[];
@@ -148,7 +152,9 @@ function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: 
           ? 'sewage'
           : 'garbage'
   ] ?? CATEGORY_RGB.power;
-  const ground = world.cellHeight(record.x0, record.z0);
+  const { base: ground, low } = plantBase(world, record);
+  // On a slope or in the river it stands on a concrete foot that reaches the lowest ground.
+  if (ground - low > LEVEL_ENOUGH) box(buffers, half, record.x0 + 0.05, record.z0 + 0.05, record.x1 + 0.95, record.z1 + 0.95, low - 0.3, ground + 0.02, PLINTH_RGB);
   if (record.state === 'constructing' && (record.daysLeft ?? 0) > 0) {
     drawSite(buffers, half, record, ground, stageOf(record.daysLeft ?? 0, UTILITY_RULES.constructionDays), 5, rgb);
     return;

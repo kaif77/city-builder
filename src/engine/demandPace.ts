@@ -1,8 +1,7 @@
 import balance from '../data/balance.json';
-import budgetConfig from '../data/budget.json';
 import type { Demand, DemandTypeId } from './buildings';
 import { cityPollutionShare } from './approval';
-import { demandFrom, populationReport } from './population';
+import { demandFrom, populationReport, taxDemandCost } from './population';
 import type { Sentence } from './lotReason';
 import type { ModeId, TerrainWorld } from './world';
 
@@ -48,8 +47,6 @@ export function demandReasons(world: TerrainWorld, type: DemandTypeId): DemandRe
     const newJobs = Math.max(0, people.jobs.open - people.unemployed);
     if (newJobs > 0) say(true, 'jobs', { n: newJobs });
     if (people.unemployed > 0) say(false, 'unemployed', { n: people.unemployed });
-    const above = world.economy.taxRates.homes - budgetConfig.taxes.defaultRate;
-    if (above > 0) say(false, 'tax', { rate: world.economy.taxRates.homes });
     if (cityPollutionShare(world) >= 0.05) say(false, 'smoke', { n: Math.round(cityPollutionShare(world) * 100) });
     if (newJobs === 0) say(false, 'noJobs');
   } else if (type === 'shops') {
@@ -69,5 +66,8 @@ export function demandReasons(world: TerrainWorld, type: DemandTypeId): DemandRe
     if (high > 0) say(true, 'graduates', { n: high });
     else say(false, 'noGraduates');
   }
+  const rate = world.economy.taxRates[type];
+  const cost = taxDemandCost(type, rate);
+  if (cost > 0) lines.push({ up: false, key: 'demand.why.tax', vars: { rate, points: cost } });
   return lines;
 }

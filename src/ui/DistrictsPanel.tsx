@@ -33,6 +33,7 @@ interface Props {
   onStyle: (id: number, styleId: string) => void;
   onTax: (id: number, zone: TaxZoneId, points: number) => void;
   onPolicy: (id: number, policyId: string) => void;
+  onPauseGrowth: (id: number, paused: boolean) => void;
   onHeritage: (id: number) => void;
   onRevokeHeritage: (id: number) => void;
   onRebuild: (id: number) => void;
@@ -73,6 +74,7 @@ export function DistrictsPanel({
   onStyle,
   onTax,
   onPolicy,
+  onPauseGrowth,
   onHeritage,
   onRevokeHeritage,
   onRebuild,
@@ -169,6 +171,7 @@ export function DistrictsPanel({
             <span className="district-swatch" aria-hidden="true" style={{ background: district.color }} />
             {district.name}
             {district.heritage ? <span aria-hidden="true"> ★</span> : null}
+            {district.pauseGrowth ? <span title={t('district.growthPaused')}> ⏸</span> : null}
             <span className="district-row-count"> {districtPopulation(world, district.id)}</span>
           </button>
         ))}
@@ -231,6 +234,20 @@ export function DistrictsPanel({
               />
             ))}
           </div>
+
+          <h3>{t('district.growth')}</h3>
+          <button
+            type="button"
+            className={selected.pauseGrowth ? 'chip active' : 'chip'}
+            aria-pressed={selected.pauseGrowth === true}
+            data-testid="district-pause-growth"
+            onClick={() => onPauseGrowth(selected.id, !selected.pauseGrowth)}
+          >
+            {t(selected.pauseGrowth ? 'district.growthResume' : 'district.growthPause')}
+          </button>
+          <p className="zone-note" data-testid="district-growth-state">
+            {t(selected.pauseGrowth ? 'district.growthPausedNote' : 'district.growthNote')}
+          </p>
 
           <h3>{t('district.taxes')}</h3>
           <p className="zone-note">{t('district.taxHint')}</p>

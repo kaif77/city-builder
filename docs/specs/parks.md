@@ -15,6 +15,7 @@ Parks, squares, sports and entertainment make neighbourhoods pleasant, raise lan
 Standard placement; generators need ≥ 2×2 free cells: `msg.parks.tooSmall` → "That area is too small for a park."
 
 ## 4. Edge cases
+**Without a road (2026-12-28, play-test 72):** a pocket park, park, town square or playground may stand up to 8 tiles from a street over dry land; the walk counts towards its reach.
 Trees under power lines: allowed; trees on roads: blocked.
 
 ## 5. Controls & UI

@@ -2,7 +2,7 @@ import balance from '../data/balance.json';
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
 import { decorCard } from './decor';
-import { districtPolicyOn } from './heritage';
+import { districtPolicyOn, growthPausedAt } from './heritage';
 import { type LotEdge, type ZoneLot, frontageOf, lotsOf } from './lots';
 import { demandFrom } from './population';
 import { zoneAtValue, zoneValue } from './zones';
@@ -138,6 +138,12 @@ export function buildingDef(typeId: string, densityId: string): BuildingForm | n
   return TYPES[typeId]?.[densityId] ?? null;
 }
 
+/** Days a finished building takes to fill: the denser the homes, the longer (play-test 20k: 81, 92). */
+export function moveInDaysOf(typeId: string, densityId: string): number {
+  const byDensity = buildingData.construction.homesMoveInDays as Record<string, number>;
+  return typeId === 'homes' ? (byDensity[densityId] ?? BUILDING_RULES.moveInDays) : BUILDING_RULES.moveInDays;
+}
+
 /** Construction days from the size of the lot and the floors the form needs (0.5 to 2 days). */
 export function constructionDaysFor(def: BuildingForm, cells: number): number {
   return constructionDaysForSize(cells, def.floors);
@@ -182,11 +188,10 @@ export function lotReadyToGrow(world: TerrainWorld, lot: ZoneLot, demand: Demand
   if (lotHasBuilding(world, lot)) return false;
   // A district's high-rise ban refuses high-density growth inside it (Phase 13B, answer 17a), so
   // the policy's land-value bonus is paid for with the towers the district gives up.
-  if (lot.densityId === 'high') {
-    const cx = Math.floor((lot.x0 + lot.x1) / 2);
-    const cz = Math.floor((lot.z0 + lot.z1) / 2);
-    if (districtPolicyOn(world, cx, cz, 'highRiseBan')) return false;
-  }
+  const cx = Math.floor((lot.x0 + lot.x1) / 2);
+  const cz = Math.floor((lot.z0 + lot.z1) / 2);
+  if (lot.densityId === 'high' && districtPolicyOn(world, cx, cz, 'highRiseBan')) return false;
+  if (growthPausedAt(world, cx, cz)) return false;
   const type = lot.typeId as DemandTypeId;
   return (demand[type] ?? 0) > 0;
 }
@@ -399,7 +404,7 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       if (building.daysLeft > 0) continue;
       building.state = 'built';
       building.builtDay = options.day;
-      building.moveInLeft = BUILDING_RULES.moveInDays;
+      building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);
       events.completed.push(building);
       world.touchBuildings();
       continue;
@@ -415,7 +420,7 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       const target = done
         ? building.capacity
         : Math.round(
-            building.capacity * (1 - building.moveInLeft / BUILDING_RULES.moveInDays),
+            building.capacity * (1 - building.moveInLeft / moveInDaysOf(building.typeId, building.densityId)),
           );
       const arrived = target - (building.typeId === 'homes' ? building.residents : building.jobs);
       if (arrived > 0) {

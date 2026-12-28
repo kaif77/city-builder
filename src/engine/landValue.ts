@@ -285,18 +285,23 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
   for (const building of world.buildings) {
     const state = building.state as string;
     if (state !== 'built' && state !== 'abandoned') continue;
-    let good = parks.byBuilding[building.id] ?? 0;
+    const park = parks.byBuilding[building.id] ?? 0;
+    let good = park;
+    const reached = new Set<string>();
     for (const serviceId of coverage.coveredBy[building.id] ?? []) {
       const service = coverage.byBuilding[serviceId]?.serviceId;
       if (service === 'police') good += rules.service.police;
       else if (service === 'health') good += rules.service.health;
       else if (service === 'education') good += rules.service.education;
+      if (service === 'police' || service === 'health' || service === 'education') reached.add(service);
     }
     let bad = 0;
     if (state === 'abandoned') bad += rules.abandoned.value;
     if (garbage.has(building.id)) bad += rules.garbage.value;
-    const bonus = cappedBonus(good) + bad;
     const cell = cellOf(world, building);
+    // Everything a home could ask for lifts it to level 4 without a river; the river has its own view (129).
+    const wellServed = reached.size === 3 && park > 0 && !nearWater[cell] ? rules.wellServed : 0;
+    const bonus = cappedBonus(good) + wellServed + bad;
     // A heritage district is worth +5 % to its buildings (Phase 13, `districts.md` §2).
     const heritage = heritageFactorAt(world, cell % size, Math.floor(cell / size));
     const buildingValue = clamp((values[cell] + bonus) * heritage, 0, rules.max);

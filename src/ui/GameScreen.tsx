@@ -383,6 +383,7 @@ import {
   setDistrictColor,
   setDistrictStyle,
   setDistrictTax,
+  setPauseGrowth,
   type TaxZoneId,
 } from '../engine/districts';
 import { toggleDistrictPolicy } from '../engine/policies';
@@ -422,7 +423,7 @@ import messages from '../data/messages.json';
 import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap } from '../engine/warningLog';
 import { MessageStack, ReadingTime } from './MessageStack';
 import { isSmallScreen } from './panelFold';
-import { cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
+import { busiestRoad, cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
 import { advanceDemand, demandReasons } from '../engine/demandPace';
 import { snapService, snapUtility } from '../engine/placeSnap';
 import { zoneNeeds } from '../engine/zoneNeeds';
@@ -2137,7 +2138,7 @@ export function GameScreen({
     // The mood goes into the day's record (Phase 8), so the approval graph has a history to draw.
     const mood = approvalOf(world);
     for (let index = days; index >= 1; index -= 1) {
-      closed = closeDay(world, clock.day - index + 1, mood) ?? closed;
+      closed = closeDay(world, clock.day - index + 1, mood, busiestRoad(world)?.percent ?? null) ?? closed;
     }
     // The failure ladder's last step (game-modes.md §19, answer 16a): a month's last day under
     // 35 % approval counts, and enough months in a row end the city.
@@ -4046,6 +4047,13 @@ export function GameScreen({
     [districtAfter, districtToast, world],
   );
 
+  const holdDistrictGrowth = useCallback(
+    (id: number, paused: boolean) => {
+      if (districtToast(setPauseGrowth(world, id, paused))) districtAfter();
+    },
+    [districtAfter, districtToast, world],
+  );
+
   const declareSelectedHeritage = useCallback(
     (id: number) => {
       // The 30-year rule is checked on the oldest building standing in the district (districts.md §3).
@@ -5678,7 +5686,7 @@ export function GameScreen({
     const earns =
       world.treasury === null || !typeId
         ? ''
-        : ` · ${t('place.earns', { amount: formatMoney(expectedEarnings(world, typeId, info.capacity)) })}`;
+        : ` · ${t(typeId === 'homes' ? 'place.earnsHome' : 'place.earns', { amount: formatMoney(expectedEarnings(world, typeId, info.capacity)) })}`;
     const text = String(
       t('place.live', {
         name,
@@ -6051,7 +6059,7 @@ export function GameScreen({
     setSupplyNotice((notice) => (notice && warnings.some((item) => item.fix?.panel === 'utilities' && item.fix.tab === notice.kind) ? null : notice));
   }, [demandHour, warnings]);
   const showWarning = (item: CityWarning) => {
-    if (item.id === 'roadNearFull') {
+    if (item.id === 'roadNearFull' || item.id === 'roadFilling') {
       setLayerId('traffic');
       setOpenPanel('layers');
     }
@@ -6955,6 +6963,7 @@ export function GameScreen({
           onStyle={pickDistrictStyle}
           onTax={shiftDistrictTax}
           onPolicy={flipDistrictPolicy}
+          onPauseGrowth={holdDistrictGrowth}
           onHeritage={declareSelectedHeritage}
           onRevokeHeritage={revokeSelectedHeritage}
           onRebuild={rebuildDistrict}

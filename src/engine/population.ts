@@ -589,7 +589,6 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
   // 100 % with 2,697 people out of work (improvement plan C7).
   const newJobs = Math.max(0, report.jobs.open - report.unemployed);
   const pollution = cityPollutionShare(world);
-  const taxAbove = Math.max(0, world.economy.taxRates.homes - budgetConfig.taxes.defaultRate);
   const shopSlots = report.slotsByType.shops;
   const residentsPerShopJob = shopSlots > 0 ? report.residents / shopSlots : report.residents;
   const oversupply = residentsPerShopJob < 1 ? 1 - residentsPerShopJob : 0;
@@ -606,19 +605,21 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
       DEMAND_RULES.homes.base +
       newJobs * DEMAND_RULES.homes.openJobWeight -
       unemployment * DEMAND_RULES.homes.unemploymentWeight -
-      taxAbove * DEMAND_RULES.homes.taxWeight -
+      taxDemandCost('homes', world.economy.taxRates.homes) -
       pollution * DEMAND_RULES.homes.pollutionWeight) *
       neighbourPercent,
     shops:
       DEMAND_RULES.shops.base +
       Math.min(residentsPerShopJob, DEMAND_RULES.shops.perShopJobCap) *
         DEMAND_RULES.shops.perShopJobWeight -
-      oversupply * DEMAND_RULES.shops.oversupplyWeight,
+      oversupply * DEMAND_RULES.shops.oversupplyWeight -
+      taxDemandCost('shops', world.economy.taxRates.shops),
     industry:
       DEMAND_RULES.industry.base +
       DEMAND_RULES.industry.tradeBase +
       Math.min(unemployedLow, DEMAND_RULES.industry.unemployedLowCap) *
-        DEMAND_RULES.industry.unemployedLowWeight,
+        DEMAND_RULES.industry.unemployedLowWeight -
+      taxDemandCost('industry', world.economy.taxRates.industry),
     // A few newcomers already finished high school, so offices are wanted a little from the start; the
     // rest of the demand waits for the city's own high-school pupils (§4, play-test 20k question 5).
     offices:
@@ -628,7 +629,8 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
           Math.min(educatedUnemployed, DEMAND_RULES.offices.educatedUnemployedCap) *
             DEMAND_RULES.offices.educatedUnemployedWeight) *
         (1 + officeDemandBoost(world))
-      : 0),
+      : 0) -
+      taxDemandCost('offices', world.economy.taxRates.offices),
   };
 
   const shift = mode === 'tough' ? DEMAND_RULES.modes.tough : 0;
@@ -639,6 +641,11 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
     industry: bar(raw.industry),
     offices: bar(raw.offices),
   };
+}
+
+/** Demand points a tax rate takes off its own bar: nothing up to the default rate, then so many a point. */
+export function taxDemandCost(type: DemandTypeId, rate: number): number {
+  return Math.max(0, rate - budgetConfig.taxes.defaultRate) * DEMAND_RULES[type].taxWeight;
 }
 
 const DEMAND_ORDER: readonly DemandTypeId[] = ['homes', 'shops', 'industry', 'offices'];

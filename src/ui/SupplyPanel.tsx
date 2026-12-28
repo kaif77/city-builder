@@ -174,6 +174,11 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </>
             )}
           </dl>
+          {!sandbox && view.info.goodArea > 0 ? (
+            <p className="zone-note" data-testid="supply-good-area">
+              {t('supply.goodArea', { n: view.info.goodArea })}
+            </p>
+          ) : null}
           {view.info.state !== 'built' ? (
             <p className="zone-note" data-testid="supply-state">
               {t(`supply.building.${view.info.state}`)}

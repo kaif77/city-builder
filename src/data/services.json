@@ -25,7 +25,9 @@
       "spacesShortReachPercent": 10,
       "spacesPerTile": 3
     },
-    "maxSlopePercent": 15
+    "maxSlopePercent": 15,
+    "walkInTiles": 8,
+    "_walkInTiles": "Play-test 20k (72): a park or square marked walkIn needs no road beside it. People walk in from every street at most this many tiles away in a straight line over dry land, and that walk counts towards its reach. 8 tiles reach the middle of a 16 x 16 block."
   },
   "services": [
     {
@@ -331,6 +333,7 @@
       "capacityUnit": "people",
       "reachMeters": 300,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 0,
       "landValue": 3
@@ -347,6 +350,7 @@
       "capacityUnit": "people",
       "reachMeters": 500,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 2,
       "landValue": 5
@@ -363,6 +367,7 @@
       "capacityUnit": "people",
       "reachMeters": 600,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 2000,
       "staff": 6,
       "landValue": 8
@@ -379,6 +384,7 @@
       "capacityUnit": "people",
       "reachMeters": 400,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 0,
       "landValue": 2

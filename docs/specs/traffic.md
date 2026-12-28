@@ -12,6 +12,7 @@ Vehicles bring the city to life and turn road layouts into a puzzle: bad layouts
 - Pathfinding A* on the road graph in a Web Worker with link capacity and a congestion factor (BPR-style: time × (1 + 0.15 (flow/cap)^4), PROPOSED).
 - Visual vehicles sample the flows (not every trip): sedans, sports cars, vans, trucks, buses, police, fire, ambulance, garbage.
 - Parking: cars need spaces at destinations (curbside lanes, parking lots); shortage adds walking time and reduces approval slightly.
+- **Forecast (2026-12-28, play-test 131):** "This avenue will be full in about 3 days", from the busiest road at each midnight (`traffic.json → warning.forecast`).
 - Traffic layer: commute minutes, % busy streets, colour clear → jammed, with advice text.
 
 ## 3. Validation
