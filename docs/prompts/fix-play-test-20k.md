@@ -1,0 +1,91 @@
+# Prompt: fix everything from the 20,000-resident play-test
+
+Written 2026-12-28. Paste everything below the line into a new session opened in this folder.
+
+---
+
+Fix all the findings in docs/reviews/play-test-20k-2026-12-28.md. I will test everything by hand afterwards with docs/reviews/play-test-20k-checklist.md.
+
+READ FIRST
+- AGENTS.md, the Agent Build Spec, docs/DECISIONS.md, the top entries of docs/PROGRESS.md.
+- The whole findings file, including "Checked in the code after play" at the end, and its screenshots folder.
+- The spec in docs/specs for each area you change. If a fix goes against an approved rule or number, ask me; do not decide silently.
+
+RULES
+- Find the real cause of each finding in the code before changing it. The notes are what a player saw, and some causes in them are guesses.
+- Keep what is marked "keep": findings 73, 80, 94, 97, 107, 113.
+- English only, plain player wording, and every text is an i18n key.
+- Old saves must still load. Do not change or delete my saved cities; test on new cities or copies.
+- Do not commit or push until I say yes.
+
+STEP 1: QUESTIONS, BEFORE ANY CODE
+Ask me these in one numbered list, plus any other question you have. Then wait. Show the recommended answer with each one, so I can reply "all recommended". The recommendations come from the play-test; they are not approved until I answer. If the code or a spec gives you a reason to disagree, say so. Every number here is PROPOSED.
+1. Who does approval count? Recommended: residents only, not workers. Factories in their own smoke pull the score down however happy the homes are. (86, 89)
+2. City bond? Recommended: lend at most about 30 days of the city's income, one loan at a time. It ended all money worries. (66, 70)
+3. Taxes? Recommended: each tax step changes approval more, so low tax is a real choice. Homes tax from 1% to 3% tripled that income for one point. Suggest the numbers. (115)
+4. High-rise growth? Recommended: both a slower fill and a "pause growth" switch for each district. (81, 92)
+5. Offices? Recommended: a small demand without a high school and much more with one, with the reason shown on the zone button and on empty lots. (82, 123)
+6. Should one library cover all of Education? Recommended: no. Show and count each type of school separately. (51)
+7. Waterworks price and cemetery size? Recommended: make the waterworks better value than the starter intake, and let one cemetery serve more people. Suggest the numbers. (62, 109, 119)
+8. Parks inside blocks without a road? Recommended: yes for small parks and squares, reached on foot. (72)
+9. The dam? Recommended: let it touch the water and look like part of the river. Crossing the whole river can come later. (55)
+10. Snow? Recommended: keep the extra 10% power use, and warn a day before. (120)
+11. Which new ideas now? Recommended: the snow warning and the district needs estimate, as part of group 3. Leave "move this factory", the bus route view and auto-pause at milestones for later.
+
+STEP 2: FIX, IN THIS ORDER
+Finish and test one group before starting the next. The numbers are the finding numbers.
+
+Group 1, trust: the game must not mislead me or spend my money by accident.
+- Closing any panel puts its tool away, for every tool: 84, 90
+- One honest count of people in every service and layer: 37, 89, 91, 110, 118
+- Headlines are current, name the real cause, use good grammar and the city's name: 15, 16, 23, 42, 46, 64, 88, 95, 104, 116, 122
+- Wrong, missing or developer-style texts: 2, 7, 8, 21, 47, 48, 60, 71, 79, 85
+- The Pause key pauses: 19
+- Offices and schools say what they need, on the zone button and on empty lots: 51, 82, 123
+
+Group 2, smoke and approval: I must see the cause and what to do.
+- Guide step 4 and the wind direction: 17, 18
+- Which plants cause the smoke, how far it reaches before placing, how long it takes to clear, and which homes are hit: 20, 28, 40, 67, 83, 99, 100, 108, 114
+- Who approval counts, jobs, and how a home feels on its own card: 31, 86, 87
+
+Group 3, warnings before things go wrong.
+- Finished plants with no road get a map pin, a checklist line and a "Show" button: 45, 49, 50, 75
+- What is already being built, and what a new district will need: 36, 38
+- Traffic before it jams, and snow before it cuts the power: 93, 120
+- Demand bars do not jump, and say why when clicked: 35, 65, 111
+- Reach and allowed tiles while placing, and snapping to a road one tile away: 9, 39, 63, 74, 96
+- Locked density, zoning over standing buildings, missing cemetery, lost notices: 26, 56, 101, 109, 117
+
+Group 4, less clicking and steadier panels.
+- Box-select buildings with the bulldozer, with one clear confirmation, and no road removed by a near miss: 25, 102, 112
+- Panels and tabs do not jump, and stay collapsed: 5, 6, 10, 13, 27, 32, 43, 54, 57, 61, 78
+- Notices never cover panels or swallow clicks: 22, 33, 34, 44, 69, 106
+- Guide and start: 1, 3, 4
+- Zoning and roads: 11, 24, 58, 59, 98
+- Camera: 29 (check by hand first), 30
+- Bus stops and lines are easy to see: 53, 103
+
+Group 5, balance and rules: only what I answered in Step 1.
+- Question 1 is built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
+- 55, 62, 66, 70, 72, 81, 92, 115, 119
+
+Group 6, looks.
+- Dams buried in the bank: 76, 121
+- Night brightness, black wet roads, map edge, layer colours: 12, 14, 41, 68, 77
+- Large plants that look like cottages, and repeated card pictures: 52, 105
+
+FOR EVERY GROUP
+- Add an automated test for each rule you fix. For each bug, write a test that fails before the fix and passes after it.
+- Play the group in the running game at desktop size, and at phone width if a panel changed. Fix what you find and play it again.
+- Run lint, `tsc -b`, the unit tests and the build. Run browser tests one at a time (`--workers=1`), because they fail falsely in parallel on this Mac.
+- Add a "Fixed?" column to the findings file with one value per finding: fixed, not fixed (why), or needs my decision. Do not mark anything fixed that you have not seen working in the game.
+- Update PROGRESS.md and DECISIONS.md, mark the work "unreviewed" and add its row to the test queue, as AGENTS.md says. A different model reviews it later.
+- Give me a short summary and the suggested commits, then go on to the next group.
+
+If you cannot fix something after three honest tries, write down what you tried, tell me, and go on.
+If the session gets too long, stop at the end of a group and write a "continue" prompt in docs/prompts/NEXT_SESSION_PROMPT.md, after copying the old one to docs/prompts/old/.
+
+FINISH
+1. Start a new Green Valley city in Classic mode and play it normally to at least 5,000 residents, without the developer panel. Check that the fixes work together and note anything new.
+2. Update docs/reviews/play-test-20k-checklist.md so every step matches the real buttons and wording and my Step 1 answers. Remove nothing; mark steps for unfixed findings "not fixed yet".
+3. Report what was fixed, what was not and why, the test results, and the suggested commits. Then give me the checklist.
