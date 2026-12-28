@@ -1,6 +1,6 @@
 # Progress
 
-**2026-12-28 — IN PROGRESS: fixing the 20,000-resident play-test (Claude Opus 5.6). Unreviewed.** Branch `fix-play-test-20k`.
+**2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.
 Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-baseline.md`.
 - **Group 1, trust: done.** Lint, `tsc -b`, unit tests, browser sets phase5, phase8, phase15a, playtest-20k pass.
@@ -10,7 +10,14 @@ Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-
 - **Group 5, money and growth: done.** The City bond fits the city; homes tax is a real choice and work taxes cost demand; good land pays more tax; dense homes fill slowly and a district can pause growth; waterworks are the better buy; small parks work inside a block; dams stand in the river; level 4 without water; a road forecast; two real ways in every approval tip.
 - **Group 6, looks: done.** Readable nights and wet streets, clean map edges and river banks, one word and one colour per legend row, green empty streets, a different picture for every service card, a boiler house instead of a cottage on small factory plots.
 - **Group 7, messages and City talk: done.** News waits in line, repeats are one message, small news goes to the list, residents talk with their own faces. Also fixed: messages were never seen on a phone during the tutorial; the badge card now stands in the message column.
-- The fair play-test and the checklist: not done yet.
+- **Fair play: done.** Green Valley, Classic, real clicks only: 5,000 residents on Day 24, 5,865 on Day 27 at 47 % approval. 16 new findings, 15 fixed (F1 to F16 in the findings file).
+- **Verified:** lint, `tsc -b`, build. 2,935 unit tests: 2,934 passed together, the last one (a timing test) passes alone. Full browser run, one at a time:
+  267 passed, 18 skipped, 3 failed. Of the 3, one was a real fault (the guide lay over the time menu), fixed and rerun; one (empty plots after 60 days) passes
+  3 times of 3 alone; one is the old failure below. The full run was not repeated after that last style fix.
+- **Speed:** no clear loss, measured beside the first version: `docs/reviews/speed-baseline.md`. The midnight pause and big-city frames still miss their targets.
+- **Known, open:** "people walk the pavements near the camera" (`improvement-plan.spec.ts:129`) fails, as before this job. A road message can lie over the top bar while the
+  pause menu is open. On a phone with a tall panel open, messages wait until it closes.
+- **Next:** the owner's checklist `docs/reviews/play-test-20k-checklist.md`, then `docs/prompts/NEXT_SESSION_PROMPT.md`.
 
 **2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
 New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.

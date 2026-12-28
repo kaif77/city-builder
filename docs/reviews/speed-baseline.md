@@ -65,3 +65,35 @@ Neither is fixed here: the owner kept larger speed work for a later job.
 - A real phone, a normal or older laptop, Safari, Firefox and Edge.
 - Other maps with hills, water and trees, and 384 x 384 maps.
 - Memory use, and long play sessions.
+
+## Measured again after all seven groups (2026-12-29)
+
+Same computer, same scripts, same cities. This time the owner's own browser was playing video beside it, so everything is slower than on 2026-12-28.
+To be fair, the **first version** (group 1, commit `9a0719d`, "after" in the table above) was measured again under the same conditions.
+"Now" is commit `653f137`, measured twice.
+
+| City | Frames a second: 12-28 / first version today / now | Midnight pause: 12-28 / first version today / now | Opens in: 12-28 / first version today / now |
+|---|---|---|---|
+| High-rise 10,000 | 60 / 60 / 60, 60 | 133 / 150 / 100, 83 ms | 1.2 / 1.1 / 1.1, 1.1 s |
+| High-rise 25,000 | 56 / 56 / 56, 32 | 217 / 283 / 300, 300 ms | 1.0 / 1.0 / 1.1, 1.1 s |
+| High-rise 50,000 | 29 / 19 / 23, 21 | 617 / 800 / 717, 833 ms | 1.2 / 1.7 / 1.6, 1.9 s |
+| Mixed 10,000 | 57 / 25 / 45, 40 | 333 / 433 / 500, 500 ms | 1.0 / 1.4 / 1.3, 1.4 s |
+| Mixed 25,000 | 16 / 13 / 14, 13 | 650 / 950 / 1,000, 1,400 ms | 1.4 / 3.2 / 1.9, 1.9 s |
+| Mixed 50,000 | 7 / 6 / 6, 6 | 1,833 / 2,267 / 2,333, 2,167 ms | 2.0 / 2.6 / 2.4, 2.5 s |
+
+Midnight sums alone, 12-28 / first version today / now (four runs, lowest to highest):
+
+| City | 12-28 | First version today | Now |
+|---|---|---|---|
+| High-rise 10,000 | 126 | 140 | 135 to 193 ms |
+| High-rise 25,000 | 254 | 281 | 285 to 370 ms |
+| High-rise 50,000 | 479 | 1,104 (one disturbed run) | 542 to 611 ms |
+| Mixed 10,000 | 277 | 331 | 313 to 331 ms |
+| Mixed 25,000 | 724 | 883 | 862 to 913 ms |
+| Mixed 50,000 | 1,594 | 1,928 | 1,874 to 2,132 ms |
+
+Phone-size window, low graphics: high-rise 25,000 gives 58 (was 58), mixed 25,000 gives 15 (was 17).
+
+**Result.** The numbers are lower than on 2026-12-28, but the unchanged first version is lower by about as much, so most of it is the busier computer.
+Nothing became clearly slower through groups 2 to 7. Runs differ by up to half on this computer today, so a small loss (about 10 %) cannot be ruled out; repeat it
+once with nothing else running. The targets missed before are still missed, for the same two reasons as above.

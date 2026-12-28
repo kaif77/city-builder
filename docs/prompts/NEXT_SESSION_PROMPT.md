@@ -22,7 +22,8 @@ WHERE IT STANDS
 DO THIS, IN ORDER
 1. **My notes first.** Fix what I report from the checklist. Change an assumed choice only if I say so.
 2. **Review.** If you are a different model from the builder (Claude Opus 5.6), review the branch with `docs/reviews/REVIEW_PROCESS.md`, group by group.
-3. **Ask me which design comes next**, one question with your recommendation. These are approved by me and not built:
+3. **The approved designs.** If I paste `docs/prompts/build-approved-designs.md`, that text wins over this step: it builds them all without stopping.
+   Otherwise ask me which comes next, one question with your recommendation. These are approved by me and not built:
    - Speed: `worriedAdvisors` works out the whole crime report on every screen update (looks small, largest gain while playing); then one shared
      street walk for all services at midnight, spreading the midnight work, and the automatic speed test ("Smooth up to 50,000 residents").
    - "City needs: people ask for the necessary buildings" (City talk, which it needs, exists now)
