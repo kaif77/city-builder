@@ -400,6 +400,29 @@ function reachedPlaces(
   return packed;
 }
 
+/** The places a building would reach, nearest first, as numbers in the list `servicePlaces` gives. */
+export function placesInReach(world: TerrainWorld, card: ServiceCard, record: ServiceRecord, places: CoveredPlace[]): Int32Array {
+  const reach = reachAfterParking(reachOf(card, record.equipLevel), parkingOf(card).short > 0);
+  return reachedPlaces(world, card, record, places, () => cityFrontage(world, places), reach).places;
+}
+
+/** Everybody the services look after, and how many places each home needs in one group of buildings. */
+export function servicePlaces(world: TerrainWorld): { places: CoveredPlace[]; needOf: (group: string, place: CoveredPlace) => number } {
+  const places: CoveredPlace[] = [];
+  for (const building of world.buildings) {
+    const place = placesOf(building, world);
+    if (place) places.push(place);
+  }
+  const pupils = new Map(world.education.map((record) => [record.buildingId, record.at]));
+  return {
+    places,
+    needOf: (group, place) => {
+      const level = SCHOOL_LEVEL.get(group);
+      return level === undefined ? place.people : (pupils.get(place.id)?.[level] ?? 0);
+    },
+  };
+}
+
 const reachKept = new WeakMap<StreetWalk, { front: Frontage; reach: Reach }>();
 
 function packReach(found: Array<{ place: number; metres: number; distance: number }>): Reach {
@@ -451,7 +474,7 @@ const SCHOOL_LEVEL = new Map(balance.education.levels.map((level, index) => [lev
  * Who shares places with whom. Every service is one group, but each kind of school teaches its own
  * level, and a library is no school at all: one library must never look like cover for every pupil (51).
  */
-function groupOf(card: ServiceCard): string {
+export function serviceGroupOf(card: ServiceCard): string {
   return card.serviceId === 'education' ? card.id : card.serviceId;
 }
 
@@ -468,20 +491,11 @@ export function serviceCoverage(
   records: ServiceRecord[],
   options: CoverageOptions = {},
 ): ServicesReport {
-  const places: CoveredPlace[] = options.places ? options.places.slice() : [];
-  if (!options.places) {
-    for (const building of world.buildings) {
-      const place = placesOf(building, world);
-      if (place) places.push(place);
-    }
-  }
+  const city = options.places ? null : servicePlaces(world);
+  const places: CoveredPlace[] = city?.places ?? options.places!.slice();
   const people = places.reduce((sum, place) => sum + place.people, 0);
-  const pupils = options.places ? null : new Map(world.education.map((record) => [record.buildingId, record.at]));
   /** How many places this home needs in one group: its residents, or its pupils at that school's level. */
-  const needOf = (group: string, place: CoveredPlace): number => {
-    const level = pupils ? SCHOOL_LEVEL.get(group) : undefined;
-    return level === undefined ? place.people : (pupils!.get(place.id)?.[level] ?? 0);
-  };
+  const needOf = city?.needOf ?? ((_group: string, place: CoveredPlace) => place.people);
 
   const byService: Record<string, ServiceSummary> = {};
   for (const def of SERVICES) {
@@ -540,7 +554,7 @@ export function serviceCoverage(
     // A library lends books to everybody: its places are not school places.
     if (record.serviceId !== 'education' || SCHOOL_LEVEL.has(card.id)) summary.capacity += capacity;
     // A memorial park is a cemetery card that serves as a park, so its own service decides then.
-    const group = card.serviceId === record.serviceId ? groupOf(card) : record.serviceId;
+    const group = card.serviceId === record.serviceId ? serviceGroupOf(card) : record.serviceId;
     const reached = reachedPlaces(world, card, record, places, frontage, reach);
     let list = reachedBy.get(group);
     if (!list) reachedBy.set(group, (list = []));

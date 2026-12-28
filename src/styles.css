@@ -3000,6 +3000,17 @@ button.speed.active:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Why a service building covers nobody: a line of its own under the row. */
+.service-reasons {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .service-footer-row {
   display: flex;
   gap: 0.35rem;

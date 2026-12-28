@@ -26,6 +26,8 @@ interface Walks {
   round: number;
 }
 
+const MOST_WALKS = 400;
+
 const kept = new WeakMap<TerrainWorld, Walks>();
 
 /** Changes whenever a street tile is built, taken away, wrecked or repaired. */
@@ -90,6 +92,8 @@ export function streetWalk(world: TerrainWorld, starts: readonly WalkStart[], li
     enter(x, z - 1, d);
   }
   const walk = { cells: Int32Array.from(cells), metres: Float64Array.from(metres) };
+  // A building carried over the map asks for a new walk at every tile, so the oldest ones go.
+  if (walks.byStart.size >= Math.max(MOST_WALKS, world.services.length * 3)) walks.byStart.delete(walks.byStart.keys().next().value!);
   walks.byStart.set(key, walk);
   return walk;
 }

@@ -19,6 +19,12 @@ Shared rules for all public service buildings: how they cover the city, how capa
 - Needs road access, power, water to operate.
 - Coverage layers per service with "Build …" shortcut.
 
+**Who it would cover (approved by the owner's prompt of 2026-12-29, unreviewed).** While a service building is held over the map, the label
+says how many people (schools: pupils of its level) it would serve who have no service now, and how many it would only take over. Their homes
+light up: strong yellow for new, pale for already served. When it would serve nobody, or could not open, the label gives the main reason and at
+most one more. A building that stands gives the same reasons in its Services row and its card, with a button that opens the place to fix it
+(road, power, water, funding). The game never guesses a cause. It is worked out only when the pointer enters a new tile.
+
 ## 3. Validation
 
 | Blocked case | Message key → English |

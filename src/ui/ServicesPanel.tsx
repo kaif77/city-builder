@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePanelFold } from './panelFold';
 import { useTranslation } from 'react-i18next';
 import type { Sentence } from '../engine/lotReason';
@@ -15,6 +15,8 @@ import {
   type ServiceRecord,
   type ServicesReport,
 } from '../engine/services';
+import type { ServiceFix, ServiceReason } from '../engine/whoServed';
+import { ServiceReasons } from './ServiceReasons';
 import type { ModeId } from '../engine/world';
 
 interface Props {
@@ -44,6 +46,9 @@ interface Props {
   onService: (id: ServiceId) => void;
   onPickCard: (cardId: string) => void;
   onSwitch: (recordId: string) => void;
+  /** Why a building covers nobody, or fewer than it could. Asked only for the rows on show. */
+  reasonsOf?: (record: ServiceRecord) => ServiceReason[];
+  onFix?: (fix: ServiceFix) => void;
   onInspect: (recordId: string) => void;
   onInspectTool: () => void;
   /** The parks area generator (P-6.9): arm or put away. */
@@ -103,6 +108,8 @@ export function ServicesPanel({
   onService,
   onPickCard,
   onSwitch,
+  reasonsOf,
+  onFix,
   onInspect,
   onInspectTool,
   onFillArea,
@@ -113,6 +120,11 @@ export function ServicesPanel({
   const [helpOpen, setHelpOpen] = useState(false);
   /** The list of placed buildings stays shut until asked for: open, it hid half of the map (F6). */
   const [listOpen, setListOpen] = useState(false);
+  // The list opens below the cards, often under the edge of the panel, so it is brought into view.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (listOpen) listRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [listOpen]);
   const fold = usePanelFold('services');
   const sandbox = mode === 'sandbox';
   const def = serviceDef(serviceId);
@@ -281,7 +293,7 @@ export function ServicesPanel({
       ) : null}
 
       {placed.length > 0 && listOpen ? (
-        <ul className="service-list" data-testid="service-list">
+        <ul ref={listRef} className="service-list" data-testid="service-list">
           {placed.map((record) => {
             const card = serviceCard(record.cardId);
             const coverage = report.byBuilding[record.id];
@@ -311,6 +323,7 @@ export function ServicesPanel({
                 >
                   {record.switchedOff ? t('service.switchOn') : t('service.switchOff')}
                 </button>
+                <ServiceReasons id={record.id} reasons={reasonsOf?.(record) ?? []} onFix={onFix} />
               </li>
             );
           })}

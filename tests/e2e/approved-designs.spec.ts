@@ -1,0 +1,100 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { expect, test, type Page } from '@playwright/test';
+import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+
+/** The designs the owner approved (docs/prompts/build-approved-designs.md), part by part, in the running game. */
+const SHOTS = process.env.SHOTS;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+
+/** A street on flat, free ground with finished homes along one side; the other side stays free. */
+async function homesOnAStreet(page: Page, homes = 10, people = 40, pupils = [0, 12, 0, 0]) {
+  const at = await page.evaluate(
+    ({ homes, people, pupils }) => {
+      const w = (window as any).__terra.world;
+      const free = (x: number, z: number) =>
+        w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) && !w.roadCells.has(w.cellIndex(x, z)) && w.slopePercent(x, z) < 8;
+      for (let dz = -30; dz < 30; dz += 1) {
+        for (let dx = -40; dx < 20; dx += 1) {
+          const x0 = w.start.x + dx;
+          const z0 = w.start.z + dz;
+          let ok = true;
+          for (let x = x0; x < x0 + 24 && ok; x += 1) for (let z = z0; z < z0 + 9 && ok; z += 1) ok = free(x, z);
+          if (!ok) continue;
+          for (let x = x0; x < x0 + 24; x += 1) w.addRoadCell(x, z0 + 3);
+          for (let i = 0; i < homes; i += 1) {
+            const x = x0 + 1 + i * 2;
+            const z = z0 + 2;
+            const id = `b${8000 + i}`;
+            w.buildings = [...w.buildings, {
+              id, typeId: 'homes', densityId: 'low', nameKey: 'zone.type.homes', x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'built', level: 1,
+              residents: people, jobs: 0, capacity: people, daysLeft: 0, builtDay: 1, startedDay: 1, floors: 2, placedBy: 'player', noSewageDays: 0, styleId: 'american-hometown', paid: 0, height: 6, variant: 0,
+            }];
+            w.education = [...w.education, { buildingId: id, at: pupils, graduated: 0, progress: [0, 0, 0, 0] }];
+            w.addBuildingCell(x, z, 'zone.type.homes', id);
+            w.population += people;
+          }
+          w.touchBuildings();
+          return { x: x0, z: z0 };
+        }
+      }
+      return null;
+    },
+    { homes, people, pupils },
+  );
+  if (!at) throw new Error('no free ground');
+  return at;
+}
+
+const hoverCell = async (page: Page, x: number, z: number) => {
+  const point = await cellPoint(page, x, z);
+  await page.mouse.move(point.x - 3, point.y);
+  await page.mouse.move(point.x, point.y);
+};
+
+test.use({ actionTimeout: 8_000 });
+
+test.describe('who a service building would cover', () => {
+  for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
+    test(`the label counts the pupils, the homes light up, and the list says why (${view.width} px)`, async ({ page }) => {
+      test.setTimeout(75_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize(view);
+      await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+      const phone = view.width < 700;
+      if (phone) await page.getByTestId('tutorial-collapse').click();
+      const at = await homesOnAStreet(page);
+      await page.getByTestId('speed-pause').click();
+      await page.locator('[data-category="services"]').click();
+      await page.getByTestId('service-tab-education').click();
+      await page.getByTestId('service-card-primarySchool').click();
+      await centerOn(page, at.x + 11, at.z + 4, 150, phone ? 0 : 0.3);
+      await hoverCell(page, at.x + 10, at.z + 4);
+      const label = page.getByTestId('preview-label');
+      await expect(label).toContainText('Would cover 120 pupils who have no school place now');
+      await expect(label).toContainText('No power here yet, so it waits');
+      await shot(page, `cover-hover-${view.width}`);
+      const point = await cellPoint(page, at.x + 10, at.z + 4);
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(() => page.evaluate(() => (window as any).__terra.world.services.length)).toBe(1);
+      const id = await page.evaluate(() => (window as any).__terra.world.services[0].id);
+      if (phone) await page.getByTestId('panel-fold').click();
+      await page.getByTestId('service-list-toggle').click();
+      await expect(page.getByTestId(`service-reasons-${id}`)).toContainText('Still being built');
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        w.services[0].daysLeft = 0;
+        w.touchServices();
+      });
+      await page.getByTestId('service-list-toggle').click();
+      await page.getByTestId('service-list-toggle').click();
+      await expect(page.getByTestId(`service-reasons-${id}`)).toContainText('No power reaches this street');
+      await shot(page, `cover-list-${view.width}`);
+      await expect(page.getByTestId(`service-reasons-${id}`)).toBeInViewport();
+      await page.getByTestId(`service-fix-${id}`).click();
+      await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'utilities');
+      expect(errors).toEqual([]);
+    });
+  }
+});

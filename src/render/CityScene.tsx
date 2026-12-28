@@ -219,9 +219,12 @@ interface Rig {
   yaw: number;
 }
 
-/** Blue is what a building serves, orange its smoke, green the ground it may stand on. */
-const AREA_COLORS = { reach: 0x3d8fd1, smoke: 0xc0662a, spots: 0x52ff8a } as const;
-const AREA_OPACITY = { reach: 0.3, smoke: 0.4, spots: 0.5 } as const;
+/**
+ * Blue is what a building serves, orange its smoke, green the ground it may stand on. Yellow homes would get
+ * a place in the service in hand, pale ones have one already.
+ */
+const AREA_COLORS = { reach: 0x3d8fd1, smoke: 0xc0662a, spots: 0x52ff8a, had: 0xe8f1f8, gain: 0xffd23f } as const;
+const AREA_OPACITY = { reach: 0.3, smoke: 0.4, spots: 0.5, had: 0.35, gain: 0.75 } as const;
 const SCENERY_COLORS: Record<string, [number, number]> = {
   'fishing-shed': [0x8c6b4f, 0x5b4636],
   'stone-barn': [0xb7ab95, 0x7a3d2c],
@@ -1649,7 +1652,7 @@ export function CityScene(props: Props) {
     localGrid.renderOrder = 4;
     localGrid.visible = false;
     // What the building in hand would reach, and the smoke it would make (play-test 9, 18, 99).
-    const areaMeshes = (['reach', 'smoke', 'spots'] as const).map((kind) => {
+    const areaMeshes = (['reach', 'smoke', 'spots', 'had', 'gain'] as const).map((kind) => {
       const material = new THREE.MeshBasicMaterial({ color: AREA_COLORS[kind], transparent: true, opacity: AREA_OPACITY[kind], depthWrite: false, depthTest: false });
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.renderOrder = kind === 'reach' ? 3 : 4;

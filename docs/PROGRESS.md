@@ -5,6 +5,8 @@
 - **Part 1, speed: done.** 60 frames a second in every test city up to 50,000 (was 7 in the largest), midnight pause 17 to 67 ms (was up to 2.3 s).
   New: `streetWalk.ts`, `useNightSteps.ts`, the 50,000-resident speed test. Same city day by day as before. Verified: lint, `tsc -b`, all 2,948 unit tests
   (the speed tests run alone now), build, browser sets phase5 and phase8 (13 passed). Numbers: `docs/reviews/speed-baseline.md`.
+- **Added (1b), who a service building would cover: done.** The label counts them, their homes light up, and the Services list and the card say why a building
+  serves nobody, with a fix button. Tests: `whoServed.test.ts`, `approved-designs.spec.ts` (1440 and 375 px).
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

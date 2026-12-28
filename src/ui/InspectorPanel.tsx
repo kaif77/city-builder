@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { ServiceInspection } from '../engine/services';
 import { equipCostStep, equipStep } from '../engine/services';
+import type { ServiceFix, ServiceReason } from '../engine/whoServed';
+import { ServiceReasons } from './ServiceReasons';
 
 interface Props {
   /** One building's numbers, read from the engine (`inspectService`). */
@@ -14,6 +16,9 @@ interface Props {
   /** The ground's value and band from the land-value grid (P-7.2); null before it is computed. */
   landValue?: number | null;
   landBand?: string | null;
+  /** Why it covers nobody, or fewer than it could. */
+  reasons?: ServiceReason[];
+  onFix?: (fix: ServiceFix) => void;
   onClose: () => void;
 }
 
@@ -36,6 +41,8 @@ export function InspectorPanel({
   onClosePark,
   landValue,
   landBand,
+  reasons = [],
+  onFix,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -102,6 +109,8 @@ export function InspectorPanel({
           </span>
         ) : null}
       </div>
+
+      <ServiceReasons id={inspection.id} reasons={reasons} onFix={onFix} />
 
       <dl className="inspector-rows">
         <dt>{t('service.inspector.jobs', { n: inspection.jobs })}</dt>

@@ -25,6 +25,8 @@ import { policyDef, type PoliciesReport } from '../engine/policies';
 import type { ModeId } from '../engine/world';
 
 interface Props {
+  /** The tab it opens on; the overview unless a button led straight to another one. */
+  startTab?: Tab;
   rates: TaxRates;
   /** What each slider earns today, read from the same engine the close uses. */
   income: Record<TaxZone, number>;
@@ -159,6 +161,7 @@ function OpenLine({ id, line, testId, name, amount, sign, open, formatMoney, onT
  * Sandbox has no loans at all (loans-credit §9), so its tab does not exist there.
  */
 export function BudgetPanel({
+  startTab = 'overview',
   rates,
   income,
   funding,
@@ -186,7 +189,7 @@ export function BudgetPanel({
   const { t } = useTranslation();
   // The panel opens on the summary (budget-taxes §5), which is the tax tab in Sandbox because a
   // Sandbox city has no money to summarise.
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(startTab);
   /** The one-way switch asks once (§11): the first press only shows what it will do. */
   const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   /** The Overview line whose list is open; one at a time keeps the panel short. */

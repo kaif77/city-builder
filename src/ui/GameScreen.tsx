@@ -174,6 +174,7 @@ import { DeveloperPanel } from './DeveloperPanel';
 import { approvalTips, trackTips, type SeenTips, type TipAction } from '../engine/approvalTips';
 import { homeMood, unhappiestHome } from '../engine/homeMood';
 import { smokeReport } from '../engine/smoke';
+import { serviceReasons, type ServiceFix } from '../engine/whoServed';
 import { advanceHealthDays, healthNotes, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
@@ -676,6 +677,7 @@ export function GameScreen({
   /** The simple card of a thing with no numbers of its own: a landmark, a bus stop, a decoration. */
   const [infoTile, setInfoTile] = useState<TileCoord | null>(null);
   /** "Power is nearly full", and which utilities have already said so. */
+  const [budgetTab, setBudgetTab] = useState<'overview' | 'funding'>('overview');
   const [supplyNotice, setSupplyNotice] = useState<UtilityMeter | null>(null);
   const supplyToldRef = useRef(new Set<UtilityCategoryId>());
   // Any tool panel or armed tool takes the screen back from the utilities card.
@@ -5867,7 +5869,7 @@ export function GameScreen({
           d: preview.result.service.d,
           cost:
             world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.service.price),
-        }) + warned
+        }) + warned + (preview.result.area?.served ?? []).map((line) => ` · ${say(t, line)}`).join('')
       : preview.result.utility
       ? t('utility.pill', {
           name: t(preview.result.utility.nameKey),
@@ -6033,6 +6035,11 @@ export function GameScreen({
   const inspectionLandValue = inspection
     ? landValueAtRect(world, { x0: inspection.x0, z0: inspection.z0, x1: inspection.x1, z1: inspection.z1 })
     : null;
+  useEffect(() => {
+    if (openPanel !== 'budget') setBudgetTab('overview');
+  }, [openPanel]);
+  const inspectedRecord = inspection ? world.services.find((record) => record.id === inspection.id) : undefined;
+  const inspectedReasons = inspectedRecord ? serviceReasons(world, inspectedRecord, serviceReport?.byBuilding[inspectedRecord.id]) : [];
   const inspectionLandBand = inspectionLandValue === null ? null : bandOf(inspectionLandValue);
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
@@ -6215,6 +6222,21 @@ export function GameScreen({
     if (item.fix.panel === 'layers') setLayerId(item.fix.layer);
     else chooseCategory(item.fix.panel);
     setOpenPanel(item.fix.panel);
+  };
+  /** The button beside the reason why a service covers nobody. */
+  const fixService = (fix: ServiceFix) => {
+    setInspectId(null);
+    setArmedTool(null);
+    if (fix === 'funding') {
+      setBudgetTab('funding');
+      setOpenPanel('budget');
+      return;
+    }
+    const panel = fix === 'road' ? 'roads' : 'utilities';
+    unfoldPanel(panel);
+    if (fix !== 'road') setUtilityCategory(fix);
+    if (openPanel !== panel) chooseCategory(panel);
+    setOpenPanel(panel);
   };
   /** Snow makes every building ask for more power: the checklist says so today and the day before. */
   const mapTransit = useMemo(() => (openPanel === 'transport' && !photoMode ? { draft: lineDraft } : null), [lineDraft, openPanel, photoMode]);
@@ -6826,6 +6848,8 @@ export function GameScreen({
           formatMoney={formatMoney}
           onEquip={equipInspected}
           onSwitch={() => switchPlacedService(inspection.id)}
+          reasons={inspectedReasons}
+          onFix={fixService}
           onClosePark={() => closePark(inspection.id)}
           onClose={() => setInspectId(null)}
         />
@@ -7018,6 +7042,7 @@ export function GameScreen({
         />
       ) : openPanel === 'budget' ? (
         <BudgetPanel
+          startTab={budgetTab}
           rates={world.economy.taxRates}
           income={collectTaxes(world).byZone}
           funding={world.economy.funding}
@@ -7218,6 +7243,8 @@ export function GameScreen({
           onService={chooseService}
           onPickCard={pickServiceCard}
           onSwitch={switchPlacedService}
+          reasonsOf={(record) => serviceReasons(world, record, serviceReport?.byBuilding[record.id])}
+          onFix={fixService}
           onInspect={openInspector}
           onInspectTool={toggleInspectTool}
           onFillArea={toggleParkArea}

@@ -13,6 +13,9 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 1 | Which computer counts as "normal"? | Only this Mac (Apple M4) could be measured, so a normal laptop and a phone are still open. | No other device was at hand. | - |
 | 1 | What does the automatic speed test check? | All sums of one midnight at 50,000 residents under 700 ms and the longest piece under 200 ms in the test runner; 55 frames a second, 100 ms and 5 seconds in the browser script. | The test runner is about half as fast as the game and shares the computer. | `perf-budgets.json → bigCity` |
 | 1 | The speed tests failed only beside 170 other test files. | `npm test` runs them after the others, alone. The limits are unchanged. | A speed test beside other work measures the other work. | `package.json` |
+| 1b | What does a service building held over the map say? | How many people (or pupils of its level) it would serve who have nobody now, and how many it would only take over. Their homes light up: strong yellow for new, pale for already served. | One number answers "is this a good spot". | `src/engine/whoServed.ts` |
+| 1b | Which reasons are given, and how many? | The main one first and at most one more, each with a button where the game can help: road, power, water, funding. | More than two is a wall of text. When the cause is not known, nothing is claimed. | `whoServed.ts`, texts `service.why.*` |
+| 1b | How often is it worked out? | Only when the pointer enters a new tile: 11 to 14 ms in a city of 50,000. | It must not slow the picture. | `GameScreen.tsx` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
