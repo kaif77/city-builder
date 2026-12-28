@@ -6,6 +6,8 @@ Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) 
 Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tells the player what is wrong, and in Classic/Tough a long low approval can end the game.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** approval is the average of residents. Shops, offices and factories no longer have a vote; they still cause smoke and noise for the homes near them.
 - **Approved 2026-12-28, not built yet:** missing city needs cost up to 4 points each, 10 in total. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
 - **Approved 2026-12-28, not built yet:** low approval slows how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
 **Approved 2026-12-28, not built yet:** a "Raise your approval" list in the Approval card, with tips from the city's real causes. Rules: `docs/DECISIONS.md`, "A "Raise your approval" list".

@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
+
+The owner answered all 18 questions of `docs/prompts/fix-play-test-20k.md` with "all recommended" and left every open number
+and detail to the builder. The answers themselves are approved. The table lists what the builder chose on top of them.
+
+### Assumed, owner to confirm
+
+| Group | What was chosen | Why | Where to change it |
+|---|---|---|---|
+| 1 | Services count residents only; schools count pupils of their own level. Each home takes one place per service, in the nearest building with room. | "Covered + not covered" now always equals the population. A second clinic beside a full one helps. | `src/engine/services.ts` |
+| 1 | Workers are not ill at work; crime is averaged over residents. | Same reason: a job is not a person. | `health.ts`, `crime.ts` |
+| 1 | A cemetery serves 10,000 people and a crematorium 30,000. Plots (3,000) and cremations (40 a day) are unchanged. | "Reach" and "plots" were one number for two things. 30,000 keeps the crematorium's old size against a cemetery. | `services.json`, `covers` |
+| 1 | 8 % of new adults arrive with schooling. Office demand is half a percent for each of them without an office job, at most 25 %. They take other work meanwhile. | A small office quarter early, and much more once a high school has pupils. | `balance.json`: `schooledNewcomerShare`, `offices.newcomerWeight`, `newcomerMax` |
+| 1 | A lasting problem (no power, no school place, jams) is a headline while it is true, with the number of this hour. Other news leaves after 12 game hours. | Old news was the most repeated complaint. | `balance.json`: `feed.tickerHours` |
+| 1 | A fall in approval names a cause only if one line lost at least 1 point that day. | The game must not guess. | `balance.json`: `approval.causeFallPoints` |
+| 1 | Free transit, Smoke detectors and Pet-friendly parks are switched on with the numbers of the approved policies spec. Free transit replaces the fare rule while it is on. | The systems they waited for exist. | `policies.json` |
+| 1 | The key P pauses. The menu opens from its button or Esc. | The list of keys already said so. | `keymap` |
+
+
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
 
 Owner request: snow falls from time to time and there is no calendar. The game knows the month and season, and snow falls only in

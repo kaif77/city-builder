@@ -6,6 +6,8 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: 
 Clinics and hospitals keep people healthy. Without them sickness spreads, people leave and buildings are abandoned. Shared rules: [services](services.md).
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** only residents fall ill; workplaces have no ill people of their own.
 - Sickness rate per building from pollution, dirty water, age and garbage (`balance.json → health.*`).
 - Coverage by road time; capacity in patients/day; ambulances respond to calls.
 - **Approved 2026-12-28, not built yet:** health cover halves the ill share and doubles recovery speed. Rules: `docs/DECISIONS.md`, "Health cover lowers illness".

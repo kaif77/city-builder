@@ -11,6 +11,8 @@ Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) 
 Policies are ongoing rules (city-wide or per district) with a daily cost and an effect. Decrees are one-day boosts. Together they give players levers beyond building.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** all ten rows are built. Every row shows its effect and its catch in numbers.
 - Policies in `policies.json`: `{id, scope:"city"|"district", costPerDay, effects{}, unlock}`; toggled on/off; cost charged daily.
 - Decrees: one-day effect, cooldown 30 days each.
 - Effects are modifiers applied in the simulation (e.g. transit fares 0 → ridership +30 %, fare income 0).

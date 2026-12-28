@@ -1,5 +1,11 @@
 # Progress
 
+**2026-12-28 — IN PROGRESS: fixing the 20,000-resident play-test (Claude Opus 5.6). Unreviewed.** Branch `fix-play-test-20k`.
+Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.
+Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-baseline.md`.
+- **Group 1, trust: done.** Lint, `tsc -b`, unit tests, browser sets phase5, phase8, phase15a, playtest-20k pass.
+- Groups 2 to 7, the fair play-test and the checklist: not done yet.
+
 **2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
 New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.
 Choices: `docs/DECISIONS.md`. Reference check: `docs/reviews/zoning-growth-vs-reference.md`. Pictures: `docs/reviews/img/zone-models-*.png`. Tests: `zoneModels.test.ts`, `phase3.spec.ts`.

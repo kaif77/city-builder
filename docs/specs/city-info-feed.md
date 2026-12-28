@@ -6,6 +6,8 @@ Status: approved · Phase: 8 · Owner sign-off: ☑ 2026-11-18 · Related: [map-
 The city talks back. A feed of short posts from citizens, City Hall and advisors explains what is happening and what to fix, without heavy panels. Inspectors, graphs and a chronicle give detail when wanted.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** a lasting problem is a headline only while it is true and shows this hour's number; other news leaves the strip after 12 game hours. One line per kind of news.
 - **Feed:** cards with persona, @handle, in-game time, text, likes, reposts; max 3 visible; unread badge; collapsible.
 - **Templates** in `feed-templates.json`: `{id, persona, trigger, severity, cooldownDays, textKeys[], vars[]}`; triggers include first road, first zone, no power/water, ribbon cutting, daily balance, stage change, disaster, deal request, approval drop, neighbour news.
 - **Ticker:** one line of rotating headlines.
@@ -91,7 +93,7 @@ Approved with three owner answers recorded in `docs/DECISIONS.md` (2026-11-18 �
 | Id | Name | Handle | Role |
 | --- | --- | --- | --- |
 | `guide` | June Pell | @junepell | Guide |
-| `cityhall` | Terra Nova City Hall | @cityhall | City Hall |
+| `cityhall` | City Hall | @cityhall | City Hall |
 | `utilityboard` | Water & Power Board | @wpb | Utility board |
 | `builder` | Hal Brennan | @halbrennan | Builder |
 | `citizen_dot` | Dot Marlow | @dotmarlow | Citizen |
