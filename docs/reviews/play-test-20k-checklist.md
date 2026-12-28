@@ -79,7 +79,7 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 
 - [ ] Health, Police, Education, Parks and Deathcare all use the same number of people, and it makes sense next to the population. (37, 89, 91, 110, 118)
 - [ ] Approval explains who is counted. (86)
-- [ ] One list shows everything you can do to raise approval, with the place and what you would gain. (130)
+- [ ] The Approval card has a "Raise your approval" list. Each tip names the place, the cost and what you would gain, and opens the right tool without building anything. (130)
 - [ ] Do the first thing on the list. After a few days approval rises by about what it said. (130)
 - [ ] Click a home. You see how its people feel and why. (87)
 - [ ] Build a hospital near ill homes. Over a few days the number of ill people and the Illness cost go down. (124)
@@ -122,6 +122,7 @@ Watch the headline strip for two game days.
 - [ ] A home in a good area shows a higher tax on its card, and the Budget shows the total. Approval does not fall because of it. (127)
 - [ ] A Low home holds 5 people at level 1. When it goes up a level, the card says what was added. (128)
 - [ ] Homes away from water can reach the level you chose. (129)
+- [ ] Play past 10,000 residents. You still have to choose between things you want, not only top up water and power. (131)
 - [ ] High-rises fill at a pace you can follow, or you can pause growth. (81, 92)
 - [ ] Parks inside blocks work the way you chose. (72)
 

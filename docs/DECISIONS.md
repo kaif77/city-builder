@@ -1,5 +1,94 @@
 # Decisions
 
+## 2026-12-28 — Choices that make the player think (design approved, NOT built)
+
+Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
+taxes are never worth it, so the trade is not felt). No code changed yet.
+
+**Approved by the owner**
+
+- **Order: parts 1 and 3 first**, then 2, and 4 last because it is the biggest.
+- **Tips show the gain as small, medium or large**, not as a number. This changes the "Raise your approval" list below.
+- **Ignoring a city decision has a mild result**, after 3 game days.
+
+**The rest of the approved design**
+
+1. **Tips give choices.** A tip explains the problem and offers two or three ways to fix it, each with its good and bad side. Example,
+   a jammed avenue: widen the road (quick, dear, some homes go), add a bus line (cheap to build, costs every day), or shops near
+   homes (fixes the cause, slow, needs land).
+2. **City decisions.** Every 5 to 7 game days somebody asks for something with no perfect answer, and the results come days later.
+3. **Problems seen coming.** "This avenue will be full in about 3 days." Acting early is cheap, waiting costs more.
+4. **Districts that want different things.** Families want schools and quiet, workers short drives, richer residents parks.
+
+**Fairness:** the main effects are shown before the choice, no single click ruins a city, and a relaxed setting makes decisions rarer.
+
+**Tests needed:** every tip has at least two real options where the game has them; each option's stated good and bad side really
+happens; a forecast that comes true and one the player prevents; each answer to a decision, and no answer; save and load with a
+decision open; the relaxed setting; and the 50-year city test.
+
+**For the builder to settle first:** where small, medium and large begin; and the 3 days, which are about 6 real minutes at 1x but
+only 90 seconds at 4x, so an open decision must be hard to miss. Parts 2 and 4 need their own full specs before they are built.
+
+## 2026-12-28 — Health cover lowers illness (design approved, NOT built)
+
+Owner decision, after play-test finding 124: hospitals never made anyone better. It replaces the Phase 6 decision "Treatment is
+coverage, not a cure". The approved spec already says clinics keep people healthy (`health.md` §1) and that treated people recover.
+No code changed yet.
+
+**Approved by the owner**
+
+- **Cover halves illness** in a building: the ill share is multiplied by 0.5, worked out before the 25 % limit.
+- **Clinic, medical centre and hospital treat equally well.** Bigger ones only reach more people.
+- **No extra approval bonus for being treated.** Fewer ill people already raises approval.
+
+**The rest of the approved design**
+
+- Covered people recover twice as fast (10 % of a building's people a day instead of 5 %). Falling ill keeps its speed.
+- It never removes illness, so smoke, dirty water and rubbish are still worth fixing.
+- Only buildings with a place are treated; a full clinic misses the farthest first. A clinic that is closed or without power or
+  water treats nobody, and low funding means fewer places. All of this is the shared cover rule, not a new one.
+- Buildings without cover do not change, and the 7-day leaving rule stays.
+- The health panel says how many are ill, how many are being treated, and the main cause.
+- Both numbers (0.5 and the recovery speed) belong in the data files.
+
+**What to expect:** about +1 approval in a city with 7 % ill (worked out, not measured). The approval tip should call it a small
+gain and name the cause first.
+
+**Tests needed:** each cause with and without cover, the 25 % limit, a full clinic, one without power, low funding, recovery speed,
+save and load, and the 50-year city test.
+
+**For the builder to settle first:** ill people are rounded per building, so half of a small number in a small home may not show.
+
+## 2026-12-28 — A "Raise your approval" list (design approved, NOT built)
+
+Owner request: put every recommendation for raising approval in one list, so players know what they can do. Today the Approval card
+has one fixed line per reason (`en.json`, `approval.fix`), whatever the city's real cause. No code changed yet.
+
+**Approved by the owner**
+
+- **It lives in the Approval card**, with a link from City talk.
+- **A tip never does the work.** It shows the place and opens the right tool or tab; the player builds.
+- **Each tip shows its cost and expected gain.** Changed the same day: the gain is small, medium or large, not a number, and a tip
+  offers choices (see "Choices that make the player think").
+
+**The rest of the approved design**
+
+- Biggest gain first, at most 5, then "See all".
+- Tips come from the city's real cause and name the place: illness from smoke says "clear the smoke", not "build a clinic".
+- Only what the player can do now. Something locked says when it unlocks.
+- A cost that cannot be known says "varies".
+- A finished tip turns green and shows the real gain as a number ("Done: +6"), so the player learns what worked.
+- When nothing is wrong, it says so and suggests one thing to improve next.
+
+**Fix with it:** the illness line says "Build a clinic", but health cover does not lower illness (play-test finding 124). The owner
+chose to change the health rule: see "Health cover lowers illness".
+
+**Tests needed:** one tip per approval reason, with its real cause; the order; the limit of 5; a locked item; the gain shown against
+the gain measured after doing it; a finished tip; a city with no complaints; and phone size.
+
+**For the builder to settle first:** how the gain is worked out (it should reuse the approval sum, not a second copy), and how a
+real gain is measured when several things change on the same day.
+
 ## 2026-12-28 — Messages a player can keep up with (design approved, NOT built)
 
 Owner request: there are too many notifications and they go too fast to read. Partly a repair: `city-info-feed.md` already asks
@@ -1096,7 +1185,7 @@ the 32 m decoration radius). No game code changed with this decision.
 | --- | --- | --- |
 | 1 | **Sickness is a share of a building's people** (target = people × share), capped at 25 %, and it walks towards that target over days rather than jumping. | `health.md` §2 gives rates, not counts; a share makes a tower and a cottage age alike while differing in people, and the slow walk is what makes a clinic worth building before a street is empty. |
 | 2 | **The numbers live in `balance.json → health`** and the smog and dirty-water inputs come from the Phase 4 pollution grids at the building's centre. | `health.md` §2 names that file, and the grids already carry the smog threshold the air layer uses; one law for what “in smog” means. |
-| 3 | **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
+| 3 | *(To be replaced: see 2026-12-28, "Health cover lowers illness".)* **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
 | 4 | **Approval reads each building's own sick share**, charged up to −8 when a quarter of its people are ill. | The spec gives the component and not the number (PROPOSED); reading the door matches crime, so a sick street and a healthy one feel different. |
 | 5 | **Illness steps once a game day**, in one shared `advanceHealth` used by the clock and the test hook. | The coverage solve is the expensive part, a day is the spec's own unit, and sharing the path is what makes the leaving alert always accompany the drop (found while testing). |
 | 6 | **A clinic's `capacityUnit: 'perDay'` is read as people covered today**, like every other service card. | The shared solve counts people; inventing a second capacity currency for health would have split the one coverage law. Flagged for Claude in the review note. |

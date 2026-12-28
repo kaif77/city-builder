@@ -31,12 +31,13 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 9. The dam? Recommended: let it touch the water and look like part of the river. Crossing the whole river can come later. (55)
 10. Snow? Recommended: keep the extra 10% power use, and warn a day before. (120)
 11. Which new ideas now? Recommended: the snow warning and the district needs estimate, as part of group 3. Leave "move this factory", the bus route view and auto-pause at milestones for later.
-12. What should health cover do for ill people? The spec says only uncovered sick people cost happiness and covered ones are treated, but the game does neither. Recommended: follow the spec, so treated people recover faster and cost no approval, within the building's capacity. Suggest the numbers. (124)
+12. Health cover: DECISIONS.md has a design marked as approved by me, "Health cover lowers illness". It replaces the Phase 6 decision "Treatment is coverage, not a cure". Show me a short summary, settle its open detail with me (how small numbers of ill people are rounded), and ask me to confirm. Recommended: yes, in group 2. (124)
 13. Rezoning lived-in homes to another density: DECISIONS.md has a design marked as approved by me, "Rezoning lived-in homes rebuilds them in place". Show me a short summary of it, settle its two open details with me (what counts as low demand, and what zone a home that is left alone stands on), and ask me to confirm that you should build it in this job. Recommended: yes, in group 4. (125)
 14. Notifications: DECISIONS.md has two designs marked as approved by me, "Messages a player can keep up with" and its addition "City talk". Show me a short summary, settle their open details with me (how long a text earns more than 6 seconds, how the two numbers on the buttons differ, and what Quiet does to resident posts), and ask me to confirm. Recommended: yes, the first half in group 4 and the second half in group 7. (126)
 15. Homes on better land pay more tax: DECISIONS.md has a design marked as approved by me. Show me a short summary, settle its one open detail with me (what a building card promises before it is placed), and ask me to confirm that you should build it in this job. Recommended: yes, together with question 3, so taxes are balanced once. (127)
 16. Level 5 homes can only be reached beside water. Recommended: let a very well served area without water reach level 4, and keep level 5 special. Suggest the numbers. (129)
-17. One list of everything I can do to raise approval. If DECISIONS.md has an approved design for it by now, show me a summary and ask me to confirm. If not, ask me about the details. Recommended: list the city's real causes, biggest gain first, each with the place, a Show button and the points I could win back. No advice that does not work. (130)
+17. Approval tips: DECISIONS.md has a design marked as approved by me, "A "Raise your approval" list". Show me a short summary, settle its open details with me (how the gain is worked out and measured), and ask me to confirm. Recommended: yes, last in group 2, after question 12 is built. (130)
+18. I want players to think, not only click. If DECISIONS.md has an approved design for this by now, show me a summary and ask me to confirm. If not, ask me about the details. Recommended: make existing choices cost something (loans, taxes, where industry goes, growing too fast) before adding anything new, and let approval tips offer two or three ways with their downsides. (131)
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
@@ -79,6 +80,7 @@ Group 4, less clicking and steadier panels.
 Group 5, balance and rules: only what I answered in Step 1.
 - Questions 1 and 12 are built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
 - 55, 62, 66, 70, 72, 81, 92, 115, 119, 129
+- Choices that make players think, only as I answered in question 18: 131
 - Homes on better land pay more tax, only if I confirm question 15; follow the DECISIONS entry and its test list: 127
 
 Group 6, looks.
