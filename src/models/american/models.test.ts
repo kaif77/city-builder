@@ -160,6 +160,7 @@ describe('code-built American Hometown models', () => {
   'us-headwall-outfall': ['headwall', 'outfall-pipe', 'flap-gate', 'screening-chamber', 'grating', 'manhole', 'riprap', 'control-kiosk'],
   'us-neighbourhood-treatment': ['clarifier', 'sweep-arm', 'aeration-basin', 'foam', 'operations-building', 'blower-shed', 'pipe', 'fence'],
   'us-lagoon-ponds': ['lagoon-berm', 'lagoon-water', 'aerator', 'aerator-motor', 'outlet-weir', 'pipe', 'pump-kiosk', 'reeds', 'fence'],
+  'us-builders-yard': ['shed-post', 'planks', 'office', 'heap', 'crane-mast', 'crane-jib', 'truck', 'fence'],
   'us-second-life-recycling': ['sorting-hall', 'sawtooth', 'roll-up-door', 'bale', 'skip', 'bottle-bank', 'baler', 'weighbridge', 'truck'],
   'us-cinder-hill-incinerator': ['tipping-hall', 'bay-door', 'boiler-house', 'flue-vessel', 'stack', 'stack-band', 'smoke', 'turbine-shed', 'transformer', 'truck'],
   'us-ironstone-mine': ['headframe-leg', 'winding-wheel', 'rope', 'engine-house', 'ore-hopper', 'conveyor', 'ore-stockpile', 'adit-opening', 'rail', 'mine-cart'],

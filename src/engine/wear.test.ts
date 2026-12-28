@@ -34,6 +34,8 @@ function town(mode: ModeId = 'classic', people = 2000, capacity = 1): TerrainWor
   for (let x = 2; x < 78; x += 1) world.addRoadCell(x, 11);
   world.treasury = mode === 'sandbox' ? null : 1_000_000;
   world.population = people;
+  // Repairs without builder teams are done at once; with teams they are tested in builders.test.ts.
+  world.builders.on = false;
   world.buildings = [{ id: 'b1', typeId: 'homes', densityId: 'low', nameKey: 'x', x0: 10, z0: 10, x1: 10, z1: 10, cells: [{ x: 10, z: 10 }], state: 'built', residents: 100, jobs: 0, capacity, level: 1, paid: 0 } as unknown as BuildingRecord];
   world.touchBuildings();
   return world;

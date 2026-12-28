@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
+import { siteNote } from './builders';
 import type { Sentence } from './lotReason';
 import {
   capacityOf,
@@ -90,6 +91,7 @@ function hasPlace(report: ServicesReport, group: string, placeId: string): boole
 /** What the label says beside the building in hand: how many it would help, or why it helps nobody. */
 export function placingReasons(world: TerrainWorld, card: ServiceCard, spot: Spot, reach: ServiceReach): ServiceReason[] {
   const record = { ...spot, cardId: card.id } as ServiceRecord;
+  if (card.capacityUnit === 'teams') return [{ key: 'service.why.teams', vars: { n: card.capacity } }];
   // Without a street the label says so already, and nothing else is true until there is one.
   if (entrancesOf(world, record).length === 0) return [];
   const lines: ServiceReason[] = [];
@@ -132,6 +134,8 @@ export function serviceReasons(world: TerrainWorld, record: ServiceRecord, cover
   if (record.closedAsPark) return [];
   switch (coverage.blocked) {
     case 'constructing': {
+      const site = siteNote(world, record.id);
+      if (site && site.key !== 'builders.note.plain') return [site];
       const days = Math.ceil(record.daysLeft);
       return [{ key: days > 1 ? 'service.why.building' : 'service.why.buildingSoon', vars: { days } }];
     }
@@ -145,10 +149,12 @@ export function serviceReasons(world: TerrainWorld, record: ServiceRecord, cover
       return [{ key: 'service.why.noWater', fix: 'water' }];
     default:
   }
+  const extending = record.work ? siteNote(world, record.id) : null;
+  if (card.capacityUnit === 'teams') return extending ? [extending] : [{ key: 'service.why.teams', vars: { n: card.capacity } }];
   const report = cityCoverage(world);
   const reach = serviceReach(world, card, record, report);
   const funding = Math.round(fundingFor(world.economy.funding, card) * 100);
-  const lines: ServiceReason[] = [];
+  const lines: ServiceReason[] = extending ? [extending] : [];
   if (coverage.served === 0) lines.push(whyNobody(world, card, record, reach));
   else if (reach.without > 0) lines.push({ key: `service.why.full.${reach.unit}`, vars: { without: reach.without } });
   if (funding < 100 && !lines.some((line) => line.fix === 'funding')) lines.push({ key: 'service.why.lowFunding', vars: { percent: funding }, fix: 'funding' });

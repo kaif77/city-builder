@@ -1,3 +1,4 @@
+import { BUILDERS, buildersOn, teamsOf } from './builders';
 import { resident } from './residents';
 import { conditionOf, repairPrice, WEAR } from './wear';
 import { tallFarFromFire } from './fire';
@@ -17,7 +18,7 @@ import { powerAhead, rubbishAhead, solveUtilities, type UtilityCategoryId } from
 import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | NeedWarningId;
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'buildersBusy' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | NeedWarningId;
 /** One warning for each thing people ask for, `needSchool` for `school`. */
 export type NeedWarningId = `need${Capitalize<NeedId>}`;
 
@@ -30,7 +31,7 @@ export interface CityWarning extends Sentence {
   /** Every place it is true for, when there are several: the Show button steps through them. */
   spots?: TileCoord[];
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'decision' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'decision' } | { panel: 'builders' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -67,11 +68,18 @@ function decisionWarning(world: TerrainWorld): CityWarning | null {
   return { id: 'decision', level: 'now', key: open.left === 1 ? 'warn.decision.last' : 'warn.decision.open', vars: { who: who.name, n: open.left }, names: { title: `decision.${open.id}.title` }, spot: null, fix: { panel: 'decision' } };
 }
 
+/** A long line for the builder teams (builder-teams.md). */
+function buildersWarning(world: TerrainWorld): CityWarning | null {
+  const n = world.builders.queue.length;
+  if (!buildersOn(world) || n < BUILDERS.warnFromWaiting) return null;
+  return { id: 'buildersBusy', level: 'soon', key: 'warn.buildersBusy', vars: { n, teams: teamsOf(world).length }, spot: null, fix: { panel: 'builders' } };
+}
+
 /** Plants that stopped, and plants that soon will (utility-wear.md). */
 function wearWarnings(world: TerrainWorld): CityWarning[] {
   const list: CityWarning[] = [];
   for (const [condition, id, level] of [['broken', 'plantBroken', 'now'], ['poor', 'plantPoor', 'soon']] as const) {
-    const plants = world.utilities.filter((record) => record.state !== 'constructing' && conditionOf(record) === condition);
+    const plants = world.utilities.filter((record) => record.state !== 'constructing' && !record.work && conditionOf(record) === condition);
     if (plants.length === 0) continue;
     const price = plants.reduce((sum, record) => sum + repairPrice(world, record), 0);
     list.push({
@@ -279,6 +287,7 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
     plantWarning(world),
     moneyWarning(world),
     decisionWarning(world),
+    buildersWarning(world),
     emptyingWarning(world),
     approvalWarning(world),
     powerWarning(world, day),

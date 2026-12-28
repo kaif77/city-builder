@@ -16,6 +16,10 @@
   and can be repaired or replaced; a ruin's Rebuild puts the same building back; 13 questions with good and bad sides; painted districts want something. Specs:
   `growing-care.md`, `utility-wear.md`, `city-decisions.md`. Verified: lint, `tsc -b`, all 3,034 unit tests (before one last rename, its own tests after it), build,
   browser cases at 1440 and 375 px. Still running when this was written: the full browser suite, the speed measurement and the fair play to 5,000 residents.
+- **Part 5, builder teams, the base: built.** 5 to 15 teams, a line of 10, a ring over each site, private builders for zones, the Builders' Yard (new model), a panel in the
+  left bar, a choice on the new-city screen. Spec: `docs/specs/builder-teams.md`. Tests: `builders.test.ts` (25), browser at 1440 and 375 px. Zones grow more slowly now, by design.
+  Also fixed: undoing a bulldozed building said "cmd.bulldoze". Lint, `tsc -b`, build and all unit tests pass; the timing tests go over their limit only while the browser suite
+  runs on the same Mac, and are repeated alone afterwards.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

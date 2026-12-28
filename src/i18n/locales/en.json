@@ -1052,7 +1052,13 @@
     "utility": {
       "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
     },
-    "utilities": {}
+    "utilities": {},
+    "builders": {
+      "full": "{n} buildings already wait for a team. Wait until one starts, or call one off.",
+      "waits": "All teams are busy. It will wait in line.",
+      "yards": "A city can have {n} builders' yards.",
+      "extending": "Builders are extending this building."
+    }
   },
   "demo": {
     "cottage": "Little Cottage",
@@ -1182,7 +1188,10 @@
     "dailyToday": "Seed date: {date}",
     "dailyStreak": "Streak: {streak} days",
     "dailyBest": "today's best {score}",
-    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak."
+    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak.",
+    "buildersOn": "With teams",
+    "buildersOff": "Without teams",
+    "buildersHint": "With teams, what you place waits until one of your builder teams is free. You start with 5."
   },
   "map": {
     "greenValley": {
@@ -1488,7 +1497,9 @@
     "surface": "Surface painted",
     "landmark": "Landmark",
     "repair": "Repair",
-    "replace": "New plant"
+    "replace": "New plant",
+    "cancelWork": "Work called off",
+    "bulldoze": "Bulldoze"
   },
   "road": {
     "help": "How road tools work",
@@ -2347,7 +2358,8 @@
       "pettingFarm": "Petting farm",
       "seasonalMarket": "Seasonal market",
       "tree": "Tree",
-      "field": "Field"
+      "field": "Field",
+      "buildersYard": "Builders' yard"
     },
     "tabs": "Service",
     "pick": "Pick a building for this service.",
@@ -2410,7 +2422,8 @@
       "noWater": "No water reaches this street, so it is closed.",
       "noFunding": "Its funding is 0%, so it has no places.",
       "lowFunding": "Funding is {percent}%, which takes places away.",
-      "parking": "Too few parking spaces make its reach shorter."
+      "parking": "Too few parking spaces make its reach shorter.",
+      "teams": "Brings {n} more builder teams."
     },
     "fix": {
       "road": "Draw a road",
@@ -2472,7 +2485,8 @@
       "noPupils": "no pupils at this level yet",
       "library": "lends books to {served} people; terms there are 10% shorter. It is not a school.",
       "noLibrary": "none built. It makes school terms shorter, but it is not a school."
-    }
+    },
+    "builders": "Builders"
   },
   "stageExample": {
     "hamlet": "Streets, houses, a wind turbine and a water tower are enough to start.",
@@ -2534,7 +2548,8 @@
       "worried": "Advisors worried: {n}",
       "disasters": "Disasters",
       "problems": "Problems now: {n}",
-      "unread": "Unread news: {n}"
+      "unread": "Unread news: {n}",
+      "builders": "Builders"
     },
     "role": {
       "guide": "Guide",
@@ -3927,7 +3942,8 @@
       "rubbishFull": "Add a landfill",
       "plantBroken": "Repair",
       "plantPoor": "Repair",
-      "decision": "Decide"
+      "decision": "Decide",
+      "buildersBusy": "See the line"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3958,7 +3974,8 @@
     "decision": {
       "open": "{who} asks for a decision: {title}. {n} days left.",
       "last": "{who} still waits for a decision: {title}. Today is the last day."
-    }
+    },
+    "buildersBusy": "{n} buildings wait for your {teams} builder teams."
   },
   "hand": {
     "hint": "Touch the map to use the tool.",
@@ -4014,7 +4031,8 @@
       "rubbishFull": "The trucks can take all the rubbish",
       "plantBroken": "Every plant works again",
       "plantPoor": "No plant is in poor condition",
-      "decision": "The question is answered"
+      "decision": "The question is answered",
+      "buildersBusy": "The builders have caught up."
     },
     "showNext": "Show {at} of {n}"
   },
@@ -4764,5 +4782,79 @@
         "no": "The bus is quiet. The accordion is in the park now."
       }
     }
+  },
+  "builders": {
+    "title": "Builders",
+    "count": "{free} of {n} teams are free.",
+    "days": "{n} days",
+    "waiting": "Waiting for a team: {n}",
+    "starts": "A team should come in about {when}.",
+    "first": "Goes first. A team should come in about {when}.",
+    "up": "Move up",
+    "cancel": "Cancel",
+    "idle": "Free",
+    "showIdle": "Show the {n} free teams",
+    "hideIdle": "Hide the free teams",
+    "does": {
+      "build": "Building: {name}, {left} left",
+      "upgrade": "Extending: {name}, {left} left",
+      "repair": "Repairing: {name}, {left} left"
+    },
+    "private": "Zones have private builders: {busy} of {most} sites busy. Every 1,000 residents bring one more site.",
+    "more": "More teams come as the city grows, and with a builders' yard. {max} is the most.",
+    "yard": "Builders' yard: {n} more teams",
+    "yardNote": "Each yard brings {n} more teams as long as a road touches it. A city can have {most}.",
+    "cardTeams": "{n} builder teams",
+    "off": "Everything you place is built at once, side by side. Switch the teams on to plan who builds what.",
+    "sandbox": "In Sandbox everything is built side by side, without teams.",
+    "switchOn": "Use builder teams",
+    "switchOff": "Build without teams",
+    "note": {
+      "waits": "Waits for a team, number {place} in line. Work should start in about {n} days.",
+      "build": "{team} are building this. Ready in about {n} days.",
+      "upgrade": "{team} are extending this. Ready in about {n} days. It works as before until then.",
+      "repair": "{team} are repairing this. Ready in about {n} days.",
+      "plain": "Under construction, ready in about {n} days.",
+      "private": "Private builders are at work here. Ready in about {n} days."
+    },
+    "toast": {
+      "joined": "A new builder team has joined. You have {n} now.",
+      "cancelled": "Called off: {name}. {price} came back."
+    },
+    "team": {
+      "earlyBirds": {
+        "1": "The Early Birds",
+        "2": "The Dawn Patrol"
+      },
+      "slowSteady": {
+        "1": "Slow & Steady",
+        "2": "No Rush & Sons"
+      },
+      "perfectionists": {
+        "1": "The Perfectionists",
+        "2": "Measure Twice"
+      },
+      "halsCrew": {
+        "1": "Hal's Crew",
+        "2": "Hal's Cousins"
+      },
+      "nightOwls": {
+        "1": "The Night Owls",
+        "2": "The Late Shift"
+      },
+      "grandmas": {
+        "1": "The Grandmas",
+        "2": "Knit & Build"
+      },
+      "dramaClub": {
+        "1": "The Drama Club",
+        "2": "Act Two"
+      },
+      "newKids": {
+        "1": "The New Kids",
+        "2": "First Day on the Job"
+      }
+    },
+    "day": "a day"
   }
 }

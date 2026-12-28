@@ -1,3 +1,5 @@
+import type { Sentence } from './lotReason';
+import { siteNote } from './builders';
 import buildingData from '../data/buildings.json';
 import { goodAreaOf, taxOf, upkeepOf } from './budget';
 import type { BuildingRecord } from './buildings';
@@ -272,6 +274,8 @@ export interface PlantInfo {
   state: UtilityRecord['state'];
   /** Days until it is finished; 0 once it stands. */
   daysLeft: number;
+  /** The team at work here, or the place in line. */
+  site: Sentence | null;
   /** What this plant is rated for (MW, K m³/day or t/day). */
   output: number;
   /** What every plant of this kind makes and what the city asks for. */
@@ -300,6 +304,7 @@ export function plantInfo(world: TerrainWorld, record: UtilityRecord): PlantInfo
     kind: record.categoryId,
     state: record.state,
     daysLeft: record.daysLeft,
+    site: siteNote(world, record.id),
     output: card.output,
     citySupply: kindReport ? kindReport.supply : report.garbage.capacity,
     cityDemand: kindReport ? kindReport.demand : report.garbage.produced,

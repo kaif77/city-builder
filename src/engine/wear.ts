@@ -1,3 +1,4 @@
+import { BUILDERS, buildersOn, markUrgent } from './builders';
 import data from '../data/wear.json';
 import type { Command } from './commands';
 import type { TerrainWorld, TileCoord } from './world';
@@ -70,7 +71,7 @@ export function repairPrice(world: TerrainWorld, record: UtilityRecord, automati
   if (condition === 'good' || !card || world.treasury === null) return 0;
   return roundMoney(card.cost * WEAR.repairShare[condition] * (automatic ? 1 + WEAR.automaticExtra : 1));
 }
-export const needRepair = (world: TerrainWorld): UtilityRecord[] => world.utilities.filter((record) => conditionOf(record) !== 'good');
+export const needRepair = (world: TerrainWorld): UtilityRecord[] => world.utilities.filter((record) => conditionOf(record) !== 'good' && !record.work);
 export const repairAllPrice = (world: TerrainWorld): number => needRepair(world).reduce((sum, record) => sum + repairPrice(world, record), 0);
 
 const pay = (world: TerrainWorld, price: number) => {
@@ -83,11 +84,21 @@ function mend(world: TerrainWorld, record: UtilityRecord): void {
   world.touchUtilities();
 }
 
+/** A team mends it; without teams it is done at once. */
+function startRepair(world: TerrainWorld, record: UtilityRecord, paid: number): void {
+  const condition = conditionOf(record);
+  if (!buildersOn(world) || condition === 'good') return mend(world, record);
+  const total = BUILDERS.repairDays[condition];
+  record.work = { kind: 'repair', left: total, total, paid };
+}
+
 /** Repair these plants as one step that can be undone. Null when there is nothing to repair or not enough money. */
 export function repairCommand(world: TerrainWorld, records: UtilityRecord[]): Command | null {
-  const old = records.filter((record) => conditionOf(record) !== 'good').map((record) => ({ record, wear: record.wear ?? 0, state: record.state }));
+  const old = records
+    .filter((record) => conditionOf(record) !== 'good' && !record.work)
+    .map((record) => ({ record, wear: record.wear ?? 0, state: record.state, cost: repairPrice(world, record) }));
   if (old.length === 0) return null;
-  const price = old.reduce((sum, { record }) => sum + repairPrice(world, record), 0);
+  const price = old.reduce((sum, { cost }) => sum + cost, 0);
   if (world.treasury !== null && price > world.treasury) return null;
   return {
     labelKey: 'cmd.repair',
@@ -95,11 +106,15 @@ export function repairCommand(world: TerrainWorld, records: UtilityRecord[]): Co
     canUndo: () => ({ ok: true }),
     canRedo: () => (world.treasury !== null && price > world.treasury ? { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } } : { ok: true }),
     do: () => {
-      for (const { record } of old) mend(world, record);
+      for (const { record, cost } of old) startRepair(world, record, cost);
       pay(world, price);
     },
     undo: () => {
       for (const { record, wear, state } of old) {
+        if (record.work) {
+          delete record.work;
+          continue;
+        }
         // The days since the repair are not given back.
         record.wear = Math.min(WEAR.brokenFrom, wear + (record.wear ?? 0));
         record.state = state;
@@ -164,7 +179,10 @@ export function replaceCommand(world: TerrainWorld, record: UtilityRecord, plan:
     moneyDelta: -plan.price,
     canUndo: () => (free(record.cells, fresh.id) ? { ok: true } : { ok: false, reasonKey: 'msg.undo.blockedByLater' }),
     canRedo: () => (free(cells, record.id) ? { ok: true } : { ok: false, reasonKey: 'msg.undo.blockedByLater' }),
-    do: () => swap(record, fresh, plan.price),
+    do: () => {
+      swap(record, fresh, plan.price);
+      markUrgent(world, fresh.id);
+    },
     undo: () => swap(fresh, record, -plan.price),
   };
 }
@@ -191,12 +209,11 @@ export function advanceWear(world: TerrainWorld, days: number): WearEvents {
       if (!rates.has(record.categoryId)) rates.set(record.categoryId, workloadOf(world, record.categoryId).rate);
       record.wear = (record.wear ?? 0) + days * rates.get(record.categoryId)! * ownRate(record);
     }
-    if (state.auto && conditionOf(record) !== 'good') {
+    if (state.auto && !record.work && conditionOf(record) !== 'good') {
       const price = repairPrice(world, record, true);
       if (world.treasury === null || world.treasury >= price) {
         pay(world, price);
-        record.wear = 0;
-        record.state = 'running';
+        startRepair(world, record, price);
         events.repaired.count += 1;
         events.repaired.price += price;
       } else events.noMoney = true;

@@ -27,6 +27,7 @@ import { buildFireMesh } from './fireMesh';
 import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { TransitLayer, type TransitView } from './transitLayer';
 import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
+import { sitePins, sitePinsKey } from './sitePins';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
 import {
@@ -1222,6 +1223,9 @@ export function CityScene(props: Props) {
     // The pins over buildings without a utility: one screen size at any zoom, joined when far away.
     const pinLayer = new SupplyPinLayer();
     scene.add(pinLayer.group);
+    /** What the builder teams work on, and what waits for them. */
+    const siteLayer = new SupplyPinLayer();
+    scene.add(siteLayer.group);
     const transitLayer = new TransitLayer();
     scene.add(transitLayer.group);
     let transitKey = '';
@@ -1236,14 +1240,23 @@ export function CityScene(props: Props) {
     let pinReport: unknown = null;
     let pinSize = 0;
     let pinsCheckedAt = 0;
+    let siteKey = '';
     const syncPins = (now: number) => {
       const shown = !explore && propsRef.current.supplyPins !== false;
       if (pinLayer.group.visible !== shown) needsDraw = true;
       pinLayer.group.visible = shown;
+      siteLayer.group.visible = shown;
       const cell = pinCell(rig.zoom);
       // The supply solve is cached, but a moving-in crowd renews it: a few looks a second are plenty.
       if (!shown || (cell === pinSize && now - pinsCheckedAt < 300)) return;
       pinsCheckedAt = now;
+      const sites = sitePins(world);
+      const sitesNow = sitePinsKey(sites);
+      if (sitesNow !== siteKey) {
+        siteKey = sitesNow;
+        siteLayer.set(sites, world);
+        needsDraw = true;
+      }
       const report = solveUtilities(world);
       if (report === pinReport && cell === pinSize) return;
       pinReport = report;
@@ -2435,6 +2448,11 @@ export function CityScene(props: Props) {
         // A pin is a button: one building opens its card, a joined pin flies closer.
         const box = renderer.domElement.getBoundingClientRect();
         const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        const site = pin ? null : siteLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        if (site) {
+          propsRef.current.onTileClick({ x: Math.floor(site.x), z: Math.floor(site.z) }, readMods(event));
+          return;
+        }
         if (pin && pin.count > 1) {
           goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
           return;
@@ -2677,6 +2695,7 @@ export function CityScene(props: Props) {
       }),
       /** The district name sprites: how many stand in the scene, and whether they are shown. */
       supplyPins: () => pinLayer.pins,
+      sitePins: () => siteLayer.pins,
       districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
@@ -2964,6 +2983,7 @@ export function CityScene(props: Props) {
       crowd.dispose();
       reachRing.dispose();
       pinLayer.dispose();
+      siteLayer.dispose();
       transitLayer.dispose();
       for (const mesh of [roadMesh, serviceMesh, utilityMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
         mesh.geometry.dispose();

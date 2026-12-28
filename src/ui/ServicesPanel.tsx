@@ -16,6 +16,7 @@ import {
   type ServicesReport,
 } from '../engine/services';
 import type { ServiceFix, ServiceReason } from '../engine/whoServed';
+import { BUILDERS } from '../engine/builders';
 import { ServiceReasons } from './ServiceReasons';
 import type { ModeId } from '../engine/world';
 
@@ -64,6 +65,7 @@ const SERVICE_GLYPH: Record<string, string> = {
   fire: '▲',
   deathcare: '⚑',
   parks: '❀',
+  builders: '⚒',
 };
 
 function PeopleIcon() {
@@ -231,10 +233,10 @@ export function ServicesPanel({
                 </span>
                 <span className="place-detail">
                   <PeopleIcon />
-                  {t('service.places', { n: card.capacity })}
+                  {t(card.capacityUnit === 'teams' ? 'builders.cardTeams' : 'service.places', { n: card.capacity })}
                 </span>
                 <span className="place-detail">
-                  {t('service.size', { w: card.w, d: card.d })} · {t('service.reach', { n: card.reachMeters })}
+                  {t('service.size', { w: card.w, d: card.d })} {card.reachMeters > 0 ? ` · ${t('service.reach', { n: card.reachMeters })}` : ''}
                 </span>
                 <span className="place-detail">{t('service.upkeepLine', { cost: formatMoney(card.upkeep) })}</span>
                 {locked ? (
@@ -278,6 +280,8 @@ export function ServicesPanel({
             </li>
           ))}
         </ul>
+      ) : serviceId === 'builders' ? (
+        <p className="terrain-live service-summary" data-testid="service-summary">{t('builders.yardNote', { n: BUILDERS.yard.teams, most: BUILDERS.yard.most })}</p>
       ) : summary ? (
         <p className="terrain-live service-summary" data-testid="service-summary" aria-live="polite">
           {summary.buildings === 0
@@ -311,7 +315,9 @@ export function ServicesPanel({
                 <span className="service-row-state" data-testid={`service-state-${record.id}`}>
                   {coverage && coverage.blocked !== 'ok'
                     ? t(stateKey(coverage.blocked))
-                    : t('service.served', { served: coverage?.served ?? 0, capacity: coverage?.capacity ?? 0 })}
+                    : card?.capacityUnit === 'teams'
+                      ? t('service.state.on')
+                      : t('service.served', { served: coverage?.served ?? 0, capacity: coverage?.capacity ?? 0 })}
                 </span>
                 <button
                   type="button"

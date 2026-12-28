@@ -1031,6 +1031,22 @@
       "description": "Three earth-bermed lagoons with floating aerators, outlet weirs, a pump kiosk, reeds and a fence. No text, no logos."
     },
     {
+      "id": "us-builders-yard",
+      "name": "Builders' Yard",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Amber fence"
+      ],
+      "approved": "2026-12-29",
+      "description": "Open timber shed with planks, a site office on blocks, sand and gravel bays, a small tower crane, pipes, two trucks and a low fence. No text, no logos."
+    },
+    {
       "id": "us-second-life-recycling",
       "name": "Second Life Recycling Centre",
       "category": "utilities",

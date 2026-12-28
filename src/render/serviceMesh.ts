@@ -4,7 +4,8 @@ import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { appendCardModel } from './cardModel';
 import { stageOf } from './buildingMesh';
-import { box, drawSite, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
+import { waitsForTeam } from '../engine/builders';
+import { box, drawSite, drawWaiting, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
 /**
  * Phase 6 art: the service buildings — schools, clinics, police and fire stations, cemeteries and
@@ -38,6 +39,7 @@ function drawService(world: TerrainWorld, buffers: Buffers, half: number, record
   if (!card) return;
   const ground = world.cellHeight(record.x0, record.z0);
   if (record.daysLeft > 0) {
+    if (waitsForTeam(world, record.id)) return drawWaiting(buffers, half, record, ground);
     // Under construction: a scaffold with walls climbing inside; parks and cemeteries are flat, so low.
     const flat = record.serviceId === 'parks' || record.serviceId === 'deathcare';
     drawSite(buffers, half, record, ground, stageOf(record.daysLeft, SERVICE_RULES.constructionDays), flat ? 1.5 : 5, serviceRgb(record));

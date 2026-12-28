@@ -46,6 +46,16 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 4 | Which city decisions are there? | 13 questions with 39 answers, from 500 residents. | Small stories of our own, each with a good and a bad side. | `decisions.json` |
 | 4 | A relaxed setting for decisions | Normal, Less often (12 to 14 days) or Never, on the card and in the messages panel. | Easy to find when it bothers you. | `decisions.json → everyDays` |
 | 4 | Which districts want something? | Only districts the player painted, from 200 residents. | Nobody is punished for not using districts. | `decisions.json → neighbourhoods` |
+| 5 | Which milestones bring a team? | 1,000, 4,000, 10,000 and 25,000 residents. | The four stages after the first village; with two yards that makes exactly 15. | `builders.json → milestones` |
+| 5 | How can a new player never get stuck? | Below 100 residents helpers from the next town build everything at once. | Nothing to explain in the first minutes. | `builders.json → helpersBelowResidents` |
+| 5 | Which small green places need no team? | Tree, field, pocket park, park, town square, playground. | The parks people walk into; filling an area with parks would block the line. | `builders.json → noTeamCards` |
+| 5 | Private builders and the older pace of zones | Only the private builders count (10 sites, 1 more for every 1,000 residents). Free sites fill over half a day. | The plan says never both. Homes still appear a few at a time. In a test with endless demand the city had 4,100 residents on day 30 and 10,000 on day 60. | `builders.json → privateSites` |
+| 5 | Builders' yard | Under Services with a tab of its own, 3 × 2 tiles, from 1,000 residents, needs a road. | No category goes over 5 cards. | `services.json → buildersYard` |
+| 5 | How long do extensions and repairs take? | A day; a repair 0.25, 0.5 or 1 day. The building goes on as before meanwhile. | "Repairs from part 4 use the teams", without a second punishment. | `builders.json → upgradeDays, repairDays` |
+| 5 | What goes first in line? | Repairs, plants being replaced, and rebuilt ruins. They may always be ordered, also with 10 waiting. | "Emergency repairs go first." | `builders.ts → urgent` |
+| 5 | Teams in older cities | On, with the teams they have earned. Sites already begun are finished without a team. | "Old cities load without stopping work already begun." The Builders panel can switch teams off. | `builders.ts → applySavedBuilders` |
+| 5 | Landmarks | Still stand at once; they become big projects in part 6. | One change instead of two. | part 6 |
+| 5 | Truck and small workers | Come with part 7, where they can be clicked. | They are drawn once, with their jokes. | part 7 |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 

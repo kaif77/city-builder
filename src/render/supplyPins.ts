@@ -6,7 +6,7 @@ import { CHECKLIST_ORDER } from '../engine/supplyInfo';
 import type { UtilityCategoryId, UtilityReport } from '../engine/utilities';
 import type { TerrainWorld } from '../engine/world';
 import { drawnHeight } from './cityModels';
-import { BREAK_MARK, REPAIR_MARK, SMOKE_MARK, UTILITY_MARK } from './utilityIcons';
+import { BREAK_MARK, BUILD_MARK, REPAIR_MARK, SMOKE_MARK, UTILITY_MARK, WAIT_MARK } from './utilityIcons';
 
 /**
  * The pins over buildings that go without a utility (owner decision 2026-12-28). They keep one size on
@@ -17,7 +17,7 @@ import { BREAK_MARK, REPAIR_MARK, SMOKE_MARK, UTILITY_MARK } from './utilityIcon
 /** High enough to clear the roof of any plant. */
 const PLANT_TOP_METERS = 14;
 
-export type PinKind = UtilityCategoryId | 'break' | 'smoke' | 'worn' | 'poor' | 'broken';
+export type PinKind = UtilityCategoryId | 'break' | 'smoke' | 'worn' | 'poor' | 'broken' | 'wait' | `work-${number}`;
 const RED_PINS: PinKind[] = ['break', 'broken'];
 export interface SupplyPin {
   kind: PinKind;
@@ -30,6 +30,8 @@ export interface SupplyPin {
   buildingId: string;
   /** Set when the pin stands over a plant that has no road: what a click opens instead. */
   plantId?: string;
+  /** Set when the pin stands over a site of the builder teams (sitePins.ts). */
+  siteId?: string;
 }
 
 /** The first thing to fix for one building, in the checklist's order. */
@@ -99,8 +101,10 @@ const SIZE = 128;
 function markOf(kind: PinKind): { path: string; color: string } {
   if (kind === 'break') return { path: BREAK_MARK, color: '#ffffff' };
   if (kind === 'smoke') return { path: SMOKE_MARK, color: '#5d5a57' };
+  if (kind === 'wait') return { path: WAIT_MARK, color: '#6b5138' };
+  if (kind.startsWith('work-')) return { path: BUILD_MARK, color: '#2f6f8f' };
   if (kind === 'worn' || kind === 'poor' || kind === 'broken') return { path: REPAIR_MARK, color: kind === 'worn' ? '#8a5a08' : '#b3261e' };
-  return UTILITY_MARK[kind];
+  return UTILITY_MARK[kind as UtilityCategoryId];
 }
 
 function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
@@ -118,8 +122,17 @@ function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
     ctx.fill();
     ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = RED_PINS.includes(kind) ? '#fff8ea' : kind === 'worn' ? '#8a5a08' : '#b3261e';
+    const site = kind === 'wait' || kind.startsWith('work-');
+    ctx.strokeStyle = RED_PINS.includes(kind) ? '#fff8ea' : site ? '#b9ad98' : kind === 'worn' ? '#8a5a08' : '#b3261e';
     ctx.stroke();
+    if (kind.startsWith('work-')) {
+      // The ring fills clockwise from the top while the work goes on.
+      ctx.beginPath();
+      ctx.arc(64, 54, 44, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (Number(kind.slice(5)) + 0.5)) / 8);
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = '#2f8f57';
+      ctx.stroke();
+    }
     ctx.save();
     ctx.translate(64 - 29, 54 - 29);
     ctx.scale(58 / 24, 58 / 24);
@@ -181,7 +194,7 @@ export class SupplyPinLayer {
       // The cause stays on top of the houses it darkens.
       sprite.renderOrder = RED_PINS.includes(pin.kind) ? 20 : 19;
       // Worn is only a hint, so its sign is small.
-      sprite.scale.setScalar(pin.kind === 'worn' ? 0.026 : 0.04);
+      sprite.scale.setScalar(pin.kind === 'worn' ? 0.026 : pin.siteId ? 0.034 : 0.04);
       sprite.visible = true;
     });
     for (let i = pins.length; i < this.group.children.length; i += 1) this.group.children[i].visible = false;

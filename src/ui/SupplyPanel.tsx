@@ -251,7 +251,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
             <li className="supply-row ok">
               <span className="supply-main">
                 <span className="supply-why" data-testid="supply-plant-state">
-                  {view.info.daysLeft > 0 ? t('supply.state.ready', { n: Math.ceil(view.info.daysLeft) }) : t(`supply.state.${view.info.state}`)}
+                  {view.info.site ? say(t, view.info.site) : view.info.daysLeft > 0 ? t('supply.state.ready', { n: Math.ceil(view.info.daysLeft) }) : t(`supply.state.${view.info.state}`)}
                 </span>
                 <span className="supply-why" data-testid="supply-plant-output">
                   {t(`supply.unit.${view.info.kind}`, { n: view.info.output })}

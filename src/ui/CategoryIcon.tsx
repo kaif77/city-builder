@@ -26,6 +26,7 @@ const PATHS: Record<string, string> = {
   advisors: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 3.500-6 8-6s8 2 8 6',
   quests: 'M6 3v18M6 4h11l-2 4 2 4H6',
   city: 'M4 20V6M4 20h16M7 16l4-5 3 3 5-7',
+  builders: 'M10 4h4v7M10 11V4M8.5 5.300A8 8 0 0 0 4 12.500V15h16v-2.500a8 8 0 0 0-4.500-7.200M2.500 19h19',
   region: 'M12 21s-6-5.500-6-11a6 6 0 0 1 12 0c0 5.500-6 11-6 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   disasters: 'M13 2 4 14h7l-2 8 9-12h-7l2-8Z',
 };

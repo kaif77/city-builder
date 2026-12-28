@@ -238,3 +238,52 @@ test.describe('city decisions', () => {
     });
   }
 });
+
+test.describe('builder teams', () => {
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`buildings wait in line, move up, are called off and get built (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.evaluate(({ x, z }) => {
+        const terra = (window as any).__terra;
+        const w = terra.world;
+        w.treasury = 500_000;
+        // Seven clinics across the street: five teams, so two wait.
+        for (let i = 0; i < 7; i += 1) {
+          const id = `s${900 + i}`;
+          const x0 = x + i * 3;
+          w.services = [...w.services, { id, cardId: 'clinic', serviceId: 'health', x0, z0: z + 4, x1: x0 + 1, z1: z + 5, daysLeft: 2, builtDay: 0, paid: 12000, switchedOff: false, equipLevel: 0 }];
+          for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) w.addBuildingCell(x0 + dx, z + 4 + dz, 'service.building.clinic', id);
+        }
+        w.touchServices();
+      }, at);
+      await page.getByTestId('rail-builders').click();
+      await expect(page.getByTestId('builders-wait-s906')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('rail-badge-builders')).toHaveText('2');
+      await expect(page.getByTestId('builders-line')).toContainText('1. Clinic');
+      await shot(page, `builders-${size.width}`);
+      await page.getByTestId('builders-up-s906').click();
+      await expect(page.getByTestId('builders-line').locator('li').first()).toHaveAttribute('data-testid', 'builders-wait-s906');
+      const money = await page.evaluate(() => (window as any).__terra.world.treasury);
+      await page.getByTestId('builders-cancel-s905').click();
+      await expect(page.getByTestId('builders-wait-s905')).toBeHidden();
+      expect(await page.evaluate(() => (window as any).__terra.world.treasury)).toBeGreaterThanOrEqual(money + 11_000);
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(page.getByTestId('builders-wait-s905')).toBeVisible();
+      // A waiting building's card says where it stands in line; the map has a sign over every site.
+      await page.getByTestId('builders-show-s906').click();
+      await centerOn(page, at.x + 10, at.z + 4);
+      const kinds = await page.evaluate(() => (window as any).__terra.sitePins().map((pin: any) => pin.kind));
+      expect(kinds.filter((kind: string) => kind === 'wait')).toHaveLength(2);
+      expect(kinds.filter((kind: string) => kind.startsWith('work-'))).toHaveLength(5);
+      if (size.width > 900) await page.getByTestId('panel-close').click();
+      await shot(page, `builders-map-${size.width}`);
+      const point = await cellPoint(page, at.x + 18, at.z + 5);
+      await page.mouse.click(point.x, point.y);
+      await expect(page.getByText(/Waits for a team, number 1 in line/)).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+});

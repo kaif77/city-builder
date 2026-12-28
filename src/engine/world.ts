@@ -1,3 +1,4 @@
+import { emptyBuilders, type BuildersState } from './buildersState';
 import type { DecisionState } from './decisions';
 import type { WearState } from './wear';
 import type { NeedRecord } from './cityNeeds';
@@ -343,10 +344,12 @@ export class TerrainWorld {
   needs: NeedRecord[] = [];
   /** Days this city has had 1,000 residents or more: new troubles begin one after the other (growingCare.ts). Saved. */
   careDays = 0;
-  /** Automatic repair and the pause between two breakdowns (wear.ts). Saved. */
   /** The open question, what was decided and how often people ask (decisions.ts). Saved. */
   decisions: DecisionState = { pace: 'normal', next: 5, open: null, effects: [], asked: [], count: 0 };
+  /** Automatic repair and the pause between two breakdowns (wear.ts). Saved. */
   wear: WearState = { auto: false, gap: 0, offered: false };
+  /** The city's builder teams and the line in front of them (builders.ts). Saved. */
+  builders: BuildersState = emptyBuilders();
   /** The demand bars as they stand now, on their way to what the formula says. Null until the first hour. Saved. */
   demandNow: Demand | null = null;
   /**

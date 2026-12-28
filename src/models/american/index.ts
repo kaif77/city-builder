@@ -52,6 +52,7 @@ import { buildNeighbourhoodTreatment, VARIANTS as treatmentVariants } from './ne
 import { buildCinderHillIncinerator, VARIANTS as incineratorVariants } from './cinderHillIncinerator';
 import { buildIronstoneMine, VARIANTS as mineVariants } from './ironRidgeMine';
 import { buildPrairieOilWell, VARIANTS as oilWellVariants } from './prairieOilWell';
+import { buildBuildersYard, VARIANTS as yardVariants } from './buildersYard';
 import { buildSecondLifeRecycling, VARIANTS as recyclingVariants } from './secondLifeRecycling';
 import { buildAnvilSteelWorks, VARIANTS as anvilVariants } from './anvilSteelWorks';
 import { buildCedarCreekSawmill, VARIANTS as sawmillVariants } from './cedarCreekSawmill';
@@ -156,6 +157,7 @@ export const americanModels: Record<string, ModelDef> = {
   'us-headwall-outfall': { build: buildHeadwallOutfall, variants: outfallVariants.length },
   'us-neighbourhood-treatment': { build: buildNeighbourhoodTreatment, variants: treatmentVariants.length },
   'us-lagoon-ponds': { build: buildLagoonPonds, variants: lagoonVariants.length },
+  'us-builders-yard': { build: buildBuildersYard, variants: yardVariants.length },
   'us-second-life-recycling': { build: buildSecondLifeRecycling, variants: recyclingVariants.length },
   'us-cinder-hill-incinerator': { build: buildCinderHillIncinerator, variants: incineratorVariants.length },
   'us-ironstone-mine': { build: buildIronstoneMine, variants: mineVariants.length },

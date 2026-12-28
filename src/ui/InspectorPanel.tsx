@@ -57,6 +57,7 @@ export function InspectorPanel({
     spaces: inspection.parking.spaces,
     needed: inspection.parking.needed,
   });
+  const plain = inspection.capacityUnit === 'teams';
   const next = equipStep(inspection.equipLevel + 1);
   const nextCost = equipCostStep(inspection.equipLevel + 1);
 
@@ -88,7 +89,7 @@ export function InspectorPanel({
             {t('service.inspector.badge.overloaded')}
           </span>
         ) : null}
-        {!inspection.canEquip ? (
+        {!inspection.canEquip && !plain && !inspection.extending ? (
           <span className="service-badge full" data-testid="inspector-badge-full">
             {t('service.inspector.badge.full')}
           </span>
@@ -115,11 +116,15 @@ export function InspectorPanel({
       <dl className="inspector-rows">
         <dt>{t('service.inspector.jobs', { n: inspection.jobs })}</dt>
         <dd data-testid="inspector-served">
-          {t('service.served', { served: inspection.served, capacity: inspection.capacity })}
+          {plain ? t('builders.cardTeams', { n: inspection.capacity }) : t('service.served', { served: inspection.served, capacity: inspection.capacity })}
         </dd>
 
-        <dt data-testid="inspector-reach">{reachText}</dt>
-        <dd data-testid="inspector-load">{t('service.inspector.load', { percent: loadPercent })}</dd>
+        {plain ? null : (
+          <>
+            <dt data-testid="inspector-reach">{reachText}</dt>
+            <dd data-testid="inspector-load">{t('service.inspector.load', { percent: loadPercent })}</dd>
+          </>
+        )}
 
         <dt>{parkingText}</dt>
         <dd className={inspection.parking.short > 0 ? 'inspector-bad' : 'inspector-ok'} data-testid="inspector-parking">
@@ -141,7 +146,7 @@ export function InspectorPanel({
           })}
         </dt>
         <dd data-testid="inspector-equip-level">
-          {t('service.inspector.equip', { level: inspection.equipLevel, max: inspection.maxEquip })}
+          {plain ? null : t('service.inspector.equip', { level: inspection.equipLevel, max: inspection.maxEquip })}
         </dd>
 
         {inspection.plots ? (
@@ -164,10 +169,13 @@ export function InspectorPanel({
           type="button"
           className="chip active"
           data-testid="inspector-equip"
+          hidden={plain}
           disabled={!inspection.canEquip}
           onClick={onEquip}
         >
-          {!inspection.canEquip
+          {inspection.extending
+            ? t('msg.builders.extending')
+            : !inspection.canEquip
             ? t('msg.services.maxEquip')
             : inspection.nextEquipPrice > 0 && !sandbox
               ? t('service.inspector.equipButton', { cost: formatMoney(inspection.nextEquipPrice) })

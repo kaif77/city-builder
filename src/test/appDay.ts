@@ -1,3 +1,4 @@
+import { advanceBuilders } from '../engine/builders';
 import { advanceDecisions } from '../engine/decisions';
 import { advanceWear } from '../engine/wear';
 import { advanceCare } from '../engine/growingCare';
@@ -55,6 +56,7 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
     advanceCare(world, 1);
     advanceWear(world, 1);
     advanceDecisions(world, 1);
+    advanceBuilders(world);
   });
   time('progression', () => {
     advanceProgression(world);

@@ -8,7 +8,7 @@ import { CategoryIcon } from './CategoryIcon';
  * bar keeps every building tool; the column never opens a build panel.
  */
 
-export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region' | 'disasters';
+export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region' | 'disasters' | 'builders';
 
 interface Props {
   openPanel: string | null;
@@ -16,6 +16,8 @@ interface Props {
   /** Problems that stand open now: the red number. */
   problems: number;
   worried: number;
+  /** Buildings that wait for a team. */
+  waiting: number;
   /** The catalogue overlay (`/`) — Phase 13B: one search over every card in the game. */
   catalogueOpen: boolean;
   catalogueNewCount: number;
@@ -30,11 +32,13 @@ const BUTTONS: Array<{ id: RailPanel; labelKey: string; glyph: string; testId: s
   { id: 'city', labelKey: 'feed.rail.city', glyph: 'C', testId: 'rail-city' },
   // Phase 9: the region is a real screen now — the towns, the deals and the trade.
   { id: 'region', labelKey: 'feed.rail.region', glyph: 'R', testId: 'rail-region' },
+  // builder-teams.md: the teams, and what waits for one.
+  { id: 'builders', labelKey: 'feed.rail.builders', glyph: 'B', testId: 'rail-builders' },
   // Phase 10: the disasters, with their warnings and their aftermath tools.
   { id: 'disasters', labelKey: 'feed.rail.disasters', glyph: 'D', testId: 'rail-disasters' },
 ];
 
-export function LeftRail({ openPanel, unread, problems, worried, catalogueOpen, catalogueNewCount, onOpen, onCatalogue }: Props) {
+export function LeftRail({ openPanel, unread, problems, worried, waiting, catalogueOpen, catalogueNewCount, onOpen, onCatalogue }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -62,6 +66,11 @@ export function LeftRail({ openPanel, unread, problems, worried, catalogueOpen, 
           {button.id === 'feed' && unread > 0 ? (
             <span className="rail-badge unread" data-testid="rail-badge-feed" title={t('feed.rail.unread', { n: unread })}>
               {unread > 99 ? '99+' : unread}
+            </span>
+          ) : null}
+          {button.id === 'builders' && waiting > 0 ? (
+            <span className="rail-badge unread" data-testid="rail-badge-builders" title={t('builders.waiting', { n: waiting })}>
+              {waiting}
             </span>
           ) : null}
           {button.id === 'advisors' && worried > 0 ? (

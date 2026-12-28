@@ -1,3 +1,4 @@
+import { waitsForTeam } from '../engine/builders';
 import { buildingWrongZone, constructionDaysForSize, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
@@ -564,6 +565,12 @@ export function buildBuildingMesh(
           })
         : [{ x: cx, z: cz, w: width, h: height, d: depth }];
       const stage = siteStage(building);
+      if (waitsForTeam(world, building.id)) {
+        // Nobody works here yet: bare ground and the four corner posts of a fence.
+        pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
+        pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, 1.4, depth + 0.6);
+        continue;
+      }
       for (const site of sites) {
         pushBox(buffers, site.x, base - 0.3, site.z, site.w + 0.8, 0.5, site.d + 0.8, SCAFFOLD_DARK);
         pushScaffold(buffers, site.x, base + 0.2, site.z, site.w + 0.6, site.h * 0.75, site.d + 0.6);

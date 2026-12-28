@@ -3,6 +3,7 @@ import balance from '../data/balance.json';
 import { fundingShare, type FundingLevels } from './funding';
 import { streetCellsOf } from './access';
 import { buildRefusal } from './ladder';
+import { advanceWork, buildersOn, BUILDERS, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, yardRefusal, type Work } from './builders';
 import { cityPolicyPercent } from './policies';
 import type { Command } from './commands';
 import { ROAD_NONE, solveUtilities, utilityCard } from './utilities';
@@ -30,7 +31,7 @@ import { frontageOf, placesReached, streetsKey, streetWalk, type Frontage, type 
  * the world does not carry them yet (P-6.2 adds them with save version 9).
  */
 
-export type ServiceId = 'education' | 'health' | 'police' | 'fire' | 'deathcare' | 'parks';
+export type ServiceId = 'education' | 'health' | 'police' | 'fire' | 'deathcare' | 'parks' | 'builders';
 export type ReachMode = 'road' | 'foot' | 'radius';
 
 export interface ServiceDef {
@@ -54,7 +55,7 @@ export interface ServiceCard {
   upkeep: number;
   /** People, pupils, patients a day, or burial plots — see `capacityUnit`. */
   capacity: number;
-  capacityUnit: 'people' | 'pupils' | 'perDay' | 'plots';
+  capacityUnit: 'people' | 'pupils' | 'perDay' | 'plots' | 'teams';
   /**
    * How many residents it serves, when that is not its `capacity`: a cemetery's plots and a crematorium's
    * cremations a day are not people covered.
@@ -114,6 +115,8 @@ export interface ServiceRecord {
   plotsUsed?: number;
   /** A cemetery the player turned into a memorial park: it stops collecting (`deathcare.md` §4). */
   closedAsPark?: boolean;
+  /** An extension the builders are working on (builders.ts). */
+  work?: Work;
 }
 
 export type ServiceState = 'operating' | 'off' | 'constructing' | 'closed';
@@ -594,6 +597,8 @@ export function serviceCoverage(
     coverage.load = coverage.capacity === 0 ? 0 : Math.round((coverage.served / coverage.capacity) * 1000) / 1000;
   }
   for (const def of SERVICES) {
+    // The builders serve nobody in particular, so nobody is without them.
+    if (def.id === 'builders') continue;
     const summary = byService[def.id];
     const groups = def.id === 'education' ? [...SCHOOL_LEVEL.keys()] : [def.id];
     // A caller that brings its own places (one school level) means those places, whatever the card.
@@ -802,8 +807,11 @@ export function planServiceEquip(
   if (record.equipLevel >= SERVICE_RULES.equip.maxSteps) {
     return { ...plan, reasonKey: 'msg.services.maxEquip' };
   }
+  if (record.work) return { ...plan, reasonKey: 'msg.builders.extending' };
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  const line = lineRefusal(world, null);
+  if (line) return { ...plan, reasonKey: line.key, reasonVars: line.vars };
   return { ...plan, allowed: true };
 }
 
@@ -827,11 +835,16 @@ export function equipServiceCommand(world: TerrainWorld, plan: ServiceEquipPlan)
     canUndo: () => ({ ok: true }),
     canRedo: () => redoCheck(world, [], plan.price),
     do: () => {
-      shift(1);
+      const record = world.services.find((item) => item.id === id);
+      // With builder teams on, a team does the work; the building goes on as it was until then.
+      if (record && buildersOn(world)) record.work = { kind: 'upgrade', left: BUILDERS.upgradeDays, total: BUILDERS.upgradeDays, paid: plan.price };
+      else shift(1);
       pay(1);
     },
     undo: () => {
-      shift(-1);
+      const record = world.services.find((item) => item.id === id);
+      if (record?.work) delete record.work;
+      else shift(-1);
       pay(-1);
     },
   };
@@ -877,6 +890,8 @@ export interface ServiceInspection {
   maxEquip: number;
   nextEquipPrice: number;
   canEquip: boolean;
+  /** The builders are working on an extension now. */
+  extending?: boolean;
   engines: number | null;
   landValue: number | null;
   switchedOff: boolean;
@@ -928,7 +943,8 @@ export function inspectService(
     equipLevel: record.equipLevel,
     maxEquip: SERVICE_RULES.equip.maxSteps,
     nextEquipPrice: equipPrice(card, record.equipLevel),
-    canEquip: record.equipLevel < SERVICE_RULES.equip.maxSteps,
+    canEquip: !record.work && card.capacityUnit !== 'teams' && record.equipLevel < SERVICE_RULES.equip.maxSteps,
+    extending: record.work !== undefined,
     engines: card.engines ?? null,
     landValue: card.landValue ?? null,
     switchedOff: record.switchedOff,
@@ -1029,8 +1045,12 @@ export function planServicePlacement(
   }
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  const yard = yardRefusal(world, card.id);
+  if (yard) return { ...plan, reasonKey: yard, reasonVars: { n: BUILDERS.yard.most } };
+  const line = lineRefusal(world, card.id);
+  if (line) return { ...plan, reasonKey: line.key, reasonVars: line.vars };
   // The street note of §3: allowed, but the building will cover nobody until a road comes.
-  return { ...plan, allowed: true, warningKey: entrancesOf(world, { ...plan, cardId: card.id }).length > 0 ? undefined : 'msg.place.noAccess' };
+  return { ...plan, allowed: true, warningKey: entrancesOf(world, { ...plan, cardId: card.id }).length > 0 ? lineNote(world, card.id) : 'msg.place.noAccess' };
 }
 
 /** The service building on a cell, if any (the bulldoze and the inspector read this). */
@@ -1095,7 +1115,7 @@ export function bulldozeServiceCommand(
   options: { day: number },
 ): Command {
   const cells = cellsOfRect(record.x0, record.z0, record.x1, record.z1);
-  const sameDay = options.day === record.builtDay;
+  const sameDay = options.day === record.builtDay || notBegun(world, record.id);
   const refund = world.treasury === null ? 0 : Math.round(record.paid * (sameDay ? 1 : 0.5) * 100) / 100;
   const nameKey = serviceCard(record.cardId)?.nameKey ?? 'map.blocker.building';
   return {
@@ -1126,12 +1146,20 @@ export function bulldozeServiceCommand(
 export function advanceServiceDays(world: TerrainWorld, days: number): ServiceRecord[] {
   if (!Number.isFinite(days) || days <= 0) return [];
   const finished: ServiceRecord[] = [];
+  syncBuilders(world);
   for (const record of world.services) {
-    if (record.daysLeft <= 0) continue;
+    if (record.daysLeft <= 0 || waitsForTeam(world, record.id)) continue;
     record.daysLeft = Math.max(0, record.daysLeft - days);
-    if (record.daysLeft === 0) finished.push(record);
+    if (record.daysLeft === 0) {
+      jobDone(world, record.id);
+      finished.push(record);
+    }
     world.touchServices();
   }
+  advanceWork(world, world.services, days, (record) => {
+    record.equipLevel = Math.min(SERVICE_RULES.equip.maxSteps, record.equipLevel + 1);
+    world.touchServices();
+  });
   return finished;
 }
 
@@ -1340,6 +1368,8 @@ export function applySavedServices(world: TerrainWorld, saved: unknown): void {
     const plots = Number(item.plotsUsed);
     if (Number.isFinite(plots) && plots > 0) record.plotsUsed = Math.round(plots);
     if (item.closedAsPark === true) record.closedAsPark = true;
+    const work = savedWork(item.work);
+    if (work && record.daysLeft === 0) record.work = work;
     const number = Number(String(record.id).replace(/^s/, ''));
     if (Number.isFinite(number)) world.nextServiceId = Math.max(world.nextServiceId, number + 1);
   }

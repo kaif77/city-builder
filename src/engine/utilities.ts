@@ -12,6 +12,7 @@ import type { Command } from './commands';
 import { streetCellsOf } from './access';
 import { fundingShare } from './funding';
 import { buildRefusal } from './ladder';
+import { advanceWork, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, type Work } from './builders';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
@@ -103,6 +104,8 @@ export interface UtilityRecord {
   stored: number;
   /** Days of wear since it was new or repaired (wear.ts); a missing one is new. */
   wear?: number;
+  /** A repair the builders are working on (builders.ts). */
+  work?: Work;
 }
 
 /** A stretch of power line over empty land (its cells are conductors, never roads). */
@@ -289,8 +292,11 @@ export function planUtilityPlacement(
   // A plant is a new build like any other, so the failure ladder refuses it in the red (P-5.8).
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  // A plant put in the place of another goes before the line, like a repair.
+  const line = options.replaces ? null : lineRefusal(world, card.id);
+  if (line) return { ...plan, reasonKey: line.key, reasonVars: line.vars };
 
-  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? undefined : 'msg.utility.noRoad' };
+  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? lineNote(world, card.id) : 'msg.utility.noRoad' };
 }
 
 /** True when a road cell lies beside (8-neighbour) the footprint. */
@@ -367,7 +373,7 @@ export function bulldozeUtilityCommand(
   options: { day: number },
 ): Command {
   const cells = record.cells.map((cell) => ({ ...cell }));
-  const sameDay = options.day === record.builtDay;
+  const sameDay = options.day === record.builtDay || notBegun(world, record.id);
   const refund = world.treasury === null ? 0 : Math.round(record.paid * (sameDay ? 1 : 0.5));
   return {
     labelKey: 'cmd.bulldoze',
@@ -397,10 +403,19 @@ export function bulldozeUtilityCommand(
 export function advanceUtilities(world: TerrainWorld, days: number): UtilityRecord[] {
   if (!Number.isFinite(days) || days <= 0) return [];
   const finished: UtilityRecord[] = [];
+  syncBuilders(world);
+  advanceWork(world, world.utilities, days, (record) => {
+    record.wear = 0;
+    if (record.state === 'broken') record.state = roadNear(world, record.cells) ? 'running' : 'waitingRoad';
+    world.markCellsDirty(record.cells);
+    world.touchUtilities();
+  });
   for (const record of world.utilities) {
     if (record.state === 'constructing') {
+      if (waitsForTeam(world, record.id)) continue;
       record.daysLeft = Math.max(0, record.daysLeft - days);
       if (record.daysLeft > 0) continue;
+      jobDone(world, record.id);
       record.state = roadNear(world, record.cells) ? 'running' : 'waitingRoad';
       finished.push(record);
       world.touchUtilities();
@@ -1685,6 +1700,8 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
       stored: Number.isFinite(Number(item.stored)) ? Number(item.stored) : 0,
     };
     record.wear = Number.isFinite(Number(item.wear ?? NaN)) ? Math.max(0, Number(item.wear)) : oldSaveWear(record.id);
+    const work = savedWork(item.work);
+    if (work && state !== 'constructing') record.work = work;
     world.utilities.push(record);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, record.nameKey, record.id);
     const number = Number(String(record.id).replace(/^u/, ''));

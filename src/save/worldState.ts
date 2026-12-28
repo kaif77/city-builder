@@ -1,3 +1,4 @@
+import { applySavedBuilders } from '../engine/builders';
 import { applySavedDecisions } from '../engine/decisions';
 import { applySavedWear } from '../engine/wear';
 import { applySavedCare } from '../engine/growingCare';
@@ -199,6 +200,7 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
     careDays: world.careDays,
     wear: { ...world.wear },
     decisions: structuredClone(world.decisions),
+    builders: structuredClone(world.builders),
     preferences: { language: options.language ?? base.preferences.language },
   };
 }
@@ -335,6 +337,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedDecisions(world, save.decisions);
   world.lowApprovalMonths = Number.isFinite(save.approvalRun) ? Math.max(0, Math.floor(save.approvalRun)) : 0;
   world.population = Number.isFinite(save.meta.residents) ? Math.max(0, save.meta.residents) : world.population;
+  applySavedBuilders(world, save.builders);
 
   const clock = save.time ? sanitizeClock(save.time) : createClock({ day: Math.max(1, save.meta.day) });
   return { world, clock };

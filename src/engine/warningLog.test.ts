@@ -72,7 +72,7 @@ describe('messages a player can keep up with (126)', () => {
 
   it('every warning has words for the problem, its button and its fix', () => {
     const fixed = Object.keys(en.messages.fixed).sort();
-    const ids: WarningId[] = ['approvalDrop', 'coldTomorrow', 'decision', 'emptying', 'fire', 'moneyLow', 'needBus', 'needCemetery', 'needClinic', 'needFire', 'needHighSchool', 'needPark', 'needPolice', 'needSchool', 'noPower', 'noSewage', 'noWater', 'plantBroken', 'plantNoRoad', 'plantPoor', 'roadFilling', 'roadNearFull', 'rubbishFull', 'slowGrowth', 'tallFire'];
+    const ids: WarningId[] = ['approvalDrop', 'buildersBusy', 'coldTomorrow', 'decision', 'emptying', 'fire', 'moneyLow', 'needBus', 'needCemetery', 'needClinic', 'needFire', 'needHighSchool', 'needPark', 'needPolice', 'needSchool', 'noPower', 'noSewage', 'noWater', 'plantBroken', 'plantNoRoad', 'plantPoor', 'roadFilling', 'roadNearFull', 'rubbishFull', 'slowGrowth', 'tallFire'];
     expect(fixed).toEqual(ids);
     for (const id of ids) if (id !== 'fire') expect(en.warn.fix).toHaveProperty(id);
   });

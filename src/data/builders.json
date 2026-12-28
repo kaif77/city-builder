@@ -1,0 +1,22 @@
+{
+  "_note": "Builder teams (docs/specs/builder-teams.md). Agreed for planning by the owner 2026-12-28; numbers marked PROPOSED in the spec are ours.",
+  "startTeams": 5,
+  "maxTeams": 15,
+  "milestones": ["town", "city", "bigCity", "metropolis"],
+  "_milestones": "One more team at each of these stages, never taken back.",
+  "yard": { "cardId": "buildersYard", "teams": 3, "most": 2 },
+  "helpersBelowResidents": 100,
+  "_helpersBelowResidents": "PROPOSED. A new village gets help from the next town: nothing waits, so the first steps never get stuck.",
+  "mostWaiting": 10,
+  "noTeamCards": ["tree", "field", "pocketPark", "park", "townSquare", "playground"],
+  "_noTeamCards": "Small green places need no team, like trees and decorations.",
+  "privateSites": 10,
+  "privatePerResidents": 1000,
+  "privateFillDays": 0.5,
+  "_privateFillDays": "Free sites fill over half a day, so homes still appear a few at a time (owner request 2026-12-28).",
+  "upgradeDays": 1,
+  "repairDays": { "worn": 0.25, "poor": 0.5, "broken": 1 },
+  "_repairDays": "PROPOSED. How long a team works on a plant. It goes on as before until the work is done.",
+  "warnFromWaiting": 5,
+  "teams": ["earlyBirds", "slowSteady", "perfectionists", "halsCrew", "nightOwls", "grandmas", "dramaClub", "newKids"]
+}

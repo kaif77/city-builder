@@ -8,6 +8,7 @@
     "fireStation": 1
   },
   "cards": {
+    "buildersYard": "us-builders-yard",
     "kindergarten": "us-elementary-school",
     "primarySchool": "us-elementary-school",
     "highSchool": "us-quad-hall",

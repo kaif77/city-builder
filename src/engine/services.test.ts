@@ -161,9 +161,10 @@ describe('the service table matches the approved specs (P-6.1)', () => {
     expect(serviceCard('cemetery')!.maxSlopePercent).toBe(8);
     expect(serviceCard('volunteerFireHouse')!.engines).toBe(3);
     expect(serviceCard('fireHQ')!.engines).toBe(14);
-    // Six services, each with at least one building, each with its funding row where Phase 5 has one.
-    expect(SERVICES).toHaveLength(6);
-    expect(SERVICE_CARDS).toHaveLength(27);
+    expect(serviceCard('buildersYard')).toMatchObject({ capacity: 3, cost: 8000, upkeep: 300, unlockResidents: 1000 });
+    // Six services and the builders, each with at least one building, each with its funding row where Phase 5 has one.
+    expect(SERVICES).toHaveLength(7);
+    expect(SERVICE_CARDS).toHaveLength(28);
     for (const def of SERVICES) expect(serviceCards(def.id).length, def.id).toBeGreaterThan(0);
     expect(serviceDef('education')!.fundingId).toBe('education');
     expect(serviceDef('deathcare')!.fundingId).toBeNull();
@@ -651,6 +652,8 @@ describe('equip extensions a player buys, and the inspector (P-6.3)', () => {
 
   it('buys extensions one at a time: the numbers rise, the money leaves, and one undo takes both back', () => {
     const world = builtPark();
+    // Without teams an extension stands at once; with teams it is tested in builders.test.ts.
+    world.builders.on = false;
     const record = world.services[0];
     const before = world.treasury!;
     const reachBefore = cityCoverage(world).byBuilding[record.id].reachMeters;

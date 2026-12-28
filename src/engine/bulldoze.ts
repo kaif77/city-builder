@@ -8,6 +8,7 @@
  */
 import type { Command, UndoCheck } from './commands';
 import { bulldozeBuildingCommand } from './buildings';
+import { notBegun } from './builders';
 import { decorCard, removeDecorCommand } from './decor';
 import { heritageAt } from './heritage';
 import { landmarkCard } from './landmarks';
@@ -39,8 +40,9 @@ const rectCells = (rect: { x0: number; z0: number; x1: number; z1: number }): Ti
 
 /** What stands on this cell, apart from a road. Null when a click would find nothing to remove. */
 export function bulldozeTarget(world: TerrainWorld, tile: TileCoord, day: number): BulldozeTarget | null {
-  const paidBack = (paid: number, builtDay: number) =>
-    world.treasury === null ? 0 : refundAmount(paid, 'placed', { sameDay: day === builtDay });
+  // Something that still waits for a team has cost nobody any work: all of the money comes back.
+  const paidBack = (paid: number, builtDay: number, id = '') =>
+    world.treasury === null ? 0 : refundAmount(paid, 'placed', { sameDay: day === builtDay || notBegun(world, id) });
   const occupant = world.occupantAt(tile.x, tile.z);
   if (occupant?.kind === 'scenery') {
     const item = world.sceneryById(occupant.id);
@@ -52,16 +54,16 @@ export function bulldozeTarget(world: TerrainWorld, tile: TileCoord, day: number
     const base = { id: occupant.id, nameKey: occupant.nameKey };
     const building = world.buildingById(occupant.id);
     if (building) {
-      const refund = building.paid > 0 ? paidBack(building.paid, building.placedDay) : 0;
+      const refund = building.paid > 0 ? paidBack(building.paid, building.placedDay, building.id) : 0;
       return { ...base, kind: 'building', tiles: building.cells, refund, confirm: false };
     }
     const service = world.serviceById(occupant.id);
     if (service) {
-      return { ...base, kind: 'service', tiles: rectCells(service), refund: paidBack(service.paid, service.builtDay), confirm: needsConfirm(1, true) };
+      return { ...base, kind: 'service', tiles: rectCells(service), refund: paidBack(service.paid, service.builtDay, service.id), confirm: needsConfirm(1, true) };
     }
     const utility = world.utilities.find((item) => item.id === occupant.id);
     if (utility) {
-      return { ...base, kind: 'utility', tiles: utility.cells, refund: paidBack(utility.paid, utility.builtDay), confirm: needsConfirm(1, true) };
+      return { ...base, kind: 'utility', tiles: utility.cells, refund: paidBack(utility.paid, utility.builtDay, utility.id), confirm: needsConfirm(1, true) };
     }
     const landmark = world.landmarks.find((item) => item.id === occupant.id);
     if (landmark) {

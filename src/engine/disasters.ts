@@ -1,5 +1,6 @@
 import data from '../data/disasters.json';
 import { buildingDef, constructionDaysFor, type BuildingRecord } from './buildings';
+import { markUrgent } from './builders';
 import { ALREADY_BURNING_KEY, isBurning, rememberBuilding, startFire, type FireRecord, type RuinRecord } from './fire';
 import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
 
@@ -635,6 +636,7 @@ function buildAgain(world: TerrainWorld, ruin: RuinRecord): boolean {
   world.buildings = [...world.buildings, building];
   for (const cell of cells) world.addBuildingCell(cell.x, cell.z, building.nameKey, id);
   world.markCellsDirty(cells);
+  markUrgent(world, id);
   return true;
 }
 

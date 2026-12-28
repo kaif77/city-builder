@@ -71,6 +71,13 @@
       "fundingId": "parks",
       "reachMode": "foot",
       "colour": "#67c07a"
+    },
+    {
+      "id": "builders",
+      "nameKey": "service.builders",
+      "fundingId": null,
+      "reachMode": "road",
+      "colour": "#e0983a"
     }
   ],
   "cards": [
@@ -468,6 +475,21 @@
       "unlockResidents": 2000,
       "staff": 6,
       "landValue": 4
+    },
+    {
+      "id": "buildersYard",
+      "serviceId": "builders",
+      "nameKey": "service.building.buildersYard",
+      "w": 3,
+      "d": 2,
+      "cost": 8000,
+      "upkeep": 300,
+      "capacity": 3,
+      "capacityUnit": "teams",
+      "reachMeters": 0,
+      "reachMode": "road",
+      "unlockResidents": 1000,
+      "staff": 12
     },
     {
       "id": "tree",

@@ -1,3 +1,4 @@
+import { BUILDERS, buildersOn, jobDone, privateBuilders, syncBuilders, waitsForTeam } from './builders';
 import { growthPace } from './cityNeeds';
 import balance from '../data/balance.json';
 import buildingData from '../data/buildings.json';
@@ -369,6 +370,8 @@ function startWaitingLots(world: TerrainWorld, days: number, demand: Demand, pac
     if (list) list.push(lot);
     else ready.set(type, [lot]);
   }
+  // With builder teams on, the private builders are the one limit: so many sites at once (builder-teams.md §2).
+  if (buildersOn(world)) return startWithBuilders(world, days, ready, demand, pace);
   const before = startCarry.get(world) ?? {};
   // A type with nothing waiting is left out, so its next plot starts straight away again.
   const after: Partial<Record<DemandTypeId, number>> = {};
@@ -390,6 +393,46 @@ function startWaitingLots(world: TerrainWorld, days: number, demand: Demand, pac
   return started;
 }
 
+/** Share of full speed a zone type builds at: from lowDemandFactor with no demand to 1 with full demand. */
+const demandShare = (demand: number): number =>
+  buildingData.startPace.lowDemandFactor + (1 - buildingData.startPace.lowDemandFactor) * Math.min(1, Math.max(0, demand / DEMAND_MAX));
+
+/** Free private builders take the next plots; the type people want most gets the next site. */
+function startWithBuilders(world: TerrainWorld, days: number, ready: Map<DemandTypeId, ZoneLot[]>, demand: Demand, pace: number): BuildingRecord[] {
+  const started: BuildingRecord[] = [];
+  const { most, busy } = privateBuilders(world);
+  let free = most - busy;
+  const before = startCarry.get(world) ?? {};
+  const after: Partial<Record<DemandTypeId, number>> = {};
+  startCarry.set(world, after);
+  if (ready.size === 0) return started;
+  const sites: Partial<Record<DemandTypeId, number>> = {};
+  for (const building of world.buildings) {
+    if (building.state === 'constructing' && building.placedBy !== 'player') sites[building.typeId as DemandTypeId] = (sites[building.typeId as DemandTypeId] ?? 0) + 1;
+  }
+  const types = [...ready].map(([type, lots]) => {
+    const order = new Map(lots.map((lot) => [lot, startOrder(world, lot)]));
+    const share = demandShare(demand[type]) * (type === 'homes' ? pace : 1);
+    // They do not all arrive in the same minute: the first plot at once, the others spread over part of a day.
+    const due = Math.min(most, (before[type] ?? 1) + (most / BUILDERS.privateFillDays) * share * days);
+    return { type, share, due, lots: lots.sort((a, b) => order.get(b)! - order.get(a)!), room: Math.max(1, Math.round(most * share)) - (sites[type] ?? 0), at: sites[type] ?? 0 };
+  });
+  while (free > 0) {
+    const next = types.filter((item) => item.room > 0 && item.lots.length > 0 && item.due >= 1).sort((a, b) => b.share / (b.at + 1) - a.share / (a.at + 1))[0];
+    if (!next) break;
+    const building = startBuilding(world, next.lots.pop()!);
+    if (!building) continue;
+    started.push(building);
+    next.at += 1;
+    next.due -= 1;
+    next.room -= 1;
+    free -= 1;
+  }
+  // Starts are not saved up while there are no builders for them.
+  for (const { type, due, lots } of types) if (lots.length > 0) after[type] = Math.min(1, due);
+  return started;
+}
+
 /**
  * One day of growth: finish what was under construction, move in what finished, then start
  * construction on a few of the lots that can. Called once per game day, so it only advances while the
@@ -401,12 +444,15 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
 
   // Low approval slows moving in, never the demand bar itself, and nobody is made to leave.
   const { pace } = growthPace(world);
+  syncBuilders(world);
   for (const building of world.buildings) {
     if (building.state === 'constructing') {
+      if (waitsForTeam(world, building.id)) continue;
       // Never round the remainder: the clock ticks many times a day, and rounding a small step
       // back to two decimals froze construction completely (found while measuring the pacing).
       building.daysLeft = Math.max(0, building.daysLeft - days);
       if (building.daysLeft > 0) continue;
+      jobDone(world, building.id);
       building.state = 'built';
       building.builtDay = options.day;
       building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);

@@ -1,5 +1,7 @@
 import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
 import { DecisionCard } from './DecisionCard';
+import { advanceBuilders, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
+import { BuildersPanel } from './BuildersPanel';
 import { advanceWear, conditionOf, daysToNext, needRepair, repairAllPrice, repairCommand, repairPrice, replaceCommand, replaceOptions, workloadOf, type ReplaceOption } from '../engine/wear';
 import { PlantCare } from './PlantCare';
 import { advanceCare, fireNotes } from '../engine/growingCare';
@@ -1713,6 +1715,7 @@ export function GameScreen({
   const afterHistory = useCallback(() => {
     // A road just drawn may be the one a finished plant waited for: it starts at once, also while paused.
     startJoinedPlants(world);
+    syncBuilders(world);
     if (waitingRef.current) {
       waitingRef.current = false;
       setClock((now) => (now.speed === 0 ? setSpeed(now, 1) : now));
@@ -2369,6 +2372,9 @@ export function GameScreen({
     if (days <= 0) return;
     needsDayRef.current = needsDay;
     advanceNeeds(world, days);
+    // builder-teams.md: a milestone brings one more team.
+    const joined = advanceBuilders(world);
+    if (joined > 0) tellNews({ key: 'builders.toast.joined', vars: { n: teamsOf(world).length } });
     advanceCare(world, days);
     // utility-wear.md: plants age, and with automatic repair on, the city mends them for a little more.
     const wear = advanceWear(world, days);
@@ -6054,6 +6060,16 @@ export function GameScreen({
       tellNews({ key: 'wear.toast.offer' });
     }
   };
+  /** Call off something that still waits for a team: all of the money comes back, and it can be undone. */
+  const cancelJob = (job: Job) => {
+    const record = world.serviceById(job.id) ?? world.utilities.find((item) => item.id === job.id);
+    const target = bulldozeTarget(world, { x: Math.floor(job.x), z: Math.floor(job.z) }, clock.day);
+    const command = job.kind !== 'build' ? (record ? cancelWorkCommand(world, record) : null) : target?.id === job.id && notBegun(world, job.id) ? bulldozeTargetCommand(world, target, clock.day) : null;
+    if (!command) return;
+    busRef.current.execute(command);
+    afterHistory();
+    showToast(t('builders.toast.cancelled', { name: t(job.nameKey), price: formatMoney(command.moneyDelta) }));
+  };
   const replacePlant = (plant: UtilityRecord, option: ReplaceOption) => {
     const command = replaceCommand(world, plant, option.plan, clock.day);
     if (!command) return;
@@ -6795,6 +6811,7 @@ export function GameScreen({
         unread={bellUnread}
         problems={warningLog.open.length}
         worried={worriedCount}
+        waiting={world.builders.queue.length}
         catalogueOpen={catalogueOpen}
         catalogueNewCount={catalogueNewCount}
         onOpen={openRailPanel}
@@ -6924,7 +6941,7 @@ export function GameScreen({
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
           mood={viewedBuilding && supplyCard.kind === 'building' ? homeMood(world, viewedBuilding) : null}
-          notes={viewedBuilding && supplyCard.kind === 'building' ? fireNotes(world, viewedBuilding, besideStreets(world, nearFireStreets(world), viewedBuilding)) : []}
+          notes={viewedBuilding && supplyCard.kind === 'building' ? viewedBuilding.state === 'constructing' ? [siteNote(world, viewedBuilding.id, true)].filter((line) => line !== null) : fireNotes(world, viewedBuilding, besideStreets(world, nearFireStreets(world), viewedBuilding)) : []}
           plantCare={
             viewedPlant && viewedPlant.state !== 'constructing' ? (
               <PlantCare
@@ -7010,6 +7027,27 @@ export function GameScreen({
             setDecisionPace(world, pace);
             if (pace === 'off') setOpenPanel(null);
             setRevision((value) => value + 1);
+          }}
+          onClose={() => setOpenPanel(null)}
+        />
+      ) : openPanel === 'builders' ? (
+        <BuildersPanel
+          world={world}
+          onShow={(job) => showPlace({ x: Math.floor(job.x), z: Math.floor(job.z), tiles: bulldozeTarget(world, { x: Math.floor(job.x), z: Math.floor(job.z) }, clock.day)?.tiles })}
+          onUp={(job) => {
+            moveUp(world, job.id);
+            setRevision((value) => value + 1);
+          }}
+          onCancel={cancelJob}
+          onSwitch={(on) => {
+            setBuilders(world, on);
+            afterHistory();
+          }}
+          onYard={() => {
+            setServiceTab('builders');
+            setArmedTool(null);
+            unfoldPanel('services');
+            setOpenPanel('services');
           }}
           onClose={() => setOpenPanel(null)}
         />
