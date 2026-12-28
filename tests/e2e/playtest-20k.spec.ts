@@ -436,6 +436,13 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     // Four tiles, through the turbine: longer would let go over the road panel, which is another refusal.
     await drawStreet(page, { x: at.x, z: at.z - 3 }, { x: at.x, z: at.z + 1 });
     await expect(page.getByTestId('toast-refused')).toContainText('Road not built');
+    // The same refusal again comes in again, so the player sees that the second try was heard too.
+    await page.getByTestId('toast-refused').evaluate((node) => node.setAttribute('data-old', 'yes'));
+    await page.keyboard.press('Escape');
+    await page.getByTestId('panel-close').first().click();
+    await drawStreet(page, { x: at.x, z: at.z - 3 }, { x: at.x, z: at.z + 1 });
+    await expect(page.getByTestId('toast-refused')).toContainText('Road not built');
+    await expect(page.getByTestId('toast-refused')).not.toHaveAttribute('data-old', 'yes');
     await page.keyboard.press('Escape');
     await page.getByTestId('panel-close').first().click();
     await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });

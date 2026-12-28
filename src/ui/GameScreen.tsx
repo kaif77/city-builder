@@ -7386,7 +7386,8 @@ export function GameScreen({
         {(running) => (
           <>
           {toast ? (
-            <div className="toast" data-testid="toast" role="status">
+            // A new key each time: the same answer twice comes in twice, so the player sees the second click was heard.
+            <div key={`toast-${toastCount}`} className="toast" data-testid="toast" role="status">
               <span>{toast}</span>
               {toastFocus ? (
                 <button
@@ -7434,7 +7435,7 @@ export function GameScreen({
             </div>
           ) : null}
           {notBuilt ? (
-            <div className="toast toast-refused" data-testid="toast-refused" role="alert">
+            <div key={`refused-${notBuilt.count}`} className="toast toast-refused" data-testid="toast-refused" role="alert">
               <span>{notBuilt.text}</span>
               {notBuilt.tile ? (
                 <button
