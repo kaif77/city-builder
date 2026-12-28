@@ -29,6 +29,8 @@
     "system.search": "/",
     "system.hideUi": "h",
     "system.photo": "shift+p",
+    "system.walk": "f3",
+    "system.drive": "f4",
     "speed.x1": "1",
     "speed.x2": "2",
     "speed.x4": "3",

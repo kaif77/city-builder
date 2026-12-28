@@ -87,3 +87,7 @@ Custom HUD layouts.
 
 ## Open questions
 1. Surfaces and More hotkeys?
+
+**Added 2026-12-28 (owner approved "map pins"):** four small meters stand beside the one "No utility" counter, one each for
+power, water, sewage and garbage. Amber means nearly full, red with "!" means buildings go without. Pointing shows use and
+supply; a click opens the checklist. The counter stays one number, and now counts garbage too.

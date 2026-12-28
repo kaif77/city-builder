@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
-import { CommandBus, MAX_UNDO_STEPS, type Command } from '../engine/commands';
+import { CommandBus, MAX_UNDO_STEPS } from '../engine/commands';
 import {
   MINUTES_PER_DAY,
   advanceClock,
@@ -61,9 +61,21 @@ import {
 import { TERRAIN, type TerrainWorld } from '../engine/world';
 import { CityScene, type StrokeModifiers } from '../render/CityScene';
 import { actionForEvent, bindingForAction, resolveEscape, roadToolIntent } from './hotkeys';
+import { CarPicker, ExploreHud } from './ExploreHud';
+import {
+  carSpot,
+  emptyInput,
+  walkSpot,
+  type ExploreCommand,
+  type ExploreConfig,
+  type ExploreStatus,
+  type SpotResult,
+} from '../engine/explore';
+import { loadExplorePrefs, saveExplorePrefs, type ExplorePrefs } from '../explorePrefs';
 import { PauseMenu } from './PauseMenu';
 import { TakeoverScreen } from './TakeoverScreen';
 import { BadgePopup } from './BadgePopup';
+import { NowOpenCard } from './NowOpenCard';
 import { ProfileScreen } from './ProfileScreen';
 import { useCitySave } from './useCitySave';
 import { checkCityEnding } from '../engine/cityEnding';
@@ -91,6 +103,8 @@ import {
   type PhotoFilterId,
 } from '../render/photoFilter';
 import { TutorialCard } from './TutorialCard';
+import { ApprovalPanel } from './ApprovalPanel';
+import { StatDelta } from './StatDelta';
 import {
   TUTORIAL_STEPS,
   currentStep,
@@ -162,7 +176,6 @@ import {
   decorCardsInTab,
   decorCommand,
   planDecorPlacement,
-  removeDecorCommand,
 } from '../engine/decor';
 import {
   SURFACE_MATERIALS,
@@ -183,6 +196,7 @@ import {
   markCatalogueSeen,
   unseenCatalogueCount,
   type CatalogueEntry,
+  catalogueEntries,
 } from '../engine/catalogue';
 import { hireManager, managerOf, managerReport, managerShortfall, returnManager } from '../engine/manager';
 import { TransportPanel, type TransportTab } from './TransportPanel';
@@ -222,11 +236,11 @@ import {
   SERVICE_INSPECT_TOOL,
   SERVICE_PLACE_TOOL,
   advanceServiceDays,
-  bulldozeServiceCommand,
   cityCoverage,
   equipServiceCommand,
   inspectService,
   placeServiceCommand,
+  reachCells,
   planServiceEquip,
   planServicePlacement,
   serviceAtCell,
@@ -284,12 +298,14 @@ import {
   utilityCard,
   type UtilityCategoryId,
 } from '../engine/utilities';
+import { budgetLines, type BudgetGroup } from '../engine/budgetLines';
 import {
   budgetForecast,
   budgetMonths,
   budgetOverview,
   closeDay,
   collectTaxes,
+  expectedEarnings,
   fundingCosts,
   recentDays,
   setFunding,
@@ -311,11 +327,13 @@ import {
   recordStage,
   recordTourism,
 } from '../engine/chronicle';
-import { advanceBuildingLevels, buildingCondition } from '../engine/levels';
+import { advanceBuildingLevels, levelNews, buildingCondition } from '../engine/levels';
 import {
   advanceProgression,
   isUnlocked,
+  gateResidents,
   progressionOf,
+  type Gate,
   stageReport,
   unlockedNames,
   type StageDef,
@@ -354,7 +372,7 @@ import {
 import { toggleDistrictPolicy } from '../engine/policies';
 import { STYLES } from '../engine/styles';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
-import { bulldozeBuildingCommand, buildingsSummary, demandFor, growCity } from '../engine/buildings';
+import { buildingsSummary, demandFor, growCity } from '../engine/buildings';
 import { populationReport } from '../engine/population';
 import {
   DEZONE_TOOL,
@@ -379,7 +397,9 @@ import {
 import { ToolPanel } from './ToolPanel';
 import { CategoryIcon } from './CategoryIcon';
 import { SupplyPanel, type SupplyView } from './SupplyPanel';
-import { buildingSupplyInfo, plantInfo, supplyTargetAt, utilityChecklist } from '../engine/supplyInfo';
+import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, supplyTargetAt, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
+import { SupplyMeters } from './SupplyMeters';
+import { SupplyNotice } from './SupplyNotice';
 import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
@@ -394,7 +414,11 @@ import type { Keymap } from './keymap';
 import { audio } from '../audio';
 import { ambienceForZoom, ambienceToneFor, type AudioVolumes } from '../audio/mixer';
 import { isNightMinute, musicSceneFor } from '../audio/music';
-import { AutoDrop, FpsMeter } from '../render/fpsMeter';
+import { AutoDrop, FpsMeter, stepDownPreset } from '../render/fpsMeter';
+import { bulldozeTarget, bulldozeTargetCommand, type BulldozeTarget } from '../engine/bulldoze';
+import { MemoryWatch, memoryWarning } from '../perf/memoryWatch';
+import perfBudgets from '../data/perf-budgets.json';
+import { SAVE_NOW_EVENT, setUpdatesBlocked } from '../release/updateGate';
 import {
   SEASONS,
   WEATHER_NAMES,
@@ -543,6 +567,23 @@ export function GameScreen({
   const [photoSaving, setPhotoSaving] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
   const captureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  /**
+   * Walk and drive mode (walk-mode.md, drive-mode.md). A session is the scene's whole instruction; the
+   * clock waits while one runs, and the rest of the interface is put away like in photo mode.
+   */
+  const [exploreSession, setExploreSession] = useState<ExploreConfig | null>(null);
+  const exploreRef = useRef<ExploreConfig | null>(null);
+  exploreRef.current = exploreSession;
+  const [drivePicker, setDrivePicker] = useState<{ cell: TileCoord | null } | null>(null);
+  const [explorePrefs, setExplorePrefs] = useState<ExplorePrefs>(() => loadExplorePrefs());
+  const [exploreStatus, setExploreStatus] = useState<ExploreStatus | null>(null);
+  const [exploreNote, setExploreNote] = useState<string | null>(null);
+  const exploreSignal = useRef(0);
+  const exploreInputRef = useRef(emptyInput());
+  const exploreCommandRef = useRef<ExploreCommand | null>(null);
+  const pickCellRef = useRef<(() => TileCoord | null) | null>(null);
+  const exploreNoteTimer = useRef<number | undefined>(undefined);
+  const lastExploreCount = useRef(0);
   /** H hides the whole interface (photo-mode.md §2); it stays until H or Esc. */
   const [hideUi, setHideUi] = useState(false);
   const hideUiRef = useRef(hideUi);
@@ -583,7 +624,13 @@ export function GameScreen({
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
   /** The utilities card: the checklist, or one building's or plant's supply (R1 and R3). */
-  const [supplyView, setSupplyView] = useState<SupplyView | null>(null);
+  /** The open utilities card. Only the id is kept: its figures are read fresh on every redraw. */
+  const [supplyView, setSupplyView] = useState<
+    { kind: 'checklist' } | { kind: 'plant'; id: string } | { kind: 'building'; id: string; lack?: UtilityCategoryId } | null
+  >(null);
+  /** "Power is nearly full", and which utilities have already said so. */
+  const [supplyNotice, setSupplyNotice] = useState<UtilityMeter | null>(null);
+  const supplyToldRef = useRef(new Set<UtilityCategoryId>());
   // Any tool panel or armed tool takes the screen back from the utilities card.
   useEffect(() => {
     if (openPanel || armedTool) setSupplyView(null);
@@ -597,6 +644,9 @@ export function GameScreen({
   /** Traffic control (P-11.3): the control picked and the junction card that is open. */
   const [controlType, setControlType] = useState<ControlType>('signal');
   const [controlCard, setControlCard] = useState<{ nodeId: string; x: number; y: number } | null>(null);
+  /** What the city just earned (P-7.4), and the glow over a new service's reach. */
+  const [nowOpen, setNowOpen] = useState<Gate[]>([]);
+  const [reachFlash, setReachFlash] = useState<{ cells: ReturnType<typeof reachCells> } | null>(null);
   /** The celebration card a stage change opens (P-7.4); null when nothing was reached. */
   const [celebration, setCelebration] = useState<{
     stage: StageDef;
@@ -612,6 +662,10 @@ export function GameScreen({
   const [toast, setToast] = useState<string | null>(null);
   /** Where a toast's Show button flies the camera (P-6.5: the alert for a fire). */
   const [toastFocus, setToastFocus] = useState<TileCoord | null>(null);
+  /** Where the camera was last sent; apart from `toastFocus`, or an unrelated message grew a Show button. */
+  const [flyTarget, setFlyTarget] = useState<(TileCoord & { side?: number; lift?: number }) | null>(null);
+  /** Which thing of each budget group was shown last, so the button walks through them. */
+  const budgetShownRef = useRef(new Map<string, string>());
   const [focusSignal, setFocusSignal] = useState(0);
   /** Disasters (Phase 10): the picked disaster, its tornado trail, the alert card, the dev panel. */
   const [disasterKind, setDisasterKind] = useState<DisasterKind | null>(null);
@@ -652,6 +706,26 @@ export function GameScreen({
   const citySave = useCitySave({ world, clock, cityId, revision, language, persist: !testPlay });
   const saveNowRef = useRef(citySave.saveNow);
   saveNowRef.current = citySave.saveNow;
+
+  // pwa-release.md §2g: the update toast asks for a save before it reloads the page.
+  useEffect(() => {
+    const saveNow = () => {
+      void saveNowRef.current();
+    };
+    window.addEventListener(SAVE_NOW_EVENT, saveNow);
+    return () => window.removeEventListener(SAVE_NOW_EVENT, saveNow);
+  }, []);
+
+  // pwa-release.md §5/§20: photo mode and walk/drive own the screen, so the toast waits.
+  useEffect(() => {
+    setUpdatesBlocked('photo', photoMode);
+    return () => setUpdatesBlocked('photo', false);
+  }, [photoMode]);
+
+  useEffect(() => {
+    setUpdatesBlocked('explore', exploreSession !== null);
+    return () => setUpdatesBlocked('explore', false);
+  }, [exploreSession]);
   const [unsavedTarget, setUnsavedTarget] = useState<'new' | 'exit'>('new');
 
   /** Badges (Phase 14): the profile, the popup queue and the real-minutes counter Hour Planner reads. */
@@ -661,6 +735,8 @@ export function GameScreen({
   const [tutorial, setTutorial] = useState<TutorialState>(() => loadProfile().tutorial);
   const tutorialRef = useRef(tutorial);
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
+  /** The Approval number's own card: each reason in points. */
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [tutorialFlash, setTutorialFlash] = useState(false);
   const [tutorialPulse, setTutorialPulse] = useState<{ selector: string; at: number } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -887,11 +963,14 @@ export function GameScreen({
   movingIdRef.current = movingId;
   /** A box over more than 10 road tiles, waiting for the player's Remove. */
   const [confirmBox, setConfirmBox] = useState<{ box: TileBox; count: number; refund: number } | null>(null);
+  /** The one building a bulldoze click is asking about, until the player answers. */
+  const [confirmTarget, setConfirmTarget] = useState<BulldozeTarget | null>(null);
   // Putting the bulldoze tool away always drops a pending box.
   useEffect(() => {
     if (armedTool !== 'bulldoze') {
       bulldozeBoxRef.current = null;
       setConfirmBox(null);
+      setConfirmTarget(null);
     }
   }, [armedTool]);
   /** Change the drawing shape: any half-drawn road is dropped so the two shapes never mix. */
@@ -969,7 +1048,6 @@ export function GameScreen({
     },
     [refreshPreviewNow, t],
   );
-  const changedRef = useRef(false);
 
   const numberFormatter = useMemo(
     () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }),
@@ -986,6 +1064,113 @@ export function GameScreen({
     setToast(text);
     setToastFocus(focus ?? null);
   }, []);
+
+  /** Walk and drive mode: start, refuse with the spec's message, and leave (walk-mode.md §3, §20). */
+  const beginExplore = useCallback(
+    (mode: 'walk' | 'drive', spot: SpotResult, prefs: ExplorePrefs) => {
+      if (!spot.ok) {
+        showToast(t(spot.reasonKey));
+        return;
+      }
+      exploreSignal.current += 1;
+      exploreInputRef.current = emptyInput();
+      exploreCommandRef.current = null;
+      lastExploreCount.current = 0;
+      setExploreStatus(null);
+      setExploreNote(null);
+      setArmedTool(null);
+      setOpenPanel(null);
+      setTimeMenu(false);
+      setDrivePicker(null);
+      setExploreSession({
+        signal: exploreSignal.current,
+        mode,
+        spot: { x: spot.x, z: spot.z, yaw: spot.yaw },
+        carId: prefs.carId,
+        colour: prefs.colour,
+        look: prefs.look,
+        comfort: prefs.comfort,
+        assist: prefs.assist,
+      });
+    },
+    // The setters are stable; showToast and t are the only live inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+  const startWalk = useCallback(() => {
+    if (exploreRef.current || photoRef.current) return;
+    // The Settings screen may have changed the comfort options since this screen opened.
+    const prefs = loadExplorePrefs();
+    setExplorePrefs(prefs);
+    beginExplore('walk', walkSpot(world, pickCellRef.current?.() ?? null), prefs);
+  }, [beginExplore, world]);
+  const openDrivePicker = useCallback(() => {
+    if (exploreRef.current || photoRef.current) return;
+    const cell = pickCellRef.current?.() ?? null;
+    const spot = carSpot(world, null);
+    if (!spot.ok) {
+      showToast(t(spot.reasonKey));
+      return;
+    }
+    setExplorePrefs(loadExplorePrefs());
+    setArmedTool(null);
+    setOpenPanel(null);
+    setTimeMenu(false);
+    setDrivePicker({ cell });
+  }, [showToast, t, world]);
+  const startDrive = useCallback(() => {
+    beginExplore('drive', carSpot(world, drivePicker?.cell ?? null), explorePrefs);
+  }, [beginExplore, drivePicker, explorePrefs, world]);
+  const leaveExplore = useCallback(() => {
+    setExploreSession(null);
+    setExploreNote(null);
+    exploreInputRef.current = emptyInput();
+  }, []);
+  const changeExplorePrefs = useCallback((next: ExplorePrefs) => {
+    setExplorePrefs(next);
+    saveExplorePrefs(next);
+    setExploreSession((current) =>
+      current
+        ? { ...current, carId: next.carId, colour: next.colour, look: next.look, comfort: next.comfort, assist: next.assist }
+        : current,
+    );
+  }, []);
+  const handleExploreStatus = useCallback(
+    (status: ExploreStatus) => {
+      setExploreStatus((current) =>
+        current &&
+        current.flying === status.flying &&
+        current.speedKph === status.speedKph &&
+        current.camera === status.camera &&
+        current.eventCount === status.eventCount
+          ? current
+          : status,
+      );
+      if (status.eventCount !== lastExploreCount.current) {
+        lastExploreCount.current = status.eventCount;
+        const key =
+          status.mode === 'walk'
+            ? status.event === 'fell'
+              ? 'msg.walk.fell'
+              : status.event === 'stuck'
+                ? 'msg.walk.stuck'
+                : null
+            : status.event === 'edge'
+              ? 'msg.drive.edge'
+              : status.event === 'fell'
+                ? 'msg.drive.fell'
+                : status.event === 'reset'
+                  ? 'msg.drive.reset'
+                  : null;
+        if (key) {
+          setExploreNote(t(key));
+          window.clearTimeout(exploreNoteTimer.current);
+          exploreNoteTimer.current = window.setTimeout(() => setExploreNote(null), 3500);
+        }
+      }
+    },
+    [t],
+  );
 
   const writeTutorial = useCallback((next: TutorialState) => {
     tutorialRef.current = next;
@@ -1045,6 +1230,24 @@ export function GameScreen({
     return () => cancelAnimationFrame(frame);
   }, [autoDropFps, graphics, onGraphics, showFps, showToast, t]);
 
+  // performance.md §15: the memory watchdog. Chrome and Edge report the heap; elsewhere this does
+  // nothing, and it never fires twice.
+  useEffect(() => {
+    if (typeof performance === 'undefined' || !('memory' in performance)) return;
+    const watch = new MemoryWatch();
+    const everyMs = perfBudgets.memory.watchSeconds * 1000;
+    const timer = window.setInterval(() => {
+      const result = watch.update(everyMs);
+      if (!result.over) return;
+      console.warn(memoryWarning(result.usedMb ?? 0));
+      const next = stepDownPreset(graphics);
+      if (!next) return;
+      onGraphics(next);
+      showToast(t('settings.autoDropped', { preset: t(PRESET_LABEL_KEYS[next]) }));
+    }, everyMs);
+    return () => window.clearInterval(timer);
+  }, [graphics, onGraphics, showToast, t]);
+
   // seasons-weather.md §20: the calendar's season and the weather roll on the day tick.
   useEffect(() => {
     const days = clock.day - weatherDayRef.current;
@@ -1089,6 +1292,19 @@ export function GameScreen({
   useEffect(() => {
     audio.setAmbienceTone(ambienceToneFor(isNightMinute(clock.minute)));
   }, [clock.minute]);
+
+  // The guide steps aside by itself once the town stands on its own; one press opens it again.
+  const guideFolded = useRef(false);
+  const townGrown = stats.population >= balance.game.guideFoldsAt;
+  useEffect(() => {
+    if (!townGrown || guideFolded.current) return;
+    guideFolded.current = true;
+    setTutorialCollapsed(true);
+  }, [townGrown]);
+
+  useEffect(() => {
+    if (openPanel || supplyView) setApprovalOpen(false);
+  }, [openPanel, supplyView]);
 
   // A short flash when a step ticks, so the card shows the tick animation (tutorial.md §6).
   const doneSoFar = doneCount(tutorial.signals);
@@ -1179,7 +1395,7 @@ export function GameScreen({
   /** A warning card's Show button flies the camera, the same way a toast's Show does. */
   const showFeedPost = useCallback((post: FeedPost) => {
     if (!post.focus) return;
-    setToastFocus(post.focus);
+    setFlyTarget(post.focus);
     setFocusSignal((value) => value + 1);
   }, []);
   const changeFeedVerbosity = useCallback(
@@ -1216,10 +1432,13 @@ export function GameScreen({
   const handleChipIn = useCallback(
     (townId: string) => {
       const result = chipInProject(world, townId, clockRef.current.day);
-      if (!result.ok) showToast(String(t(result.refusal ?? 'region.project.none')));
+      if (!result.ok) {
+        const short = Math.max(0, (result.town?.project?.cost ?? 0) - (world.treasury ?? 0));
+        showToast(String(t(result.refusal ?? 'region.project.none', { amount: formatMoney(short) })));
+      }
       bumpRegion();
     },
-    [bumpRegion, showToast, t, world],
+    [bumpRegion, formatMoney, showToast, t, world],
   );
   const handleDeclineProject = useCallback(
     (townId: string) => {
@@ -1241,7 +1460,7 @@ export function GameScreen({
     () => ({
       money: world.treasury,
       mode: world.meta.mode,
-      residents: world.population,
+      residents: gateResidents(world),
       day: clockRef.current.day,
     }),
     [world],
@@ -1303,6 +1522,8 @@ export function GameScreen({
       );
       // Photo mode freezes the city (photo-mode.md §7): the picture must not age while it is set up.
       if (photoRef.current) return;
+      // Walking and driving pause the city's clock (walk-mode.md §2, owner answer 2026-11-19).
+      if (exploreRef.current) return;
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
@@ -1310,7 +1531,6 @@ export function GameScreen({
   }, [world]);
 
   const afterHistory = useCallback(() => {
-    changedRef.current = true;
     setHistory((value) => value + 1);
     setRevision((value) => value + 1);
     setStats({ money: world.treasury, population: world.population });
@@ -1648,8 +1868,9 @@ export function GameScreen({
         },
       });
       if (levels.upgraded.length > 0) {
-        const up = levels.upgraded[0];
-        showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
+        // Said once for each level the city reaches, not for every house.
+        const up = levelNews(world, levels.upgraded);
+        if (up) showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
         afterHistory();
       }
       if (levels.declining.length > 0) {
@@ -1770,8 +1991,8 @@ export function GameScreen({
       // A finished building that is waiting for a utility says so once, in the feed.
       if (events.completed.length > 0) {
         const report = solveUtilities(world);
-        const waiting = events.completed.some((building) => report.byBuilding[building.id]?.inactive);
-        if (waiting) showToast(t('toast.utilityWaiting'));
+        const waiting = events.completed.find((building) => report.byBuilding[building.id]?.inactive);
+        if (waiting) showToast(t('toast.utilityWaiting'), { x: waiting.x0, z: waiting.z0 });
       }
       return events;
     },
@@ -1914,6 +2135,7 @@ export function GameScreen({
     afterHistory();
   }, [afterHistory, bumpFeed, clock.day, clock.minute, showToast, t, world]);
 
+  const healthQueueSaidRef = useRef(-Infinity);
   /** One run of illness: the clock's days and the test hook both go through here, so the city
    *  always says the same thing when people leave or a clinic fills up. */
   const advanceHealth = useCallback(
@@ -1924,7 +2146,11 @@ export function GameScreen({
         showToast(t('toast.healthLeft', { name: t(building.nameKey) }), { x: building.x0, z: building.z0 });
         afterHistory();
       }
-      if (events.queued.length > 0) showToast(t('toast.healthQueue'));
+      // Said once, then not again for a while: the same line every day is noise.
+      if (events.queued.length > 0 && day - healthQueueSaidRef.current >= balance.game.repeatNewsDays) {
+        healthQueueSaidRef.current = day;
+        showToast(t('toast.healthQueue'));
+      }
       return events;
     },
     [afterHistory, showToast, t, world],
@@ -1985,6 +2211,8 @@ export function GameScreen({
   const runProgressionDay = useCallback(() => {
     const events = advanceProgression(world);
     const year = chronicleYear(world, clockRef.current.day);
+    // On a new stage's day it waits behind the stage card, which only has room for four names.
+    if (events.unlocked.length > 0 && world.meta.mode !== 'sandbox') setNowOpen(events.unlocked);
     if (events.stage && events.from) {
       setCelebration({
         stage: events.stage,
@@ -2192,6 +2420,7 @@ export function GameScreen({
       if (supply.missing.power > 0) emitFeed(world, { trigger: 'noPower', ...stamp, vars: { n: supply.missing.power } });
       if (supply.missing.water > 0) emitFeed(world, { trigger: 'noWater', ...stamp, vars: { n: supply.missing.water } });
       if (supply.missing.sewage > 0) emitFeed(world, { trigger: 'sewage', ...stamp, vars: { n: supply.missing.sewage } });
+      if (supply.garbage.waiting.length > 0) emitFeed(world, { trigger: 'garbage', ...stamp, vars: { n: supply.garbage.waiting.length } });
 
       const people = populationReport(world);
       if (people.employed > 0 && people.commuteMinutes > FEED.commuteReportMinutes) {
@@ -2432,14 +2661,14 @@ export function GameScreen({
     const result = busRef.current.undo();
     afterHistory();
     const name = target ? t(target.labelKey) : '';
-    showToast(result.ok ? (name ? t('toast.undone', { name }) : t('toast.undo')) : reasonText(result.reasonKey));
+    showToast(result.ok ? (name ? t('toast.undone', { name }) : t('toast.undo')) : reasonText(result.reasonKey, result.reasonVars));
   }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const handleRedo = useCallback(() => {
     finishStroke();
     const result = busRef.current.redo();
     afterHistory();
-    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey));
+    showToast(result.ok ? t('toast.redo') : reasonText(result.reasonKey, result.reasonVars));
   }, [afterHistory, finishStroke, reasonText, showToast, t]);
 
   const editorOptions = useCallback(
@@ -2447,7 +2676,10 @@ export function GameScreen({
     [],
   );
 
-  const getPreview = useCallback(
+  /** The tile something was just built on. Its own "Blocked by" is no news until the pointer moves. */
+  const justBuiltRef = useRef<string | null>(null);
+
+  const planPreview = useCallback(
     (tool: string, tile: TileCoord | null): PreviewResult => {
       if (isTerrainTool(tool)) {
         const terrain = editorRef.current.preview(tile, tool, editorOptions());
@@ -2483,14 +2715,14 @@ export function GameScreen({
           side: roadSideRef.current,
           money: world.treasury,
           mode: world.meta.mode,
-          residents: world.population,
+          residents: gateResidents(world),
           day: clockRef.current.day,
         });
       }
       return previewForTool(tool, tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
         // Phase 10: the disaster's own footprint, including a tornado's trail so far.
         disasterKind: disasterKindRef.current ?? undefined,
@@ -2529,6 +2761,19 @@ export function GameScreen({
     [controlType, editorOptions, junctionOptions, world],
   );
 
+  const getPreview = useCallback(
+    (tool: string, tile: TileCoord | null): PreviewResult => {
+      const result = planPreview(tool, tile);
+      if (!justBuiltRef.current) return result;
+      if (!tile || justBuiltRef.current !== `${tile.x},${tile.z}`) {
+        justBuiltRef.current = null;
+        return result;
+      }
+      return result.allowed ? result : { ...result, quiet: true };
+    },
+    [planPreview],
+  );
+
   /** Put a picked-up building down at the click, charging the move fee when its people came along. */
   const commitMove = useCallback(
     (tile: TileCoord) => {
@@ -2547,7 +2792,7 @@ export function GameScreen({
       const plan = planMove(world, building, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan) {
         stop();
@@ -2589,7 +2834,7 @@ export function GameScreen({
       const plan = planUtilityPlacement(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!plan) return;
@@ -2600,6 +2845,7 @@ export function GameScreen({
       const command = placeUtilityCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
       const card = utilityCard(cardId);
       if (card) noteTutorial(card.categoryId);
@@ -2640,7 +2886,7 @@ export function GameScreen({
       const plan = planServicePlacement(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!plan) return;
@@ -2651,7 +2897,10 @@ export function GameScreen({
       const command = placeServiceCommand(world, plan, { day: clockRef.current.day });
       if (!command) return;
       busRef.current.execute(command);
+      justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
+      const built = world.services[world.services.length - 1];
+      if (built) setReachFlash({ cells: reachCells(world, built) });
       if (plan.card.serviceId === 'education') noteTutorial('school');
       afterHistory();
       showToast(
@@ -2847,6 +3096,7 @@ export function GameScreen({
       // Bulldoze drags a box over road tiles (C-2.5); a click that never moves is still one tile.
       if (tool === 'bulldoze') {
         setConfirmBox(null);
+        setConfirmTarget(null);
         bulldozeBoxRef.current = tile;
         return true;
       }
@@ -2994,7 +3244,7 @@ export function GameScreen({
         surface: roadSurfaceRef.current,
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       const command = roadCommand(world, plan);
@@ -3068,73 +3318,41 @@ export function GameScreen({
   }, [refreshPreviewNow]);
 
   /** The single-item bulldoze (a click that never becomes a box): a road tile or a scenery item. */
+  /** Take one thing off the map: its refund, one undo step, and a toast that names both. */
+  const removeTarget = useCallback(
+    (target: BulldozeTarget) => {
+      const command = bulldozeTargetCommand(world, target, clockRef.current.day);
+      if (!command) return;
+      busRef.current.execute(command);
+      audio.effect('place');
+      const name = t(target.nameKey);
+      showToast(
+        target.refund > 0
+          ? t('toast.removedRefund', { name, cost: formatMoney(target.refund) })
+          : t('toast.removed', { name }),
+      );
+      afterHistory();
+      refreshPreviewNow();
+    },
+    [afterHistory, formatMoney, refreshPreviewNow, showToast, t, world],
+  );
+
   const bulldozeSingle = useCallback(
     (tile: TileCoord) => {
-      // A yard piece goes back first: it has no occupant and no road, so the road rules below would
-      // tell the player there is nothing here (P-13.4, lifecycle "Removed").
-      const prop = world.decor.find((item) => item.x === tile.x && item.z === tile.z);
-      if (prop && !world.occupantAt(tile.x, tile.z) && !world.roadCells.has(world.cellIndex(tile.x, tile.z))) {
-        const decorCommandToRun = removeDecorCommand(world, prop.id);
-        if (decorCommandToRun) {
-          const card = decorCard(prop.cardId);
-          busRef.current.execute(decorCommandToRun);
-          showToast(t('toast.decorRemoved', { name: t(card?.nameKey ?? 'decor.title') }));
-          afterHistory();
-          refreshPreviewNow();
-          return;
-        }
-      }
       const result = previewForTool('bulldoze', tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!result.allowed) {
         if (result.reasonKey) showToast(reasonText(result.reasonKey, result.reasonVars));
         return;
       }
-      const occupant = world.occupantAt(tile.x, tile.z);
-      if (occupant?.kind === 'building') {
-        // A service building goes back through its own command: the same-day refund rule and one
-        // undo step, with the coverage and the upkeep leaving with it (P-6.2).
-        const service = world.serviceById(occupant.id);
-        if (service) {
-          busRef.current.execute(bulldozeServiceCommand(world, service, { day: clockRef.current.day }));
-          showToast(t('toast.serviceRemoved'));
-          afterHistory();
-          refreshPreviewNow();
-          return;
-        }
-        // A grown building: no refund (it was never paid for, buildings §8), zone kept, one undo.
-        const building = world.buildingById(occupant.id);
-        if (!building) return;
-        busRef.current.execute(bulldozeBuildingCommand(world, building));
-        showToast(t('msg.bulldoze.noRefund'));
-        afterHistory();
-        return;
-      }
-      if (occupant) {
-        const item = occupant.kind === 'scenery' ? world.sceneryById(occupant.id) : undefined;
-        if (!item) return;
-        const command: Command = {
-          labelKey: 'cmd.bulldoze',
-          moneyDelta: 0,
-          do: () => world.removeScenery(item),
-          undo: () => world.restoreScenery(item),
-          canUndo: () => {
-            for (let dx = 0; dx < item.w; dx += 1) {
-              for (let dz = 0; dz < item.d; dz += 1) {
-                if (world.occupantAt(item.x + dx, item.z + dz)) return { ok: false, reasonKey: 'msg.undo.blockedByLater' };
-              }
-            }
-            return { ok: true };
-          },
-        };
-        busRef.current.execute(command);
-      audio.effect('place');
-        showToast(t('msg.bulldoze.noRefund'));
-        afterHistory();
+      if (result.removal) {
+        // A service, a utility or a landmark asks once (bulldoze-undo.md §2, §19); the rest just goes.
+        if (result.removal.confirm) setConfirmTarget(result.removal);
+        else removeTarget(result.removal);
         return;
       }
       // A road tile: cut the road back one tile, with the road refund rule and one undo step.
@@ -3161,7 +3379,7 @@ export function GameScreen({
       }
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, refreshPreviewNow, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, removeTarget, showToast, t, world],
   );
 
   /** Run a road-bulldoze plan: one undo step, one toast, the same numbers the pill showed. */
@@ -3228,7 +3446,15 @@ export function GameScreen({
   /** The pending box is confirmed: plan it again from the world as it is now, then run it. */
   const confirmBulldoze = useCallback(() => {
     const pending = confirmBox;
+    const asked = confirmTarget;
     setConfirmBox(null);
+    setConfirmTarget(null);
+    if (asked) {
+      // Read it again: the day (and so the refund) may have moved on while the question was open.
+      const now = bulldozeTarget(world, asked.tiles[0], clockRef.current.day);
+      if (now && now.id === asked.id) removeTarget(now);
+      return;
+    }
     if (!pending) return;
     const plan = planRoadBulldozeBox(world, pending.box, { day: clockRef.current.day, mode: world.meta.mode });
     if (!plan.allowed) {
@@ -3236,7 +3462,7 @@ export function GameScreen({
       return;
     }
     applyBulldozePlan(plan);
-  }, [applyBulldozePlan, confirmBox, reasonText, showToast, world]);
+  }, [applyBulldozePlan, confirmBox, confirmTarget, reasonText, removeTarget, showToast, world]);
 
   const onStrokeAbort = useCallback(() => {
     lineStartRef.current = null;
@@ -3254,8 +3480,9 @@ export function GameScreen({
   const handleCancel = useCallback(() => {
     setJunctionOpen(null);
     // A pending bulldoze box is cancelled by its own Remove/Cancel or one right-click.
-    if (confirmBox) {
+    if (confirmBox || confirmTarget) {
       setConfirmBox(null);
+      setConfirmTarget(null);
       return;
     }
     if (armedRef.current && isRoadTool(armedRef.current) && arcStepBack()) return;
@@ -3267,7 +3494,7 @@ export function GameScreen({
     resetArc();
     trailRef.current = null;
     setArmedTool(null);
-  }, [arcStepBack, confirmBox, resetArc]);
+  }, [arcStepBack, confirmBox, confirmTarget, resetArc]);
 
   /** Let go of the parks area: one charge, one undo step (P-6.9, parks.md §3). */
   const commitParkArea = useCallback(
@@ -3311,7 +3538,7 @@ export function GameScreen({
       const end = tile ?? (trail?.[trail.length - 1] ?? start);
       const tool = armedRef.current === DEZONE_TOOL ? 'dezone' : 'zone';
       const value = tool === 'dezone' ? 0 : zoneValue(zonePickRef.current.typeId, zonePickRef.current.densityId);
-      const rules = { mode: world.meta.mode, residents: world.population };
+      const rules = { mode: world.meta.mode, residents: gateResidents(world) };
       const brush = zoneBrushRef.current;
       const plan =
         brush === 'fill'
@@ -3514,7 +3741,7 @@ export function GameScreen({
       const plan = planLandmark(world, cardId, tile, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan) return;
       if (!plan.allowed) {
@@ -3583,6 +3810,36 @@ export function GameScreen({
     [decorTab, pickDecorCard, pickLandmarkCard, pickSurfaceMaterial, refreshPreviewNow, world],
   );
 
+  /** "Show me" on the Now open card: the panel that owns the thing, with the thing picked where it can be. */
+  const showUnlocked = (gate: Gate) => {
+    setNowOpen([]);
+    const [kind, id] = gate.key.split(':');
+    const entry = catalogueEntries().find((item) => item.id === (kind === 'card' ? `service:${id}` : gate.key));
+    if (entry) {
+      openCatalogueEntry(entry);
+      return;
+    }
+    setSupplyView(null);
+    setInspectId(null);
+    if (kind === 'utility') {
+      const card = utilityCard(id);
+      if (card) setUtilityCategory(card.categoryId);
+      setOpenPanel('utilities');
+      pickUtilityCard(id);
+    } else if (kind === 'policy') {
+      setArmedTool(null);
+      setOpenPanel('budget');
+    } else if (kind === 'terrain') {
+      setArmedTool(null);
+      setOpenPanel('terrain');
+    } else {
+      setOpenPanel('roads');
+      const type = kind === 'road' ? roadType(id) : undefined;
+      if (type) pickRoadType(type);
+      else setArmedTool(ROUNDABOUT_TOOL);
+    }
+  };
+
   /** The district manager (P-13.4): hire for one district, or take it back at any time. */
   const hireDistrictManager = useCallback(
     (districtId: number) => {
@@ -3606,7 +3863,7 @@ export function GameScreen({
     const name = world.districts.find((district) => district.id === current?.districtId)?.name ?? '';
     const result = returnManager(world);
     if (!result.ok) {
-      showToast(reasonText(result.reasonKey ?? 'msg.manager.none'));
+      showToast(reasonText(result.reasonKey ?? 'msg.manager.none', result.reasonVars));
       return;
     }
     showToast(t('toast.managerReturned', { name }));
@@ -3749,10 +4006,15 @@ export function GameScreen({
       // Pressing one of your own placed buildings: resize it where it stands (P-3.5 step 3).
       if (stretchId) {
         const building = world.buildingById(stretchId);
+        // A plain click does not resize anything: it asks about the building (owner play-test 2026-12-28).
+        if (building && (!tile || (tile.x === start.x && tile.z === start.z))) {
+          setSupplyView({ kind: 'building', id: building.id });
+          return;
+        }
         const resize = {
           mode: world.meta.mode,
           money: world.treasury,
-          residents: world.population,
+          residents: gateResidents(world),
         };
         const mode = edgeModeRef.current;
         const plan = building
@@ -3768,7 +4030,7 @@ export function GameScreen({
         const command = stretchCommand(world, plan);
         if (!command) return;
         busRef.current.execute(command);
-      audio.effect('place');
+        audio.effect('place');
         const name = String(t(plan.card.nameKey));
         const grew = plan.kind === 'wing' ? 'toast.buildingWing' : 'toast.buildingStretched';
         const shrank = plan.kind === 'cut' ? 'toast.buildingCut' : 'toast.buildingStretchedBack';
@@ -3788,7 +4050,7 @@ export function GameScreen({
       const plan = planPlacement(world, card, start, tile ?? start, placePickRef.current.floors, {
         mode: world.meta.mode,
         money: world.treasury,
-        residents: world.population,
+        residents: gateResidents(world),
         variant: placePickRef.current.variant,
         front: placePickRef.current.front,
       });
@@ -3799,6 +4061,7 @@ export function GameScreen({
       const command = placeCommand(world, plan, { day: clockRef.current.day, mode: world.meta.mode });
       if (!command) return;
       busRef.current.execute(command);
+      if (tile) justBuiltRef.current = `${tile.x},${tile.z}`;
       audio.effect('place');
       const name = String(t(card.nameKey));
       showToast(
@@ -3878,10 +4141,10 @@ export function GameScreen({
       const plan = planStop(world, tile, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
       });
       if (!plan.allowed) {
-        showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad'));
+        showToast(reasonText(plan.reasonKey ?? 'msg.transit.needsRoad', plan.reasonVars));
         return;
       }
       const command = transitEditCommand(world, 'traffic.panel.placeStop', () => {
@@ -4050,10 +4313,10 @@ export function GameScreen({
         const plan = planControl(world, card.nodeId, edgeId, control, {
           money: world.treasury,
           mode: world.meta.mode,
-          residents: world.population,
+          residents: gateResidents(world),
         });
         if (!plan.allowed) {
-          showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction'));
+          showToast(reasonText(plan.reasonKey ?? 'msg.control.needsJunction', plan.reasonVars));
           return;
         }
       }
@@ -4078,14 +4341,7 @@ export function GameScreen({
           setSupplyView(null);
           return;
         }
-        if (target.type === 'building') {
-          const building = world.buildings.find((record) => record.id === target.id);
-          if (building) setSupplyView({ kind: 'building', info: buildingSupplyInfo(world, building) });
-        } else {
-          const record = world.utilities.find((entry) => entry.id === target.id);
-          const info = record ? plantInfo(world, record) : null;
-          if (info) setSupplyView({ kind: 'plant', info });
-        }
+        setSupplyView({ kind: target.type, id: target.id });
         return;
       }
       if (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
@@ -4179,7 +4435,7 @@ export function GameScreen({
       const result = previewForTool(tool, tile, world, {
         money: world.treasury,
         mode: world.meta.mode,
-        residents: world.population,
+        residents: gateResidents(world),
         day: clockRef.current.day,
       });
       if (!result.allowed) {
@@ -4657,6 +4913,20 @@ export function GameScreen({
         return;
       }
       if (unsavedPrompt) return;
+      // Walk and drive mode own the keyboard: Esc (or the key that started it) leaves, and the build
+      // hotkeys wait. The scene reads the movement keys itself.
+      if (exploreRef.current) {
+        const exploreAction = actionForEvent(event);
+        const own = exploreRef.current.mode === 'walk' ? 'system.walk' : 'system.drive';
+        if (event.key === 'Escape' || exploreAction === own) {
+          event.preventDefault();
+          leaveExplore();
+        } else if (exploreAction === 'system.walk' || exploreAction === 'system.drive') {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (drivePicker) return;
       // A building card's own keys (P-3.5 step 3): [ ] floors, Tab look, R front. Handled before
       // the hotkey table because Tab is unbound and [ ] / R belong to other tools otherwise.
       if (armedTool === PLACE_TOOL) {
@@ -4712,6 +4982,16 @@ export function GameScreen({
           setOpenPanel(null);
           setPhotoMinute(clockRef.current.minute);
         }
+        return;
+      }
+      if (action === 'system.walk') {
+        event.preventDefault();
+        startWalk();
+        return;
+      }
+      if (action === 'system.drive') {
+        event.preventDefault();
+        openDrivePicker();
         return;
       }
       if (action === 'system.hideUi') {
@@ -4790,8 +5070,9 @@ export function GameScreen({
           setJunctionOpen(null);
           return;
         }
-        if (confirmBox) {
+        if (confirmBox || confirmTarget) {
           setConfirmBox(null);
+          setConfirmTarget(null);
           return;
         }
         if (armedTool === 'bulldoze' && bulldozeBoxRef.current) {
@@ -4919,6 +5200,7 @@ export function GameScreen({
     paused,
     junctionOpen,
     confirmBox,
+    confirmTarget,
     unsavedPrompt,
     handleUndo,
     handleRedo,
@@ -4940,6 +5222,10 @@ export function GameScreen({
     cyclePlaceVariant,
     rotatePlaceFront,
     performSave,
+    drivePicker,
+    leaveExplore,
+    startWalk,
+    openDrivePicker,
   ]);
 
   const requestNewCity = useCallback(() => {
@@ -4949,7 +5235,7 @@ export function GameScreen({
       onExitToTitle();
       return;
     }
-    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+    if (citySave.dirty) {
       setUnsavedTarget('new');
       setUnsavedPrompt(true);
       return;
@@ -4964,7 +5250,7 @@ export function GameScreen({
       onExitToTitle();
       return;
     }
-    if (changedRef.current || busRef.current.undoCount > 0 || citySave.dirty) {
+    if (citySave.dirty) {
       setUnsavedTarget('exit');
       setUnsavedPrompt(true);
       return;
@@ -5206,6 +5492,14 @@ export function GameScreen({
     if (world.treasury === null) return name;
     return `${name} · ${t('msg.bulldoze.refund', { amount: formatMoney(info.refund) })}`;
   };
+  /** The bulldozer over a building: its name, and what comes back (bulldoze-undo.md §2). */
+  const removalLabel = (target: BulldozeTarget): string => {
+    const parts = [String(t('msg.bulldoze.target', { name: t(target.nameKey) }))];
+    if (world.treasury !== null) {
+      parts.push(target.refund > 0 ? t('msg.bulldoze.refund', { amount: formatMoney(target.refund) }) : t('msg.bulldoze.noRefund'));
+    }
+    return parts.join(' · ');
+  };
   /** The roundabout tool's pill: the same plan the popover shows, in one line. */
   const roundaboutLabel = (result: PreviewResult): string => {
     const info = result.junction;
@@ -5256,7 +5550,7 @@ export function GameScreen({
       const text = String(
         t('place.stretchLive', { name, size: t('place.size', { w: info.w, d: info.d }), price }),
       );
-      if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+      if (result.warningKey) return `${text} · ${reasonText(result.warningKey, result.warningVars)}`;
       if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
       return text;
     }
@@ -5264,6 +5558,12 @@ export function GameScreen({
       t(info.measure === 'residents' ? 'place.people' : 'place.jobs', { n: info.capacity }),
     );
     const price = info.price === 0 ? String(t('place.free')) : formatMoney(info.price);
+    // In a city with money the pill also says what the building brings in, so a price means something.
+    const typeId = placedCard(info.cardId)?.typeId;
+    const earns =
+      world.treasury === null || !typeId
+        ? ''
+        : ` · ${t('place.earns', { amount: formatMoney(expectedEarnings(world, typeId, info.capacity)) })}`;
     const text = String(
       t('place.live', {
         name,
@@ -5272,8 +5572,8 @@ export function GameScreen({
         people,
         price,
       }),
-    );
-    if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+    ) + earns;
+    if (result.warningKey) return `${text} · ${reasonText(result.warningKey, result.warningVars)}`;
     if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
     return text;
   };
@@ -5291,6 +5591,8 @@ export function GameScreen({
     const text = String(t('zone.live', { count: info.cells, type: typeName, density: densityName }));
     return info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text;
   };
+  // A plant or a clinic with no street beside it builds but never opens, so the pill says so first.
+  const warned = preview?.result.allowed && preview.result.warningKey ? ` · ${t(preview.result.warningKey)}` : '';
   const previewText = preview
     ? noteShown
       ? String(pillNote)
@@ -5323,7 +5625,7 @@ export function GameScreen({
           d: preview.result.service.d,
           cost:
             world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.service.price),
-        })
+        }) + warned
       : preview.result.utility
       ? t('utility.pill', {
           name: t(preview.result.utility.nameKey),
@@ -5331,7 +5633,7 @@ export function GameScreen({
           d: preview.result.utility.d,
           cost:
             world.treasury === null ? t('road.panel.freeShort') : formatMoney(preview.result.utility.price),
-        })
+        }) + warned
       : preview.result.line
       ? t('utility.linePill', {
           n: preview.result.line.cells,
@@ -5365,6 +5667,8 @@ export function GameScreen({
       ? zoneLabel(preview.result)
       : preview.result.road
       ? roadLabel(preview.result)
+      : preview.result.removal
+      ? removalLabel(preview.result.removal)
       : preview.result.bulldoze
       ? bulldozeLabel(preview.result)
       : preview.result.junction
@@ -5385,6 +5689,51 @@ export function GameScreen({
   // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
   // per world revision, so drawing it four times a second costs nothing.
   const utilityReport = solveUtilities(world);
+  const meters = utilityMeters(world);
+  const metersRef = useRef(meters);
+  metersRef.current = meters;
+  useEffect(() => {
+    const news = supplyNews(metersRef.current, supplyToldRef.current);
+    // A waiting notice shows today's figures, and goes once the trouble is over.
+    setSupplyNotice((shown) => news ?? metersRef.current.find((meter) => meter.kind === shown?.kind && (meter.state === 'near' || meter.state === 'short')) ?? null);
+  }, [utilityReport]);
+  const viewedBuilding = supplyView?.kind === 'building' ? world.buildingById(supplyView.id) : null;
+  const viewedPlant = supplyView?.kind === 'plant' ? world.utilities.find((entry) => entry.id === supplyView.id) : null;
+  const viewedPlantInfo = viewedPlant ? plantInfo(world, viewedPlant) : null;
+  let supplyCard: SupplyView | null = null;
+  if (supplyView?.kind === 'checklist') supplyCard = supplyView;
+  else if (viewedBuilding && supplyView?.kind === 'building') {
+    supplyCard = { kind: 'building', info: buildingSupplyInfo(world, viewedBuilding), lack: supplyView.lack };
+  } else if (viewedPlantInfo) supplyCard = { kind: 'plant', info: viewedPlantInfo };
+  /** Fly to the next thing behind a budget line and light up its tiles. The budget stays open beside it. */
+  const showBudgetGroup = (group: BudgetGroup) => {
+    const id = nextOf(group.spots.map((spot) => spot.id), budgetShownRef.current.get(group.key) ?? null);
+    const spot = group.spots.find((entry) => entry.id === id);
+    if (!spot) return;
+    budgetShownRef.current.set(group.key, spot.id);
+    // The panel stands in the middle of a wide screen, so the place goes to its left; a phone has no room for both,
+    // and there it goes to the lower half, clear of the tall top bar and the guide.
+    const wide = window.innerWidth > 900;
+    if (!wide) setOpenPanel(null);
+    const pixels = window.innerWidth / 4 + 78;
+    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? (pixels * 0.83) / window.innerHeight : 0, lift: wide ? 0 : -0.17 });
+    setFocusSignal((value) => value + 1);
+    const meters = (cell: TileCoord) => Math.hypot(cell.x - spot.x, cell.z - spot.z) * world.cellMeters;
+    setReachFlash({ cells: spot.cells.map((cell) => ({ ...cell, meters: meters(cell) })) });
+  };
+  /** Fly from one building that lacks a utility to the next, with its card open. */
+  const showNextLacking = (kind: UtilityCategoryId) => {
+    const id = nextOf(lackingBuildings(world, kind), supplyView?.kind === 'building' ? supplyView.id : null);
+    const building = id ? world.buildingById(id) : null;
+    if (!building) {
+      setSupplyView({ kind: 'checklist' });
+      return;
+    }
+    setOpenPanel(null);
+    setFlyTarget({ x: Math.floor((building.x0 + building.x1) / 2), z: Math.floor((building.z0 + building.z1) / 2) });
+    setFocusSignal((value) => value + 1);
+    setSupplyView({ kind: 'building', id: building.id, lack: kind });
+  };
   // The Services panel and the inspector (P-6.3) read one solve of the city's coverage.
   const serviceReport =
     openPanel === 'services' || openPanel === 'parks' || inspectId ? cityCoverage(world) : null;
@@ -5417,17 +5766,20 @@ export function GameScreen({
   const controlCounts = controlTotals(world);
   const serviceVehicleView = openPanel === 'transport' ? serviceVehicleReport(world) : { rows: [], pickupMinutes: null };
   const controlArmsView: CardArm[] = controlCard
-    ? armsOf(world, controlCard.nodeId).map((arm) => ({
-        id: arm.id,
-        typeId: arm.typeId,
-        nameKey: roadType(arm.typeId)?.nameKey,
-        reasonKey:
-          planControl(world, controlCard.nodeId, arm.id, controlType, {
-            money: world.treasury,
-            mode: world.meta.mode,
-            residents: world.population,
-          }).reasonKey ?? null,
-      }))
+    ? armsOf(world, controlCard.nodeId).map((arm) => {
+        const plan = planControl(world, controlCard.nodeId, arm.id, controlType, {
+          money: world.treasury,
+          mode: world.meta.mode,
+          residents: gateResidents(world),
+        });
+        return {
+          id: arm.id,
+          typeId: arm.typeId,
+          nameKey: roadType(arm.typeId)?.nameKey,
+          reasonKey: plan.reasonKey ?? null,
+          reasonVars: plan.reasonVars,
+        };
+      })
     : [];
   const draftStopMap = new Map(transportStops.map((stop) => [stop.id, stop]));
   const restoreAvailable = canRestore(world, { day: clock.day, minute: clock.minute });
@@ -5513,7 +5865,7 @@ export function GameScreen({
       className="game-root"
       data-testid="game-screen"
       data-elevation={elevation}
-      data-ui-hidden={hideUi || photoMode}
+      data-ui-hidden={hideUi || photoMode || exploreSession !== null}
       data-photo={photoMode}
       data-weather={weather.state}
       style={{ '--photo-filter': filterCss(photoFilter(photoFilterId)) } as React.CSSProperties}
@@ -5543,13 +5895,21 @@ export function GameScreen({
         cameraScale={photoMode ? photoSpeed : 1}
         reducedMotion={reducedMotion}
         captureRef={captureRef}
+        explore={exploreSession}
+        exploreInput={exploreInputRef}
+        exploreCommand={exploreCommandRef}
+        onExploreStatus={handleExploreStatus}
+        onExploreSound={(name) => audio.effect(name)}
+        pickCellRef={pickCellRef}
         elevation={elevation}
         homeSignal={homeSignal}
         focus={
-          toastFocus
-            ? { x: toastFocus.x, z: toastFocus.z, zoom: 180, signal: focusSignal }
+          flyTarget
+            ? { x: flyTarget.x, z: flyTarget.z, zoom: 180, signal: focusSignal, lift: flyTarget.lift ?? (supplyCard ? 0.18 : 0), side: flyTarget.side ?? 0 }
             : undefined
         }
+        reachFlash={reachFlash}
+        supplyPins={!photoMode}
         layerId={layerId}
         colorMode={colorMode}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
@@ -5565,6 +5925,28 @@ export function GameScreen({
         previewSignal={previewSignal}
         onBrushWheel={stepBrush}
       />
+
+      {/* Walk and drive mode (walk-mode.md §5, drive-mode.md §5): the card, the speedometer and the touch controls. */}
+      {exploreSession ? (
+        <ExploreHud
+          mode={exploreSession.mode}
+          status={exploreStatus}
+          prefs={explorePrefs}
+          onPrefs={changeExplorePrefs}
+          input={exploreInputRef}
+          command={exploreCommandRef}
+          note={exploreNote}
+          onExit={leaveExplore}
+        />
+      ) : null}
+      {drivePicker ? (
+        <CarPicker
+          prefs={explorePrefs}
+          onPrefs={changeExplorePrefs}
+          onStart={startDrive}
+          onCancel={() => setDrivePicker(null)}
+        />
+      ) : null}
 
       {/* Photo mode (photo-mode.md §5–§6): the filter over the picture, the panel beside it. */}
       {photoMode ? (
@@ -5623,12 +6005,37 @@ export function GameScreen({
       ) : null}
 
       <header className="topbar" ref={topbarRef}>
+        {/* Always in sight: a phone has no Esc key, and nobody found the menu behind it. */}
+        <div className="menu-group">
+          <button type="button" data-testid="menu-button" title={t('hud.menuHint')} onClick={() => setPaused(true)}>
+            {t('hud.menu')}
+          </button>
+          {!testPlay ? (
+            <button type="button" data-testid="save-button" title={t('hud.saveHint')} disabled={citySave.saving} onClick={performSave}>
+              {t('hud.save')}
+            </button>
+          ) : null}
+        </div>
         <div className="city-card" data-testid="city-card">
-          <strong data-testid="city-name">{world.meta.cityName}</strong>
-          <span data-testid="year">{t('hud.year', { year })}</span>
-          <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+          <strong data-testid="city-name" title={world.meta.cityName}>{world.meta.cityName}</strong>
+          <div className="city-date">
+            <span data-testid="year">{t('hud.year', { year })}</span>
+            <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+          </div>
           {/* The stage ladder (P-7.4): where the city is and how far to the next milestone. */}
-          <div className="city-stage" data-testid="city-stage" data-stage={stageState.stage.id}>
+          <div
+            className="city-stage"
+            data-testid="city-stage"
+            data-stage={stageState.stage.id}
+            title={
+              stageState.next
+                ? t('hud.stageNext', {
+                    stage: t(stageState.next.nameKey),
+                    n: numberFormatter.format(stageState.nextThreshold ?? 0),
+                  })
+                : t('hud.stageTop')
+            }
+          >
             <span className="city-stage-name" data-testid="city-stage-name">
               {t(stageState.stage.nameKey)}
             </span>
@@ -5659,7 +6066,10 @@ export function GameScreen({
           title={t('townsfolk.openHint')}
           onClick={() => setOpenPanel((previous) => (previous === 'townsfolk' ? null : 'townsfolk'))}
         >
-          <span className="stat-label">{t('hud.population')}</span>
+          <span className="stat-label">
+            {t('hud.population')}
+            <StatDelta value={stats.population} least={10} format={(n) => numberFormatter.format(n)} testId="population-delta" />
+          </span>
           <span className="stat-value">{numberFormatter.format(stats.population)}</span>
         </button>
         <button
@@ -5683,7 +6093,10 @@ export function GameScreen({
           title={t('cmd.budget')}
           onClick={() => setOpenPanel((previous) => (previous === 'budget' ? null : 'budget'))}
         >
-          <span className="stat-label">{t('hud.money')}</span>
+          <span className="stat-label">
+            {t('hud.money')}
+            <StatDelta value={stats.money} least={10} format={(n) => numberFormatter.format(n)} testId="money-delta" />
+          </span>
           <span className="stat-value" data-testid="money-value">
             {stats.money === null
               ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
@@ -5698,6 +6111,14 @@ export function GameScreen({
             </span>
           </span>
         ) : null}
+        <SupplyMeters
+          meters={meters}
+          active={supplyView?.kind === 'checklist'}
+          onOpen={() => {
+            setOpenPanel(null);
+            setSupplyView((current) => (current?.kind === 'checklist' ? null : { kind: 'checklist' }));
+          }}
+        />
         <button
           type="button"
           className={supplyView?.kind === 'checklist' ? 'stat utility-stat bell-stat active' : 'stat utility-stat bell-stat'}
@@ -5707,6 +6128,7 @@ export function GameScreen({
             power: utilityReport.missing.power,
             water: utilityReport.missing.water,
             sewage: utilityReport.missing.sewage,
+            garbage: utilityReport.missing.garbage,
           })}
           onClick={() => {
             setOpenPanel(null);
@@ -5715,17 +6137,28 @@ export function GameScreen({
         >
           <span className="stat-label">{t('hud.utilities')}</span>
           <span className="stat-value" data-testid="utility-counter-value">
-            {utilityReport.missing.total}
+            {utilityReport.attention.length}
           </span>
         </button>
-        <div className="stat" data-testid="approval" title={approvalHint}>
+        <button
+          type="button"
+          className={approvalOpen ? 'stat bell-stat active' : 'stat bell-stat'}
+          data-testid="approval"
+          title={approvalHint}
+          aria-pressed={approvalOpen}
+          onClick={() => {
+            setOpenPanel(null);
+            setSupplyView(null);
+            setApprovalOpen((open) => !open);
+          }}
+        >
           <span className="stat-label">{t('hud.approval')}</span>
           <span className="stat-value" data-testid="approval-value">
             {approval.approval === null
               ? t('hud.approvalEmpty')
               : t('hud.approvalValue', { value: approval.approval })}
           </span>
-        </div>
+        </button>
         {/* The unread badge (Phase 8): opening the feed clears it. */}
         <button
           type="button"
@@ -5775,6 +6208,24 @@ export function GameScreen({
             title={t('hud.homeHint')}
           >
             {t('hud.home')}
+          </button>
+          <button
+            type="button"
+            className="explore-topbar-button"
+            onClick={startWalk}
+            data-testid="walk-button"
+            title={t('explore.walkTitle')}
+          >
+            {t('explore.walkButton')}
+          </button>
+          <button
+            type="button"
+            className="explore-topbar-button"
+            onClick={openDrivePicker}
+            data-testid="drive-button"
+            title={t('explore.driveTitle')}
+          >
+            {t('explore.driveButton')}
           </button>
         </div>
       </header>
@@ -5917,6 +6368,10 @@ export function GameScreen({
         onFreePlay={leaveScenario}
       />
 
+      {approvalOpen && !openPanel && !supplyView ? (
+        <ApprovalPanel report={approval} onClose={() => setApprovalOpen(false)} />
+      ) : null}
+
       <nav className="bottom-bar" aria-label={t('common.more')}>
         {CATEGORIES.map((category) => (
           <button
@@ -5947,10 +6402,21 @@ export function GameScreen({
         />
       ) : null}
 
-      {supplyView ? (
+      {supplyCard ? (
         <SupplyPanel
-          view={supplyView}
+          view={supplyCard}
           checklist={utilityChecklist(world)}
+          onNext={showNextLacking}
+          onShowGap={(gap) => {
+            // On a phone the card fills the screen, so it makes way for what it points at, and the hole is
+            // shown low on the screen: the guide's card covers the middle.
+            const phone = window.matchMedia?.('(max-width: 700px)').matches;
+            if (phone) setSupplyView(null);
+            setFlyTarget({ ...gap.tiles[Math.floor(gap.tiles.length / 2)], lift: phone ? -0.14 : undefined });
+            setFocusSignal((value) => value + 1);
+          }}
+          formatMoney={formatMoney}
+          sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
           onBuild={(kind) => {
             setSupplyView(null);
@@ -6147,6 +6613,8 @@ export function GameScreen({
           loans={loansReport(world)}
           policies={policiesReport(world, clock.day)}
           overview={budgetOverview(world)}
+          lines={budgetLines(world)}
+          onShowGroup={showBudgetGroup}
           history={recentDays(world)}
           months={budgetMonths(world)}
           failure={failureReport(world)}
@@ -6289,7 +6757,7 @@ export function GameScreen({
           armed={armedTool === LANDMARK_TOOL}
           mode={world.meta.mode}
           money={world.treasury}
-          residents={world.population}
+          residents={gateResidents(world)}
           builtIds={world.landmarks.map((record) => record.cardId)}
           formatMoney={formatMoney}
           liveLabel={preview?.result.landmark ? previewText : ''}
@@ -6360,6 +6828,7 @@ export function GameScreen({
           liveLabel={preview?.result.place ? placeLabel(preview.result) : ''}
           liveAllowed={preview?.result.place ? preview.result.allowed : null}
           formatMoney={formatMoney}
+          earnings={world.treasury === null ? undefined : (typeId, people) => expectedEarnings(world, typeId, people)}
           onPickCategory={chooseCategory}
           onPickCard={pickPlaceCard}
           onClose={() => setOpenPanel(null)}
@@ -6468,18 +6937,25 @@ export function GameScreen({
         </div>
       ) : null}
 
-      {confirmBox ? (
-        <div className="confirm-bar" role="dialog" aria-label={t('msg.bulldoze.confirmTitle')} data-testid="bulldoze-confirm-bar">
+      {confirmBox || confirmTarget ? (
+        <div
+          className="confirm-bar"
+          role="dialog"
+          aria-label={confirmTarget ? t('msg.bulldoze.confirmTarget', { name: t(confirmTarget.nameKey) }) : t('msg.bulldoze.confirmTitle')}
+          data-testid="bulldoze-confirm-bar"
+        >
           <span>
-            {t('msg.bulldoze.confirm', { count: confirmBox.count })}
-            {world.treasury !== null && confirmBox.refund > 0
-              ? ` · ${t('msg.bulldoze.confirmRefund', { amount: formatMoney(confirmBox.refund) })}`
+            {confirmTarget
+              ? t('msg.bulldoze.confirmTarget', { name: t(confirmTarget.nameKey) })
+              : t('msg.bulldoze.confirm', { count: confirmBox?.count ?? 0 })}
+            {world.treasury !== null && (confirmTarget ?? confirmBox)!.refund > 0
+              ? ` · ${t('msg.bulldoze.confirmRefund', { amount: formatMoney((confirmTarget ?? confirmBox)!.refund) })}`
               : ''}
           </span>
           <button type="button" className="primary" data-testid="bulldoze-confirm" onClick={confirmBulldoze}>
             {t('msg.bulldoze.confirmButton')}
           </button>
-          <button type="button" data-testid="bulldoze-cancel" onClick={() => setConfirmBox(null)}>
+          <button type="button" data-testid="bulldoze-cancel" onClick={() => { setConfirmBox(null); setConfirmTarget(null); }}>
             {t('common.cancel')}
           </button>
         </div>
@@ -6501,7 +6977,7 @@ export function GameScreen({
               type="button"
               data-testid="disaster-alert-show"
               onClick={() => {
-                setToastFocus({ x: disasterAlert.x, z: disasterAlert.z });
+                setFlyTarget({ x: disasterAlert.x, z: disasterAlert.z });
                 setFocusSignal((value) => value + 1);
               }}
             >
@@ -6535,6 +7011,24 @@ export function GameScreen({
         />
       ) : null}
 
+      {nowOpen.length > 0 && !celebration ? (
+        <NowOpenCard gates={nowOpen} onShow={showUnlocked} onClose={() => setNowOpen([])} />
+      ) : null}
+
+      {supplyNotice && nowOpen.length === 0 && !celebration && !photoMode && !exploreSession ? (
+        <SupplyNotice
+          meter={supplyNotice}
+          onClose={() => setSupplyNotice(null)}
+          onBuild={() => {
+            setUtilityCategory(supplyNotice.kind);
+            setArmedTool(null);
+            setSupplyView(null);
+            setSupplyNotice(null);
+            setOpenPanel('utilities');
+          }}
+        />
+      ) : null}
+
       {toast ? (
         <div className="toast" data-testid="toast" role="status">
           <span>{toast}</span>
@@ -6544,6 +7038,7 @@ export function GameScreen({
               className="toast-action"
               data-testid="toast-show"
               onClick={() => {
+                setFlyTarget(toastFocus);
                 setFocusSignal((value) => value + 1);
                 setToast(null);
               }}
@@ -6625,8 +7120,8 @@ export function GameScreen({
       {unsavedPrompt ? (
         <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">
           <div className="modal">
-            <h2>{t('msg.save.newCityPrompt')}</h2>
-            <p>{t('msg.save.newCityHint')}</p>
+            <h2>{t(unsavedTarget === 'new' ? 'msg.save.newCityPrompt' : 'msg.save.exitPrompt')}</h2>
+            <p>{t(unsavedTarget === 'new' ? 'msg.save.newCityHint' : 'msg.save.exitHint')}</p>
             <div className="menu-row">
               <button type="button" onClick={() => setUnsavedPrompt(false)} data-testid="unsaved-cancel">
                 {t('common.cancel')}

@@ -62,7 +62,7 @@ export function buildClapboardHome(variant = 0): THREE.Group {
 
   const plain: WindowStyle = { frame: trim, glass, sill: trim, shutter, muntins: true };
   const lit: WindowStyle = { ...plain, glass: glassLit };
-  const back: WindowStyle = { frame: trim, glass, sill: trim, muntins: true };
+  const back: WindowStyle = { frame: trim, glass: glassLit, sill: trim, muntins: true };
 
   // ---- house body ----
   const W = 9; // width (x)
@@ -99,15 +99,18 @@ export function buildClapboardHome(variant = 0): THREE.Group {
 
   for (const side of [-1, 1]) {
     const wall = new THREE.Group();
+    // Every house in the city lights its own mix of these windows (see `variedLights` in the bake).
+    wall.userData.variedLights = true;
     wall.position.set((side * W) / 2 + side * 0.01, 0, zc);
     wall.rotation.y = (side * Math.PI) / 2;
     root.add(wall);
-    windowUnit(wall, -1.8, base + 1.55, 1.0, 1.45, side > 0 ? lit : plain);
-    windowUnit(wall, 1.8, base + 1.55, 1.0, 1.45, plain);
-    windowUnit(wall, -1.8, base + 4.5, 0.95, 1.3, plain);
-    windowUnit(wall, 1.8, base + 4.5, 0.95, 1.3, plain);
+    windowUnit(wall, -1.8, base + 1.55, 1.0, 1.45, lit);
+    windowUnit(wall, 1.8, base + 1.55, 1.0, 1.45, lit);
+    windowUnit(wall, -1.8, base + 4.5, 0.95, 1.3, lit);
+    windowUnit(wall, 1.8, base + 4.5, 0.95, 1.3, lit);
   }
   const backWall = new THREE.Group();
+  backWall.userData.variedLights = true;
   backWall.position.set(0, 0, zc - D / 2 - 0.01);
   backWall.rotation.y = Math.PI;
   root.add(backWall);

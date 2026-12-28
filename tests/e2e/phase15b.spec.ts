@@ -97,6 +97,7 @@ test.describe('Phase 15B — seasons and weather', () => {
   });
 
   test('on High graphics the scene builds the rain and the snow itself (§6)', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     // The preset flag is the tester's override (quality.ts), so this machine's own pick cannot send
@@ -155,9 +156,8 @@ test.describe('Phase 15B — seasons and weather', () => {
     await expect(page.getByTestId('pause-menu')).toBeVisible();
     await page.getByTestId('pause-main-menu').click();
     await expect(page.getByTestId('title-screen')).toBeVisible();
+    // Continue goes straight back into the last city.
     await page.getByTestId('title-continue').click();
-    await expect(page.getByTestId('album-screen')).toBeVisible();
-    await page.getByTestId('album-play').first().click();
     await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
 
     // The weather block came back with the city, not with the session.

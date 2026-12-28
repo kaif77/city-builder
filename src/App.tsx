@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { changeLanguage, type Language } from './i18n';
 import type { NewCityConfig } from './engine/wizard';
@@ -7,14 +7,14 @@ import { TerrainWorld } from './engine/world';
 import { cityToMap, type CustomMap } from './engine/mapEditor';
 import { mapWorldInit } from './engine/mapWorld';
 import { addStartingRoad } from './engine/cityLink';
-import { applyReducedMotion, applyUiScale, loadPreferences, savePreferences, type Preferences } from './prefs';
+import { applyReducedMotion, applyUiScale, loadPreferences, resetPreferences, savePreferences, type Preferences } from './prefs';
 import { detectPreset, type QualityPreset } from './render/quality';
 import type { ColorMode } from './render/colorBlind';
 import { setKeymap } from './ui/hotkeys';
 import type { Keymap } from './ui/keymap';
 import { audio } from './audio';
 import type { AudioVolumes } from './audio/mixer';
-import { freshCityId, type CityRecord } from './save/album';
+import { freshCityId, listCities, loadCity, type CityRecord } from './save/album';
 import { loadProfile, restartTutorial, saveProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { worldFromSave } from './save/worldState';
@@ -27,6 +27,22 @@ import { NewCityWizard } from './ui/NewCityWizard';
 import { SettingsModal } from './ui/SettingsModal';
 import { StyleTestScreen } from './ui/StyleTestScreen';
 import { TitleScreen } from './ui/TitleScreen';
+import { AboutScreen } from './ui/AboutScreen';
+import { UpdateToast } from './ui/UpdateToast';
+import { currentBuild, markBootSuccess } from './release/boot';
+import { SAVE_NOW_EVENT, subscribeUpdateGate, updatesBlocked } from './release/updateGate';
+import {
+  applyWaitingUpdate,
+  buildFromCacheName,
+  serviceWorkerUsable,
+  startServiceWorker,
+} from './release/serviceWorker';
+
+/** The install event Chrome and Edge fire; TypeScript's DOM types do not know it. */
+type PromptResult = Promise<void>;
+interface InstallPromptEvent extends Event {
+  prompt: () => PromptResult;
+}
 
 type Screen = 'title' | 'wizard' | 'loading' | 'game' | 'styles' | 'album' | 'editor' | 'maps' | 'testplay';
 
@@ -54,6 +70,76 @@ export default function App() {
   /** The editor's map, kept while a test city plays so going back opens the same map. */
   const [editorMap, setEditorMap] = useState<CustomMap | null>(null);
   const [testCity, setTestCity] = useState<TestCity | null>(null);
+
+  // ---- Release layer (Phase 16): install, offline, the update toast and About ------------------
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [updateReady, setUpdateReady] = useState(false);
+  const [updateSaving, setUpdateSaving] = useState(false);
+  const [rolledBack, setRolledBack] = useState(false);
+  const [cacheFull, setCacheFull] = useState(false);
+  const updatesBlockedNow = useSyncExternalStore(subscribeUpdateGate, updatesBlocked, updatesBlocked);
+
+  // pwa-release.md §2a: the install offer exists only where the browser makes one.
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  // pwa-release.md §2a/§2g/§15: the worker, the update offer and the offline-cache check.
+  useEffect(() => {
+    markBootSuccess(currentBuild());
+    if (!serviceWorkerUsable()) return;
+    const stop = startServiceWorker({
+      onUpdateReady: () => setUpdateReady(true),
+      onRolledBack: () => setRolledBack(true),
+    });
+    const timer = window.setTimeout(() => {
+      if (!navigator.serviceWorker?.controller || !('caches' in window)) return;
+      void window.caches
+        .keys()
+        .then((names) => {
+          if (!names.some((name) => buildFromCacheName(name))) setCacheFull(true);
+        })
+        .catch(() => undefined);
+    }, 5000);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const installApp = useCallback(async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+    } finally {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
+
+  // §2g: the city is saved first, then the waiting worker takes over. Never automatic.
+  const reloadForUpdate = useCallback(() => {
+    setUpdateSaving(true);
+    window.dispatchEvent(new Event(SAVE_NOW_EVENT));
+    window.setTimeout(() => {
+      if (!applyWaitingUpdate()) window.location.reload();
+    }, 800);
+  }, []);
+
+  const resetApp = useCallback(() => {
+    setPreferences(resetPreferences());
+    setSettingsOpen(false);
+  }, []);
 
   const backToEditor = useCallback(() => {
     setTestCity(null);
@@ -241,6 +327,14 @@ export default function App() {
     [],
   );
 
+  /** Continue means the city played last; the album stays behind Load Game. */
+  const continueLatest = useCallback(() => {
+    void listCities()
+      .then((cities) => (cities[0] ? loadCity(cities[0].id) : null))
+      .then((record) => (record ? playRecord(record) : setScreen('album')))
+      .catch(() => setScreen('album'));
+  }, [playRecord]);
+
   return (
     <>
       {screen === 'title' ? (
@@ -251,7 +345,7 @@ export default function App() {
             startNewCity();
             openWizard();
           }}
-          onContinue={() => setScreen('album')}
+          onContinue={continueLatest}
           onLoadGame={() => setScreen('album')}
           onProfile={() => setProfileOpen(true)}
           onStyleTest={() => setScreen('styles')}
@@ -261,6 +355,7 @@ export default function App() {
           }}
           onYourMaps={() => setScreen('maps')}
           onOpenSettings={() => setSettingsOpen(true)}
+          onAbout={() => setAboutOpen(true)}
         />
       ) : screen === 'editor' ? (
         <MapEditor
@@ -398,6 +493,28 @@ export default function App() {
         />
       ) : null}
       {profileOpen ? <ProfileScreen profile={loadProfile()} onClose={() => setProfileOpen(false)} /> : null}
+      {aboutOpen ? (
+        <AboutScreen
+          onClose={() => setAboutOpen(false)}
+          canInstall={installPrompt !== null}
+          onInstall={() => void installApp()}
+          rolledBack={rolledBack}
+          cacheFull={cacheFull}
+          context={{
+            cityName: city?.world.meta.cityName,
+            mapSize: city?.world.size,
+            preset: preferences.graphics ?? undefined,
+          }}
+          onReset={resetApp}
+        />
+      ) : null}
+      {updateReady && !updatesBlockedNow ? (
+        <UpdateToast
+          saving={updateSaving}
+          onReload={reloadForUpdate}
+          onDismiss={() => setUpdateReady(false)}
+        />
+      ) : null}
       {settingsOpen ? (
         <SettingsModal
           language={preferences.language}

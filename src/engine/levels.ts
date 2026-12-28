@@ -1,8 +1,8 @@
 import balance from '../data/balance.json';
 import { buildingDef, buildingWrongZone, type BuildingRecord } from './buildings';
-import { bandOf, landValueOf, maxHomeLevelFor } from './landValue';
+import { bandOf, highwayTiles, landValueOf, maxHomeLevelFor } from './landValue';
 import { placedCapacity, placedCard } from './placedBuildings';
-import type { TerrainWorld } from './world';
+import { CELL_METERS, type TerrainWorld } from './world';
 
 /**
  * Levels, decline and the abandoned state — Phase 7, piece P-7.3
@@ -10,7 +10,8 @@ import type { TerrainWorld } from './world';
  *
  * A building's ceiling is its cell's land-value band: 2 / 3 / 4 / 5 levels for homes, and never more
  * than 3 for shops, offices and industry (§19's own table). It climbs one level after
- * `growthDays` beside ground that can hold it and falls one after `downgradeDays` without it.
+ * `growthDays` (and a few days of its own, so a street does not change all at once) beside ground that can
+ * hold it, and falls one after `downgradeDays` without it. Only grown buildings do: a placed one keeps its card's model.
  *
  * When a need is not met (no power or water, no sewage, or standing on a zone that is no longer its
  * own) the building first **declines** — it still stands and still has its people — and after the
@@ -34,13 +35,82 @@ export interface LevelEvents {
   recovered: BuildingRecord[];
 }
 
-/** The most levels this building's ground allows. */
-export function maxLevelFor(building: BuildingRecord, landValue: number): number {
+/** True when a highway passes within reach of this building (`industryHighwayMeters`, buildings.md §19). */
+export function highwayNear(building: BuildingRecord, tiles: ReadonlyArray<{ x: number; z: number }>): boolean {
+  const reach = LEVEL_RULES.levels.industryHighwayMeters / CELL_METERS;
+  return tiles.some((tile) => {
+    const dx = Math.max(building.x0 - tile.x, 0, tile.x - building.x1);
+    const dz = Math.max(building.z0 - tile.z, 0, tile.z - building.z1);
+    return dx * dx + dz * dz <= reach * reach;
+  });
+}
+
+/** The most levels this building's place allows: its land value, or for industry a highway close by. */
+export function maxLevelFor(building: BuildingRecord, landValue: number, nearHighway = false): number {
+  if (building.typeId === 'industry') {
+    return nearHighway ? LEVEL_RULES.levels.otherMaxLevel : LEVEL_RULES.levels.industryLevelWithoutHighway;
+  }
   const band = bandOf(landValue);
   const ceiling = LEVEL_RULES.levels;
   const bandMax = maxHomeLevelFor(band);
   if (building.typeId === 'homes') return bandMax;
   return Math.min(ceiling.otherMaxLevel, bandMax);
+}
+
+/** Only a building that grew on a zone upgrades itself. */
+export function canUpgrade(building: BuildingRecord): boolean {
+  return !building.cardId && building.placedBy !== 'player';
+}
+
+/** The highest level its type can ever reach, on the best ground. */
+export function topLevelOf(typeId: string): number {
+  const best = maxHomeLevelFor(bandOf(balance.landValue.max));
+  return typeId === 'homes' ? best : Math.min(LEVEL_RULES.levels.otherMaxLevel, best);
+}
+
+function textHash(text: string): number {
+  let hash = 7;
+  for (const letter of text) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
+  // Mixed once more: ids that follow each other must not take turns.
+  return Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d) >>> 8;
+}
+
+/** The good days in a row this building needs for its next level: the same for it every time, not for its neighbour. */
+export function levelUpDaysFor(building: BuildingRecord): number {
+  const { growthDays, growthSpreadDays } = LEVEL_RULES.levels;
+  return growthDays + (textHash(building.id) % (growthSpreadDays + 1));
+}
+
+export interface LevelInfo {
+  level: number;
+  top: number;
+  /** What its next level waits for: nothing more to reach, better ground, a highway, its own needs, or only time. */
+  next: 'top' | 'land' | 'highway' | 'needs' | 'time';
+  landValue: number;
+  /** The land value the next level asks for (only with `land`). */
+  needed: number;
+}
+
+/** The level line on a building's card, or null for a building that never upgrades. */
+export function levelInfoOf(world: TerrainWorld, building: BuildingRecord, met: boolean): LevelInfo | null {
+  if (!LEVEL_RULES.levels.enabled || building.state !== 'built' || !canUpgrade(building)) return null;
+  const landValue = landValueOf(world, building);
+  const top = topLevelOf(building.typeId);
+  const level = building.level ?? 1;
+  const { middle, upscale, elite } = balance.landValue.bands;
+  const needed = [0, middle, upscale, elite].find((value) => maxLevelFor(building, value) > level) ?? 0;
+  const industry = building.typeId === 'industry';
+  const held = maxLevelFor(building, landValue, industry && highwayNear(building, highwayTiles(world))) <= level;
+  const next = level >= top ? 'top' : !met ? 'needs' : held ? (industry ? 'highway' : 'land') : 'time';
+  return { level, top, next, landValue: Math.floor(landValue), needed };
+}
+
+/** The upgrade worth a notice: the first time the city reaches a level. Later ones only show on the map. */
+export function levelNews(world: TerrainWorld, upgraded: readonly BuildingRecord[]): BuildingRecord | null {
+  const best = [...upgraded].sort((a, b) => b.level - a.level)[0];
+  if (!best) return null;
+  const now = new Set(upgraded);
+  return world.buildings.some((building) => !now.has(building) && building.level >= best.level) ? null : best;
 }
 
 /** True when this building is standing and working (a declining building still counts). */
@@ -76,7 +146,7 @@ function setLevel(world: TerrainWorld, building: BuildingRecord, level: number):
   building.capacity = capacity;
   // A taller building: one more floor per level, so the change is visible on the map.
   if (def) {
-    building.floors = Math.min(LEVEL_RULES.levels.maxFloors, def.floors + building.level - 1);
+    building.floors = Math.min(LEVEL_RULES.levels.maxFloors, def.maxFloors, def.floors + building.level - 1);
   }
   if (building.residents > capacity) {
     world.population = Math.max(0, world.population - (building.residents - capacity));
@@ -91,12 +161,13 @@ function setLevel(world: TerrainWorld, building: BuildingRecord, level: number):
  * Put every levelled-up building back to level 1 (used while level-up is switched off, so a city saved
  * with levels on loses nothing it cannot draw). A card building returns to its card's own floors, so it
  * draws its model again; its capacity follows, and anyone who no longer fits leaves.
+ * With `placedOnly` it does this for placed buildings alone: they never climb, whatever an old save says.
  * Returns how many buildings changed.
  */
-export function resetBuildingLevels(world: TerrainWorld): number {
+export function resetBuildingLevels(world: TerrainWorld, placedOnly = false): number {
   let changed = 0;
   for (const building of world.buildings) {
-    if ((building.level ?? 1) <= 1) continue;
+    if ((building.level ?? 1) <= 1 || (placedOnly && canUpgrade(building))) continue;
     const card = building.cardId ? placedCard(building.cardId) : undefined;
     const def = buildingDef(building.typeId, building.densityId);
     building.level = 1;
@@ -149,7 +220,8 @@ export function advanceBuildingLevels(
   if (!Number.isFinite(days) || days <= 0) return events;
   const rules = LEVEL_RULES;
   let changed = false;
-  if (!rules.levels.enabled && resetBuildingLevels(world) > 0) changed = true;
+  let highways: ReturnType<typeof highwayTiles> | null = null;
+  if (resetBuildingLevels(world, rules.levels.enabled) > 0) changed = true;
 
   for (const building of [...world.buildings]) {
     if (building.state === 'abandoned' || building.state === 'constructing') continue;
@@ -186,24 +258,26 @@ export function advanceBuildingLevels(
       continue;
     }
 
-    // Level-up is out of the MVP (owner decision 2026-11-20): buildings stay at level 1 unless the flag is on.
-    if (!rules.levels.enabled) {
+    // With the flag off everything stays at level 1; a placed building always does.
+    if (!rules.levels.enabled || !canUpgrade(building)) {
       building.levelUpDays = 0;
       building.levelDownDays = 0;
       continue;
     }
-    const landValue = landValueOf(world, building);
-    const ceiling = maxLevelFor(building, landValue);
+    const industry = building.typeId === 'industry';
+    if (industry) highways ??= highwayTiles(world);
+    const ceiling = maxLevelFor(building, landValueOf(world, building), industry && highwayNear(building, highways ?? []));
     if (met && building.level < ceiling) {
       building.levelUpDays = (building.levelUpDays ?? 0) + days;
       building.levelDownDays = 0;
-      if (building.levelUpDays >= rules.levels.growthDays) {
+      if (building.levelUpDays >= levelUpDaysFor(building)) {
         building.levelUpDays = 0;
         setLevel(world, building, building.level + 1);
         events.upgraded.push(building);
         changed = true;
       }
-    } else if (!met && building.level > 1) {
+    } else if ((!met || building.level > ceiling) && building.level > 1) {
+      // Its own needs, or ground that no longer carries this level (buildings.md §20: requirement lost for 14 days).
       building.levelUpDays = 0;
       building.levelDownDays = (building.levelDownDays ?? 0) + days;
       if (building.levelDownDays >= rules.levels.downgradeDays) {

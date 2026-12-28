@@ -6,6 +6,7 @@ import {
   applySavedEconomy,
   budgetForecast,
   budgetMonths,
+  budgetOverview,
   closeDay,
   collectTaxes,
   defaultEconomy,
@@ -14,9 +15,14 @@ import {
   fundingCosts,
   payUpkeep,
   setTaxRate,
+  starterGrant,
   taxAngers,
   taxApproval,
   taxZoneOf,
+  expectedEarnings,
+  smallTownTaxFactor,
+  taxOf,
+  upkeepOf,
 } from './budget';
 import { applyMigrations } from '../save/migrations';
 import { planLoan, takeLoanCommand } from './loans';
@@ -106,6 +112,7 @@ function street(world: World, x0: number, x1: number, z: number): void {
 describe('taxes (P-5.1)', () => {
   it('pays per resident times the zone multiplier, the base and the slider points', () => {
     const world = flatWorld({ size: 16 });
+    world.meta.difficulty = 'advanced'; // the normal rate, without the small-town help
     addBuilding(world, 'h1', 'homes', 10, 0);
     // 10 residents × 0.21 × 1 × 5 points (the owner's starting rate) = 10.5
     expect(collectTaxes(world).byZone.homes).toBe(10.5);
@@ -117,6 +124,7 @@ describe('taxes (P-5.1)', () => {
 
   it('taxes jobs by their own zone multiplier and adds the zones up', () => {
     const world = flatWorld({ size: 16 });
+    world.meta.difficulty = 'advanced'; // the normal rate, without the small-town help
     addBuilding(world, 's1', 'shops', 0, 4, 4, 4);
     addBuilding(world, 'i1', 'industry', 0, 10, 6, 4);
     const taxes = collectTaxes(world);
@@ -165,11 +173,11 @@ describe('upkeep (P-5.1)', () => {
     });
 
     const upkeep = payUpkeep(world);
-    // 10 residents × 0.05 = 0.5 · 5 street tiles × 0.5 = 2.5 · water tower 30 a day
+    // 10 residents × 0.05 = 0.5 · 5 street tiles × 0.5 = 2.5 · water tower 20 a day
     expect(upkeep.buildings).toBe(0.5);
     expect(upkeep.roads).toBe(2.5);
-    expect(upkeep.utilities).toBe(30);
-    expect(upkeep.total).toBe(33);
+    expect(upkeep.utilities).toBe(20);
+    expect(upkeep.total).toBe(23);
   });
 
   it('waits for construction and only charges roads that exist', () => {
@@ -184,6 +192,7 @@ describe('upkeep (P-5.1)', () => {
 describe('the daily close (P-5.1)', () => {
   it('moves the treasury once by the day net, and says what happened', () => {
     const world = flatWorld({ size: 16, mode: 'classic' });
+    world.meta.difficulty = 'advanced'; // no starter grant: this is the plain sum
     addBuilding(world, 'h1', 'homes', 10, 0);
     const before = world.treasury as number;
     const day = closeDay(world, 3);
@@ -221,9 +230,40 @@ describe('the daily close (P-5.1)', () => {
   });
 });
 
+describe('the Casual starter grant (play-test 2026-12-27)', () => {
+  const town = (people: number) => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.meta.difficulty = 'casual';
+    world.population = people;
+    return world;
+  };
+
+  it('starts with the first resident, fades from 600 people and ends at 1,000', () => {
+    expect([0, 1, 600, 800, 999, 1000, 5000].map((people) => starterGrant(town(people)))).toEqual([0, 400, 400, 200, 1, 0, 0]);
+  });
+
+  it('is for Casual only, and never for Sandbox', () => {
+    const hard = town(100);
+    hard.meta.difficulty = 'advanced';
+    expect(starterGrant(hard)).toBe(0);
+    const sandbox = town(100);
+    sandbox.treasury = null;
+    expect(starterGrant(sandbox)).toBe(0);
+  });
+
+  it('is paid at the close, and the overview promises the same figure', () => {
+    const world = town(100);
+    const before = world.treasury as number;
+    expect(budgetOverview(world).grant).toBe(400);
+    expect(closeDay(world, 2)!.net).toBe(400);
+    expect(world.treasury).toBe(before + 400);
+  });
+});
+
 describe('the forecast (P-5.1)', () => {
   it('reads growing, lasts N more days, or empty', () => {
     const world = flatWorld({ size: 32, mode: 'classic' });
+    world.meta.difficulty = 'advanced';
     addBuilding(world, 'h1', 'homes', 10, 0);
     expect(budgetForecast(world).status).toBe('growing');
     expect(budgetForecast(world).daysLeft).toBeNull();
@@ -326,6 +366,7 @@ describe('the tax curve (P-5.2)', () => {
 
   it('clamps and stores a slider, and the income follows it', () => {
     const world = flatWorld({ size: 16 });
+    world.meta.difficulty = 'advanced'; // the normal rate, without the small-town help
     addBuilding(world, 'h1', 'homes', 10, 0);
     expect(setTaxRate(world, 'homes', 12)).toBe(12);
     expect(world.economy.taxRates.homes).toBe(12);
@@ -469,5 +510,51 @@ describe('the mood in the day record (Phase 8)', () => {
     // A fractional mood is rounded, so the graph draws whole points.
     closeDay(world, 3, 60.6);
     expect(world.economy.history[2].approval).toBe(61);
+  });
+});
+
+describe('the small-town tax help (owner decision 2026-12-28)', () => {
+  const town = (people: number) => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.meta.difficulty = 'casual';
+    addBuilding(world, 'h1', 'homes', people, 0);
+    world.population = people;
+    return world;
+  };
+
+  it('doubles taxes in a small Casual town and is gone at 3,000 people', () => {
+    expect(smallTownTaxFactor(town(80))).toBe(2);
+    expect(smallTownTaxFactor(town(1_000))).toBe(2);
+    expect(smallTownTaxFactor(town(2_000))).toBeCloseTo(1.25);
+    expect(smallTownTaxFactor(town(3_000))).toBe(1);
+    expect(smallTownTaxFactor(town(14_000))).toBe(1);
+  });
+
+  it('never makes a growing town poorer, the grant included, once the help fades', () => {
+    let last = 0;
+    for (let people = 1_000; people <= 3_500; people += 50) {
+      const taxes = collectTaxes(town(people)).total;
+      expect(taxes).toBeGreaterThan(last);
+      last = taxes;
+    }
+  });
+
+  it('is for Casual free play only', () => {
+    const hard = town(80);
+    hard.meta.difficulty = 'advanced';
+    expect(smallTownTaxFactor(hard)).toBe(1);
+    const story = town(80);
+    story.scenario = { id: 'x' } as never;
+    expect(smallTownTaxFactor(story)).toBe(1);
+  });
+
+  it('shows the same figure on a building as the books take, and an honest promise on its card', () => {
+    const world = town(6);
+    const building = world.buildings[0];
+    expect(taxOf(world, building)).toBeCloseTo(collectTaxes(world).total);
+    expect(expectedEarnings(world, 'homes', 6)).toBeCloseTo(taxOf(world, building) - upkeepOf(building));
+    building.state = 'constructing';
+    expect(taxOf(world, building)).toBe(0);
+    expect(upkeepOf(building)).toBe(0);
   });
 });

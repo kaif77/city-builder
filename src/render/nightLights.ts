@@ -13,7 +13,10 @@
 import balance from '../data/balance.json';
 import type { ClockState } from '../engine/clock';
 import type { MeshData } from './terrainMesh';
+import { hash01, seedOf } from './hash01';
 import { rgbOf, type Rgb } from './utilityMesh';
+
+export { hash01, seedOf };
 
 const TIME = balance.time;
 
@@ -230,26 +233,21 @@ export function glowStrength(clock: Pick<ClockState, 'minute' | 'fixedPreset'>):
   return smooth(TIME.duskMinute, TIME.duskMinute + 120, minute);
 }
 
-/** A stable 0..1 number from any integer, so the same window lights at the same minute every load. */
-export function hash01(seed: number): number {
-  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35) >>> 0;
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
 /** The strength at which a window comes on: spread across dusk, so they light one by one. */
 export function windowThreshold(seed: number): number {
   return 0.06 + hash01(seed) * 0.7;
 }
 
-/** A cheap number from a record id, so each building's windows keep their own pattern. */
-export function seedOf(id: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < id.length; i += 1) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 16777619) >>> 0;
-  }
-  return hash >>> 0;
+/** How many of a house's back and side windows are lit on average, and a switch-on point no night reaches. */
+const HOUSE_LIT_SHARE = 0.5;
+const NEVER_LIT = 2;
+
+/**
+ * When one back or side window of a placed house comes on. Some rooms stay dark and the rest come on
+ * one by one, the same way every night for one house, but no wall is ever all dark.
+ */
+export function houseWindow(seed: number, wall: number, index: number, count: number): number {
+  const always = Math.floor(hash01(seed + (wall + 1) * 104729) * count);
+  const key = seed + (wall + 1) * 15485863 + (index + 1) * 7919;
+  return index === always || hash01(key) < HOUSE_LIT_SHARE ? windowThreshold(key + 977) : NEVER_LIT;
 }

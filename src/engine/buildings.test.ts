@@ -17,6 +17,8 @@ import {
   constructionDaysFor,
   demandFor,
   growCity,
+  lotReadyToGrow,
+  startsPerDay,
 } from './buildings';
 
 const NO_DEMAND = { homes: 0, shops: 0, offices: 0, industry: 0 };
@@ -66,6 +68,15 @@ describe('grown buildings (P-3.4)', () => {
     expect(started.started.every((building) => building.typeId === 'homes')).toBe(true);
     // Sandbox demand is on for every type, so a shop block also grows there.
     expect(demandFor(world, 'sandbox')).toEqual({ homes: 100, shops: 100, offices: 100, industry: 100 });
+  });
+
+  it('starts nothing on uncleared rubble, and grows again once it is cleared', () => {
+    const world = streetWorld();
+    paint(world, 10, 10, 16, 13, zoneValue('homes', 'low'));
+    world.ruins = [{ x0: 10, z0: 10, x1: 16, z1: 13, day: 1 }];
+    expect(growCity(world, 1, { day: 2, mode: 'sandbox', demand: ALL_DEMAND }).started).toHaveLength(0);
+    world.ruins = [];
+    expect(growCity(world, 1, { day: 3, mode: 'sandbox', demand: ALL_DEMAND }).started.length).toBeGreaterThan(0);
   });
 
   it('starts nothing on a lot that lost its road', () => {
@@ -239,5 +250,83 @@ describe('grown buildings (P-3.4)', () => {
     // Phase 4 turns the utilities on — but they block **use**, never building (owner 2026-11-17).
     expect(BUILDING_RULES.requiresUtilities).toBe(true);
     expect(BUILDING_RULES.maxDays).toBeGreaterThan(BUILDING_RULES.minDays);
+  });
+});
+
+describe('homes appear a few at a time (owner request 2026-12-28)', () => {
+  /** A long street with homes on both sides. */
+  function longStreet() {
+    const world = flatWorld({ size: 64 });
+    world.meta.seed = 7;
+    for (let x = 4; x <= 59; x += 1) world.addRoadCell(x, 20);
+    paint(world, 4, 21, 59, 24, zoneValue('homes', 'low'));
+    paint(world, 4, 16, 59, 19, zoneValue('homes', 'low'));
+    return world;
+  }
+  const waiting = (world: ReturnType<typeof longStreet>) =>
+    lotsOf(world).filter((lot) => lotReadyToGrow(world, lot, ALL_DEMAND)).length;
+  const TICK = 1 / 144;
+
+  it('starts one plot at once and the rest over the following days', () => {
+    const world = longStreet();
+    const total = waiting(world);
+    expect(total).toBeGreaterThan(20);
+    const step = (days: number, day = 2) => growCity(world, days, { day, mode: 'sandbox', demand: ALL_DEMAND }).started.length;
+    expect(step(TICK)).toBe(1);
+    // Not one tick starts a crowd, and part-starts carry over from tick to tick.
+    let started = 1;
+    let most = 0;
+    for (let tick = 0; tick < 72; tick += 1) {
+      const now = step(TICK);
+      most = Math.max(most, now);
+      started += now;
+    }
+    expect(most).toBe(1);
+    expect(started).toBeGreaterThan(3);
+    expect(started).toBeLessThan(total);
+    for (let tick = 0; tick < 144 * 10; tick += 1) started += step(TICK, 3);
+    expect(started).toBe(total);
+    expect(waiting(world)).toBe(0);
+  });
+
+  it('goes faster with more demand and more waiting plots, and never stops while there is demand', () => {
+    expect(startsPerDay(20, 100)).toBeGreaterThan(startsPerDay(20, 10));
+    expect(startsPerDay(100, 50)).toBeGreaterThan(startsPerDay(10, 50));
+    expect(startsPerDay(1, 1)).toBeGreaterThan(1);
+  });
+
+  it('starts nothing while paused or without demand, and does not save up starts', () => {
+    const world = longStreet();
+    expect(growCity(world, 0, { day: 2, mode: 'sandbox', demand: ALL_DEMAND }).started).toHaveLength(0);
+    expect(growCity(world, 30, { day: 2, mode: 'classic', demand: NO_DEMAND }).started).toHaveLength(0);
+    expect(growCity(world, TICK, { day: 3, mode: 'sandbox', demand: ALL_DEMAND }).started).toHaveLength(1);
+  });
+
+  it('builds beside the street before the row behind it', () => {
+    const world = longStreet();
+    const back = (z0: number, z1: number) => (z0 > 20 ? z0 - 21 : 19 - z1);
+    const first = growCity(world, TICK * 40, { day: 2, mode: 'sandbox', demand: ALL_DEMAND }).started;
+    expect(first.length).toBeGreaterThan(1);
+    expect(first.every((building) => back(building.z0, building.z1) === 0)).toBe(true);
+  });
+
+  it('paces each zone type on its own', () => {
+    const world = longStreet();
+    paint(world, 40, 21, 59, 24, 0);
+    paint(world, 40, 21, 59, 24, zoneValue('shops', 'low'));
+    const started = growCity(world, TICK, { day: 2, mode: 'sandbox', demand: ALL_DEMAND }).started;
+    expect(new Set(started.map((building) => building.typeId)).size).toBe(started.length);
+    expect(started.length).toBe(new Set(lotsOf(world).map((lot) => lot.typeId)).size);
+  });
+});
+
+describe('a home saved with its front to a corner (2026-12-28)', () => {
+  it('turns to its own street when the city loads, and a placed one keeps its side', () => {
+    const world = grownWorld();
+    const saved = buildingsToSave(world).map((item, index) => ({ ...item, front: 'E' as const, placedBy: index === 0 ? ('player' as const) : item.placedBy }));
+    applySavedBuildings(world, saved);
+    expect(world.buildings.length).toBeGreaterThan(1);
+    expect(world.buildings[0].front).toBe('E');
+    expect(world.buildings.slice(1).every((building) => building.front === 'N')).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ Status: approved · Phase: 4 · Owner sign-off: ☑ 2026-11-17 · Related: [wate
 Wastewater has to go somewhere. Cheap outfalls pollute rivers; treatment plants keep water clean but cost more.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Buildings produce sewage (≈ 90 % of water use).
 - Outfalls dump into water (pollute downstream); treatment plants clean it.
 - **Sewage never blocks building** (owner decision 2026-11-17). A building with no sewage is placed and built

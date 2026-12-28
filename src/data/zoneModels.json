@@ -1,0 +1,31 @@
+{
+  "_note": "Which catalogue models (americanModels.json) grow on each zone, 2026-12-28. A plot is filled along its street with models that fit it, bigger ones more often; `weight` makes one more or less common. Every list needs a 1x1 model, so that every plot can be filled.",
+  "classes": {
+    "homes/low": { "us-gable-cottage": 1, "us-lane-house": 1.2, "us-clapboard-home": 1, "us-ranch-bungalow": 0.8, "us-twin-house": 0.7 },
+    "homes/medium": { "us-brick-rowhouse": 1.6, "us-twin-house": 0.35, "us-stacked-flats": 0.8 },
+    "homes/high": { "us-corner-walkup": 1, "us-garden-apartments": 1, "us-downtown-tower": 0.7 },
+    "shops/low": { "us-street-shop": 1, "us-dry-goods": 1, "us-corner-diner": 0.9, "us-filling-station": 0.35 },
+    "shops/medium": { "us-street-shop": 0.8, "us-dry-goods": 1, "us-department-store": 0.5, "us-roadside-plaza": 0.35 },
+    "shops/high": { "us-street-shop": 0.4, "us-dry-goods": 0.5, "us-department-store": 1.2, "us-fresh-market": 0.6 },
+    "offices/low": { "us-slim-office": 1, "us-main-street-office": 1, "us-savings-bank": 0.7 },
+    "offices/medium": { "us-slim-office": 0.8, "us-main-street-office": 0.35, "us-brick-midrise": 1, "us-office-park": 0.6 },
+    "offices/high": { "us-slim-office": 0.4, "us-glass-office": 1, "us-brick-midrise": 0.4, "us-skyline-tower": 0.8 },
+    "industry/low": { "us-yard-workshop": 1, "us-machine-shop": 1, "us-farm-silos": 0.35 },
+    "industry/medium": { "us-yard-workshop": 0.6, "us-parts-works": 1, "us-freight-warehouse": 0.9, "us-cannery": 0.8 },
+    "industry/high": { "us-yard-workshop": 0.3, "us-parts-works": 1, "us-cannery": 0.9, "us-steel-mill": 1 }
+  },
+  "walls": {
+    "siding": ["#f1ece0", "#ecd9a0", "#b3c2a4", "#a9bccb", "#d9a58c", "#d9c3a5", "#c9d2cf", "#c98f78"],
+    "brick": ["#a5543c", "#b98058", "#8a5a48", "#c7a77c", "#93503f", "#d6c3a0", "#a87864"],
+    "works": ["#b7aa92", "#9a5a44", "#a8b3a0", "#c4b79c", "#a7b0b5", "#b98d6a"]
+  },
+  "roofs": ["#5b5f66", "#7d4a3a", "#6b5546", "#4e535b", "#86604a", "#66705f"],
+  "accents": ["#b8483a", "#2f6f8f", "#3f7a52", "#c98f2f", "#6b4f78", "#2f4a6b"],
+  "styleShare": 0.5,
+  "detail": {
+    "_note": "Metres from the camera at which a model gives way to its next lighter version, and the most triangles all of them may take together: a fuller view moves the distances in.",
+    "high": { "metres": [130, 280, 620], "triangles": 3200000 },
+    "medium": { "metres": [80, 180, 420], "triangles": 1600000 },
+    "low": { "metres": [40, 110, 260], "triangles": 700000 }
+  }
+}

@@ -7,6 +7,7 @@ Industry makes goods; shops sell them; trade with the outside world balances sho
 
 ## 2. Core functionality
 - Chains: farming (fields → food plant), forestry (forest → sawmill → furniture), ore (mine → steel), oil (well → refinery → plastics); general factories make goods from imports if no chain.
+- **Changed 2026-12-27 (play-test, `DECISIONS.md`):** a mine may stand within 6 tiles of rock, and managed wood needs 4 trees within 2 tiles, because made maps had no legal tile for either.
 - Goods move by truck (and rail/ship if built); shops consume goods; shortage → shop income −50 %, posts "Shelves are empty".
 - Map-edge connections (highway, rail, port) for import/export at prices in `trade.json` (**new file** — nothing by that name exists yet; the prices below are its first rows). The map already knows which roads reach an edge (`src/engine/cityLink.ts`), so "is the city linked?" needs no new rule.
 - Neighbour towns (2–4): role, population (growing toward a target), tax, mood (unfriendly / neutral / friendly); commuters in/out shown as a "cross-border commute" counter; **deals**: requests to buy spare capacity (power, water, sewage, garbage) for N days at about 2× base price with an answer deadline; Help/Decline.

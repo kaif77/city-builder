@@ -1,38 +1,55 @@
 {
   "requiresUtilities": true,
   "utilityUse": {
-    "powerPerResident": 0.06,
-    "powerPerJob": 0.05,
+    "powerPerResident": 0.02,
+    "powerPerJob": 0.017,
     "waterPerResident": 0.02,
     "waterPerJob": 0.015
+  },
+  "utilityWarning": {
+    "_note": "Owner decision 2026-12-28: say that a utility is nearly full before it is short. It is said again only after use has dropped below clearPercent.",
+    "nearFullPercent": 85,
+    "clearPercent": 80
+  },
+  "roadGap": {
+    "_note": "Owner request 2026-12-28: name the broken road that cuts a building off. Up to this many missing tiles count as a break; more is simply no road.",
+    "maxTiles": 3
   },
   "construction": {
     "minDays": 0.5,
     "maxDays": 2,
     "daysPerFloor": 0.1,
     "daysPerCell": 0.03,
-    "moveInDays": 1
+    "moveInDays": 1,
+    "refillSharePerDay": 0.08
+  },
+  "startPace": {
+    "_note": "Owner request 2026-12-28: homes appear a few at a time. Each zone type starts (basePerDay + shareOfWaiting x waiting plots) buildings a day, times a factor that runs from lowDemandFactor at no demand to 1 at full demand. Plots on the street go first, then the ones nearest the city's start; shuffleCells mixes the order a little.",
+    "basePerDay": 8,
+    "shareOfWaiting": 0.5,
+    "lowDemandFactor": 0.4,
+    "shuffleCells": 4
   },
   "types": {
     "homes": {
-      "low": { "nameKey": "building.name.house", "form": "house", "floors": 2, "residents": 5, "jobs": 0 },
-      "medium": { "nameKey": "building.name.townhouses", "form": "row", "floors": 3, "residents": 15, "jobs": 0 },
-      "high": { "nameKey": "building.name.apartments", "form": "block", "floors": 6, "residents": 40, "jobs": 0 }
+      "low": { "nameKey": "building.name.house", "form": "house", "floors": 2, "maxFloors": 3, "residents": 5, "jobs": 0 },
+      "medium": { "nameKey": "building.name.townhouses", "form": "row", "floors": 3, "maxFloors": 5, "residents": 15, "jobs": 0 },
+      "high": { "nameKey": "building.name.apartments", "form": "block", "floors": 6, "maxFloors": 10, "residents": 40, "jobs": 0 }
     },
     "shops": {
-      "low": { "nameKey": "building.name.cornerShop", "form": "shop", "floors": 1, "residents": 0, "jobs": 7 },
-      "medium": { "nameKey": "building.name.shops", "form": "shop", "floors": 2, "residents": 0, "jobs": 20 },
-      "high": { "nameKey": "building.name.mall", "form": "shop", "floors": 3, "residents": 0, "jobs": 70 }
+      "low": { "nameKey": "building.name.cornerShop", "form": "shop", "floors": 1, "maxFloors": 3, "residents": 0, "jobs": 7 },
+      "medium": { "nameKey": "building.name.shops", "form": "shop", "floors": 2, "maxFloors": 4, "residents": 0, "jobs": 20 },
+      "high": { "nameKey": "building.name.mall", "form": "shop", "floors": 3, "maxFloors": 5, "residents": 0, "jobs": 70 }
     },
     "offices": {
-      "low": { "nameKey": "building.name.studio", "form": "office", "floors": 3, "residents": 0, "jobs": 22 },
-      "medium": { "nameKey": "building.name.officeBlock", "form": "office", "floors": 5, "residents": 0, "jobs": 90 },
-      "high": { "nameKey": "building.name.officeTower", "form": "office", "floors": 10, "residents": 0, "jobs": 200 }
+      "low": { "nameKey": "building.name.studio", "form": "office", "floors": 3, "maxFloors": 5, "residents": 0, "jobs": 22 },
+      "medium": { "nameKey": "building.name.officeBlock", "form": "office", "floors": 5, "maxFloors": 7, "residents": 0, "jobs": 90 },
+      "high": { "nameKey": "building.name.officeTower", "form": "office", "floors": 10, "maxFloors": 12, "residents": 0, "jobs": 200 }
     },
     "industry": {
-      "low": { "nameKey": "building.name.workshop", "form": "workshop", "floors": 2, "residents": 0, "jobs": 8 },
-      "medium": { "nameKey": "building.name.factory", "form": "workshop", "floors": 3, "residents": 0, "jobs": 40 },
-      "high": { "nameKey": "building.name.plant", "form": "workshop", "floors": 3, "residents": 0, "jobs": 130 }
+      "low": { "nameKey": "building.name.workshop", "form": "workshop", "floors": 2, "maxFloors": 3, "residents": 0, "jobs": 8 },
+      "medium": { "nameKey": "building.name.factory", "form": "workshop", "floors": 3, "maxFloors": 4, "residents": 0, "jobs": 40 },
+      "high": { "nameKey": "building.name.plant", "form": "workshop", "floors": 3, "maxFloors": 4, "residents": 0, "jobs": 130 }
     }
   }
 }

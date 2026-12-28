@@ -17,9 +17,11 @@ import {
 } from './placedBuildings';
 import type { LotEdge } from './lots';
 import { industryPlacementRefusal } from './industry';
+import { supplyWarning } from './utilities';
 import { hasFrontage, zoneValue } from './zones';
 import { buildRefusal } from './ladder';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Placing a building from a card (P-3.5): the outline the player drags, every refusal the spec
@@ -66,6 +68,7 @@ export interface PlacementPlan {
   reasonVars?: Record<string, string | number>;
   /** Allowed, but worth saying: no road reaches this spot yet. */
   warningKey?: string;
+  warningVars?: Record<string, string | number>;
   /** The drag hit the card's largest legal outline. */
   atLimit: boolean;
 }
@@ -187,11 +190,10 @@ export function planPlacement(
 
   // Allowed. A spot with no street is legal and simply waits (spec §3).
   const reached = tiles.some((cell) => hasFrontage(world, cell.x, cell.z));
-  return {
-    ...plan,
-    allowed: true,
-    warningKey: reached ? undefined : 'msg.place.noAccess',
-  };
+  const warning = reached
+    ? supplyWarning(world, { x0: rect.x0, z0: rect.z0, x1: rect.x1, z1: rect.z1, typeId: card.typeId, capacity })
+    : { key: 'msg.place.noAccess' };
+  return { ...plan, allowed: true, warningKey: warning?.key, warningVars: warning?.vars };
 }
 
 /**
@@ -250,6 +252,7 @@ export function placeCommand(
     labelKey: 'cmd.place',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, cells, plan.price),
     do: () => {
       world.buildings = [...world.buildings, building];
       for (const cell of cells) world.addBuildingCell(cell.x, cell.z, card.nameKey, id);
@@ -652,6 +655,7 @@ export function stretchCommand(world: TerrainWorld, plan: StretchPlan): Command 
       }
       return { ok: true };
     },
+    canRedo: () => redoCheck(world, touched, plan.delta, building.id),
     do: () => {
       apply(after);
       cutTreesAt(world, plan.added);

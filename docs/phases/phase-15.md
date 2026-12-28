@@ -2,7 +2,7 @@
 
 > **CLAUDE-ONLY PHASE (owner rule, 2026-11-14):** only a Claude model may build or change the walk and drive modes in this phase (the rest of Phase 15 may use other models). Any other model must stop and tell the owner. See AGENTS.md, CLAUDE-ONLY PHASES. **Confirmed for 15B on 2026-11-19** (question #2: no hand-off).
 
-Status: **specs approved 2026-11-19 (owner: all recommended) — nothing built; waiting for the owner's "go".** Plan
+Status: **all of 15A and 15B built (walk and drive on 2026-11-21); waiting for the owner to play it and say "Approve phase 15".** Plan
 source: *Agent Build Spec — Original City Builder.md* section 11. The spec pass, the engine gaps and the 39 answers
 are in [`docs/reviews/phase-15-spec-pass.md`](../reviews/phase-15-spec-pass.md).
 
@@ -60,9 +60,9 @@ Step 5 added photo mode, the time-of-day options and reduced motion; its night w
 | Step | What | Status |
 | --- | --- | --- |
 | 1 | Seasons and weather: data, engine, effects, panel, save 26 | **done 2026-11-20, unreviewed by Claude** — rain/snow particles, wet roads and roof snow are built; the effects switch is in Settings; the season sun height, Tough × 1.25 and forced scenario weather are still open |
-| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | **done 2026-11-21, unreviewed by Claude** — save 27; tour buses and the rail/harbour/airport access terms are open |
-| 3 | Walk mode | Claude-only, not started |
-| 4 | Drive mode | Claude-only, not started |
+| 2 | Tourism: hotels, attractiveness, visitors, income cap, the Tourism tab | **done 2026-11-21, unreviewed by Claude** — save 27; the decorative tour buses were added the same day (one loop through the landmarks' roadside cells, up to three buses, off with the module); the rail/harbour/airport access terms are open |
+| 3 | Walk mode | **done 2026-11-21 (built by Claude)** — F3 / button, fly-down, clock pause, collision, cliff and stuck recovery, ambient people, comfort option, touch stick, footsteps; not built: tunnels have no real sidewalk geometry, no LODs; see `docs/reviews/phase-15b-walk-drive-for-claude-review.md` |
+| 4 | Drive mode | **done 2026-11-21 (built by Claude)** — picker with six cars and eight colours, kinematic follower over bridges / viaducts / tunnels, chase and bumper cameras, brake, reset, fall reset, edge turn-back, touch pedals, engine hum, traffic gives way; not built: tyre sounds, gamepad |
 
 ## Specs used in this phase
 
@@ -79,8 +79,8 @@ Every spec below must be **approved** before building starts and **tested** befo
 | [day-night](../specs/day-night.md) | approved — 15A polish |
 | [seasons-weather](../specs/seasons-weather.md) | approved 2026-11-19 — 15B |
 | [tourism](../specs/tourism.md) | approved 2026-11-19, built 2026-11-21 — 15B |
-| [walk-mode](../specs/walk-mode.md) | approved 2026-11-19 — 15B, Claude-only |
-| [drive-mode](../specs/drive-mode.md) | approved 2026-11-19 — 15B, Claude-only |
+| [walk-mode](../specs/walk-mode.md) | approved 2026-11-19, built 2026-11-21 — 15B, Claude-only |
+| [drive-mode](../specs/drive-mode.md) | approved 2026-11-19, built 2026-11-21 — 15B, Claude-only |
 
 ## Done when
 

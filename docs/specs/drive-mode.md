@@ -68,6 +68,8 @@ dependency), with slope following and a hard reset for falls; the six cars **reu
 with a colour choice rather than new models; the **walk ↔ drive switch is cut in v1** (two separate modes).
 `AGENTS.md` keeps drive mode **Claude-only**, so this is built by Claude, not handed off (questions #36–#39).
 
+**Build note (2026-11-21):** Built 2026-11-21 by Claude. See `docs/reviews/phase-15b-walk-drive-for-claude-review.md`. The car runs at half the shown speed (`speedScale` 0.5) so a 256 map is not crossed in seconds; F4 opens the picker. No tyre sounds, no gamepad, no LODs.
+
 ## 19. Variants
 
 | Car | Top speed | Handling |

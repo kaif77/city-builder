@@ -26,6 +26,10 @@ export interface ChainDef {
 }
 
 export interface ResourceDef {
+  /** How far from the footprint the resource may lie; 0 or missing means under it. */
+  reachTiles?: number;
+  /** Trees within reach that count as the resource (forest only). */
+  minTrees?: number;
   nameKey: string;
   terrain: string[];
   halfOutput?: boolean;
@@ -96,11 +100,29 @@ export function chainStateOf(world: TerrainWorld, id: ChainId): ChainState {
   return state.chains.find((chain) => chain.id === id) ?? state.chains[0];
 }
 
-/** True when at least one cell of the footprint carries the resource's ground type. */
+/** True when the footprint, or the ground within the resource's own reach, carries it. */
 export function resourceAt(world: TerrainWorld, cells: Array<{ x: number; z: number }>, resourceId: string): boolean {
   const resource = RESOURCES[resourceId];
   if (!resource) return false;
-  return cells.some((cell) => resource.terrain.includes(world.typeAt(cell.x, cell.z).id));
+  if (cells.length === 0) return false;
+  if (cells.some((cell) => resource.terrain.includes(world.typeAt(cell.x, cell.z).id))) return true;
+  const reach = resource.reachTiles ?? 0;
+  if (reach <= 0) return false;
+  const x0 = Math.min(...cells.map((cell) => cell.x)) - reach;
+  const x1 = Math.max(...cells.map((cell) => cell.x)) + reach;
+  const z0 = Math.min(...cells.map((cell) => cell.z)) - reach;
+  const z1 = Math.max(...cells.map((cell) => cell.z)) + reach;
+  for (let z = Math.max(0, z0); z <= Math.min(world.size - 1, z1); z += 1) {
+    for (let x = Math.max(0, x0); x <= Math.min(world.size - 1, x1); x += 1) {
+      if (resource.terrain.includes(world.typeAt(x, z).id)) return true;
+    }
+  }
+  if (!resource.minTrees) return false;
+  let trees = 0;
+  for (const tree of world.trees) {
+    if (tree.x >= x0 && tree.x < x1 + 1 && tree.z >= z0 && tree.z < z1 + 1) trees += 1;
+  }
+  return trees >= resource.minTrees;
 }
 
 /**

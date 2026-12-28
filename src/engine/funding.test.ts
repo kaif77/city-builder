@@ -133,14 +133,14 @@ describe('what a funding cut costs (P-5.3)', () => {
     street(world, 2, 6, 2);
 
     const full = payUpkeep(world);
-    // Plants: water tower 30 a day. Roads: five street tiles × 0.5 = 2.5.
-    expect(full.utilities).toBe(30);
+    // Plants: water tower 20 a day. Roads: five street tiles × 0.5 = 2.5.
+    expect(full.utilities).toBe(20);
     expect(full.roads).toBe(2.5);
 
     setFunding(world, 'utilities', 50);
     setFunding(world, 'roads', 50);
     const cut = payUpkeep(world);
-    expect(cut.utilities).toBe(15);
+    expect(cut.utilities).toBe(10);
     expect(cut.roads).toBe(1.25);
     expect(cut.buildings).toBe(full.buildings);
   });
@@ -163,8 +163,8 @@ describe('what a funding cut costs (P-5.3)', () => {
     setFunding(world, 'utilities', 40);
 
     const costs = fundingCosts(world);
-    expect(costs.utilities.base).toBe(30);
-    expect(costs.utilities.cost).toBe(12);
+    expect(costs.utilities.base).toBe(20);
+    expect(costs.utilities.cost).toBe(8);
     expect(costs.roads.base).toBe(2.5);
     expect(costs.roads.cost).toBe(2.5);
     // A service with no buildings yet costs nothing either way.

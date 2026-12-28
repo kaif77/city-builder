@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import balanceData from '../data/balance.json';
 import { demandFor, growCity } from './buildings';
-import { advanceBuildingLevels } from './levels';
-import { refreshLandValue, landValueReport } from './landValue';
+import { advanceBuildingLevels, topLevelOf } from './levels';
+import { landValueOf, refreshLandValue, landValueReport } from './landValue';
 import { advanceProgression, progressionOf } from './progression';
 import { advanceChronicle, chronicleOf, chronicleYear } from './chronicle';
 import { closeDay } from './budget';
@@ -141,8 +141,9 @@ describe('a sample city for fifty game years (P-5.8)', () => {
       expect(Number.isFinite(land.average)).toBe(true);
       expect(land.average).toBeGreaterThanOrEqual(0);
       expect(land.average).toBeLessThanOrEqual(balanceData.landValue.max);
-      // Level-up is out of the MVP (balance.json buildings.levels.enabled = false): everything stays level 1.
-      expect(world.buildings.every((building) => building.level === 1)).toBe(true);
+      // Upgrades are on (owner request 2026-12-28): the city did climb, and never past a type's own limit.
+      expect(world.buildings.some((building) => building.level > 1)).toBe(true);
+      expect(world.buildings.every((building) => building.level <= topLevelOf(building.typeId))).toBe(true);
       const progression = progressionOf(world);
       expect(progression.unlocked.length).toBeGreaterThan(0);
       expect(progression.stage).not.toBe('hamlet');
@@ -152,6 +153,42 @@ describe('a sample city for fifty game years (P-5.8)', () => {
       const lastDay = world.economy.history[world.economy.history.length - 1];
       expect(Number.isFinite(lastDay.population)).toBe(true);
       expect(Number.isFinite(lastDay.demand?.homes)).toBe(true);
+    },
+    120_000,
+  );
+});
+
+describe('the same city with every building at its top level (owner request 2026-12-28)', () => {
+  it(
+    'climbs to the top on the best ground, then stands still, with money and people inside the same ranges',
+    () => {
+      const ground = balanceData.landValue as { base: number };
+      const base = ground.base;
+      // Twice the most, so that a factory's smoke next door cannot pull a home below the top band.
+      ground.base = balanceData.landValue.max * 2;
+      try {
+        const world = sampleCity();
+        let atHundred = 0;
+        let net = 0;
+        for (let day = 1; day <= 200; day += 1) {
+          growCity(world, 1, { day, mode: 'classic' });
+          net = closeDay(world, day)?.net ?? Number.NaN;
+          refreshLandValue(world, day);
+          advanceBuildingLevels(world, 1, { day, active: () => true });
+          if (day === 100) atHundred = world.population;
+        }
+        const short = world.buildings.filter((b) => b.level !== (b.typeId === 'industry' ? balanceData.buildings.levels.industryLevelWithoutHighway : topLevelOf(b.typeId)));
+        expect(short.map((b) => `${b.typeId} level ${b.level} ${b.state} at ${b.x0},${b.z0} land ${landValueOf(world, b)}`)).toEqual([]);
+        expect(world.population).toBe(atHundred);
+        // Three times the people at the most: capacityPerLevel is half a building for each of four levels.
+        const homes = world.buildings.filter((building) => building.typeId === 'homes');
+        expect(world.population).toBe(homes.length * 15);
+        expect(net).toBeGreaterThan(0);
+        expect((world.treasury ?? 0) + net * DAYS).toBeLessThan(RULES.money.max);
+        console.info(`top levels: ${world.population} people, ${Math.round(net)} a day`);
+      } finally {
+        ground.base = base;
+      }
     },
     120_000,
   );

@@ -5,7 +5,7 @@ const thumbs: Record<string, string> = {
   housing: 'us-clapboard-home',
   shops: 'us-corner-diner',
   offices: 'us-main-street-office',
-  industry: 'us-machine-shop',
+  industry: 'us-plowland-farm',
 };
 
 test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help)', () => {

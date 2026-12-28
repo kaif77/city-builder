@@ -92,12 +92,16 @@ test('P-3.6 hunt: a street, homes, growth, a placed house, a bulldoze and undo',
   const grown = await world(page);
   expect(grown.zones).toBeGreaterThanOrEqual(30);
   expect(grown.buildings.length).toBeGreaterThan(0);
-  expect(grown.population).toBeGreaterThan(0);
+  // No power or water yet, so the homes stand empty (utilities rule, Phase 4).
+  expect(grown.population).toBe(0);
   await centerOn(page, row.x + 5, row.z + 2, 120, 0.5);
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'docs/reviews/img/p36-grown.png' });
 
   // Place a house beside them, then stretch it one cell wider.
+  // Aim lower first: the far edge of the map sits under the headline strip.
+  await centerOn(page, row.x + 3, row.z + 5, 200, 0.36);
+  await page.waitForTimeout(300);
   await page.keyboard.press('y');
   await page.getByTestId('place-card-cottage').click();
   await drag(page, await cellPoint(page, row.x + 1, row.z + 4), await cellPoint(page, row.x + 2, row.z + 5));
@@ -124,7 +128,6 @@ test('P-3.6 hunt: a street, homes, growth, a placed house, a bulldoze and undo',
   await page.waitForTimeout(1200);
   await page.getByTestId('speed-pause').click();
   const after = await world(page);
-  expect(after.population).toBeGreaterThan(0);
   expect(after.buildings.filter((b) => b.cardId === 'cottage')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
@@ -137,7 +140,9 @@ test('P-3.6 hunt: a phone can zone, grow and place', async ({ page }) => {
   await page.getByTestId('speed-pause').click();
   const row = await freeRow(page, 6);
   if (!row) throw new Error('no free row');
-  await centerOn(page, row.x + 3, row.z + 2, 150, 0.3);
+  // The guide's card and the tall bar share a phone with the map: hide the one, aim under the other.
+  await page.getByTestId('tutorial-hide').click();
+  await centerOn(page, row.x + 3, row.z + 2, 150, 0);
 
   await page.keyboard.press('t');
   await page.getByTestId('road-card-street').click();
@@ -145,6 +150,8 @@ test('P-3.6 hunt: a phone can zone, grow and place', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.keyboard.press('y');
   await expect(page.getByTestId('place-card-cottage')).toBeVisible();
+  // Tapping the card folds the panel on a phone, so the ground is in reach.
+  await page.getByTestId('place-card-cottage').click();
   await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 2, row.z + 2));
   await expect(page.getByTestId('toast')).toContainText('placed');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

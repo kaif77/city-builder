@@ -1,5 +1,826 @@
 # Decisions
 
+## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
+
+Owner request: snow falls from time to time and there is no calendar. The game knows the month and season, and snow falls only in
+December, January and February, but the player sees only a day number. In the play-test the first snow (Day 49) left 31 buildings
+dark with no warning (finding 120). No code changed yet.
+
+**Approved by the owner**
+
+- **A new city starts on 1 March**, not 1 January, so a new player gets nine calm months before the first winter.
+- **The forecast looks 5 days ahead.**
+- **Build order:** the date, the forecast and the warning first; then the calendar and the snow spells.
+
+**The rest of the approved design**
+
+1. **A real date** in the top bar: "18 February, winter", not only "Day 49".
+2. **A small calendar**, opened from the date: the year, the four seasons, and what is coming (events, loan payments, cemetery space).
+3. **The forecast says what it means:** "Snow in 2 days: homes will need about 70 MW more, and you have 45 spare." The last two of the
+   five days say "likely".
+4. **Snow comes in spells** of two to four days, a few times each winter, not as single odd days.
+5. **Every season asks for something.** Winter: more power use and slow roads. Spring: rain that clears smoke. Summer: more visitors
+   and sun. Autumn: storms and fog.
+6. **Different weather in every new city.** Today `defaultWeather` gives every city the same seed (12345).
+
+Every number (start date, days ahead, length and number of spells, season effects) goes in the data files with a short note.
+
+**Tests needed:** the date on the first and last day of each month and over a new year; a forecast that comes true; "likely" days that
+may change; the warning with and without enough spare power; spells only in winter and never on a tropical map; two new cities with
+different weather; the same city with the same weather after a reload; weather switched to "only a look"; old saves; and phone width.
+
+**For the builder to settle first**
+
+- Old cities keep their own day and season. Only new ones start on 1 March.
+- Loans, scenarios, seasonal goals and the day number in messages count from Day 1. Check each before moving the start.
+- Whether 5 days is long enough to build each power plant. If not, the warning should suggest something quicker.
+- Skipping several days rolls the weather once today; a forecast that has been shown must still come true then.
+- The season effects in point 5 that do not exist yet need numbers approved by the owner.
+
+## 2026-12-28 — Smooth up to 50,000 residents (targets approved, NOT measured or built)
+
+Owner request: the game must stay fast up to 50,000 residents. The present bar is 3,000 buildings and says nothing about residents.
+The play-test city reached 31,183 with no slowdown noted, but its speed was not measured. No code changed yet.
+
+**Approved by the owner**
+
+- **50,000 is a promise, not a limit.** A city may grow past it; smooth play is only promised up to there.
+- **Phones are promised 25,000.**
+- **Measure right after the service-building click bug**, before the new designs, so there are numbers to compare with.
+
+**The targets**
+
+| What | Target |
+|---|---|
+| Cities to test | 10,000, 25,000 and 50,000 residents |
+| Kinds | one mostly high-rise, one mixed with about 5,000 buildings |
+| Normal laptop | 60 frames a second |
+| Phone, simpler graphics | 30 frames a second, up to 25,000 |
+| The midnight pause | under 0.1 seconds |
+| Opening a saved city | under 5 seconds |
+
+**The order of work:** measure; fix the repeated searches; spread the midnight work over several moments if it is still slow; add an
+automatic test, which every later design has to pass (wear, fire, animations and messages all add work).
+
+**A likely cause, read from the code and not measured:** the daily sums look a building up with `world.buildings.find` once for every
+home (`education.ts`, `population.ts`), and `sickInBuilding` in `health.ts` searches the health list the same way. Twice the buildings
+can then be about four times the work.
+
+**For the builder to settle first**
+
+- `perf-budgets.json` allows a day's work 300 ms on a 256 map and 450 ms on 384, with 3,000 buildings. 0.1 seconds is much stricter:
+  say how it is reached (less work, or split up) before changing those numbers.
+- Which map the 5,000-building city stands on, and which computer and phone count as "normal".
+- The results of a day must not change when its work is split up or made faster. Compare a city day by day, before and after.
+
+## 2026-12-28 — Animations that tell you something (design approved, NOT built)
+
+Owner request: improve the animations, and keep the numbers easy to change. The game already has walkers, cars, chimney smoke, sway,
+demolition dust and turning wind turbines. No code changed yet.
+
+**Approved by the owner**
+
+- **Group 1 first**, buildings that react; then groups 2 and 3.
+- **Short and calm:** under about 1 second for a building, so a big city does not flash everywhere.
+- **Animations keep their normal speed at 4x.**
+- **Every number is easy to change later:** all in `src/data/motion.json` with a short note.
+
+**The groups**
+
+1. **Buildings that react.** Going up: a crane and rising floors, then a small bounce. Levelling up: a short sparkle and a new floor
+   sliding in. In trouble: lights dim without power, and a closed building goes dark.
+2. **Services at work.** A fire engine drives to the fire and sprays water; an ambulance collects ill people; a rubbish truck stops at
+   homes; children walk to school in the morning; a small, quiet procession goes to the cemetery.
+3. **A city that feels alive.** People gather in parks and at events; shops are busy by day; windows light up one by one in the
+   evening; money and approval changes float up briefly where they happen.
+
+**Keeping it smooth:** far-away animations switch off, a limit on how many run at once, less on Low graphics, off with Reduced motion.
+Everything drawn is our own and recorded in `docs/ASSETS.md`.
+
+**Tests needed:** each one starts and ends; many at once stay inside the limit; pause; 4x; a building removed halfway through; Low
+graphics and Reduced motion; loading a city must not replay them all; and the frame rate with 3,000 buildings (60 a second).
+
+**For the builder to settle first**
+
+- "Lights flicker" was suggested to the owner. Make it a slow dimming: fast flashing can harm people with photosensitive epilepsy.
+- A building can finish in under a minute at 4x, so the crane must also look right when it is cut short.
+- Vehicles in group 2 are for show. They must not change when a fire is reached or how full a service is.
+- Check what `docs/specs/buildings.md` §6 already asks for and what of it is built, before adding anything.
+
+## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, NOT built)
+
+Owner idea: a cemetery has limited space, new space comes with time, and the player is told when it runs short. The owner asked for one
+idea of its own for every kind of building. No code changed yet.
+
+**Approved by the owner**
+
+- **A cemetery starts with 20 spaces and gains one every 5 days.** This replaces the 3,000 plots. Tune it after a play-test.
+- **Build cemetery, power and school first.** The rest wait and are added one at a time.
+- **Every number must be easy to change later:** all of them in the data files with a short note, none in code.
+
+**The cemetery**
+
+- At the present death rate (0.8 % a year) this keeps up with about 9,000 people; in a bigger city it slowly fills.
+- At 5 spaces left it warns, with the days left at the present pace. When full it stays under "Needs you now".
+- Choices: build another, extend it, add a crematorium, or close it as a memorial park (already in the game).
+
+**The other ideas**
+
+| Building | Idea |
+|---|---|
+| Power (first group) | store spare power for snowy days |
+| School (first group) | classes fill up: bigger classes, cheap but slower, or a new school |
+| Clinic, hospital | winter flu: pay for extra staff or accept longer waits |
+| Police | choose the focus: homes, shops or factories |
+| Fire station | safety visits: one district has fewer fires this month |
+| Park | hold an event: happier neighbours, but noise and traffic that day |
+| Bus line | crowded at rush hour: add buses or raise the fare |
+| Water | dry summers lower the river: save water or build wells |
+| Rubbish | a full landfill can become a park, but a new one is needed |
+
+- They appear now and then, never all at once. Ignoring one leaves the building working as today. A full cemetery is the exception:
+  it takes nobody until there is space.
+
+**Tests needed for the cemetery:** filling, a space opening, the warning at 5, full, each of the four choices, two cemeteries sharing,
+a closed one, old saves with more than 20 used plots, save and load, and the 50-year city test.
+
+**For the builder to settle first**
+
+- Spaces and cover are two numbers now: "serves about 10,000" (City needs) is how many people it reaches, 20 is its space.
+- Old saves: a cemetery that already holds more than 20 must not be full and complaining the moment the city loads.
+- Power storage was left out of version 1 (`power.md`). The owner has now chosen it, so that spec needs updating before it is built.
+- Power and school need their own full rules and numbers, approved by the owner, before they are built.
+
+## 2026-12-28 — City needs: people ask for the necessary buildings (design approved, NOT built)
+
+Owner request, after play-test finding 109: a city of 27,000 had no cemetery, it cost 0.2 approval, and nothing had asked for one. No
+code changed yet.
+
+**Approved by the owner**
+
+- **People ask, the game never forces.** The player may refuse and live with lower approval.
+- **At most 4 approval points for each missing need, and 10 in total.**
+- **A cemetery serves about 10,000 people** (now about 3,000), so it is a decision and not a chore.
+
+**The rest of the approved design**
+
+- A **City needs** list, green, amber or red, each row with a Show button. Asked for from:
+
+| Need | Residents |
+|---|---|
+| School, clinic | 500 |
+| Police, fire | 1,000 |
+| Cemetery, park | 2,000 |
+| High school | 3,000 |
+| Bus line | 5,000 |
+
+- **Pressure rises slowly:** first a resident asks in City talk; after 5 days it is under "Needs you now"; after 10 days approval falls
+  by 1, then slowly to 4. Once built, the loss goes over 2 days and a resident says thank you.
+- **Each need should be worth having**, not only a way to avoid a loss.
+
+**Tests needed:** each need just below and at its size; each step of the pressure; the limit of 4 and of 10; building it, and losing it
+again; one that exists but does not reach the homes; refusing for a long time; old saves, which must start at the first step; the
+10,000 cemetery places; save and load; and the 50-year city test.
+
+**For the builder to settle first**
+
+- **No double charge.** Missing police and clinics already lower approval through crime and illness. Decide which of the two counts.
+- What makes a row amber: how much of the city has to be reached.
+- The cemetery card says 3,000 plots, which is also what it covers. Raising it changes how long it takes to fill.
+
+## 2026-12-28 — Low approval slows growth (design approved, NOT built)
+
+Owner request: past about 7,000 residents the game felt like only building and decorating. Partly a repair: `approval.md` §1 says
+approval "drives growth", but the homes demand sum in `population.ts` never reads it. No code changed yet.
+
+**Approved by the owner**
+
+| Approval | New people moving in |
+|---|---|
+| 60 % or more | 10 % faster |
+| 45 to 59 % | normal |
+| 35 to 44 % | half speed |
+| 25 to 34 % | quarter speed |
+| below 25 % | almost nobody |
+
+- **45 % is the line** where growth slows.
+- **Casual is milder:** never below half speed. The other difficulties use the whole table.
+
+**The rest of the approved design**
+
+- It starts at 2,000 residents.
+- Nobody is forced to leave, so a city can always recover.
+- It reads a 3-day average, so one bad day changes nothing.
+- The game says it: "Growth is at half speed because approval is 42 %", with a link to the "Raise your approval" list.
+
+**Tests needed:** each row and both sides of each line; 1,999 and 2,000 residents; Casual at 20 %; one bad day; a slow city that
+recovers; the message and its link; save and load (the average must survive); and the 50-year city test.
+
+**For the builder to settle first:** whether it slows the homes demand bar or the moving-in itself, not both; and how "almost nobody"
+fits the approved 10 % floor on homes demand, which stays.
+
+## 2026-12-28 — A City bond that fits the city (design approved, NOT built)
+
+Owner request, same reason. Play-test findings 66, 70 and 71: one click gave 1,000,000 Coins at 10,000 residents and ended every
+money decision, and up to three bonds could be open. No code changed yet.
+
+**Approved by the owner**
+
+- **The bond lends 20 days of income**, up to 1,000,000 (now always 1,000,000).
+
+**The rest of the approved design**
+
+- Paid back over 120 days (now 365), at the same 6 %.
+- One bond at a time. The three smaller loans do not change.
+- Income is the 7-day average, so one lucky day does not count.
+- Bonds already open in a saved city keep their own terms.
+- Borrowed money does not earn the "Deep Pockets" badge.
+- The same on every difficulty; Tough keeps its two extra interest points.
+
+**What to expect (worked out, not measured):** the play-test city could have borrowed at least about 350,000 at 10,000 residents and
+paid about 3,100 a day; 1,000,000 needs an income of about 50,000 a day.
+
+**Tests needed:** the amount from a steady and a jumping income; the limit; a second bond refused with a reason; an old save with one
+and with three bonds; the daily payment; the badge with and without debt; Tough; and the 50-year city test.
+
+**For the builder to settle first:** a small income could make the bond smaller than the 300,000 loan, so say what the card shows then.
+
+## 2026-12-28 — Utilities wear out: repair or replace (design approved, NOT built)
+
+Owner request: when a utility fails, the player repairs or rebuilds it. Nothing in the utilities wears out today. No code changed yet.
+
+**Approved by the owner**
+
+| Condition | From about | Effect | Repair costs |
+|---|---|---|---|
+| Good | new | works fully | nothing |
+| Worn | 60 days | works fully, small sign | 10 % of its price |
+| Poor | 90 days | makes 25 % less | 25 % |
+| Broken | 120 days | stops | 50 %, or rebuild |
+
+- These times and prices are the starting values, to be tuned after a play-test.
+- **Automatic repair is off at the start.** The game offers it at the first repair. It costs a little more.
+- **Only utilities wear out**: power plants, water, treatment plants and landfills. Not roads, services, homes or workplaces.
+
+**The rest of the approved design**
+
+- Running nearly full wears a plant faster; room to spare makes it last longer.
+- **Repair or replace:** a better plant can go on the same spot for the difference in price, if it fits.
+- **Repair all worn**, one button, with the total price shown first.
+- Plants never all break at once, and nothing wears out below 1,000 residents.
+- After a fire or disaster, one **Rebuild** button puts the same building back for half its price (`disasters.json`, `rebuildShare`
+  already holds that half; grown buildings have their own price there).
+- The signs and the Broken warning use the approved message design ("Needs you now", then "Fixed today").
+
+**Tests needed:** each condition and what it does; wear at low and high use; repair at each step; replace that fits, does not fit or
+cannot be paid; repair all; automatic repair on, off and without money; two plants built the same day; under 1,000 residents; old
+saves, whose plants must not all be old at once; undo; save and load; Rebuild after a fire; and the 50-year city test.
+
+**For the builder to settle first:** what automatic repair adds to the price (10 % suggested), how much faster a full plant wears,
+and whether a landfill loses space or only daily intake when Poor. 60 days are about 2 real hours at 1x and 30 minutes at 4x, so
+the 52-day play-test city would have seen no wear at all. Check that this is not too late to matter.
+
+## 2026-12-28 — Growing cities need more care (design approved, NOT built)
+
+Owner request: smoke should make people ill, higher levels should raise fire risk and need more fire stations nearby, without making
+the game too hard. No code changed yet.
+
+**Approved by the owner**
+
+- **Fire risk rises with level:** x1 / 1.15 / 1.3 / 1.5 / 1.7 for levels 1 to 5. Today level makes no difference.
+- **A fire station near halves the risk.** So a covered building is at 0.5 / 0.58 / 0.65 / 0.75 / 0.85 of today's risk, never above it.
+- **Extra troubles for now: rubbish and crime only.** Traffic from busy shops is left out.
+
+**The rest of the approved design**
+
+- "Near" is about 1 km. It is not the station's whole reach (2 to 3 km), so a big city needs stations spread out.
+- **Smoke and illness:** the strength stays. A home in smoke gets a sign, and its card names the cause.
+- **Rubbish:** higher levels make more of it, so trucks need planning.
+- **Crime:** unemployment already raises it (`crime.json`, weight 35). Do not add it twice; say it plainly in the Police panel and tips.
+- **Never too harsh:** nothing new below 1,000 residents, a warning first with time to act, one new kind of trouble at a time, a cheap
+  fix for each, and fire does not spread from building to building where a station is near.
+
+**Tests needed:** fire risk at each level with and without a near station; a station inside its reach but not near; no spread where
+covered; nothing new below 1,000 residents; rubbish per level; and the 50-year city test.
+
+**For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
+more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
+
+## 2026-12-28 — Choices that make the player think (design approved, NOT built)
+
+Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
+taxes are never worth it, so the trade is not felt). No code changed yet.
+
+**Approved by the owner**
+
+- **Order: parts 1 and 3 first**, then 2, and 4 last because it is the biggest.
+- **Tips show the gain as small, medium or large**, not as a number. This changes the "Raise your approval" list below.
+- **Ignoring a city decision has a mild result**, after 3 game days.
+
+**The rest of the approved design**
+
+1. **Tips give choices.** A tip explains the problem and offers two or three ways to fix it, each with its good and bad side. Example,
+   a jammed avenue: widen the road (quick, dear, some homes go), add a bus line (cheap to build, costs every day), or shops near
+   homes (fixes the cause, slow, needs land).
+2. **City decisions.** Every 5 to 7 game days somebody asks for something with no perfect answer, and the results come days later.
+3. **Problems seen coming.** "This avenue will be full in about 3 days." Acting early is cheap, waiting costs more.
+4. **Districts that want different things.** Families want schools and quiet, workers short drives, richer residents parks.
+
+**Fairness:** the main effects are shown before the choice, no single click ruins a city, and a relaxed setting makes decisions rarer.
+
+**Tests needed:** every tip has at least two real options where the game has them; each option's stated good and bad side really
+happens; a forecast that comes true and one the player prevents; each answer to a decision, and no answer; save and load with a
+decision open; the relaxed setting; and the 50-year city test.
+
+**For the builder to settle first:** where small, medium and large begin; and the 3 days, which are about 6 real minutes at 1x but
+only 90 seconds at 4x, so an open decision must be hard to miss. Parts 2 and 4 need their own full specs before they are built.
+
+## 2026-12-28 — Health cover lowers illness (design approved, NOT built)
+
+Owner decision, after play-test finding 124: hospitals never made anyone better. It replaces the Phase 6 decision "Treatment is
+coverage, not a cure". The approved spec already says clinics keep people healthy (`health.md` §1) and that treated people recover.
+No code changed yet.
+
+**Approved by the owner**
+
+- **Cover halves illness** in a building: the ill share is multiplied by 0.5, worked out before the 25 % limit.
+- **Clinic, medical centre and hospital treat equally well.** Bigger ones only reach more people.
+- **No extra approval bonus for being treated.** Fewer ill people already raises approval.
+
+**The rest of the approved design**
+
+- Covered people recover twice as fast (10 % of a building's people a day instead of 5 %). Falling ill keeps its speed.
+- It never removes illness, so smoke, dirty water and rubbish are still worth fixing.
+- Only buildings with a place are treated; a full clinic misses the farthest first. A clinic that is closed or without power or
+  water treats nobody, and low funding means fewer places. All of this is the shared cover rule, not a new one.
+- Buildings without cover do not change, and the 7-day leaving rule stays.
+- The health panel says how many are ill, how many are being treated, and the main cause.
+- Both numbers (0.5 and the recovery speed) belong in the data files.
+
+**What to expect:** about +1 approval in a city with 7 % ill (worked out, not measured). The approval tip should call it a small
+gain and name the cause first.
+
+**Tests needed:** each cause with and without cover, the 25 % limit, a full clinic, one without power, low funding, recovery speed,
+save and load, and the 50-year city test.
+
+**For the builder to settle first:** ill people are rounded per building, so half of a small number in a small home may not show.
+
+## 2026-12-28 — A "Raise your approval" list (design approved, NOT built)
+
+Owner request: put every recommendation for raising approval in one list, so players know what they can do. Today the Approval card
+has one fixed line per reason (`en.json`, `approval.fix`), whatever the city's real cause. No code changed yet.
+
+**Approved by the owner**
+
+- **It lives in the Approval card**, with a link from City talk.
+- **A tip never does the work.** It shows the place and opens the right tool or tab; the player builds.
+- **Each tip shows its cost and expected gain.** Changed the same day: the gain is small, medium or large, not a number, and a tip
+  offers choices (see "Choices that make the player think").
+
+**The rest of the approved design**
+
+- Biggest gain first, at most 5, then "See all".
+- Tips come from the city's real cause and name the place: illness from smoke says "clear the smoke", not "build a clinic".
+- Only what the player can do now. Something locked says when it unlocks.
+- A cost that cannot be known says "varies".
+- A finished tip turns green and shows the real gain as a number ("Done: +6"), so the player learns what worked.
+- When nothing is wrong, it says so and suggests one thing to improve next.
+
+**Fix with it:** the illness line says "Build a clinic", but health cover does not lower illness (play-test finding 124). The owner
+chose to change the health rule: see "Health cover lowers illness".
+
+**Tests needed:** one tip per approval reason, with its real cause; the order; the limit of 5; a locked item; the gain shown against
+the gain measured after doing it; a finished tip; a city with no complaints; and phone size.
+
+**For the builder to settle first:** how the gain is worked out (it should reuse the approval sum, not a second copy), and how a
+real gain is measured when several things change on the same day.
+
+## 2026-12-28 — Messages a player can keep up with (design approved, NOT built)
+
+Owner request: there are too many notifications and they go too fast to read. Partly a repair: `city-info-feed.md` already asks
+for 20 seconds a card and for extra cards to wait their turn. Today a card's time runs on the game clock (about 5 seconds at 4x),
+only the newest 3 are shown, and a new pop-up replaces the last one. No code changed yet.
+
+**Approved by the owner**
+
+- **News cards stay 20 real seconds and pop-ups 6** (long ones up to 10), at every game speed.
+- **Serious warnings do not slow the game** by default. A setting, off at first, drops it to 1x.
+- **Build parts 1 and 3 first**, then 2 and 4.
+
+**The rest of the approved design**
+
+1. **Real clock.** The timer stops while the game is paused or the mouse is over the message.
+2. **Queue and combine.** A pop-up waits for the current one, up to 5 in line; past that the oldest small ones go to the news list.
+   The same problem in several places is one message ("3 homes have no water") whose Show button steps through them. Replies to the
+   player's own click appear at once.
+3. **Serious warnings stay** until closed or fixed, and clear themselves when fixed. At most 3 show, worst first, then "2 more". One
+   that was closed returns after 2 game days if the problem is still there. Serious means: no power, water or sewage, people leaving,
+   fire or disaster, running out of money, a sudden approval drop.
+4. **Small news goes straight to the list**, with only a number on the news button. It counts unread posts; opening the list clears it.
+
+For all four: a message never covers an open panel and never blocks a click on the map. Every number belongs in the data files.
+
+**Tests needed:** reading time at 1x and 4x, pause and mouse-over, ten messages at once, combining repeats, a warning that clears
+when fixed and one that returns, the unread number, the 1x setting, clicks beside a message, and phone size.
+
+**For the builder to settle first:** how long a pop-up's text must be to earn more than 6 seconds.
+
+### Addition, same day: one sorted panel, "City talk" (design approved, NOT built)
+
+Owner request: sort the messages well, show fixed problems as resolved, and make what residents say pleasant to read. It adds to
+the four parts above and changes none of them. The panel has three parts, in this order.
+
+**Approved by the owner**
+
+- **Drawn faces for residents** instead of initials: simple, original, recorded in `docs/ASSETS.md`.
+- **About one resident post every 30 real seconds**, fewer on Quiet and more on Chatty.
+- **It starts as a small button** with a red number for open problems, and opens on a click.
+
+**The rest of the approved design**
+
+1. **Needs you now.** Worst first, then the longest-lasting. One row per problem, with how to fix it and a Show button.
+2. **People are saying.** Newest first, happy and unhappy posts mixed. Posts come only from things that really happened, and say
+   where the person lives or works. Similar posts fold into one ("60 people feel the same"). At least 20 residents, each with several
+   ways of saying things; today there are 3.
+3. **Fixed today.** A solved problem turns green, says "Resolved" with the time, and moves here. It leaves after one game day but
+   stays in the history. Only a real fix counts: closing a warning does not. A resident sometimes says thank you.
+
+**Build order:** parts 1 and 3 of this panel first, then the residents. It goes with the first half of the message work.
+
+**Tests needed:** the sort order, one row per problem, a fix that moves the row and one that comes undone, closing without fixing,
+the day limit, the red number, posting pace at 1x and 4x and on each setting, folding similar posts, an empty panel, and phone size.
+
+**For the builder to settle first:** the unread number (part 4 above) and the red problem number must not look alike, and what
+Quiet does to resident posts, since `city-info-feed.md` says Quiet shows only warnings.
+
+## 2026-12-28 — Homes on better land pay more tax (design approved, NOT built)
+
+Owner decision, after finding that buildings and decorations never let the city earn more per person. The approved specs already
+ask for it (`population-demand.md` §19, `land-value.md` §2), but `budget.ts` never reads the wealth band. No code changed yet.
+
+**Approved by the owner**
+
+- **A smooth rise, not steps.** Homes tax is multiplied by 1.0 up to land value 40, rising in a straight line to 1.2 at 86 and
+  above (50: +4 %, 63: +10 %, 70: +13 %). It replaces the 1.0 / 1.1 / 1.2 steps for tax only; the Townsfolk bands stay. Reason: the
+  first step starts at 70, and a home away from water usually reaches about 63.
+- **+20 % is the most**, the number already approved.
+- **Decorations keep their land value** (+5 at most, about 2 % more tax). Look at it again after a play-test.
+
+**The rest of the approved design**
+
+- Homes only. Shops, offices and industry do not change. It never goes below the normal tax.
+- Approval still reads the tax rate alone, so the bonus costs no approval.
+- It follows the daily land value, so smoke, crime and rubbish lower it.
+- The home's card shows it ("Good area: +10 % tax") and the Budget shows the day's total. Card and books use the same sum (`taxOf`).
+- The three numbers (40, 86, 1.2) belong in the data files.
+
+**Tests needed:** each land value above, below 40 and over 86; the bonus falling when smoke arrives; card and Budget agreeing;
+other zones unchanged; and the 50-year city test, because every city earns a little more.
+
+**For the builder to settle first:** what a building card promises before it is placed (`expectedEarnings` has no land value yet).
+
+## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (design approved, NOT built)
+
+Owner decision, after having to bulldoze homes by hand to get a higher density. It replaces the 2026-11-16 rule
+("wrong zone" is abandoned after 7 days) **only for homes painted with another homes density**. No code changed yet.
+
+**Approved by the owner**
+
+- **Residents leave the city when work starts on their own home**; new people arrive later through the usual move-in.
+- **It is free**, like all zoning.
+- **10 % of the marked homes start a day**, at least 1. Count it from the homes marked in that stroke, rounded up, so 24
+  homes start over 8 days. The number belongs in the data files.
+
+**The rest of the approved design**
+
+- A marked home keeps its people, tax and services and shows "waiting to be rebuilt". It does not decline or get abandoned.
+- Before the click, the label gives the homes to rebuild, the people who will move out, and the room before and after.
+- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full.
+- A new building that needs a bigger plot waits until the marked neighbours on that plot can go too.
+- Painting the old density back, or undo, frees every home that has not started.
+- Going denser, a home that already holds as many people as the new one would at level 1 is left alone.
+- High to low works the same way, with a warning that room will be lost.
+- Homes to another zone type, and de-zoning, keep the 7-day rule, but warn before the click.
+
+**Tests needed:** every density change, waiting on demand and on each utility, bigger plots, painting back, undo, and save
+and reload halfway through.
+
+**For the builder to settle first:** what counts as "low" demand, and what zone a home that is left alone stands on, so it
+is not marked again.
+
+## 2026-12-28 — Seven working rules changed (AGENTS.md)
+
+Owner: "Approve all seven". What each one replaces and gives up: `docs/plans/agents-rules-draft.md`.
+
+- **Any model may build; a different model reviews.** Ends the Claude-only phases and their exceptions. Older specs, plans and
+  prompts that still say "Claude-only" are out of date on that point.
+- **Small fixes** need a failing-then-passing test and one line of notes, not a new spec.
+- **One "yes" covers a listed group of commits.** Push, amend, merge and tag each need their own.
+- **A fair play-test** to 5,000 residents, without the developer panel, before a phase or large group of fixes is done.
+- **PROGRESS.md keeps about two weeks.** Older entries go to `docs/progress-archive/`. Not moved yet.
+- **Reference comparison** only for new features or when the owner asks.
+- **Every bad number says why, where and what to do.**
+
+## 2026-12-28 — Zones grow the catalogue's own buildings
+
+Owner request: "the zone building looks like boxes ... compare the zone buildings in cityrt and check do they build the existing design or
+new for zones ... and do the same for our game". Replaces the "own light shapes" part of the entry "Zoned homes get porches" below.
+
+- **The reference reuses its catalogue.** Four buildings checked, all ordinary Housing cards (`docs/reviews/zoning-growth-vs-reference.md`).
+- **Ours now does too.** `src/data/zoneModels.json` lists which models grow on each zone and density, 31 in all: 20 approved
+  ones and 11 new. `homeShapes.ts` and `workShapes.ts` are gone.
+- **A plot is filled along its street**, model beside model, because plots run from 1×1 to 4×4 and models come in a few sizes. The ground
+  behind is a garden for homes and a marked car park for the rest (`zoneModels.ts`).
+- **11 new small and mid-size models**, needed so that every plot can be filled: `infillHomes.ts`, `infillWork.ts`. **Not approved yet, owner to confirm**
+  from `docs/reviews/img/zone-models-sheet.png` and `zone-models-sheet-2.png` (`building-catalog.md` asks for a sheet per model). They have no card, so they grow but cannot be placed by hand.
+- **Colours change per building**, picked by its id, so nothing is saved and old cities change their looks on loading. Other city styles
+  move them half way to their own colours (`styleShare`, assumed).
+- **Drawn as shared copies in four detail levels** (`cityModels.ts`). Far or crowded views use lighter versions; no building is left out. Limits per graphics
+  preset are in `zoneModels.json → detail` (assumed). 2,841 buildings (5,040 models): 60 frames a second at every zoom tried on the owner's Mac.
+- **Levels keep their additions** (`levelLook.ts`), now standing on the largest model of the plot.
+- **Stretched or re-floored hand-placed buildings still use the simple shape.** Unchanged, not part of this request.
+
+## 2026-12-28 — Upgrades switched on, automatic
+
+Owner: "Switch on automatic", with the balance retested and each level looking different. Replaces the decision of 2026-11-20.
+
+- **Zoned buildings only.** A placed building keeps the model and capacity its card promised.
+- **A few days apart.** A level takes 3 days plus 0 to 6 of the building's own (`growthSpreadDays`), so a street does not change at once.
+- **Levels can be lost** after 14 days without the building's needs, and now also after 14 days on ground too poor for the level
+  (`buildings.md` §20).
+- **Industry follows its own rule.** Its smoke takes its land value to 0, so it could never pass level 2. As `buildings.md` §19 says, level 3
+  asks for a highway within 1 km (`industryHighwayMeters`).
+- **Not built from the §19 table:** separate needs for schools, parks, transit, customers and educated workers. They count only through
+  land value. Buying an upgrade early is not built either.
+- **Looks** (`src/render/levelLook.ts`): 2 painted corners and flower beds, plus a sign, roof garden or vents; 3 stone foot, lamps, and a
+  balcony, solar panels, flags or water tower; 4 (homes) turret or top storey; 5 (homes) second turret, or crown and mast.
+- **Told once.** The notice appears the first time the city reaches a level. A building's card shows its level and what it waits for.
+- **Balance, 50 years, sample city:** 1,320 people and 7,745 a day (all level 2), against 825 and 5,949 with upgrades off. Steady from about day 30.
+  With every home at level 5: 2,475 people and 6,400 a day. More people need more power, water, sewage and garbage room.
+- **`hash01` has its own file:** the new shapes had joined an old import loop, and the built game stopped at start-up. Unit tests did not see it.
+
+## 2026-12-28 — The detached house lights its back and side windows
+
+Owner request: "back and side windows of the detached house only, varied per house". From behind, a full and powered house looked dark.
+
+- **Each placed detached house lights its own mix** of its ten back and side windows, about half of them, one by one after dusk.
+  The mix is worked out from the house's id, so it is the same every night and nothing is saved.
+- **Every one of those three walls has at least one lit window.** The front and the porch lamp are unchanged.
+- **Empty, abandoned or unpowered houses stay dark**, as before. Other placed buildings are unchanged.
+- A wall in a model is marked with `userData.variedLights`; `houseWindow` in `nightLights.ts` decides. `buildingModels.ts` may import
+  only types from `nightLights.ts`: a real import makes a loop that crashes the game while it loads, and unit tests do not see it.
+
+## 2026-12-28 — Zoned homes get porches, doors, garages and gardens
+
+Owner request: "make the zoned homes look better like the placed ones and enable upgrade options later".
+
+- **(Replaced the same day, see "Zones grow the catalogue's own buildings".) Our own light shapes, not the placed models** (`src/render/homeShapes.ts`). A placed model has 2,400 to 4,500 triangles and fits
+  two plot sizes; a grown home has about 215 to 250 and fits every plot from 1×1 to 4×4. The home's own number picks its look.
+- **A finished home is kept, not worked out again** on every change in the city. Redrawing 3,000 buildings takes 0.19 s, was 0.77 s.
+- **A plot faces its own street** (`lots.ts → frontageOf`). A road tile at the plot's corner used to win, so homes on north–south
+  streets were turned sideways. Homes in older saves are turned when the city loads; hand-placed ones keep their side.
+- **Marker and pegs go when the builders come.** They used to stay, hidden inside the box houses.
+- **Steep plots** (more than 1.2 m from corner to corner) get a foundation but no garden.
+- **Shops, offices and industry too** (same day, owner: "make the zoned shops, offices and factories look better too";
+  `src/render/workShapes.ts`): shops with awnings, malls with a glass entrance, office blocks with fins, stepped towers, workshops
+  with roller doors, factories with ridged roofs, chimneys and tanks. Signs stay blank. Under 420 triangles each. Redrawing
+  3,000 buildings: 0.06 s, was 0.48 s in the same run; the first drawing after loading a city is slower, 1.0 s, was 0.5 s.
+- **Upgrades stay off** (owner decision 2026-11-20, `balance.json → buildings.levels.enabled`); the owner wants them later.
+
+## 2026-12-28 — Homes appear a few at a time, and zoning stays free
+
+Owner request: "make the homes appear gradually". Every ready plot used to start building at the same moment.
+
+- **Each zone type starts a few plots a day**: (8 + half of the waiting plots), times 0.4 at no demand up to 1 at full demand
+  (`buildings.json → startPace`; numbers assumed, owner to confirm). Shops, offices and industry follow the same rule.
+- **The first plot starts at once**, so the player sees that zoning worked. Waiting never saves up starts.
+- **Order:** the street side first, then the plots nearest the city's start, slightly mixed. The same city always gives the same order.
+- **Nothing is saved.** Loading a city only means its next plot starts straight away. Old saves need no change.
+- **Waiting plots are staked out** with pegs and string next to the existing marker, until their builders come.
+- **Zoning and grown buildings stay free.** Checked in the reference's money mode, played with the owner's agreement: painting
+  cost nothing, two houses then grew and nothing was charged; only things placed by hand were paid for. Notes:
+  `docs/reviews/zoning-growth-vs-reference.md`. **Kept different on purpose:** there a plot waits for power and water before it
+  is built; ours is built first and stands empty (owner decision 2026-11-17).
+
+## 2026-12-28 — A broken road is plain to see, and the supply cards name it
+
+Owner request: "Draw breaks clearly and make the power message name and show the break." In the owner's city one missing street
+tile left seven houses dark while the plant made 64 MW of the 4 needed; the road looked whole and the card blamed the distance.
+
+- **A road is never drawn outside the tiles it claims.** A loose end was always drawn half a tile longer, which closed a
+  one-tile hole from both sides. A road that ends mid-tile still reaches the far edge of its tile.
+- **A gap is up to 3 missing tiles** (`buildings.json → roadGap.maxTiles`; assumed, owner to confirm) in front of a loose road
+  end, on free dry ground, where joining brings the utility. Streets that only run side by side are not a break.
+- **Power, water and garbage use it.** Sewage does not need a road to reach a building, so it is never blamed on one.
+- **The card offers "Show the gap" instead of "Build"**: another plant would not help. When the plants are also full, the
+  checklist says that first. With two gaps in a row, the one nearer the building is named first.
+- **A red pin stands over the hole** while it leaves a building without something. On a phone the card closes to show it.
+
+## 2026-12-28 — The budget says how many, and which
+
+Owner: the budget "only shows the total and not from how many". Approved: counts, lists that open with Show, a Services line.
+
+- **Every Overview line shows its count**, and a click opens the list behind it, biggest first (`engine/budgetLines.ts`).
+  Amounts come from the functions the books use, so a list adds up to its line; a test checks this at full and half funding.
+- **What pays or costs nothing is listed apart with the reason**: empty, abandoned, being built, no street, switched off.
+- **Show flies to the next one and lights up its tiles.** On a wide screen the budget stays open beside it; on a phone it closes.
+- **Services were charged but had no line.** They have one now. No price or tax changed.
+- Tourism, trade and the grant stay plain lines: no single building stands behind them.
+
+## 2026-12-28 — Fair supply, map pins, cards that help, early money
+
+Owner request: "Build all four. Fair supply first, then map pins, better cards and early money." The comparison behind it is
+`docs/reviews/first-hour-help-vs-reference.md`. **Conflict with the spec:** `power.md` §2 and `water.md` said the farthest
+building loses supply first; the owner's request wins and the specs are updated.
+
+- **The oldest buildings are served first, the newest wait**, for power, water, sewage and garbage. The queue is strict: once
+  one building waits, every newer one waits too, so adding a plant never darkens anything.
+- **Power use is a third of what it was** (0.02 MW a resident, 0.017 a job). One turbine carries about 33 houses, was 11.
+- **A plant costs upkeep only while it runs.** Turbine 40 to 25 a day, water tower 30 to 20.
+- **Taxes count double in a small Casual town**, up to 1,000 people, fading to normal at 3,000. Not in Advanced or scenarios.
+- **Pins replace the tiny red mark.** One pin shows the first thing to fix; close pins join and show a number.
+- **Four meters join the one counter** (owner rule 2026-11-17: one counter). The counter stays, and now includes garbage.
+- **A warning comes at 85 % used**, again only after use fell below 80 %. It also comes when the worst weather would leave
+  too little. Weather numbers are unchanged: fog still cuts turbines to 60 %.
+- **A plain click on your own building opens its card** even with a housing card in hand. Only a drag resizes.
+
+## 2026-12-28 — Cars drive in lanes, queue and obey lights
+
+Owner request: "Cars stop, queue and use every lane, with changing lights; money rules stay the same."
+
+- **Visible cars drive on a lane network** (`engine/laneNet.ts`) built from the road graph, not from tile to tile. Before,
+  a car on a two-tile road could be on either row, so on the wrong side. Rules, commute, money and approval still use
+  `traffic.ts`, tile by tile, and are unchanged. Nothing new is saved.
+- **Stop lines come from the painted crosswalk** (`engine/junctionArms.ts`, shared by the road art and the cars).
+- **Right of way:** a light; else a stop or give-way sign; else the higher road (`junctions.json` rank); then straight on
+  before left. A car that has waited 8 seconds is let out, so nobody waits for ever.
+- **Lights:** the approved fixed 30 s cycle, half each way, now with 2.5 s amber and 1.5 s all red (**PROPOSED**). Only
+  junctions where the player placed a signal have lights. A junction starts its cycle at its own moment.
+- **One-way roads run the way they were drawn.** Cars obey it; the traffic counts still ignore the direction, as before.
+- **Fewer cars at most:** one per 20 m of lane (**PROPOSED**), because cars that no longer overlap need room. The cap of
+  1,000 stays. On a jammed road cars go at least 40 % of its speed (was 15 %); the queue now shows the jam.
+- **Bug fixed on the way:** undoing a traffic sign could leave the traffic counts as if it were still there.
+- All driving numbers are in `traffic.json` `vehicles.driving` and are **PROPOSED**.
+
+## 2026-12-27 — Unusual roads, to the reference's level
+
+The owner asked for roads that behave like the reference on unusual paths. Compared in
+`docs/reviews/roads-unusual-vs-reference.md`.
+
+- **Any road can cross or join any other**, bends included (`engine/roadCross.ts`). A bend that is cut becomes two arcs of
+  the same circle, so the old road does not move. This replaces "an arc that only crosses a road is refused".
+- **One drag is planned stretch by stretch on a scratch copy of the roads**, then folded into one change: one price, one
+  undo. That is what allows weaving over a road twice, loops and closed rings. **Conflict with the spec:** `roads.md` §15
+  refused lines that cross themselves; the owner's request wins and the spec is updated.
+- **A pencil corner tighter than the road can turn is rounded**, moving the line at most 24 m (`roads.json`
+  `pencil.roundMeters`, **PROPOSED**). A bend that would need more is still refused.
+- **Pencil lines are smoothed 6 times instead of 2** (`pencil.smoothPasses`, **PROPOSED**), and rings all the way round.
+- **A viaduct or tunnel never joins a road it only passes** over or under, and may run along above one with 5 m of room.
+- **Close and very flat crossings merge into one junction (owner decision: "Merge both. Close and very flat crossings
+  become one junction; hairpins and 6 arms stay").** A drag refused for a crossing under 16 m from a junction, or flatter
+  than 20 degrees, is bent so that it goes through one shared junction (`engine/roadMerge.ts`). The bent road must pass
+  every normal rule, so the 20 degrees, 16 m, 6 arms and smallest turn still hold on what is built. The old refusal stays
+  where no bend fits: no junction to share (two streets side by side), no room, a building in the way, or a 7th arm. The
+  numbers (`roads.json` `merge`: turn-in angles, distances) are **PROPOSED**.
+- **Unchanged:** 6 arms at most, and each road's smallest turn.
+
+## 2026-12-27 — The last six points of the improvement plan
+
+- **Homes demand counts only jobs the city cannot fill itself** (open jobs minus people out of work), and unemployment
+  weighs 40 instead of 20 (`balance.json`). The played city read 100 % with two thirds of its workers idle; it reads 17 %.
+  The bar is advice: growth still needs only demand above zero, so no city slows down because of this.
+- **A drag along a road may end one tile past its end.** The empty tile used to snap back onto the road's own end. A
+  one-tile gap between two roads in line still joins both.
+- **"Now open" card** for everything a city earns, landmarks included. It waits behind the stage card. A card that an
+  update adds under a gate already passed is unlocked quietly. Landmarks now stay unlocked too when a city shrinks.
+- **People on pavements are decoration**, never saved or counted. At most 90, on straight ground-level streets, hidden
+  with Reduced motion, on Low graphics, from far away, and in Walk and Drive.
+- **The reach glow shows the real coverage**: the cells the coverage rule reaches, not a circle. Reduced motion shows it
+  still.
+- **The Services panel keeps its building list shut**, and its button says how many are not working. Prices show one
+  coin sign instead of two.
+
+## 2026-12-27 — Rules changed after playing Green Valley to 10,000 people
+
+The owner gave full freedom to change rules that make the game better to play ("All the game rules can be override at
+anypoint if needed"). Evidence for each is in `docs/plans/GAME_IMPROVEMENT_PLAN.md`. Every number is in `src/data`.
+
+- **Empty places fill again.** A finished, supplied building takes in 8 % of its places a day while its kind is in
+  demand (`buildings.json`). Before, people who left never came back and a city shrank with homes demand at 100 %.
+- **Garbage reach is 60 tiles for the landfill and recycling centre, 80 for the incinerator** (was 6, 8 and 10; overrides
+  `garbage.md`). A road is still needed, and tonnes a day are the real limit.
+- **Casual starter grant:** 400 coins a day from the first resident, fading from 600 people to nothing at 1,000
+  (`budget.json`). It is not counted as income for the credit rating. Advanced, Sandbox and scenarios get none.
+- **An unlock holds on the map too.** Tools compare their lock with `gateResidents`, the biggest gate ever passed.
+- **Raw industry may stand near its resource:** rock within 6 tiles for a mine; 4 trees within 2 tiles for managed wood
+  (`trade.json`, overrides `industry-trade.md`). No tile of Green Valley could take either.
+- **A placement with no spare power or water is allowed with a warning.** It is not refused, so building first and
+  connecting after still works.
+- **Exception to the hover-preview rule:** on the tile where something was just built, nothing is drawn until the
+  pointer moves. Red "Blocked by" the thing just placed read as an error.
+- **The sun stands on the starting camera's side, and night is moonlit.** Daytime windows are drawn in the shader, so they
+  add no triangles. Only grown buildings vary in height and colour; a placed building keeps its card's look.
+- **Continue opens the last city played**; Load Game opens the album. Leaving asks to save only when something changed.
+
+## 2026-11-21 — Phase 16 built: budgets from measured reality, a rollback that clears rather than restores
+
+- **All 25 Phase 16 recommendations taken** (owner message of 2026-11-21), recorded in `pwa-release.md` §18. Hosting is
+  Freebuff Sites now with Cloudflare Pages later; the domain is deferred; 1.0.0 is the number at MVP approval.
+- **The budgets are regression guards measured from the engine, not targets.** A real 3,000-building city costs
+  206 ms (256) and 290 ms (384) for a day, so the lines are 300/450 ms; the small numbers (walk frame, tour route) were
+  measured for the first time here. This replaces the Phase 0 harness, which timed arithmetic.
+- **The rollback cannot restore an older release.** A static host only serves the newest build, so the approved
+  "two failed boots → rollback" is implemented as: drop this build's cache, unregister the worker, reload a clean copy.
+  It is the recovery for a poisoned or interrupted cache, not for a broken release (that needs a fixed build or Reset).
+  Skipped when offline, so a working offline copy is never thrown away. Player-facing wording says "the saved offline
+  copy was cleared".
+- **Cache lookups ignore `Vary`.** `vite preview` (and possibly the host) sends `Vary: Origin`; a module-script fetch
+  carries an `Origin` header, so exact-request matching missed every asset and offline reload broke. The worker only
+  handles same-origin GETs, so `ignoreVary` is safe and makes the cache independent of header noise.
+- **The service worker exists only in production builds.** Under the dev server it would cache hot-reload output and
+  hide edits; `serviceWorkerUsable()` is the single gate, unit-tested.
+- **Sentry is in the bundle but never fetched without a DSN.** The chunk is 114 KB gzipped, downloaded only when
+  `crash.dsn` is set; the local 20-entry buffer is the whole mechanism until the owner's key arrives.
+- **The download budget fails the build.** `scripts/check-size.mjs` runs inside `npm run build` and exits non-zero over
+  3 MB raw / 0.8 MB gz shell or 6 MB cached, so the line is enforced rather than agreed.
+
+
+## 2026-11-21 — Phase 16 spec pass: the release layer is a draft, and the performance spec has two targets
+
+- **The phase stops at the spec, not at the code.** `pwa-release.md` was a draft in `docs/specs/README.md`, so per
+  `AGENTS.md` nothing under `src/` or `tests/` was written. The draft is now complete (21/21) and checked against the
+  engine, every added number is **PROPOSED**, and six rows carry **REVIEW** with the reason. The 25 owner questions
+  are in `docs/reviews/phase-16-spec-pass.md`; the answers become this phase's approval.
+- **Target conflict recorded.** `performance.md` §2/§19 ask for 60 FPS at 384×384 with 3,000 buildings; `AGENTS.md`'s
+  quality bar asks for 60 FPS at 256×256 with 3,000 and 384×384 "smoothly playable". `AGENTS.md` says the spec wins
+  when they disagree, so the spec's number is the authority and the plan is to **measure and report both** — the
+  `AGENTS.md` bar is the pass line for a mid laptop, the spec's 384 target is the stretch line. PROPOSED until the
+  owner answers question 21.
+- **The performance harness is not evidence.** `src/perf/budget.ts` times a loop of arithmetic, not a city, so the
+  "tested (Phase 0 slice)" row means the budget file and the pass/fail helper work, not that the engine meets a
+  budget. Phase 16 replaces it with a real deterministic 3,000-building city (question 22).
+- **Crash reporting is a Phase 16 debt, not a Phase 4 feature.** `AGENTS.md` has required it since Phase 4 and no
+  handler or service exists; it lands here with an error boundary, a lazy Sentry client (no personal data) when the
+  owner's key exists, and a local error buffer so a report is possible with no account.
+- **No release layer exists today** (no service worker, manifest, icons, favicon, analytics). The proposed shape is
+  a hand-written service worker registered only in production builds, everything precached (3.0 MB), a waiting-worker
+  update with save-before-reload, and a two-failed-boot rollback plus a Reset button that never touches the album.
+- **Assumed, owner to confirm:** none yet — the spec pass made no build decision. Every proposed number is listed
+  as a question.
+
+## 2026-11-21 — Phase 15B steps 3 and 4: walk mode and drive mode (Claude)
+
+- **Two separate modes, one engine file.** `src/engine/explore.ts` holds every rule in map metres and touches no
+  simulation state; `src/data/explore.json` holds every number. The scene only draws and calls it. No save field,
+  no migration: choices live in their own small preference file (`terra-nova.explore`) so a failure there can never
+  lose the keymap or volumes.
+- **The city clock pauses for the whole session** (owner answer 2026-11-19) by one check in the 250 ms timer. That
+  also pauses scenario timers, as the spec's "paused instead" says. The car picker does **not** pause the clock; the
+  pause starts when the drive does.
+- **Drive is kinematic and cell-held.** The car may only be where `carRoad` allows (centre plus a nose probe). It
+  takes its height from the road edge, so bridges, viaducts and tunnels work; a road removed under it drops it for
+  3 s and returns it to the last safe road. No physics engine, no new dependency (Rapier stays unapproved).
+- **Mouse look is a drag, not pointer lock** (changed from the 5-line plan): pointer lock needs a second Esc to
+  leave and does not exist on touch; a drag works the same with a mouse and a finger.
+- **Keys:** F3 walks, F4 drives, both remappable; WASD / arrows come from the camera actions (so remapping works);
+  Shift runs; Space brakes; R resets and C changes the view are fixed while driving; Esc or the entry key leaves.
+- **Speeds:** the spec's 130–240 km/h are shown on the speedometer, but the car moves at half that (`speedScale` 0.5)
+  because the map is small: 240 still crosses a 256 map in about a minute.
+- **Cells under a bridge or viaduct count as the deck.** The road graph claims them and the engine has no separate
+  ground layer to stand on. Recorded as a limit, not a rule.
+- **Assumed, owner to confirm:** (1) F4 for drive and the two top-bar buttons; (2) a walker may walk on any open
+  ground, not only streets (entering needs a street or a painted path); (3) the stuck teleport goes to the nearest
+  street cell centre, because the engine has no sidewalk geometry; (4) steering help is off by default and in
+  Settings; (5) traffic "reacts" by a visible car within 14 m nearly stopping; (6) the four walker looks are
+  chosen on the walk card, the six cars and eight colours in the picker; (7) no tyre sounds in v1.
+- **Walk ↔ drive switch stays cut** (owner answer). Gamepad stays later.
+
+## 2026-11-21 — Tour buses are pictures on the vehicle stream, not a new system
+
+- **They reuse the line-bus path in `vehicles.ts`.** A tour bus is a `Vehicle` with
+  `lineId: TOUR_LINE` (`'tour'`), so it inherits exactly the behaviour the picture needs: never
+  counted against the car cap, never trimmed, never parking at the end of its route (it wraps),
+  waiting when a road under it is removed. Nothing is saved; like every other vehicle it is rebuilt
+  from the landmarks and the roads (`traffic.md` §10).
+- **One loop through the landmarks, shared by the buses.** `tourBuses.ts` takes the drivable road
+  cell beside each landmark, joins them with `roadPath` into one closed loop and spaces
+  `min(landmarks, max)` buses round it. One landmark has no loop to make, so its bus rides the
+  street out and back. A landmark with no road beside it, or on a road network the loop cannot
+  reach, is skipped rather than making the whole picture disappear.
+- **The switch and the rebuild trigger.** The loop is read only when the visible traffic is rebuilt,
+  from `world.tourism.enabled` (not the visitor solve, which is expensive). The vehicle key gains
+  the landmark revision, the landmark count and the module flag, so building a landmark or turning
+  the module off updates the buses on the next frame.
+- **Its own sightseeing body, in code rather than a new asset file** (decided 2026-11-21, replacing
+  the first cut, which shared the transit bus body). `vehicleMesh.ts` has a `tour` shape: a
+  waist-high lower deck with the window band, an open top deck inside a parapet, a pale rail capping
+  the parapet, three seat rows on the deck, a cream destination signboard on the front and a pale
+  band round the waist — all our own geometry. The pale parts are a separate `trimGeometry` drawn on
+  their own instanced mesh, because the body is painted with the vehicle's instance colour and could
+  not carry a second one; only the tour bus allocates that mesh, so bus lines and cars are unchanged.
+  The three liveries stay in `tourism.json`. Numbers (cap 3, leg 256 cells, loop 600 cells,
+  out-and-back 12 cells, body 10.5 × 2.5 × 3.2 m) are all in the data file.
+
 ## 2026-11-20 — Weather matches its approved spec: the switch is in Settings, and the sky is drawn in the scene
 
 - **The effects switch moved from the Weather & Time panel to Settings → Graphics**, which is where §2 puts it. It is
@@ -670,7 +1491,7 @@ the 32 m decoration radius). No game code changed with this decision.
 | --- | --- | --- |
 | 1 | **Sickness is a share of a building's people** (target = people × share), capped at 25 %, and it walks towards that target over days rather than jumping. | `health.md` §2 gives rates, not counts; a share makes a tower and a cottage age alike while differing in people, and the slow walk is what makes a clinic worth building before a street is empty. |
 | 2 | **The numbers live in `balance.json → health`** and the smog and dirty-water inputs come from the Phase 4 pollution grids at the building's centre. | `health.md` §2 names that file, and the grids already carry the smog threshold the air layer uses; one law for what “in smog” means. |
-| 3 | **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
+| 3 | *(To be replaced: see 2026-12-28, "Health cover lowers illness".)* **Treatment is coverage, not a cure**: a covered building keeps its people and its sick count falls back towards the target; it is the seven *uncovered* days that cost a tenth of them, once, then the counter resets. | `health.md` §2 and §20; it gives the player one thing to fix (cover the street) instead of a hidden timer. |
 | 4 | **Approval reads each building's own sick share**, charged up to −8 when a quarter of its people are ill. | The spec gives the component and not the number (PROPOSED); reading the door matches crime, so a sick street and a healthy one feel different. |
 | 5 | **Illness steps once a game day**, in one shared `advanceHealth` used by the clock and the test hook. | The coverage solve is the expensive part, a day is the spec's own unit, and sharing the path is what makes the leaving alert always accompany the drop (found while testing). |
 | 6 | **A clinic's `capacityUnit: 'perDay'` is read as people covered today**, like every other service card. | The shared solve counts people; inventing a second capacity currency for health would have split the one coverage law. Flagged for Claude in the review note. |
@@ -2409,3 +3230,26 @@ unbuilt phase (Ultra art, depth of field, Rapier, Phase 11B access, a walk-drive
   `enabled` reads as on.
 - **Not built here:** the §6 decorative tour buses (they belong to the Phase 11 vehicle stream, which
   this piece leaves alone), and the rail/harbour/airport access multipliers (Phase 11B).
+
+## 2026-12-27 — Play-test pass: rules that changed while fixing bugs
+
+Full list: `docs/reviews/play-test-2026-12-27.md`. No price or balance number changed.
+
+- **One rule for "is this building on a street"** (`engine/access.ts`): a grown building counts up to 4 tiles back from
+  its street, a placed one must touch it. Utilities, services, fire, death care and traffic all ask it. Before, each had
+  its own version, and back rows never got power.
+- **A service gets power and water from its street**, not only from inside a plant's circle, the same as homes do.
+- **Redo checks the ground and the money again** (`engine/redoCheck.ts`); undo and redo move only the price of the thing,
+  never the whole treasury.
+- **Nothing grows on uncleared ruins** (this is Phase 10 answer 12, which the code did not do).
+- **A graphics change keeps the camera.**
+- **"1 floors" is corrected in one place** (`i18n/oneThing.ts`, English only) rather than with two copies of ~70 strings.
+- **Reduced motion follows the computer's own setting** until the player picks one in Settings.
+- **Animation numbers** live in `src/data/motion.json` and `traffic.json → vehicles`. New movement is off with reduced
+  motion and on low graphics.
+- **Traffic keeps straight on 70 % of the time at a crossing.** The code always said so, but compared the wrong thing.
+- **A curve's end is a junction** (`planBetween`): a pencil road or an arc that ends on a straight road's side, or on the
+  tile beside it, cuts that road under the same angle and spacing rules as a straight road. An arc that only crosses a road
+  on its way is still refused, and rounded corners of an L are not junctions.
+- **Cars are drawn on the road's line** (`engine/roadLine.ts`), while routes are still planned tile by tile.
+- **`perf-budgets.json → city.roadMeshMs` (3,000)** is a guard in the slow test runner, not a target for the game.

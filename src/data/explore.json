@@ -1,0 +1,47 @@
+{
+  "_note": "Walk and drive mode numbers (walk-mode.md, drive-mode.md; approved 2026-11-19). Metres and seconds unless the name says otherwise.",
+  "flySeconds": 1,
+  "walk": {
+    "walkSpeed": 2.8,
+    "runSpeed": 6.2,
+    "radius": 0.35,
+    "treeRadius": 0.6,
+    "cliffPercent": 130,
+    "safeSlopePercent": 60,
+    "safeEverySeconds": 0.5,
+    "stuckSeconds": 5,
+    "stuckMoveMeters": 0.4,
+    "tunnelSidewalkMeters": 1.6,
+    "camera": { "distance": 4.6, "height": 2.3, "pitchMin": -0.25, "pitchMax": 0.9, "pitchStart": 0.28, "lookSpeed": 2.2, "fov": 55, "comfortFov": 75 },
+    "bob": { "amount": 0.07, "hertz": 2.2 },
+    "ambient": { "count": 10, "radius": 70, "minRadius": 18, "speed": 1.4, "turnEverySeconds": [3, 7], "spawnTries": 24 },
+    "looks": [
+      { "id": "sky", "skin": 13867904, "shirt": 3897240, "trousers": 3355443, "hair": 3351840 },
+      { "id": "sun", "skin": 9066290, "shirt": 14575885, "trousers": 4349775, "hair": 1710618 },
+      { "id": "leaf", "skin": 15100810, "shirt": 5805428, "trousers": 6045747, "hair": 9136172 },
+      { "id": "rose", "skin": 6963499, "shirt": 13459331, "trousers": 2965334, "hair": 1118481 }
+    ]
+  },
+  "drive": {
+    "speedScale": 0.5,
+    "reverseKph": 25,
+    "resetSeconds": 3,
+    "stuckSeconds": 3,
+    "brakePerSecond": 38,
+    "coastPerSecond": 4,
+    "edgeSlowdown": 0.5,
+    "assistPullPerSecond": 1.6,
+    "slowRadiusMeters": 14,
+    "chase": { "distance": 9, "height": 3.6, "fov": 60, "lookAhead": 6 },
+    "bumper": { "forward": 0.6, "height": 1.15, "fov": 72, "lookAhead": 30 },
+    "colours": [13125947, 3112842, 14264634, 15658730, 11187389, 5216854, 14711609, 4087712],
+    "cars": [
+      { "id": "hatchback", "kind": "hatchback", "labelKey": "drive.car.hatchback", "topKph": 150, "accelPerSecond": 9, "steerRate": 2.1, "grip": 0.012, "handlingKey": "drive.handling.easy" },
+      { "id": "sedan", "kind": "sedan", "labelKey": "drive.car.sedan", "topKph": 170, "accelPerSecond": 9, "steerRate": 1.9, "grip": 0.016, "handlingKey": "drive.handling.balanced" },
+      { "id": "suv", "kind": "suv", "labelKey": "drive.car.suv", "topKph": 160, "accelPerSecond": 7, "steerRate": 1.5, "grip": 0.02, "handlingKey": "drive.handling.heavy" },
+      { "id": "sports", "kind": "sports", "labelKey": "drive.car.sports", "topKph": 240, "accelPerSecond": 16, "steerRate": 2.4, "grip": 0.026, "handlingKey": "drive.handling.twitchy" },
+      { "id": "van", "kind": "van", "labelKey": "drive.car.van", "topKph": 130, "accelPerSecond": 6, "steerRate": 1.4, "grip": 0.02, "handlingKey": "drive.handling.heavy" },
+      { "id": "pickup", "kind": "truck", "labelKey": "drive.car.pickup", "topKph": 150, "accelPerSecond": 8, "steerRate": 1.8, "grip": 0.016, "handlingKey": "drive.handling.balanced" }
+    ]
+  }
+}

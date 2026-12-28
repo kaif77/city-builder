@@ -16,6 +16,7 @@ import {
   type TaxRates,
   type TaxZone,
 } from '../engine/budget';
+import type { BudgetGroup, BudgetLine, BudgetLineId } from '../engine/budgetLines';
 import { FUNDING, fundingLevel } from '../engine/funding';
 import type { FailureReport } from '../engine/ladder';
 import { LOANS, type LoansReport } from '../engine/loans';
@@ -35,6 +36,10 @@ interface Props {
   policies: PoliciesReport;
   /** The Overview tab's numbers (P-5.7), all read from `budgetOverview`. */
   overview: BudgetOverview;
+  /** What stands behind each Overview line: counts and lists (`budgetLines`). */
+  lines: Record<BudgetLineId, BudgetLine>;
+  /** Fly to the next thing of a group. */
+  onShowGroup: (group: BudgetGroup) => void;
   /** The closed days, oldest first, and the same days summed into months (`recentDays`, `budgetMonths`). */
   history: DayRecord[];
   months: MonthRecord[];
@@ -58,6 +63,93 @@ type Tab = 'overview' | 'taxes' | 'funding' | 'policies';
 
 
 
+interface OpenLineProps {
+  id: BudgetLineId;
+  line: BudgetLine;
+  testId: string;
+  name: string;
+  amount: number;
+  sign: '+' | '−';
+  open: boolean;
+  formatMoney: (value: number) => string;
+  onToggle: () => void;
+  onShow: (group: BudgetGroup) => void;
+}
+
+/**
+ * One Overview line (owner request 2026-12-28): how many things it counts, and a click opens the list
+ * behind it, biggest first, each with a button that flies there. A line with nothing behind it stays plain.
+ */
+function OpenLine({ id, line, testId, name, amount, sign, open, formatMoney, onToggle, onShow }: OpenLineProps) {
+  const { t } = useTranslation();
+  const tone = sign === '+' ? 'in' : 'out';
+  const total = (
+    <span className={`budget-line-value ${tone}`}>
+      {sign}
+      {formatMoney(amount)}
+    </span>
+  );
+  if (line.groups.length === 0) {
+    return (
+      <div className="budget-line" data-testid={testId}>
+        <span className="budget-line-name">{name}</span>
+        {total}
+      </div>
+    );
+  }
+  return (
+    <div className="budget-fold" data-testid={testId}>
+      <button type="button" className="budget-line budget-line-open" aria-expanded={open} onClick={onToggle} data-testid={`${testId}-open`}>
+        <span className="budget-line-name">
+          <span className="budget-line-arrow" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+          {name}
+          <span className="budget-line-count" data-testid={`${testId}-count`}>
+            {t(`bank.overview.count.${id}`, { n: line.count, people: line.people })}
+          </span>
+        </span>
+        {total}
+      </button>
+      {open ? (
+        <ul className="budget-groups" data-testid={`${testId}-list`}>
+          {line.groups.map((group) => (
+            <li key={group.key} className="budget-group">
+              <span className="budget-group-name">
+                {t(id === 'roads' ? 'bank.overview.group.road' : group.count > 1 ? 'bank.overview.group.many' : 'bank.overview.group.one', {
+                  name: t(group.nameKey),
+                  n: group.count,
+                })}
+                <span className="budget-line-count">
+                  {group.note
+                    ? t(`bank.overview.note.${group.note}`)
+                    : group.count > 1 && id !== 'roads'
+                      ? t('bank.overview.group.each', { amount: formatMoney(group.amount / group.count) })
+                      : ''}
+                </span>
+              </span>
+              <span className={`budget-line-value ${tone}`}>
+                {group.amount > 0 ? sign : ''}
+                {formatMoney(group.amount)}
+              </span>
+              {group.spots.length > 0 ? (
+                <button
+                  type="button"
+                  className="budget-group-show"
+                  aria-label={String(t('bank.overview.group.show', { name: t(group.nameKey) }))}
+                  onClick={() => onShow(group)}
+                >
+                  {t(group.spots.length > 1 ? 'supply.showNext' : 'common.show')}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The Budget panel (P-5.2 taxes, P-5.3 funding, P-5.5 loans). The panel only reports the pick; the
  * engine owns every number, and every label comes from the same rules the daily close uses, so a
@@ -73,6 +165,8 @@ export function BudgetPanel({
   loans,
   policies,
   overview,
+  lines,
+  onShowGroup,
   history,
   months,
   failure,
@@ -94,6 +188,8 @@ export function BudgetPanel({
   const [tab, setTab] = useState<Tab>('overview');
   /** The one-way switch asks once (§11): the first press only shows what it will do. */
   const [confirmingSwitch, setConfirmingSwitch] = useState(false);
+  /** The Overview line whose list is open; one at a time keeps the panel short. */
+  const [openId, setOpenId] = useState<BudgetLineId | null>(null);
   const sandbox = mode === 'sandbox' || money === null;
   const angry = TAX_ZONES.some((zone) => taxAngers(rates[zone]));
   const grumbles = grumbling(funding);
@@ -104,6 +200,22 @@ export function BudgetPanel({
   tabs.push({ id: 'funding', labelKey: 'bank.funding.tab', testId: 'budget-tab-funding' });
   // Sandbox is free and unpoliced (policies.md §9), so its tab does not exist there.
   if (!sandbox) tabs.push({ id: 'policies', labelKey: 'bank.policies.tab', testId: 'budget-tab-policies' });
+
+  const openLine = (id: BudgetLineId, testId: string, labelKey: string, amount: number, sign: '+' | '−') => (
+    <OpenLine
+      key={id}
+      id={id}
+      line={lines[id]}
+      testId={testId}
+      name={String(t(labelKey))}
+      amount={amount}
+      sign={sign}
+      open={openId === id}
+      formatMoney={formatMoney}
+      onToggle={() => setOpenId((current) => (current === id ? null : id))}
+      onShow={onShowGroup}
+    />
+  );
 
   return (
     <section className="tool-panel budget-panel" data-testid="tool-panel" data-panel="budget">
@@ -169,12 +281,12 @@ export function BudgetPanel({
             <div className="budget-tile" data-testid="overview-income">
               <span className="budget-tile-label">{t('bank.overview.in')}</span>
               <span className="budget-tile-value in">
-                +{formatMoney(overview.income.total + overview.tourism)}
+                +{formatMoney(overview.income.total + overview.tourism + overview.grant + Math.max(0, overview.trade))}
               </span>
             </div>
             <div className="budget-tile" data-testid="overview-expenses">
               <span className="budget-tile-label">{t('bank.overview.out')}</span>
-              <span className="budget-tile-value out">−{formatMoney(overview.expenses.total)}</span>
+              <span className="budget-tile-value out">−{formatMoney(overview.expenses.total + Math.max(0, -overview.trade))}</span>
             </div>
             <div className="budget-tile" data-testid="overview-net">
               <span className="budget-tile-label">{t('bank.overview.net')}</span>
@@ -197,17 +309,18 @@ export function BudgetPanel({
 
           <h3 className="loan-heading">{t('bank.overview.moneyIn')}</h3>
           <div className="budget-lines">
-            {TAX_ZONES.map((zone) => (
-              <div key={zone} className="budget-line" data-testid={`overview-in-${zone}`}>
-                <span className="budget-line-name">{t(`bank.tax.${zone}`)}</span>
-                <span className="budget-line-value in">+{formatMoney(overview.income.byZone[zone])}</span>
-              </div>
-            ))}
+            {TAX_ZONES.map((zone) => openLine(zone, `overview-in-${zone}`, `bank.tax.${zone}`, overview.income.byZone[zone], '+'))}
             {/* Tourism is its own line (Phase 15B): what visitors spent, already capped. */}
             <div className="budget-line" data-testid="overview-in-tourism">
               <span className="budget-line-name">{t('bank.overview.line.tourism')}</span>
               <span className="budget-line-value in">+{formatMoney(overview.tourism)}</span>
             </div>
+            {overview.grant > 0 ? (
+              <div className="budget-line" data-testid="overview-in-grant">
+                <span className="budget-line-name">{t('bank.overview.line.grant')}</span>
+                <span className="budget-line-value in">+{formatMoney(overview.grant)}</span>
+              </div>
+            ) : null}
             {/* Trade is its own line (Phase 9): deals, contracts and goods over the edge. */}
             <div className="budget-line" data-testid="overview-in-trade">
               <span className="budget-line-name">{t('bank.overview.line.trade')}</span>
@@ -225,15 +338,11 @@ export function BudgetPanel({
                 ['buildings', 'bank.overview.line.buildings'],
                 ['utilities', 'bank.overview.line.utilities'],
                 ['roads', 'bank.overview.line.roads'],
+                ['services', 'bank.overview.line.services'],
                 ['policies', 'bank.overview.line.policies'],
                 ['loans', 'bank.overview.line.loans'],
-              ] as Array<[keyof BudgetOverview['expenses'], string]>
-            ).map(([id, labelKey]) => (
-              <div key={id} className="budget-line" data-testid={`overview-out-${id}`}>
-                <span className="budget-line-name">{t(labelKey)}</span>
-                <span className="budget-line-value out">−{formatMoney(overview.expenses[id])}</span>
-              </div>
-            ))}
+              ] as Array<[Exclude<keyof BudgetOverview['expenses'], 'total'>, string]>
+            ).map(([id, labelKey]) => openLine(id, `overview-out-${id}`, labelKey, overview.expenses[id], '−'))}
           </div>
 
           <h3 className="loan-heading">{t('bank.chart.week')}</h3>

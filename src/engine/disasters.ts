@@ -607,7 +607,7 @@ export function clearRuins(world: TerrainWorld, options: { day: number; free?: b
   if (count === 0) return { ok: false, reasonKey: 'msg.disasters.noRuins', count: 0, price: 0 };
   const price = options.free || world.treasury === null ? 0 : count * data.prices.clearRuin;
   if (price > (world.treasury ?? 0)) {
-    return { ok: false, reasonKey: 'msg.money.notEnough', count, price };
+    return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price }, count, price };
   }
   if (price > 0) world.treasury = (world.treasury ?? 0) - price;
   world.ruins = [];
@@ -623,7 +623,7 @@ export function rebuildRuin(world: TerrainWorld, index: number, options: { free?
   if (!ruin) return { ok: false, reasonKey: 'msg.disasters.noRuins', count: 0, price: 0 };
   const price = options.free || world.treasury === null ? 0 : ruinRebuildCost(world, ruin);
   if (price > (world.treasury ?? 0)) {
-    return { ok: false, reasonKey: 'msg.money.notEnough', count: 1, price };
+    return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price }, count: 1, price };
   }
   if (price > 0) world.treasury = (world.treasury ?? 0) - price;
   world.ruins = world.ruins.filter((entry) => entry !== ruin);
@@ -638,7 +638,7 @@ export function repairStreets(world: TerrainWorld, options: { free?: boolean }):
   if (count === 0) return { ok: false, reasonKey: 'msg.disasters.noWrecked', count: 0, price: 0 };
   const price = options.free || world.treasury === null ? 0 : count * data.prices.repairTile;
   if (price > (world.treasury ?? 0)) {
-    return { ok: false, reasonKey: 'msg.money.notEnough', count, price };
+    return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price }, count, price };
   }
   if (price > 0) world.treasury = (world.treasury ?? 0) - price;
   for (const tile of state.wrecked) world.wreckedCells.delete(world.cellIndex(tile.x, tile.z));

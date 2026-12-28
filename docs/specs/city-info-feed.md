@@ -21,6 +21,8 @@ The city talks back. A feed of short posts from citizens, City Hall and advisors
 Not applicable for player input, except: rename city 1–32 chars (`msg.city.nameLong`).
 
 ## 4. Edge cases
+**Approved 2026-12-28, not built yet:** real-time reading times, a queue, warnings that stay until fixed, small news kept in the list, and one panel sorted into problems, residents and fixed today. Rules: `docs/DECISIONS.md`, "Messages a player can keep up with" and its addition "City talk".
+
 Many events at once: dedupe by trigger, cooldowns, priority by severity. Feed during pause: posts queue and show on resume.
 
 ## 5. Controls & UI

@@ -1,0 +1,184 @@
+import * as THREE from 'three';
+import { gapKey, supplyGaps } from '../engine/roadGaps';
+import { CHECKLIST_ORDER } from '../engine/supplyInfo';
+import type { UtilityCategoryId, UtilityReport } from '../engine/utilities';
+import type { TerrainWorld } from '../engine/world';
+import { drawnHeight } from './cityModels';
+import { BREAK_MARK, UTILITY_MARK } from './utilityIcons';
+
+/**
+ * The pins over buildings that go without a utility (owner decision 2026-12-28). They keep one size on
+ * the screen at any zoom, and close ones join into a single pin with a number, so a dark street reads at
+ * a glance from far away and house by house from near.
+ * A broken road that cuts buildings off has a red pin of its own over the hole (owner request 2026-12-28).
+ */
+export type PinKind = UtilityCategoryId | 'break';
+export interface SupplyPin {
+  kind: PinKind;
+  /** Tile position, and the height of the tallest roof under the pin in metres. */
+  x: number;
+  z: number;
+  top: number;
+  count: number;
+  /** One building the pin stands for: what a click opens. */
+  buildingId: string;
+}
+
+/** The first thing to fix for one building, in the checklist's order. */
+export function firstLack(report: UtilityReport, id: string): UtilityCategoryId | null {
+  const supply = report.byBuilding[id];
+  return supply ? (CHECKLIST_ORDER.find((kind) => !supply[kind]) ?? null) : null;
+}
+
+/** Tiles a pin covers at a camera distance, as a power of two so pins do not jump about while zooming. */
+export function pinCell(zoom: number): number {
+  return Math.min(64, Math.max(1, 2 ** Math.round(Math.log2(zoom / 130))));
+}
+
+export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: number): SupplyPin[] {
+  const wanted = new Set(report.attention);
+  const groups = new Map<string, { pin: SupplyPin; sumX: number; sumZ: number }>();
+  if (wanted.size === 0) return [];
+  const gaps = supplyGaps(world);
+  const breaks = new Map<string, SupplyPin>();
+  for (const building of world.buildings) {
+    if (!wanted.has(building.id)) continue;
+    const kind = firstLack(report, building.id);
+    if (!kind) continue;
+    const gap = kind === 'sewage' ? undefined : gaps[kind].get(building.id);
+    if (gap && !breaks.has(gapKey(gap))) {
+      const at = gap.tiles[Math.floor(gap.tiles.length / 2)];
+      breaks.set(gapKey(gap), { kind: 'break', x: at.x + 0.5, z: at.z + 0.5, top: world.cellHeight(at.x, at.z) + 1, count: 1, buildingId: building.id });
+    }
+    const x = (building.x0 + building.x1 + 1) / 2;
+    const z = (building.z0 + building.z1 + 1) / 2;
+    const top = world.cellHeight(building.x0, building.z0) + drawnHeight(building) + 3;
+    const key = `${kind}:${Math.floor(x / cell)}:${Math.floor(z / cell)}`;
+    const group = groups.get(key);
+    if (group) {
+      group.pin.count += 1;
+      group.pin.top = Math.max(group.pin.top, top);
+      group.sumX += x;
+      group.sumZ += z;
+    } else {
+      groups.set(key, { pin: { kind, x, z, top, count: 1, buildingId: building.id }, sumX: x, sumZ: z });
+    }
+  }
+  return [...[...groups.values()].map(({ pin, sumX, sumZ }) => ({ ...pin, x: sumX / pin.count, z: sumZ / pin.count })), ...breaks.values()];
+}
+
+/** The number on a joined pin. Few different texts, so few textures are ever made. */
+export function pinCountText(count: number): string {
+  if (count < 2) return '';
+  if (count < 10) return String(count);
+  if (count >= 100) return '99+';
+  return `${Math.floor(count / 10) * 10}+`;
+}
+
+const SIZE = 128;
+
+function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.beginPath();
+    ctx.moveTo(64, 126);
+    ctx.lineTo(42, 92);
+    ctx.arc(64, 54, 44, Math.PI * 0.67, Math.PI * 0.33);
+    ctx.closePath();
+    ctx.fillStyle = kind === 'break' ? '#b3261e' : '#fff8ea';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = kind === 'break' ? '#fff8ea' : '#b3261e';
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(64 - 29, 54 - 29);
+    ctx.scale(58 / 24, 58 / 24);
+    ctx.fillStyle = kind === 'break' ? '#ffffff' : UTILITY_MARK[kind].color;
+    ctx.fill(new Path2D(kind === 'break' ? BREAK_MARK : UTILITY_MARK[kind].path));
+    ctx.restore();
+    if (label) {
+      ctx.beginPath();
+      ctx.roundRect(66, 2, 60, 40, 20);
+      ctx.fillStyle = '#b3261e';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 30px system-ui, -apple-system, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 96, 23);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** The pins in the scene: sprites that are reused, with one material per symbol and number. */
+export class SupplyPinLayer {
+  readonly group = new THREE.Group();
+  pins: SupplyPin[] = [];
+  private readonly materials = new Map<string, THREE.SpriteMaterial>();
+
+  private material(kind: PinKind, label: string): THREE.SpriteMaterial {
+    const key = `${kind}:${label}`;
+    let material = this.materials.get(key);
+    if (!material) {
+      material = new THREE.SpriteMaterial({
+        map: pinTexture(kind, label),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        sizeAttenuation: false,
+      });
+      this.materials.set(key, material);
+    }
+    return material;
+  }
+
+  set(pins: SupplyPin[], world: TerrainWorld): void {
+    this.pins = pins;
+    const half = (world.size * world.cellMeters) / 2;
+    pins.forEach((pin, index) => {
+      let sprite = this.group.children[index] as THREE.Sprite | undefined;
+      if (!sprite) {
+        sprite = new THREE.Sprite();
+        sprite.center.set(0.5, 0);
+        sprite.scale.set(0.04, 0.04, 1);
+        this.group.add(sprite);
+      }
+      sprite.material = this.material(pin.kind, pinCountText(pin.count));
+      sprite.position.set(pin.x * world.cellMeters - half, pin.top, pin.z * world.cellMeters - half);
+      // The cause stays on top of the houses it darkens.
+      sprite.renderOrder = pin.kind === 'break' ? 20 : 19;
+      sprite.visible = true;
+    });
+    for (let i = pins.length; i < this.group.children.length; i += 1) this.group.children[i].visible = false;
+  }
+
+  /** The pin drawn at a point of the canvas, nearest the camera first. */
+  hit(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number): SupplyPin | null {
+    if (!this.group.visible) return null;
+    const size = (0.04 * height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    let best: { pin: SupplyPin; depth: number } | null = null;
+    for (let i = 0; i < this.pins.length; i += 1) {
+      const at = this.group.children[i].position.clone().project(camera);
+      if (at.z > 1) continue;
+      const x = ((at.x + 1) / 2) * width;
+      const y = ((1 - at.y) / 2) * height - size * 0.57;
+      if (Math.hypot(px - x, py - y) <= size * 0.42 && (!best || at.z < best.depth)) best = { pin: this.pins[i], depth: at.z };
+    }
+    return best?.pin ?? null;
+  }
+
+  dispose(): void {
+    for (const material of this.materials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.materials.clear();
+  }
+}

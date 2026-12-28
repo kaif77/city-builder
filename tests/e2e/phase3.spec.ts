@@ -692,14 +692,75 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     await growDays(page, 4);
     const finished = await buildingsNow(page);
     expect(finished.every((building) => building.state === 'built')).toBe(true);
-    await expect.poll(() => sawToast(page, 'is finished'), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => sawToast(page, 'waiting for its utility'), { timeout: 5000 }).toBe(true);
 
-    // One more day: residents move in and the HUD counts them.
+    // Nobody moves into a home with no power or water (Phase 4). Supply it, and a day later they do.
     await growDays(page, 1);
-    const movedIn = await buildingsNow(page);
-    const residents = movedIn.reduce((sum, building) => sum + building.residents, 0);
-    expect(residents).toBeGreaterThan(0);
+    const residentsNow = async () => (await buildingsNow(page)).reduce((sum, building) => sum + building.residents, 0);
+    expect(await residentsNow()).toBe(0);
+    for (const card of ['coalPlant', 'waterTower'] as const) {
+      await page.evaluate((cardId) => {
+        const world = (window as unknown as { __terra: { world: { utilities: Array<Record<string, unknown>>; roadCells: Set<number>; size: number; touchUtilities: () => void } } }).__terra.world;
+        const road = [...world.roadCells][0];
+        const x = road % world.size;
+        const z = Math.floor(road / world.size) - 1;
+        world.utilities.push({
+          id: `test-${cardId}`, cardId, categoryId: cardId === 'coalPlant' ? 'power' : 'water', nameKey: `utility.${cardId}`,
+          x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'running', daysLeft: 0, builtDay: 1, paid: 0, stored: 0,
+        });
+        world.touchUtilities();
+      }, card);
+    }
+    await growDays(page, 1);
+    expect(await residentsNow()).toBeGreaterThan(0);
     await expect(page.getByTestId('population')).not.toContainText('0');
+    expect(errors).toEqual([]);
+  });
+
+  test('homes appear a few at a time, from staked-out plots (owner request 2026-12-28)', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+    await page.getByTestId('speed-pause').click();
+    const row = await freeRow(page, 14);
+    if (!row) throw new Error('no free row');
+    await centerOn(page, row.x + 6, row.z + 2, 190, 0.3);
+    await layStreet(page, row, 14);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await drag(page, await cellPoint(page, row.x, row.z + 1), await cellPoint(page, row.x + 13, row.z + 4));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    const plots = await page.evaluate(
+      () => (window as unknown as { __terraLots: { summary: () => { waiting: number } } }).__terraLots.summary().waiting,
+    );
+    expect(plots).toBeGreaterThan(5);
+
+    const models = () =>
+      page.evaluate(() => (window as unknown as { __terra: { models: () => { placed: number; buildings: number; triangles: number } } }).__terra.models());
+    expect((await models()).placed).toBe(0);
+
+    // The first plot starts at once; the others wait their turn, and all of them get one.
+    await growDays(page, 1 / 144);
+    expect((await buildingsNow(page)).length).toBe(1);
+    await growDays(page, 0.25);
+    const some = (await buildingsNow(page)).length;
+    expect(some).toBeGreaterThan(1);
+    expect(some).toBeLessThan(plots);
+    for (let day = 0; day < 6; day += 1) await growDays(page, 1);
+    expect((await buildingsNow(page)).length).toBe(plots);
+
+    // Every finished plot is filled with models from the catalogue, and they are on the screen.
+    for (let day = 0; day < 4; day += 1) await growDays(page, 1);
+    expect((await buildingsNow(page)).every((building) => building.state === 'built')).toBe(true);
+    await expect.poll(async () => (await models()).placed, { timeout: 5000 }).toBeGreaterThanOrEqual(plots);
+    await expect.poll(async () => (await models()).triangles, { timeout: 5000 }).toBeGreaterThan(1000);
+    if (process.env.REVIEW_SHOTS) {
+      await page.waitForTimeout(4000);
+      await page.screenshot({ path: 'docs/reviews/img/zone-models-street.png' });
+    }
+
     expect(errors).toEqual([]);
   });
 
@@ -1127,8 +1188,7 @@ test('P-3.7: a default-sized house draws its approved model, a stretched one kee
   );
   expect(built).toHaveLength(1);
   expect(built[0].x1 - built[0].x0 + 1).toBe(2);
-  // A cottage is two floors at level 1, and the level ladder adds one per level (Phase 7,
-  // levels.ts); four grown days take it to level 2, so it draws three floors of the same model.
-  expect(built[0].floors).toBe(3);
+  // A cottage is two floors, and it stays that way: level-up is out of the MVP (DECISIONS 2026-11-20).
+  expect(built[0].floors).toBe(2);
   expect(errors).toEqual([]);
 });

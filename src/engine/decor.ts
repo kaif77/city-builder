@@ -1,6 +1,7 @@
 import decorData from '../data/decor.json';
 import type { Command } from './commands';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Decoration (Phase 13B, `docs/specs/decoration-surfaces.md` §2, §18).
@@ -119,6 +120,7 @@ export function decorCommand(world: TerrainWorld, plan: DecorPlan): Command | nu
     labelKey: 'cmd.decor',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, [{ x: item.x, z: item.z }], plan.price),
     do: () => {
       world.decor = [...world.decor, item];
       world.markCellsDirty([{ x: item.x, z: item.z }]);

@@ -1,25 +1,29 @@
 import { buildingWrongZone, constructionDaysForSize, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
+import { solveUtilities } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import {
   hash01,
+  houseWindow,
   seedOf,
   windowThreshold,
   WINDOW_GLOW,
   glowQuad,
   type GlowBuffers,
 } from './nightLights';
+import { dressLevel } from './levelLook';
+import { PLOT_EDGE, type HomeColour, type HomePart, type HomeShape } from './plotParts';
 import type { MeshData } from './terrainMesh';
-import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf } from './buildingModels';
+import { modelInfo, type ModelItem } from './cityModels';
+import { modelPaint, plotGrounds, plotOf, type ZonePiece } from './zoneModels';
+import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, yawFor, type MotionSink } from './buildingModels';
 
 /**
- * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
- *
- * A grown building is a handful of boxes and one gable roof, sized to its lot and scaled by its
- * floors — no borrowed art and no catalogue models (`src/models/**` belongs to Phase 13). A
- * building under construction shows a pale scaffold instead of walls. Everything is merged into
- * one buffer, so a city of thousands of buildings is still one draw call.
+ * Every building of the city in one merged mesh (aspect 16 of `docs/specs/buildings.md`), except the walls
+ * of those that grew on a zone: they are catalogue models drawn as shared copies (`cityModels.ts`), and this
+ * builder only says which model stands where, and draws the grounds around them, the building sites and the
+ * marks. A building placed by hand is its card's model, or our own simple shape when it was stretched.
  */
 
 const FLOOR_HEIGHT = 3.2;
@@ -60,10 +64,13 @@ function lookFor(building: BuildingRecord): { wall: string; roof: string; accent
 }
 
 interface Buffers {
+  /** Walls that carry windows: where their vertices start, and two numbers for each (see `facade`). */
+  facades?: Array<{ start: number; data: number[] }>;
   positions: number[];
   normals: number[];
   colors: number[];
   indices: number[];
+  motion?: MotionSink;
 }
 
 function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], rgb: readonly [number, number, number]) {
@@ -122,6 +129,50 @@ function pushBox(
   // +Z, -Z
   pushQuad(buffers, p(-hx, y0, hz), p(hx, y0, hz), p(hx, y1, hz), p(-hx, y1, hz), rgb);
   pushQuad(buffers, p(hx, y0, -hz), p(-hx, y0, -hz), p(-hx, y1, -hz), p(hx, y1, -hz), rgb);
+}
+
+/** Metres of wall for each column of windows. */
+const WINDOW_SPACING = 3.2;
+
+/** How many columns and floors of windows a wall carries. */
+function windowGrid(span: number, height: number): { cols: number; rows: number } {
+  return { cols: Math.max(1, Math.round(span / WINDOW_SPACING)), rows: Math.max(1, Math.round(height / FLOOR_HEIGHT)) };
+}
+
+/** A box whose four walls carry windows. */
+function pushWalls(
+  buffers: Buffers,
+  cx: number,
+  base: number,
+  cz: number,
+  width: number,
+  height: number,
+  depth: number,
+  rgb: readonly [number, number, number],
+) {
+  const start = buffers.positions.length / 3;
+  pushBox(buffers, cx, base, cz, width, height, depth, rgb);
+  const data: number[] = [];
+  for (let index = start; index < buffers.positions.length / 3; index += 1) {
+    const nx = buffers.normals[index * 3];
+    const nz = buffers.normals[index * 3 + 2];
+    if (Math.abs(nx) + Math.abs(nz) < 0.5) {
+      data.push(-1, -1);
+      continue;
+    }
+    const alongX = Math.abs(nz) > 0.5;
+    const span = alongX ? width : depth;
+    const from = alongX ? cx - width / 2 : cz - depth / 2;
+    const { cols, rows } = windowGrid(span, height);
+    const along = (buffers.positions[index * 3 + (alongX ? 0 : 2)] - from) / span;
+    const up = (buffers.positions[index * 3 + 1] - base) / height;
+    data.push(Math.min(1, Math.max(0, along)) * cols, up * rows);
+  }
+  buffers.facades?.push({ start, data });
+}
+
+function blend(a: readonly [number, number, number], b: readonly [number, number, number], share: number): [number, number, number] {
+  return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
 }
 
 /** A gable roof along X: two slopes and two triangular ends, sitting on top of the walls. */
@@ -202,6 +253,9 @@ function pushScaffold(
   }
 }
 
+/** Lit windows on one wall at most: enough to read as a lived-in block, few enough for a big city. */
+const PANES_PER_FACE = 9;
+
 /**
  * Night windows (day-night §2): lit panes on every face of a finished building. Each pane takes its
  * own switch-on point from a hash of the building and pane, so a street lights up one window at a
@@ -219,27 +273,25 @@ function pushWindows(
 ): void {
   if (!glow) return;
   const seed = seedOf(building.id);
-  const rows = Math.min(3, Math.max(1, Math.floor(building.floors)));
-  const stepY = height / rows;
-  const paneH = Math.min(1.2, stepY * 0.42);
-  const cols = width > 10 ? 3 : 2;
-  const paneW = Math.min(1.1, width / (cols * 2.6));
   // Panes stand 5 cm proud of the wall, so they never fight the wall for the same pixel.
   const out = 0.05;
-  let pane = 0;
   for (let face = 0; face < 4; face += 1) {
     const span = face < 2 ? width : depth;
-    for (let row = 0; row < rows; row += 1) {
-      const y = base + stepY * (row + 0.55);
-      for (let col = 0; col < cols; col += 1) {
-        pane += 1;
-        const key = seed + pane * 7919 + face * 104729;
-        if (hash01(key) > 0.72) continue; // this room is dark tonight
+    const { cols, rows } = windowGrid(span, height);
+    const cells = cols * rows;
+    const wanted = Math.min(PANES_PER_FACE, cells);
+    // Step through the wall's windows so the lit ones are spread over it, each on a real window.
+    const first = Math.floor(hash01(seed + face * 104729) * cells);
+    for (let pane = 0; pane < wanted; pane += 1) {
+        const key = seed + (pane + 1) * 7919 + face * 104729;
+        if (hash01(key) > 0.8) continue; // this room is dark tonight
         const threshold = windowThreshold(key + 977);
-        const along = span * ((col + 0.5) / cols - 0.5);
-        const y0 = y - paneH / 2;
-        const y1 = y + paneH / 2;
-        const halfW = paneW / 2;
+        const cell = (first + Math.floor((pane * cells) / wanted)) % cells;
+        const along = span * (((cell % cols) + 0.5) / cols - 0.5);
+        const floor = height / rows;
+        const y0 = base + floor * (Math.floor(cell / cols) + 0.3);
+        const y1 = y0 + floor * 0.5;
+        const halfW = (span / cols) * 0.23;
         if (face === 0) {
           const z = cz + depth / 2 + out;
           glowQuad(glow, [cx + along - halfW, y0, z], [cx + along + halfW, y0, z], [cx + along + halfW, y1, z], [cx + along - halfW, y1, z], WINDOW_GLOW, threshold);
@@ -253,9 +305,164 @@ function pushWindows(
           const x = cx - width / 2 - out;
           glowQuad(glow, [x, y0, cz + along - halfW], [x, y0, cz + along + halfW], [x, y1, cz + along + halfW], [x, y1, cz + along - halfW], WINDOW_GLOW, threshold);
         }
-      }
     }
   }
+}
+
+/** Flower beds, signs, flags and parked cars. */
+const BRIGHT = [rgbOf('#b8483a'), rgbOf('#2f6f8f'), rgbOf('#3f7a52'), rgbOf('#d09a33'), rgbOf('#74507f')];
+const HOME_COLOURS = {
+  trim: rgbOf('#f3efe4'),
+  stone: rgbOf('#b7b2a6'),
+  brick: rgbOf('#8f4f3b'),
+  path: rgbOf('#cdbf9f'),
+  hedge: rgbOf('#4f7a3a'),
+  leaf: rgbOf('#6b9a4a'),
+  trunk: rgbOf('#6b4a30'),
+  glass: rgbOf('#5d7f92'),
+  steel: rgbOf('#9aa1a6'),
+  dark: rgbOf('#5c5d5f'),
+  carRed: rgbOf('#a8433a'),
+  carBlue: rgbOf('#3f6788'),
+  carCream: rgbOf('#ddd2b4'),
+  carGreen: rgbOf('#4f6f56'),
+} as const;
+/** On ground steeper than this across the plot the yard is left out: fences would hang in the air. */
+const YARD_MAX_DROP = 1.2;
+/** Ground this even across a plot needs no plinth. */
+const LEVEL_ENOUGH = 0.15;
+
+/** The grounds of a zoned plot and what the building's level adds, around the models that stand on it. */
+function plotShape(building: BuildingRecord, pieces: readonly ZonePiece[], seed: number, plotW: number, plotD: number): HomeShape | null {
+  // The biggest model carries the marks and the additions.
+  const main = [...pieces].sort((a, b) => b.w * b.d - a.w * a.d)[0];
+  const info = main && modelInfo(main.model);
+  if (!info) return null;
+  const shape: HomeShape = {
+    parts: plotGrounds(building.typeId, seed, pieces, plotD / CELL_METERS),
+    body: { ...info.frame, x: main.x + info.frame.x, z: main.z + info.frame.z },
+    top: { ...info.top, x: main.x + info.top.x, z: main.z + info.top.z },
+    plinths: pieces.map(({ x, z, w, d }) => ({ x, z, w, d })),
+  };
+  if (building.state !== 'abandoned') return dressLevel(shape, building.typeId, seed, plotW, plotD, building.level);
+  // P-7.3: planks across the street side, so an empty block reads at a glance.
+  for (const piece of pieces) {
+    const { frame } = modelInfo(piece.model)!;
+    const face = Math.min(piece.z + frame.z + frame.d / 2 + 0.25, plotD / 2 - PLOT_EDGE);
+    for (const up of [1.3, 2.3]) {
+      const plank: HomePart = { kind: 'box', x: piece.x + frame.x, y: up, z: face, w: frame.w * 0.8, h: 0.35, d: 0.22, colour: 'trunk' };
+      shape.parts.push(plank);
+    }
+  }
+  return shape;
+}
+
+function pushPlant(
+  buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, pointed: boolean, rgb: readonly [number, number, number],
+) {
+  const sides = 6;
+  const middle = pointed ? y : y + h * 0.45;
+  for (let i = 0; i < sides; i += 1) {
+    const a = (i / sides) * Math.PI * 2;
+    const b = ((i + 1) / sides) * Math.PI * 2;
+    const from = [cx + (Math.cos(a) * w) / 2, middle, cz + (Math.sin(a) * w) / 2];
+    const to = [cx + (Math.cos(b) * w) / 2, middle, cz + (Math.sin(b) * w) / 2];
+    pushTriangle(buffers, to, from, [cx, y + h, cz], rgb);
+    if (!pointed) pushTriangle(buffers, from, to, [cx, y, cz], rgb);
+  }
+}
+
+/** A chimney, a tank or a pipe: eight sides and a lid. */
+function pushDrum(buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, rgb: readonly [number, number, number]) {
+  const sides = 8;
+  for (let i = 0; i < sides; i += 1) {
+    const a = (i / sides) * Math.PI * 2;
+    const b = ((i + 1) / sides) * Math.PI * 2;
+    const at = (angle: number, py: number) => [cx + (Math.cos(angle) * w) / 2, py, cz + (Math.sin(angle) * w) / 2];
+    pushQuad(buffers, at(b, y), at(a, y), at(a, y + h), at(b, y + h), rgb);
+    pushTriangle(buffers, at(b, y + h), at(a, y + h), [cx, y + h, cz], rgb);
+  }
+}
+
+/** Turn a spot in the plot's own frame (+z is the street side) towards the street it faces. */
+function turned(front: string | null, x: number, z: number): [number, number] {
+  if (front === 'N') return [-x, -z];
+  if (front === 'E') return [z, -x];
+  if (front === 'W') return [-z, x];
+  return [x, z];
+}
+
+/** Draw a grown building's parts. `low` is the lowest ground under the plot, for the foundation and the yard. */
+function pushHome(
+  buffers: Buffers,
+  world: TerrainWorld,
+  shape: HomeShape,
+  front: string | null,
+  at: { cx: number; cz: number; base: number; low: number; half: number },
+  colours: Record<HomeColour, readonly [number, number, number]>,
+) {
+  const sideways = front === 'E' || front === 'W';
+  const drop = at.base - at.low;
+  // On a slope each model stands on a plinth that reaches down to the lowest ground, so nothing floats.
+  if (drop > LEVEL_ENOUGH) {
+    for (const lot of shape.plinths) {
+      const [px, pz] = turned(front, lot.x, lot.z);
+      pushBox(buffers, at.cx + px, at.low - 0.2, at.cz + pz, (sideways ? lot.d : lot.w) - 0.1, drop + 0.22, (sideways ? lot.w : lot.d) - 0.1, colours.stone);
+    }
+  }
+  for (const part of shape.parts) {
+    if (part.yard && drop > YARD_MAX_DROP) continue;
+    const [px, pz] = turned(front, part.x, part.z);
+    const x = at.cx + px;
+    const z = at.cz + pz;
+    const w = sideways ? part.d : part.w;
+    const d = sideways ? part.w : part.d;
+    const rgb = colours[part.colour];
+    const ground = part.yard ? world.surfaceHeightAt(Math.floor((x + at.half) / CELL_METERS), Math.floor((z + at.half) / CELL_METERS)) : at.base;
+    if (part.kind === 'walls') pushWalls(buffers, x, ground + part.y, z, w, part.h, d, rgb);
+    else if (part.kind === 'box') {
+      // Yard pieces go a little into the ground, so gentle slopes show no gap.
+      const sink = part.yard ? 0.3 : 0;
+      pushBox(buffers, x, ground + part.y - sink, z, w, part.h + sink, d, rgb);
+    } else if (part.kind === 'drum') pushDrum(buffers, x, ground + part.y, z, part.w, part.h, rgb);
+    else pushPlant(buffers, x, ground + part.y, z, part.w, part.h, part.kind === 'cone', rgb);
+  }
+}
+
+/** One home's finished triangles, kept so that a new house elsewhere does not work out the whole city again. */
+interface HomeChunk {
+  key: string;
+  positions: Float32Array;
+  normals: Float32Array;
+  colors: Float32Array;
+  indices: Uint32Array;
+  facade: Float32Array;
+}
+const homeChunks = new WeakMap<BuildingRecord, HomeChunk>();
+
+/** Two numbers a corner: which window column and floor it is at, or -1 where there are no windows. */
+function facadeOf(buffers: Buffers): Float32Array {
+  const facade = new Float32Array((buffers.positions.length / 3) * 2).fill(-1);
+  for (const part of buffers.facades ?? []) facade.set(part.data, part.start * 2);
+  return facade;
+}
+
+/** The home as drawn last time, or drawn afresh when anything it is made from has changed. */
+function homeChunk(building: BuildingRecord, key: string, draw: (buffers: Buffers) => void): HomeChunk {
+  const kept = homeChunks.get(building);
+  if (kept?.key === key) return kept;
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], facades: [] };
+  draw(buffers);
+  const chunk: HomeChunk = {
+    key,
+    positions: new Float32Array(buffers.positions),
+    normals: new Float32Array(buffers.normals),
+    colors: new Float32Array(buffers.colors),
+    indices: new Uint32Array(buffers.indices),
+    facade: facadeOf(buffers),
+  };
+  homeChunks.set(building, chunk);
+  return chunk;
 }
 
 /** How many visible steps a building site goes through before it is finished. */
@@ -285,13 +492,41 @@ export function siteStageSignature(buildings: readonly BuildingRecord[]): number
   return sum;
 }
 
-export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): MeshData {
-  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [] };
+/**
+ * The finished buildings nobody has a light on in: no power, or a home with nobody living in it. They
+ * keep dark windows at night and their chimneys stand cold (play-test 2026-12-27: a town with no power
+ * plant used to light up at dusk like any other).
+ */
+export function darkBuildings(world: TerrainWorld): Set<string> {
+  const supply = solveUtilities(world).byBuilding;
+  const dark = new Set<string>();
+  for (const building of world.buildings) {
+    if (building.state !== 'built') continue;
+    const empty = building.typeId === 'homes' && building.residents <= 0;
+    if (empty || supply[building.id]?.power === false) dark.add(building.id);
+  }
+  return dark;
+}
+
+export function buildBuildingMesh(
+  world: TerrainWorld,
+  glowTarget?: GlowBuffers,
+  motion?: MotionSink,
+  dark: ReadonlySet<string> = new Set(),
+  models: ModelItem[] = [],
+): MeshData {
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], motion, facades: [] };
   const half = (world.size * world.cellMeters) / 2;
+  const homes: HomeChunk[] = [];
 
   for (const building of world.buildings) {
+    const awake = building.state === 'built' && !dark.has(building.id);
+    const glow = awake ? glowTarget : undefined;
+    if (motion) motion.running = awake;
     const look = lookFor(building);
     const abandoned = building.state === 'abandoned';
+    const pieces = plotOf(building);
+    const seed = seedOf(building.id);
     const wall = rgbOf(abandoned ? BOARD_WALL : look.wall);
     const roof = rgbOf(abandoned ? BOARD_ROOF : look.roof);
     const accent = rgbOf(abandoned ? BOARD_PLANK : look.accent);
@@ -308,21 +543,32 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
     const cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
     // Sit on the highest ground under the footprint, so nothing floats on a slope.
     let base = -Infinity;
+    let low = Infinity;
     for (let dx = 0; dx <= building.x1 - building.x0 + 1; dx += 1) {
       for (let dz = 0; dz <= building.z1 - building.z0 + 1; dz += 1) {
-        base = Math.max(base, world.cornerHeight(building.x0 + dx, building.z0 + dz));
+        const corner = world.cornerHeight(building.x0 + dx, building.z0 + dz);
+        base = Math.max(base, corner);
+        low = Math.min(low, corner);
       }
     }
     const height = Math.max(FLOOR_HEIGHT, building.floors * FLOOR_HEIGHT);
+    const sideways = building.front === 'E' || building.front === 'W';
 
     if (building.state === 'constructing') {
-      pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
-      pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, height * 0.75, depth + 0.6);
-      // The walls climb inside the scaffold, one step at a time, so progress can be seen.
+      // One scaffold, or one round each model that is going up on a zoned plot.
+      const sites = pieces.length
+        ? pieces.map((piece) => {
+            const { frame } = modelInfo(piece.model)!;
+            const [px, pz] = turned(building.front, piece.x + frame.x, piece.z + frame.z);
+            return { x: cx + px, z: cz + pz, w: sideways ? frame.d : frame.w, h: frame.h, d: sideways ? frame.w : frame.d };
+          })
+        : [{ x: cx, z: cz, w: width, h: height, d: depth }];
       const stage = siteStage(building);
-      if (stage > 0) {
-        const wallHeight = (height * stage) / SITE_STAGES;
-        pushBox(buffers, cx, base, cz, width, wallHeight, depth, rgbOf(look.wall));
+      for (const site of sites) {
+        pushBox(buffers, site.x, base - 0.3, site.z, site.w + 0.8, 0.5, site.d + 0.8, SCAFFOLD_DARK);
+        pushScaffold(buffers, site.x, base + 0.2, site.z, site.w + 0.6, site.h * 0.75, site.d + 0.6);
+        // The walls climb inside the scaffold, one step at a time, so progress can be seen.
+        if (stage > 0) pushBox(buffers, site.x, base, site.z, site.w, (site.h * stage) / SITE_STAGES, site.d, wall);
       }
       continue;
     }
@@ -340,13 +586,48 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
         if (model) {
           const scale = Math.min(1, (spanX * CELL_METERS) / model.size.x, (spanZ * CELL_METERS) / model.size.z);
           appendBakedModel(buffers, model, cx, base, cz, building.front, scale);
-          appendBakedGlow(glow, model, cx, base, cz, building.front, scale);
+          appendBakedGlow(glow, model, cx, base, cz, building.front, scale, undefined, (wall, index, count) => houseWindow(seed, wall, index, count));
           continue;
         }
       }
     }
 
-    pushBox(buffers, cx, base, cz, width, height, depth, wall);
+    if (pieces.length > 0) {
+      pieces.forEach((piece, index) => {
+        const [px, pz] = turned(building.front, piece.x, piece.z);
+        const at = { x: cx + px, y: base, z: cz + pz };
+        const paint = abandoned
+          ? { wall: BOARD_WALL, roof: BOARD_ROOF, accent: BOARD_PLANK, style: null }
+          : modelPaint(building, seed, index);
+        models.push({ id: building.id, model: piece.model, ...at, yaw: yawFor(building.front), seed: seed + index * 101, lit: awake, paint });
+        if (!motion || !awake) return;
+        for (const outlet of modelInfo(piece.model)!.smoke) {
+          const [sx, sz] = turned(building.front, outlet.x, outlet.z);
+          motion.smoke.push({ x: at.x + sx, y: base + outlet.y, z: at.z + sz, radius: outlet.radius });
+        }
+      });
+      const across = (sideways ? spanZ : spanX) * CELL_METERS;
+      const deep = (sideways ? spanX : spanZ) * CELL_METERS;
+      const shape = plotShape(building, pieces, seed, across, deep)!;
+      const key = [cx, cz, base, low, spanX, spanZ, building.front, building.typeId, building.densityId, building.state, building.level, look.wall].join();
+      const pick = (salt: number) => BRIGHT[Math.floor(hash01(seed + salt) * BRIGHT.length)];
+      homes.push(
+        homeChunk(building, key, (target) =>
+          pushHome(target, world, shape, building.front, { cx, cz, base, low, half }, {
+            ...HOME_COLOURS, wall, wall2: blend(wall, HOME_COLOURS.trim, 0.5), roof, accent: pick(59), door: pick(61),
+          }),
+        ),
+      );
+      if (buildingWrongZone(world, building)) {
+        const [bx, bz] = turned(building.front, shape.body.x, shape.body.z);
+        const [bw, bd] = sideways ? [shape.body.d, shape.body.w] : [shape.body.w, shape.body.d];
+        pushBox(buffers, cx + bx, base + FLOOR_HEIGHT - 0.7, cz + bz, bw + 0.5, 0.35, bd + 0.5, WRONG_ZONE);
+      }
+      continue;
+    }
+
+    const windowed = !abandoned && building.form !== 'workshop';
+    (windowed ? pushWalls : pushBox)(buffers, cx, base, cz, width, height, depth, wall);
 
     if (abandoned) {
       // P-7.3: a boarded-up building. Two planks across the street side, so an empty block reads
@@ -361,6 +642,8 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
 
     if (building.form === 'house') {
       pushGable(buffers, cx, base + height, cz, width + 0.6, depth + 0.6, Math.min(3.2, height * 0.45), roof);
+    } else if (building.form === 'row') {
+      pushGable(buffers, cx, base + height, cz, width + 0.5, depth + 0.5, Math.min(2.6, height * 0.28), roof);
     } else if (building.form === 'shop') {
       // Ground-floor awning in the zone's accent colour.
       pushBox(buffers, cx, base + 0.4, cz, width + 0.5, FLOOR_HEIGHT * 0.32, depth + 0.35, accent);
@@ -386,10 +669,12 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
         1.4,
         accent,
       );
+      if (motion && awake) {
+        motion.smoke.push({ x: cx + width * 0.3, y: base + height + Math.max(3, height * 0.35), z: cz - depth * 0.25, radius: 0.8 });
+      }
     } else {
       pushBox(buffers, cx, base + height, cz, width + 0.3, 0.4, depth + 0.3, roof);
     }
-
     // The door faces the front: the nearest street for a placed building, R to turn it.
     if (building.front) pushDoor(buffers, cx, base, cz, width, depth, building.front);
 
@@ -399,10 +684,30 @@ export function buildBuildingMesh(world: TerrainWorld, glow?: GlowBuffers): Mesh
     }
   }
 
-  return {
-    positions: new Float32Array(buffers.positions),
-    normals: new Float32Array(buffers.normals),
-    colors: new Float32Array(buffers.colors),
-    indices: new Uint32Array(buffers.indices),
+  // Everything else first, then the kept homes copied in behind it.
+  let corners = buffers.positions.length / 3;
+  let count = buffers.indices.length;
+  const total = homes.reduce((sum, home) => sum + home.positions.length / 3, corners);
+  const mesh = {
+    facade: new Float32Array(total * 2),
+    positions: new Float32Array(total * 3),
+    normals: new Float32Array(total * 3),
+    colors: new Float32Array(total * 3),
+    indices: new Uint32Array(homes.reduce((sum, home) => sum + home.indices.length, count)),
   };
+  mesh.facade.set(facadeOf(buffers));
+  mesh.positions.set(buffers.positions);
+  mesh.normals.set(buffers.normals);
+  mesh.colors.set(buffers.colors);
+  mesh.indices.set(buffers.indices);
+  for (const home of homes) {
+    mesh.facade.set(home.facade, corners * 2);
+    mesh.positions.set(home.positions, corners * 3);
+    mesh.normals.set(home.normals, corners * 3);
+    mesh.colors.set(home.colors, corners * 3);
+    for (let i = 0; i < home.indices.length; i += 1) mesh.indices[count + i] = home.indices[i] + corners;
+    corners += home.positions.length / 3;
+    count += home.indices.length;
+  }
+  return mesh;
 }

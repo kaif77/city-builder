@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "cachePrefix": "terra-nova",
+  "updateCheckMinutes": 30,
+  "offlineSaves": true,
+  "crash": {
+    "dsn": "",
+    "bufferSize": 20,
+    "sampleRate": 1,
+    "release": "terra-nova"
+  },
+  "budgets": {
+    "shellMb": 3,
+    "shellGzipMb": 0.8,
+    "precacheMb": 6
+  },
+  "analytics": {
+    "beacon": ""
+  },
+  "legal": {
+    "contact": "hello@4bex.example",
+    "updated": "2026-11-21"
+  }
+}

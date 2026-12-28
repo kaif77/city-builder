@@ -17,6 +17,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
   **CORRECTED 2026-11-17 (owner):** utilities are needed to **operate**, never to build. A lot therefore never
   waits for power, water or sewage; its building finishes and only then sits inactive until supply arrives
   ([power](../specs/power.md) §20a). Road access and demand are the only conditions on a lot.
+- When the conditions hold, lots start a few at a time (owner request 2026-12-28; see [buildings](buildings.md) §2).
 - Painting cost: `zoning.costPerCell` = 0 in v1 (PROPOSED: zoning is free; buildings pay for themselves).
 - Live counter: "Zone: 12 tiles · Homes · European".
 
@@ -35,6 +36,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 
 ## 4. Edge cases
 - Re-zoning a cell with a building of another type: the building keeps running until it is abandoned or bulldozed; it is marked "wrong zone" and will not upgrade (PROPOSED). **Painting is how the mark is made**, so every brush (rectangle, fill, paint) writes a building's cells; only roads, scenery and water stop a brush.
+- **Approved 2026-12-28, not built yet:** homes painted with another homes density are rebuilt in place, a few a day, and are not abandoned. Rules: `docs/DECISIONS.md`, "Rezoning lived-in homes rebuilds them in place". Until it is built, the 7-day rule applies to them too.
 - De-zoning a waiting lot: lot removed instantly.
 - De-zoning under a building: building becomes "unzoned" and is abandoned after 7 days (PROPOSED) unless re-zoned.
 - Road removed later: zone remains but lots lose access → waiting with a warning.

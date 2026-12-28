@@ -6,6 +6,10 @@ Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) 
 Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tells the player what is wrong, and in Classic/Tough a long low approval can end the game.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** missing city needs cost up to 4 points each, 10 in total. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
+- **Approved 2026-12-28, not built yet:** low approval slows how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
+**Approved 2026-12-28, not built yet:** a "Raise your approval" list in the Approval card, with tips from the city's real causes. Rules: `docs/DECISIONS.md`, "A "Raise your approval" list".
+
 - Approval = weighted average of building happiness, each from components (`balance.json → approval.*`): taxes (curve), service coverage, funding cuts, pollution, commute, crime, health, land value, decrees, disaster aftermath.
 - Tax curve (PROPOSED, from research scale): 0 % → +6, 5 % → +4, 9 % → 0, 14 % → −4, 20 % → −14, 30 % → −25.
 - Funding at 0 %: police −2, fire −1, health −3, education −3, parks −2 (PROPOSED for last two).

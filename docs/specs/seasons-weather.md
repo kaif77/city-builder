@@ -6,6 +6,7 @@ Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B · Owner sign
 Seasons and weather change how the city looks and slightly how it works: solar and wind output, demand, pollution and tourism.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** a real date, a 5-day forecast with a warning, a calendar, snow spells, and a start on 1 March. Rules: `docs/DECISIONS.md`, "Seasons you can plan for".
 - Seasons by month on the game calendar (approved); weather states clear, cloudy, rain, snow, fog, storm; random with a weather table per map climate (cold / temperate / tropical, from a small table; custom maps temperate); option "changes on its own".
 - Effects (`weather.json`): solar × (clear 1.0, cloudy 0.5, rain 0.3, snow 0.2); wind × (calm 0.6 … storm 1.4); rain halves air pollution; snow slows traffic 20 %; fog −10 % tourism.
 - Effects are **on by default** (approved); a settings toggle switches to cosmetic only (visuals without effects).

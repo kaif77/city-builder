@@ -69,6 +69,14 @@ import { buildTownHall, VARIANTS as hallVariants } from './townHall';
 import { buildTwinHouse, VARIANTS as twinVariants } from './twinHouse';
 import { buildWaterTank, VARIANTS as tankVariants } from './waterTank';
 import { buildWindTurbine, VARIANTS as turbineVariants } from './windTurbine';
+import {
+  APARTMENT_VARIANTS, buildCornerWalkup, buildGableCottage, buildGardenApartments, buildLaneHouse, buildRowHouse,
+  COTTAGE_VARIANTS, LANE_VARIANTS, ROW_VARIANTS, WALKUP_VARIANTS,
+} from './infillHomes';
+import {
+  buildDepartmentStore, buildGlassOffice, buildPartsWorks, buildSlimOffice, buildStreetShop, buildYardWorkshop,
+  DEPARTMENT_VARIANTS, GLASS_OFFICE_VARIANTS, PARTS_WORKS_VARIANTS, SLIM_OFFICE_VARIANTS, STREET_SHOP_VARIANTS, YARD_WORKSHOP_VARIANTS,
+} from './infillWork';
 
 export interface ModelDef {
   build: (variant?: number) => THREE.Group;
@@ -76,6 +84,17 @@ export interface ModelDef {
 }
 
 export const americanModels: Record<string, ModelDef> = {
+  'us-gable-cottage': { build: buildGableCottage, variants: COTTAGE_VARIANTS.length },
+  'us-lane-house': { build: buildLaneHouse, variants: LANE_VARIANTS.length },
+  'us-brick-rowhouse': { build: buildRowHouse, variants: ROW_VARIANTS.length },
+  'us-corner-walkup': { build: buildCornerWalkup, variants: WALKUP_VARIANTS.length },
+  'us-garden-apartments': { build: buildGardenApartments, variants: APARTMENT_VARIANTS.length },
+  'us-street-shop': { build: buildStreetShop, variants: STREET_SHOP_VARIANTS.length },
+  'us-department-store': { build: buildDepartmentStore, variants: DEPARTMENT_VARIANTS.length },
+  'us-slim-office': { build: buildSlimOffice, variants: SLIM_OFFICE_VARIANTS.length },
+  'us-glass-office': { build: buildGlassOffice, variants: GLASS_OFFICE_VARIANTS.length },
+  'us-yard-workshop': { build: buildYardWorkshop, variants: YARD_WORKSHOP_VARIANTS.length },
+  'us-parts-works': { build: buildPartsWorks, variants: PARTS_WORKS_VARIANTS.length },
   'us-clapboard-home': { build: buildClapboardHome, variants: homeVariants.length },
   'us-corner-diner': { build: buildCornerDiner, variants: dinerVariants.length },
   'us-water-tank': { build: buildWaterTank, variants: tankVariants.length },

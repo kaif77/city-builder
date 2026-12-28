@@ -1,6 +1,7 @@
 import balance from '../data/balance.json';
 import garbageData from '../data/garbage.json';
 import junctionsData from '../data/junctions.json';
+import landmarksData from '../data/landmarks.json';
 import placedData from '../data/placedBuildings.json';
 import policiesData from '../data/policies.json';
 import powerData from '../data/power.json';
@@ -83,6 +84,7 @@ export const GATES: Gate[] = [
     ...((sewageData.cards ?? []) as RawCard[]),
     ...((garbageData.cards ?? []) as RawCard[]),
   ]),
+  ...gatesOf('landmark', (landmarksData.cards ?? []) as RawCard[]),
   ...gatesOf('road', (roadsData.types ?? []) as RawCard[]),
   ...gatesOf('policy', (policiesData.policies ?? []) as RawCard[]),
   ...gatesOf('roundabout', (junctionsData.roundabouts ?? []) as RawCard[]),
@@ -162,6 +164,19 @@ export function isUnlocked(world: TerrainWorld, key: string, unlockResidents: nu
 }
 
 /**
+ * The population a tool's lock is measured against: today's people, or the biggest gate the city has
+ * already passed. An unlock is never taken back, so a city that shrinks keeps its tools.
+ */
+export function gateResidents(world: TerrainWorld): number {
+  const earned = new Set(progressionOf(world).unlocked);
+  let most = world.population;
+  for (const gate of GATES) {
+    if (gate.unlockResidents > most && earned.has(gate.key)) most = gate.unlockResidents;
+  }
+  return most;
+}
+
+/**
  * The same question for a panel that only has plain numbers (no world): the list, the gate and the
  * mode. Kept here so a panel and the engine can never answer differently.
  */
@@ -194,11 +209,14 @@ export function advanceProgression(world: TerrainWorld): ProgressionEvents {
   const state = progressionOf(world);
   const events: ProgressionEvents = { stage: null, from: null, unlocked: [] };
 
+  const known = new Set(state.unlocked);
+  const passed = Math.max(-1, ...GATES.filter((gate) => known.has(gate.key)).map((gate) => gate.unlockResidents));
   for (const gate of GATES) {
     if (world.population < gate.unlockResidents) continue;
     if (state.unlocked.includes(gate.key)) continue;
     state.unlocked.push(gate.key);
-    events.unlocked.push(gate);
+    // Something an update added below a gate the city passed long ago is recorded, not announced as news.
+    if (gate.unlockResidents > passed) events.unlocked.push(gate);
   }
 
   const reached = stageFor(world.population, world.meta.mode);

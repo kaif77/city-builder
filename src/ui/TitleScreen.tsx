@@ -15,6 +15,7 @@ interface Props {
   onMapEditor: () => void;
   onYourMaps: () => void;
   onOpenSettings: () => void;
+  onAbout: () => void;
 }
 
 export function TitleScreen({
@@ -28,6 +29,7 @@ export function TitleScreen({
   onMapEditor,
   onYourMaps,
   onOpenSettings,
+  onAbout,
 }: Props) {
   const { t } = useTranslation();
   // Continue needs a saved city to open; with none it stays greyed out instead of leading to an empty album.
@@ -74,6 +76,9 @@ export function TitleScreen({
           </button>
           <button type="button" onClick={onOpenSettings} data-testid="open-settings">
             {t('title.settings')}
+          </button>
+          <button type="button" onClick={onAbout} data-testid="title-about">
+            {t('title.about')}
           </button>
         </div>
         <LanguagePicker language={language} onChange={onLanguage} />

@@ -1,6 +1,7 @@
 import surfaceData from '../data/surfaces.json';
 import type { Command } from './commands';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Ground surfaces (Phase 13B, `docs/specs/decoration-surfaces.md` §18).
@@ -206,6 +207,7 @@ export function surfaceCommand(world: TerrainWorld, plan: SurfacePlan): Command 
     labelKey: 'cmd.surface',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, [], plan.price),
     do: () => {
       for (const cell of plan.cells) grid[world.cellIndex(cell.x, cell.z)] = plan.material;
       world.markCellsDirty(plan.cells);

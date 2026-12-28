@@ -4,8 +4,22 @@ import { EFFECTS, EFFECT_THROTTLE_MS, type EffectName } from './effects';
 const NAMES = Object.keys(EFFECTS) as EffectName[];
 
 describe('the game sounds (audio.md §2, §12)', () => {
-  it('has the six effects the spec names, plus photo mode’s shutter and a finished building', () => {
-    expect(NAMES.sort()).toEqual(['built', 'click', 'coins', 'error', 'paint', 'place', 'shutter', 'siren']);
+  it('has the six effects the spec names, plus the shutter, a finished building, footsteps and the engine', () => {
+    expect(NAMES.sort()).toEqual([
+      'built',
+      'click',
+      'coins',
+      'engineHigh',
+      'engineLow',
+      'engineMid',
+      'error',
+      'paint',
+      'place',
+      'shutter',
+      'siren',
+      'stepGrass',
+      'stepRoad',
+    ]);
   });
 
   it('every tone is audible, short and quiet', () => {

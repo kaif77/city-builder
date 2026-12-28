@@ -1,6 +1,8 @@
 export interface UndoCheck {
   ok: boolean;
   reasonKey?: string;
+  /** The blanks in the reason's text (a price, a name). */
+  reasonVars?: Record<string, string | number>;
 }
 
 export interface Command {
@@ -15,7 +17,7 @@ export interface Command {
 
 export type CommandResult =
   | { ok: true }
-  | { ok: false; reasonKey: string };
+  | { ok: false; reasonKey: string; reasonVars?: Record<string, string | number> };
 
 export const MAX_UNDO_STEPS = 100;
 
@@ -76,7 +78,7 @@ export class CommandBus {
 
     const check = command.canUndo?.();
     if (check && !check.ok) {
-      return { ok: false, reasonKey: check.reasonKey ?? 'msg.undo.blockedByLater' };
+      return { ok: false, reasonKey: check.reasonKey ?? 'msg.undo.blockedByLater', reasonVars: check.reasonVars };
     }
 
     try {
@@ -95,7 +97,7 @@ export class CommandBus {
 
     const check = command.canRedo?.();
     if (check && !check.ok) {
-      return { ok: false, reasonKey: check.reasonKey ?? 'msg.undo.blockedByLater' };
+      return { ok: false, reasonKey: check.reasonKey ?? 'msg.undo.blockedByLater', reasonVars: check.reasonVars };
     }
 
     try {

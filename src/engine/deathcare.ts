@@ -124,12 +124,9 @@ function deathcareReach(world: TerrainWorld, coverage: ReturnType<typeof cityCov
         ) * CELL_METERS;
       } else {
         distance = Infinity;
-        for (let z = building.z0 - 1; z <= building.z1 + 1; z += 1) {
-          for (let x = building.x0 - 1; x <= building.x1 + 1; x += 1) {
-            if (!world.inBounds(x, z)) continue;
-            const d = map!.get(world.cellIndex(x, z));
-            if (d !== undefined && d + CELL_METERS < distance) distance = d + CELL_METERS;
-          }
+        for (const cell of roadBesideCells(world, building)) {
+          const d = map!.get(world.cellIndex(cell.x, cell.z));
+          if (d !== undefined && d + CELL_METERS < distance) distance = d + CELL_METERS;
         }
       }
       if (distance <= limit + 1e-9) parts.push(building.id);

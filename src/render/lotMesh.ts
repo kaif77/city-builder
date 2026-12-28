@@ -5,7 +5,8 @@ import { overlayColors, type ColorMode } from './colorBlind';
 
 /**
  * Small markers over lots that are not built on (zoning spec aspect 6). A waiting lot shows a
- * soft amber diamond; a lot that lost its road shows a red one. One merged mesh, rebuilt only
+ * soft amber diamond and is staked out with corner pegs and string, so the plot is seen before its
+ * builders come (owner request 2026-12-28); a lot that lost its road shows a red marker. One merged mesh, rebuilt only
  * when the lots change, so thousands of lots are still a single draw call.
  *
  * The shapes are ours: a flat diamond and a short-topped cross, drawn from geometry — no textures.
@@ -25,6 +26,15 @@ const rgbOf = (hex: string): [number, number, number] => {
 const WAITING_HEX = '#f0c860';
 const BLOCKED_HEX = '#d15b4a';
 
+/** The staked-out plot: how far inside its edge the pegs stand, and their size, in metres. */
+const PEG_INSET = 0.7;
+const PEG_HALF = 0.14;
+const PEG_HEIGHT = 1.1;
+const STRING_HEIGHT = 0.8;
+const STRING_THICK = 0.12;
+const PEG_RGB = rgbOf('#8a6440');
+const STRING_RGB = rgbOf('#f4ead2');
+
 export function buildLotMesh(world: TerrainWorld, mode: ColorMode = 'normal'): MeshData {
   // Normal keeps the soft amber / brick red; a colour mode uses its safe warning / problem pair.
   const palette = overlayColors(mode);
@@ -41,6 +51,17 @@ export function buildLotMesh(world: TerrainWorld, mode: ColorMode = 'normal'): M
     colors.push(rgb[0], rgb[1], rgb[2]);
     normals.push(0, 1, 0);
     return positions.length / 3 - 1;
+  };
+
+  /** A standing strip from one ground point to another; the material draws both sides. */
+  const panel = (
+    ax: number, az: number, bx: number, bz: number, ay: number, by: number, tall: number, rgb: readonly [number, number, number],
+  ) => {
+    const p = vertex(ax, ay, az, rgb);
+    const q = vertex(bx, by, bz, rgb);
+    const r = vertex(bx, by + tall, bz, rgb);
+    const s = vertex(ax, ay + tall, az, rgb);
+    indices.push(p, q, r, p, r, s);
   };
 
   for (const lot of lotsOf(world)) {
@@ -67,6 +88,24 @@ export function buildLotMesh(world: TerrainWorld, mode: ColorMode = 'normal'): M
     const g = vertex(x, top, z + h, rgb);
     const i = vertex(x, top, z - h, rgb);
     indices.push(e, f, g, e, g, i, e, g, f, e, i, g);
+
+    if (lot.state !== 'waiting') continue;
+    const corners = [
+      [lot.x0, lot.z0, 1, 1],
+      [lot.x1 + 1, lot.z0, -1, 1],
+      [lot.x1 + 1, lot.z1 + 1, -1, -1],
+      [lot.x0, lot.z1 + 1, 1, -1],
+    ].map(([gx, gz, inX, inZ]) => ({
+      x: gx * CELL_METERS + inX * PEG_INSET,
+      y: world.cornerHeight(gx, gz),
+      z: gz * CELL_METERS + inZ * PEG_INSET,
+    }));
+    corners.forEach((peg, index) => {
+      panel(peg.x - PEG_HALF, peg.z, peg.x + PEG_HALF, peg.z, peg.y, peg.y, PEG_HEIGHT, PEG_RGB);
+      panel(peg.x, peg.z - PEG_HALF, peg.x, peg.z + PEG_HALF, peg.y, peg.y, PEG_HEIGHT, PEG_RGB);
+      const next = corners[(index + 1) % corners.length];
+      panel(peg.x, peg.z, next.x, next.z, peg.y + STRING_HEIGHT, next.y + STRING_HEIGHT, STRING_THICK, STRING_RGB);
+    });
   }
 
   return {

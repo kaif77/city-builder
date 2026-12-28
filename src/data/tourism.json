@@ -1,5 +1,5 @@
 {
-  "_note": "Tourism (docs/specs/tourism.md, approved 2026-11-19; owner answers #28-#31 on 2026-11-19 and the 2026-11-20 tourism build answered 'all recommended' to the five open numbers in the plan). The approved spec fixes the hotel table, the 15 % income cap, the 40 % day-tripper spend, the fog -10 % (inside weather.json) and the -50 % for 7 days after a disaster. The attraction weights, the access formula, the spend per visitor and the soft visitor ceiling are the plan's PROPOSED numbers, accepted by the owner on 2026-11-20. The cleanliness penalty is capped at half its weight (5 of 10, owner 2026-11-21) so a young city without a landfill still has visitors. v1 access is the road/highway link only: rail, harbour and airport join the formula when Phase 11B lands.",
+  "_note": "Tourism (docs/specs/tourism.md, approved 2026-11-19; owner answers #28-#31 on 2026-11-19 and the 2026-11-20 tourism build answered 'all recommended' to the five open numbers in the plan). The approved spec fixes the hotel table, the 15 % income cap, the 40 % day-tripper spend, the fog -10 % (inside weather.json) and the -50 % for 7 days after a disaster. The attraction weights, the access formula, the spend per visitor and the soft visitor ceiling are the plan's PROPOSED numbers, accepted by the owner on 2026-11-20. The cleanliness penalty is capped at half its weight (5 of 10, owner 2026-11-21) so a young city without a landfill still has visitors. v1 access is the road/highway link only: rail, harbour and airport join the formula when Phase 11B lands. The tour bus numbers are the decorative buses of §6 (one loop through the road cells beside the landmarks, one bus per landmark up to max, colours as packed 0xRRGGBB).",
   "attraction": {
     "parksPoints": 12,
     "heritagePointsPerDistrict": 6,
@@ -28,6 +28,17 @@
     "days": 7
   },
   "historyDays": 14,
+  "tourBuses": {
+    "max": 3,
+    "routeCells": 256,
+    "loopCells": 600,
+    "visitCells": 12,
+    "length": 10.5,
+    "width": 2.5,
+    "height": 3.2,
+    "roof": 3.0,
+    "colors": [10369842, 15254634, 3108494]
+  },
   "hotels": [
     {
       "cardId": "guesthouse",

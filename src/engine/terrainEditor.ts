@@ -563,7 +563,7 @@ export class TerrainEditor {
         const clear = stillClear();
         if (!clear.ok) return clear;
         if (world.treasury !== null && world.treasury < spent) {
-          return { ok: false, reasonKey: 'msg.money.notEnough' };
+          return { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: Math.ceil(spent) } };
         }
         return { ok: true };
       },

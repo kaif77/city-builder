@@ -200,11 +200,14 @@ test('title screen and city at 375 px do not clip the page', async ({ page }) =>
   expect(pageFits).toBe(true);
 });
 
-test('at 375 px the bottom bar labels hide and the bar scrolls', async ({ page }) => {
+test('at 375 px the bottom bar labels hide and every tool is in sight', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await startCity(page);
   const firstLabel = page.locator('.category-label').first();
   await expect(firstLabel).toBeHidden();
-  const overflowing = await page.locator('.bottom-bar').evaluate((node) => node.scrollWidth > node.clientWidth);
-  expect(overflowing).toBe(true);
+  // Bulldoze and Districts used to be scrolled out of sight (play-test 2026-12-27).
+  const outside = await page
+    .locator('.bottom-bar .category')
+    .evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().right > window.innerWidth).length);
+  expect(outside).toBe(0);
 });

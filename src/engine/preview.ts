@@ -46,6 +46,7 @@ import {
 } from './services';
 import { PARK_AREA_TOOL, planParkArea } from './parks';
 import { DECOR_TOOL, planDecorPlacement } from './decor';
+import { bulldozeTarget, type BulldozeTarget } from './bulldoze';
 import {
   SURFACE_TOOL,
   planSurface,
@@ -189,6 +190,8 @@ export interface PreviewResult {
   /** Road drags only: when set, just these tiles are red/hatched and the rest of `tiles` stay neutral. */
   badTiles?: TileCoord[];
   targetNameKey?: string;
+  /** True on the spot something was just built: nothing is drawn until the pointer moves on. */
+  quiet?: boolean;
   warningKey?: string;
   warningVars?: Record<string, string | number>;
   /** Full terrain detail (cost, height change, brush) when a terrain tool is armed. */
@@ -220,6 +223,8 @@ export interface PreviewResult {
     /** True when this bulldoze takes a roundabout away, not only road tiles. */
     roundaboutRemoved: boolean;
   };
+  /** What a bulldoze click would remove when it is not a road (`bulldoze-undo.md` §2). */
+  removal?: BulldozeTarget;
   /** The junction under the roundabout tool, and what the plan there would do. */
   junction?: RoundaboutHoverInfo;
   /** Place tool: the building the outline would put down, its size, price and people. */
@@ -421,6 +426,7 @@ export function previewForTool(
       tiles: tile ? [{ x: tile.x, z: tile.z }] : [],
       allowed: plan.allowed,
       reasonKey: plan.reasonKey ?? null,
+      reasonVars: plan.reasonVars,
       busStop: { price: plan.cost, mode: 'bus' },
     };
   }
@@ -459,6 +465,7 @@ export function previewForTool(
       tiles,
       allowed: plans.some((plan) => plan.allowed),
       reasonKey: plans.some((plan) => plan.allowed) ? null : (first?.reasonKey ?? 'msg.control.needsJunction'),
+      reasonVars: first?.reasonVars,
       control: { nodeId, arms: arms.length, controls: controlsAt(world, nodeId).length },
     };
   }
@@ -593,6 +600,7 @@ export function previewForTool(
       reasonKey: plan.reasonKey,
       reasonVars: plan.reasonVars,
       warningKey: plan.warningKey,
+      warningVars: plan.warningVars,
       place: {
         cardId: card.id,
         nameKey: card.nameKey,
@@ -893,20 +901,25 @@ export function previewForTool(
           },
         };
       }
-      return { tool, tiles, allowed: false, reasonKey: 'msg.bulldoze.nothing' };
+    }
+    const target = bulldozeTarget(world, tile, options.day ?? 0);
+    if (!target) {
+      if (!occupant) return { tool, tiles, allowed: false, reasonKey: 'msg.bulldoze.nothing' };
     }
     // A building inside a heritage district is protected too (Phase 13, `districts.md` §4).
-    if (occupant.protected || (occupant.kind === 'building' && heritageAt(world, tile.x, tile.z))) {
+    if (occupant && (occupant.protected || (occupant.kind === 'building' && heritageAt(world, tile.x, tile.z)))) {
       return {
         tool,
-        tiles,
+        tiles: target?.tiles ?? tiles,
         allowed: false,
         reasonKey: 'msg.place.protected',
         reasonVars: { name: occupant.nameKey },
         targetNameKey: occupant.nameKey,
       };
     }
-    return { tool, tiles, allowed: true, reasonKey: null, targetNameKey: occupant.nameKey };
+    // A cell taken by something with no record of its own still says what is there.
+    if (!target) return { tool, tiles, allowed: true, reasonKey: null, targetNameKey: occupant?.nameKey };
+    return { tool, tiles: target.tiles, allowed: true, reasonKey: null, targetNameKey: target.nameKey, removal: target };
   }
 
   // All other build tools share the same shell rules in Phase 1.

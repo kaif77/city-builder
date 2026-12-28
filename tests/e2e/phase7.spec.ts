@@ -270,11 +270,11 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
 });
 
 test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () => {
-  test('1440 px: a home levels up on good ground, and loses everything when its power goes', async ({ page }) => {
+  test('1440 px: homes upgrade by themselves, their card says so, and they lose everything when the power goes', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
     await page.getByTestId('speed-pause').click();
 
     const row = await freeRow(page, 8);
@@ -291,17 +291,30 @@ test.describe('Phase 7 piece P-7.3: levels, decline and the abandoned look', () 
     await grow(page, 1);
     await grow(page, 4);
     await grow(page, 1);
-    // Three more days beside good ground level the first homes up (buildings.md §20).
     await grow(page, 4);
     await page.waitForTimeout(400);
+    await page.screenshot({ path: 'test-results/upgraded-homes.png' });
     const levels = await page.evaluate(() => {
       const world = (window as unknown as {
-        __terra: { world: { buildings: Array<{ state: string; level: number; residents: number }> } };
+        __terra: { world: { buildings: Array<{ state: string; level: number; floors: number; residents: number; x0: number; z0: number }> } };
       }).__terra.world;
-      return world.buildings.map((building) => ({ state: building.state, level: building.level, residents: building.residents }));
+      return world.buildings.map((building) => ({ state: building.state, level: building.level, floors: building.floors, residents: building.residents, x: building.x0, z: building.z0 }));
     });
     expect(levels.length).toBeGreaterThan(0);
-    expect(Math.max(...levels.map((building) => building.level))).toBeGreaterThan(1);
+    // Upgrades are on (DECISIONS 2026-12-28). Ordinary ground carries level 2 and no more, with more people and a floor more.
+    const upgraded = levels.find((building) => building.level === 2 && building.residents > 5);
+    expect(upgraded, JSON.stringify(levels)).toBeTruthy();
+    expect(Math.max(...levels.map((building) => building.level))).toBe(2);
+    expect(upgraded!.floors).toBe(3);
+    // Put the water tower away, go to the house and click it.
+    await page.getByTestId('panel-close').click();
+    await centerOn(page, upgraded!.x, upgraded!.z, 90, 0);
+    const spot = await cellPoint(page, upgraded!.x, upgraded!.z);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(page.getByTestId('supply-level')).toContainText('Level 2 of 5');
+    await expect(page.getByTestId('supply-level')).toContainText('until it has power, water, sewage'); // this town has no sewage
+    await page.screenshot({ path: 'test-results/upgrade-card.png' });
+    await page.keyboard.press('Escape');
 
     // Take the power away: after seven days the buildings decline, after twenty-one they are empty.
     await page.evaluate(() => {

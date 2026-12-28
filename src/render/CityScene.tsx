@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import balance from '../data/balance.json';
+import motionRules from '../data/motion.json';
 import type { ClockState } from '../engine/clock';
 import type { PreviewResult, TileCoord } from '../engine/preview';
 import { isRoadTool } from '../engine/roads';
@@ -10,17 +11,64 @@ import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
 import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
 import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from './weatherLook';
-import type { WeatherId } from '../engine/weather';
+import { weatherEffectsOf, weatherOf, type WeatherId } from '../engine/weather';
+import { emptyMotion } from './buildingModels';
+import { CityMotion, type FootprintBox } from './cityMotion';
+import { CrowdMesh } from './crowdMesh';
+import { SignalMesh } from './signalMesh';
+import { ReachRing, type ReachCell } from './reachRing';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
-import { buildBuildingMesh, siteStageSignature } from './buildingMesh';
+import { buildBuildingMesh, darkBuildings, siteStageSignature } from './buildingMesh';
+import { CityModels, type ModelItem } from './cityModels';
 import { buildFireMesh } from './fireMesh';
-import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
-import { bodyGeometry, easeAngle, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
+import {
+  bodyGeometry,
+  easeAngle,
+  glassGeometry,
+  lightsGeometry,
+  shapeOf,
+  trimGeometry,
+  wheelGeometry,
+  type VehicleShape,
+} from './vehicleMesh';
+import {
+  EXPLORE,
+  WALK,
+  buildWalkCollider,
+  carCamera,
+  createCar,
+  createWalker,
+  emptyInput,
+  groundY as exploreGroundY,
+  resetCar,
+  speedometerKph,
+  carDef,
+  topSpeedMs,
+  stepAmbient,
+  stepCar,
+  stepWalker,
+  toggleCarCamera,
+  walkCamera,
+  yieldsToPlayer,
+  type AmbientWalker,
+  type CameraPose,
+  type CarState,
+  type ExploreCommand,
+  type ExploreConfig,
+  type ExploreEvent,
+  type ExploreInput,
+  type ExploreStatus,
+  type WalkCollider,
+  type WalkerState,
+} from '../engine/explore';
+import { buildCharacter, buildPlayerCar, type Character, type PlayerCar } from './exploreMesh';
 import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
@@ -58,6 +106,18 @@ const CAR_PALETTE = [0xc8453b, 0x2f8f8a, 0xd9a93a, 0xeeeeea, 0xaab4bd, 0x4f9a56,
 const PRIVATE_KINDS = new Set(['sedan', 'hatchback', 'suv', 'sports', 'van']);
 const CABIN_GLASS = 0x7f9fb3;
 const NEUTRAL = 0x8a8f96;
+
+/** A tiny seeded generator for the people strolling in walk mode (decoration, never the simulation's). */
+function makeRandomForScene(seed: number): () => number {
+  let state = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export interface StrokeModifiers {
   shift: boolean;
@@ -100,7 +160,11 @@ interface Props extends SceneHandlers {
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
-  focus?: { x: number; z: number; zoom: number; signal: number };
+  focus?: { x: number; z: number; zoom: number; signal: number; lift?: number; side?: number };
+  /** The pins over buildings that lack a utility; off in photo mode. */
+  supplyPins?: boolean;
+  /** A service was just built: the cells it reaches light up once (a new object each time). */
+  reachFlash?: { cells: ReachCell[] } | null;
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
   onZoom?: (zoom: number) => void;
   /** Photo mode (photo-mode.md §2): a 1/0.5/0.25/0.1 multiplier on the camera's pan and rotate speed. */
@@ -109,6 +173,18 @@ interface Props extends SceneHandlers {
   reducedMotion?: boolean;
   /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
+  /** Walk or drive mode (walk-mode.md, drive-mode.md): a session to run, or null for the normal view. */
+  explore?: ExploreConfig | null;
+  /** The touch controls' stick and pedals; the scene adds the keyboard and the mouse look to it. */
+  exploreInput?: { current: ExploreInput };
+  /** A button press (reset, change view) waiting for the next frame. */
+  exploreCommand?: { current: ExploreCommand | null };
+  /** Reported about six times a second while exploring. */
+  onExploreStatus?: (status: ExploreStatus) => void;
+  /** Footsteps and the engine (walk-mode.md §6, drive-mode.md §6): the sound to play, by name. */
+  onExploreSound?: (name: 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh') => void;
+  /** The tile under the pointer, or null when it is off the map or over a panel (F3 over a street). */
+  pickCellRef?: { current: (() => TileCoord | null) | null };
 }
 
 interface SceneHooks {
@@ -116,10 +192,14 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
-  goTo: (x: number, z: number, zoom: number) => void;
+  goTo: (x: number, z: number, zoom: number, lift?: number, side?: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
+  setExplore: (config: ExploreConfig | null) => void;
 }
+
+/** Where the camera of each open city is, so a rebuilt scene picks it up again. */
+const lastView = new WeakMap<object, Rig>();
 
 interface Rig {
   targetX: number;
@@ -166,11 +246,42 @@ function toGeometry(data: MeshData, geometry = new THREE.BufferGeometry()): THRE
   geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+  if (data.facade) geometry.setAttribute('aFacade', new THREE.BufferAttribute(data.facade, 2));
   geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
   geometry.computeBoundingSphere();
   geometry.computeBoundingBox();
   return geometry;
 }
+
+/**
+ * Daytime windows, drawn in the shader so a tower costs no extra triangles: each wall vertex carries
+ * its column and floor, and every whole square of that grid gets one pane. Far away, where a pane is
+ * smaller than a pixel, the grid fades to the wall's average so it never shimmers.
+ */
+function addFacadeShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 aFacade;\nvarying vec2 vFacade;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = aFacade;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vFacade;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      if (vFacade.x >= 0.0) {
+        vec2 cell = fract(vFacade);
+        vec2 blur = fwidth(vFacade) + 0.002;
+        vec2 low = smoothstep(vec2(0.27, 0.30) - blur, vec2(0.27, 0.30) + blur, cell);
+        vec2 high = 1.0 - smoothstep(vec2(0.73, 0.80) - blur, vec2(0.73, 0.80) + blur, cell);
+        float pane = low.x * low.y * high.x * high.y;
+        pane = mix(pane, 0.23, smoothstep(0.35, 0.8, max(blur.x, blur.y)));
+        vec3 glass = mix(vec3(0.05, 0.09, 0.14), vec3(0.20, 0.30, 0.38), cell.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, glass, pane * 0.88);
+      }`,
+    );
+}
+
+/** A pan that stopped this long before the release does not glide on. */
+const PAN_RELEASE_MS = 90;
 
 /** How many footprints can be growing at once, and how long one takes. */
 const RISE_SLOTS = 8;
@@ -187,7 +298,9 @@ interface RiseState {
   clock: { value: number };
   slots: RiseSlot[];
   next: number;
+  /** The footprints of the last pass, by id, so one that has gone can be pulled down. */
   known: Set<string> | null;
+  boxes: Map<string, FootprintBox>;
 }
 
 /**
@@ -382,6 +495,7 @@ export function CityScene(props: Props) {
     goTo: () => {},
     hidePreview: () => {},
     refreshPreview: () => {},
+    setExplore: () => {},
   });
 
   useEffect(() => {
@@ -420,11 +534,12 @@ export function CityScene(props: Props) {
     renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x4a5838, 0.75);
+    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x8d8f78, 1.15);
     scene.add(hemi);
-    // A fairly low sun from the north-west so slopes and bumps read clearly.
+    // The sun stands behind the player's shoulder at the starting camera (south-east), so the walls that
+    // face the player are lit. It used to stand behind the city and every home read as a dark box.
     const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
-    const sunDirection = new THREE.Vector3(-0.7, 0.55, -0.45).normalize();
+    const sunDirection = new THREE.Vector3(0.24, 0.72, 0.65).normalize();
     sun.position.copy(sunDirection).multiplyScalar(1000);
     sun.castShadow = shadows;
     sun.shadow.mapSize.set(plan.shadowMapSize, plan.shadowMapSize);
@@ -464,6 +579,8 @@ export function CityScene(props: Props) {
       shader.uniforms.uTime = waterTime;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
+        // Water lies flat: a sloping river lit by its own triangles showed every facet.
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uTime;')
@@ -474,7 +591,14 @@ export function CityScene(props: Props) {
           float wave = sin(p.x * 0.113 + p.y * 0.071 + uTime * 0.8)
             + 0.7 * sin(p.x * -0.067 + p.y * 0.157 - uTime * 0.6)
             + 0.4 * sin(p.x * 0.31 - p.y * 0.23 + uTime * 1.3);
-          gl_FragColor.rgb *= 0.97 + wave * 0.022;`,
+          gl_FragColor.rgb *= 0.97 + wave * 0.03;
+          // Thin glints that open and close along the ripples. The two trains are bent by a slow drift
+          // first: straight ones cross in a grid and the river looked dotted.
+          float near = 1.0 - smoothstep(250.0, 700.0, vViewPosition.z);
+          vec2 q = p + vec2(sin(p.y * 0.083 + uTime * 0.31), cos(p.x * 0.071 - uTime * 0.27)) * 4.5;
+          float line = sin(q.x * 0.34 + q.y * 0.52 + uTime * 0.9 + sin(q.x * 0.19 - q.y * 0.11) * 2.2);
+          float patchy = smoothstep(0.15, 0.95, sin(q.x * 0.117 - q.y * 0.063 + uTime * 0.4) * sin(q.x * 0.053 + q.y * 0.129 - uTime * 0.23) + 0.35);
+          gl_FragColor.rgb += gl_FragColor.rgb * 0.28 * smoothstep(0.9, 1.0, line) * patchy * near;`,
         );
     };
     const skirtMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -492,6 +616,14 @@ export function CityScene(props: Props) {
     // meshes are merged, so the shader is told which footprints are new (up to 8 at a time) and
     // squashes anything inside them towards the ground for the first 1.2 s.
     const riseClock = { value: 0 };
+    // Smoke, turning parts, and the crumble of a demolished building. Low graphics leaves them out.
+    const cityMotion = new CityMotion(scene, shadows);
+    const crowd = new CrowdMesh(scene, shadows);
+    const reachRing = new ReachRing(scene);
+    const motionSink = () => (shadows ? emptyMotion() : undefined);
+    /** 0 at night to 1 in full day, so smoke is lit like everything else. */
+    let daylight = 1;
+    const sceneStart = performance.now();
     const makeRise = (): RiseState => ({
       clock: riseClock,
       slots: Array.from(
@@ -500,44 +632,74 @@ export function CityScene(props: Props) {
       ),
       next: 0,
       known: null,
+      boxes: new Map(),
     });
     const applyRise = (material: THREE.MeshStandardMaterial, state: RiseState) => {
       material.onBeforeCompile = (shader) => addRiseShader(shader, state);
     };
-    /** Compare the finished records with the last pass and start a rise for each new one. */
+    /** A footprint in scene metres, with the lowest ground under it. */
+    const footprintOf = (record: { x0: number; z0: number; x1: number; z1: number }): FootprintBox => {
+      const middle = (world.size * world.cellMeters) / 2;
+      let base = Infinity;
+      for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
+        for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
+          base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
+        }
+      }
+      return {
+        x0: record.x0 * world.cellMeters - middle - 0.1,
+        z0: record.z0 * world.cellMeters - middle - 0.1,
+        x1: (record.x1 + 1) * world.cellMeters - middle + 0.1,
+        z1: (record.z1 + 1) * world.cellMeters - middle + 0.1,
+        base,
+      };
+    };
+    /**
+     * Compare the records with the last pass: a new one rises, and one that has gone crumbles out of
+     * the old mesh (so call this before that is thrown away). Reduced motion does neither.
+     */
     const noteRises = (
       state: RiseState,
       records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
+      old: THREE.BufferGeometry,
+      /** The walls of a record that are not in the merged mesh. */
+      piecesOf?: (id: string) => MeshData | null,
     ) => {
       // A site and the finished building share an id; the key tells them apart, so finishing rises too.
       const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
       const ids = new Set(records.map(keyOf));
-      if (state.known) {
-        const half = (world.size * world.cellMeters) / 2;
+      const boxes = new Map(records.map((record) => [record.id, state.boxes.get(record.id) ?? footprintOf(record)]));
+      if (state.known && !propsRef.current.reducedMotion) {
+        if (shadows) {
+          let pulled = 0;
+          for (const [id, box] of state.boxes) {
+            if (boxes.has(id)) continue;
+            const pieces = piecesOf?.(id);
+            const walls = pieces ? toGeometry(pieces) : old;
+            cityMotion.crumble(walls, box);
+            if (walls !== old) walls.dispose();
+            pulled += 1;
+            if (pulled >= motionRules.crumble.maxAtOnce) break;
+          }
+        }
         for (const record of records) {
           if (state.known.has(keyOf(record))) continue;
-          let base = Infinity;
-          for (let dx = 0; dx <= record.x1 - record.x0 + 1; dx += 1) {
-            for (let dz = 0; dz <= record.z1 - record.z0 + 1; dz += 1) {
-              base = Math.min(base, world.cornerHeight(record.x0 + dx, record.z0 + dz));
-            }
-          }
+          const box = footprintOf(record);
+          boxes.set(record.id, box);
           const slot = state.slots[state.next % RISE_SLOTS];
           state.next += 1;
-          slot.box.set(
-            record.x0 * world.cellMeters - half - 0.1,
-            record.z0 * world.cellMeters - half - 0.1,
-            (record.x1 + 1) * world.cellMeters - half + 0.1,
-            (record.z1 + 1) * world.cellMeters - half + 0.1,
-          );
-          slot.info.set(base, riseClock.value);
+          slot.box.set(box.x0, box.z0, box.x1, box.z1);
+          slot.info.set(box.base, riseClock.value);
         }
       }
       state.known = ids;
+      state.boxes = boxes;
     };
     const riseActive = (state: RiseState) => state.slots.some((slot) => riseClock.value - slot.info.y < RISE_SECONDS);
     const buildingRise = makeRise();
     const serviceRise = makeRise();
+    const utilityRise = makeRise();
+    const landmarkRise = makeRise();
 
     // Night lights: one unlit mesh each for the road, the decor and the buildings. They share the
     // clock's material; the buildings get their own copy that also grows with the rise, so the lit
@@ -582,6 +744,7 @@ export function CityScene(props: Props) {
       material.customProgramCacheKey = () => key;
       material.needsUpdate = true;
     };
+    applySnow(cityMotion.solid, 'snow-motion');
     const rainTexture = makePrecipitationTexture('rain');
     const snowTexture = makePrecipitationTexture('snow');
     const precipMaterial = new THREE.PointsMaterial({
@@ -612,9 +775,10 @@ export function CityScene(props: Props) {
       if (key === weatherKey) return;
       weatherKey = key;
       // Wet asphalt: darker and glossier, so the sun and the night lamps catch on it.
-      roadMaterial.roughness = look.wet ? 0.28 : 0.9;
-      roadMaterial.metalness = look.wet ? 0.45 : 0;
-      roadMaterial.color.setHex(look.wet ? 0x9aa4ad : 0xffffff);
+      // Any glossier and a low sun turns whole streets into one white glare (play-test 2026-12-27).
+      roadMaterial.roughness = look.wet ? 0.5 : 0.9;
+      roadMaterial.metalness = look.wet ? 0.12 : 0;
+      roadMaterial.color.setHex(look.wet ? 0x858f98 : 0xffffff);
       snowAmount.value = look.snow;
       if (look.particles && look.count > 0) {
         const field = particleField(look.particles, look.count, 20261120);
@@ -736,7 +900,8 @@ export function CityScene(props: Props) {
       // Reading the lots works them out when they are dirty, which is what moves the revision.
       lotsOf(world);
       const mode = propsRef.current.colorMode ?? 'normal';
-      const revision = `${world.lotRevision}:${mode}`;
+      // A plot that gets its builders loses its marker and pegs, which moves the buildings, not the lots.
+      const revision = `${world.lotRevision}:${world.buildingRevision}:${mode}`;
       if (lotVersion === revision) return;
       lotVersion = revision;
       lotMarkers.geometry.dispose();
@@ -748,24 +913,59 @@ export function CityScene(props: Props) {
     const buildingMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     applyRise(buildingMaterial, buildingRise);
     applySnow(buildingMaterial, 'snow-buildings');
+    const withoutWindows = buildingMaterial.onBeforeCompile.bind(buildingMaterial);
+    buildingMaterial.onBeforeCompile = (shader, owner) => {
+      withoutWindows(shader, owner);
+      addFacadeShader(shader);
+    };
     const buildingMesh = new THREE.Mesh(new THREE.BufferGeometry(), buildingMaterial);
     buildingMesh.castShadow = true;
     buildingMesh.receiveShadow = true;
     buildingMesh.frustumCulled = false;
     scene.add(buildingMesh);
     const buildingNight = makeNightMesh(buildingNightMaterial);
+    // The buildings that grew on zones: catalogue models, drawn as shared copies.
+    const cityModels = new CityModels(scene, nightStrength, shadows, preset);
+    applySnow(cityModels.material, 'snow-models');
+    const growing = (id: string) => {
+      const box = buildingRise.boxes.get(id);
+      if (!box) return 1;
+      for (const slot of buildingRise.slots) {
+        const p = (riseClock.value - slot.info.y) / RISE_SECONDS;
+        if (p < 0 || p >= 1 || slot.box.x !== box.x0 || slot.box.y !== box.z0) continue;
+        return 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2;
+      }
+      return 1;
+    };
     let buildingVersion = -1;
     let siteSignature = 0;
+    let dark = new Set<string>();
+    let darkKey = '';
+    let darkDrawn = '';
+    let darkChecked = 0;
     const syncBuildings = () => {
       // A site fills in step by step as days pass, which does not bump the revision.
       const signature = siteStageSignature(world.buildings);
-      if (buildingVersion === world.buildingRevision && signature === siteSignature) return;
+      // Who has a light on changes with the power and the people, not with the building list: looked at
+      // twice a second.
+      const at = performance.now();
+      if (buildingVersion !== world.buildingRevision || at - darkChecked > 500) {
+        darkChecked = at;
+        dark = darkBuildings(world);
+        darkKey = [...dark].join();
+      }
+      if (buildingVersion === world.buildingRevision && signature === siteSignature && darkKey === darkDrawn) return;
       buildingVersion = world.buildingRevision;
       siteSignature = signature;
-      noteRises(buildingRise, world.buildings);
+      darkDrawn = darkKey;
+      noteRises(buildingRise, world.buildings, buildingMesh.geometry, (id) => cityModels.piecesOf(id));
       buildingMesh.geometry.dispose();
       const glow = emptyGlow();
-      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow));
+      const motion = motionSink();
+      const models: ModelItem[] = [];
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow, motion, dark, models));
+      cityModels.set(models);
+      if (motion) cityMotion.setSources('buildings', motion);
       setGlowGeometry(buildingNight, toGlowMesh(glow));
       needsDraw = true;
     };
@@ -791,9 +991,11 @@ export function CityScene(props: Props) {
     const syncServices = () => {
       if (serviceVersion === world.serviceRevision) return;
       serviceVersion = world.serviceRevision;
-      noteRises(serviceRise, world.services);
+      noteRises(serviceRise, world.services, serviceMesh.geometry);
       serviceMesh.geometry.dispose();
-      serviceMesh.geometry = toGeometry(buildServiceMesh(world));
+      const motion = motionSink();
+      serviceMesh.geometry = toGeometry(buildServiceMesh(world, motion));
+      if (motion) cityMotion.setSources('services', motion);
       needsDraw = true;
     };
 
@@ -841,6 +1043,7 @@ export function CityScene(props: Props) {
 
     // Landmarks (Phase 13B): five own-shape buildings, one merged mesh.
     const landmarkMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    applyRise(landmarkMaterial, landmarkRise);
     applySnow(landmarkMaterial, 'snow-landmarks');
     const landmarkMesh = new THREE.Mesh(new THREE.BufferGeometry(), landmarkMaterial);
     landmarkMesh.castShadow = true;
@@ -851,6 +1054,7 @@ export function CityScene(props: Props) {
     const syncLandmarks = () => {
       if (landmarkVersion === world.landmarkRevision) return;
       landmarkVersion = world.landmarkRevision;
+      noteRises(landmarkRise, world.landmarks, landmarkMesh.geometry);
       landmarkMesh.geometry.dispose();
       landmarkMesh.geometry = toGeometry(buildLandmarkMesh(world));
       needsDraw = true;
@@ -974,24 +1178,36 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
 
-    // Utilities (P-4.2 – 4.4): plants, pylons and the red badges, plus the tint of the open layer.
+    // Utilities (P-4.2 – 4.4): plants, pylons, plus the tint of the open layer.
     const utilityMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    applyRise(utilityMaterial, utilityRise);
+    applySnow(utilityMaterial, 'snow-utilities');
     const utilityMesh = new THREE.Mesh(new THREE.BufferGeometry(), utilityMaterial);
     utilityMesh.castShadow = true;
     utilityMesh.receiveShadow = true;
     utilityMesh.frustumCulled = false;
     scene.add(utilityMesh);
-    const badgeMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const badgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), badgeMaterial);
-    badgeMesh.renderOrder = 5;
-    badgeMesh.frustumCulled = false;
-    scene.add(badgeMesh);
+    // The pins over buildings without a utility: one screen size at any zoom, joined when far away.
+    const pinLayer = new SupplyPinLayer();
+    scene.add(pinLayer.group);
+    let pinReport: unknown = null;
+    let pinSize = 0;
+    let pinsCheckedAt = 0;
+    const syncPins = (now: number) => {
+      const shown = !explore && propsRef.current.supplyPins !== false;
+      if (pinLayer.group.visible !== shown) needsDraw = true;
+      pinLayer.group.visible = shown;
+      const cell = pinCell(rig.zoom);
+      // The supply solve is cached, but a moving-in crowd renews it: a few looks a second are plenty.
+      if (!shown || (cell === pinSize && now - pinsCheckedAt < 300)) return;
+      pinsCheckedAt = now;
+      const report = solveUtilities(world);
+      if (report === pinReport && cell === pinSize) return;
+      pinReport = report;
+      pinSize = cell;
+      pinLayer.set(supplyPins(world, report, cell), world);
+      needsDraw = true;
+    };
     const layerMaterial = new THREE.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -1010,10 +1226,11 @@ export function CityScene(props: Props) {
       const key = `${world.utilityRevision}:${world.buildingRevision}:${utilitySiteSignature(world.utilities)}`;
       if (utilityVersion === key) return;
       utilityVersion = key;
+      noteRises(utilityRise, world.utilities, utilityMesh.geometry);
       utilityMesh.geometry.dispose();
-      badgeMesh.geometry.dispose();
-      utilityMesh.geometry = toGeometry(buildUtilityMesh(world));
-      badgeMesh.geometry = toGeometry(buildBadgeMesh(world, solveUtilities(world).affected));
+      const motion = motionSink();
+      utilityMesh.geometry = toGeometry(buildUtilityMesh(world, motion));
+      if (motion) cityMotion.setSources('utilities', motion);
       needsDraw = true;
     };
     let layerKey = '';
@@ -1045,10 +1262,12 @@ export function CityScene(props: Props) {
     };
 
     // ---- Visible traffic (P-11.2) ---------------------------------------
-    // Three body shapes (car, bus, truck cab), each an instanced body plus an instanced glass piece,
-    // and shared instanced wheels and lights, so 1,000 vehicles still cost a handful of draw calls.
+    // Four body shapes (car, bus, truck cab, the open-top tour bus), each an instanced body plus an
+    // instanced glass piece, with the tour bus's signboard and livery band on their own instanced
+    // mesh, plus shared instanced wheels and lights: 1,000 vehicles still cost a handful of draws.
     // The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
     const vehicleSim = createVehicleSim();
+    const signals = new SignalMesh(scene, shadows);
     const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
     const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 });
     const vehicleGlassMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.4 });
@@ -1069,15 +1288,21 @@ export function CityScene(props: Props) {
       scene.add(mesh);
       return mesh;
     };
-    const vehicleShapes = (['car', 'bus', 'cab'] as const).map((shape) => ({
-      shape,
-      body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
-      glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
-      lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
-    }));
+    const vehicleShapes = (['car', 'bus', 'cab', 'tour'] as const).map((shape) => {
+      // Only the tour bus has parts in their own colours; the others keep three draw calls each.
+      const trim = trimGeometry(shape);
+      return {
+        shape,
+        body: makeInstanced(bodyGeometry(shape), vehicleBodyMat, maxVehicles),
+        glass: makeInstanced(glassGeometry(shape), vehicleGlassMat, maxVehicles),
+        lights: makeInstanced(lightsGeometry(shape), vehicleLightMat, maxVehicles),
+        trim: trim ? makeInstanced(trim, vehicleDetailMat, maxVehicles) : null,
+      };
+    });
     const vehicleWheels = makeInstanced(wheelGeometry(), vehicleDetailMat, maxVehicles * 4);
     const vehicleAllMeshes = [
       ...vehicleShapes.flatMap((entry) => [entry.body, entry.glass, entry.lights]),
+      ...vehicleShapes.flatMap((entry) => (entry.trim ? [entry.trim] : [])),
       vehicleWheels,
     ];
     const vehicleColor = new THREE.Color();
@@ -1097,8 +1322,11 @@ export function CityScene(props: Props) {
       vehicleViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       vehicleFrustum.setFromProjectionMatrix(vehicleViewMatrix);
       const cellMeters = world.cellMeters;
+      const player = explore?.car ?? null;
       stepVehicles(vehicleSim, world, dt, {
-        zoom: rig.zoom,
+        // Walking or driving sits at street level, so ask for the middle crowd rather than the far one.
+        zoom: explore ? VEHICLE_RULES.midZoom : rig.zoom,
+        giveWay: player ? (cx, cz) => yieldsToPlayer(player, cx * cellMeters, cz * cellMeters) : undefined,
         visible: (cx, cz) => {
           vehicleSphere.center.set(cx * cellMeters - half, rig.targetY, cz * cellMeters - half);
           return vehicleFrustum.intersectsSphere(vehicleSphere);
@@ -1110,7 +1338,8 @@ export function CityScene(props: Props) {
         (x, z) => ({ x: x - half, z: z - half }),
         (x, z) => groundAtScene(x - half, z - half),
       );
-      const counts = { car: 0, bus: 0, cab: 0 };
+      // One count a shape, taken from the shapes themselves: adding a shape needs no second list.
+      const counts = new Map<VehicleShape, number>();
       let wheels = 0;
       const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10);
       if (vehicleYaws.size > 4 * maxVehicles) vehicleYaws.clear();
@@ -1120,8 +1349,8 @@ export function CityScene(props: Props) {
         const yaw = before === undefined ? pose.yaw : easeAngle(before, pose.yaw, ease);
         vehicleYaws.set(pose.id, yaw);
         const entry = vehicleShapes.find((item) => item.shape === shapeOf(pose.kind)) ?? vehicleShapes[0];
-        const index = counts[entry.shape];
-        counts[entry.shape] += 1;
+        const index = counts.get(entry.shape) ?? 0;
+        counts.set(entry.shape, index + 1);
         vehicleQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         vehiclePos.set(pose.x, pose.y, pose.z);
         // Grow in / shrink out (never exactly zero, which would make the matrix singular).
@@ -1134,12 +1363,19 @@ export function CityScene(props: Props) {
         entry.body.setMatrixAt(index, vehicleMatrix);
         entry.glass.setMatrixAt(index, vehicleMatrix);
         entry.lights.setMatrixAt(index, vehicleMatrix);
+        entry.trim?.setMatrixAt(index, vehicleMatrix);
         // Private cars get a body colour from a bright palette (the data gives one dark colour per kind).
         const bodyColor = PRIVATE_KINDS.has(pose.kind) ? CAR_PALETTE[pose.id % CAR_PALETTE.length] : pose.color;
         vehicleColor.setHex(bodyColor);
         entry.body.setColorAt(index, vehicleColor);
         vehicleColor.setHex(CABIN_GLASS);
         entry.glass.setColorAt(index, vehicleColor);
+        // The trim's own tints are the paint: the instance colour only leaves them alone.
+        vehicleColor.setHex(0xffffff);
+        entry.trim?.setColorAt(index, vehicleColor);
+        // Brake lights: the red of the tail lamps is turned up (the lamps in front hardly change).
+        vehicleColor.setRGB(pose.braking ? 2.6 : 0.7, 1, 1);
+        entry.lights.setColorAt(index, vehicleColor);
         // Four wheels, round whatever the body size.
         const radius = (0.18 * pose.height + 0.05) * grow;
         vehicleScale.set(0.3 * grow, radius, radius);
@@ -1154,8 +1390,9 @@ export function CityScene(props: Props) {
         }
       }
       for (const entry of vehicleShapes) {
-        const count = counts[entry.shape];
-        for (const mesh of [entry.body, entry.glass, entry.lights]) {
+        const count = counts.get(entry.shape) ?? 0;
+        for (const mesh of [entry.body, entry.glass, entry.lights, entry.trim]) {
+          if (!mesh) continue;
           mesh.count = count;
           mesh.instanceMatrix.needsUpdate = true;
           if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -1164,6 +1401,8 @@ export function CityScene(props: Props) {
       vehicleWheels.count = wheels;
       vehicleWheels.instanceMatrix.needsUpdate = true;
       if (poses.length > 0) needsDraw = true;
+      const placed = signals.update(world, vehicleSim.time, (x, z, out) => out.set(x - half, groundAtScene(x - half, z - half) + 0.1, z - half));
+      if (placed) needsDraw = true;
     };
 
     const rebuildChunk = (index: number) => {
@@ -1207,7 +1446,32 @@ export function CityScene(props: Props) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, maxTrees);
     const cones = new THREE.InstancedMesh(coneGeo, crownMat, maxTrees);
     const rounds = new THREE.InstancedMesh(roundGeo, crownMat.clone(), maxTrees);
-    for (const mesh of [trunks, cones, rounds]) mesh.castShadow = true;
+    // The wind in the trees: a push in the scene's own direction, turned into each tree's space, that
+    // grows with the height so the trunk stays planted.
+    const swayTime = { value: 0 };
+    const swayAmount = { value: 0 };
+    for (const mesh of [trunks, cones, rounds]) {
+      (mesh.material as THREE.Material).onBeforeCompile = (shader) => {
+        shader.uniforms.uSwayTime = swayTime;
+        shader.uniforms.uSway = swayAmount;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSway;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              vec3 root = instanceMatrix[3].xyz;
+              float gust = 0.6 + 0.4 * sin(uSwayTime * 0.31 + root.x * 0.008 + root.z * 0.005);
+              float bend = uSway * gust * (sin(uSwayTime + root.x * 0.06 + root.z * 0.04) + 0.35 * sin(uSwayTime * 2.3 + root.z * 0.11));
+              float lift = position.y / 9.0;
+              vec3 push = vec3(1.0, 0.0, 0.35) * bend * lift * lift * 4.0;
+              mat3 turn = mat3(instanceMatrix);
+              transformed += transpose(turn) * push / dot(turn[0], turn[0]);
+            #endif`,
+          );
+      };
+      mesh.castShadow = true;
+    }
     scene.add(trunks, cones, rounds);
     const matrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
@@ -1423,6 +1687,11 @@ export function CityScene(props: Props) {
       tilt: 48,
       yaw: Math.PI * 0.22,
     };
+    // The scene is rebuilt when the graphics preset changes (by hand, or by the automatic drop on a slow
+    // machine). The player keeps looking at the same place instead of being sent back to the start.
+    const kept = lastView.get(world);
+    if (kept) Object.assign(rig, kept);
+    lastView.set(world, rig);
     let needsDraw = true;
     let lastZoomReport = 0;
     let lastZoom = rig.zoom;
@@ -1434,7 +1703,46 @@ export function CityScene(props: Props) {
       const iz = Math.min(world.size - 1, Math.max(0, Math.floor(cz)));
       return world.isWater(ix, iz) ? Math.max(h, world.waterLevelAt(ix, iz)) : h;
     };
+    // ---- Walk and drive mode state (the rest of it sits below, after the camera helpers) ----
+    interface ExplorePose {
+      px: number;
+      py: number;
+      pz: number;
+      lx: number;
+      ly: number;
+      lz: number;
+      fov: number;
+    }
+    interface ExploreRuntime {
+      cfg: ExploreConfig;
+      walker: WalkerState | null;
+      car: CarState | null;
+      collider: WalkCollider | null;
+      ambient: AmbientWalker[];
+      ambientChars: Map<number, Character>;
+      character: Character | null;
+      characterLook: number;
+      playerCar: PlayerCar | null;
+      group: THREE.Group;
+      rand: () => number;
+      phase: 'in' | 'on' | 'out';
+      t: number;
+      from: ExplorePose;
+      /** Mouse look since the last frame, in radians. */
+      lookX: number;
+      lookY: number;
+      dragId: number | null;
+      statusAt: number;
+      lastEvent: ExploreEvent | null;
+      pose: ExplorePose;
+      command: ExploreCommand | null;
+      /** Whole strides taken and seconds to the next engine pulse, for the sounds. */
+      strides: number;
+      engineIn: number;
+    }
+    let explore: ExploreRuntime | null = null;
     const applyRig = () => {
+      if (explore) return;
       rig.zoom = clampZoom(rig.zoom);
       rig.tilt = clampTilt(rig.tilt);
       rig.targetX = clampTarget(rig.targetX + half, mapMeters) - half;
@@ -1455,7 +1763,10 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
     rig.targetY = groundAtScene(rig.targetX, rig.targetZ);
+    /** Where the wheel is taking the zoom, and the ground point it keeps under the cursor. */
+    let zoomGoal: { zoom: number; at: { x: number; z: number } | null } | null = null;
     const goHome = () => {
+      zoomGoal = null;
       rig.targetX = startScene.x;
       rig.targetZ = startScene.z;
       rig.zoom = homeZoom;
@@ -1475,6 +1786,280 @@ export function CityScene(props: Props) {
     observer.observe(mount);
     resize();
     applyRig();
+
+    // ---- Walk and drive mode ------------------------------------------------------
+    const smoothstep = (t: number) => {
+      const x = Math.min(1, Math.max(0, t));
+      return x * x * (3 - 2 * x);
+    };
+    /** Where the normal city camera sits, so leaving walk or drive mode flies back to it. */
+    const rigPose = (): ExplorePose => {
+      const tiltRad = (rig.tilt * Math.PI) / 180;
+      const horizontal = Math.cos(tiltRad) * rig.zoom;
+      const x = rig.targetX + Math.sin(rig.yaw) * horizontal;
+      const z = rig.targetZ + Math.cos(rig.yaw) * horizontal;
+      let y = rig.targetY + Math.sin(tiltRad) * rig.zoom;
+      const floor = groundAtScene(x, z) + CAMERA_LIMITS.minHeightAboveTerrainMeters + 1.5;
+      if (y < floor) y = floor;
+      return { px: x, py: y, pz: z, lx: rig.targetX, ly: rig.targetY, lz: rig.targetZ, fov: 45 };
+    };
+    const currentPose = (): ExplorePose => {
+      const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(40).add(camera.position);
+      return { px: camera.position.x, py: camera.position.y, pz: camera.position.z, lx: look.x, ly: look.y, lz: look.z, fov: camera.fov };
+    };
+    const setCameraPose = (pose: ExplorePose) => {
+      camera.position.set(pose.px, pose.py, pose.pz);
+      camera.lookAt(pose.lx, pose.ly, pose.lz);
+      if (Math.abs(camera.fov - pose.fov) > 0.01) {
+        camera.fov = pose.fov;
+        camera.updateProjectionMatrix();
+      }
+    };
+    const lerpPose = (a: ExplorePose, b: ExplorePose, t: number): ExplorePose => ({
+      px: a.px + (b.px - a.px) * t,
+      py: a.py + (b.py - a.py) * t,
+      pz: a.pz + (b.pz - a.pz) * t,
+      lx: a.lx + (b.lx - a.lx) * t,
+      ly: a.ly + (b.ly - a.ly) * t,
+      lz: a.lz + (b.lz - a.lz) * t,
+      fov: a.fov + (b.fov - a.fov) * t,
+    });
+    const toScenePose = (pose: CameraPose): ExplorePose => {
+      const px = pose.x - half;
+      const pz = pose.z - half;
+      const floor = exploreGroundY(world, pose.x, pose.z) + 0.5;
+      return { px, py: Math.max(pose.y, floor), pz, lx: pose.lookX - half, ly: pose.lookY, lz: pose.lookZ - half, fov: pose.fov };
+    };
+    const exploreTarget = (rt: ExploreRuntime): ExplorePose => {
+      const live = propsRef.current.explore ?? rt.cfg;
+      if (rt.walker) return toScenePose(walkCamera(rt.walker, live.comfort));
+      if (rt.car) return toScenePose(carCamera(rt.car));
+      return rt.pose;
+    };
+    const applyAppearance = (rt: ExploreRuntime) => {
+      const live = propsRef.current.explore ?? rt.cfg;
+      if (rt.walker && rt.characterLook !== live.look) {
+        if (rt.character) {
+          rt.group.remove(rt.character.group);
+          rt.character.dispose();
+        }
+        rt.character = buildCharacter(live.look);
+        rt.characterLook = live.look;
+        rt.group.add(rt.character.group);
+      }
+      if (rt.playerCar) rt.playerCar.setColour(live.colour);
+    };
+    const finishExplore = () => {
+      const rt = explore;
+      if (!rt) return;
+      scene.remove(rt.group);
+      rt.character?.dispose();
+      rt.playerCar?.dispose();
+      for (const c of rt.ambientChars.values()) c.dispose();
+      explore = null;
+      camera.near = 0.5;
+      camera.fov = 45;
+      camera.updateProjectionMatrix();
+      delete mount.dataset.exploreMode;
+      delete mount.dataset.exploreAt;
+      delete mount.dataset.exploreEvents;
+      delete mount.dataset.explorePeople;
+      applyRig();
+    };
+    const setExplore = (cfg: ExploreConfig | null) => {
+      if (cfg) {
+        if (explore && explore.phase !== 'out' && explore.cfg.signal === cfg.signal) {
+          explore.cfg = cfg;
+          applyAppearance(explore);
+          return;
+        }
+        if (explore) finishExplore();
+        const rt: ExploreRuntime = {
+          cfg,
+          walker: null,
+          car: null,
+          collider: null,
+          ambient: [],
+          ambientChars: new Map(),
+          character: null,
+          characterLook: -1,
+          playerCar: null,
+          group: new THREE.Group(),
+          rand: makeRandomForScene(cfg.signal + 11),
+          phase: 'in',
+          t: propsRef.current.reducedMotion ? 1 : 0,
+          from: currentPose(),
+          lookX: 0,
+          lookY: 0,
+          dragId: null,
+          statusAt: 0,
+          lastEvent: null,
+          pose: currentPose(),
+          command: null,
+          strides: 0,
+          engineIn: 0,
+        };
+        if (cfg.mode === 'walk') {
+          rt.walker = createWalker(world, cfg.spot);
+          rt.collider = buildWalkCollider(world);
+        } else {
+          rt.car = createCar(world, cfg.spot, cfg.carId, cfg.colour);
+          rt.playerCar = buildPlayerCar(cfg.carId, cfg.colour);
+          rt.group.add(rt.playerCar.group);
+        }
+        scene.add(rt.group);
+        explore = rt;
+        applyAppearance(rt);
+        camera.near = 0.3;
+        camera.updateProjectionMatrix();
+        mount.dataset.exploreMode = cfg.mode;
+        flight = null;
+        needsDraw = true;
+        return;
+      }
+      if (explore && explore.phase !== 'out') {
+        explore.phase = 'out';
+        explore.t = propsRef.current.reducedMotion ? 1 : 0;
+        explore.from = currentPose();
+      }
+    };
+    /** The keyboard, the touch controls and the mouse look, merged into one input for this frame. */
+    const readExploreInput = (rt: ExploreRuntime, dt: number): ExploreInput => {
+      const axes = cameraAxes();
+      const has = (a: string, b: string) => keys.has(a) || keys.has(b);
+      let moveY = (has(axes.forward, 'arrowup') ? 1 : 0) - (has(axes.back, 'arrowdown') ? 1 : 0);
+      let moveX = (has(axes.right, 'arrowright') ? 1 : 0) - (has(axes.left, 'arrowleft') ? 1 : 0);
+      const touch = propsRef.current.exploreInput?.current;
+      if (touch) {
+        moveY += touch.moveY;
+        moveX += touch.moveX;
+      }
+      moveY = Math.max(-1, Math.min(1, moveY));
+      moveX = Math.max(-1, Math.min(1, moveX));
+      let lookX = rt.lookX;
+      if (rt.walker) {
+        lookX += ((keys.has(axes.rotateRight) ? 1 : 0) - (keys.has(axes.rotateLeft) ? 1 : 0)) * WALK.camera.lookSpeed * dt;
+      }
+      const input: ExploreInput = {
+        moveY,
+        moveX,
+        run: keys.has('shift') || Boolean(touch?.run),
+        brake: keys.has(' ') || Boolean(touch?.brake),
+        lookX,
+        lookY: rt.lookY,
+      };
+      rt.lookX = 0;
+      rt.lookY = 0;
+      return input;
+    };
+    const stepExplore = (dt: number, now: number) => {
+      const rt = explore;
+      if (!rt) return;
+      const live = propsRef.current.explore ?? rt.cfg;
+      const cmdRef = propsRef.current.exploreCommand;
+      const command = rt.command ?? cmdRef?.current ?? null;
+      rt.command = null;
+      if (cmdRef) cmdRef.current = null;
+      const input = rt.phase === 'on' ? readExploreInput(rt, dt) : emptyInput();
+      let event: ExploreEvent | null = null;
+      if (rt.walker && rt.collider) {
+        if (rt.phase !== 'on') {
+          rt.lookX = 0;
+          rt.lookY = 0;
+        }
+        event = stepWalker(world, rt.collider, rt.walker, input, dt);
+        stepAmbient(world, rt.ambient, rt.walker, dt, rt.rand);
+        // One drawn person for each walker nearby; the character itself is the player.
+        const seen = new Set<number>();
+        for (const person of rt.ambient) {
+          seen.add(person.id);
+          let c = rt.ambientChars.get(person.id);
+          if (!c) {
+            c = buildCharacter(person.look);
+            rt.ambientChars.set(person.id, c);
+            rt.group.add(c.group);
+          }
+          c.group.position.set(person.x - half, person.y, person.z - half);
+          c.group.rotation.y = person.yaw;
+          c.animate(person.phase, 1.4);
+        }
+        for (const [id, c] of rt.ambientChars) {
+          if (seen.has(id)) continue;
+          rt.group.remove(c.group);
+          c.dispose();
+          rt.ambientChars.delete(id);
+        }
+        if (rt.character) {
+          rt.character.group.position.set(rt.walker.x - half, rt.walker.y, rt.walker.z - half);
+          rt.character.group.rotation.y = rt.walker.yaw;
+          rt.character.animate(rt.walker.phase, rt.walker.speed);
+        }
+      } else if (rt.car && rt.playerCar) {
+        if (command === 'reset') resetCar(world, rt.car);
+        if (command === 'camera') toggleCarCamera(rt.car);
+        event = stepCar(world, rt.car, input, dt, live.assist);
+        rt.playerCar.group.rotation.order = 'YXZ';
+        rt.playerCar.group.position.set(rt.car.x - half, rt.car.y, rt.car.z - half);
+        rt.playerCar.group.rotation.y = rt.car.yaw;
+        rt.playerCar.group.rotation.x = -rt.car.pitch;
+      }
+      // Sounds: a footstep for each stride (softer on grass) and an engine pulse that climbs with speed.
+      if (rt.phase === 'on') {
+        if (rt.walker) {
+          const strides = Math.floor(rt.walker.phase / Math.PI);
+          if (strides !== rt.strides && rt.walker.speed > 0.5) {
+            const cell = world.cellIndex(Math.floor(rt.walker.x / m), Math.floor(rt.walker.z / m));
+            propsRef.current.onExploreSound?.(world.roadCells.has(cell) ? 'stepRoad' : 'stepGrass');
+          }
+          rt.strides = strides;
+        } else if (rt.car) {
+          rt.engineIn -= dt;
+          if (rt.engineIn <= 0) {
+            rt.engineIn = 0.14;
+            const share = Math.abs(rt.car.speed) / Math.max(1, topSpeedMs(carDef(rt.car.carId)));
+            propsRef.current.onExploreSound?.(share > 0.66 ? 'engineHigh' : share > 0.25 ? 'engineMid' : 'engineLow');
+          }
+        }
+      }
+      // Camera: fly down, follow, or fly back.
+      const target = exploreTarget(rt);
+      if (rt.phase === 'in') {
+        rt.t = Math.min(1, rt.t + dt / Math.max(0.01, EXPLORE.flySeconds));
+        rt.pose = lerpPose(rt.from, target, smoothstep(rt.t));
+        if (rt.t >= 1) rt.phase = 'on';
+      } else if (rt.phase === 'out') {
+        rt.t = Math.min(1, rt.t + dt / Math.max(0.01, EXPLORE.flySeconds));
+        rt.pose = lerpPose(rt.from, rigPose(), smoothstep(rt.t));
+        if (rt.t >= 1) {
+          setCameraPose(rt.pose);
+          finishExplore();
+          return;
+        }
+      } else {
+        rt.pose = target;
+      }
+      setCameraPose(rt.pose);
+      fitShadow(rt.pose.lx, rt.pose.ly, rt.pose.lz, 70);
+      needsDraw = true;
+      if (event) rt.lastEvent = event;
+      if (now - rt.statusAt >= 160 || event) {
+        rt.statusAt = now;
+        const tracked = rt.walker ?? rt.car;
+        if (tracked) {
+          mount.dataset.exploreAt = `${(tracked.x / m).toFixed(2)},${(tracked.z / m).toFixed(2)}`;
+          mount.dataset.exploreEvents = String(tracked.eventCount);
+          mount.dataset.explorePeople = String(rt.ambient.length);
+        }
+        propsRef.current.onExploreStatus?.({
+          mode: rt.cfg.mode,
+          flying: rt.phase !== 'on',
+          speedKph: rt.car ? speedometerKph(rt.car.speed) : 0,
+          camera: rt.car?.camera ?? 'chase',
+          event: tracked ? tracked.lastEvent : null,
+          eventCount: tracked ? tracked.eventCount : 0,
+        });
+      }
+    };
 
     // ---- Picking --------------------------------------------------------
     const raycaster = new THREE.Raycaster();
@@ -1536,6 +2121,11 @@ export function CityScene(props: Props) {
         return;
       }
       const result = p.getPreview(tool, tile);
+      if (result.quiet) {
+        hidePreview();
+        p.onPreview(null, pointer.x, pointer.y);
+        return;
+      }
       const footprint = result.tiles.length ? result.tiles : [tile];
       showFootprint(footprint, result.allowed, Boolean(result.road?.noop), result.badTiles);
       showLocalGrid(isRoadTool(tool) ? footprint : null);
@@ -1556,6 +2146,8 @@ export function CityScene(props: Props) {
     let rmbMoved = 0;
     let last = { x: 0, y: 0 };
     let velocity = { x: 0, z: 0 };
+    /** When the last pan move arrived: a hand that has stopped must not fling the map on release. */
+    let pannedAt = 0;
     let strokeTile: TileCoord | null = null;
     const touches = new Map<number, { x: number; y: number }>();
     let pinch: { distance: number; angle: number; mid: { x: number; y: number } } | null = null;
@@ -1566,7 +2158,11 @@ export function CityScene(props: Props) {
       const mz = (-Math.sin(rig.yaw) * dx + Math.cos(rig.yaw) * dy) * factor;
       rig.targetX -= mx;
       rig.targetZ -= mz;
-      velocity = { x: -mx, z: -mz };
+      // Metres a second, smoothed over the last few moves, so the glide after a pan matches the hand.
+      const at = performance.now();
+      const seconds = Math.max(0.004, Math.min(0.1, (at - pannedAt) / 1000));
+      pannedAt = at;
+      velocity = { x: velocity.x * 0.5 - (mx / seconds) * 0.5, z: velocity.z * 0.5 - (mz / seconds) * 0.5 };
     };
 
     const pinchState = () => {
@@ -1584,6 +2180,17 @@ export function CityScene(props: Props) {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.inside = true;
+      if (explore) {
+        // Walk mode looks round with a drag (any button, or one finger); drive mode has no free look.
+        if (explore.dragId === event.pointerId) {
+          if (explore.walker) {
+            explore.lookX += (event.clientX - last.x) * 0.0045;
+            explore.lookY += (event.clientY - last.y) * 0.0035;
+          }
+          last = { x: event.clientX, y: event.clientY };
+        }
+        return;
+      }
       readMods(event);
       // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
       if (
@@ -1636,6 +2243,11 @@ export function CityScene(props: Props) {
     const onPointerDown = (event: PointerEvent) => {
       downAt = { x: event.clientX, y: event.clientY };
       last = { x: event.clientX, y: event.clientY };
+      if (explore) {
+        explore.dragId = event.pointerId;
+        renderer.domElement.setPointerCapture(event.pointerId);
+        return;
+      }
       velocity = { x: 0, z: 0 };
       readMods(event);
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -1682,6 +2294,11 @@ export function CityScene(props: Props) {
     };
 
     const endPointer = (event: PointerEvent) => {
+      if (explore) {
+        if (explore.dragId === event.pointerId) explore.dragId = null;
+        if (renderer.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId);
+        return;
+      }
       touches.delete(event.pointerId);
       if (touches.size < 2) pinch = null;
       if (renderer.domElement.hasPointerCapture(event.pointerId)) {
@@ -1708,6 +2325,7 @@ export function CityScene(props: Props) {
         strokeTile = null;
       }
       if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
+      if (performance.now() - pannedAt > PAN_RELEASE_MS) velocity = { x: 0, z: 0 };
       dragging = 'none';
       refreshPreview();
     };
@@ -1718,12 +2336,21 @@ export function CityScene(props: Props) {
     };
 
     const onClick = (event: MouseEvent) => {
+      if (explore) return;
       const tool = propsRef.current.armedTool;
       // With nothing in hand a plain click asks "what is this?" (the supply card), unless the pointer
       // was dragged to pan the map.
       if (!tool) {
         if (dragging !== 'none' || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
-        const tile = tileAt(event.clientX, event.clientY);
+        // A pin is a button: one building opens its card, a joined pin flies closer.
+        const box = renderer.domElement.getBoundingClientRect();
+        const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        if (pin && pin.count > 1) {
+          goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
+          return;
+        }
+        const pinned = pin ? world.buildingById(pin.buildingId) : null;
+        const tile = pinned ? pinned.cells[0] : tileAt(event.clientX, event.clientY);
         if (tile) propsRef.current.onTileClick(tile, readMods(event));
         return;
       }
@@ -1738,11 +2365,14 @@ export function CityScene(props: Props) {
     // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
     let flight: { x: number; z: number; zoom: number } | null = null;
     /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
-    const goTo = (x: number, z: number, zoom: number) => {
-      flight = { x: x * m - half, z: z * m - half, zoom };
+    const goTo = (x: number, z: number, zoom: number, lift = 0, side = 0) => {
+      zoomGoal = null;
+      // `lift` moves the spot up the screen by a share of the distance, clear of a card below it;
+      // `side` moves it to the left, clear of a panel in the middle.
+      flight = { x: x * m - half + (Math.sin(rig.yaw) * lift + Math.cos(rig.yaw) * side) * zoom, z: z * m - half + (Math.cos(rig.yaw) * lift - Math.sin(rig.yaw) * side) * zoom, zoom };
     };
     const onDoubleClick = (event: MouseEvent) => {
-      if (propsRef.current.armedTool) return;
+      if (explore || propsRef.current.armedTool) return;
       const tile = tileAt(event.clientX, event.clientY);
       if (!tile || !world.occupantAt(tile.x, tile.z)) return;
       const occupant = world.occupantAt(tile.x, tile.z);
@@ -1752,8 +2382,25 @@ export function CityScene(props: Props) {
       flight = { x: cx * m - half, z: cz * m - half, zoom: 120 };
     };
 
+    /** Take `share` (0 to 1) of the way that is left. */
+    const stepZoom = (share: number) => {
+      if (!zoomGoal) return;
+      const before = rig.zoom;
+      const done = share >= 1 || Math.abs(zoomGoal.zoom - before) < before * 0.002;
+      const next = done ? zoomGoal.zoom : before + (zoomGoal.zoom - before) * share;
+      if (zoomGoal.at) {
+        const pull = 1 - next / before;
+        rig.targetX += (zoomGoal.at.x - rig.targetX) * pull;
+        rig.targetZ += (zoomGoal.at.z - rig.targetZ) * pull;
+      }
+      rig.zoom = next;
+      if (done) zoomGoal = null;
+      applyRig();
+      refreshPreview();
+    };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (explore) return;
       const tool = propsRef.current.armedTool;
       if (tool && isTerrainTool(tool) && (event.shiftKey || event.altKey)) {
         const delta = event.deltaY || event.deltaX;
@@ -1761,24 +2408,39 @@ export function CityScene(props: Props) {
         refreshPreview();
         return;
       }
-      // Zoom toward the point under the cursor.
-      const before = rig.zoom;
-      const next = clampZoom(before * Math.exp(event.deltaY * 0.0012));
+      // Zoom toward the point under the cursor, eased so a notched wheel glides instead of jumping.
+      const wanted = clampZoom((zoomGoal?.zoom ?? rig.zoom) * Math.exp(event.deltaY * 0.0012));
       const hit = pickAt(event.clientX, event.clientY);
-      if (hit) {
-        const pull = 1 - next / before;
-        rig.targetX += (hit.x * m - half - rig.targetX) * pull;
-        rig.targetZ += (hit.z * m - half - rig.targetZ) * pull;
-      }
-      rig.zoom = next;
-      applyRig();
-      refreshPreview();
+      flight = null;
+      zoomGoal = { zoom: wanted, at: hit ? { x: hit.x * m - half, z: hit.z * m - half } : null };
+      if (propsRef.current.reducedMotion) stepZoom(1);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      // A shortcut (Cmd+S, Ctrl+Z) is not a camera key. macOS never sends the letter's keyup while Cmd is
+      // down, so a letter added here would scroll the map until it was pressed again.
+      if (event.metaKey || event.ctrlKey) {
+        keys.clear();
+        readMods(event);
+        return;
+      }
+      // A dialog (the pause menu, the car picker) owns the keyboard: the map behind it stays put.
+      if (document.querySelector('[aria-modal="true"]')) {
+        keys.clear();
+        return;
+      }
       keys.add(event.key.toLowerCase());
+      if (explore) {
+        // Space and the arrows steer the car or the walker, never the page.
+        if (event.key === ' ' || event.key.startsWith('Arrow')) event.preventDefault();
+        if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const key = event.key.toLowerCase();
+          if (key === 'r') explore.command = 'reset';
+          if (key === 'c') explore.command = 'camera';
+        }
+      }
       readMods(event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -1808,9 +2470,14 @@ export function CityScene(props: Props) {
       const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
       return t * t * (3 - 2 * t);
     };
-    const nightColor = new THREE.Color(0x0a111f);
+    const nightColor = new THREE.Color(0x1a2a45);
     const dayColor = new THREE.Color(0xa9cfe0);
     const warmColor = new THREE.Color(0xd9a77c);
+    const daySun = new THREE.Color(0xfff0d2);
+    const duskSun = new THREE.Color(0xffc890);
+    const moonColor = new THREE.Color(0x8fb0ff);
+    const daySky = new THREE.Color(0xeef4ff);
+    const moonSky = new THREE.Color(0x7f9be0);
     const mixed = new THREE.Color();
     const setLight = (clock: ClockState) => {
       const preset = clock.fixedPreset;
@@ -1828,11 +2495,14 @@ export function CityScene(props: Props) {
       mixed.copy(nightColor).lerp(dayColor, day).lerp(warmColor, warmth * 0.75);
       (scene.background as THREE.Color).copy(mixed);
       scene.fog?.color.copy(mixed);
-      sun.intensity = 0.06 + 2.54 * day - 0.7 * warmth * day;
-      sun.color.setHex(warmth > 0.5 ? 0xffc890 : 0xfff0d2);
-      hemi.intensity = 0.12 + 0.63 * day;
+      // Moonlight, not darkness: a player must be able to build at night (play-test 2026-12-27).
+      sun.intensity = 0.55 + 1.95 * day - 0.6 * warmth * day;
+      sun.color.copy(moonColor).lerp(warmth > 0.5 ? duskSun : daySun, day);
+      hemi.intensity = 0.62 + 0.53 * day;
+      hemi.color.copy(moonSky).lerp(daySky, day);
       // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
       nightStrength.value = glowStrength(clock);
+      daylight = 1 - nightStrength.value;
       needsDraw = true;
     };
 
@@ -1848,12 +2518,18 @@ export function CityScene(props: Props) {
       rig,
       /** How many cars and buses are on screen (browser tests, and the developer panel one day). */
       vehicles: () => vehicleTotals(vehicleSim),
+      cars: () => vehicleSim.vehicles.map((car) => ({ id: car.id, x: car.x, z: car.z, speed: car.speed, lane: car.lane, node: car.link.to.id, edge: car.link.edgeId, crossing: car.crossing?.node.id ?? null })),
+      signals: () => signals.states(vehicleSim.time),
       /** Which junction sits on a cell (browser tests of the control card). */
       junctionAt: (cx: number, cz: number) => {
         const nodeId = junctionAtCell(world, world.cellIndex(cx, cz));
         const cell = nodeId ? nodeCell(world, nodeId) : null;
         return { nodeId, cell: cell === null ? null : world.cellFromIndex(cell) };
       },
+      /** What is moving besides the traffic (browser tests of the animations). */
+      motion: () => ({ ...cityMotion.counts(), people: crowd.count(), reach: reachRing.visible(), sway: swayAmount.value, trees: trunks.count }),
+      /** How the grown buildings are drawn: how many, at how many triangles (tests and measurements). */
+      models: () => cityModels.stats(),
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       /**
        * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
@@ -1908,6 +2584,7 @@ export function CityScene(props: Props) {
         preset: propsRef.current.clock.fixedPreset,
       }),
       /** The district name sprites: how many stand in the scene, and whether they are shown. */
+      supplyPins: () => pinLayer.pins,
       districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
@@ -1923,6 +2600,7 @@ export function CityScene(props: Props) {
     (window as unknown as { __terra?: unknown }).__terra = debug;
 
     hooksRef.current = {
+      setExplore,
       rebuildScenery,
       setLight,
       setElevation: (on) => {
@@ -1939,6 +2617,11 @@ export function CityScene(props: Props) {
     };
     rebuildScenery();
     setLight(propsRef.current.clock);
+    if (propsRef.current.pickCellRef) {
+      propsRef.current.pickCellRef.current = () =>
+        pointer.inside && !overUi(pointer.x, pointer.y) ? tileAt(pointer.x, pointer.y) : null;
+    }
+    if (propsRef.current.explore) setExplore(propsRef.current.explore);
     if (propsRef.current.captureRef) {
       propsRef.current.captureRef.current = () => {
         renderer.render(scene, camera);
@@ -1950,14 +2633,48 @@ export function CityScene(props: Props) {
     let frame = 0;
     let previous = performance.now();
     let treesDirty = true;
+    let treesTaken = '';
     let lastDraw = 0;
+    let reachShown = propsRef.current.reachFlash ?? null;
+    /** Smoke, turning parts, dust and the wind in the trees; all still with reduced motion. */
+    const stepMotion = (dt: number, now: number) => {
+      const moving = shadows && !propsRef.current.reducedMotion;
+      const wind = weatherEffectsOf(weatherOf(world)).wind;
+      swayAmount.value = moving ? motionRules.sway.calm * wind : 0;
+      swayTime.value = ((now - sceneStart) / 1000) * motionRules.sway.speed;
+      cityMotion.setVisible(moving);
+      const people = crowd.update(world, {
+        dt, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom, daylight,
+        on: moving && !explore,
+        place: (x, z, out) => {
+          const sx = x * world.cellMeters - half;
+          const sz = z * world.cellMeters - half;
+          out.set(sx, groundAtScene(sx, sz) + 0.12, sz);
+        },
+      });
+      if (people) needsDraw = true;
+      const flash = propsRef.current.reachFlash ?? null;
+      if (flash !== reachShown) {
+        reachShown = flash;
+        const corner = (x: number, z: number) => {
+          const sx = x * world.cellMeters - half;
+          const sz = z * world.cellMeters - half;
+          return [sx, groundAtScene(sx, sz) + 0.45, sz] as const;
+        };
+        reachRing.show(flash?.cells ?? [], corner, now / 1000);
+      }
+      if (reachRing.update(now / 1000, !moving)) needsDraw = true;
+      if (!moving) return;
+      const pixels = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      if (cityMotion.update({ time: (now - sceneStart) / 1000, dt, wind, light: daylight, pixels })) needsDraw = true;
+    };
     const animate = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       waterTime.value = (now / 1000) % 1000;
       riseClock.value = now / 1000;
-      if (riseActive(buildingRise) || riseActive(serviceRise)) needsDraw = true;
+      if ([buildingRise, serviceRise, utilityRise, landmarkRise].some(riseActive)) needsDraw = true;
 
       if (dragging === 'stroke' && strokeTile) {
         propsRef.current.onStrokeTick(strokeTile, dt, { ...mods });
@@ -1984,10 +2701,13 @@ export function CityScene(props: Props) {
         needsDraw = true;
       }
       syncUtilities();
+      syncPins(now);
       syncLayer();
+      stepExplore(dt, now);
       updateVehicles(dt);
       syncWeather();
       updatePrecipitation(dt, (now / 1000) % 1000);
+      stepMotion(dt, now);
       if (world.dirtyChunks.size > 0) {
         let border = false;
         for (const index of world.dirtyChunks) {
@@ -2005,6 +2725,12 @@ export function CityScene(props: Props) {
         previewKey = '';
         needsDraw = true;
       }
+      // Whatever takes a cell takes its tree: a new building must not have a pine through its roof.
+      const taken = `${world.buildingRevision}:${world.serviceRevision}:${world.utilityRevision}:${world.landmarkRevision}`;
+      if (taken !== treesTaken) {
+        treesTaken = taken;
+        treesDirty = true;
+      }
       if (treesDirty) {
         updateTrees();
         treesDirty = false;
@@ -2016,8 +2742,12 @@ export function CityScene(props: Props) {
       const rotate = (keys.has(axes.rotateLeft) ? 1 : 0) - (keys.has(axes.rotateRight) ? 1 : 0);
       const noTool = !propsRef.current.armedTool;
       const tilt = noTool ? (keys.has(axes.tiltUp) ? 1 : 0) - (keys.has(axes.tiltDown) ? 1 : 0) : 0;
+      if (explore) zoomGoal = null;
+      stepZoom(1 - Math.exp(-dt * motionRules.camera.zoomEase));
       let moved = false;
-      if (flight) {
+      if (explore) {
+        // Walk and drive own the keys and the camera: the city camera and its flights wait.
+      } else if (flight) {
         if (propsRef.current.reducedMotion) {
           rig.targetX = flight.x;
           rig.targetZ = flight.z;
@@ -2032,7 +2762,9 @@ export function CityScene(props: Props) {
         }
         moved = true;
       }
-      if (forward || strafe || rotate || tilt) {
+      if (explore) {
+        // nothing: handled by stepExplore
+      } else if (forward || strafe || rotate || tilt) {
         flight = null;
         const speed = rig.zoom * 0.9 * dt * (propsRef.current.cameraScale ?? 1);
         rig.targetX += (-Math.sin(rig.yaw) * forward + Math.cos(rig.yaw) * strafe) * speed;
@@ -2040,14 +2772,17 @@ export function CityScene(props: Props) {
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
         moved = true;
-      } else if (!propsRef.current.reducedMotion && dragging === 'none' && (Math.abs(velocity.x) > 0.01 || Math.abs(velocity.z) > 0.01)) {
+      } else if (!propsRef.current.reducedMotion && dragging === 'none' && Math.hypot(velocity.x, velocity.z) > rig.zoom * 0.004) {
         // Gentle inertia after a pan.
-        rig.targetX += velocity.x;
-        rig.targetZ += velocity.z;
-        velocity = { x: velocity.x * 0.88, z: velocity.z * 0.88 };
+        rig.targetX += velocity.x * dt;
+        rig.targetZ += velocity.z * dt;
+        // The same fade whatever the frame rate is.
+        const fade = Math.exp(-dt * 7);
+        velocity = { x: velocity.x * fade, z: velocity.z * fade };
         moved = true;
       }
       if (moved || Math.abs(groundAtScene(rig.targetX, rig.targetZ) - rig.targetY) > 0.05) applyRig();
+      if (cityModels.update(camera, riseActive(buildingRise) ? growing : null)) needsDraw = true;
       // Low quality redraws only when something changed (plus a slow tick for
       // the water), so weak devices stay responsive.
       if (shadows || (needsDraw && now - lastDraw >= 32) || now - lastDraw >= 250) {
@@ -2067,6 +2802,8 @@ export function CityScene(props: Props) {
 
     return () => {
       cancelAnimationFrame(frame);
+      if (explore) finishExplore();
+      if (propsRef.current.pickCellRef) propsRef.current.pickCellRef.current = null;
       observer.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -2092,6 +2829,7 @@ export function CityScene(props: Props) {
       cones.dispose();
       rounds.dispose();
       vehicleAllMeshes.forEach((mesh) => mesh.dispose());
+      signals.dispose();
       vehicleGeos.forEach((geo) => geo.dispose());
       [vehicleBodyMat, vehicleGlassMat, vehicleDetailMat, vehicleLightMat].forEach((mat) => mat.dispose());
       hatch.dispose();
@@ -2113,6 +2851,15 @@ export function CityScene(props: Props) {
       snowTexture.dispose();
       gridMat.dispose();
       badBaseMat.dispose();
+      cityMotion.dispose();
+      cityModels.dispose();
+      crowd.dispose();
+      reachRing.dispose();
+      pinLayer.dispose();
+      for (const mesh of [roadMesh, serviceMesh, utilityMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
       renderer.dispose();
       if (canvas.parentElement === mount) mount.removeChild(canvas);
       const holder = window as unknown as { __terra?: unknown };
@@ -2121,6 +2868,10 @@ export function CityScene(props: Props) {
     // The scene is created once per world; live props are read through propsRef.
      
   }, [props.world]);
+
+  useEffect(() => {
+    hooksRef.current.setExplore(props.explore ?? null);
+  }, [props.explore]);
 
   useEffect(() => {
     hooksRef.current.rebuildScenery();
@@ -2141,10 +2892,12 @@ export function CityScene(props: Props) {
   const focusX = props.focus?.x;
   const focusZ = props.focus?.z;
   const focusZoom = props.focus?.zoom;
+  const focusShift = useRef({ lift: 0, side: 0 });
+  focusShift.current = { lift: props.focus?.lift ?? 0, side: props.focus?.side ?? 0 };
   const focusTick = props.focus?.signal ?? 0;
   useEffect(() => {
     if (focusTick <= 0 || focusX === undefined || focusZ === undefined || focusZoom === undefined) return;
-    hooksRef.current.goTo(focusX, focusZ, focusZoom);
+    hooksRef.current.goTo(focusX, focusZ, focusZoom, focusShift.current.lift, focusShift.current.side);
   }, [focusTick, focusX, focusZ, focusZoom]);
 
   useEffect(() => {

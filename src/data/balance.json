@@ -1,6 +1,9 @@
 {
   "game": {
     "title": "Terra Nova",
+    "repeatNewsDays": 10,
+    "guideFoldsAt": 500,
+    "nowOpenSeconds": 14,
     "currencySymbol": "◉",
     "startYear": 1950,
     "defaultMapSize": 128
@@ -27,7 +30,7 @@
     "commuteMinutes": 60,
     "metersPerMinute": 8,
     "matchPasses": 12,
-    "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 20, "taxWeight": 2, "pollutionWeight": 15 },
+    "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 40, "taxWeight": 2, "pollutionWeight": 15 },
     "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "oversupplyWeight": 30 },
     "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
     "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40 },
@@ -133,13 +136,17 @@
   "buildings": {
     "_note": "buildings.md §19, §20 and §21 (Phase 7, P-7.3). A building's ceiling comes from its cell's land-value band (landValue.maxHomeLevel: 2/3/4/5); shops, offices and industry stop at otherMaxLevel 3, the §19 table's own limit for them. The three timings are the owner-approved 3 / 7 / 14 days: a level is gained after growthDays at the ceiling's requirement, lost after downgradeDays without it, a need unmet for decliningDays marks the building Declining, and decliningDays + abandonedDays without relief abandons it (7 + 14 = 21). A wrong zone abandons after wrongZoneDays (zoning.md §4). capacityPerLevel is the 'each level adds capacity' rule as data.",
     "levels": {
-      "_note": "enabled: false keeps every building at level 1 (owner decision 2026-11-20: level-up is out of the MVP). Decline and abandonment still run. Set true to bring levels back.",
-      "enabled": false,
+      "_note": "Switched on by the owner on 2026-12-28 (off since 2026-11-20). Zoned buildings only: a placed one keeps the model its card promised. A level takes growthDays plus the building's own 0 to growthSpreadDays extra, so a street does not change all in one moment. The most floors each type may reach is maxFloors in buildings.json.",
+      "enabled": true,
       "growthDays": 3,
+      "growthSpreadDays": 6,
       "downgradeDays": 14,
       "capacityPerLevel": 0.5,
       "maxFloors": 12,
-      "otherMaxLevel": 3
+      "otherMaxLevel": 3,
+      "_industry": "buildings.md §19: a large plant needs a highway within 1 km. Industry is not judged by land value, because its own smoke takes that to 0.",
+      "industryLevelWithoutHighway": 2,
+      "industryHighwayMeters": 1000
     },
     "decline": {
       "decliningDays": 7,

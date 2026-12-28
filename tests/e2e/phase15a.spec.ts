@@ -355,7 +355,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     const fps = page.getByTestId('fps');
     await expect(fps).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('fps-value')).toHaveText(/^\d+$/, { timeout: 10_000 });
-    expect(Number(await page.getByTestId('fps-value').textContent())).toBeGreaterThan(0);
+    await expect.poll(async () => Number(await page.getByTestId('fps-value').textContent()), { timeout: 15_000 }).toBeGreaterThan(0);
 
     expect(errors).toEqual([]);
   });

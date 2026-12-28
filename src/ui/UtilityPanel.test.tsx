@@ -48,12 +48,12 @@ describe('Utilities panel look', () => {
     expect(screen.getByTestId('utility-help').hasAttribute('hidden')).toBe(true);
   });
 
-  it('only paints the coin when money is charged', () => {
+  it('shows a price when money is charged and Free when not', () => {
     const { rerender } = render(<UtilityPanel {...baseProps} />);
-    expect(screen.getByTestId('utility-price-windTurbine').querySelector('.place-coin')).toBeTruthy();
+    // The price text brings its own coin: a second one read as "◉ ◉ 6,000".
+    expect(screen.getByTestId('utility-price-windTurbine').textContent).toMatch(/\d/);
     rerender(<UtilityPanel {...baseProps} mode="sandbox" />);
     expect(screen.getByTestId('utility-price-windTurbine').textContent).toContain('Free');
-    expect(screen.getByTestId('utility-price-windTurbine').querySelector('.place-coin')).toBeNull();
   });
 
   it('keeps the waiting-for-road warning and the power line tool', () => {

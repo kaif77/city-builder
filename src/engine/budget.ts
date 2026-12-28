@@ -153,30 +153,75 @@ export interface TaxBreakdown {
 }
 
 /**
+ * How much more tax a small Casual town pays (owner decision 2026-12-28): `factor` times up to
+ * `fadeFrom` people, back to 1 at `untilResidents`. The fade is squared, so a growing town never earns
+ * less than it did with fewer people. Scenarios keep their own balance.
+ */
+export function smallTownTaxFactor(world: TerrainWorld): number {
+  const rules = budgetConfig.smallTownTax;
+  if (world.scenario || world.meta.difficulty !== rules.difficulty) return 1;
+  const past = (world.population - rules.fadeFrom) / (rules.untilResidents - rules.fadeFrom);
+  const left = 1 - Math.min(1, Math.max(0, past));
+  return 1 + (rules.factor - 1) * left * left;
+}
+
+/** What `people` pay a day in a zone at a rate, before anything that only one building has. */
+function taxFor(world: TerrainWorld, zone: TaxZone, people: number, rate: number): number {
+  return people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * smallTownTaxFactor(world);
+}
+
+/** One building's tax for today: the figure on its card and the one the books take. */
+export function taxOf(
+  world: TerrainWorld,
+  building: BuildingRecord,
+  city = { shopShare: shopIncomeShare(world), landmarkFactor: landmarkShopFactor(world) },
+): number {
+  if (building.state === 'constructing') return 0;
+  const zone = taxZoneOf(building);
+  const people = building.typeId === 'homes' ? building.residents : building.jobs;
+  const districtId = districtIdOfBuilding(world, building);
+  // The city rate, the district's own points and any running Tax Holiday, in one place: the rate
+  // the district panel shows is the rate this charges (P-13.2, `districts.md` §8).
+  const rate = effectiveTaxRate(world, zone, districtId);
+  if (people <= 0 || rate <= 0) return 0;
+  const nightFactor = zone === 'shops' && districtHasPolicy(world, districtId, 'nightShopHours') ? 1.1 : 1;
+  const share = zone === 'shops' ? city.shopShare * city.landmarkFactor * nightFactor : 1;
+  return taxFor(world, zone, people, rate) * share;
+}
+
+/** One finished building's upkeep for a day. */
+export function upkeepOf(building: BuildingRecord): number {
+  if (building.state === 'constructing') return 0;
+  return upkeepFor(taxZoneOf(building), building.residents, building.jobs);
+}
+
+function upkeepFor(zone: TaxZone, residents: number, jobs: number): number {
+  const rules = budgetConfig.upkeep;
+  return (rules.buildingByType[zone] ?? 0) + residents * rules.perResident + jobs * rules.perJob;
+}
+
+/** What a building card would bring in a day once it is full, at today's rate, upkeep taken off. */
+export function expectedEarnings(world: TerrainWorld, typeId: string, people: number): number {
+  const zone = TAX_ZONES.includes(typeId as TaxZone) ? (typeId as TaxZone) : 'shops';
+  const home = zone === 'homes';
+  return taxFor(world, zone, people, effectiveTaxRate(world, zone, 0)) - upkeepFor(zone, home ? people : 0, home ? 0 : people);
+}
+
+/**
  * One day of taxes: residents (homes) and jobs (shops, offices, industry) times the zone's wealth
  * multiplier, the tax base and the slider's points. A building still going up pays nothing.
  */
 export function collectTaxes(world: TerrainWorld): TaxBreakdown {
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
   const byDistrict: Record<number, number> = {};
-  // A landmark depot and the district's night-shop policy both lift shop income (Phase 13B).
-  const landmarkFactor = landmarkShopFactor(world);
-  // Empty shelves halve what the shops pay (spec §8, approved): one shared warehouse for the city.
-  const shopShare = shopIncomeShare(world);
+  // A landmark depot lifts shop income, and empty shelves halve what the shops pay (spec §8, approved):
+  // one shared warehouse for the city, so both are worked out once.
+  const city = { shopShare: shopIncomeShare(world), landmarkFactor: landmarkShopFactor(world) };
   for (const building of world.buildings) {
-    if (building.state === 'constructing') continue;
-    const zone = taxZoneOf(building);
-    const people = building.typeId === 'homes' ? building.residents : building.jobs;
-    // The city rate, the district's own points and any running Tax Holiday, in one place: the rate
-    // the district panel shows is the rate this charges (P-13.2, `districts.md` §8).
-    const rate = effectiveTaxRate(world, zone, districtIdOfBuilding(world, building));
-    if (people <= 0 || rate <= 0) continue;
+    const paid = taxOf(world, building, city);
+    if (paid <= 0) continue;
     const districtId = districtIdOfBuilding(world, building);
-    const nightFactor = zone === 'shops' && districtHasPolicy(world, districtId, 'nightShopHours') ? 1.1 : 1;
-    const share = zone === 'shops' ? shopShare * landmarkFactor * nightFactor : 1;
-    const paid =
-      people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * share;
-    byZone[zone] += paid;
+    byZone[taxZoneOf(building)] += paid;
     byDistrict[districtId] = round2((byDistrict[districtId] ?? 0) + paid);
   }
   for (const zone of TAX_ZONES) byZone[zone] = round2(byZone[zone]);
@@ -202,16 +247,14 @@ export interface UpkeepBreakdown {
 export function payUpkeep(world: TerrainWorld): UpkeepBreakdown {
   let buildings = 0;
   for (const building of world.buildings) {
-    if (building.state === 'constructing') continue;
-    buildings += budgetConfig.upkeep.buildingByType[taxZoneOf(building)] ?? 0;
-    buildings += building.residents * budgetConfig.upkeep.perResident;
-    buildings += building.jobs * budgetConfig.upkeep.perJob;
+    buildings += upkeepOf(building);
   }
   const utilityShare = fundingShare(world.economy.funding, 'utilities');
   const roadShare = fundingShare(world.economy.funding, 'roads');
   let utilities = 0;
   for (const record of world.utilities) {
-    if (record.state === 'constructing') continue;
+    // A plant that waits for its street costs nothing until it runs (owner decision 2026-12-28).
+    if (record.state !== 'running') continue;
     utilities += (utilityCard(record.cardId)?.upkeep ?? 0) * utilityShare;
   }
   let roads = 0;
@@ -242,7 +285,8 @@ export interface FundingCost {
 export function fundingCosts(world: TerrainWorld): Record<string, FundingCost> {
   let utilities = 0;
   for (const record of world.utilities) {
-    if (record.state === 'constructing') continue;
+    // A plant that waits for its street costs nothing until it runs (owner decision 2026-12-28).
+    if (record.state !== 'running') continue;
     utilities += utilityCard(record.cardId)?.upkeep ?? 0;
   }
   let roads = 0;
@@ -268,6 +312,17 @@ export function fundingCosts(world: TerrainWorld): Record<string, FundingCost> {
 
 export type BudgetStatus = 'empty' | 'lasts' | 'growing';
 
+/** The Casual starter grant for one day: whole for a small town, gone at `untilResidents`. */
+export function starterGrant(world: TerrainWorld): number {
+  const rules = budgetConfig.starterGrant;
+  if (world.treasury === null || world.scenario) return 0;
+  if (world.meta.difficulty !== rules.difficulty) return 0;
+  const people = world.population;
+  if (people <= 0 || people >= rules.untilResidents) return 0;
+  const left = (rules.untilResidents - people) / (rules.untilResidents - rules.fadeFrom);
+  return Math.round(rules.perDay * Math.min(1, left));
+}
+
 export interface BudgetForecast {
   income: number;
   /** The tourism share of `income` (Phase 15B). */
@@ -285,7 +340,7 @@ export function budgetForecast(world: TerrainWorld): BudgetForecast {
   // solving the whole city's parks, rubbish and crime again (that is the day tick's job).
   const taxes = collectTaxes(world).total;
   const tourism = lastTourismIncome(world);
-  const income = round2(taxes + tourism);
+  const income = round2(taxes + tourism + starterGrant(world));
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   const net = round2(income - expenses + tradeNet(world));
   const treasury = world.treasury;
@@ -329,7 +384,9 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // Visitors spend at the close (tourism.md §2), and the day's row is written here — once, from the
   // same tax income the books take — so the history, the panel and the books cannot disagree.
   const tourism = advanceTourismDays(world, day, taxes.total)?.income ?? 0;
-  const income = round2(taxes.total + tourism);
+  const earned = round2(taxes.total + tourism);
+  // The bank rates what the city earns itself, so the grant is not part of that figure.
+  const income = round2(earned + starterGrant(world));
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
   const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
   // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
@@ -341,7 +398,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // The loan payments come out after the day's own money (P-5.5), so a payment can push a thin
   // treasury into the red — that is exactly the missed payment the spec describes.
   const ratingBefore = world.economy.credit.rating;
-  const loans = closeLoans(world, income);
+  const loans = closeLoans(world, earned);
   // A decree lasts the day it was used, so it stops being in force at that day's close.
   expireDecrees(world);
   const treasury = world.treasury ?? 0;
@@ -429,6 +486,8 @@ export interface BudgetOverview {
   income: TaxBreakdown;
   /** Coins a day from visitors, already inside `net` (Phase 15B). */
   tourism: number;
+  /** The Casual starter grant, already inside `net`. */
+  grant: number;
   expenses: ExpenseLines;
   net: number;
   /** Coins a day from trade, positive when the city earns on it (Phase 9). */
@@ -453,7 +512,8 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   // Trade is its own line: a positive figure is income, a negative one a bill (Phase 9).
   const trade = tradeNet(world);
   const tourism = lastTourismIncome(world);
-  const net = round2(income.total + tourism - total + trade);
+  const grant = starterGrant(world);
+  const net = round2(income.total + tourism + grant - total + trade);
   const treasury = world.treasury;
   let status: BudgetStatus = 'growing';
   let daysLeft: number | null = null;
@@ -467,6 +527,7 @@ export function budgetOverview(world: TerrainWorld): BudgetOverview {
   return {
     income,
     tourism,
+    grant,
     expenses: {
       buildings: upkeep.buildings,
       utilities: upkeep.utilities,

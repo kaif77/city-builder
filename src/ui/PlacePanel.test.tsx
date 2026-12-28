@@ -158,12 +158,12 @@ describe('Buildings panel look (card thumbnails and help)', () => {
     expect(screen.getByTestId('place-move')).toBeTruthy();
   });
 
-  it('names the hotkey and only paints the coin when money is charged', () => {
+  it('names the hotkey and shows a price when money is charged and Free when not', () => {
     const { rerender } = render(<PlacePanel {...baseProps} />);
     expect(document.querySelector('.place-hotkey')?.textContent).toBe('Y');
-    expect(screen.getByTestId('place-price-cottage').querySelector('.place-coin')).toBeTruthy();
+    // The price text brings its own coin: a second one read as "◉ ◉ 6,000".
+    expect(screen.getByTestId('place-price-cottage').textContent).toMatch(/\d/);
     rerender(<PlacePanel {...baseProps} mode="sandbox" />);
     expect(screen.getByTestId('place-price-cottage').textContent).toContain('Free');
-    expect(screen.getByTestId('place-price-cottage').querySelector('.place-coin')).toBeNull();
   });
 });

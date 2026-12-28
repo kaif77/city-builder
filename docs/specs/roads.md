@@ -51,6 +51,7 @@ Every variant row in aspect 19 has its own max grade, min radius and span limit 
 - Road crossing a zone: zone cells under the road are cleared; buildings are not.
 - Road along a riverbank with partial water cells: becomes an embankment (cost × 1.3) if water depth < 1 m, else bridge.
 - Two roads overlapping along the same line: merge into one with the higher type.
+- A road is drawn only on the tiles it claims, so a hole left by the bulldozer shows at its full size (owner request 2026-12-28).
 - Ending a road in the middle of nowhere: allowed (dead end); turnaround added if length > 64 m.
   - **OWNER DECISION 2026-11-15 (replaces the 64 m limit):** every dead end gets a turning circle, whatever its length. A click without a drag shows `msg.roads.tooShort`. Built in steps 2.2a (message) and 2.5 (turning circle). See DECISIONS 2026-11-15.
   - **OWNER DECISION 2026-11-15:** a new road not joined to the city network shows a "not linked to the city" warning (new key, own wording) in the pill but still builds. New cities start with a road built from the map's `edgeConnections`. Step 2.6.
@@ -121,7 +122,7 @@ Mouse + keyboard full; touch with Build button; gamepad not supported for drawin
 All labels translated. Valid/blocked ghost uses colour plus pattern (hatched red). Grade label text readable at UI scale 85–130 %.
 
 ## 15. Stability & errors
-Self-intersecting splines are rejected with `msg.roads.invalidShape` → "That shape won't work. Try a simpler line." Graph rebuild errors logged; the road is rolled back.
+A pencil line that crosses itself makes a junction there, and one that returns to its start closes into a ring (owner request 2026-12-27; it used to be refused). An arc that turns more than 270° is rejected with `msg.roads.invalidShape`. Graph rebuild errors logged; the road is rolled back.
 
 ## 16. Art & assets
 Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces as textures. Licences in `ASSETS.md`.
@@ -129,7 +130,9 @@ Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces
 ## 17. Testing
 - Given flat ground, When a street is dragged 80 m, Then a road of 10 tiles is built and money drops by 10 × cost.
 - Per variant (aspect 19), Given a grade above that type's max, When released, Then `msg.roads.tooSteep` shows and nothing is built.
-- Per variant, Given a curve below its min radius, Then `msg.roads.tooSharp`.
+- Per variant, Given a curve below its min radius, Then `msg.roads.tooSharp`. A pencil corner is first rounded by up to `pencil.roundMeters` (owner request 2026-12-27).
+- Given a road drawn across or onto a bend, Then both join in a junction and the bend keeps its line.
+- Given a crossing under 16 m from a junction, or flatter than 20°, Then the drag bends through one shared junction (owner decision 2026-12-27), the preview shows the bent road, and the result keeps the 16 m, 20°, 6-arm and radius rules. Given no such bend, Then the old refusal.
 - Given a house in the path, Then `msg.place.blocked` names the house.
 - Given water ≤ max span, Then a bridge is built ([road-structures](road-structures.md)).
 - Given water > max span, Then `msg.roads.spanTooLong`.

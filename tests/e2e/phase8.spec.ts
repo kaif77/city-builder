@@ -41,7 +41,7 @@ test.describe('Phase 8 — the city feed', () => {
     await expect(first).toContainText('@junepell');
     await expect(first).toContainText('Day 1');
     await expect(first.getByTestId('feed-likes')).toContainText('likes');
-    await expect(first.getByTestId('feed-reposts')).toContainText('reposts');
+    await expect(first.getByTestId('feed-reposts')).toContainText(/\d+ reposts?/);
     // Opening the feed cleared the badge.
     await expect(page.getByTestId('feed-bell-count')).toHaveText('—');
     await expect(page.getByTestId('rail-badge-feed')).toHaveCount(0);

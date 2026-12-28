@@ -78,6 +78,7 @@ async function openTourism(page: Page) {
 
 test.describe('Phase 15B — tourism', () => {
   test('attractions, a hotel and a day of visitors, and Settings turns the module off', async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import balance from '../data/balance.json';
 import { useTranslation } from 'react-i18next';
 import {
   albumIsMemoryOnly,
@@ -210,7 +211,7 @@ export function AlbumScreen({ onPlay, onBack }: Props) {
                 {t('album.people', { n: card.residents })}
               </p>
               <p className="album-money">
-                {card.mode === 'sandbox' ? t('hud.sandboxMoney') : card.money.toLocaleString()}
+                {card.mode === 'sandbox' ? t('hud.sandboxMoney') : `${balance.game.currencySymbol} ${Math.round(card.money).toLocaleString()}`}
               </p>
               <div className="album-actions">
                 <button type="button" onClick={() => void play(card)}>

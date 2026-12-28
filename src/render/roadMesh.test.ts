@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CommandBus } from '../engine/commands';
-import { planRoad, roadCommand, roadType } from '../engine/roads';
+import { centrePath } from '../engine/roadCurve';
+import { bulldozeRoadCommand, planRoad, planRoadBulldoze, roadCommand, roadType } from '../engine/roads';
 import { flatWorld } from '../test/worlds';
-import { buildRoadMesh } from './roadMesh';
+import { buildRoadMesh, insideBand } from './roadMesh';
 import { hexToLinear, roadColor, ROAD_LOOK } from './roadLook';
 import type { TerrainWorld } from '../engine/world';
 
@@ -336,5 +337,81 @@ describe('the kerb faces up on both sides of a road (owner report 2026-11-16)', 
     // Both kerbs are drawn, and both of them are made of up-facing faces.
     expect(below).toBeGreaterThan(0);
     expect(above).toBeGreaterThan(0);
+  });
+});
+
+describe('roads meet cleanly (owner picture 2026-12-27)', () => {
+  const kerbTops = (world: TerrainWorld) => {
+    const half = (world.size * world.cellMeters) / 2;
+    return inColor(buildRoadMesh(world), hexToLinear(ROAD_LOOK.kerb.color)).map((point) => ({ x: point.x + half, z: point.z + half }));
+  };
+  /** Kerb points standing well inside the asphalt of any road (a kerb is 0.4 m wide at most). */
+  const strays = (world: TerrainWorld) => {
+    const paths = [...world.roads.edges.values()].map((edge) =>
+      centrePath(world.roads.nodes.get(edge.from)!, world.roads.nodes.get(edge.to)!, edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null),
+    );
+    return kerbTops(world).filter((point) => paths.some((path) => insideBand(point.x, point.z, path, 2.8)));
+  };
+
+  it('fills the outside of a right-angle bend as a round corner with a kerb', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, { x: 2, z: 5 }, { x: 8, z: 5 });
+    build(world, { x: 8, z: 5 }, { x: 8, z: 12 });
+    const mesh = buildRoadMesh(world);
+    // 3.8 m out from the bend, on the diagonal: green grass before the fix.
+    const out = (3.8 / 8) * Math.SQRT1_2;
+    expect(covered(mesh, world, 8.5 + out, 5.5 - out)).toBe(true);
+    const bend = { x: 8.5 * 8, z: 5.5 * 8 };
+    const round = kerbTops(world).filter((p) => p.x > bend.x + 1 && p.z < bend.z - 1);
+    expect(round.length).toBeGreaterThan(4);
+    for (const p of round) expect(Math.hypot(p.x - bend.x, p.z - bend.z)).toBeLessThan(4.01);
+  });
+
+  it('lets no kerb run across another road at a bend, a T or a crossing', () => {
+    const bend = flatWorld({ size: 32 });
+    build(bend, { x: 2, z: 5 }, { x: 8, z: 5 });
+    build(bend, { x: 8, z: 5 }, { x: 13, z: 12 });
+    const tee = flatWorld({ size: 32 });
+    build(tee, { x: 2, z: 5 }, { x: 16, z: 5 });
+    build(tee, { x: 8, z: 5 }, { x: 8, z: 12 });
+    const cross = flatWorld({ size: 32 });
+    build(cross, { x: 2, z: 8 }, { x: 16, z: 8 });
+    build(cross, { x: 8, z: 2 }, { x: 8, z: 14 });
+    for (const world of [bend, tee, cross]) expect(strays(world)).toEqual([]);
+  });
+
+  it('keeps the kerb whole where two pieces run straight on', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, { x: 2, z: 5 }, { x: 8, z: 5 });
+    build(world, { x: 8, z: 5 }, { x: 14, z: 5 });
+    const xs = kerbTops(world).map((p) => p.x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 1) expect(xs[i] - xs[i - 1]).toBeLessThan(3.1);
+  });
+});
+
+describe('a broken road (owner report 2026-12-28)', () => {
+  const cut = (world: TerrainWorld, x: number, z: number) => {
+    const command = bulldozeRoadCommand(world, planRoadBulldoze(world, { x, z }, { day: 1, mode: 'classic' }));
+    expect(command).toBeTruthy();
+    new CommandBus().execute(command!);
+  };
+
+  it('shows the whole missing tile, and still reaches the end of its own tiles', () => {
+    for (const [from, to, hole, along] of [
+      [{ x: 4, z: 10 }, { x: 20, z: 10 }, { x: 12, z: 10 }, 'x'],
+      [{ x: 10, z: 4 }, { x: 10, z: 20 }, { x: 10, z: 12 }, 'z'],
+    ] as const) {
+      const world = flatWorld({ size: 32 });
+      build(world, from, to);
+      const at = (d: number): [number, number] => (along === 'x' ? [d, 10.5] : [10.5, d]);
+      cut(world, hole.x, hole.z);
+      expect(world.roadCells.has(world.cellIndex(hole.x, hole.z))).toBe(false);
+      const mesh = buildRoadMesh(world);
+      for (const d of [12.02, 12.25, 12.5, 12.75, 12.98]) expect(covered(mesh, world, ...at(d)), `${along} ${d}`).toBe(false);
+      for (const d of [4.05, 11.95, 13.05, 20.95]) expect(covered(mesh, world, ...at(d)), `${along} ${d}`).toBe(true);
+      // Joined again, the road is whole.
+      build(world, along === 'x' ? { x: 11, z: 10 } : { x: 10, z: 11 }, along === 'x' ? { x: 13, z: 10 } : { x: 10, z: 13 });
+      expect(covered(buildRoadMesh(world), world, ...at(12.5))).toBe(true);
+    }
   });
 });

@@ -13,6 +13,7 @@
  *
  * Stops and lines are saved with the city (version 20). Nothing here writes to the render or the UI.
  */
+import { redoCheck } from './redoCheck';
 import transitData from '../data/transit.json';
 import type { Command } from './commands';
 import { type TerrainWorld, type TileCoord } from './world';
@@ -102,6 +103,7 @@ export function stopById(world: TerrainWorld, id: string): BusStop | undefined {
 export interface StopPlan {
   allowed: boolean;
   reasonKey?: string;
+  reasonVars?: Record<string, string | number>;
   cost: number;
   cell: number | null;
 }
@@ -115,14 +117,14 @@ export function planStop(
   tile: TileCoord | null,
   options: { money?: number | null; mode?: string; residents?: number } = {},
 ): StopPlan {
-  const cost = BUS_RULES.stopCost;
+  const mode = options.mode ?? world.meta.mode;
+  const cost = mode === 'sandbox' ? 0 : BUS_RULES.stopCost;
   if (!tile) return { allowed: false, reasonKey: 'msg.place.offMap', cost, cell: null };
   if (!world.inBounds(tile.x, tile.z)) return { allowed: false, reasonKey: 'msg.place.offMap', cost, cell: null };
   const cell = world.cellIndex(tile.x, tile.z);
-  const mode = options.mode ?? world.meta.mode;
   const residents = options.residents ?? world.population;
   if (mode !== 'sandbox' && residents < BUS_RULES.unlockResidents) {
-    return { allowed: false, reasonKey: 'msg.lock.population', cost, cell };
+    return { allowed: false, reasonKey: 'msg.lock.population', reasonVars: { n: BUS_RULES.unlockResidents }, cost, cell };
   }
   if (!carRoad(world, cell)) return { allowed: false, reasonKey: 'msg.transit.needsRoad', cost, cell };
   if (stopAtCell(world, cell)) return { allowed: false, reasonKey: 'msg.transit.stopHere', cost, cell };
@@ -276,10 +278,16 @@ export function transitEditCommand(world: TerrainWorld, labelKey: string, run: (
   const beforeVersion = world.transitVersion ?? 0;
   run();
   const after = snapshotTransit(world);
-  const afterMoney = world.treasury;
+  // The command moves what the edit cost, never the whole balance: days may pass before an undo.
+  const spent = (beforeMoney ?? 0) - (world.treasury ?? 0);
+  const pay = (sign: 1 | -1) => {
+    if (world.treasury === null || spent === 0) return;
+    world.treasury = Math.round((world.treasury - sign * spent) * 100) / 100;
+  };
   return {
     labelKey,
-    moneyDelta: (beforeMoney ?? 0) - (afterMoney ?? 0),
+    moneyDelta: spent,
+    canRedo: () => redoCheck(world, [], spent),
     do: () => {
       world.transit = {
         stops: after.stops.map((stop) => ({ ...stop })),
@@ -289,7 +297,7 @@ export function transitEditCommand(world: TerrainWorld, labelKey: string, run: (
         version: after.version,
       };
       world.transitVersion = (world.transitVersion ?? 0) + 1;
-      world.treasury = afterMoney;
+      pay(1);
     },
     undo: () => {
       world.transit = {
@@ -300,7 +308,7 @@ export function transitEditCommand(world: TerrainWorld, labelKey: string, run: (
         version: beforeVersion,
       };
       world.transitVersion = (world.transitVersion ?? 0) + 1;
-      world.treasury = beforeMoney;
+      pay(-1);
     },
   };
 }

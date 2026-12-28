@@ -110,11 +110,37 @@ export class RoadNetwork {
   /** Junction records (roundabouts) keyed by node id. */
   readonly junctions = new Map<string, RoadJunction>();
   private readonly owners = new Map<number, Set<string>>();
+  /** The edges at each node, so a big city never searches every road to count the arms of one junction. */
+  private readonly arms = new Map<string, Set<RoadEdge>>();
   private nextNode = 1;
   private nextEdge = 1;
   private versionCounter = 0;
 
-  constructor(private readonly hooks: CellHooks = { claim: () => {}, release: () => {} }) {}
+  constructor(
+    private readonly hooks: CellHooks = { claim: () => {}, release: () => {} },
+    private readonly parent: RoadNetwork | null = null,
+  ) {}
+
+  /**
+   * A copy to try edits on; this graph never sees them. New ids still come from this graph, so what
+   * the copy made can be added here later without two roads sharing an id.
+   */
+  fork(hooks: CellHooks): RoadNetwork {
+    const copy = new RoadNetwork(hooks, this);
+    for (const [id, node] of this.nodes) copy.nodes.set(id, node);
+    for (const [id, edge] of this.edges) copy.edges.set(id, edge);
+    for (const [id, record] of this.junctions) copy.junctions.set(id, record);
+    return copy;
+  }
+
+  /** A copy holds only the sets it changed (empty ones too) and reads the rest from its parent. */
+  private ownersOf(index: number): Set<string> | undefined {
+    return this.owners.get(index) ?? this.parent?.ownersOf(index);
+  }
+
+  private armsOf(nodeId: string): Set<RoadEdge> | undefined {
+    return this.arms.get(nodeId) ?? this.parent?.armsOf(nodeId);
+  }
 
   /** Goes up on every change; the renderer rebuilds road meshes when it moves. */
   get version(): number {
@@ -122,12 +148,14 @@ export class RoadNetwork {
   }
 
   newNodeId(): string {
+    if (this.parent) return this.parent.newNodeId();
     const id = `n${this.nextNode}`;
     this.nextNode += 1;
     return id;
   }
 
   newEdgeId(): string {
+    if (this.parent) return this.parent.newEdgeId();
     const id = `e${this.nextEdge}`;
     this.nextEdge += 1;
     return id;
@@ -135,21 +163,24 @@ export class RoadNetwork {
 
   /** Ids of the edges that claim this cell (empty when none). */
   edgesAtCell(index: number): string[] {
-    return [...(this.owners.get(index) ?? [])];
+    return [...(this.ownersOf(index) ?? [])];
   }
 
   /** Edges that start or end at a node. */
   edgesAtNode(nodeId: string): RoadEdge[] {
-    const out: RoadEdge[] = [];
-    for (const edge of this.edges.values()) if (edge.from === nodeId || edge.to === nodeId) out.push(edge);
-    return out;
+    return [...(this.armsOf(nodeId) ?? [])];
+  }
+
+  /** How many roads meet at a node (without building the list). */
+  armCount(nodeId: string): number {
+    return this.armsOf(nodeId)?.size ?? 0;
   }
 
   private claim(edge: RoadEdge): void {
     for (const index of edge.cells) {
       let set = this.owners.get(index);
       if (!set) {
-        set = new Set();
+        set = new Set(this.parent?.ownersOf(index));
         this.owners.set(index, set);
       }
       const first = set.size === 0;
@@ -160,11 +191,13 @@ export class RoadNetwork {
 
   private release(edge: RoadEdge): void {
     for (const index of edge.cells) {
-      const set = this.owners.get(index);
-      if (!set) continue;
+      const held = this.ownersOf(index);
+      if (!held) continue;
+      const set = this.owners.get(index) ?? new Set(held);
       set.delete(edge.id);
+      if (this.parent) this.owners.set(index, set);
       if (set.size === 0) {
-        this.owners.delete(index);
+        if (!this.parent) this.owners.delete(index);
         this.hooks.release(index);
       }
     }
@@ -172,12 +205,26 @@ export class RoadNetwork {
 
   private addEdgeRaw(edge: RoadEdge): void {
     this.edges.set(edge.id, edge);
+    for (const nodeId of [edge.from, edge.to]) {
+      const set = this.arms.get(nodeId);
+      if (set) set.add(edge);
+      else this.arms.set(nodeId, new Set([...(this.parent?.armsOf(nodeId) ?? []), edge]));
+    }
     this.claim(edge);
   }
 
   private removeEdgeRaw(edge: RoadEdge): void {
     this.release(edge);
+    const held = this.edges.get(edge.id) ?? edge;
     this.edges.delete(edge.id);
+    for (const nodeId of [held.from, held.to]) {
+      const current = this.armsOf(nodeId);
+      if (!current) continue;
+      const set = this.arms.get(nodeId) ?? new Set(current);
+      set.delete(held);
+      if (this.parent) this.arms.set(nodeId, set);
+      else if (set.size === 0) this.arms.delete(nodeId);
+    }
   }
 
   private setJunction(nodeId: string, record: RoadJunction | null): void {

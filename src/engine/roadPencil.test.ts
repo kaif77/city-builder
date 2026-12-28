@@ -192,12 +192,12 @@ describe('pencil Curve: a gentle trail is built as one chained road', () => {
 });
 
 describe('pencil Curve: every rule along the trail', () => {
-  it('a bend tighter than the type allows is refused with msg.roads.tooSharp, red only at the bend', () => {
+  it('a bend too tight even after rounding is refused with msg.roads.tooSharp, red only at the bend', () => {
     const world = flatWorld({ size: 64 });
-    const tight = arcTrail(1, 0, 180, 20, 20);
-    const plan = planPencil(world, 'street', tight, OPTS);
+    const tight = arcTrail(6, 0, 180, 30, 30);
+    const plan = planPencil(world, 'highway', tight, OPTS);
     expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.tooSharp' });
-    expect(plan.reasonVars?.radius).toBe(12);
+    expect(plan.reasonVars?.radius).toBe(roadType('highway')?.minRadiusMeters);
     expect(plan.badTiles?.length ?? 0).toBeGreaterThan(0);
     expect(plan.badTiles?.length ?? 0).toBeLessThan(plan.tiles.length);
     // A refused trail still shows how long it is and what it would cost (F-01).
@@ -205,12 +205,14 @@ describe('pencil Curve: every rule along the trail', () => {
     expect(plan.cost).toBeGreaterThan(0);
   });
 
-  it('a right-angle kink at one-cell steps is too sharp for a street', () => {
+  it('a sharp pencil corner is rounded to a turn the street can make, not refused', () => {
     const world = flatWorld({ size: 32 });
-    const plan = planPencil(world, 'street', [{ x: 1, z: 2 }, { x: 2, z: 2 }, { x: 3, z: 2 }, { x: 3, z: 3 }], OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.tooSharp' });
-    expect(plan.badTiles).toHaveLength(1);
-    expect(plan.cost).toBeGreaterThan(0);
+    const trail: TileCoord[] = [];
+    for (let x = 2; x <= 14; x += 1) trail.push({ x, z: 4 });
+    for (let z = 5; z <= 16; z += 1) trail.push({ x: 14, z });
+    const plan = planPencil(world, 'street', trail, OPTS);
+    expect(plan.allowed).toBe(true);
+    expect(plan.curve?.radius ?? 0).toBeGreaterThanOrEqual(roadType('street')?.minRadiusMeters ?? 0);
   });
 
   it('a bend a street accepts can still be too sharp for a type with a big minimum radius', () => {
@@ -218,19 +220,6 @@ describe('pencil Curve: every rule along the trail', () => {
     const trail = arcTrail(10, 180, 270, 30, 30);
     expect(planPencil(world, 'street', trail, OPTS).allowed).toBe(true);
     expect(planPencil(world, 'highway', trail, OPTS)).toMatchObject({ allowed: false, reasonKey: 'msg.roads.tooSharp' });
-  });
-
-  it('a trail that crosses itself is refused with msg.roads.invalidShape and the crossing cell red', () => {
-    const world = flatWorld({ size: 64 });
-    const trail: TileCoord[] = [];
-    for (let i = 0; i <= 8; i += 1) trail.push({ x: 2 + i, z: 2 + i });
-    for (let x = 9; x >= 2; x -= 1) trail.push({ x, z: 10 });
-    for (let i = 1; i <= 8; i += 1) trail.push({ x: 2 + i, z: 10 - i });
-    const plan = planPencil(world, 'street', trail, OPTS);
-    expect(plan).toMatchObject({ allowed: false, reasonKey: 'msg.roads.invalidShape' });
-    expect(plan.badTiles).toHaveLength(1);
-    expect(Math.abs((plan.badTiles?.[0].x ?? 0) - 6)).toBeLessThanOrEqual(1);
-    expect(Math.abs((plan.badTiles?.[0].z ?? 0) - 6)).toBeLessThanOrEqual(1);
   });
 
   it('a house in the trail is named, and only its cell turns red', () => {
@@ -323,7 +312,7 @@ describe('pencil Curve: saving and the hover pill', () => {
     expect(green.road?.turnDegrees).toBeGreaterThan(0);
     expect(green.road?.radius).toBeGreaterThan(0);
 
-    const red = previewForTool('road', trail[trail.length - 1], flatWorld({ size: 64 }), { ...base, roadShape: 'curve', trail: arcTrail(1, 0, 180, 20, 20) });
+    const red = previewForTool('road', trail[trail.length - 1], flatWorld({ size: 64 }), { ...base, roadType: 'highway', residents: 20000, roadShape: 'curve', trail: arcTrail(6, 0, 180, 30, 30) });
     expect(red.allowed).toBe(false);
     expect(red.reasonKey).toBe('msg.roads.tooSharp');
     expect(red.badTiles?.length ?? 0).toBeGreaterThan(0);

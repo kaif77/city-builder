@@ -8,10 +8,12 @@ Status: approved (owner, 2026-11-18, as written) · Phase: 7 · Owner sign-off: 
 The living part of the simulation: how many people live and work in the city, whether they have jobs, and what the city needs next. Demand bars tell the player what to zone.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** approval changes how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
 - Aggregate model (no individual citizens in v1): per building residents, workers, age groups (child, adult, senior), wealth band (modest, middle, well-off), education level (none, primary, high school, university).
 - Jobs per building by type/level; workers matched by education to job tiers; commuters to/from neighbour towns.
 - Four demand bars, 0–100 %. The numbers live in `balance.json → demand`, added by P-7.1 on 2026-11-18; the Phase 3 stand-in that used to sit in `buildings.json → demand` has been removed, not copied:
   - Homes: rises with open jobs and land value; falls with unemployment, high tax, pollution.
+    **Changed 2026-12-27 (play-test, `DECISIONS.md`):** only open jobs beyond the number of people out of work count, and unemployment weighs 40.
   - Shops: rises with residents per shop job; falls with oversupply.
   - Industry: rises with unemployed low-education workers and trade demand.
   - Offices: rises with educated unemployed workers; zero without high school coverage.
@@ -88,6 +90,8 @@ Status approved 2026-11-18 (owner, as written). Owner sign-off ☑ 2026-11-18.
 | Primary | — | + shops L2, industry L2 | |
 | High school | — | + offices L1–2 | |
 | University | — | + offices L3, high-tech | |
+
+**Approved 2026-12-28, not built yet:** the tax multiplier for homes becomes a smooth rise with land value (1.0 at 40 to 1.2 at 86) instead of these steps. Rules: `docs/DECISIONS.md`, "Homes on better land pay more tax".
 
 ## 20. Lifecycle
 

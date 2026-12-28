@@ -12,7 +12,8 @@
     "settings": "Settings",
     "footer": "An original city-builder made by 4BEX.",
     "mapEditor": "Map editor",
-    "yourMaps": "Your maps"
+    "yourMaps": "Your maps",
+    "about": "About & credits"
   },
   "achievement": {
     "earned": "Badge earned",
@@ -215,6 +216,8 @@
     "comingSoon": "The full {category} list arrives in a later update. For now, try its hover preview.",
     "armTool": "Try the hover preview",
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
+    "bulldozeIdle": "The bulldozer is put away.",
+    "armBulldoze": "Pick up the bulldozer",
     "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
     "moreTitle": "Other views",
     "openDistricts": "Districts",
@@ -239,10 +242,14 @@
     "approvalEmpty": "—",
     "approvalNothing": "Nobody lives here yet",
     "approvalDetail": "Approval is the average mood of everyone in the city.",
-    "home": "Home",
+    "home": "Centre",
     "homeHint": "Fly back to the town centre (Home key)",
     "play": "Play",
-    "utilities": "No utility"
+    "utilities": "No utility",
+    "menu": "Menu",
+    "menuHint": "Save, load, settings or go to the main menu (Esc)",
+    "save": "Save",
+    "saveHint": "Save this city now"
   },
   "demand": {
     "title": "What the city wants",
@@ -312,7 +319,37 @@
     "none": "Nobody has a complaint",
     "health": "Too many people are ill",
     "deathcare": "People are not being laid to rest",
-    "disaster": "A disaster has hit the city"
+    "disaster": "A disaster has hit the city",
+    "landValue": "The ground here is worth little",
+    "commute": "The drive to work is too long",
+    "line": {
+      "base": "Everyone starts at",
+      "taxes": "Taxes",
+      "funding": "Service funding",
+      "pollution": "Smoke and noise",
+      "sewage": "Sewage",
+      "crime": "Crime",
+      "health": "Illness",
+      "deathcare": "Deathcare",
+      "landValue": "Pleasant surroundings",
+      "commute": "Drive to work",
+      "disaster": "Disaster",
+      "other": "Policies, schools and landmarks"
+    },
+    "fix": {
+      "taxes": "Lower a tax rate in the Budget.",
+      "funding": "Raise the funding in the Budget.",
+      "pollution": "Keep plants and factories away from homes, and downwind.",
+      "sewage": "Build a treatment plant beside a road.",
+      "crime": "Build a police post near homes.",
+      "health": "Build a clinic, and have the rubbish collected.",
+      "deathcare": "Build a cemetery.",
+      "landValue": "Add parks, trees and yard items.",
+      "commute": "Put jobs closer to homes, or add a bus line.",
+      "disaster": "This passes in a few days."
+    },
+    "panelTitle": "Why people feel this way",
+    "panelHint": "Average points for each reason, worst first."
   },
   "speed": {
     "pause": "Pause",
@@ -421,7 +458,7 @@
     "steps": {
       "look": {
         "title": "Look around",
-        "text": "Drag on the ground to turn the city and scroll to zoom in and out. Nothing you do here can go wrong yet."
+        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Nothing you do here can go wrong yet."
       },
       "street": {
         "title": "Lay a street",
@@ -507,7 +544,9 @@
         "keys": "Shortcut list",
         "search": "Search cards",
         "hideUi": "Hide the interface",
-        "photo": "Photo mode"
+        "photo": "Photo mode",
+        "walk": "Walk mode",
+        "drive": "Drive mode"
       },
       "road": {
         "shape": "Road shape",
@@ -603,6 +642,17 @@
     "empty": "No maps yet. Make one and it will appear here."
   },
   "msg": {
+    "walk": {
+      "noSpot": "Pick a street or path to start walking.",
+      "noRoad": "Build a street first.",
+      "fell": "You slipped off the edge. Back to the last safe spot.",
+      "stuck": "Stuck for a while. Back on the nearest street."
+    },
+    "drive": {
+      "edge": "End of the map. Turning round.",
+      "fell": "The road gave way. Back on the road.",
+      "reset": "Back on the road."
+    },
     "keys": {
       "conflict": "{key} is already used for {action}. Swap them?",
       "swap": "Swap",
@@ -637,12 +687,20 @@
       "sizeLimit": "This building can be {min}–{max} tiles.",
       "floorLimit": "{min}–{max} floors for this building.",
       "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
-      "movePickBad": "Only a building you placed can be moved."
+      "movePickBad": "Only a building you placed can be moved.",
+      "noPower": "No power reaches this spot. It will stand empty until a plant or a power line does.",
+      "noWater": "No water reaches this spot. It will stand empty until a water source does.",
+      "noPowerWater": "No power or water to spare here. It will stand empty until you add some.",
+      "powerFull": "Power is full: {used} of {made} MW. This building will wait until you add more.",
+      "waterFull": "Water is full: {used} of {made} thousand m³ a day. This building will wait until you add more."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
       "refund": "Refund {amount}",
       "noRefund": "No refund",
+      "target": "Remove {name}",
+      "confirmTarget": "Remove {name}?",
+      "powerLine": "Power line",
       "boxTiles": "{count} road tiles",
       "confirmTitle": "Remove roads",
       "confirm": "Remove {count} road tiles?",
@@ -730,14 +788,16 @@
       "newCityHint": "Starting a new city closes this one.",
       "dontSave": "Don't save",
       "readOnly": "Another tab is playing this city, so this tab is read-only.",
-      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved."
+      "readOnlyBanner": "Another tab is playing this city. Changes here won't be saved.",
+      "exitPrompt": "Save before you leave?",
+      "exitHint": "You have changes that are not saved yet."
     },
     "saved": "Saved",
     "savedJustNow": "Saved just now",
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
-      "crossingLater": "A road is in the way. Roads this shape can't cross another road yet — try a straight crossing.",
+      "crossingLater": "A road runs too close beside this one. Cross it more squarely, or leave a tile between them.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
       "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",
@@ -878,6 +938,9 @@
       "already": "One manager serves the whole city. Take the current one back first.",
       "none": "No manager hired.",
       "sandbox": "Sandbox needs no manager: power and water cost nothing here."
+    },
+    "utility": {
+      "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
     }
   },
   "demo": {
@@ -1175,7 +1238,10 @@
     "close": "Close"
   },
   "error": {
-    "panelCrashed": "A panel failed, but the game keeps running."
+    "panelCrashed": "A panel failed, but the game keeps running.",
+    "crashTitle": "Something went wrong",
+    "crashBody": "This screen stopped working. Your city was saved a moment ago and will open again after a reload.",
+    "crashReload": "Reload the game"
   },
   "toast": {
     "undo": "Undone",
@@ -1234,7 +1300,8 @@
     "servicePlaced": "{name} built for {cost}.",
     "servicePlacedFree": "{name} built.",
     "serviceReady": "{name} is ready.",
-    "serviceRemoved": "Service building removed.",
+    "removed": "{name} removed",
+    "removedRefund": "{name} removed · {cost} back",
     "serviceEquipped": "{name} extended · {cost}",
     "serviceEquippedFree": "{name} extended",
     "fireStarted": "Fire! {name} is burning",
@@ -1250,8 +1317,6 @@
     "parksFilledFree": "{count} parks built",
     "decorPlaced": "{name} placed · {cost}",
     "decorPlacedFree": "{name} placed",
-    "decorRemoved": "{name} removed · {cost} back",
-    "decorRemovedFree": "{name} removed",
     "surfacePainted": "{n} cells painted · {cost}",
     "surfacePaintedFree": "{n} cells painted",
     "landmarkBuilt": "{name} built · {cost}",
@@ -1529,7 +1594,8 @@
     "movePick": "Click one of your buildings to pick it up.",
     "moveLive": "Move {name} · {size} · {price}",
     "moveFeeNote": "includes a {amount} move fee",
-    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape."
+    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape.",
+    "earns": "earns about {amount} a day when full"
   },
   "building": {
     "name": {
@@ -1591,11 +1657,13 @@
     "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
     "pill": "{name} {w} x {d} · {cost}",
     "linePill": "Power line · {n} pylons · {cost}",
-    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet"
+    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet",
+    "serves": "Enough for about {n} houses",
+    "upkeep": "{cost} a day"
   },
   "supply": {
     "title": "Utilities checklist",
-    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage never blocks.",
+    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage makes people ill. When there is not enough, the newest buildings wait.",
     "none": "Nothing is built yet. Place a few buildings and this list will tell you what they need.",
     "kind": {
       "power": "Power",
@@ -1632,7 +1700,76 @@
     },
     "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
     "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
-    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist."
+    "hud": "Power {power} · Water {water} · Sewage {sewage} · Garbage {garbage}. Click for the checklist.",
+    "short": {
+      "power": "Your plants are full. Add {n} MW more.",
+      "water": "Your water sources are full. Add {n} thousand m³ a day more.",
+      "sewage": "Your treatment is full. Add {n} thousand m³ a day more.",
+      "garbage": "Your sites are full. Add room for {n} tonnes a day more."
+    },
+    "use": {
+      "power": "{used} MW needed, {made} MW made",
+      "water": "{used} needed, {made} made, in thousand m³ a day",
+      "sewage": "{used} needed, {made} treated, in thousand m³ a day",
+      "garbage": "{used} tonnes a day made, room for {made}"
+    },
+    "showNext": "Show next",
+    "showGap": "Show the gap",
+    "level": {
+      "now": "Level {level} of {top}.",
+      "top": "It cannot get any better than this.",
+      "time": "Things are going well here. It will upgrade by itself in a few days.",
+      "land": "It upgrades when land value here reaches {needed}. Now it is {now}. Parks, police, clinics and schools nearby help.",
+      "highway": "Its last upgrade needs a highway within 1 km.",
+      "needs": "It cannot upgrade until it has power, water, sewage and its own zone."
+    },
+    "broken": "The road is broken and cuts off {n} buildings.",
+    "gap": {
+      "power": "The road is broken {away} tiles from here, so power cannot pass. Draw road over the missing {n} tiles.",
+      "water": "The road is broken {away} tiles from here, so water cannot pass. Draw road over the missing {n} tiles.",
+      "garbage": "The road is broken {away} tiles from here, so trucks cannot pass. Draw road over the missing {n} tiles."
+    },
+    "meter": {
+      "ok": "{name}: {used} of {made} in use",
+      "near": "{name} is nearly full: {used} of {made} in use",
+      "short": "{name} is short: {used} asked for, {made} made. Buildings without it: {n}",
+      "weather": "{name}: {used} of {made} in use. Fog or dark skies can cut that to {worst}"
+    },
+    "notice": {
+      "near": "{name} is nearly full: {amount}. New buildings will soon have to wait.",
+      "full": "{name} is full: {amount}. The newest buildings wait.",
+      "weather": "Enough power today, but fog or dark skies can leave only {worst} MW, and {used} MW is in use.",
+      "weatherNow": "The weather has cut power to {made} MW, and {used} MW is needed. The newest buildings wait."
+    },
+    "amount": {
+      "power": "{used} of {made} MW",
+      "water": "{used} of {made} thousand m³ a day",
+      "sewage": "{used} of {made} thousand m³ a day",
+      "garbage": "{used} of {made} tonnes a day"
+    },
+    "add": {
+      "power": "Add power",
+      "water": "Add water",
+      "sewage": "Add treatment",
+      "garbage": "Add a site"
+    },
+    "reason": {
+      "full": "Connected, but full: {amount}. Older buildings are served first.",
+      "building": "A plant is going up. It will start when it is finished.",
+      "noRoad": "Your plant has no road beside it, so it cannot run.",
+      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this."
+    },
+    "facts": {
+      "residents": "Residents",
+      "jobs": "Jobs",
+      "of": "{n} of {max}",
+      "tax": "Tax a day",
+      "upkeep": "Upkeep a day"
+    },
+    "building": {
+      "constructing": "Still being built.",
+      "abandoned": "Everyone has left this building."
+    }
   },
   "layer": {
     "list": "Map layers",
@@ -1814,6 +1951,11 @@
       "body": "You moved on from {from} to {stage}. Everything you already built keeps working."
     }
   },
+  "unlock": {
+    "nowOpen": "Now open: {name}",
+    "nowOpenMore": "Now open: {name} and {n} more",
+    "show": "Show me"
+  },
   "land": {
     "band": {
       "modest": "modest",
@@ -1871,7 +2013,35 @@
         "policies": "Policies",
         "loans": "Loan payments",
         "trade": "Trade",
-        "tourism": "Tourism"
+        "tourism": "Tourism",
+        "grant": "Starter grant",
+        "services": "Services"
+      },
+      "count": {
+        "homes": "{n} homes · {people} residents",
+        "shops": "{n} shops · {people} jobs",
+        "offices": "{n} offices · {people} jobs",
+        "industry": "{n} factories · {people} jobs",
+        "buildings": "{n} buildings",
+        "utilities": "{n} plants",
+        "roads": "{n} tiles",
+        "services": "{n} buildings",
+        "policies": "{n} policies",
+        "loans": "{n} loans"
+      },
+      "group": {
+        "one": "{name}",
+        "many": "{name} × {n}",
+        "road": "{name} · {n} tiles",
+        "each": "about {amount} each",
+        "show": "Show on the map: {name}"
+      },
+      "note": {
+        "empty": "empty, pays nothing",
+        "abandoned": "abandoned, pays nothing",
+        "building": "still being built",
+        "waitingRoad": "no street beside it, not running",
+        "off": "switched off"
       }
     },
     "failure": {
@@ -2043,6 +2213,9 @@
     "deathcare": "Deathcare",
     "parks": "Parks",
     "inspect": "Inspect {name}",
+    "listShow": "Show buildings",
+    "listHide": "Hide buildings",
+    "listTrouble": "{n} not working",
     "inspectTool": "Inspect a building",
     "inspectPick": "Click a service building on the map to see what it does.",
     "inspectPill": "Inspect {name}",
@@ -3006,6 +3179,65 @@
     "results_one": "{count} card",
     "results_other": "{count} cards"
   },
+  "explore": {
+    "walkButton": "Walk",
+    "driveButton": "Drive",
+    "walkTitle": "Walk the streets (F3)",
+    "driveTitle": "Drive a car (F4)",
+    "walking": "Walking",
+    "driving": "Driving",
+    "exit": "Leave",
+    "walkHint": "WASD or arrows walk, Shift runs, drag to look. Esc leaves.",
+    "driveHint": "W and S or arrows drive, A and D steer, Space brakes, R resets, C changes the view. Esc leaves.",
+    "pausedNote": "The city's clock is paused while you explore.",
+    "comfort": "Gentle camera",
+    "comfortHint": "No head bob and a wider view, for players who feel unwell with moving cameras.",
+    "assist": "Steering help",
+    "assistHint": "Gently keeps the car along the road when you are not steering.",
+    "looksLabel": "Walker",
+    "look": {
+      "sky": "Blue jacket",
+      "sun": "Yellow top",
+      "leaf": "Green top",
+      "rose": "Red top"
+    },
+    "stick": "Walking stick",
+    "run": "Run",
+    "steerLeft": "Steer left",
+    "steerRight": "Steer right",
+    "gas": "Go",
+    "brake": "Brake",
+    "reverse": "Back",
+    "reset": "Reset car",
+    "cameraChase": "Chase view",
+    "cameraBumper": "Bumper view",
+    "speed": "{kph} km/h",
+    "speedometer": "Speed",
+    "optionsTitle": "Exploring options"
+  },
+  "drive": {
+    "pickerTitle": "Choose a car",
+    "pickerHint": "Pick a car and a colour, then drive anywhere the roads go.",
+    "colour": "Colour",
+    "colourOption": "Colour {n}",
+    "start": "Start driving",
+    "cancel": "Not now",
+    "topSpeed": "Top speed {kph} km/h",
+    "car": {
+      "hatchback": "Hatchback",
+      "sedan": "Sedan",
+      "suv": "SUV",
+      "sports": "Sports car",
+      "van": "Van",
+      "pickup": "Pickup"
+    },
+    "handling": {
+      "easy": "Easy to handle",
+      "balanced": "Balanced",
+      "heavy": "Heavy",
+      "twitchy": "Twitchy"
+    }
+  },
   "photo": {
     "title": "Photo mode",
     "hint": "Drag to turn the city and scroll to zoom. Shift+P or Esc leaves photo mode.",
@@ -3039,6 +3271,56 @@
       "afternoon": "Afternoon",
       "evening": "Evening",
       "night": "Night"
+    }
+  },
+  "about": {
+    "title": "About Terra Nova",
+    "version": "Version {version}",
+    "build": "build {build}",
+    "tagline": "Terra Nova is a calm city-builder made for the browser.",
+    "madeHere": "All the art, music, sound and code in this game were made for it.",
+    "install": "Install Terra Nova",
+    "noInstall": "This browser plays Terra Nova in a tab. Use Chrome or Edge to install it, or your phone's browser to add it to the home screen.",
+    "installHint": "On iPhone or iPad, tap Share, then Add to Home Screen.",
+    "reset": "Reset the app",
+    "resetConfirm": "Reset the app? Your cities and maps stay. Settings go back to their defaults.",
+    "resetDone": "The app is reset.",
+    "copyErrors": "Copy error details",
+    "copied": "Error details copied.",
+    "noErrors": "No errors recorded.",
+    "errorCount": "Errors recorded: {n}",
+    "rolledBack": "The last update did not start, so the saved offline copy was cleared and the game reloaded.",
+    "cacheFull": "The game could not keep its files for offline play. It still plays, but needs a connection next time."
+  },
+  "update": {
+    "ready": "A new version is ready.",
+    "reload": "Reload now",
+    "saving": "Saving your city before the update…",
+    "later": "Later",
+    "installed": "Terra Nova is installed."
+  },
+  "credits": {
+    "title": "Credits",
+    "assets": "Pictures and sound",
+    "libraries": "Made with open-source software"
+  },
+  "legal": {
+    "privacyTitle": "Privacy",
+    "termsTitle": "Terms",
+    "updated": "Last updated {date}",
+    "contact": "Questions: {contact}",
+    "privacy": {
+      "where": "Your cities, maps, settings and badges stay in this browser. Nothing you build is uploaded, and the game keeps working with no connection.",
+      "noTracking": "There are no accounts, no advertising and no tracking cookies. No company follows you from this page to another.",
+      "errors": "If anonymous error reports are switched on, a crash sends the game version, the size of the map, the graphics setting and the last error lines. It never sends your city, your save or anything you typed.",
+      "counts": "If visitor counts are switched on, they are anonymous totals only: how many people opened the game and whether the page loaded quickly.",
+      "clearing": "Clearing this site's data in your browser deletes your cities for good. Export any city you want to keep first."
+    },
+    "terms": {
+      "asIs": "Terra Nova is a game, offered as it is. It is made with care, but no promise is made that it will always work on every device.",
+      "yours": "Your cities are yours. The game, its pictures, its sounds and its words are not: please do not sell them or pass them off as your own.",
+      "changes": "The game may change. Saves are updated so an older city still opens after an update.",
+      "noAccount": "There are no accounts, so a city that is deleted can never be brought back by us."
     }
   }
 }

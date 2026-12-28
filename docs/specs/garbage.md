@@ -6,6 +6,7 @@ Status: approved · Phase: 4 · Owner sign-off: ☑ 2026-11-17 · Related: [traf
 Every home and job makes trash. Trucks collect it and take it to landfills, recycling centres or incinerators. Missed pickups lower land value and anger residents.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Production: tonnes/day per building (`buildings.json → garbage`).
 - Facilities have capacity (t/day) and storage (landfill fills up).
 - **Phase 4 collection is coverage-based** (owner decision 2026-11-17): a home or job is served when it is inside a
@@ -24,6 +25,7 @@ Every home and job makes trash. Trucks collect it and take it to landfills, recy
 
 ## 4. Edge cases
 - Landfill full: stops accepting; pickups route to the next facility or stop. Inspector badge "garbage for N d: landfill full". In the reference, adding a new 3×3 landfill (₵6,000, 90 t/day, radius 6 tiles) restored collection within about one game hour (meter 0 → 125).
+- **Changed 2026-12-27 (play-test, `DECISIONS.md`):** reach is 60 tiles for the landfill and recycling centre and 80 for the incinerator, still along a road.
 - Unreachable area (no bridge): the area is simply not served, so piles grow there; the feed post names the cause ("Some homes can't be reached by road").
 - Emptying a landfill: "Empty" button sends trash to an incinerator over days.
 

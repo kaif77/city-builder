@@ -1,10 +1,12 @@
 import servicesData from '../data/services.json';
 import { fundingShare, type FundingLevels } from './funding';
+import { streetCellsOf } from './access';
 import { buildRefusal } from './ladder';
 import type { Command } from './commands';
-import { utilityCard } from './utilities';
+import { ROAD_NONE, solveUtilities, utilityCard } from './utilities';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
+import { redoCheck } from './redoCheck';
 
 /**
  * Public services (Phase 6, piece P-6.1): the shared rules every service building follows.
@@ -195,6 +197,8 @@ export interface CoveredPlace {
   people: number;
   x: number;
   z: number;
+  /** The street cells it uses; left out, the cells round (x, z) are searched. */
+  street?: TileCoord[];
 }
 
 /** One service building's coverage after reach, capacity and the farthest-first rule. */
@@ -270,16 +274,9 @@ export function cellsOfRect(x0: number, z0: number, x1: number, z1: number): Til
 /** Every road cell beside (8-neighbour) this rectangle: where its vehicles start from. */
 export function roadBesideCells(
   world: TerrainWorld,
-  record: { x0: number; z0: number; x1: number; z1: number },
+  record: { x0: number; z0: number; x1: number; z1: number; placedBy?: string },
 ): TileCoord[] {
-  const cells: TileCoord[] = [];
-  for (let z = record.z0 - 1; z <= record.z1 + 1; z += 1) {
-    for (let x = record.x0 - 1; x <= record.x1 + 1; x += 1) {
-      if (!world.inBounds(x, z)) continue;
-      if (world.roadCells.has(world.cellIndex(x, z))) cells.push({ x, z });
-    }
-  }
-  return cells;
+  return streetCellsOf(world, record);
 }
 
 /** Is there a road cell beside (8-neighbour) this rectangle? */
@@ -331,6 +328,27 @@ const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
+/** Every cell a service building reaches, with its distance: the streets for a drive or a walk, the ground for a park. */
+export function reachCells(world: TerrainWorld, record: ServiceRecord): Array<{ x: number; z: number; meters: number }> {
+  const card = serviceCard(record.cardId);
+  if (!card) return [];
+  const reach = reachOf(card, record.equipLevel);
+  if (card.reachMode !== 'radius') {
+    const map = roadDistances(world, roadBesideCells(world, record), reach);
+    return [...(map ?? [])].map(([index, meters]) => ({ ...world.cellFromIndex(index), meters }));
+  }
+  const from = centreOf(record);
+  const span = Math.ceil(reach / CELL_METERS);
+  const cells: Array<{ x: number; z: number; meters: number }> = [];
+  for (let z = Math.floor(from.z) - span; z <= from.z + span; z += 1) {
+    for (let x = Math.floor(from.x) - span; x <= from.x + span; x += 1) {
+      const meters = Math.hypot(x + 0.5 - from.x, z + 0.5 - from.z) * CELL_METERS;
+      if (meters <= reach && world.inBounds(x, z)) cells.push({ x, z, meters });
+    }
+  }
+  return cells;
+}
+
 /**
  * How far a place is from a service building, in metres, in the mode the card uses. `Infinity`
  * means "out of reach" (no road joins them, or the straight line is longer than the reach).
@@ -347,24 +365,28 @@ function distanceTo(
     return Math.hypot(place.x - from.x, place.z - from.z) * CELL_METERS;
   }
   if (!map) return Infinity;
+  // The street comes from the building's own footprint. It used to be looked for round the centre point,
+  // which lies between two tiles for an even width and far from the kerb for a deep one, so most
+  // buildings were never found by any clinic, school or station (play-test 2026-12-27).
+  const at = { x: Math.floor(place.x), z: Math.floor(place.z) };
+  const street = place.street ?? streetCellsOf(world, { x0: at.x, z0: at.z, x1: at.x, z1: at.z });
   let best = Infinity;
-  for (let z = place.z - 1; z <= place.z + 1; z += 1) {
-    for (let x = place.x - 1; x <= place.x + 1; x += 1) {
-      if (!world.inBounds(x, z)) continue;
-      const d = map.get(world.cellIndex(x, z));
-      // The last step is the walk from the road cell to the door.
-      if (d !== undefined && d + CELL_METERS < best) best = d + CELL_METERS;
-    }
+  for (const cell of street) {
+    const d = map.get(world.cellIndex(cell.x, cell.z));
+    // The last step is the walk from the road cell to the door.
+    if (d !== undefined && d + CELL_METERS < best) best = d + CELL_METERS;
   }
   return best;
 }
 
 /** The places a service has to look after: homes and workplaces with somebody in them. */
-export function placesOf(record: BuildingRecord): CoveredPlace | null {
+export function placesOf(record: BuildingRecord, world?: TerrainWorld): CoveredPlace | null {
   const people = record.residents + record.jobs;
   if (people <= 0 || record.state !== 'built') return null;
   const centre = centreOf(record);
-  return { id: record.id, people, x: centre.x - 0.5, z: centre.z - 0.5 };
+  const place: CoveredPlace = { id: record.id, people, x: centre.x - 0.5, z: centre.z - 0.5 };
+  if (world) place.street = streetCellsOf(world, record);
+  return place;
 }
 
 /**
@@ -380,7 +402,7 @@ export function serviceCoverage(
   const places: CoveredPlace[] = options.places ? options.places.slice() : [];
   if (!options.places) {
     for (const building of world.buildings) {
-      const place = placesOf(building);
+      const place = placesOf(building, world);
       if (place) places.push(place);
     }
   }
@@ -624,6 +646,7 @@ export function equipServiceCommand(world: TerrainWorld, plan: ServiceEquipPlan)
     labelKey: 'cmd.serviceEquip',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, [], plan.price),
     do: () => {
       shift(1);
       pay(1);
@@ -868,6 +891,7 @@ export function placeServiceCommand(
     labelKey: 'cmd.service',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
+    canRedo: () => redoCheck(world, cells, plan.price),
     do: () => {
       world.services = [...world.services, record];
       for (const cell of cells) world.addBuildingCell(cell.x, cell.z, plan.card.nameKey, id);
@@ -942,16 +966,38 @@ export function switchService(world: TerrainWorld, record: ServiceRecord, off: b
 /**
  * Whether a service building has power and water.
  *
- * A plant does not hand out supply through wires yet for service buildings: the building is
- * supplied when a **running** plant of that kind covers its centre, or (power) when a pylon line
- * reaches a cell beside it. This is the simple connection rule P-6.2 ships with; it is recorded in
- * DECISIONS and the review note as the first cut.
+ * Streets carry both, exactly as they do for homes (power.md and water.md §2): a building beside a
+ * street that a running plant feeds is connected. So is one inside a plant's own circle, and, for
+ * power, one beside a pylon line. (P-6.2 shipped with the circle only, so a clinic nine tiles from the
+ * plant stayed shut on a street where every home had light: play-test 2026-12-27.)
+ *
+ * Services ask for no megawatts of their own, so a street whose plant is short still counts as fed:
+ * a brown-out dims the farthest homes first and leaves the hospital its light.
  */
 export function serviceSupply(world: TerrainWorld, record: ServiceRecord): { power: boolean; water: boolean } {
   const centre = centreOf(record);
-  const powered = plantCovers(world, 'power', centre) || lineBeside(world, record);
-  const watered = plantCovers(world, 'water', centre);
+  const report = solveUtilities(world);
+  const powered =
+    plantCovers(world, 'power', centre) || lineBeside(world, record) || streetFeeds(world, record, report.power.roads);
+  const watered = plantCovers(world, 'water', centre) || streetFeeds(world, record, report.water.roads);
   return { power: powered, water: watered };
+}
+
+/** A street that a running plant feeds runs beside the building. */
+function streetFeeds(
+  world: TerrainWorld,
+  record: { x0: number; z0: number; x1: number; z1: number },
+  roads: ReadonlyMap<number, number> | undefined,
+): boolean {
+  for (let z = record.z0 - 1; z <= record.z1 + 1; z += 1) {
+    for (let x = record.x0 - 1; x <= record.x1 + 1; x += 1) {
+      if (!world.inBounds(x, z)) continue;
+      const index = world.cellIndex(x, z);
+      const state = roads?.get(index);
+      if (state !== undefined && state !== ROAD_NONE && world.roadCells.has(index)) return true;
+    }
+  }
+  return false;
 }
 
 function plantCovers(

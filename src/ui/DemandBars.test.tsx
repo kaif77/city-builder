@@ -87,7 +87,8 @@ describe('demand bars and the Townsfolk panel (P-7.1)', () => {
 
     expect(screen.getByTestId('townsfolk-population').textContent).toContain('20');
     expect(screen.getByTestId('townsfolk-jobs-value').textContent).toContain('of 7');
-    expect(screen.getByTestId('townsfolk-hint').textContent).toContain('Homes');
+    // Most of these people have no work, so the hint is a workplace, not more homes (improvement plan C7).
+    expect(screen.getByTestId('townsfolk-hint').textContent).toContain('Industry');
     expect(screen.getByTestId('townsfolk-commute-note').textContent).toContain('60');
     // Nobody holds a job until the model says so: the count and the reason come from the engine.
     expect(report.employed).toBeGreaterThanOrEqual(0);

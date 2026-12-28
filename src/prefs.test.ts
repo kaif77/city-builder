@@ -125,4 +125,16 @@ describe('preferences', () => {
     const storage = memoryStorage({ 'terra-nova.preferences': '{oops' });
     expect(loadPreferences(storage).language).toBe('en');
   });
+
+  it('reduced motion follows the computer until the player chooses', () => {
+    const before = globalThis.matchMedia;
+    globalThis.matchMedia = (() => ({ matches: true })) as unknown as typeof matchMedia;
+    try {
+      expect(loadPreferences(memoryStorage({})).reducedMotion).toBe(true);
+      expect(loadPreferences(memoryStorage({ 'terra-nova.preferences': '{"language":"en"}' })).reducedMotion).toBe(true);
+      expect(loadPreferences(memoryStorage({ 'terra-nova.preferences': '{"reducedMotion":false}' })).reducedMotion).toBe(false);
+    } finally {
+      globalThis.matchMedia = before;
+    }
+  });
 });

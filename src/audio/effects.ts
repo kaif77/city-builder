@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -63,6 +63,23 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'sine', from: 587, to: 659, at: 0.12, length: 0.2, gain: 0.045 },
     ],
   },
+  // Walk mode's footsteps, one tick per stride and a softer one on grass (walk-mode.md §6, "per surface").
+  stepRoad: {
+    tones: [{ type: 'square', from: 180, to: 120, at: 0, length: 0.04, gain: 0.025 }],
+  },
+  stepGrass: {
+    tones: [{ type: 'triangle', from: 110, to: 85, at: 0, length: 0.06, gain: 0.02 }],
+  },
+  // Drive mode's engine: a low hum pulsed every fraction of a second, higher as the car goes faster.
+  engineLow: {
+    tones: [{ type: 'sawtooth', from: 62, to: 66, at: 0, length: 0.16, gain: 0.022 }],
+  },
+  engineMid: {
+    tones: [{ type: 'sawtooth', from: 98, to: 106, at: 0, length: 0.16, gain: 0.024 }],
+  },
+  engineHigh: {
+    tones: [{ type: 'sawtooth', from: 150, to: 164, at: 0, length: 0.16, gain: 0.026 }],
+  },
   // Photo mode's shutter: a short click with a soft tick behind it.
   shutter: {
     tones: [
@@ -82,4 +99,9 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   error: 250,
   shutter: 200,
   built: 900,
+  stepRoad: 120,
+  stepGrass: 120,
+  engineLow: 100,
+  engineMid: 100,
+  engineHigh: 100,
 };

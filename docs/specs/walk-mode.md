@@ -72,6 +72,8 @@ with **no jump**, gamepad later; the key is **F3** (G is `road.shape`). `AGENTS.
 **Claude-only**, so this is built by Claude, not handed off. The engine keeps counts, not citizens, and has no
 character model or collision (questions #32–#35).
 
+**Build note (2026-11-21):** Built 2026-11-21 by Claude. See `docs/reviews/phase-15b-walk-drive-for-claude-review.md` for what is where, the tests and the gaps (cells under a bridge count as the deck; no gamepad; no LODs; the stuck teleport uses the nearest street cell). Mouse look is a drag, not pointer lock. F3 is remappable.
+
 ## 19. Variants
 
 | Character look | Notes |

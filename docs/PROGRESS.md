@@ -1,5 +1,193 @@
 # Progress
 
+**2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
+New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.
+Choices: `docs/DECISIONS.md`. Reference check: `docs/reviews/zoning-growth-vs-reference.md`. Pictures: `docs/reviews/img/zone-models-*.png`. Tests: `zoneModels.test.ts`, `phase3.spec.ts`.
+**Verified:** lint, `tsc -b`, build, unit tests (2,652 of 2,654; the two city speed tests go over their time limit when this Mac is busy, on the last commit too). Browser set phase0, 3, 7, 10, supply, card-models, traffic-lights, improvement-plan, play-fixes, one at a time: 1 failed,4 skipped,75 passed (21.6m).
+**Known, not from this change:** "people walk the pavements near the camera" (`improvement-plan.spec.ts`) fails every time, on the last commit too: nobody appears. Cause not looked into.
+**Waiting for the owner:** approval of the 11 new models; whether they should also get cards.
+
+**2026-12-28 — Automatic upgrades are on (Claude Opus 5.6).** `levels.ts`, `levelLook.ts`, the building card, `balance.json`, `buildings.json`.
+Choices and balance: `docs/DECISIONS.md`. Pictures: `docs/reviews/img/level-*.png`. Tests: `levels`, `homeShapes`, `balance`, `SupplyUi`.
+**Verified:** lint, `tsc -b`, 2,581 unit tests, the upgrade play test in `phase7.spec.ts`. Browser set phase3, phase4, phase7, supply on low graphics, in a private copy: 43 passed, 4 skipped, 0 failed.
+**Known:** several phase3 browser tests use `?quality=high`; on this Mac that runs at 2 to 4 frames a second and they fail at random, on the last commit too.
+
+**2026-12-28 — Detached houses have lit windows on every side (Claude Opus 5.6).**
+`clapboardHome.ts`, `buildingModels.ts`, `nightLights.ts`, one line of `buildingMesh.ts`. Choices: `docs/DECISIONS.md`. Tests:
+`buildingModels.test.ts`, `nightLights.test.ts`. Picture: `docs/reviews/img/houses-night.png` (checked in the built game). **Verified:** lint, `tsc -b`,
+Vite build, all 2,579 unit tests. The full browser test run was not repeated.
+
+**2026-12-28 — Zoned homes look like real homes (Claude Opus 5.6).**
+New `src/render/homeShapes.ts`; `buildingMesh.ts`, `lots.ts`, `buildings.ts`, `CityScene.tsx` changed. Choices: `docs/DECISIONS.md`. Pictures:
+`docs/reviews/img/homes-detailed.png`, `homes-detailed-dense.png`. Tests: `homeShapes.test.ts`, `lots.test.ts`, `buildings.test.ts`.
+**Verified:** lint, `tsc -b`, 2,565 unit tests, looked at in the game. Browser tests: see the upgrades entry above.
+Shops, offices and industry were done the same day (`workShapes.ts`, pictures `docs/reviews/img/zoned-*.png`).
+
+**2026-12-28 — A broken road is plain to see, and the supply cards name it (Claude Opus 5.6).**
+New: `src/engine/roadGaps.ts` (finds the break), a red pin over it (`supplyPins.ts`), "Show the gap" on the building card and the
+checklist. `roadMesh.ts` no longer draws a loose road end outside its own tiles, which used to hide a one-tile hole.
+Tests: `roadGaps.test.ts`, `roadMesh.test.ts`, `SupplyUi.test.tsx`, last case of `supply.spec.ts`. Choices: `docs/DECISIONS.md`.
+Pictures: `docs/reviews/img/road-gap-1440.png`, `road-gap-375.png`.
+
+**2026-12-28 — Homes appear a few at a time (Claude Opus 5.6).**
+`src/engine/buildings.ts` (`startWaitingLots`), `buildings.json → startPace`, stakes in `src/render/lotMesh.ts`. Choices:
+`docs/DECISIONS.md`; reference check: `docs/reviews/zoning-growth-vs-reference.md`. Tests: `buildings.test.ts`,
+`lotMesh.test.ts`, `phase3.spec.ts`. **Verified:** lint, `tsc -b`, build and
+2,554 unit tests pass (the 50-year money test included). Browser tests that depend on growth (phases 3 to 7, P-3.6 hunt, card models), one
+at a time: 43 passed, 16 failed on a busy computer with high graphics; the same 16 all passed again with low graphics. The rest
+of the browser tests were not run. **Speed:** a day in the 3,000-building city is over its
+330 ms limit on this busy computer both without the change (650 and 550 ms) and with it (458 and 783 ms). The growth step alone took 5 to
+10 ms before and 14 to 43 ms now on the days after the first, because plots are still starting then. Measure again on a quiet computer.
+Grown homes looked plain; done the same day, see above.
+
+**2026-12-28 — The budget shows how many and which behind every total (Claude Opus 5.6).**
+New: `src/engine/budgetLines.ts`. Changed: `BudgetPanel.tsx`, the Services line, the panel's heading. Choices: `docs/DECISIONS.md`.
+Tests: `budgetLines.test.ts`, `BudgetPanel.test.tsx`, two browser tests at 1440 and 375 px in `supply.spec.ts`.
+**Verified:** alone, 2,538 unit tests and the full browser run (241 passed, 18 skipped, 0 failed). Together with the uncommitted
+broken-road work: 2,554 unit tests and the 15 budget and supply browser tests. The lists take about 10 ms with 3,000 buildings.
+**Still open:** the speed tests are over their limits on this busy computer, before and after this work alike; run
+`npx vitest run src/perf` once when it is quiet.
+
+**2026-12-28 — Fair supply, map pins, cards that help, early money (Claude Opus 5.6).**
+All 13 fixes of `docs/reviews/first-hour-help-vs-reference.md`; choices in `docs/DECISIONS.md` (2026-12-28).
+New: `src/render/supplyPins.ts`, `utilityIcons.ts`, `src/ui/SupplyMeters.tsx`, `SupplyNotice.tsx`. Also: the top bar no longer
+hides buttons between 1181 and 2040 px.
+**Verified on exactly this version:** lint, `tsc -b`, build, 2,532 unit tests, and the full browser run in three parts:
+239 passed, 18 skipped, 0 failed. Speed tests passed earlier in the work (256 map: day 215 ms of 330); at the end the computer
+was busy and the version before this work was just as slow side by side, so **run `npx vitest run src/perf` once on a quiet computer.**
+**Known limit:** fog still cuts turbines to 60 %, so houses can go dark on a foggy day; the game warns and says why.
+
+**2026-12-28 — Cars stop, queue, use every lane and obey changing lights (Claude Opus 5.6).**
+New: `src/engine/laneNet.ts`, `junctionArms.ts`, `laneLook.ts`, `src/render/signalMesh.ts`; `vehicles.ts` rewritten for driving.
+Tests: `src/engine/driving.test.ts`, `tests/e2e/traffic-lights.spec.ts`. Choices: `docs/DECISIONS.md` (2026-12-28).
+**Verified on the finished code:** lint, `tsc -b`, build, all unit and speed tests. Full browser run, four at a time: 219 passed,
+18 skipped, 16 failed. Run one at a time, 15 of the 16 pass; they need a free computer (`--workers=1`). One fails every
+time and did before this work: "people walk the pavements near the camera" (`improvement-plan.spec.ts:127`).
+1,000 cars cost about 0.35 ms a frame, and frame time with few cars is unchanged.
+**Known limits:** stop and give-way signs are obeyed but not drawn; people do not use the crossings yet; cars leaving a
+roundabout can brush for a moment; bodies of long trucks stay rigid in tight turns.
+
+**2026-12-28 — Studied traffic, people and mixed roads in cityrt.com (Claude Opus 5.6). No game code changed.**
+Comparison and five ideas, best first: `docs/reviews/traffic-life-vs-reference.md`. Nothing from it is approved to build yet.
+
+**2026-12-27 — Unusual roads work: bends cross, lines weave, loops and rings close (Claude Opus 5.6).**
+Both games were played on one map each and compared in `docs/reviews/roads-unusual-vs-reference.md`; choices in
+`docs/DECISIONS.md`. Tests: `src/engine/roadUnusual.test.ts`, `tests/e2e/roads-unusual.spec.ts`.
+**Verified on the finished code:** lint, `tsc -b` and the build clean; all unit and speed tests. Full browser run with three at
+a time on a busy computer: 219 passed, 18 skipped, 15 failed. Run again one at a time, 13 of the 15 pass, though "wrong-zone" and the
+P-3.6 hunt are unsteady (wrong-zone fails now and then on the committed version too). Two fail every time, **also without these
+changes**: "people walk the pavements near the camera" (`improvement-plan.spec.ts:127`) and "Fill zones a whole closed block"
+(`phase3.spec.ts:277`).
+**Then: close and flat crossings merge into one junction** (owner decision, same day): `src/engine/roadMerge.ts`, tests
+`roadMerge.test.ts` (with a random check over 120 maps) and a second case in `roads-unusual.spec.ts`. The random check also
+found and fixed a freeze: a pencil line past two loose road ends 2 to 4 m apart never finished planning.
+**Known limits:** two circles that only just touch are refused at some sizes; a highway needs more room than most flat
+crossings leave; hairpins and a 7th arm are refused by rule.
+
+**2026-12-27 — All 34 points of the improvement plan are built (Claude Opus 5.6). Committed locally, not pushed.**
+One-tile road extension, homes demand that listens to unemployment, the "Now open" card, people on pavements, the reach
+glow and a shorter Services panel. Choices: `docs/DECISIONS.md` (2026-12-27).
+**Verified:** lint, `tsc -b` and the build clean; 2,429 unit and speed tests and 232 browser tests pass against the production
+build (18 skipped). Tests: `src/engine/playtestFixes.test.ts`, `tests/e2e/improvement-plan.spec.ts`.
+
+**2026-12-27 — Played to 10,000 people, built one of everything, then fixed what hurt (Claude Opus 5.6). Committed locally (`9f3fca7`), not pushed.**
+Green Valley, Classic, Casual: 11,075 people on Day 102. Every available card, road and tool was then tried in that city.
+28 of 34 points in `docs/plans/GAME_IMPROVEMENT_PLAN.md` were done in this pass; the entry above has the rest.
+Rule changes: `docs/DECISIONS.md` (2026-12-27). Tests: `src/engine/playtestFixes.test.ts`, `src/ui/playtestUi.test.tsx`.
+**Verified:** lint and `tsc -b` clean; 2,413 unit tests and 226 browser tests pass against the production build (18 skipped);
+60 frames a second in the grown city on the owner's Mac. Browser tests: `tests/e2e/improvement-plan.spec.ts`.
+**For the owner to feel:** late-game money is now generous (about 18,700 coins a day at 14,000 people), and approval
+stays near 38 %, mostly from smoke, so watch both in the next play.
+
+**2026-12-27 — Play-test, fixes and animation pass on Green Valley (Claude Opus 5.6). Committed locally, not pushed.**
+Every tool, card, panel and mode was played in Classic and Sandbox. 24 groups of bugs were fixed, the largest being that
+back-row homes never got power or water, that undoing a bus stop reset the whole treasury, and that redo could build on
+occupied ground. New animation: buildings rise and sink, smoke, trees, river, turbines, smooth traffic and camera.
+Bugs, tests and the checked list: `docs/reviews/play-test-2026-12-27.md`. Rules: `docs/DECISIONS.md` (2026-12-27).
+**For the owner:** see "Left for the owner" in that note (starter-town money, policies that do nothing yet, and others).
+
+**2026-11-21 — Phase 16 pieces P-16.1…P-16.5 built: the release layer exists (`pwa-release` approved) — unreviewed by Claude.**
+The owner took all 25 Phase 16 recommendations, so this session built the release layer instead of stopping at the spec.
+**P-16.1 performance:** `src/test/perfCity.ts` generates a real deterministic city of 3,000 buildings through the
+engine's own `planRoad`/`roadCommand`/`startBuilding`; `src/perf/cityBudget.test.ts` compares it to
+`src/data/perf-budgets.json` — day tick **206/290 ms** against 300/450 at 256/384, tourism tab **8/16 ms** against 30,
+walk frame **0.02 ms** and tour route **0.04 ms** against 1.5/2. The old harness timed arithmetic, not a city; it is no
+longer the evidence. The census (`populationReport`) is 60–83 ms of the day tick, `closeDay` 18–48 ms. A small memory
+watchdog warns once per session where `performance.memory` exists. **P-16.2 PWA:** a hand-written service worker
+(`scripts/sw-template.mjs`, generated by `build-sw.mjs`) precaches the whole build (81 files, 3.27 MB) under one
+`terra-nova-<build>` cache and is registered **only in production**, a manifest and six icons drawn from the title mark
+(`scripts/gen-icons.mjs`), install offered only where `beforeinstallprompt` fires, and About. **P-16.3 update:**
+check on load, every 30 minutes and on tab focus; the new worker waits, the toast saves the city first and closes any
+exploration mode, never auto-reloads. **Rollback:** two failed starts of the same build make the worker drop its cache,
+unregister and reload a clean copy (a static host has no older build to restore — the About note says exactly that);
+skipped when offline or when no worker exists. **P-16.4 crash:** error boundary + crash card, startup handlers, a local
+20-entry buffer with **no city name**, "Copy error details" in About, and a lazy Sentry client that is never fetched
+while `crash.dsn` is empty. **P-16.5 legal:** About/Credits/Privacy/Terms from data files, every string an i18n key.
+**Verified:** `tsc -b` and eslint clean; **2,334 unit tests in 145 files** pass; `npm run build` writes `dist/sw.js` and
+the new size gate passes (shell 2.39 MB raw / 0.71 MB gz, offline 3.27 MB, all inside 3 / 0.8 / 6); the update flow was
+driven live (new build → toast → Reload now → the page came back on the new build) and so was the rollback (poisoned
+marker → cache cleared, one reload, title screen, marker `ok:true`). **One real bug found by testing:** `vite preview`
+sends `Vary: Origin`, so the first offline reload drew the shell and failed on every asset — every cache lookup now
+passes `{ ignoreVary: true }`. **`tests/e2e/phase16.spec.ts`** drives the production build: manifest/icons 200, About at
+1440 and 375 px, **offline reload and a new city built with the network off**, and the rollback path — 4 passed.
+**Hosting (P-16.6):** the build is live on Freebuff Sites as a preview —
+**https://terra-nova-qp3de9-preview.freebuff.site** (site `7b5d2f4a-1c6e-4a39-9c2d-5a8e3f1b0d74`, `sites.deploy.json` →
+`deploy/worker.js` over `dist/`). On that origin: manifest `application/manifest+json`, `sw.js` `text/javascript`, icons
+and thumbnails `image/png`, the title screen renders, the worker controls the page, and the update flow was driven
+live (toast → **Reload now** → new build `0.1.0-mwqlru8e`). **A second real bug came out of that:** the first visit
+also fires `updatefound`, so a brand-new player was greeted with "A new version is ready" — the offer is now gated on
+the page having been controlled before it registered (`updateOfferNeeded`, unit-tested), and a clean incognito visit
+shows no toast. Production is **not** deployed: that needs the owner's explicit go after playing the preview.
+**Open:** the release checklist (`docs/reviews/phase-16-release-checklist.md`, most items ticked), the reference
+comparison (`docs/reviews/phase-16-vs-reference.md`), the owner's read of the Privacy/Terms wording, the owner's play
+of the hosted build, 1.0.0 at approval, and commits. Nothing committed.
+
+**2026-11-21 — Phase 16 spec pass: `pwa-release` completed to 21 aspects, 25 questions with the owner; no code written.**
+The Phase 16 prompt asked for this first: `performance` is approved but **`pwa-release` was a draft**, so the phase
+cannot be built yet. The pass read the draft against the engine and rewrote it complete (`docs/specs/pwa-release.md`,
+21/21), with every number it adds marked **PROPOSED** and six rows marked **REVIEW** with the reason: no
+Git-connected host for a preview per push, the offline-first-launch message cannot be drawn by a page that is not
+downloaded, "privacy pages translated" conflicts with the English-only-until-MVP rule, no native splash, crash
+reporting and analytics both need an account only the owner can create.
+**What the engine has today (checked, not assumed):** no service worker, no manifest, no app icon or favicon, no
+`beforeinstallprompt`, no `window.onerror`, no React error boundary, no crash service and no analytics. The build is
+2.00 MB JS (574 KB gzipped) + 84 KB CSS + 44 KB map worker + 69 thumbnails (956 KB) = **3.0 MB / 73 files**, so the
+approved 25 MB first-load line is already met with a wide margin. `performance.md` was also checked and got a REVIEW
+block, not edits: its 60 FPS at 384×384/3,000 clashes with the `AGENTS.md` bar (60 FPS at 256/3,000), its CI budget
+harness measures arithmetic rather than a city, there is no simulation worker, no LOD levels and no memory watchdog.
+**Nothing under `src/` or `tests/` was touched.** 25 numbered questions, each with a recommendation, are in
+`docs/reviews/phase-16-spec-pass.md`: hosting (Freebuff Sites now, Cloudflare Pages when per-push previews matter),
+domain later, 1.0.0 at MVP, a hand-written service worker, full offline including thumbnails, update check + save
+before reload, install button only where the browser supports it, Sentry free (owner's account) with no personal
+data plus a local 20-error buffer, Cloudflare Web Analytics or none, privacy/terms/credits content and contact
+address, our own icons and no native splash, a two-failed-boot rollback plus Reset, a tight CI download budget, and
+the five performance calls. The phase plan (`docs/phases/phase-16.md`) is rewritten with six pieces. **Phase 16
+waits for the answers, the spec marked approved, and the owner's "go".** Also noted: **"Approve phase 15" is not
+in this chat** — only this prompt; the answer list should confirm it before any build starts.
+
+**2026-11-21 — 15B walk mode and drive mode built (Claude's half) — written by Claude, not yet played by the owner.**
+**Walk (F3 or the top-bar Walk button):** over a street the camera flies down in about a second, a third-person
+character (four looks) stands there and the clock pauses; WASD or arrows walk, Shift runs, a drag looks round, a
+stick and a Run button do the same on touch. It collides with buildings, scenery, props, trees, water edges and the
+map edge, walks a bridge, and walks a tunnel on its sidewalks only; a cliff returns it to the last safe point and
+five seconds pushing against something puts it on the nearest street. People stroll about nearby (decoration only),
+footsteps tick, and a gentle-camera option (no bob, wider view) sits on the card and in Settings. Esc or F3 flies
+back. Refusals: water or a building under the pointer → "Pick a street or path to start walking."; no street at all
+→ "Build a street first."
+**Drive (F4 or the Drive button):** a picker with the six approved cars and eight colours (last choice remembered),
+then a kinematic car held on the street cells, following the road's own height over bridges, viaducts and tunnels,
+turning round at the map edge, dropping and returning 3 s after its road is removed, reset by R or a 3 s wedge.
+Chase and bumper cameras (C), Space brakes, a speedometer, touch steering and pedals, an engine hum, optional steering
+help; traffic cars within 14 m nearly stop for the player. **No simulation effect and no save change.**
+**Verified:** `tsc -b` and eslint clean; **2,289 unit tests in 138 files** (72 new: 54 engine, 13 HUD and picker, 4
+preferences, 1 settings); `tests/e2e/phase15b-explore.spec.ts` **9 passed** at 1440 px and 375 px, console clean;
+the four earlier 15A/15B browser files pass (three timed out once under a 2-worker run and passed alone). Pictures
+`docs/reviews/img/walk-*.png`, `drive-*.png`. **Found by the play-test:** the touch controls' box had no size
+(hidden at 375 px); a car at the end of a street faced the wall; both fixed with tests.
+**Not built / open:** cells under a bridge count as the deck; no tyre sounds, no LODs for the character or the cars,
+no gamepad; frame rate in a 3,000-building city not measured. Notes: `docs/reviews/phase-15b-walk-drive-for-claude-review.md`,
+`docs/reviews/phase-15-vs-reference.md`; queue row added. **Phase 15 is now complete for the owner to play and approve.**
+**2026-11-21 — 15B tourism §6: the decorative tour buses — unreviewed by Claude.** The last open visual in `tourism.md` is built: a few tour buses drive the vehicle stream and circle the **road cells beside the city's landmarks**, so the picture is where the attraction is. **`src/engine/tourBuses.ts`** finds the drivable road cell beside each landmark, joins them into one closed loop with `roadPath` and returns it with a bus count (one bus per landmark, at most `tourBuses.max` = 3, spaced round the loop); a landmark with no road beside it is skipped, a landmark on another road network is left out, and a single landmark gets an out-and-back along its street. **`vehicles.ts`** adds them after the transit lines under `TOUR_LINE` (`'tour'`), so they ride the line-bus behaviour: never counted against the car cap, never parking, wrapping round the loop, waiting when a road under them is removed, kept (not blinked) across rebuilds. The vehicle key now carries the landmark revision, the landmark count and the tourism switch, so building a landmark or flipping Settings → Game → Tourism changes the buses on the next frame. **`tourism.json`** gains `tourBuses` (cap, leg/loop lengths, body size, three livery colours); the `tourBus` kind has no visitor or income effect — the spec keeps visitors as counts. **Its sightseeing body came the same day (2026-11-21):** `vehicleMesh.ts` gained a `tour` shape of its own — a waist-high lower deck with the window band, an open top deck inside a parapet, a pale rail capping that parapet, three seat rows on the deck, a cream destination signboard on the front and a pale livery band round the waist — the pale parts on a separate instanced trim mesh with pale paint of their own, so only the tour bus draws them and a transit line still costs three draw calls. Seen close up in `docs/reviews/img/tour-bus-sightseeing-1440.png`. Its checks: `src/render/vehicleMesh.test.ts` **6 passed** (three new cases: no roof above the waist, windows stay on the lower deck, the trim carries signboard, rail, seats and band in pale paint), full suite **2,292 passed in 138 files**, and `tests/e2e/phase15b-tour-buses.spec.ts` **2 passed** again at 1440 and 375 px. **Verified:** `tsc -b` and eslint clean; **2,217 unit tests in 135 files** (9 new engine cases: no landmark, one, two on one loop, the five-landmark cap, no road beside, the switch off/on, the car cap, circling 400 frames without parking, a landmark built in a running city); `tests/e2e/phase15b-tour-buses.spec.ts` **2 passed** (1440 px: a monument built beside the starting road brings exactly one bus and it stays; 375 px: the bus circles, no sideways scroll, empty console). Pictures `docs/reviews/img/tour-bus-1440.png`, `tour-bus-375.png` — the long red bus is on the street beside the monument. **Not built:** stops and timetables are not a thing. **Walk and drive were not touched** (Claude-only). Note `docs/reviews/tour-buses-for-claude-review.md`; queue row added.
 **2026-11-21 — 15B tourism built (the non-Claude half is now complete) — unreviewed by Claude.**
 **Attractions:** one score from the five landmark cards (`landmarks.json` gained the spec's tourism column), parks
 coverage, heritage districts, beaches (sand cells), safety (the crime average) and cleanliness (rubbish collected),

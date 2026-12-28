@@ -17,6 +17,7 @@ export interface CardArm {
   nameKey?: string;
   /** Why this arm cannot take the picked control, if it cannot. */
   reasonKey?: string | null;
+  reasonVars?: Record<string, string | number>;
 }
 
 interface Props {
@@ -87,7 +88,7 @@ export function JunctionControlCard({ arms, controls, picked, prices, x, y, onPi
                   type="button"
                   data-testid={`control-arm-${index}-set`}
                   disabled={Boolean(arm.reasonKey)}
-                  title={arm.reasonKey ? t(arm.reasonKey) : undefined}
+                  title={arm.reasonKey ? t(arm.reasonKey, arm.reasonVars) : undefined}
                   onClick={() => onSet(arm.id, picked)}
                 >
                   {t('traffic.control.set')}
@@ -101,7 +102,7 @@ export function JunctionControlCard({ arms, controls, picked, prices, x, y, onPi
                   {t('traffic.control.remove')}
                 </button>
               </span>
-              {arm.reasonKey ? <span className="control-arm-reason">{t(arm.reasonKey)}</span> : null}
+              {arm.reasonKey ? <span className="control-arm-reason">{t(arm.reasonKey, arm.reasonVars)}</span> : null}
             </li>
           );
         })}

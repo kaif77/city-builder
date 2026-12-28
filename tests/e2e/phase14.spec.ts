@@ -25,7 +25,8 @@ test.describe('Phase 14 — saves, the album and the profile', () => {
 
     await page.goto('/');
     // The two buttons that were placeholders are real now, and the profile is reachable.
-    await expect(page.getByTestId('title-continue')).toBeEnabled();
+    // Nothing to continue yet: the button waits for the first save.
+    await expect(page.getByTestId('title-continue')).toBeDisabled();
     await expect(page.getByTestId('title-load')).toBeEnabled();
     await page.getByTestId('title-profile').click();
     await expect(page.getByTestId('profile-screen')).toBeVisible();
@@ -52,8 +53,8 @@ test.describe('Phase 14 — saves, the album and the profile', () => {
     await page.getByTestId('pause-main-menu').click();
     await expect(page.getByTestId('title-screen')).toBeVisible();
 
-    // Continue opens the album with the saved city in it.
-    await page.getByTestId('title-continue').click();
+    // Load Game opens the album with the saved city in it.
+    await page.getByTestId('title-load').click();
     await expect(page.getByTestId('album-screen')).toBeVisible();
     await expect(page.getByTestId('album-card-name').first()).toHaveText('Album Test');
     await expect(page.getByTestId('album-card').first().locator('img')).toBeVisible();

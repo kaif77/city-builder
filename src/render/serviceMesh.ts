@@ -1,5 +1,6 @@
 import { SERVICE_RULES, serviceCard, serviceDef, type ServiceRecord } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
+import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { appendCardModel } from './cardModel';
 import { stageOf } from './buildingMesh';
@@ -169,8 +170,9 @@ function drawService(world: TerrainWorld, buffers: Buffers, half: number, record
 }
 
 /** Every service building: one merged, vertex-coloured buffer. */
-export function buildServiceMesh(world: TerrainWorld): MeshData {
+export function buildServiceMesh(world: TerrainWorld, motion?: MotionSink): MeshData {
   const buffers = emptyBuffers();
+  buffers.motion = motion;
   const half = (world.size * world.cellMeters) / 2;
   for (const record of world.services) drawService(world, buffers, half, record);
   return toMesh(buffers);

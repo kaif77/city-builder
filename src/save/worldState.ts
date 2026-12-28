@@ -288,7 +288,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedServices(world, save.services);
   applySavedBuildings(world, save.buildings);
   // Level-up is off for the MVP: a city saved with levels on comes back at level 1, drawn with its models.
-  if (!LEVEL_RULES.levels.enabled) resetBuildingLevels(world);
+  resetBuildingLevels(world, LEVEL_RULES.levels.enabled);
   applySavedCrime(world, save.crime);
   applySavedFires(world, save.fires);
   applySavedHealth(world, save.health);
