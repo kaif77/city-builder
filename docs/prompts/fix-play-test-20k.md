@@ -32,6 +32,7 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 10. Snow? Recommended: keep the extra 10% power use, and warn a day before. (120)
 11. Which new ideas now? Recommended: the snow warning and the district needs estimate, as part of group 3. Leave "move this factory", the bus route view and auto-pause at milestones for later.
 12. What should health cover do for ill people? The spec says only uncovered sick people cost happiness and covered ones are treated, but the game does neither. Recommended: follow the spec, so treated people recover faster and cost no approval, within the building's capacity. Suggest the numbers. (124)
+13. Rezoning lived-in homes to another density: DECISIONS.md has a design marked as approved by me, "Rezoning lived-in homes rebuilds them in place". Show me a short summary of it, settle its two open details with me (what counts as low demand, and what zone a home that is left alone stands on), and ask me to confirm that you should build it in this job. Recommended: yes, in group 4. (125)
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
@@ -60,6 +61,7 @@ Group 3, warnings before things go wrong.
 
 Group 4, less clicking and steadier panels.
 - Box-select buildings with the bulldozer, with one clear confirmation, and no road removed by a near miss: 25, 102, 112
+- Rezoning homes to another density rebuilds them in place, only if I confirm question 13; follow the DECISIONS entry and its test list: 125
 - Panels and tabs do not jump, and stay collapsed: 5, 6, 10, 13, 27, 32, 43, 54, 57, 61, 78
 - Notices never cover panels or swallow clicks: 22, 33, 34, 44, 69, 106
 - Guide and start: 1, 3, 4

@@ -36,6 +36,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 
 ## 4. Edge cases
 - Re-zoning a cell with a building of another type: the building keeps running until it is abandoned or bulldozed; it is marked "wrong zone" and will not upgrade (PROPOSED). **Painting is how the mark is made**, so every brush (rectangle, fill, paint) writes a building's cells; only roads, scenery and water stop a brush.
+- **Approved 2026-12-28, not built yet:** homes painted with another homes density are rebuilt in place, a few a day, and are not abandoned. Rules: `docs/DECISIONS.md`, "Rezoning lived-in homes rebuilds them in place". Until it is built, the 7-day rule applies to them too.
 - De-zoning a waiting lot: lot removed instantly.
 - De-zoning under a building: building becomes "unzoned" and is abandoned after 7 days (PROPOSED) unless re-zoned.
 - Road removed later: zone remains but lots lose access → waiting with a warning.

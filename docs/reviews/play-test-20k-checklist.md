@@ -30,8 +30,11 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 - [ ] Pick something, close the panel with X, then click and drag the map. Nothing is built or removed, and the money does not change. (84, 90)
 - [ ] With Bulldoze, drag a box over several buildings. You get one clear question, then they all go. (25, 102)
 - [ ] Bulldoze a small building beside a street. The street stays. (112)
-- [ ] De-zone an area with working factories. The game says what will happen to them. (101)
-- [ ] Zone shops over existing homes. The game says the homes stay until removed. (56)
+- [ ] De-zone an area with working factories. Before you click, the game says they will be abandoned after 7 days. (101)
+- [ ] Zone shops over existing homes. Before you click, the game says the homes will be abandoned after 7 days. (56)
+- [ ] Zone High density over a street of Low homes. Before you click, you see how many homes will be rebuilt and how many people will move out. (125)
+- [ ] Run a few days. The homes are rebuilt a few at a time, for free, and none is abandoned. (125)
+- [ ] Paint the old density back halfway. Homes that have not started stay as they are. (125)
 
 ## C. Panels and messages
 

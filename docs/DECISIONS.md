@@ -1,5 +1,34 @@
 # Decisions
 
+## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (design approved, NOT built)
+
+Owner decision, after having to bulldoze homes by hand to get a higher density. It replaces the 2026-11-16 rule
+("wrong zone" is abandoned after 7 days) **only for homes painted with another homes density**. No code changed yet.
+
+**Approved by the owner**
+
+- **Residents leave the city when work starts on their own home**; new people arrive later through the usual move-in.
+- **It is free**, like all zoning.
+- **10 % of the marked homes start a day**, at least 1. Count it from the homes marked in that stroke, rounded up, so 24
+  homes start over 8 days. The number belongs in the data files.
+
+**The rest of the approved design**
+
+- A marked home keeps its people, tax and services and shows "waiting to be rebuilt". It does not decline or get abandoned.
+- Before the click, the label gives the homes to rebuild, the people who will move out, and the room before and after.
+- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full.
+- A new building that needs a bigger plot waits until the marked neighbours on that plot can go too.
+- Painting the old density back, or undo, frees every home that has not started.
+- Going denser, a home that already holds as many people as the new one would at level 1 is left alone.
+- High to low works the same way, with a warning that room will be lost.
+- Homes to another zone type, and de-zoning, keep the 7-day rule, but warn before the click.
+
+**Tests needed:** every density change, waiting on demand and on each utility, bigger plots, painting back, undo, and save
+and reload halfway through.
+
+**For the builder to settle first:** what counts as "low" demand, and what zone a home that is left alone stands on, so it
+is not marked again.
+
 ## 2026-12-28 — Seven working rules changed (AGENTS.md)
 
 Owner: "Approve all seven". What each one replaces and gives up: `docs/plans/agents-rules-draft.md`.
