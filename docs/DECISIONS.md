@@ -80,6 +80,10 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 7 | When no fire station can reach a fire, residents say so and name the cure. The same for a building that burned down. | "Engines are on their way" was untrue in a city without a fire station. | `engineReaches` in `fire.ts`, `feed-templates.json`: `noEngine` |
 | 7 | The same answer given twice comes in again, with its short movement. | A second refused road looked as if nothing had happened. | keys in `GameScreen.tsx`, message stack |
 | 7 | The guide's card makes room for messages on phones only. On a short laptop window it is wider, so its buttons fit in one row above the road panel. | On a wide screen the card is small and may be being read; the road panel covered "Hide the guide". | `MessageStack.tsx`, `.tutorial-card` in `styles.css` |
+| 5 | The money headline is what the treasury did: income less costs less loan payments. If only the loans made it a loss, it says so. | "3,868 more" stood there while the treasury fell by 145. | `dayHeadline` in `budget.ts`, `feed-templates.json`: `dailyLoanLoss` |
+| 3 | A zone type opens with its easiest density. Picking a type whose density in hand is still locked takes the densest one that is open. | With High in hand, Offices looked locked until 10,000 residents, though Low opens at 1,000. | `zoneTypeUnlock`, `openDensity` in `zones.ts` |
+| 4 | Another tab in the Parks panel moves the player to Services. | The other tabs did nothing there. | `chooseService` in `GameScreen.tsx` |
+| 7 | Messages keep their place while they are read, but look for it afresh when the window changes size. | They stayed a third of the way down after a phone was turned. | `MessageStack.tsx` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
