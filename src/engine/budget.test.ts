@@ -32,7 +32,7 @@ import {
 } from './budget';
 import { applyMigrations } from '../save/migrations';
 import { planLoan, takeLoanCommand } from './loans';
-import { BUDGET } from './budget';
+import { BUDGET, dayHeadline } from './budget';
 
 type World = ReturnType<typeof flatWorld>;
 
@@ -632,5 +632,17 @@ describe('shops, offices and industry pay for a high tax with demand (play-test 
     setTaxRate(world, 'industry', 30);
     expect(demandFrom(world, 'classic').industry).toBe(0);
     expect(demandReasons(world, 'industry')).toContainEqual({ up: false, key: 'demand.why.tax', vars: { rate: 30, points: 75 } });
+  });
+});
+
+describe('the headline about yesterday\'s money (fair play-test)', () => {
+  const bank = (paid: number) => ({ paid }) as NonNullable<Parameters<typeof dayHeadline>[0]['loans']>;
+  it('counts the loan payments, so it matches the treasury', () => {
+    expect(dayHeadline({ net: 3868, loans: null })).toEqual({ variant: 'profit', amount: 3868, paid: 0 });
+    expect(dayHeadline({ net: 5000, loans: bank(4013) })).toEqual({ variant: 'profit', amount: 987, paid: 4013 });
+  });
+  it('names the loans only when they made the loss', () => {
+    expect(dayHeadline({ net: 3868, loans: bank(4013) })).toEqual({ variant: 'loanLoss', amount: 145, paid: 4013 });
+    expect(dayHeadline({ net: -200, loans: bank(100) })).toEqual({ variant: 'loss', amount: 300, paid: 100 });
   });
 });

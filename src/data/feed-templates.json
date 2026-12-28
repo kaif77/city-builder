@@ -308,6 +308,23 @@
       ]
     },
     {
+      "id": "dailyLoanLoss",
+      "persona": "cityhall",
+      "trigger": "dailyBalance",
+      "variant": "loanLoss",
+      "severity": 1,
+      "cooldownDays": 1,
+      "money": true,
+      "likes": 9,
+      "reposts": 3,
+      "textKey": "feed.post.dailyLoanLoss",
+      "vars": [
+        "amount",
+        "loan",
+        "day"
+      ]
+    },
+    {
       "id": "stageChange",
       "persona": "cityhall",
       "trigger": "stageChange",

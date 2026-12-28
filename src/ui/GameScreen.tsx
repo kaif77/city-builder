@@ -321,6 +321,7 @@ import {
   budgetMonths,
   budgetOverview,
   closeDay,
+  dayHeadline,
   collectTaxes,
   expectedEarnings,
   fundingCosts,
@@ -2207,12 +2208,13 @@ export function GameScreen({
     audio.effect('coins');
     // City Hall posts the day's books instead of a toast (owner answer 2026-11-18: the feed takes
     // over the world's announcements, so a day is reported once).
+    const headline = dayHeadline(closed);
     emitFeed(world, {
       trigger: 'dailyBalance',
-      variant: closed.net >= 0 ? 'profit' : 'loss',
+      variant: headline.variant,
       day: closed.day,
       minute: clock.minute,
-      vars: { amount: formatMoney(Math.abs(closed.net)), day: closed.day },
+      vars: { amount: formatMoney(headline.amount), loan: formatMoney(headline.paid), day: closed.day },
     });
     // A day that lost a real chunk of mood is worth a citizen's word.
     const history = world.economy.history;

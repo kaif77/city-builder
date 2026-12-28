@@ -389,6 +389,14 @@ export interface BudgetDay {
   warning: WarningDay;
 }
 
+/** How the treasury really moved over a closed day, the bank's payments included, for the day's headline. */
+export function dayHeadline(closed: Pick<BudgetDay, 'net' | 'loans'>): { variant: 'profit' | 'loss' | 'loanLoss'; amount: number; paid: number } {
+  const paid = closed.loans?.paid ?? 0;
+  const moved = round2(closed.net - paid);
+  const variant = moved >= 0 ? 'profit' : closed.net >= 0 ? 'loanLoss' : 'loss';
+  return { variant, amount: Math.abs(moved), paid };
+}
+
 /**
  * The midnight close: take the taxes, pay the upkeep, pay the bank, move the treasury once. Returns
  * null in Sandbox, where nothing is charged. Not an undoable command (budget-taxes §11): undoing a

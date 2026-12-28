@@ -2484,6 +2484,7 @@
       "garbage": "The landfill cannot collect everything. Places with rubbish piling up: {n}.",
       "ribbonCutting": "The ribbon is cut: {name} is open and serving the city today.",
       "dailyProfit": "Day {day} closed with {amount} more in the treasury.",
+      "dailyLoanLoss": "Day {day} closed {amount} short: loan payments took {loan}, more than the day brought in.",
       "dailyLoss": "Day {day} closed {amount} short. Look at the tax sliders and the upkeep.",
       "stageChange": "{city} is a {stage} now. Word is getting out.",
       "arrival": "{n} new people moved in today. Somebody is doing something right.",
