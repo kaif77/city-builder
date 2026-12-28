@@ -1,3 +1,4 @@
+import { NEW_CITY_OFFSET } from './weather';
 import balance from '../data/balance.json';
 import stylesData from '../data/styles.json';
 import { edgeCellOf, type CustomMap } from './mapEditor';
@@ -41,6 +42,7 @@ export function customMapMeta(map: CustomMap, options: MapWorldOptions = {}): Wo
     mode: options.mode ?? 'sandbox',
     difficulty: 'casual',
     startYear: options.startYear ?? (balance.game.startYear as number),
+    calendarOffset: NEW_CITY_OFFSET,
   };
   return meta;
 }

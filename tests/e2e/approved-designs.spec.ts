@@ -5,7 +5,9 @@ import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
 /** The designs the owner approved (docs/prompts/build-approved-designs.md), part by part, in the running game. */
 const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  if (!SHOTS) return;
+  await page.waitForTimeout(500); // a panel slides in
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
 /** A street on flat, free ground with finished homes along one side; the other side stays free. */
@@ -94,6 +96,31 @@ test.describe('who a service building would cover', () => {
       await expect(page.getByTestId(`service-reasons-${id}`)).toBeInViewport();
       await page.getByTestId(`service-fix-${id}`).click();
       await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'utilities');
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('seasons you can plan for', () => {
+  for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
+    test(`the date opens a calendar whose forecast comes true (${view.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(view);
+      await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+      if (view.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await expect(page.getByTestId('year')).toHaveText('1 Mar 1950');
+      await page.getByTestId('date').click();
+      await expect(page.getByTestId('calendar-today')).toHaveText('1 March 1950, spring');
+      await shot(page, `calendar-${view.width}`);
+      const box = (await page.getByTestId('tool-panel').boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+      const said = await page.getByTestId('forecast-1').getAttribute('data-state');
+      await page.getByTestId('speed-4').click();
+      await expect(page.getByTestId('year')).toHaveText('2 Mar 1950', { timeout: 40_000 });
+      await expect.poll(() => page.evaluate(() => (window as any).__terra.world.weather.state)).toBe(said);
+      await page.getByTestId('date').click();
+      await expect(page.getByTestId('calendar-today')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }

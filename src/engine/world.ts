@@ -70,6 +70,8 @@ export interface WorldMeta {
   mode: ModeId;
   difficulty: DifficultyId;
   startYear: number;
+  /** Days of the calendar before Day 1: 59 when the city begins on 1 March. Absent in older cities (1 January). */
+  calendarOffset?: number;
   /** Extra start money for hard maps, e.g. 0.2 = +20 %. */
   startBonus?: number;
 }

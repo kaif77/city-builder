@@ -1,3 +1,4 @@
+import { NEW_CITY_OFFSET } from './weather';
 import mapsData from '../data/maps.json';
 import balance from '../data/balance.json';
 import { CELL_METERS, TERRAIN_TYPES, type DifficultyId, type ModeId, type SceneryInstance, type TreeInstance, type WorldInit, type WorldMeta } from './world';
@@ -465,6 +466,7 @@ export function generateWorldData(options: NewCityOptions): WorldInit {
     mode: options.mode,
     difficulty: options.difficulty,
     startYear: options.startYear,
+    calendarOffset: NEW_CITY_OFFSET,
     startBonus: def.startBonus,
   };
   return {

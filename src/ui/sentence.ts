@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { CityDate } from '../engine/calendar';
 import type { CityWarning } from '../engine/cityWarnings';
 import type { Sentence } from '../engine/lotReason';
 
@@ -17,4 +18,9 @@ export function showLabel(t: TFunction, warning: CityWarning, step = 0): string 
 /** Ends a text with a full stop, unless it has an end mark already, so another sentence can follow it. */
 export function endSentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+/** "18 February", or "18 Feb" where there is little room. */
+export function dateText(t: TFunction, date: CityDate, short = false): string {
+  return t('calendar.date', { day: date.dayOfMonth, month: t(`calendar.${short ? 'short' : 'month'}.${date.month}`) });
 }

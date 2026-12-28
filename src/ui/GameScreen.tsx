@@ -1,3 +1,4 @@
+import { dateOf } from '../engine/calendar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
@@ -306,6 +307,7 @@ import {
   POWER_LINE_TOOL,
   POWER_PLACE_TOOL,
   advanceUtilityDays,
+  powerAhead,
   powerTomorrow,
   startJoinedPlants,
   type UtilityRecord,
@@ -419,7 +421,7 @@ import { SupplyPanel, type SupplyView } from './SupplyPanel';
 import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
 import { mapTargetAt } from '../engine/mapTarget';
 import { officeWaitSentence, type Sentence } from '../engine/lotReason';
-import { endSentence, say } from './sentence';
+import { dateText, endSentence, say } from './sentence';
 import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
 import { WarningNotice } from './WarningNotice';
@@ -440,6 +442,7 @@ import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
 import { CityPanel } from './CityPanel';
+import { CalendarPanel } from './CalendarPanel';
 import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
 import { Ticker } from './Ticker';
@@ -1414,13 +1417,13 @@ export function GameScreen({
     if (changes.length === 0) return;
     syncWeather();
     const last = changes[changes.length - 1];
-    // Snow is said a day before it falls. When it would leave the city short, the warning card says it instead.
-    const next = powerTomorrow(world, weatherDay);
-    const enough = next.made >= next.need;
-    if (next.colder && next.needNow && enough) {
-      showToast(t('weather.snowTomorrow', { now: Math.ceil(next.needNow), need: Math.ceil(next.need), made: Math.floor(next.made) }));
+    // A snow spell is said two days before it begins. When it would leave the city short, the warning card says it instead.
+    const next = powerAhead(world, weatherDay, 2);
+    if (next.weather === 'snow' && next.colder && next.needNow > 0 && next.made >= next.need && powerAhead(world, weatherDay, 1).weather !== 'snow') {
+      showToast(t('weather.snowAhead', { more: Math.max(1, Math.ceil(next.need - next.needNow)), spare: Math.floor(next.made - next.needNow) }));
       return;
     }
+    if (!last.newSeason && last.from === last.to) return;
     // Everyday weather asks nothing of the player, so it goes to the list, not in the way (126).
     smallNews(
       last.newSeason
@@ -6250,7 +6253,7 @@ export function GameScreen({
   const strokeNeed = preview?.result.zone && !preview.result.zone.deleting && preview.result.allowed ? { value: preview.result.zone.value, cells: preview.result.zone.cells } : null;
   const people = populationReport(world);
   const layerViewOpen = layerId ? layerView(world, layerId) : null;
-  const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
+  const today = dateOf(world, clock.day);
   const terrainArmed = armedTool && isTerrainTool(armedTool) ? armedTool : null;
   /** The pill's small side view: shown once the plan reports a cut, a fill or a real grade. */
   const roadInfo = preview?.result.road;
@@ -6402,8 +6405,17 @@ export function GameScreen({
         <div className="city-card" data-testid="city-card">
           <strong data-testid="city-name" title={world.meta.cityName}>{world.meta.cityName}</strong>
           <div className="city-date">
-            <span data-testid="year">{t('hud.year', { year })}</span>
-            <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+            <button
+              type="button"
+              className={`date-button ${today.season}`}
+              data-testid="date"
+              aria-expanded={openPanel === 'calendar'}
+              title={t('calendar.open', { date: dateText(t, today), season: t(`calendar.season.${today.season}`) })}
+              onClick={() => setOpenPanel((previous) => (previous === 'calendar' ? null : 'calendar'))}
+            >
+              <span data-testid="year">{t('calendar.dateYear', { date: dateText(t, today, true), year: today.year })}</span>
+              <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+            </button>
           </div>
           {/* The stage ladder (P-7.4): where the city is and how far to the next milestone. */}
           <div
@@ -6889,6 +6901,8 @@ export function GameScreen({
           formatMoney={formatMoney}
           onClose={() => setOpenPanel(null)}
         />
+      ) : openPanel === 'calendar' ? (
+        <CalendarPanel world={world} day={clock.day} onClose={() => setOpenPanel(null)} />
       ) : openPanel === 'quests' ? (
         <QuestsPanel report={questsReport(world, clock.day)} formatMoney={formatMoney} onClose={() => setOpenPanel(null)} />
       ) : openPanel === 'city' && cityView ? (

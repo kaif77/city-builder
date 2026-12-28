@@ -1,5 +1,5 @@
 {
-  "_note": "seasons-weather.md §19, approved 2026-11-19. `states` is that approved table exactly: solar and wind multiply a plant's output, `traffic` is the fraction of normal road capacity (rain −5 %, snow −20 %, fog −10 %, storm −15 %), `pollution` halves air pollution in rain, `fire` is a multiplier on the spread chance (storm −50 %), `tourism` reads −10 % in fog, and `heating` raises power demand by 10 % in snow. `climates` are the roll weights per map climate; a state with weight 0 can never roll there (no snow in the tropics).",
+  "_note": "seasons-weather.md §19, approved 2026-11-19. `states` is that approved table exactly: solar and wind multiply a plant's output, `traffic` is the fraction of normal road capacity (rain −5 %, snow −20 %, fog −10 %, storm −15 %), `pollution` halves air pollution in rain, `fire` is a multiplier on the spread chance (storm −50 %), `tourism` reads −10 % in fog, and `heating` raises power demand by 10 % in snow. `climates` are the roll weights per map climate; snow is not rolled, it comes in spells.",
   "seasons": ["spring", "summer", "autumn", "winter"],
   "months": {
     "1": "winter",
@@ -14,6 +14,30 @@
     "10": "autumn",
     "11": "autumn",
     "12": "winter"
+  },
+  "_calendar": "seasons-weather.md §22, PROPOSED 2026-12-29. `newCity.startDayOfYear` 60 is 1 March (day 1 is 1 January, no leap years); a city saved before this counts from 1 January, as it always did. `forecast`: days shown, how many of them are certain, and how often a \"likely\" day turns out different. `snowSpells`: how many spells a winter has and how many days each lasts; a map with 0 never sees snow. `seasonWeights` multiply the roll weights below, `seasonEffects` multiply the effect of the weather itself.",
+  "monthDays": [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31],
+  "newCity": { "startDayOfYear": 60 },
+  "forecast": { "days": 5, "certain": 3, "wrongChance": { "4": 0.15, "5": 0.25 } },
+  "snowSpells": {
+    "days": { "min": 2, "max": 4 },
+    "perWinter": {
+      "cold": { "min": 5, "max": 6 },
+      "temperate": { "min": 3, "max": 4 },
+      "tropical": { "min": 0, "max": 0 }
+    }
+  },
+  "seasonWeights": {
+    "spring": { "rain": 2 },
+    "summer": { "clear": 1.5, "fog": 0 },
+    "autumn": { "storm": 2, "fog": 3 },
+    "winter": {}
+  },
+  "seasonEffects": {
+    "spring": {},
+    "summer": { "solar": 1.1, "tourism": 1.1 },
+    "autumn": {},
+    "winter": { "solar": 0.85 }
   },
   "changeHours": { "min": 6, "max": 24 },
   "toughEffect": 1.25,
@@ -38,9 +62,9 @@
     "winter": "weather.season.winter"
   },
   "climates": {
-    "cold": { "clear": 2, "cloudy": 3, "rain": 2, "snow": 4, "fog": 1, "storm": 1 },
-    "temperate": { "clear": 4, "cloudy": 3, "rain": 3, "snow": 1, "fog": 1, "storm": 1 },
-    "tropical": { "clear": 5, "cloudy": 2, "rain": 4, "snow": 0, "fog": 0, "storm": 2 }
+    "cold": { "clear": 2, "cloudy": 3, "rain": 2, "fog": 1, "storm": 1 },
+    "temperate": { "clear": 4, "cloudy": 3, "rain": 3, "fog": 1, "storm": 1 },
+    "tropical": { "clear": 5, "cloudy": 2, "rain": 4, "fog": 0, "storm": 2 }
   },
   "mapClimate": {
     "green-valley": "temperate",

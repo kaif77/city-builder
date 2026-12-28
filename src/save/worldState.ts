@@ -141,6 +141,7 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
       styleId: world.meta.styleId,
       difficulty: world.meta.difficulty,
       startYear: world.meta.startYear,
+      ...(world.meta.calendarOffset ? { calendarOffset: world.meta.calendarOffset } : {}),
     },
     world: {
       seed: world.meta.seed,
@@ -278,6 +279,8 @@ export function worldFromSave(save: SaveData): LiveCity {
   world.meta.difficulty = difficulty;
   world.meta.mode = save.meta.mode;
   world.meta.startYear = startYear;
+  const offset = Number(save.meta.calendarOffset ?? 0);
+  world.meta.calendarOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
   world.meta.seed = save.world.seed;
   world.styleId = world.meta.styleId;
 
@@ -298,7 +301,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedDeathcare(world, save.deathcare);
   applySavedEconomy(world, save.budget.economy);
   applySavedFeed(world, save.feed);
-  applySavedWeather(world, save.weather);
+  applySavedWeather(world, save.weather, save.meta.day);
   applySavedTourism(world, save.tourism);
   applySavedIndustry(world, save.industry);
   applySavedTrade(world, save.trade);

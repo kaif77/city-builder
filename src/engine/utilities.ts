@@ -13,7 +13,7 @@ import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
-import { possibleWeather, weatherEffectsOf, weatherOf, weatherTomorrow, type WeatherId } from './weather';
+import { possibleWeather, weatherEffectsOf, weatherOf, weatherAhead, type WeatherId, type WeatherState } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
 import { redoCheck } from './redoCheck';
 
@@ -729,9 +729,17 @@ export interface PowerForecast {
   colder: boolean;
 }
 
-/** Tomorrow's power in tomorrow's weather, for the city as it stands (play-test 20k: 120). */
+/** The power of a coming day in that day's weather, for the city as it stands (play-test 20k: 120). */
+export function powerAhead(world: TerrainWorld, day: number, ahead: number): PowerForecast {
+  return powerUnderWeather(world, weatherAhead(world, day, ahead));
+}
+
 export function powerTomorrow(world: TerrainWorld, day: number): PowerForecast {
-  const next = weatherTomorrow(world, day);
+  return powerAhead(world, day, 1);
+}
+
+/** What the city would need and make under one weather. */
+export function powerUnderWeather(world: TerrainWorld, next: WeatherState): PowerForecast {
   const sky = weatherEffectsOf(next);
   const today = weatherEffectsOf(weatherOf(world));
   const needNow = solveUtilities(world).power.demand;

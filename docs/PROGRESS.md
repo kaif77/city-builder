@@ -7,6 +7,9 @@
   (the speed tests run alone now), build, browser sets phase5 and phase8 (13 passed). Numbers: `docs/reviews/speed-baseline.md`.
 - **Added (1b), who a service building would cover: done.** The label counts them, their homes light up, and the Services list and the card say why a building
   serves nobody, with a fix button. Tests: `whoServed.test.ts`, `approved-designs.spec.ts` (1440 and 375 px).
+- **Part 2, seasons: done.** A real date from 1 March, a calendar, a 5-day forecast that says what it means, a power warning up to 3 days ahead, snow in spells,
+  seasons that differ, own weather in each city. Tests: `calendar.test.ts` and others; all 2,982 unit tests, lint, `tsc -b`, build; browser at 1440 and 375 px.
+  Not played: a whole winter by hand.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

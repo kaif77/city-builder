@@ -1,3 +1,4 @@
+import { calendarDay } from './weather';
 import balance from '../data/balance.json';
 import type { Demand } from './buildings';
 import type { ModeId, TerrainWorld } from './world';
@@ -54,7 +55,7 @@ const DEMAND_NAME: Record<string, string> = {
 
 /** The calendar year a day falls in (the same sum the HUD's year is made from). */
 export function chronicleYear(world: TerrainWorld, day: number): number {
-  return world.meta.startYear + Math.floor((day - 1) / balance.time.daysPerYear);
+  return world.meta.startYear + Math.floor((calendarDay(world, day) - 1) / balance.time.daysPerYear);
 }
 
 /** The chronicle block of a world, made on first use so an older save needs no migration step. */

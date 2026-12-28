@@ -17,6 +17,8 @@ import {
   weatherEffectsOf,
   weatherOf,
   weatherToSave,
+  type Season,
+  type WeatherId,
   type WeatherState,
 } from './weather';
 import { flatWorld } from '../test/worlds';
@@ -32,10 +34,11 @@ function state(overrides: Partial<WeatherState> = {}): WeatherState {
 }
 
 describe('the season follows the game calendar (§2, owner answer: calendar month)', () => {
-  it('a 365-day year is twelve months of about thirty days', () => {
+  // Until 2026-12-29 every month had 30 days; the approved calendar shows real dates.
+  it('a 365-day year is twelve months of their real length', () => {
     expect(monthOf(1)).toBe(1);
-    expect(monthOf(30)).toBe(1);
-    expect(monthOf(31)).toBe(2);
+    expect(monthOf(31)).toBe(1);
+    expect(monthOf(32)).toBe(2);
     expect(monthOf(365)).toBe(12);
     expect(monthOf(366)).toBe(1);
   });
@@ -87,14 +90,24 @@ describe('the weather roll (§2, §20)', () => {
     }
   });
 
-  it('snow needs winter even in a temperate climate', () => {
-    for (let seed = 1; seed < 80; seed += 1) {
-      expect(rollWeather(state({ climate: 'temperate', seed, season: 'summer' })).state).not.toBe('snow');
+  // Since 2026-12-29 snow is planned in spells (below); a roll never brings a single odd day of it.
+  it('a roll never brings snow, in any season', () => {
+    for (const season of SEASONS) {
+      for (let seed = 1; seed < 80; seed += 1) expect(rollWeather(state({ climate: 'cold', seed, season })).state).not.toBe('snow');
     }
-    const winterSnows = Array.from({ length: 80 }, (_, index) =>
-      rollWeather(state({ climate: 'temperate', seed: index + 1, season: 'winter' })).state,
-    );
-    expect(winterSnows).toContain('snow');
+  });
+
+  it('spring has more rain, autumn more storms and fog, and summer more sun and no fog', () => {
+    const share = (season: Season, id: WeatherId) => {
+      let hits = 0;
+      for (let seed = 1; seed <= 3000; seed += 1) if (rollWeather(state({ seed: seed * 7919, season })).state === id) hits += 1;
+      return hits / 3000;
+    };
+    expect(share('spring', 'rain')).toBeGreaterThan(share('winter', 'rain') * 1.3);
+    expect(share('autumn', 'storm')).toBeGreaterThan(share('winter', 'storm') * 1.2);
+    expect(share('autumn', 'fog')).toBeGreaterThan(share('winter', 'fog') * 1.5);
+    expect(share('summer', 'clear')).toBeGreaterThan(share('winter', 'clear') * 1.2);
+    expect(share('summer', 'fog')).toBe(0);
   });
 
   it('waits 6 to 24 game hours, and the same seed gives the same roll', () => {
@@ -118,8 +131,15 @@ describe('the approved effects table (§19)', () => {
       storm: { solar: 0.1, wind: 1.4, traffic: 0.85, pollution: 1.0, tourism: 1.0, fire: 0.5, heating: 1.0 },
     } as const;
     for (const id of WEATHER_STATES) {
-      expect(weatherEffectsOf(state({ state: id }))).toEqual(expected[id]);
+      // Spring and autumn add nothing of their own, so the table shows as it is.
+      expect(weatherEffectsOf(state({ state: id, season: 'spring' }))).toEqual(expected[id]);
+      expect(weatherEffectsOf(state({ state: id, season: 'autumn' }))).toEqual(expected[id]);
     }
+  });
+
+  it('summer brings more sun and visitors, winter a low sun', () => {
+    expect(weatherEffectsOf(state({ season: 'summer' }))).toMatchObject({ solar: 1.1, tourism: 1.1, heating: 1 });
+    expect(weatherEffectsOf(state({ season: 'winter' }))).toMatchObject({ solar: 0.85, tourism: 1, heating: 1 });
   });
 
   it('the cosmetics switch leaves every multiplier at 1', () => {
@@ -148,7 +168,8 @@ describe('the day tick (§20, owner answer: the roll follows the calendar)', () 
     expect(changes.some((change) => change.newSeason)).toBe(true);
   });
 
-  it('rolls when the hours run out, and only once for a week skipped at once', () => {
+  // Until 2026-12-29 a skipped week rolled once; now each day is worked out, so a shown forecast comes true.
+  it('rolls when the hours run out, and once for each day of a week skipped at once', () => {
     const world = flatWorld();
     world.weather = state({ season: seasonOfDay(1), hoursLeft: 6, auto: true, seed: 3 });
     const changes = advanceWeatherDays(world, 1, 1);
@@ -159,7 +180,7 @@ describe('the day tick (§20, owner answer: the roll follows the calendar)', () 
     const skipped = flatWorld();
     skipped.weather = state({ hoursLeft: 6, auto: true, seed: 3 });
     const many = advanceWeatherDays(skipped, 7, 7);
-    expect(many.filter((change) => !change.newSeason)).toHaveLength(1);
+    expect(many.filter((change) => !change.newSeason)).toHaveLength(7);
   });
 
   it('does nothing on its own while auto is off', () => {

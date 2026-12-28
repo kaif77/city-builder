@@ -16,6 +16,14 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 1b | What does a service building held over the map say? | How many people (or pupils of its level) it would serve who have nobody now, and how many it would only take over. Their homes light up: strong yellow for new, pale for already served. | One number answers "is this a good spot". | `src/engine/whoServed.ts` |
 | 1b | Which reasons are given, and how many? | The main one first and at most one more, each with a button where the game can help: road, power, water, funding. | More than two is a wall of text. When the cause is not known, nothing is claimed. | `whoServed.ts`, texts `service.why.*` |
 | 1b | How often is it worked out? | Only when the pointer enters a new tile: 11 to 14 ms in a city of 50,000. | It must not slow the picture. | `GameScreen.tsx` |
+| 2 | Do months have 30 days or their real length? | Real length, no leap years. | The design says "18 February" for Day 49, and that is the real calendar. | `weather.json → monthDays` |
+| 2 | How often does it snow? | 3 or 4 spells of 2 to 4 days each winter; 5 or 6 on a cold map; never on a tropical one. | "A few times each winter", and enough to plan for. | `weather.json → snowSpells` |
+| 2 | How sure is the forecast? | Days 1 to 3 always come true. Day 4 is wrong 15 % and day 5 25 % of the time, and says "likely". | A promise must hold; "likely" must mean something. | `weather.json → forecast` |
+| 2 | Is there time to build a plant after the warning? | Yes. Every plant takes one day and the warning comes up to three days before, so no quicker way is suggested. | Checked in the data. | `power.json → constructionDays` |
+| 2 | What does each season ask for? | Spring: twice the rain. Summer: more clear days, no fog, 10 % more sun power and visitors. Autumn: twice the storms, three times the fog. Winter: snow, and 15 % less sun power. | Small enough never to ruin a city. | `weather.json → seasonWeights, seasonEffects` |
+| 2 | Is everyone's Daily Challenge weather the same? | Yes, it comes from the date. All other new cities differ. | A shared challenge must be fair. | `LoadingScreen.tsx` |
+| 2 | What does the calendar list as coming? | The next season, last loan payments, the day the cemeteries fill ("about"), a scenario deadline. | These are the dates the game really knows. | `src/engine/calendar.ts` |
+| 2 | What happens in skipped days? | Each day is worked out in turn; before, a skipped week rolled once. | The forecast must come true. One older test was changed to the new rule. | `src/engine/weather.ts` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
@@ -103,7 +111,7 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 7 | Messages keep their place while they are read, but look for it afresh when the window changes size. | They stayed a third of the way down after a phone was turned. | `MessageStack.tsx` |
 
 
-## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
+## 2026-12-28 — Seasons you can plan for (built 2026-12-29, unreviewed)
 
 Owner request: snow falls from time to time and there is no calendar. The game knows the month and season, and snow falls only in
 December, January and February, but the player sees only a day number. In the play-test the first snow (Day 49) left 31 buildings

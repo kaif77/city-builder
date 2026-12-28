@@ -7228,3 +7228,100 @@ button.demand-bar[aria-expanded='true'] {
     flex: 1 1 100%;
   }
 }
+
+/* The date and the calendar. */
+.date-button {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0 0.3rem;
+  margin-left: -0.3rem;
+  border: 0;
+  border-left: 3px solid var(--season, #7fae5a);
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  white-space: nowrap;
+}
+.date-button:hover,
+.date-button[aria-expanded='true'] {
+  background: rgba(35, 48, 58, 0.09);
+}
+.spring {
+  --season: #7fae5a;
+}
+.summer {
+  --season: #e0b13c;
+}
+.autumn {
+  --season: #c4713a;
+}
+.winter {
+  --season: #6f9cc0;
+}
+.calendar-panel {
+  width: min(96vw, 560px);
+}
+.calendar-panel h3 {
+  margin: 0.7rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+.calendar-year,
+.calendar-forecast,
+.calendar-coming {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.calendar-year {
+  margin-top: 0.45rem;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+.calendar-month {
+  padding: 0.3rem 0;
+  text-align: center;
+  font-size: 0.75rem;
+  border-top: 4px solid var(--season);
+  background: rgba(35, 48, 58, 0.05);
+}
+.calendar-month.now {
+  font-weight: 800;
+  background: var(--ink);
+  color: var(--paper);
+}
+.calendar-forecast li {
+  display: grid;
+  grid-template-columns: 1.9rem 5.2rem 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.calendar-forecast li.short {
+  background: rgba(178, 58, 44, 0.12);
+}
+.calendar-forecast small {
+  color: var(--ink-soft);
+}
+.forecast-when {
+  display: flex;
+  flex-direction: column;
+}
+.weather-picture {
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: #4c6a80;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.weather-picture.clear {
+  stroke: #a87812;
+}
+.calendar-coming li {
+  padding: 0.25rem 0;
+  font-size: 0.88rem;
+}

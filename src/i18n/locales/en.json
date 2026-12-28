@@ -500,7 +500,7 @@
       "autumn": "Autumn",
       "winter": "Winter"
     },
-    "snowTomorrow": "Snow is coming tomorrow. Power use will go from {now} to about {need} MW, and you make {made} MW."
+    "snowAhead": "Snow in 2 days. Your buildings will need about {more} MW more, and you have {spare} MW spare."
   },
   "audio": {
     "muted": "Sound off",
@@ -3738,6 +3738,55 @@
       "none": "Nobody is ill today."
     }
   },
+  "calendar": {
+    "date": "{day} {month}",
+    "dateYear": "{date} {year}",
+    "open": "{date}, {season}. Open the calendar and the forecast.",
+    "today": "{date} {year}, {season}",
+    "season": { "spring": "spring", "summer": "summer", "autumn": "autumn", "winter": "winter" },
+    "dayOfCity": "Day {day} of your city",
+    "now": "today: {weather}",
+    "year": "The months and seasons of the year",
+    "forecast": "The next 5 days",
+    "tomorrow": "Tomorrow",
+    "inDays": "In {n} days",
+    "sure": "{weather}.",
+    "likely": "{weather}, likely.",
+    "fixed": "The weather stays as you set it. Switch on \"Changes on its own\" in the Time menu to get a forecast.",
+    "exact": "{date}:",
+    "about": "About {date}:",
+    "means": {
+      "clear": "A good day for solar farms.",
+      "cloudy": "Solar farms make half.",
+      "rain": "It clears half the smoke. Roads are a little slower.",
+      "snow": "Roads are slower, and buildings need more power.",
+      "fog": "Wind turbines make less, and fewer visitors come.",
+      "storm": "Wind turbines make more, solar farms almost nothing.",
+      "cold": "Buildings need about {more} MW more, and you have {spare} MW spare. Roads are slower.",
+      "short": "Not enough power: {need} MW needed, {made} MW made. Build a plant before then.",
+      "lookOnly": "Only a look: weather effects are off."
+    },
+    "coming": {
+      "title": "What is coming",
+      "season": {
+        "spring": "Spring begins. Rain often clears the smoke.",
+        "summer": "Summer begins. More sun for solar farms, and more visitors.",
+        "autumn": "Autumn begins. Expect storms and fog.",
+        "winter": "Winter begins. Snow comes a few times, so keep some power spare."
+      },
+      "loan": "Last payment of the {loan}, {daily} a day until then.",
+      "cemetery": "The cemeteries are full: {free} plots are left now.",
+      "scenario": "Last day for \"{name}\"."
+    },
+    "month": {
+      "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June",
+      "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December"
+    },
+    "short": {
+      "1": "Jan", "2": "Feb", "3": "Mar", "4": "Apr", "5": "May", "6": "Jun",
+      "7": "Jul", "8": "Aug", "9": "Sep", "10": "Oct", "11": "Nov", "12": "Dec"
+    }
+  },
   "warn": {
     "plantNoRoad": {
       "one": "{name} is finished but no road touches it, so it cannot run.",
@@ -3746,6 +3795,10 @@
     "powerTomorrow": {
       "cold": "{weather} tomorrow. Power use will go from {now} to about {need} MW, and you make {made} MW. Add {add} MW more today or some buildings go dark.",
       "dark": "{weather} tomorrow. Your plants will make only {made} MW, and {need} MW is needed. Add {add} MW more today or some buildings go dark."
+    },
+    "powerAhead": {
+      "cold": "{weather} in {days} days. Power use will go from {now} to about {need} MW, and you make {made} MW. Add {add} MW more before then or some buildings go dark.",
+      "dark": "{weather} in {days} days. Your plants will make only {made} MW, and {need} MW is needed. Add {add} MW more before then or some buildings go dark."
     },
     "road": {
       "near": "{road} is nearly full: {cars} of {room} cars an hour at its busiest spot. Past that, drives to work get much longer.",

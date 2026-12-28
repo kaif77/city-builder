@@ -47,6 +47,8 @@ export interface SaveMeta {
   difficulty?: DifficultyId;
   /** The year the city starts in (Phase 14; absent before it). */
   startYear?: number;
+  /** Days of the calendar before Day 1 (seasons-weather §22; absent in cities that began on 1 January). */
+  calendarOffset?: number;
 }
 
 /**

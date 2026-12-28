@@ -9,8 +9,8 @@ import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
 import { serviceCard } from './services';
 import { trafficReport } from './traffic';
-import { powerTomorrow, solveUtilities, type UtilityCategoryId } from './utilities';
-import { weatherEffectsOf, weatherOf } from './weather';
+import { powerAhead, solveUtilities, type UtilityCategoryId } from './utilities';
+import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
 export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'noCemetery';
@@ -106,14 +106,20 @@ function emptyingWarning(world: TerrainWorld): CityWarning | null {
 /** Tomorrow's weather asks for more power than the plants make (play-test 20k: 120). */
 function powerWarning(world: TerrainWorld, day: number): CityWarning | null {
   if (!world.utilities.some((record) => record.categoryId === 'power' && record.state === 'running')) return null;
-  const next = powerTomorrow(world, day);
   const report = solveUtilities(world).power;
-  if (next.need <= next.made + 1e-9 || report.demand > report.supply + 1e-9) return null;
+  if (report.demand > report.supply + 1e-9) return null;
+  // Only the certain days: a "likely" day must not cry wolf. Every plant takes a day to build, so there is time.
+  const ahead = [1, 2, 3].filter((days) => days <= FORECAST.certain).find((days) => {
+    const then = powerAhead(world, day, days);
+    return then.need > then.made + 1e-9;
+  });
+  if (!ahead) return null;
+  const next = powerAhead(world, day, ahead);
   return {
     id: 'coldTomorrow',
     level: 'now',
-    key: next.colder ? 'warn.powerTomorrow.cold' : 'warn.powerTomorrow.dark',
-    vars: { need: Math.ceil(next.need), now: Math.ceil(next.needNow), made: Math.floor(next.made), add: Math.max(1, Math.ceil(next.need - next.made)) },
+    key: `warn.${ahead === 1 ? 'powerTomorrow' : 'powerAhead'}.${next.colder ? 'cold' : 'dark'}`,
+    vars: { days: ahead, need: Math.ceil(next.need), now: Math.ceil(next.needNow), made: Math.floor(next.made), add: Math.max(1, Math.ceil(next.need - next.made)) },
     names: { weather: `weather.state.${next.weather}` },
     spot: null,
     fix: { panel: 'utilities', tab: 'power' },
