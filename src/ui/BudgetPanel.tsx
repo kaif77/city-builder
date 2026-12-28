@@ -605,6 +605,9 @@ export function BudgetPanel({
                   >
                     {t(row.on ? 'bank.policies.on' : 'bank.policies.off')}
                   </button>
+                  <span className="policy-effect" data-testid={`policy-effect-${row.id}`}>
+                    {t(row.effect.key, row.effect.vars)}
+                  </span>
                   <span className="policy-cost" data-testid={`policy-cost-${row.id}`}>
                     {row.costPerDay > 0
                       ? t('bank.perDay', { amount: formatMoney(row.costPerDay) })
@@ -651,6 +654,9 @@ export function BudgetPanel({
                   >
                     {t('bank.policies.use')}
                   </button>
+                  <span className="policy-effect" data-testid={`decree-effect-${row.id}`}>
+                    {t(row.effect.key, row.effect.vars)}
+                  </span>
                   <span className="policy-cost" data-testid={`decree-cost-${row.id}`}>
                     {row.costOnce > 0
                       ? t('bank.policies.once', { amount: formatMoney(row.costOnce) })

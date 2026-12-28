@@ -133,6 +133,18 @@ export function policyEffects(world: TerrainWorld): PolicyEffectTotals {
   return { approval: round2(approval), taxPoints: round2(taxPoints), garbagePercent: round2(garbagePercent) };
 }
 
+/** The percentage one of the city's own policies adds to something, 0 while it is off. */
+export function cityPolicyPercent(world: TerrainWorld, id: string, effect: keyof PolicyEffects): number {
+  return world.economy.policies.city.includes(id) ? (policyDef(id)?.effects[effect] ?? 0) : 0;
+}
+
+/** The numbers a policy's own sentence needs: its effects without their sign, and a decree's days. */
+export function policyEffectVars(def: PolicyDef): Record<string, number> {
+  const vars: Record<string, number> = { days: DECREE_DAYS, cooldown: POLICY_COOLDOWN_DAYS };
+  for (const [name, value] of Object.entries(def.effects)) vars[name] = Math.abs(value ?? 0);
+  return vars;
+}
+
 /** The flat approval points the city's policies and running decrees are worth (P-5.4 folds it in). */
 export function policyApproval(world: TerrainWorld): number {
   return policyEffects(world).approval;
@@ -327,6 +339,8 @@ export interface PolicyRowView {
   id: string;
   nameKey: string;
   descriptionKey: string;
+  /** What it does, in numbers. */
+  effect: { key: string; vars: Record<string, number> };
   costPerDay: number;
   on: boolean;
   built: boolean;
@@ -342,6 +356,8 @@ export interface DecreeView {
   id: string;
   nameKey: string;
   descriptionKey: string;
+  /** What it does, in numbers. */
+  effect: { key: string; vars: Record<string, number> };
   costOnce: number;
   built: boolean;
   laterKey?: string;
@@ -374,6 +390,7 @@ export function policiesReport(world: TerrainWorld, day: number): PoliciesReport
       id: def.id,
       nameKey: def.nameKey,
       descriptionKey: def.descriptionKey,
+      effect: { key: `policy.${def.id}.effect`, vars: policyEffectVars(def) },
       costPerDay: def.costPerDay,
       on: policyOn(world, def.id),
       built: def.built,
@@ -392,6 +409,7 @@ export function policiesReport(world: TerrainWorld, day: number): PoliciesReport
         id: def.id,
         nameKey: def.nameKey,
         descriptionKey: def.descriptionKey,
+        effect: { key: `policy.${def.id}.effect`, vars: policyEffectVars(def) },
         costOnce: def.costOnce,
         built: def.built,
         laterKey: def.laterKey,

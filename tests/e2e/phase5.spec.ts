@@ -300,7 +300,7 @@ test.describe('Phase 5 — the money close', () => {
     await expect(page.getByTestId('policy-row-recycling')).toBeVisible();
     // A city of nobody cannot afford the population the policy needs.
     await expect(page.getByTestId('policy-locked-recycling')).toContainText('2000 residents');
-    await expect(page.getByTestId('policy-later-smokeDetectors')).toContainText('emergency services');
+    await expect(page.getByTestId('policy-effect-smokeDetectors')).toContainText('fewer fires');
     await expect(page.getByTestId('decree-ready-cleanupDay')).toContainText('Ready to use');
 
     // Cleanup Day is paid once, at the moment it is used.

@@ -277,7 +277,8 @@
       "reposts": 2,
       "textKey": "feed.post.dailyProfit",
       "vars": [
-        "amount"
+        "amount",
+        "day"
       ]
     },
     {
@@ -292,7 +293,8 @@
       "reposts": 4,
       "textKey": "feed.post.dailyLoss",
       "vars": [
-        "amount"
+        "amount",
+        "day"
       ]
     },
     {
@@ -305,7 +307,8 @@
       "reposts": 14,
       "textKey": "feed.post.stageChange",
       "vars": [
-        "stage"
+        "stage",
+        "city"
       ]
     },
     {
@@ -335,6 +338,21 @@
       ]
     },
     {
+      "id": "approvalDropCause",
+      "persona": "citizen_dot",
+      "trigger": "approvalDrop",
+      "variant": "cause",
+      "severity": 1,
+      "cooldownDays": 7,
+      "likes": 16,
+      "reposts": 5,
+      "textKey": "feed.post.approvalDropCause",
+      "vars": [
+        "n",
+        "cause"
+      ]
+    },
+    {
       "id": "unemployment",
       "persona": "citizen_tess",
       "trigger": "unemployment",
@@ -344,7 +362,8 @@
       "reposts": 5,
       "textKey": "feed.post.unemployment",
       "vars": [
-        "n"
+        "n",
+        "place"
       ]
     },
     {
@@ -370,7 +389,9 @@
       "reposts": 2,
       "textKey": "feed.post.schooling",
       "vars": [
-        "n"
+        "n",
+        "total",
+        "school"
       ]
     },
     {
@@ -610,7 +631,11 @@
       ],
       "likes": 18,
       "reposts": 3,
-      "textKey": "feed.post.achievement"
+      "textKey": "feed.post.achievement",
+      "vars": [
+        "badge",
+        "what"
+      ]
     }
   ]
 }

@@ -11,6 +11,8 @@ export interface ClockState {
   minutesPerDay: number;
   cycleOn: boolean;
   fixedPreset: DayPreset | null;
+  /** The speed the Pause key goes back to. Only set while the clock stands still; never saved. */
+  resumeSpeed?: Speed;
 }
 
 const TIME = balance.time;
@@ -67,6 +69,12 @@ export function shouldClockRun(paused: boolean, menuOpen: boolean, pauseInMenus:
 
 export function setSpeed(state: ClockState, speed: Speed): ClockState {
   return { ...state, speed };
+}
+
+/** The Pause key: stop the clock, or run it again at the speed it had. */
+export function togglePause(state: ClockState): ClockState {
+  if (state.speed === 0) return { ...state, speed: state.resumeSpeed || 1, resumeSpeed: undefined };
+  return { ...state, speed: 0, resumeSpeed: state.speed };
 }
 
 export function setMinutesPerDay(state: ClockState, value: number): ClockState {

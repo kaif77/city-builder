@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { cityCoverage } from '../engine/services';
+import { cityCoverage, schoolLines } from '../engine/services';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { ServicesPanel } from './ServicesPanel';
@@ -47,6 +47,7 @@ function panelProps(world: ReturnType<typeof worldWithPark>) {
     residents: 0,
     money: 50_000,
     report: cityCoverage(world),
+    schools: schoolLines(world, cityCoverage(world)),
     records: world.services,
     liveLabel: '',
     liveAllowed: null,

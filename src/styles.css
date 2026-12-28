@@ -2744,6 +2744,12 @@ button.speed.active:focus-visible {
   opacity: 0.85;
 }
 
+.policy-effect {
+  grid-column: 1 / -1;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
 .policy-note {
   grid-area: note;
   font-size: 0.74rem;
@@ -2936,6 +2942,15 @@ button.speed.active:focus-visible {
 
 /* Phase 6, P-6.3: the Services panel's list of placed buildings and the inspector.
    The rows are a list of buttons, so the list can be tapped on a phone. */
+.service-schools {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
 .service-list {
   list-style: none;
   margin: 0.45rem 0 0;

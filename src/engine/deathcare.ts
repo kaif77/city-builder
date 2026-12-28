@@ -1,3 +1,4 @@
+import { findByBuilding, findById } from './lookup';
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
 import {
@@ -56,7 +57,7 @@ export function deathsFor(residents: number, days: number, carried: number): { d
 
 /** A home record, made on demand. */
 function waitingOf(world: TerrainWorld, buildingId: string): DeathWaiting | undefined {
-  return world.deathcare.find((record) => record.buildingId === buildingId);
+  return findByBuilding(world.deathcare, buildingId);
 }
 
 function touchWaiting(world: TerrainWorld): void {
@@ -263,7 +264,7 @@ export function advanceDeathcareDays(
       const before = waiting.uncoveredDays;
       waiting.uncoveredDays += days;
       if (before < DEATHCARE.uncollectedDays && waiting.uncoveredDays >= DEATHCARE.uncollectedDays) {
-        const building = world.buildings.find((item) => item.id === waiting.buildingId);
+        const building = findById(world.buildings, waiting.buildingId);
         if (building) events.uncollected.push(building);
       }
     } else {

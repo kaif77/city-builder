@@ -11,7 +11,7 @@ import {
   type DistrictRecord,
   type TaxZoneId,
 } from '../engine/districts';
-import { POLICY_LIST, type PolicyResult } from '../engine/policies';
+import { POLICY_LIST, policyEffectVars, type PolicyResult } from '../engine/policies';
 import { STYLES, styleUnlocked, type StyleContext } from '../engine/styles';
 import { bindingForAction } from './hotkeys';
 import type { TerrainWorld } from '../engine/world';
@@ -274,6 +274,7 @@ export function DistrictsPanel({
               <button
                 key={def.id}
                 type="button"
+                title={t(`policy.${def.id}.effect`, policyEffectVars(def))}
                 className={on ? 'chip active' : 'chip'}
                 data-testid={`district-policy-${def.id}`}
                 data-locked={!def.built}

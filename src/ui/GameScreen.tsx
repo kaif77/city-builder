@@ -12,6 +12,7 @@ import {
   setPreset,
   setSpeed,
   shouldClockRun,
+  togglePause,
   type ClockState,
   type DayPreset,
   type Speed,
@@ -125,7 +126,9 @@ import { YardPanel } from './YardPanel';
 import { SurfacesPanel } from './SurfacesPanel';
 import { LandmarksPanel } from './LandmarksPanel';
 import { CataloguePanel } from './CataloguePanel';
+import { InfoCard } from './InfoCard';
 import { InspectorPanel } from './InspectorPanel';
+import { toolBelongsTo } from './toolPanels';
 import { advanceIndustryDays, industryReport } from '../engine/industry';
 import {
   acceptDeal,
@@ -201,7 +204,7 @@ import {
 import { hireManager, managerOf, managerReport, managerShortfall, returnManager } from '../engine/manager';
 import { TransportPanel, type TransportTab } from './TransportPanel';
 import { serviceVehicleReport } from '../engine/serviceVehicles';
-import { trafficAdviceKey, trafficReport } from '../engine/traffic';
+import { cityCommuteMinutes, trafficReport } from '../engine/traffic';
 import { JunctionControlCard, type CardArm } from './JunctionControlCard';
 import {
   BUS_STOP_TOOL,
@@ -237,6 +240,7 @@ import {
   SERVICE_PLACE_TOOL,
   advanceServiceDays,
   cityCoverage,
+  schoolLines,
   equipServiceCommand,
   inspectService,
   placeServiceCommand,
@@ -248,7 +252,8 @@ import {
   switchService,
   type ServiceId,
 } from '../engine/services';
-import { approvalOf, approvalReport } from '../engine/approval';
+import { approvalOf, approvalReport, biggestFall, type ApprovalReasonId } from '../engine/approval';
+import { feedFacts } from '../engine/feedFacts';
 import { visibleAdvisors, worriedAdvisors } from '../engine/advisors';
 import { cityGraphs } from '../engine/graphs';
 import { advanceQuests, questsReport } from '../engine/quests';
@@ -277,6 +282,8 @@ import {
   markFeedRead,
   setVerbosity,
   tickerPosts,
+  emitFacts,
+  refreshFeed,
   unreadCount,
   visiblePosts,
   type FeedPost,
@@ -397,7 +404,10 @@ import {
 import { ToolPanel } from './ToolPanel';
 import { CategoryIcon } from './CategoryIcon';
 import { SupplyPanel, type SupplyView } from './SupplyPanel';
-import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, supplyTargetAt, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
+import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
+import { mapTargetAt } from '../engine/mapTarget';
+import { officeWaitSentence } from '../engine/lotReason';
+import { say } from './sentence';
 import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
 import { useTopbarHeight } from './useTopbarHeight';
@@ -628,13 +638,29 @@ export function GameScreen({
   const [supplyView, setSupplyView] = useState<
     { kind: 'checklist' } | { kind: 'plant'; id: string } | { kind: 'building'; id: string; lack?: UtilityCategoryId } | null
   >(null);
+  /** The simple card of a thing with no numbers of its own: a landmark, a bus stop, a decoration. */
+  const [infoTile, setInfoTile] = useState<TileCoord | null>(null);
   /** "Power is nearly full", and which utilities have already said so. */
   const [supplyNotice, setSupplyNotice] = useState<UtilityMeter | null>(null);
   const supplyToldRef = useRef(new Set<UtilityCategoryId>());
   // Any tool panel or armed tool takes the screen back from the utilities card.
   useEffect(() => {
-    if (openPanel || armedTool) setSupplyView(null);
+    if (openPanel || armedTool) {
+      setSupplyView(null);
+      setInfoTile(null);
+    }
   }, [openPanel, armedTool]);
+  useEffect(() => {
+    if (openPanel) setInspectId(null);
+  }, [openPanel]);
+  /** One card at a time: opening one puts every other card away, and `null` closes them all. */
+  const openMapCard = useCallback((tile: TileCoord | null) => {
+    const target = tile ? mapTargetAt(world, tile) : null;
+    setSupplyView(target && (target.type === 'building' || target.type === 'plant') ? { kind: target.type, id: target.id } : null);
+    setInspectId(target?.type === 'service' ? target.id : null);
+    setInfoTile(target?.type === 'info' ? tile : null);
+    if (target) setApprovalOpen(false);
+  }, [world]);
   /** Transport (P-11.4): the open tab, a counter that redraws its numbers, and the new line in hand. */
   const [transportTab, setTransportTab] = useState<TransportTab>('bus');
   const [transportTick, setTransportTick] = useState(0);
@@ -912,7 +938,6 @@ export function GameScreen({
   const lotDayRef = useRef(clockRef.current.day);
   const budgetDayRef = useRef(clockRef.current.day);
   const regionDayRef = useRef(clockRef.current.day);
-  const trafficDayRef = useRef(clockRef.current.day);
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
@@ -920,6 +945,8 @@ export function GameScreen({
   const landDayRef = useRef(clockRef.current.day);
   const progressDayRef = useRef(clockRef.current.day);
   const feedDayRef = useRef(clockRef.current.day);
+  /** Yesterday's approval lines, so a fall can name what fell. */
+  const moodReasonsRef = useRef<Record<ApprovalReasonId, number> | null>(null);
   /** The scenario runner's clock, in game hours (Phase 12). */
   const scenarioHourRef = useRef(clockRef.current.day * 24 + Math.floor(clockRef.current.minute / 60));
   const questDayRef = useRef(clockRef.current.day);
@@ -2038,25 +2065,6 @@ export function GameScreen({
     bumpRegion();
   }, [bumpFeed, bumpRegion, clock.day, clock.minute, showToast, t, world]);
 
-  // Traffic (Phase 11): once a game day the city says when the streets are jammed, or when a
-  // neighbourhood has no way out. The same report the layer and approval read, so the words match.
-  useEffect(() => {
-    const days = clock.day - trafficDayRef.current;
-    if (days <= 0) return;
-    trafficDayRef.current = clock.day;
-    const report = trafficReport(world);
-    const advice = trafficAdviceKey(report);
-    if (report.failedTrips > 0) {
-      emitFeed(world, { trigger: 'disconnected', day: clock.day, minute: clock.minute });
-      bumpFeed();
-    } else if (advice === 'jammed' || advice === 'busy') {
-      // The same line the traffic layer gives, so the post and the card never disagree, and a
-      // single busy cell is not enough to make the city complain.
-      emitFeed(world, { trigger: 'jam', day: clock.day, minute: clock.minute, vars: { n: report.busyCells } });
-      bumpFeed();
-    }
-  }, [bumpFeed, clock.day, clock.minute, world]);
-
   // The money close runs at midnight (budget-taxes §2): taxes in, upkeep out, one post per day. A
   // Sandbox city has no treasury, so `closeDay` returns null and nothing is charged.
   useEffect(() => {
@@ -2085,14 +2093,19 @@ export function GameScreen({
       variant: closed.net >= 0 ? 'profit' : 'loss',
       day: closed.day,
       minute: clock.minute,
-      vars: { amount: formatMoney(Math.abs(closed.net)) },
+      vars: { amount: formatMoney(Math.abs(closed.net)), day: closed.day },
     });
     // A day that lost a real chunk of mood is worth a citizen's word.
     const history = world.economy.history;
     const previousMood = history[history.length - 2]?.approval;
+    const reasons = approvalReport(world).reasons;
+    const cause = moodReasonsRef.current ? biggestFall(moodReasonsRef.current, reasons) : null;
+    moodReasonsRef.current = { ...reasons };
     if (typeof previousMood === 'number' && typeof mood === 'number' && previousMood - mood >= FEED.approvalDropPoints) {
       emitFeed(world, {
         trigger: 'approvalDrop',
+        // The reason that lost the most points names itself; with no clear one the post says so (95).
+        ...(cause ? { variant: 'cause', names: { cause: `approval.line.${cause}` } } : {}),
         day: closed.day,
         minute: clock.minute,
         vars: { n: Math.round(previousMood - mood) },
@@ -2224,7 +2237,7 @@ export function GameScreen({
         trigger: 'stageChange',
         day: clockRef.current.day,
         minute: clockRef.current.minute,
-        vars: { stage: t(events.stage.nameKey) },
+        vars: { stage: t(events.stage.nameKey), city: world.meta.cityName },
       });
       // The same day goes in the chronicle (P-7.5), so the card is not the only record.
       recordStage(world, clockRef.current.day, year, events.stage.nameKey);
@@ -2416,29 +2429,10 @@ export function GameScreen({
       for (const value of world.zones) if (value > 0) zoned += 1;
       if (zoned > 0) emitFeed(world, { trigger: 'firstZone', ...stamp, vars: { n: zoned } });
 
-      const supply = solveUtilities(world);
-      if (supply.missing.power > 0) emitFeed(world, { trigger: 'noPower', ...stamp, vars: { n: supply.missing.power } });
-      if (supply.missing.water > 0) emitFeed(world, { trigger: 'noWater', ...stamp, vars: { n: supply.missing.water } });
-      if (supply.missing.sewage > 0) emitFeed(world, { trigger: 'sewage', ...stamp, vars: { n: supply.missing.sewage } });
-      if (supply.garbage.waiting.length > 0) emitFeed(world, { trigger: 'garbage', ...stamp, vars: { n: supply.garbage.waiting.length } });
-
-      const people = populationReport(world);
-      if (people.employed > 0 && people.commuteMinutes > FEED.commuteReportMinutes) {
-        emitFeed(world, { trigger: 'commute', ...stamp, vars: { n: Math.round(people.commuteMinutes) } });
-      }
-      if (people.unemployed >= FEED.unemployedReportFrom) {
-        emitFeed(world, { trigger: 'unemployment', ...stamp, vars: { n: people.unemployed } });
-      }
-
-      const school = educationReport(world);
-      const pupils = school.byLevel.reduce((sum, level) => sum + level.pupils, 0);
-      const enrolled = school.byLevel.reduce((sum, level) => sum + level.enrolled, 0);
-      const schoolShort =
-        pupils > 0
-        && enrolled < pupils * FEED.missedSchoolShare;
-      if (schoolShort) {
-        emitFeed(world, { trigger: 'schooling', ...stamp, vars: { n: pupils - enrolled } });
-      }
+      // The lasting problems, from the same numbers the panels show.
+      const facts = feedFacts(world, { schools: true });
+      refreshFeed(world, facts);
+      emitFacts(world, facts, stamp);
 
       // Sandbox says once that it has no money talk (owner answer 2026-11-18).
       if (world.meta.mode === 'sandbox') emitFeed(world, { trigger: 'sandboxMoney', ...stamp });
@@ -2453,6 +2447,13 @@ export function GameScreen({
     feedDayRef.current = clock.day;
     runFeedDay(clock.day, clock.minute);
   }, [clock.day, clock.minute, runFeedDay]);
+
+  // Every game hour the headlines are held against the city: a fixed problem leaves at once and the
+  // numbers follow (play-test 64, 88, 122). The schools wait for midnight, when pupils move.
+  const feedHour = Math.floor(clock.minute / 60);
+  useEffect(() => {
+    if (refreshFeed(world, feedFacts(world, { schools: false }))) bumpFeed();
+  }, [bumpFeed, feedHour, world]);
 
   // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
   useEffect(() => {
@@ -2513,6 +2514,7 @@ export function GameScreen({
     landDayRef.current = clockRef.current.day;
     progressDayRef.current = clockRef.current.day;
     feedDayRef.current = clockRef.current.day;
+    moodReasonsRef.current = { ...approvalReport(world).reasons };
     growthDayRef.current = clockRef.current.day + clockRef.current.minute / MINUTES_PER_DAY;
     // A new city's first chronicle line: the day it was founded (P-7.5). An older save gets the
     // same line when it is opened, and a city that already has one is never given a second.
@@ -3819,8 +3821,7 @@ export function GameScreen({
       openCatalogueEntry(entry);
       return;
     }
-    setSupplyView(null);
-    setInspectId(null);
+    openMapCard(null);
     if (kind === 'utility') {
       const card = utilityCard(id);
       if (card) setUtilityCategory(card.categoryId);
@@ -4335,13 +4336,8 @@ export function GameScreen({
     (tile: TileCoord) => {
       const tool = armedRef.current;
       if (!tool) {
-        // With nothing in hand, a click on a building or a plant tells you what it gets or makes.
-        const target = supplyTargetAt(world, tile);
-        if (!target) {
-          setSupplyView(null);
-          return;
-        }
-        setSupplyView({ kind: target.type, id: target.id });
+        // With nothing in hand, a click on anything standing on the map says what it is and does.
+        openMapCard(tile);
         return;
       }
       if (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
@@ -4461,6 +4457,7 @@ export function GameScreen({
       commitUtility,
       junctionOptions,
       openControlCard,
+      openMapCard,
       placeBusStop,
       preview,
       reasonText,
@@ -4606,9 +4603,8 @@ export function GameScreen({
   }, []);
 
   const chooseCategory = useCallback((id: string) => {
-    setSupplyView(null);
+    openMapCard(null);
     setJunctionOpen(null);
-    setInspectId(null);
     setOpenPanel((previous) => (previous === id ? null : id));
     if (id === 'bulldoze') setArmedTool('bulldoze');
     // The road tool is ready as soon as its panel opens, so the hover square shows before any click.
@@ -4670,7 +4666,7 @@ export function GameScreen({
       setArmedTool(PLACE_TOOL);
       refreshPreviewNow();
     }
-  }, [decorTab, refreshPreviewNow, world]);
+  }, [decorTab, openMapCard, refreshPreviewNow, world]);
 
   /** Show me: open the step's panel and pulse its button, never closing a panel that is already open. */
   const showTutorialStep = useCallback(
@@ -4796,39 +4792,30 @@ export function GameScreen({
     refreshPreviewNow();
   }, [refreshPreviewNow]);
 
-  // Closing the Utilities panel puts its tool away, like every other panel's tool.
+  // Closing a panel, or opening another one, puts its tool away: a tool never outlives its panel
+  // (play-test findings 84 and 90). The developer panel arms disasters without the Disasters panel.
   useEffect(() => {
-    if (openPanel !== 'utilities' && (armedTool === POWER_PLACE_TOOL || armedTool === POWER_LINE_TOOL)) {
-      setArmedTool(null);
-      utilityCardRef.current = null;
-      setUtilityCardId(null);
+    if (!armedTool || toolBelongsTo(armedTool, openPanel)) return;
+    if (devOpen && armedTool === DISASTER_TOOL) return;
+    setArmedTool(null);
+    utilityCardRef.current = null;
+    setUtilityCardId(null);
+    serviceCardRef.current = null;
+    setServiceCardId(null);
+  }, [armedTool, devOpen, openPanel]);
+  useEffect(() => {
+    if (openPanel === 'transport') return;
+    setControlCard(null);
+    lineDraftRef.current = [];
+    setLineDraft([]);
+    setLinePicking(false);
+  }, [openPanel]);
+  useEffect(() => {
+    if (openPanel !== 'bulldoze') {
+      setConfirmBox(null);
+      setConfirmTarget(null);
     }
-  }, [openPanel, armedTool]);
-
-  // Closing the Zones panel puts the zone brush away, like every other panel's tool.
-  useEffect(() => {
-    if (openPanel !== 'zones' && isZoneTool(armedTool)) setArmedTool(null);
-    if (openPanel !== 'districts' && armedTool === DISTRICT_TOOL) setArmedTool(null);
-  }, [openPanel, armedTool]);
-
-  // Closing the Transport panel puts its tools and the line in hand away, like every other panel.
-  useEffect(() => {
-    if (
-      openPanel !== 'transport' &&
-      (armedTool === BUS_STOP_TOOL || armedTool === LINE_PICK_TOOL || armedTool === TRAFFIC_CONTROL_TOOL)
-    ) {
-      setArmedTool(null);
-      setControlCard(null);
-      lineDraftRef.current = [];
-      setLineDraft([]);
-      setLinePicking(false);
-    }
-  }, [openPanel, armedTool]);
-
-  // The parks generator belongs to the Services (parks) panel like every other card tool.
-  useEffect(() => {
-    if (openPanel !== 'services' && openPanel !== 'parks' && armedTool === PARK_AREA_TOOL) setArmedTool(null);
-  }, [openPanel, armedTool]);
+  }, [openPanel]);
 
   // The spec asks for R / F brush shortcuts, but plain R and F tilt the camera, so the brushes
   // take Shift+R, Shift+F and Shift+P while the Zones panel is open (DECISIONS 2026-11-16).
@@ -5102,8 +5089,9 @@ export function GameScreen({
         roadDragRef.current = null;
         trailRef.current = null;
         resetArc();
-        if (supplyView) {
+        if (supplyView || infoTile) {
           setSupplyView(null);
+          setInfoTile(null);
           return;
         }
         // The inspector is the topmost thing on screen: Esc puts it away first (P-6.3).
@@ -5138,9 +5126,11 @@ export function GameScreen({
         showToast(t(next.muted ? 'audio.muted' : 'audio.unmuted'));
         return;
       }
+      // The Pause key stops the clock and nothing else, so the player can still look and build.
       if (action === 'system.pause') {
         event.preventDefault();
-        setPaused((value) => !value);
+        if (paused) setPaused(false);
+        else setClock(togglePause);
         return;
       }
       if (action === 'system.undo') {
@@ -5195,6 +5185,7 @@ export function GameScreen({
     openPanel,
     catalogueOpen,
     inspectId,
+    infoTile,
     supplyView,
     manageDistrictStyle,
     paused,
@@ -5286,7 +5277,7 @@ export function GameScreen({
           trigger: 'achievement',
           day: clockRef.current.day,
           minute: clockRef.current.minute,
-          vars: { badge: t(badge.nameKey) },
+          vars: { badge: t(badge.nameKey), what: t(badge.descKey) },
         });
       }
       bumpFeed();
@@ -5738,6 +5729,16 @@ export function GameScreen({
   const serviceReport =
     openPanel === 'services' || openPanel === 'parks' || inspectId ? cityCoverage(world) : null;
   const inspection = inspectId && serviceReport ? inspectService(world, inspectId, serviceReport) : null;
+  const infoTarget = infoTile ? mapTargetAt(world, infoTile) : null;
+  const infoCard = infoTarget?.type === 'info' ? infoTarget : null;
+  // What the office zone still waits for. The schools are solved again only when a day or a building changes.
+  const officeWaitText = useMemo(() => {
+    if (openPanel !== 'zones' || world.meta.mode === 'sandbox') return null;
+    const short = officeWaitSentence(world, true);
+    const full = officeWaitSentence(world);
+    return short && full ? { short: say(t, short), full: say(t, full) } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions stand for the world's changes
+  }, [openPanel, t, world, clock.day, world.serviceRevision, world.educationRevision]);
   // The ground under an inspected building (P-7.2): one read of the land-value grid.
   const inspectionLandValue = inspection
     ? landValueAtRect(world, { x0: inspection.x0, z0: inspection.z0, x1: inspection.x1, z1: inspection.z1 })
@@ -5789,7 +5790,7 @@ export function GameScreen({
   const feedRows = openPanel === 'feed' ? feedHistory(world) : [];
   const feedVerbosity = feedOf(world).verbosity;
   const bellUnread = unreadCount(world);
-  const cityTicker = FEED.ticker ? tickerPosts(world) : [];
+  const cityTicker = FEED.ticker ? tickerPosts(world, { day: clock.day, minute: clock.minute }) : [];
   // The city's stage and how far to the next one (P-7.4), read once for the city card.
   const stageState = stageReport(world);
   // The city's mood (P-5.4): the real number the fixed 100 used to stand for. Cached per change.
@@ -6368,7 +6369,7 @@ export function GameScreen({
         onFreePlay={leaveScenario}
       />
 
-      {approvalOpen && !openPanel && !supplyView ? (
+      {approvalOpen && !openPanel && !supplyView && !inspection && !infoCard ? (
         <ApprovalPanel report={approval} onClose={() => setApprovalOpen(false)} />
       ) : null}
 
@@ -6443,6 +6444,8 @@ export function GameScreen({
           onClosePark={() => closePark(inspection.id)}
           onClose={() => setInspectId(null)}
         />
+      ) : infoCard ? (
+        <InfoCard target={infoCard} onClose={() => setInfoTile(null)} />
       ) : openPanel === 'feed' ? (
         <FeedPanel
           cards={feedCards}
@@ -6598,6 +6601,7 @@ export function GameScreen({
       ) : openPanel === 'townsfolk' ? (
         <TownsfolkPanel
           report={people}
+          commuteMinutes={cityCommuteMinutes(world)}
           demand={demand}
           chronicle={chronicleEntries(world)}
           tourism={tourismView ?? undefined}
@@ -6776,6 +6780,7 @@ export function GameScreen({
           residents={world.population}
           liveLabel={preview?.result.zone ? previewText : ''}
           liveAllowed={preview?.result.zone ? preview.result.allowed : null}
+          officeWait={officeWaitText}
           onPickType={pickZoneType}
           onPickDensity={pickZoneDensity}
           onPickBrush={pickZoneBrush}
@@ -6793,6 +6798,7 @@ export function GameScreen({
           unlocked={progressionOf(world).unlocked}
           money={world.treasury}
           report={serviceReport ?? cityCoverage(world)}
+          schools={openPanel === 'services' && serviceTab === 'education' && serviceReport ? schoolLines(world, serviceReport) : []}
           records={world.services}
           liveLabel={preview?.result.service ? previewText : ''}
           liveAllowed={preview?.result.service ? preview.result.allowed : null}

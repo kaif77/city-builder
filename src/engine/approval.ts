@@ -10,7 +10,7 @@ import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
 import { FAILURE } from './ladder';
 import { ensureLandValue, landValueGeneration, landValueOf } from './landValue';
-import { trafficReport } from './traffic';
+import { cityCommuteMinutes } from './traffic';
 import { populationReport } from './population';
 import { policyApproval } from './policies';
 import { heritageApprovalPenalty } from './districts';
@@ -191,7 +191,8 @@ export function cityPollutionShare(world: TerrainWorld): number {
   let weight = 0;
   let total = 0;
   for (const building of world.buildings) {
-    const people = building.residents + building.jobs;
+    // Residents only (owner, play-test 20k question 1): a factory in its own smoke has no opinion.
+    const people = building.residents;
     if (people <= 0) continue;
     total += pollutionShareOf(state, world, building) * people;
     weight += people;
@@ -208,7 +209,7 @@ export interface BuildingHappiness {
 export function buildingHappiness(world: TerrainWorld, building: BuildingRecord, pollution = true): BuildingHappiness {
   const grid = pollution && hasPollutionSource(world) ? pollutionGrids(world) : null;
   const people = populationReport(world);
-  return buildingHappinessWithGrid(world, building, grid, people.commuteMinutes, people.employed);
+  return buildingHappinessWithGrid(world, building, grid, cityCommuteMinutes(world), people.employed);
 }
 
 function buildingHappinessWithGrid(
@@ -228,7 +229,7 @@ function buildingHappinessWithGrid(
   // Crime is read at the building's own door (P-6.4): a safe street and a rough one differ.
   reasons.crime = crimePenalty(crimeOfBuilding(world, building.x0, building.x1, building.z0, building.z1));
   // Illness is read at the building's own people (P-6.6): a sick street and a healthy one differ.
-  const people = building.residents + building.jobs;
+  const people = building.residents;
   reasons.health = people > 0 ? healthPenalty(sickInBuilding(world, building.id) / people) : 0;
   // A body nobody has collected for three days costs the home 15 happiness (P-6.8).
   reasons.deathcare = deathcarePenalty(world, building.id);
@@ -337,14 +338,14 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const crowd = populationReport(world);
   // The reported commute is the **congested** one (traffic.md §2; DECISIONS 2026-11-19, answer 4a). The
   // job model above keeps its free-flow measure, so a jam makes people crosser without costing a job.
-  const traffic = crowd.employed > 0 ? trafficReport(world) : null;
-  const commuteMinutes = traffic && traffic.roadCells > 0 ? traffic.commuteMinutes : crowd.commuteMinutes;
+  const commuteMinutes = cityCommuteMinutes(world);
   const totals = emptyReasons();
   let weight = 0;
   let happiness = 0;
 
   for (const building of world.buildings) {
-    const people = building.residents + building.jobs;
+    // Residents only (owner, play-test 20k question 1): a factory in its own smoke has no opinion.
+    const people = building.residents;
     if (people <= 0) continue;
     const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed);
     totals.taxes += happinessOf.reasons.taxes * people;
@@ -378,6 +379,23 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const report: ApprovalReport = { approval, reasons, gripes, people: weight };
   cache = { world, key, report };
   return report;
+}
+
+/** The approval line that lost the most points between two reports, or null when no line fell by a full point. */
+export function biggestFall(
+  before: Record<ApprovalReasonId, number>,
+  after: Record<ApprovalReasonId, number>,
+): ApprovalReasonId | null {
+  let worst: ApprovalReasonId | null = null;
+  let fall = APPROVAL.causeFallPoints;
+  for (const id of APPROVAL_REASONS) {
+    const lost = before[id] - after[id];
+    if (lost >= fall && (worst === null || lost > fall)) {
+      worst = id;
+      fall = lost;
+    }
+  }
+  return worst;
 }
 
 /** The number the HUD shows, or null when the city is empty. */

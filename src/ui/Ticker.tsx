@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FEED, type FeedPost } from '../engine/feed';
+import { say } from './sentence';
 
 /**
  * The headline ticker (`city-info-feed.md` §2 and §5) — Phase 8. One line under the top bar that
@@ -17,19 +18,22 @@ interface Props {
 export function Ticker({ posts, onOpen }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
+  const newest = posts[0]?.id;
 
   // A new post resets the line to the freshest headline.
   useEffect(() => {
     setIndex(0);
-  }, [posts.length]);
+  }, [newest]);
 
+  // The turn goes on when an old line leaves, so no headline holds the strip just because others end.
+  const count = useRef(posts.length);
+  count.current = posts.length;
   useEffect(() => {
-    if (posts.length <= 1) return;
     const timer = window.setInterval(() => {
-      setIndex((current) => (current + 1) % posts.length);
+      setIndex((current) => (current + 1) % Math.max(1, count.current));
     }, Math.max(1, FEED.tickerSeconds) * 1000);
     return () => window.clearInterval(timer);
-  }, [posts.length]);
+  }, [newest]);
 
   const current = posts[index] ?? posts[0];
 
@@ -37,7 +41,7 @@ export function Ticker({ posts, onOpen }: Props) {
     <button type="button" className="city-ticker" data-testid="ticker" onClick={onOpen} title={t('feed.ticker')}>
       <span className="ticker-label">{t('feed.ticker')}</span>
       <span className="ticker-text" data-testid="ticker-text">
-        {current ? String(t(current.textKey, current.vars)) : t('feed.tickerEmpty')}
+        {current ? say(t, { key: current.textKey, vars: current.vars, names: current.names }) : t('feed.tickerEmpty')}
       </span>
     </button>
   );

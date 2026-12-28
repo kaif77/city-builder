@@ -17,6 +17,7 @@ import { redoCheck } from './redoCheck';
 import transitData from '../data/transit.json';
 import type { Command } from './commands';
 import { type TerrainWorld, type TileCoord } from './world';
+import { cityPolicyPercent } from './policies';
 import { populationReport } from './population';
 import { carRoad, carTypeAt, cellMinutes, roadPath } from './roadWalk';
 
@@ -411,9 +412,12 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
     1 + (percentChange / 10) * (TRANSIT_RULES.fareElasticity.perTenPercent / 100),
   );
   const running = status === 'active';
-  const riders = running ? Math.round(Math.min(demand * fareFactor, capacity)) : 0;
+  // Free transit (policies.md §19): nobody pays, more people ride, and the fare slider waits meanwhile.
+  const free = world.economy.policies.city.includes('freeTransit');
+  const pull = free ? 1 + cityPolicyPercent(world, 'freeTransit', 'transitRidership') / 100 : fareFactor;
+  const riders = running ? Math.round(Math.min(demand * pull, capacity)) : 0;
   const cost = line.vehicles * BUS_RULES.vehicleCostPerDay + line.stops.length * BUS_RULES.stopUpkeep;
-  const fares = riders * line.fare;
+  const fares = free ? 0 : riders * line.fare;
 
   return {
     id: line.id,
@@ -441,7 +445,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
 export function transitReport(world: TerrainWorld): TransitReport {
   const state = world.transit;
   if (!state || state.lines.length === 0) return EMPTY;
-  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}`;
+  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}|${world.economy.policies.city.includes('freeTransit')}`;
   if (cached && cached.world === world && cached.key === key) return cached.report;
 
   const people = populationReport(world);

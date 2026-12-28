@@ -1,7 +1,9 @@
 import servicesData from '../data/services.json';
+import balance from '../data/balance.json';
 import { fundingShare, type FundingLevels } from './funding';
 import { streetCellsOf } from './access';
 import { buildRefusal } from './ladder';
+import { cityPolicyPercent } from './policies';
 import type { Command } from './commands';
 import { ROAD_NONE, solveUtilities, utilityCard } from './utilities';
 import type { BuildingRecord } from './buildings';
@@ -52,6 +54,11 @@ export interface ServiceCard {
   /** People, pupils, patients a day, or burial plots — see `capacityUnit`. */
   capacity: number;
   capacityUnit: 'people' | 'pupils' | 'perDay' | 'plots';
+  /**
+   * How many residents it serves, when that is not its `capacity`: a cemetery's plots and a crematorium's
+   * cremations a day are not people covered.
+   */
+  covers?: number;
   reachMeters: number;
   reachMode: ReachMode;
   unlockResidents: number;
@@ -171,7 +178,7 @@ export function capacityOf(card: ServiceCard, input: CapacityInput = {}): number
   const step = equipStep(input.equipLevel ?? 0);
   const funding = clamp(input.funding ?? 1, 0, 1);
   const staffing = clamp(1 - (input.staffShortage ?? 0), 0, 1);
-  const raw = card.capacity * (1 + step.capacityPercent / 100) * funding * staffing;
+  const raw = (card.covers ?? card.capacity) * (1 + step.capacityPercent / 100) * funding * staffing;
   return Math.max(0, Math.round(raw));
 }
 
@@ -193,7 +200,7 @@ function levelsHave(funding: FundingLevels | undefined, id: string | null | unde
 /** A building or park that asks to be covered, in cells. */
 export interface CoveredPlace {
   id: string;
-  /** People who live or work there (residents plus jobs). */
+  /** The people who need a place: those who live there, or the pupils a school solve passes in. */
   people: number;
   x: number;
   z: number;
@@ -379,20 +386,39 @@ function distanceTo(
   return best;
 }
 
-/** The places a service has to look after: homes and workplaces with somebody in them. */
+/**
+ * The places a service has to look after: homes and workplaces with somebody in them.
+ *
+ * `people` is the residents only. A worker is somebody's resident already, so counting the workplace too
+ * made one person two (play-test findings 37, 89, 91, 110, 118). A workplace in reach is still covered —
+ * police, fire and land value need that — but it uses no places.
+ */
 export function placesOf(record: BuildingRecord, world?: TerrainWorld): CoveredPlace | null {
-  const people = record.residents + record.jobs;
-  if (people <= 0 || record.state !== 'built') return null;
+  if (record.residents + record.jobs <= 0 || record.state !== 'built') return null;
   const centre = centreOf(record);
-  const place: CoveredPlace = { id: record.id, people, x: centre.x - 0.5, z: centre.z - 0.5 };
+  const place: CoveredPlace = { id: record.id, people: record.residents, x: centre.x - 0.5, z: centre.z - 0.5 };
   if (world) place.street = streetCellsOf(world, record);
   return place;
 }
 
+/** The school level each card teaches (`balance.json` → education.levels). */
+const SCHOOL_LEVEL = new Map(balance.education.levels.map((level, index) => [level.cardId, index]));
+
 /**
- * Work out who every service building covers today. Farthest-first inside each building, and a
- * place may be covered by more than one building (the nearest wins for the "coveredBy" list but
- * every building that has room counts it as served).
+ * Who shares places with whom. Every service is one group, but each kind of school teaches its own
+ * level, and a library is no school at all: one library must never look like cover for every pupil (51).
+ */
+function groupOf(card: ServiceCard): string {
+  return card.serviceId === 'education' ? card.id : card.serviceId;
+}
+
+/**
+ * Work out who every service building covers today.
+ *
+ * Each home takes **one** place per service, in the nearest building that has room, so the buildings'
+ * numbers add up to the people covered and a second clinic next to a full one really helps. When there
+ * is no room left the farthest homes lose out (`services.md` §2). `coveredBy` also names the other
+ * buildings that reach a covered home and would have had room for it: land value reads that.
  */
 export function serviceCoverage(
   world: TerrainWorld,
@@ -407,6 +433,12 @@ export function serviceCoverage(
     }
   }
   const people = places.reduce((sum, place) => sum + place.people, 0);
+  const pupils = options.places ? null : new Map(world.education.map((record) => [record.buildingId, record.at]));
+  /** How many places this home needs in one group: its residents, or its pupils at that school's level. */
+  const needOf = (group: string, place: CoveredPlace): number => {
+    const level = pupils ? SCHOOL_LEVEL.get(group) : undefined;
+    return level === undefined ? place.people : (pupils!.get(place.id)?.[level] ?? 0);
+  };
 
   const byService: Record<string, ServiceSummary> = {};
   for (const def of SERVICES) {
@@ -415,11 +447,22 @@ export function serviceCoverage(
   const byBuilding: Record<string, BuildingCoverage> = {};
   const coveredBy: Record<string, string[]> = {};
   const uncoveredPeople: Record<string, number> = {};
+  interface Reached {
+    coverage: BuildingCoverage;
+    place: CoveredPlace;
+    need: number;
+    distance: number;
+    order: number;
+    /** Counted alone, this building would have had room for the place. */
+    couldFit: boolean;
+  }
+  const reachedBy = new Map<string, Reached[]>();
+  const parkPolicy = cityPolicyPercent(world, 'petFriendlyParks', 'parkCapacity');
 
-  for (const record of records) {
+  records.forEach((record, order) => {
     const card = serviceCard(record.cardId);
     const def = serviceDef(record.serviceId);
-    if (!card || !def) continue;
+    if (!card || !def) return;
     const summary = byService[record.serviceId];
     summary.buildings += 1;
 
@@ -428,7 +471,9 @@ export function serviceCoverage(
     const parking = parkingOf(card);
     const baseReach = reachOf(card, record.equipLevel);
     const reach = reachAfterParking(baseReach, parking.short > 0);
-    const capacity = blocked === 'ok' ? capacityOf(card, { equipLevel: record.equipLevel, funding }) : 0;
+    const full = blocked === 'ok' ? capacityOf(card, { equipLevel: record.equipLevel, funding }) : 0;
+    // Pet-friendly parks fit more people (policies.md §19).
+    const capacity = record.serviceId === 'parks' ? Math.round(full * (1 + parkPolicy / 100)) : full;
     const coverage: BuildingCoverage = {
       id: record.id,
       cardId: card.id,
@@ -443,51 +488,117 @@ export function serviceCoverage(
       load: 0,
       covered: [],
     };
-
-    if (blocked === 'ok' && capacity > 0) {
-      summary.operating += 1;
-      summary.capacity += capacity;
-      // Vehicles (and walkers) start from the road cells beside the building, never its own plot.
-      const map = card.reachMode === 'radius' ? null : roadDistances(world, roadBesideCells(world, record), reach);
-      const inReach: Array<{ place: CoveredPlace; distance: number }> = [];
-      for (const place of places) {
-        const distance = distanceTo(world, card, record, place, map);
-        if (distance <= reach + 1e-9) inReach.push({ place, distance });
-      }
-      // Serve the nearest first, so the people at the edge of the reach are the ones who lose
-      // their place when the building is full (services.md §2). A place that does not fit is
-      // skipped rather than ending the round, exactly as the utility solver treats a shortfall.
-      inReach.sort((a, b) => a.distance - b.distance);
-      let room = capacity;
-      const taken: Array<{ place: CoveredPlace; distance: number }> = [];
-      for (const entry of inReach) {
-        if (room < entry.place.people) continue;
-        room -= entry.place.people;
-        taken.push(entry);
-      }
-      for (const entry of taken) {
-        coverage.covered.push(entry.place.id);
-        coverage.served += entry.place.people;
-        (coveredBy[entry.place.id] ??= []).push(record.id);
-      }
-      summary.served += coverage.served;
-      coverage.load = capacity === 0 ? 0 : Math.round((coverage.served / capacity) * 1000) / 1000;
-    }
     byBuilding[record.id] = coverage;
+    if (blocked !== 'ok' || capacity <= 0) return;
+
+    summary.operating += 1;
+    // A library lends books to everybody: its places are not school places.
+    if (record.serviceId !== 'education' || SCHOOL_LEVEL.has(card.id)) summary.capacity += capacity;
+    // A memorial park is a cemetery card that serves as a park, so its own service decides then.
+    const group = card.serviceId === record.serviceId ? groupOf(card) : record.serviceId;
+    // Vehicles (and walkers) start from the road cells beside the building, never its own plot.
+    const map = card.reachMode === 'radius' ? null : roadDistances(world, roadBesideCells(world, record), reach);
+    const inReach: Reached[] = [];
+    for (const place of places) {
+      const distance = distanceTo(world, card, record, place, map);
+      if (distance > reach + 1e-9) continue;
+      inReach.push({ coverage, place, need: needOf(group, place), distance, order, couldFit: false });
+    }
+    inReach.sort((a, b) => a.distance - b.distance);
+    let room = capacity;
+    for (const entry of inReach) {
+      if (room < entry.need) continue;
+      room -= entry.need;
+      entry.couldFit = true;
+    }
+    const list = reachedBy.get(group);
+    if (list) list.push(...inReach);
+    else reachedBy.set(group, inReach);
+  });
+
+  // The nearest pair of home and building goes first, so the people at the edge of the reach are the
+  // ones who lose their place when everything is full. A home that does not fit is skipped rather than
+  // ending the round, exactly as the utility solver treats a shortfall.
+  const servedIn = new Map<string, Set<string>>();
+  for (const [group, list] of reachedBy) {
+    list.sort((a, b) => a.distance - b.distance || a.order - b.order);
+    const served = new Map<string, BuildingCoverage>();
+    for (const { coverage, place, need } of list) {
+      if (served.has(place.id) || coverage.capacity - coverage.served < need) continue;
+      served.set(place.id, coverage);
+      coverage.served += need;
+    }
+    for (const entry of list) {
+      const by = served.get(entry.place.id);
+      if (!by || (by !== entry.coverage && !entry.couldFit)) continue;
+      entry.coverage.covered.push(entry.place.id);
+      (coveredBy[entry.place.id] ??= []).push(entry.coverage.id);
+    }
+    servedIn.set(group, new Set(served.keys()));
   }
 
+  for (const coverage of Object.values(byBuilding)) {
+    coverage.load = coverage.capacity === 0 ? 0 : Math.round((coverage.served / coverage.capacity) * 1000) / 1000;
+  }
   for (const def of SERVICES) {
     const summary = byService[def.id];
+    const groups = def.id === 'education' ? [...SCHOOL_LEVEL.keys()] : [def.id];
+    // A caller that brings its own places (one school level) means those places, whatever the card.
+    const own = options.places && def.id === 'education';
+    let served = 0;
     let unserved = 0;
-    for (const place of places) {
-      if (!(coveredBy[place.id] ?? []).some((id) => byBuilding[id]?.serviceId === def.id)) unserved += place.people;
+    if (own) {
+      const all = new Set([...servedIn.values()].flatMap((set) => [...set]));
+      for (const place of places) {
+        if (all.has(place.id)) served += place.people;
+        else unserved += place.people;
+      }
+    } else {
+      for (const group of groups) {
+        const set = servedIn.get(group);
+        for (const place of places) {
+          const need = needOf(group, place);
+          if (set?.has(place.id)) served += need;
+          else unserved += need;
+        }
+      }
     }
+    summary.served = served;
     summary.uncovered = unserved;
-    summary.served = Math.min(summary.served, people);
     uncoveredPeople[def.id] = unserved;
   }
 
   return { byService, byBuilding, coveredBy, uncoveredPeople, people };
+}
+
+/** One kind of school, or the library, for the Education tab (play-test finding 51). */
+export interface SchoolLine {
+  cardId: string;
+  nameKey: string;
+  built: number;
+  /** Pupils at this level; for the library, the people who live in the city. */
+  need: number;
+  served: number;
+  library: boolean;
+}
+
+/** Every kind of school counted on its own, in the order a child climbs them, then the library. */
+export function schoolLines(world: TerrainWorld, report: ServicesReport): SchoolLine[] {
+  const line = (cardId: string, need: number, library: boolean): SchoolLine => {
+    const own = Object.values(report.byBuilding).filter((item) => item.cardId === cardId);
+    return {
+      cardId,
+      nameKey: serviceCard(cardId)!.nameKey,
+      built: own.length,
+      need,
+      served: own.reduce((sum, item) => sum + item.served, 0),
+      library,
+    };
+  };
+  const levels = balance.education.levels.map((level, index) =>
+    line(level.cardId, world.education.reduce((sum, record) => sum + (record.at[index] ?? 0), 0), false),
+  );
+  return [...levels, line(balance.education.library.cardId, report.people, true)];
 }
 
 /** Why this building covers nobody right now, in the one order the player fixes them. */

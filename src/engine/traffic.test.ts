@@ -169,6 +169,15 @@ describe('road rules the model reads (answer 5a)', () => {
 });
 
 describe('the commute the city reads (traffic.md §2, answer 4a)', () => {
+  it('puts 10 % fewer cars on the street once transit is free (policies.md §19)', () => {
+    const world = city(2);
+    const before = trafficReport(world);
+    const flow = (report: typeof before) => Math.max(...report.flows.values());
+    const most = flow(before);
+    world.economy.policies.city = ['freeTransit'];
+    expect(flow(trafficReport(world)) / most).toBeCloseTo(0.9, 5);
+  });
+
   it('is the free-flow minutes of the route when nothing else drives', () => {
     const world = city(1);
     const report = trafficReport(world);

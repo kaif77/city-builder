@@ -196,14 +196,16 @@ describe('the Budget panel policies tab (P-5.6)', () => {
     expect(screen.queryByTestId('budget-tab-policies')).toBeNull();
   });
 
-  it('lists the city policies with their money and says what a not-built one waits for', () => {
+  it('lists the city policies with their money and says what each one does', () => {
     render(<BudgetPanel {...baseProps} rates={rates} />);
     fireEvent.click(screen.getByTestId('budget-tab-policies'));
     expect(screen.getByTestId('policy-cost-recycling').textContent).toContain('◉ 200');
     expect((screen.getByTestId('policy-toggle-recycling') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('policy-locked-recycling').textContent).toBe('Unlocks at 2000 residents.');
-    // Smoke detectors need fires, which arrive with the emergency services update.
-    expect(screen.getByTestId('policy-later-smokeDetectors').textContent).toContain('emergency services');
+    // Every row says its effect and its catch in plain numbers, and none waits for an update.
+    expect(screen.queryByTestId('policy-later-smokeDetectors')).toBeNull();
+    expect(screen.getByTestId('policy-effect-smokeDetectors').textContent).toBe('30 % fewer fires start.');
+    expect(screen.getByTestId('decree-effect-cleanupDay').textContent).toContain('until midnight');
     expect(screen.getByTestId('policy-district-note')).toBeTruthy();
   });
 

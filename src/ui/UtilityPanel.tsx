@@ -223,6 +223,11 @@ export function UtilityPanel({
         <p className="zone-note" data-testid="utility-note">
           {t('utility.note')}
         </p>
+        {['utility.helpRoads', 'utility.helpReach', 'utility.helpLines', 'utility.helpShare'].map((key) => (
+          <p key={key} className="zone-note">
+            {t(key)}
+          </p>
+        ))}
       </div>
     </section>
   );

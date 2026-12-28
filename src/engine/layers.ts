@@ -187,7 +187,7 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     // solid red where sickness is worst, and the worst buildings are pinned (map-layers.md).
     const report = healthReport(world);
     for (const building of built) {
-      const people = building.residents + building.jobs;
+      const people = building.residents;
       if (people <= 0) continue;
       const share = sickInBuilding(world, building.id) / people;
       paintBuilding(building.x0, building.x1, building.z0, building.z1, Math.min(1, share / 0.25));
@@ -216,6 +216,7 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     const coverage = parksCoverage(world).coveredBy;
     let covered = 0;
     for (const building of built) {
+      if (building.typeId !== 'homes') continue;
       const has = (coverage[building.id] ?? []).length > 0;
       if (has) covered += 1;
       paintBuilding(building.x0, building.x1, building.z0, building.z1, has ? 0 : 1);

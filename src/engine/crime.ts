@@ -204,7 +204,7 @@ export function crimeReport(world: TerrainWorld): CrimeReport {
   let homes = 0;
   let homesInHighCrime = 0;
   for (const building of places) {
-    const people = building.residents + building.jobs;
+    const people = building.residents;
     const crime = crimeOfBuilding(world, building.x0, building.x1, building.z0, building.z1);
     if (building.typeId === 'homes') {
       homes += 1;

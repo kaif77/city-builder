@@ -1,3 +1,4 @@
+import { findByBuilding } from './lookup';
 import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
 import type { BuildingRecord } from './buildings';
@@ -73,8 +74,7 @@ export function sickShareOf(
 ): number {
   if (world.meta.mode === 'sandbox') return 0;
   if (building.state !== 'built') return 0;
-  const people = building.residents + building.jobs;
-  if (people <= 0) return 0;
+  if (building.residents + building.jobs <= 0) return 0;
 
   let share = HEALTH.baseShare;
   const x = (building.x0 + building.x1 + 1) / 2;
@@ -97,7 +97,7 @@ export function sickShareOf(
 
 /** How many people are ill in one building today (0 when it is unknown). */
 export function sickInBuilding(world: TerrainWorld, buildingId: string): number {
-  return world.health.find((record) => record.buildingId === buildingId)?.sick ?? 0;
+  return findByBuilding(world.health, buildingId)?.sick ?? 0;
 }
 
 /** Ids of the buildings a health building covers today (clinic, medical centre or hospital). */
@@ -137,7 +137,8 @@ export function advanceHealthDays(
 
   for (const building of world.buildings) {
     if (building.state !== 'built') continue;
-    const people = building.residents + building.jobs;
+    // Residents only: a worker falls ill at home, not a second time at work (89).
+    const people = building.residents;
     if (people <= 0) continue;
     const previous = before.get(building.id);
     const target = Math.round(people * sickShareOf(world, building, context));
@@ -152,13 +153,9 @@ export function advanceHealthDays(
     if (uncoveredDays >= HEALTH.leaveAfterDays) {
       // health.md §20: untreated people leave — a tenth of them, at least one, and once.
       const leaving = Math.max(1, Math.round(building.residents * HEALTH.leaveShare));
-      if (building.typeId === 'homes') {
-        const gone = Math.min(building.residents, leaving);
-        building.residents -= gone;
-        world.population = Math.max(0, world.population - gone);
-      } else {
-        building.jobs = Math.max(0, building.jobs - leaving);
-      }
+      const gone = Math.min(building.residents, leaving);
+      building.residents -= gone;
+      world.population = Math.max(0, world.population - gone);
       uncoveredDays = 0;
       events.left.push(building);
       world.markCellsDirty(building.cells);
@@ -166,7 +163,7 @@ export function advanceHealthDays(
     }
 
     // Re-read the people: someone may just have left.
-    const stillSick = Math.min(sick, building.residents + building.jobs);
+    const stillSick = Math.min(sick, building.residents);
     if (stillSick > 0 || uncoveredDays > 0) next.push({ buildingId: building.id, sick: stillSick, uncoveredDays });
   }
 
@@ -187,7 +184,7 @@ export function advanceHealthDays(
 export interface HealthReport {
   /** People ill in the whole city. */
   sick: number;
-  /** People who live or work here. */
+  /** People who live here. */
   people: number;
   /** Sick ÷ people, 0–1. */
   share: number;
@@ -201,7 +198,7 @@ export function healthReport(world: TerrainWorld): HealthReport {
   let people = 0;
   const worst: Array<{ id: string; x: number; z: number; sick: number }> = [];
   for (const building of world.buildings) {
-    const count = building.residents + building.jobs;
+    const count = building.residents;
     people += count;
     if (count <= 0) continue;
     const ill = sickInBuilding(world, building.id);

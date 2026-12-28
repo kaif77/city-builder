@@ -300,19 +300,49 @@ describe('population — the four demand bars (population-demand.md §2, §4, §
     expect(demand.homes).toBeLessThan(demandFor(streetWorld(), 'classic').homes);
   });
 
-  it('keeps offices at 0 % until a high school covers the city, then lets educated people ask for them', () => {
+  it('wants a few offices for schooled newcomers, and many more once a high school covers the city', () => {
     const world = streetWorld();
     const building = home(world, 'h1', 10, 100);
     pupils(world, 'h1', [0, 0, 20, 10], 10);
-    expect(demandFor(world, 'classic').offices).toBe(0);
+    // 88 adults, 8 in 100 arrived with a diploma: 7 people, half a point of demand each.
+    expect(populationReport(world).schooledNewcomersFree).toBe(7);
+    const early = demandFor(world, 'classic').offices;
+    expect(early).toBe(7 * DEMAND_RULES.offices.newcomerWeight);
     expect(populationReport(world).highSchoolCovered).toBe(false);
 
     placeHighSchool(world, 8);
     resetPopulationCache();
     const covered = populationReport(world);
     expect(covered.highSchoolCovered).toBe(true);
-    expect(demandFor(world, 'classic').offices).toBeGreaterThan(0);
+    expect(demandFor(world, 'classic').offices).toBeGreaterThan(early * 3);
     expect(covered.byHome[building.id].education.university).toBe(10);
+  });
+
+  it('gives schooled newcomers an office job when there is one, and never leaves them out of work without one', () => {
+    const world = streetWorld();
+    home(world, 'h1', 10, 1000);
+    workplace(world, 'w1', 14, 'industry', 2000);
+    const before = populationReport(world);
+    expect(before.unemployed).toBe(0);
+    expect(before.schooling.high).toBe(0);
+    const demand = demandFor(world, 'classic').offices;
+    expect(demand).toBe(DEMAND_RULES.offices.newcomerMax);
+
+    workplace(world, 'o1', 18, 'offices', 60);
+    resetPopulationCache();
+    const after = populationReport(world);
+    expect(after.schooling.high).toBe(60);
+    expect(after.filledByType.offices).toBe(60);
+    expect(after.unemployed).toBe(0);
+    // Each office they fill takes a little of the demand away, so a small town gets a few and no more.
+    expect(after.schooledNewcomersFree).toBe(before.schooledNewcomersFree - 60);
+    expect(demandFor(world, 'classic').offices).toBeLessThan(demand);
+  });
+
+  it('counts the share across small homes too, where one home alone would round to nobody', () => {
+    const world = streetWorld();
+    for (let x = 6; x < 46; x += 2) home(world, `h${x}`, x, 5);
+    expect(populationReport(world).schooledNewcomersFree).toBe(6);
   });
 
   it('reads every bar ten points lower in Tough, and everything on in Sandbox', () => {

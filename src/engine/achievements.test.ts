@@ -152,6 +152,13 @@ describe('folding a city into the player’s bests (achievements.md §9)', () =>
     return world;
   }
 
+  it('does not count what the bank is still owed as savings (play-test 71)', () => {
+    const rich = city();
+    rich.treasury = 1_200_000;
+    rich.economy.loans = [{ remaining: 1_060_000 } as (typeof rich.economy.loans)[number]];
+    expect(recordCityStats(emptyProfile(), rich, { day: 40 }).stats.peakTreasury).toBe(140_000);
+  });
+
   it('keeps the best numbers a Classic city reached', () => {
     const profile = recordCityStats(emptyProfile(), city(), { day: 40, transitShare: 0.2, minutes: 5 });
     expect(profile.stats.bestPopulation).toBe(1200);

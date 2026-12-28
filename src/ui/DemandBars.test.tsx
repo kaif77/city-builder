@@ -83,7 +83,7 @@ describe('demand bars and the Townsfolk panel (P-7.1)', () => {
     const world = littleCity();
     const report = populationReport(world);
     const demand = demandFor(world, 'classic');
-    render(<TownsfolkPanel report={report} demand={demand} onClose={() => undefined} />);
+    render(<TownsfolkPanel report={report} commuteMinutes={report.commuteMinutes} demand={demand} onClose={() => undefined} />);
 
     expect(screen.getByTestId('townsfolk-population').textContent).toContain('20');
     expect(screen.getByTestId('townsfolk-jobs-value').textContent).toContain('of 7');

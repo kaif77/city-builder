@@ -165,6 +165,20 @@ describe('a line (public-transport.md §2, §20)', () => {
     expect(report.cost).toBe(2 * BUS_RULES.vehicleCostPerDay + 2 * BUS_RULES.stopUpkeep);
   });
 
+  it('carries 30 % more people for nothing once the city makes transit free (policies.md §19)', () => {
+    const world = city();
+    const a = addStop(world, { x: 4, z: 6 })!;
+    const b = addStop(world, { x: 30, z: 6 })!;
+    const line = createLine(world, [a.id, b.id])!;
+    line.vehicles = 10;
+    resetTransitReport();
+    const paid = transitReport(world).riders;
+    world.economy.policies.city = ['freeTransit'];
+    const free = transitReport(world);
+    expect(free.riders).toBe(Math.round(paid * 1.3));
+    expect(free.fares).toBe(0);
+  });
+
   it('loses riders when the fare goes up (§17)', () => {
     const world = city();
     const a = addStop(world, { x: 4, z: 6 })!;

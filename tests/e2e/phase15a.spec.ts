@@ -155,7 +155,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     // "I know this, hide it" takes the card away; Settings → Tutorial brings it back.
     await page.getByTestId('tutorial-hide').click();
     await expect(card).toBeHidden();
-    await page.keyboard.press('p');
+    await page.getByTestId('menu-button').click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByTestId('settings-restart-tutorial').click();
     await page.getByTestId('settings-close').click();

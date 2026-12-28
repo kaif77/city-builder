@@ -1,5 +1,5 @@
 {
-  "_note": "Every number the policy and decree rules use (P-5.6). The ten rows are the approved policies spec §19; the cooldown and the decree length are §2 and §20. `built` false means the systems its effect needs do not exist yet: the row shows in the panel greyed out with its `laterKey` note and cannot be switched on. Nothing here lives in code.",
+  "_note": "Every number the policy and decree rules use (P-5.6). The ten rows are the approved policies spec §19; the cooldown and the decree length are §2 and §20. Every row is built since the play-test of 2026-12-28 (finding 47). The panel shows each effect with these numbers (`policy.<id>.effect`). Nothing here lives in code.",
   "cooldownDays": 30,
   "decreeDays": 1,
   "policies": [
@@ -13,8 +13,7 @@
       "costOnce": 0,
       "unlockResidents": 2000,
       "effects": { "transitRidership": 30, "traffic": -10 },
-      "built": false,
-      "laterKey": "policy.later.transit"
+      "built": true
     },
     {
       "id": "recycling",
@@ -52,8 +51,7 @@
       "costOnce": 0,
       "unlockResidents": 1000,
       "effects": { "fireRisk": -30 },
-      "built": false,
-      "laterKey": "policy.later.services"
+      "built": true
     },
     {
       "id": "neighbourhoodWatch",
@@ -77,8 +75,7 @@
       "costOnce": 0,
       "unlockResidents": 0,
       "effects": { "parkCapacity": 10 },
-      "built": false,
-      "laterKey": "policy.later.services"
+      "built": true
     },
     {
       "id": "nightShopHours",

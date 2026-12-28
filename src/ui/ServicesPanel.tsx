@@ -8,6 +8,7 @@ import {
   SERVICE_CARDS,
   serviceCard,
   serviceDef,
+  type SchoolLine,
   type ServiceId,
   type ServiceRecord,
   type ServicesReport,
@@ -27,6 +28,8 @@ interface Props {
   money: number | null;
   /** Who every building covers right now, from the same solve the inspector will read. */
   report: ServicesReport;
+  /** Each kind of school on its own; shown on the Education tab instead of one shared number. */
+  schools: SchoolLine[];
   /** Every placed service building, so the switch and its state can be shown per building. */
   records: ServiceRecord[];
   liveLabel: string;
@@ -86,6 +89,7 @@ export function ServicesPanel({
   unlocked,
   money,
   report,
+  schools,
   records,
   liveLabel,
   liveAllowed,
@@ -238,7 +242,20 @@ export function ServicesPanel({
         ) : null}
       </div>
 
-      {summary ? (
+      {serviceId === 'education' ? (
+        <ul className="service-schools" data-testid="service-schools">
+          {schools.map((line) => (
+            <li key={line.cardId} data-testid={`service-school-${line.cardId}`}>
+              <strong>{t(line.nameKey)}:</strong>{' '}
+              {line.library
+                ? t(line.built > 0 ? 'service.school.library' : 'service.school.noLibrary', { served: line.served })
+                : line.need === 0
+                  ? t('service.school.noPupils')
+                  : t(line.built > 0 ? 'service.school.some' : 'service.school.none', { served: line.served, need: line.need })}
+            </li>
+          ))}
+        </ul>
+      ) : summary ? (
         <p className="terrain-live service-summary" data-testid="service-summary" aria-live="polite">
           {summary.buildings === 0
             ? t('service.none')

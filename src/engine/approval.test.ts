@@ -7,6 +7,7 @@ import {
   approvalBreakdown,
   approvalOf,
   approvalReport,
+  biggestFall,
   buildingHappiness,
   commuteCharge,
   landValueLift,
@@ -119,8 +120,8 @@ describe('the tax curve is the building happiness the spec gives', () => {
     const shop = buildingHappiness(world, world.buildings[1], false);
     expect(home.reasons.taxes).toBe(6);
     expect(shop.reasons.taxes).toBe(-25);
-    // Equal numbers of people: the city is the mean of the two moods.
-    expect(approvalOf(world)).toBe(Math.round((home.happiness + shop.happiness) / 2));
+    // Only the people who live here have a say, so the shop's tax does not reach the city's approval.
+    expect(approvalOf(world)).toBe(home.happiness);
   });
 });
 
@@ -144,7 +145,7 @@ describe('approval is weighed by people', () => {
     );
   });
 
-  it('counts jobs as people too, so shops can drag the mood down', () => {
+  it('counts residents only: a workplace cannot drag the mood down (play-test 20k, 86 and 89)', () => {
     const world = flatWorld();
     addBuilding(world, 'home', 'homes', 10, 0, 4, 4);
     addBuilding(world, 'shop', 'shops', 0, 30, 8, 4);
@@ -152,8 +153,8 @@ describe('approval is weighed by people', () => {
     setTaxRate(world, 'shops', 30);
     resetApprovalCache();
     const report = approvalReport(world);
-    expect(report.people).toBe(40);
-    expect(report.approval).toBe(Math.round(((APPROVAL.base + 6) * 10 + (APPROVAL.base - 25) * 30) / 40));
+    expect(report.people).toBe(10);
+    expect(report.approval).toBe(APPROVAL.base + 6);
   });
 });
 
@@ -347,5 +348,14 @@ describe('land value and commute are real components now (P-7.5)', () => {
     const report = approvalReport(world);
     expect(report.reasons.commute).toBe(0);
     expect(report.reasons.landValue).toBe(0);
+  });
+});
+
+describe('what a fall in approval is blamed on (play-test 95)', () => {
+  it('names the line that lost the most, and nothing when no line lost a full point', () => {
+    const before = { ...approvalReport(flatWorld({ size: 16 })).reasons };
+    expect(biggestFall(before, { ...before, health: before.health - 2, traffic: 0, commute: before.commute - 5 } as typeof before)).toBe('commute');
+    expect(biggestFall(before, { ...before, commute: before.commute - 0.5 })).toBeNull();
+    expect(biggestFall(before, { ...before, commute: before.commute + 5 })).toBeNull();
   });
 });

@@ -33,12 +33,14 @@
     "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 40, "taxWeight": 2, "pollutionWeight": 15 },
     "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "oversupplyWeight": 30 },
     "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
-    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40 },
+    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40, "newcomerWeight": 0.5, "newcomerMax": 25 },
     "modes": { "tough": -10 }
   },
   "population": {
     "_note": "population-demand.md §2, §19 and §20 (Phase 7, P-7.1). Children are a home's pupils, which education already counts as half its people, so nobody is counted twice; seniorShare is the age mix the aggregate model starts from until the yearly ageing pass lands. Wealth bands read the land-value grid, which arrives in P-7.2, so every home is modest today. jobs.tiers is the §19 job table as data: the first row of a type whose maxLevel reaches the building's level is the education that job asks for.",
     "seniorShare": 0.12,
+    "_newcomers": "Play-test 20k, question 5: some of the adults who move in already finished high school. They take an office job when one is open and any other job when none is, so nobody is out of work because of it; the ones without an office job are the small office demand a young city has.",
+    "schooledNewcomerShare": 0.08,
     "wealth": { "middle": 70, "wellOff": 86 },
     "jobs": {
       "tiers": [
@@ -186,6 +188,8 @@
     "cardMinutes": 240,
     "tickerSeconds": 7,
     "tickerLines": 8,
+    "_tickerHours": "Play-test 20k (64, 88, 116): news that is not a lasting problem leaves the headlines after this many game hours.",
+    "tickerHours": 12,
     "ticker": true,
     "quietSeverity": 2,
     "normalSeverity": 1,
@@ -205,6 +209,8 @@
   },
   "approval": {
     "_note": "P-5.4 (approval.md §2, §19), completed in P-7.5. Approval is the weighted average of building happiness: this base, plus the tax curve (budget.json), plus funding cuts, minus pollution and untreated sewage, clamped 0-100. P-7.5 closes the two placeholders the spec's table gives a range for: land value (0 to +8, read from the P-7.2 grid at the building's own door) and commute (+3 to -10, from the average commute the people model already measures, the Phase 11 traffic refinement still to come). Coverage bonuses and disasters still add nothing. base and pollution.noiseAbove/noiseFull are PROPOSED; landValue and commute are PROPOSED and the owner can tune them.",
+    "_causeFallPoints": "Play-test 20k (95): a line has to lose this many points in a day before a headline names it as the cause of a fall.",
+    "causeFallPoints": 1,
     "base": 50,
     "min": 0,
     "max": 100,

@@ -30,6 +30,8 @@ type Tab = 'people' | 'tourism';
 
 interface Props {
   report: PopulationReport;
+  /** The drive to work with jams, the same number the Traffic layer and approval use. */
+  commuteMinutes: number;
   demand: Demand;
   /** The city's short history, newest first (P-7.5). Empty until something worth a line happens. */
   chronicle?: ChronicleEntry[];
@@ -39,7 +41,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function TownsfolkPanel({ report, demand, chronicle = [], tourism, formatMoney, onClose }: Props) {
+export function TownsfolkPanel({ report, commuteMinutes, demand, chronicle = [], tourism, formatMoney, onClose }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('people');
   const money = formatMoney ?? ((value: number) => String(value));
@@ -130,7 +132,7 @@ export function TownsfolkPanel({ report, demand, chronicle = [], tourism, format
               <span className="townsfolk-row-name">{t('townsfolk.commute')}</span>
               <span className="townsfolk-row-value" data-testid="townsfolk-commute-value">
                 {report.employed > 0
-                  ? t('townsfolk.commuteValue', { minutes: report.commuteMinutes })
+                  ? t('townsfolk.commuteValue', { minutes: commuteMinutes })
                   : t('townsfolk.commuteNone')}
               </span>
             </div>

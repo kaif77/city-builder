@@ -1,3 +1,4 @@
+import { say } from './sentence';
 import { useTranslation } from 'react-i18next';
 import { VERBOSITIES, type FeedPost, type Verbosity } from '../engine/feed';
 import { persona } from '../engine/feed';
@@ -61,7 +62,7 @@ export function FeedPanel({ cards, history, verbosity, unread, formatMoney: _for
   const { t } = useTranslation();
   // The instruments that name money arrive as strings already, so the panel needs no formatter of
   // its own; the prop is kept so a caller can pass the game's own one and is unused on purpose.
-  const text = (post: FeedPost): string => String(t(post.textKey, post.vars));
+  const text = (post: FeedPost): string => say(t, { key: post.textKey, vars: post.vars, names: post.names });
   const warning = cards.find((post) => post.severity >= 2);
 
   return (

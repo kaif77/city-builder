@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   ZONE_BRUSHES,
   ZONE_DENSITIES,
-  ZONE_RULES,
   ZONE_TYPES,
   zoneUnlock,
   type ZoneBrush,
@@ -23,6 +22,8 @@ interface Props {
   residents: number;
   liveLabel: string;
   liveAllowed: boolean | null;
+  /** What the larger office demand still waits for: a few words for the button, the sentence for its hint. */
+  officeWait?: { short: string; full: string } | null;
   onPickType: (type: ZoneTypeDef) => void;
   onPickDensity: (density: ZoneDensityDef) => void;
   onPickBrush: (brush: ZoneBrush) => void;
@@ -53,6 +54,7 @@ export function ZonePanel({
   residents,
   liveLabel,
   liveAllowed,
+  officeWait = null,
   onPickType,
   onPickDensity,
   onPickBrush,
@@ -126,7 +128,13 @@ export function ZonePanel({
                   aria-pressed={isPicked}
                   data-testid={`zone-card-${type.id}`}
                   data-locked={isLocked}
-                  title={isLocked ? t('zone.locked', { n: lockedAt }) : t(type.nameKey)}
+                  title={
+                    isLocked
+                      ? t('zone.locked', { n: lockedAt })
+                      : type.id === 'offices' && officeWait
+                        ? officeWait.full
+                        : t(type.nameKey)
+                  }
                   onClick={() => onPickType(type)}
                 >
                   <span className="zone-glyph" aria-hidden="true" style={{ color: type.color }}>
@@ -134,6 +142,11 @@ export function ZonePanel({
                   </span>
                   <span className="zone-name">{t(type.nameKey)}</span>
                   {isLocked ? <span className="zone-lock">{t('zone.locked', { n: lockedAt })}</span> : null}
+                  {!isLocked && type.id === 'offices' && officeWait ? (
+                    <span className="zone-lock" data-testid="zone-offices-wait">
+                      {officeWait.short}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -210,7 +223,7 @@ export function ZonePanel({
       <div id="zone-help" className="place-help" data-testid="zone-help" hidden={!helpOpen}>
         <strong>{t('zone.help')}</strong>
         <p className="zone-note">{t('zone.helpText')}</p>
-        {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
+        <p className="zone-note">{t('zone.utilitiesLater')}</p>
       </div>
     </section>
   );

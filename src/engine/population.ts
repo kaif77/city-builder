@@ -1,3 +1,4 @@
+import { findById } from './lookup';
 import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
 import { cityPollutionShare } from './approval';
@@ -136,6 +137,8 @@ export interface PopulationReport {
   byWorkplace: Record<string, WorkplacePeople>;
   /** Whether a finished high school covers at least one home with pupils at that level (§4). */
   highSchoolCovered: boolean;
+  /** Newcomers who arrived with a high-school diploma and have no office job yet. */
+  schooledNewcomersFree: number;
 }
 
 const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
@@ -316,7 +319,7 @@ function highSchoolCovers(world: TerrainWorld): boolean {
   for (const record of world.education) {
     const count = record.at[2] ?? 0;
     if (count <= 0) continue;
-    const building = world.buildings.find((item) => item.id === record.buildingId);
+    const building = findById(world.buildings, record.buildingId);
     if (!building) continue;
     const point = centre(building);
     places.push({ id: record.buildingId, people: count, x: point.x, z: point.z });
@@ -393,9 +396,32 @@ function solve(world: TerrainWorld): PopulationReport {
     .filter((building) => building.typeId === 'homes' && building.state === 'built')
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+  // Some newcomers arrive with a diploma. Only as many as there are office jobs left over are counted
+  // as schooled workers; the rest work anywhere, so an office-free town has no extra unemployment.
+  const bases = homes.map((building) => homeBase(building, pupilsOf, landValueOf(world, building)));
+  const schooled = bases.reduce((sum, base) => sum + base.education.high, 0);
+  const officeSlots = workplaces.reduce((sum, workplace) => sum + (workplace.education === 'high' ? workplace.slots : 0), 0);
+  const newcomers = Math.floor(
+    bases.reduce((sum, base) => sum + base.adults, 0) * POPULATION_RULES.schooledNewcomerShare + 1e-9,
+  );
+  const promoted = Math.min(newcomers, Math.max(0, officeSlots - schooled));
+  let toPromote = promoted;
+  let carry = 0;
+  for (const base of bases) {
+    if (toPromote <= 0) break;
+    // The fraction is carried from home to home: a house of two adults still sends its share.
+    carry += base.adults * POPULATION_RULES.schooledNewcomerShare;
+    const here = Math.min(Math.floor(carry + 1e-9), base.education.none, toPromote);
+    if (here <= 0) continue;
+    base.education.none -= here;
+    base.education.high += here;
+    carry -= here;
+    toPromote -= here;
+  }
+
   const states: HomeState[] = [];
-  for (const building of homes) {
-    const base = homeBase(building, pupilsOf, landValueOf(world, building));
+  homes.forEach((building, index) => {
+    const base = bases[index];
     const people: HomePeople = {
       buildingId: building.id,
       residents: base.residents,
@@ -419,7 +445,7 @@ function solve(world: TerrainWorld): PopulationReport {
       looking: { ...base.education },
       reachable: { none: false, primary: false, high: false, university: false },
     });
-  }
+  });
 
   // Is a job of each tier inside this home's commute at all? It is the only thing that separates
   // "the city has no such job" from "the commute is too long" (§17).
@@ -526,6 +552,7 @@ function solve(world: TerrainWorld): PopulationReport {
     byHome,
     byWorkplace,
     highSchoolCovered: highSchoolCovers(world),
+    schooledNewcomersFree: newcomers - (promoted - toPromote),
   };
 }
 
@@ -592,13 +619,16 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
       DEMAND_RULES.industry.tradeBase +
       Math.min(unemployedLow, DEMAND_RULES.industry.unemployedLowCap) *
         DEMAND_RULES.industry.unemployedLowWeight,
-    // offices stay at 0 % without a high school covering the city, as the spec says (§4).
-    offices: report.highSchoolCovered
+    // A few newcomers already finished high school, so offices are wanted a little from the start; the
+    // rest of the demand waits for the city's own high-school pupils (§4, play-test 20k question 5).
+    offices:
+      Math.min(DEMAND_RULES.offices.newcomerMax, report.schooledNewcomersFree * DEMAND_RULES.offices.newcomerWeight) +
+      (report.highSchoolCovered
       ? (DEMAND_RULES.offices.base +
           Math.min(educatedUnemployed, DEMAND_RULES.offices.educatedUnemployedCap) *
             DEMAND_RULES.offices.educatedUnemployedWeight) *
         (1 + officeDemandBoost(world))
-      : 0,
+      : 0),
   };
 
   const shift = mode === 'tough' ? DEMAND_RULES.modes.tough : 0;

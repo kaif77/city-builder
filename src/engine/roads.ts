@@ -1233,7 +1233,7 @@ export function planBetween(
         for (const other of junctionNodes(world)) {
           if (cut.snappedNode && other.id === cut.snappedNode.id) continue;
           if (Math.hypot(other.x - at.x, other.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
-            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', { n: JUNCTION_RULES.minSpacingMeters }, { lengthMeters: length, badTiles: [cell] }));
             break;
           }
         }
@@ -1241,7 +1241,7 @@ export function planBetween(
           if (otherKey === pointKey(cut.at)) continue;
           const otherAt = other.snappedNode ? { x: other.snappedNode.x, z: other.snappedNode.z } : other.at;
           if (Math.hypot(otherAt.x - at.x, otherAt.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
-            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', { n: JUNCTION_RULES.minSpacingMeters }, { lengthMeters: length, badTiles: [cell] }));
             break;
           }
         }
