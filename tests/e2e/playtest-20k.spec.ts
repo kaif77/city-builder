@@ -760,3 +760,21 @@ test('from Parks, the other service tabs open too, and the bar follows', async (
   await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('service-card-park')).toHaveCount(0);
 });
+
+test('messages take their usual place again when the window goes from desktop to phone size and back', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startCity(page, { mode: 'classic', path: '/?quality=low' });
+  const stack = page.getByTestId('message-stack');
+  const place = async () => {
+    await page.getByTestId('save-button').click();
+    await expect(stack.locator(':scope > *').first()).toBeVisible();
+    await page.waitForTimeout(700); // the pile looks for its place four times a second
+    const box = (await stack.boundingBox())!;
+    return `${Math.round(box.x)},${Math.round(box.y)}`;
+  };
+  const before = await place();
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await place()).not.toBe(before);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await place()).toBe(before);
+});

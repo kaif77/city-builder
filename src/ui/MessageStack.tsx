@@ -24,6 +24,7 @@ export function MessageStack({ paused, children }: Props) {
   const [hovered, setHovered] = useState(false);
   const spotRef = useRef(spot);
   const hoveredRef = useRef(false);
+  const windowSize = useRef('');
 
   const place = useRef(() => {});
   place.current = () => {
@@ -34,6 +35,10 @@ export function MessageStack({ paused, children }: Props) {
       spotRef.current = null; // the next message starts where the player looks first
       return;
     }
+    // Messages keep their place while they are read, but not across a turned phone or a resized window.
+    const size = `${window.innerWidth}x${window.innerHeight}`;
+    if (windowSize.current !== size) spotRef.current = null;
+    windowSize.current = size;
     // A waiting message is only taken out of the column, not unmeasured, so this cannot chase itself.
     const ticker = document.querySelector('.city-ticker')?.getBoundingClientRect();
     const bar = document.querySelector('.topbar')?.getBoundingClientRect();
