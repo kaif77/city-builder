@@ -169,12 +169,12 @@ export function BudgetPanel({
             <div className="budget-tile" data-testid="overview-income">
               <span className="budget-tile-label">{t('bank.overview.in')}</span>
               <span className="budget-tile-value in">
-                +{formatMoney(overview.income.total + overview.tourism)}
+                +{formatMoney(overview.income.total + overview.tourism + overview.grant + Math.max(0, overview.trade))}
               </span>
             </div>
             <div className="budget-tile" data-testid="overview-expenses">
               <span className="budget-tile-label">{t('bank.overview.out')}</span>
-              <span className="budget-tile-value out">−{formatMoney(overview.expenses.total)}</span>
+              <span className="budget-tile-value out">−{formatMoney(overview.expenses.total + Math.max(0, -overview.trade))}</span>
             </div>
             <div className="budget-tile" data-testid="overview-net">
               <span className="budget-tile-label">{t('bank.overview.net')}</span>

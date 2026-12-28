@@ -304,6 +304,7 @@ import {
   budgetOverview,
   closeDay,
   collectTaxes,
+  expectedEarnings,
   fundingCosts,
   recentDays,
   setFunding,
@@ -395,7 +396,9 @@ import {
 import { ToolPanel } from './ToolPanel';
 import { CategoryIcon } from './CategoryIcon';
 import { SupplyPanel, type SupplyView } from './SupplyPanel';
-import { buildingSupplyInfo, plantInfo, supplyTargetAt, utilityChecklist } from '../engine/supplyInfo';
+import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, supplyTargetAt, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
+import { SupplyMeters } from './SupplyMeters';
+import { SupplyNotice } from './SupplyNotice';
 import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
@@ -620,7 +623,13 @@ export function GameScreen({
   /** The map layer that is open (P-4.5), or null. */
   const [layerId, setLayerId] = useState<LayerId | null>(null);
   /** The utilities card: the checklist, or one building's or plant's supply (R1 and R3). */
-  const [supplyView, setSupplyView] = useState<SupplyView | null>(null);
+  /** The open utilities card. Only the id is kept: its figures are read fresh on every redraw. */
+  const [supplyView, setSupplyView] = useState<
+    { kind: 'checklist' } | { kind: 'plant'; id: string } | { kind: 'building'; id: string; lack?: UtilityCategoryId } | null
+  >(null);
+  /** "Power is nearly full", and which utilities have already said so. */
+  const [supplyNotice, setSupplyNotice] = useState<UtilityMeter | null>(null);
+  const supplyToldRef = useRef(new Set<UtilityCategoryId>());
   // Any tool panel or armed tool takes the screen back from the utilities card.
   useEffect(() => {
     if (openPanel || armedTool) setSupplyView(null);
@@ -652,6 +661,8 @@ export function GameScreen({
   const [toast, setToast] = useState<string | null>(null);
   /** Where a toast's Show button flies the camera (P-6.5: the alert for a fire). */
   const [toastFocus, setToastFocus] = useState<TileCoord | null>(null);
+  /** Where the camera was last sent; apart from `toastFocus`, or an unrelated message grew a Show button. */
+  const [flyTarget, setFlyTarget] = useState<TileCoord | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   /** Disasters (Phase 10): the picked disaster, its tornado trail, the alert card, the dev panel. */
   const [disasterKind, setDisasterKind] = useState<DisasterKind | null>(null);
@@ -1381,7 +1392,7 @@ export function GameScreen({
   /** A warning card's Show button flies the camera, the same way a toast's Show does. */
   const showFeedPost = useCallback((post: FeedPost) => {
     if (!post.focus) return;
-    setToastFocus(post.focus);
+    setFlyTarget(post.focus);
     setFocusSignal((value) => value + 1);
   }, []);
   const changeFeedVerbosity = useCallback(
@@ -1976,8 +1987,8 @@ export function GameScreen({
       // A finished building that is waiting for a utility says so once, in the feed.
       if (events.completed.length > 0) {
         const report = solveUtilities(world);
-        const waiting = events.completed.some((building) => report.byBuilding[building.id]?.inactive);
-        if (waiting) showToast(t('toast.utilityWaiting'));
+        const waiting = events.completed.find((building) => report.byBuilding[building.id]?.inactive);
+        if (waiting) showToast(t('toast.utilityWaiting'), { x: waiting.x0, z: waiting.z0 });
       }
       return events;
     },
@@ -2405,6 +2416,7 @@ export function GameScreen({
       if (supply.missing.power > 0) emitFeed(world, { trigger: 'noPower', ...stamp, vars: { n: supply.missing.power } });
       if (supply.missing.water > 0) emitFeed(world, { trigger: 'noWater', ...stamp, vars: { n: supply.missing.water } });
       if (supply.missing.sewage > 0) emitFeed(world, { trigger: 'sewage', ...stamp, vars: { n: supply.missing.sewage } });
+      if (supply.garbage.waiting.length > 0) emitFeed(world, { trigger: 'garbage', ...stamp, vars: { n: supply.garbage.waiting.length } });
 
       const people = populationReport(world);
       if (people.employed > 0 && people.commuteMinutes > FEED.commuteReportMinutes) {
@@ -3990,6 +4002,11 @@ export function GameScreen({
       // Pressing one of your own placed buildings: resize it where it stands (P-3.5 step 3).
       if (stretchId) {
         const building = world.buildingById(stretchId);
+        // A plain click does not resize anything: it asks about the building (owner play-test 2026-12-28).
+        if (building && (!tile || (tile.x === start.x && tile.z === start.z))) {
+          setSupplyView({ kind: 'building', id: building.id });
+          return;
+        }
         const resize = {
           mode: world.meta.mode,
           money: world.treasury,
@@ -4320,14 +4337,7 @@ export function GameScreen({
           setSupplyView(null);
           return;
         }
-        if (target.type === 'building') {
-          const building = world.buildings.find((record) => record.id === target.id);
-          if (building) setSupplyView({ kind: 'building', info: buildingSupplyInfo(world, building) });
-        } else {
-          const record = world.utilities.find((entry) => entry.id === target.id);
-          const info = record ? plantInfo(world, record) : null;
-          if (info) setSupplyView({ kind: 'plant', info });
-        }
+        setSupplyView({ kind: target.type, id: target.id });
         return;
       }
       if (isTerrainTool(tool) || isRoadTool(tool) || isZoneTool(tool) || tool === PLACE_TOOL) return;
@@ -5536,7 +5546,7 @@ export function GameScreen({
       const text = String(
         t('place.stretchLive', { name, size: t('place.size', { w: info.w, d: info.d }), price }),
       );
-      if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+      if (result.warningKey) return `${text} · ${reasonText(result.warningKey, result.warningVars)}`;
       if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
       return text;
     }
@@ -5544,6 +5554,12 @@ export function GameScreen({
       t(info.measure === 'residents' ? 'place.people' : 'place.jobs', { n: info.capacity }),
     );
     const price = info.price === 0 ? String(t('place.free')) : formatMoney(info.price);
+    // In a city with money the pill also says what the building brings in, so a price means something.
+    const typeId = placedCard(info.cardId)?.typeId;
+    const earns =
+      world.treasury === null || !typeId
+        ? ''
+        : ` · ${t('place.earns', { amount: formatMoney(expectedEarnings(world, typeId, info.capacity)) })}`;
     const text = String(
       t('place.live', {
         name,
@@ -5552,8 +5568,8 @@ export function GameScreen({
         people,
         price,
       }),
-    );
-    if (result.warningKey) return `${text} · ${t(result.warningKey)}`;
+    ) + earns;
+    if (result.warningKey) return `${text} · ${reasonText(result.warningKey, result.warningVars)}`;
     if (info.atLimit) return `${text} · ${t('place.limitSize')}`;
     return text;
   };
@@ -5669,6 +5685,35 @@ export function GameScreen({
   // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
   // per world revision, so drawing it four times a second costs nothing.
   const utilityReport = solveUtilities(world);
+  const meters = utilityMeters(world);
+  const metersRef = useRef(meters);
+  metersRef.current = meters;
+  useEffect(() => {
+    const news = supplyNews(metersRef.current, supplyToldRef.current);
+    // A waiting notice shows today's figures, and goes once the trouble is over.
+    setSupplyNotice((shown) => news ?? metersRef.current.find((meter) => meter.kind === shown?.kind && (meter.state === 'near' || meter.state === 'short')) ?? null);
+  }, [utilityReport]);
+  const viewedBuilding = supplyView?.kind === 'building' ? world.buildingById(supplyView.id) : null;
+  const viewedPlant = supplyView?.kind === 'plant' ? world.utilities.find((entry) => entry.id === supplyView.id) : null;
+  const viewedPlantInfo = viewedPlant ? plantInfo(world, viewedPlant) : null;
+  let supplyCard: SupplyView | null = null;
+  if (supplyView?.kind === 'checklist') supplyCard = supplyView;
+  else if (viewedBuilding && supplyView?.kind === 'building') {
+    supplyCard = { kind: 'building', info: buildingSupplyInfo(world, viewedBuilding), lack: supplyView.lack };
+  } else if (viewedPlantInfo) supplyCard = { kind: 'plant', info: viewedPlantInfo };
+  /** Fly from one building that lacks a utility to the next, with its card open. */
+  const showNextLacking = (kind: UtilityCategoryId) => {
+    const id = nextOf(lackingBuildings(world, kind), supplyView?.kind === 'building' ? supplyView.id : null);
+    const building = id ? world.buildingById(id) : null;
+    if (!building) {
+      setSupplyView({ kind: 'checklist' });
+      return;
+    }
+    setOpenPanel(null);
+    setFlyTarget({ x: Math.floor((building.x0 + building.x1) / 2), z: Math.floor((building.z0 + building.z1) / 2) });
+    setFocusSignal((value) => value + 1);
+    setSupplyView({ kind: 'building', id: building.id, lack: kind });
+  };
   // The Services panel and the inspector (P-6.3) read one solve of the city's coverage.
   const serviceReport =
     openPanel === 'services' || openPanel === 'parks' || inspectId ? cityCoverage(world) : null;
@@ -5839,11 +5884,12 @@ export function GameScreen({
         elevation={elevation}
         homeSignal={homeSignal}
         focus={
-          toastFocus
-            ? { x: toastFocus.x, z: toastFocus.z, zoom: 180, signal: focusSignal }
+          flyTarget
+            ? { x: flyTarget.x, z: flyTarget.z, zoom: 180, signal: focusSignal, lift: supplyCard ? 0.18 : 0 }
             : undefined
         }
         reachFlash={reachFlash}
+        supplyPins={!photoMode}
         layerId={layerId}
         colorMode={colorMode}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
@@ -6045,6 +6091,14 @@ export function GameScreen({
             </span>
           </span>
         ) : null}
+        <SupplyMeters
+          meters={meters}
+          active={supplyView?.kind === 'checklist'}
+          onOpen={() => {
+            setOpenPanel(null);
+            setSupplyView((current) => (current?.kind === 'checklist' ? null : { kind: 'checklist' }));
+          }}
+        />
         <button
           type="button"
           className={supplyView?.kind === 'checklist' ? 'stat utility-stat bell-stat active' : 'stat utility-stat bell-stat'}
@@ -6054,6 +6108,7 @@ export function GameScreen({
             power: utilityReport.missing.power,
             water: utilityReport.missing.water,
             sewage: utilityReport.missing.sewage,
+            garbage: utilityReport.missing.garbage,
           })}
           onClick={() => {
             setOpenPanel(null);
@@ -6062,7 +6117,7 @@ export function GameScreen({
         >
           <span className="stat-label">{t('hud.utilities')}</span>
           <span className="stat-value" data-testid="utility-counter-value">
-            {utilityReport.missing.total}
+            {utilityReport.attention.length}
           </span>
         </button>
         <button
@@ -6327,10 +6382,13 @@ export function GameScreen({
         />
       ) : null}
 
-      {supplyView ? (
+      {supplyCard ? (
         <SupplyPanel
-          view={supplyView}
+          view={supplyCard}
           checklist={utilityChecklist(world)}
+          onNext={showNextLacking}
+          formatMoney={formatMoney}
+          sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
           onBuild={(kind) => {
             setSupplyView(null);
@@ -6740,6 +6798,7 @@ export function GameScreen({
           liveLabel={preview?.result.place ? placeLabel(preview.result) : ''}
           liveAllowed={preview?.result.place ? preview.result.allowed : null}
           formatMoney={formatMoney}
+          earnings={world.treasury === null ? undefined : (typeId, people) => expectedEarnings(world, typeId, people)}
           onPickCategory={chooseCategory}
           onPickCard={pickPlaceCard}
           onClose={() => setOpenPanel(null)}
@@ -6888,7 +6947,7 @@ export function GameScreen({
               type="button"
               data-testid="disaster-alert-show"
               onClick={() => {
-                setToastFocus({ x: disasterAlert.x, z: disasterAlert.z });
+                setFlyTarget({ x: disasterAlert.x, z: disasterAlert.z });
                 setFocusSignal((value) => value + 1);
               }}
             >
@@ -6926,6 +6985,20 @@ export function GameScreen({
         <NowOpenCard gates={nowOpen} onShow={showUnlocked} onClose={() => setNowOpen([])} />
       ) : null}
 
+      {supplyNotice && nowOpen.length === 0 && !celebration && !photoMode && !exploreSession ? (
+        <SupplyNotice
+          meter={supplyNotice}
+          onClose={() => setSupplyNotice(null)}
+          onBuild={() => {
+            setUtilityCategory(supplyNotice.kind);
+            setArmedTool(null);
+            setSupplyView(null);
+            setSupplyNotice(null);
+            setOpenPanel('utilities');
+          }}
+        />
+      ) : null}
+
       {toast ? (
         <div className="toast" data-testid="toast" role="status">
           <span>{toast}</span>
@@ -6935,6 +7008,7 @@ export function GameScreen({
               className="toast-action"
               data-testid="toast-show"
               onClick={() => {
+                setFlyTarget(toastFocus);
                 setFocusSignal((value) => value + 1);
                 setToast(null);
               }}

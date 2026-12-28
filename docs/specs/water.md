@@ -12,7 +12,7 @@ reaches it. Players must find water sources and keep them clean.
 - Pipes follow roads automatically; each source also serves a radius in tiles.
 - Intakes need a river/lake; wells need groundwater (`terrain` wetness; approved 2026-11-17: any cell that is not rock); towers need nothing.
 - Polluted intake water (from sewage outfalls upstream) makes residents sick ([health](health.md)).
-- Solver like power; shortage cuts the farthest buildings first.
+- Solver like power; shortage cuts the farthest buildings first. **Changed 2026-12-28 (owner: "Fair supply first"):** it cuts the newest first, as in `power.md` §2.
 - **Never blocks building** (owner decision 2026-11-17): a building with no water finishes normally and sits
   **inactive** — no residents move in, no jobs, no tax. A half-built site never pauses; a completed building is
   never deleted.
@@ -87,7 +87,7 @@ drought is Tough-only, and water is needed to **operate**, never to build (§1, 
 
 | Source | Cost | Output K m³/day | Upkeep/day | Radius tiles | Needs | Unlock |
 | --- | --- | --- | --- | --- | --- | --- |
-| Water tower | 3,500 | 12 | 30 | 16 | — | start |
+| Water tower | 3,500 | 12 | 20 (was 30; changed 2026-12-28) | 16 | — | start |
 | Artesian well | 7,000 | 20 | 50 | 12 | groundwater | 1,000 res |
 | Water intake | 6,500 | 40 | 60 | 20 | river/lake | 1,000 res |
 | Waterworks | 26,000 | 100 | 200 | 24 | river/lake | 6,000 res |

@@ -215,7 +215,7 @@ describe('power (P-4.2)', () => {
     spots.forEach(([x, z], index) => addBuilding(world, `h${index}`, x, z));
     const report = run(world);
     expect(report.power.supply).toBe(4);
-    expect(report.power.demand).toBeCloseTo(3, 5);
+    expect(report.power.demand).toBeCloseTo(1, 5);
     expect(report.power.unserved).toHaveLength(0);
     expect(report.missing.power).toBe(0);
   });
@@ -232,26 +232,75 @@ describe('power (P-4.2)', () => {
     expect(snowy / clear).toBeCloseTo(1.1, 5);
   });
 
-  it('turns the farthest buildings dark first when demand is over supply', () => {
-    const world = flatWorld({ size: 32 });
-    put(world, 'windTurbine', 10, 10);
-    // 4 MW / 0.3 MW a house = 13 houses fit; place 16 inside the circle, nearest first.
-    const near = [[12, 11], [11, 12], [12, 12], [10, 12], [12, 10], [9, 11], [13, 11], [11, 13]];
-    const far = [[10, 9], [9, 12], [9, 9], [13, 12], [12, 13], [9, 10], [13, 10], [10, 13]];
-    near.forEach(([x, z], index) => addBuilding(world, `n${index}`, x, z));
-    far.forEach(([x, z], index) => addBuilding(world, `f${index}`, x, z));
-    const report = run(world);
-    expect(report.power.unserved.length).toBeGreaterThan(0);
-    // Every building that lost power is farther from the plant than one that kept it.
-    const lost = new Set(report.power.unserved);
-    const distance = (id: string) => {
-      const cell = world.buildings.find((building) => building.id === id)?.cells[0] as { x: number; z: number };
-      return Math.hypot(cell.x + 0.5 - 12, cell.z + 0.5 - 12);
+  describe('when there is not enough (owner decision 2026-12-28)', () => {
+    /** One turbine feeds a street; the plant stands at its west end. */
+    const street = () => {
+      const world = flatWorld({ size: 64 });
+      for (let x = 2; x <= 60; x += 1) world.addRoadCell(x, 9);
+      put(world, 'windTurbine', 4, 6);
+      return world;
     };
-    const kept = world.buildings.filter((building) => !lost.has(building.id));
-    for (const id of lost) {
-      for (const other of kept) expect(distance(id)).toBeGreaterThanOrEqual(distance(other.id));
-    }
+
+    it('never switches off a building that works for a newer one beside the plant', () => {
+      const world = street();
+      for (let i = 0; i < 4; i += 1) addBuilding(world, `old${i}`, 40 + i * 2, 10, { capacity: 50 });
+      expect(run(world).power.unserved).toEqual([]);
+      for (let i = 0; i < 3; i += 1) {
+        addBuilding(world, `new${i}`, 8 + i * 2, 10, { capacity: 50 });
+        world.buildings[world.buildings.length - 1].builtDay = 5;
+        world.touchBuildings();
+        const report = solveUtilities(world);
+        expect(report.power.unserved).toEqual(['new0', 'new1', 'new2'].slice(0, i + 1));
+        expect(report.power.waiting).toEqual(report.power.unserved);
+      }
+    });
+
+    it('goes by the day a building opened, not by where it is in the list', () => {
+      const world = street();
+      addBuilding(world, 'late', 8, 10, { capacity: 150 });
+      addBuilding(world, 'early', 40, 10, { capacity: 150 });
+      world.buildings[0].builtDay = 9;
+      world.buildings[1].builtDay = 2;
+      world.touchBuildings();
+      expect(run(world).power.unserved).toEqual(['late']);
+    });
+
+    it('keeps everyone lit who was lit when a plant is added, big buildings in the queue or not', () => {
+      const world = street();
+      const sizes = [60, 400, 20, 90, 30, 700, 40, 10];
+      sizes.forEach((capacity, i) => {
+        addBuilding(world, `b${i}`, 10 + i * 4, 10, { capacity });
+        world.buildings[i].builtDay = i + 1;
+      });
+      let before = new Set<string>();
+      for (let plants = 0; plants < 8; plants += 1) {
+        if (plants > 0) put(world, 'windTurbine', 4 + plants * 3, 6);
+        const off = new Set(run(world).power.unserved);
+        const lit = new Set(world.buildings.filter((b) => !off.has(b.id)).map((b) => b.id));
+        for (const id of before) expect(lit.has(id)).toBe(true);
+        before = lit;
+      }
+      expect(before.size).toBe(sizes.length);
+    });
+
+    it('uses the same queue for water, sewage and garbage', () => {
+      const world = street();
+      put(world, 'waterTower', 10, 6);
+      put(world, 'landfill', 14, 6);
+      addBuilding(world, 'old', 50, 10, { capacity: 500 });
+      addBuilding(world, 'new', 18, 10, { capacity: 9_000 });
+      world.buildings[1].builtDay = 5;
+      world.touchBuildings();
+      const report = run(world);
+      expect(report.water.waiting).toEqual(['new']);
+      expect(report.garbage.waiting).toEqual(['new']);
+      expect(report.byBuilding.new.garbage).toBe(false);
+      expect(report.missing.garbage).toBe(1);
+      // No sewage works at all: nobody is "waiting", there is nothing to wait for.
+      expect(report.sewage.unserved).toHaveLength(2);
+      expect(report.sewage.waiting).toEqual([]);
+      expect(report.attention).toHaveLength(2);
+    });
   });
 
   it('carries power across empty land on a line, and not without one', () => {

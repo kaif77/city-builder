@@ -12,7 +12,7 @@ import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
-import { weatherEffectsOf, weatherOf } from './weather';
+import { possibleWeather, weatherEffectsOf, weatherOf } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
 import { redoCheck } from './redoCheck';
 
@@ -280,7 +280,7 @@ export function planUtilityPlacement(
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
 
-  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? undefined : 'msg.place.noAccess' };
+  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? undefined : 'msg.utility.noRoad' };
 }
 
 /** True when a road cell lies beside (8-neighbour) the footprint. */
@@ -517,8 +517,10 @@ export function buildPowerLineCommand(world: TerrainWorld, plan: LinePlan, optio
 export interface KindReport {
   supply: number;
   demand: number;
-  /** Buildings this utility does not serve, farthest first. */
+  /** Buildings this utility does not serve. */
   unserved: string[];
+  /** The ones of those a plant does reach: they wait only because it is full. */
+  waiting: string[];
   /** Connected networks (power/water only). */
   networks: number;
   /**
@@ -537,6 +539,7 @@ export interface BuildingSupply {
   power: boolean;
   water: boolean;
   sewage: boolean;
+  garbage: boolean;
   /** No power or no water: the building is built but works not at all. */
   inactive: boolean;
 }
@@ -546,6 +549,8 @@ export interface GarbageReport {
   collected: number;
   capacity: number;
   unserved: string[];
+  /** The ones of those a truck could reach: the sites are full for the day. */
+  waiting: string[];
   /** Days before the first landfill is full (`null` when nothing is filling). */
   daysToFull: number | null;
   storageLeft: number;
@@ -558,9 +563,11 @@ export interface UtilityReport {
   sewage: KindReport;
   garbage: GarbageReport;
   byBuilding: Record<string, BuildingSupply>;
-  missing: { power: number; water: number; sewage: number; total: number };
+  missing: { power: number; water: number; sewage: number; garbage: number; total: number };
   /** Every building that is missing at least one utility. */
   affected: string[];
+  /** Every finished building that lacks any of the four, garbage included: the HUD count and the map pins. */
+  attention: string[];
   /** Intakes whose water is dirty (an outfall is close in the same water body). */
   dirtySources: string[];
 }
@@ -623,6 +630,29 @@ function demandBuildings(world: TerrainWorld): BuildingRecord[] {
   return world.buildings.filter((building) => building.state === 'built');
 }
 
+/**
+ * Who is served first when there is not enough (owner decision 2026-12-28): the building that opened
+ * first. A building that works is never switched off because a newer one was built, wherever it stands.
+ */
+function oldestFirst(a: BuildingRecord, b: BuildingRecord): number {
+  return (a.builtDay || 0) - (b.builtDay || 0);
+}
+
+/**
+ * Hand out `available` in the order given and return who has to wait. It is a queue: once one building
+ * waits, so do all after it. Letting a small newer one slip past would switch it off again as soon as a
+ * new plant could carry the big one in front.
+ */
+function queueFor<T>(list: readonly T[], available: number, need: (item: T) => number): { waiting: T[]; used: number } {
+  let used = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const want = need(list[i]);
+    if (used + want > available + 1e-9) return { waiting: list.slice(i), used };
+    used += want;
+  }
+  return { waiting: [], used };
+}
+
 interface SourceEntry {
   record: UtilityRecord;
   card: UtilityCard;
@@ -647,6 +677,21 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
     out.push({ record, card, output: card.output * share * natural });
   }
   return out;
+}
+
+/**
+ * What the running power plants make in ordinary weather and in the worst weather this city gets: fog
+ * slows turbines and dark skies dim solar farms, which otherwise looks like a fault to the player.
+ */
+export function powerByWeather(world: TerrainWorld): { normal: number; worst: number } {
+  const share = fundingShare(world.economy?.funding, 'utilities');
+  const total = (sky: { wind: number; solar: number }) =>
+    world.utilities.reduce((sum, record) => {
+      const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
+      if (!card) return sum;
+      return sum + card.output * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
+    }, 0);
+  return { normal: total({ wind: 1, solar: 1 }), worst: Math.min(...possibleWeather(weatherOf(world)).map(total)) };
 }
 
 /** Isolation among conductor cells: roads always conduct; power lines conduct only for power. */
@@ -740,7 +785,7 @@ function ringCells(world: TerrainWorld, building: BuildingRecord): number[] {
  *
  * A building is served when it stands inside a source's own circle, or when a road (or, for power,
  * a power line) beside it reaches a source's circle. Supply is shared inside each connected network;
- * when a network is short, the buildings farthest from its sources lose it first (spec §2).
+ * when a network is short, its newest buildings wait (spec §2, `oldestFirst`).
  */
 function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindReport {
   const withLines = categoryId === 'power';
@@ -870,6 +915,7 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
 
   const byRoot = new Map<number, Entry[]>();
   const unserved: string[] = [];
+  const waiting: string[] = [];
   for (const entry of entries) {
     if (entry.root < 0 || !Number.isFinite(entry.d)) {
       unserved.push(entry.building.id);
@@ -888,17 +934,15 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
   for (const entry of entries) demand += demandPowerOrWater(entry.building, categoryId) * heating;
 
   for (const [root, list] of byRoot) {
-    let available = supplyByRoot.get(root) ?? 0;
-    list.sort((a, b) => a.d - b.d);
-    for (const entry of list) {
-      const need = demandPowerOrWater(entry.building, categoryId) * heating;
-      if (available + 1e-9 >= need) {
-        available -= need;
-      } else {
-        unserved.push(entry.building.id);
-      }
-    }
+    list.sort((a, b) => oldestFirst(a.building, b.building));
+    const queue = queueFor(
+      list,
+      supplyByRoot.get(root) ?? 0,
+      (entry) => demandPowerOrWater(entry.building, categoryId) * heating,
+    );
+    for (const entry of queue.waiting) waiting.push(entry.building.id);
   }
+  unserved.push(...waiting);
 
   // How each road cell stands, for the map layer: reached + enough, reached + short, or unreached.
   const roads = new Map<number, number>();
@@ -924,6 +968,7 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
     supply: Math.round(supply * 100) / 100,
     demand: Math.round(demand * 100) / 100,
     unserved,
+    waiting,
     networks: new Set(entries.filter((entry) => entry.root >= 0).map((entry) => entry.root)).size,
     roads,
   };
@@ -937,6 +982,13 @@ function demandPowerOrWater(building: BuildingRecord, categoryId: UtilityCategor
   return categoryId === 'sewage' ? demandWater(building) * UTILITY_RULES.sewageShareOfWater : categoryId === 'power' ? demandPower(building) : demandWater(building);
 }
 
+/** What a building of this kind and size asks for a day, in the utility's own unit. */
+export function utilityNeed(kind: UtilityCategoryId, typeId: string, capacity: number): number {
+  const home = typeId === 'homes';
+  if (kind === 'garbage') return capacity * (home ? UTILITY_RULES.garbagePerPerson : UTILITY_RULES.garbagePerJob);
+  return demandPowerOrWater({ typeId, capacity } as BuildingRecord, kind);
+}
+
 /** Garbage: inside a facility's circle **and** a road route from it (owner rule 2026-11-17). */
 function solveGarbage(world: TerrainWorld): GarbageReport {
   const facilities = runningSources(world, 'garbage');
@@ -944,10 +996,8 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
   let capacity = 0;
   let storageLeft = 0;
   let storageTotal = 0;
-  let capacityLeft = 0;
   for (const { card, record } of facilities) {
     capacity += card.output;
-    capacityLeft += card.output;
     if (card.storage) {
       storageTotal += card.storage;
       storageLeft += Math.max(0, card.storage - record.stored);
@@ -964,41 +1014,21 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
       return -1;
     });
 
-  const entries: Array<{ building: BuildingRecord; d: number }> = [];
+  const entries: BuildingRecord[] = [];
   const unserved: string[] = [];
   for (const building of demandBuildings(world)) {
-    let best: { d: number; root: number } | null = null;
-    for (let f = 0; f < facilities.length; f += 1) {
-      const { record, card } = facilities[f];
-      if (!inReach(record, building, card.radiusTiles)) continue;
+    const reached = facilities.some(({ record, card }, f) => {
       const root = facilityRoots[f];
-      if (root < 0) continue;
-      let routed = false;
-      for (const index of ringCells(world, building)) {
-        if (isCell[index] && dsu.find(index) === root) {
-          routed = true;
-          break;
-        }
-      }
-      if (!routed) continue;
-      const d = distanceToRecord(record, building);
-      if (!best || d < best.d) best = { d, root };
-    }
-    if (best) entries.push({ building, d: best.d });
+      if (root < 0 || !inReach(record, building, card.radiusTiles)) return false;
+      return ringCells(world, building).some((index) => isCell[index] && dsu.find(index) === root);
+    });
+    if (reached) entries.push(building);
     else unserved.push(building.id);
   }
-  entries.sort((a, b) => a.d - b.d);
-  let collected = 0;
-  const short: string[] = [];
-  for (const entry of entries) {
-    const need = demandGarbage(world, entry.building);
-    if (capacityLeft + 1e-9 >= need) {
-      capacityLeft -= need;
-      collected += need;
-    } else {
-      short.push(entry.building.id);
-    }
-  }
+  entries.sort(oldestFirst);
+  const queue = queueFor(entries, capacity, (building) => demandGarbage(world, building));
+  const collected = queue.used;
+  const waiting = queue.waiting.map((building) => building.id);
 
   let daysToFull: number | null = null;
   const daily = Math.min(collected, capacity);
@@ -1013,7 +1043,8 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
     produced: Math.round(produced * 10) / 10,
     collected: Math.round(collected * 10) / 10,
     capacity: Math.round(capacity * 10) / 10,
-    unserved: [...unserved, ...short],
+    unserved: [...unserved, ...waiting],
+    waiting,
     daysToFull,
     storageLeft: Math.round(storageLeft),
     storageTotal: Math.round(storageTotal),
@@ -1034,63 +1065,66 @@ function solveSewage(world: TerrainWorld): KindReport {
   const buildings = demandBuildings(world);
   let supply = 0;
   for (const { card } of facilities) supply += card.output;
-  let demand = 0;
-  const pairs: Array<{ id: string; d: number; need: number }> = [];
-  for (const building of buildings) {
-    const need = demandPowerOrWater(building, 'sewage');
-    demand += need;
-    let d = Infinity;
-    for (const { record } of facilities) d = Math.min(d, distanceToRecord(record, building));
-    pairs.push({ id: building.id, d, need });
-  }
-  const unserved: string[] = [];
-  if (facilities.length === 0) {
-    for (const pair of pairs) unserved.push(pair.id);
-  } else {
-    // Farthest from the works loses first, the same ordering power and water use.
-    pairs.sort((a, b) => a.d - b.d);
-    let available = supply;
-    for (const pair of pairs) {
-      if (available + 1e-9 >= pair.need) available -= pair.need;
-      else unserved.push(pair.id);
-    }
-  }
+  const need = (building: BuildingRecord) => demandPowerOrWater(building, 'sewage');
+  const demand = buildings.reduce((sum, building) => sum + need(building), 0);
+  const queue = queueFor([...buildings].sort(oldestFirst), supply, need);
+  const unserved = queue.waiting.map((building) => building.id);
   return {
     supply: Math.round(supply * 10) / 10,
     demand: Math.round(demand * 10) / 10,
     unserved,
+    waiting: facilities.length > 0 ? unserved : [],
     networks: facilities.length,
   };
 }
 
+export interface SupplyWarning {
+  key: string;
+  vars?: Record<string, string | number>;
+}
+
 /**
- * What a new building would lack here, asked before it is placed (owner play-test 2026-12-27): ten of
- * twenty-one hand-placed buildings stood without supply and were abandoned, and nothing had said so.
- * A spot is served when a running plant's circle covers it or a supplied street or line touches it,
- * and the city still has enough to spare for a building of this size.
+ * What a new building would lack here, asked before it is placed (owner play-tests 2026-12-27 and -28).
+ * Plants and homes still going up are counted, so a street drawn in one go hears the truth: "full" when
+ * the plants cannot carry one more, "not here" when they could but nothing brings it to this spot.
  */
 export function supplyWarning(
   world: TerrainWorld,
   site: { x0: number; z0: number; x1: number; z1: number; typeId: string; capacity: number },
-): string | undefined {
+): SupplyWarning | undefined {
   const report = solveUtilities(world);
-  const cells: TileCoord[] = [];
-  for (let z = site.z0; z <= site.z1; z += 1) for (let x = site.x0; x <= site.x1; x += 1) cells.push({ x, z });
+  const cells = cellsOf(site.x0, site.z0, site.x1, site.z1);
   const probe = { ...site, cells } as unknown as BuildingRecord;
-  const lacks = (kind: 'power' | 'water'): boolean => {
+  const lacks = (kind: 'power' | 'water'): SupplyWarning | undefined => {
     const net = report[kind];
-    const need = kind === 'power' ? demandPower(probe) : demandWater(probe);
-    if (net.supply - net.demand + 1e-9 < need) return true;
+    const coming = world.utilities.filter(
+      (record) => record.categoryId === kind && record.state === 'constructing' && roadNear(world, record.cells),
+    );
+    const made = net.supply + coming.reduce((sum, record) => sum + (utilityCard(record.cardId)?.output ?? 0), 0);
+    const nothing = kind === 'power' ? 'msg.place.noPower' : 'msg.place.noWater';
+    if (made <= 0) return { key: nothing };
+    let asked = net.demand;
+    for (const building of world.buildings) {
+      if (building.state === 'constructing') asked += demandPowerOrWater(building, kind);
+    }
+    const full = {
+      key: kind === 'power' ? 'msg.place.powerFull' : 'msg.place.waterFull',
+      vars: { used: Math.round(asked * 10) / 10, made: Math.round(made * 10) / 10 },
+    };
+    if (asked + demandPowerOrWater(probe, kind) > made + 1e-9) return full;
+    // A plant that is still going up has no network yet, so where it will reach is not known.
+    if (coming.length > 0) return undefined;
     const direct = runningSources(world, kind).some(
       ({ record, card }) => card.radiusTiles > 0 && inReach(record, probe, card.radiusTiles),
     );
-    return !direct && !ringCells(world, probe).some((index) => net.roads?.get(index) === ROAD_OK);
+    if (direct) return undefined;
+    const states = ringCells(world, probe).map((index) => net.roads?.get(index));
+    if (states.includes(ROAD_OK)) return undefined;
+    return states.includes(ROAD_SHORT) ? full : { key: nothing };
   };
   const power = lacks('power');
   const water = lacks('water');
-  if (power && water) return 'msg.place.noPowerWater';
-  if (power) return 'msg.place.noPower';
-  return water ? 'msg.place.noWater' : undefined;
+  return power && water ? { key: 'msg.place.noPowerWater' } : (power ?? water);
 }
 
 let cache: { world: TerrainWorld; key: string; report: UtilityReport } | null = null;
@@ -1113,19 +1147,24 @@ export function solveUtilities(world: TerrainWorld): UtilityReport {
 
   const byBuilding: Record<string, BuildingSupply> = {};
   const affected: string[] = [];
-  const missing = { power: 0, water: 0, sewage: 0, total: 0 };
+  const attention: string[] = [];
+  const missing = { power: 0, water: 0, sewage: 0, garbage: 0, total: 0 };
   const none = new Set(power.unserved);
   const noWater = new Set(water.unserved);
   const noSewage = new Set(sewage.unserved);
+  const noTruck = new Set(garbage.unserved);
   for (const building of world.buildings) {
     const pw = !none.has(building.id);
     const wt = !noWater.has(building.id);
     const sw = !noSewage.has(building.id);
+    const gb = !noTruck.has(building.id);
     const inactive = building.state === 'built' && (!pw || !wt);
-    byBuilding[building.id] = { power: pw, water: wt, sewage: sw, inactive };
+    byBuilding[building.id] = { power: pw, water: wt, sewage: sw, garbage: gb, inactive };
     if (!pw) missing.power += 1;
     if (!wt) missing.water += 1;
     if (!sw) missing.sewage += 1;
+    if (!gb) missing.garbage += 1;
+    if (!pw || !wt || !sw || !gb) attention.push(building.id);
     if (!pw || !wt || !sw) {
       affected.push(building.id);
       missing.total += 1;
@@ -1140,6 +1179,7 @@ export function solveUtilities(world: TerrainWorld): UtilityReport {
     byBuilding,
     missing,
     affected,
+    attention,
     dirtySources: dirtyIntakes(world),
   };
   cache = { world, key, report };
@@ -1175,7 +1215,7 @@ function dirtyIntakes(world: TerrainWorld): string[] {
 /** The supply state of one building (badges, growth and the HUD read this). */
 export function supplyOf(world: TerrainWorld, buildingId: string): BuildingSupply {
   const report = solveUtilities(world);
-  return report.byBuilding[buildingId] ?? { power: true, water: true, sewage: true, inactive: false };
+  return report.byBuilding[buildingId] ?? { power: true, water: true, sewage: true, garbage: true, inactive: false };
 }
 
 // ---------------------------------------------------------------------------

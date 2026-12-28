@@ -126,3 +126,111 @@ test('the power layer tints the roads a plant feeds', async ({ page }) => {
   await page.screenshot({ path: 'test-results/supply-road-layer.png' });
   expect(errors.filter((message) => !/GPU stall|ReadPixels/.test(message))).toEqual([]);
 });
+
+/** Owner play-test 2026-12-28: older buildings stay lit, and a building in trouble is easy to find. */
+test('a new home by the plant waits, the old ones stay lit, and pins, meters and Show next find it', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await startCity(page, { mode: 'classic', path: '/?quality=high' });
+  const row = await freeRow(page, 20);
+  if (!row) throw new Error('no free row');
+  // A finished street, laid straight into the world: one turbine at its west end, homes at the far end.
+  await page.evaluate(({ x, z }) => {
+    const w = (window as any).__terra.world;
+    for (let i = 0; i < 20; i += 1) w.addRoadCell(x + i, z);
+    w.weather = { ...w.weather, cosmetic: true };
+    w.touch?.();
+  }, row);
+  await centerOn(page, row.x + 8, row.z + 1, 150, 0.3);
+  const click = async (dx: number, dz: number) => {
+    const at = await cellPoint(page, row.x + dx, row.z + dz);
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(250);
+    await page.mouse.click(at.x, at.y);
+  };
+  await page.locator('[data-category="utilities"]').click();
+  // The card says what the plant costs a day and how many houses it carries.
+  await expect(page.getByTestId('utility-upkeep-windTurbine')).toContainText('25');
+  await expect(page.getByTestId('utility-serves-windTurbine')).toContainText('33');
+  await page.getByTestId('utility-card-windTurbine').click();
+  await click(4, 1);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-category="housing"]').click();
+  await expect(page.getByTestId('place-earns-cottage')).toContainText('a day when full');
+  await page.getByTestId('place-card-cottage').click();
+  await click(14, 1);
+  const skip = async (days: number) => {
+    await page.keyboard.press('Control+Shift+D');
+    for (let day = 0; day < days; day += 1) await page.getByTestId('dev-skip-day').click();
+    await page.getByTestId('dev-close').click();
+  };
+  const built = () => page.evaluate(() => (window as any).__terra.world.buildings.map((b: any) => [b.id, b.state]));
+  await expect.poll(async () => (await built()).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await skip(5);
+  const old = (await built())[0][0];
+  // The old home takes nearly all of the turbine, so the meter turns amber.
+  await page.evaluate(() => {
+    const w = (window as any).__terra.world;
+    w.buildings[0].capacity = 196;
+    w.touchBuildings();
+  });
+  await expect(page.getByTestId('supply-meter-power')).toHaveAttribute('data-state', 'near');
+  await expect(page.getByTestId('supply-notice')).toContainText('nearly full');
+  // It must not swallow map clicks: only its buttons take the pointer.
+  await expect(page.getByTestId('supply-notice')).toHaveCSS('pointer-events', 'none');
+  await page.getByTestId('supply-notice-build').click();
+  await expect(page.getByTestId('utility-card-windTurbine')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Before the click, the next home says it will have to wait. It is built anyway, right by the plant.
+  await page.locator('[data-category="housing"]').click();
+  await page.getByTestId('place-card-cottage').click();
+  await click(8, 1);
+  await expect.poll(async () => (await built()).length).toBe(2);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await skip(5);
+  await expect(page.getByTestId('supply-meter-power')).toHaveAttribute('data-state', 'short');
+  const waiting = (await built())[1][0];
+  const pins = () => page.evaluate(() => (window as any).__terra.supplyPins().map((p: any) => [p.kind, p.count, p.buildingId]));
+  await expect.poll(pins).toContainEqual(['power', 1, waiting]);
+  expect((await pins()).filter((pin: any) => pin[0] === 'power' && pin[2] === old)).toEqual([]);
+
+  // Show next flies there and says why.
+  await page.getByTestId('supply-meter-power').click();
+  await page.getByTestId('supply-next-power').click();
+  await expect(page.getByTestId('supply-brow-power')).toContainText('Connected, but full');
+  await expect(page.getByTestId('supply-people')).toContainText('of 6');
+  await expect(page.getByTestId('supply-tax')).toBeVisible();
+  await page.waitForTimeout(1500);
+  const seen = await cellPoint(page, row.x + 8, row.z + 1);
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, seen)).toBe('CANVAS');
+  await page.screenshot({ path: 'docs/reviews/img/supply-next-1440.png' });
+  await page.keyboard.press('Escape');
+
+  // With a housing card still in hand, a plain click on a finished home opens its card.
+  await page.locator('[data-category="housing"]').click();
+  await page.getByTestId('place-card-cottage').click();
+  await centerOn(page, row.x + 8, row.z + 1, 150, 0.3);
+  await click(14, 1);
+  await expect(page.getByTestId('supply-brow-power')).toHaveAttribute('data-ok', 'true');
+  expect(errors.filter((message) => !/GPU stall|ReadPixels/.test(message))).toEqual([]);
+});
+
+test('the four meters fit a phone and open the checklist', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await startCity(page, { mode: 'classic' });
+  for (const kind of ['power', 'water', 'sewage', 'garbage']) {
+    const box = await page.getByTestId(`supply-meter-${kind}`).boundingBox();
+    if (!box) throw new Error(`no ${kind} meter`);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  await page.screenshot({ path: 'docs/reviews/img/supply-meters-375.png' });
+  await page.getByTestId('supply-meter-water').click();
+  await expect(page.getByTestId('supply-list')).toBeVisible();
+});

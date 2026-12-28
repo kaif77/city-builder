@@ -23,7 +23,8 @@ import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh, darkBuildings, siteStageSignature } from './buildingMesh';
 import { buildFireMesh } from './fireMesh';
-import { buildBadgeMesh, buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
 import {
@@ -158,7 +159,9 @@ interface Props extends SceneHandlers {
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
-  focus?: { x: number; z: number; zoom: number; signal: number };
+  focus?: { x: number; z: number; zoom: number; signal: number; lift?: number };
+  /** The pins over buildings that lack a utility; off in photo mode. */
+  supplyPins?: boolean;
   /** A service was just built: the cells it reaches light up once (a new object each time). */
   reachFlash?: { cells: ReachCell[] } | null;
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
@@ -188,7 +191,7 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
-  goTo: (x: number, z: number, zoom: number) => void;
+  goTo: (x: number, z: number, zoom: number, lift?: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
   setExplore: (config: ExploreConfig | null) => void;
@@ -1153,7 +1156,7 @@ export function CityScene(props: Props) {
       needsDraw = true;
     };
 
-    // Utilities (P-4.2 – 4.4): plants, pylons and the red badges, plus the tint of the open layer.
+    // Utilities (P-4.2 – 4.4): plants, pylons, plus the tint of the open layer.
     const utilityMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     applyRise(utilityMaterial, utilityRise);
     applySnow(utilityMaterial, 'snow-utilities');
@@ -1162,17 +1165,27 @@ export function CityScene(props: Props) {
     utilityMesh.receiveShadow = true;
     utilityMesh.frustumCulled = false;
     scene.add(utilityMesh);
-    const badgeMaterial = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const badgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), badgeMaterial);
-    badgeMesh.renderOrder = 5;
-    badgeMesh.frustumCulled = false;
-    scene.add(badgeMesh);
+    // The pins over buildings without a utility: one screen size at any zoom, joined when far away.
+    const pinLayer = new SupplyPinLayer();
+    scene.add(pinLayer.group);
+    let pinReport: unknown = null;
+    let pinSize = 0;
+    let pinsCheckedAt = 0;
+    const syncPins = (now: number) => {
+      const shown = !explore && propsRef.current.supplyPins !== false;
+      if (pinLayer.group.visible !== shown) needsDraw = true;
+      pinLayer.group.visible = shown;
+      const cell = pinCell(rig.zoom);
+      // The supply solve is cached, but a moving-in crowd renews it: a few looks a second are plenty.
+      if (!shown || (cell === pinSize && now - pinsCheckedAt < 300)) return;
+      pinsCheckedAt = now;
+      const report = solveUtilities(world);
+      if (report === pinReport && cell === pinSize) return;
+      pinReport = report;
+      pinSize = cell;
+      pinLayer.set(supplyPins(world, report, cell), world);
+      needsDraw = true;
+    };
     const layerMaterial = new THREE.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -1193,11 +1206,9 @@ export function CityScene(props: Props) {
       utilityVersion = key;
       noteRises(utilityRise, world.utilities, utilityMesh.geometry);
       utilityMesh.geometry.dispose();
-      badgeMesh.geometry.dispose();
       const motion = motionSink();
       utilityMesh.geometry = toGeometry(buildUtilityMesh(world, motion));
       if (motion) cityMotion.setSources('utilities', motion);
-      badgeMesh.geometry = toGeometry(buildBadgeMesh(world, solveUtilities(world).affected));
       needsDraw = true;
     };
     let layerKey = '';
@@ -2309,7 +2320,15 @@ export function CityScene(props: Props) {
       // was dragged to pan the map.
       if (!tool) {
         if (dragging !== 'none' || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
-        const tile = tileAt(event.clientX, event.clientY);
+        // A pin is a button: one building opens its card, a joined pin flies closer.
+        const box = renderer.domElement.getBoundingClientRect();
+        const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        if (pin && pin.count > 1) {
+          goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
+          return;
+        }
+        const pinned = pin ? world.buildingById(pin.buildingId) : null;
+        const tile = pinned ? pinned.cells[0] : tileAt(event.clientX, event.clientY);
         if (tile) propsRef.current.onTileClick(tile, readMods(event));
         return;
       }
@@ -2324,9 +2343,10 @@ export function CityScene(props: Props) {
     // Double-click a building: fly the camera to it (hud-toolbar aspect 2).
     let flight: { x: number; z: number; zoom: number } | null = null;
     /** Fly the camera to a map cell at a zoom (the fire alert's Show button). */
-    const goTo = (x: number, z: number, zoom: number) => {
+    const goTo = (x: number, z: number, zoom: number, lift = 0) => {
       zoomGoal = null;
-      flight = { x: x * m - half, z: z * m - half, zoom };
+      // `lift` moves the spot up the screen by a share of the distance, clear of a card below it.
+      flight = { x: x * m - half + Math.sin(rig.yaw) * zoom * lift, z: z * m - half + Math.cos(rig.yaw) * zoom * lift, zoom };
     };
     const onDoubleClick = (event: MouseEvent) => {
       if (explore || propsRef.current.armedTool) return;
@@ -2539,6 +2559,7 @@ export function CityScene(props: Props) {
         preset: propsRef.current.clock.fixedPreset,
       }),
       /** The district name sprites: how many stand in the scene, and whether they are shown. */
+      supplyPins: () => pinLayer.pins,
       districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
       /** Centre on a cell; `lift` > 0 shows it higher up the screen (clear of panels). */
@@ -2655,6 +2676,7 @@ export function CityScene(props: Props) {
         needsDraw = true;
       }
       syncUtilities();
+      syncPins(now);
       syncLayer();
       stepExplore(dt, now);
       updateVehicles(dt);
@@ -2806,7 +2828,8 @@ export function CityScene(props: Props) {
       cityMotion.dispose();
       crowd.dispose();
       reachRing.dispose();
-      for (const mesh of [roadMesh, serviceMesh, utilityMesh, badgeMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
+      pinLayer.dispose();
+      for (const mesh of [roadMesh, serviceMesh, utilityMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
@@ -2842,10 +2865,12 @@ export function CityScene(props: Props) {
   const focusX = props.focus?.x;
   const focusZ = props.focus?.z;
   const focusZoom = props.focus?.zoom;
+  const focusLift = useRef(0);
+  focusLift.current = props.focus?.lift ?? 0;
   const focusTick = props.focus?.signal ?? 0;
   useEffect(() => {
     if (focusTick <= 0 || focusX === undefined || focusZ === undefined || focusZoom === undefined) return;
-    hooksRef.current.goTo(focusX, focusZ, focusZoom);
+    hooksRef.current.goTo(focusX, focusZ, focusZoom, focusLift.current);
   }, [focusTick, focusX, focusZ, focusZoom]);
 
   useEffect(() => {

@@ -688,9 +688,11 @@
       "floorLimit": "{min}–{max} floors for this building.",
       "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
       "movePickBad": "Only a building you placed can be moved.",
-      "noPower": "No power to spare here. It will stand empty until you add some.",
-      "noWater": "No water to spare here. It will stand empty until you add some.",
-      "noPowerWater": "No power or water to spare here. It will stand empty until you add some."
+      "noPower": "No power reaches this spot. It will stand empty until a plant or a power line does.",
+      "noWater": "No water reaches this spot. It will stand empty until a water source does.",
+      "noPowerWater": "No power or water to spare here. It will stand empty until you add some.",
+      "powerFull": "Power is full: {used} of {made} MW. This building will wait until you add more.",
+      "waterFull": "Water is full: {used} of {made} thousand m³ a day. This building will wait until you add more."
     },
     "bulldoze": {
       "nothing": "Nothing to bulldoze here",
@@ -936,6 +938,9 @@
       "already": "One manager serves the whole city. Take the current one back first.",
       "none": "No manager hired.",
       "sandbox": "Sandbox needs no manager: power and water cost nothing here."
+    },
+    "utility": {
+      "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
     }
   },
   "demo": {
@@ -1589,7 +1594,8 @@
     "movePick": "Click one of your buildings to pick it up.",
     "moveLive": "Move {name} · {size} · {price}",
     "moveFeeNote": "includes a {amount} move fee",
-    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape."
+    "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape.",
+    "earns": "earns about {amount} a day when full"
   },
   "building": {
     "name": {
@@ -1651,11 +1657,13 @@
     "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
     "pill": "{name} {w} x {d} · {cost}",
     "linePill": "Power line · {n} pylons · {cost}",
-    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet"
+    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet",
+    "serves": "Enough for about {n} houses",
+    "upkeep": "{cost} a day"
   },
   "supply": {
     "title": "Utilities checklist",
-    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage never blocks.",
+    "hint": "Fix these in order. Power and water switch a building off, sewage follows slowly, garbage makes people ill. When there is not enough, the newest buildings wait.",
     "none": "Nothing is built yet. Place a few buildings and this list will tell you what they need.",
     "kind": {
       "power": "Power",
@@ -1692,7 +1700,7 @@
     },
     "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
     "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
-    "hud": "Power {power} · Water {water} · Sewage {sewage}. Click for the checklist.",
+    "hud": "Power {power} · Water {water} · Sewage {sewage} · Garbage {garbage}. Click for the checklist.",
     "short": {
       "power": "Your plants are full. Add {n} MW more.",
       "water": "Your water sources are full. Add {n} thousand m³ a day more.",
@@ -1704,6 +1712,48 @@
       "water": "{used} needed, {made} made, in thousand m³ a day",
       "sewage": "{used} needed, {made} treated, in thousand m³ a day",
       "garbage": "{used} tonnes a day made, room for {made}"
+    },
+    "showNext": "Show next",
+    "meter": {
+      "ok": "{name}: {used} of {made} in use",
+      "near": "{name} is nearly full: {used} of {made} in use",
+      "short": "{name} is short: {used} asked for, {made} made. Buildings without it: {n}",
+      "weather": "{name}: {used} of {made} in use. Fog or dark skies can cut that to {worst}"
+    },
+    "notice": {
+      "near": "{name} is nearly full: {amount}. New buildings will soon have to wait.",
+      "full": "{name} is full: {amount}. The newest buildings wait.",
+      "weather": "Enough power today, but fog or dark skies can leave only {worst} MW, and {used} MW is in use.",
+      "weatherNow": "The weather has cut power to {made} MW, and {used} MW is needed. The newest buildings wait."
+    },
+    "amount": {
+      "power": "{used} of {made} MW",
+      "water": "{used} of {made} thousand m³ a day",
+      "sewage": "{used} of {made} thousand m³ a day",
+      "garbage": "{used} of {made} tonnes a day"
+    },
+    "add": {
+      "power": "Add power",
+      "water": "Add water",
+      "sewage": "Add treatment",
+      "garbage": "Add a site"
+    },
+    "reason": {
+      "full": "Connected, but full: {amount}. Older buildings are served first.",
+      "building": "A plant is going up. It will start when it is finished.",
+      "noRoad": "Your plant has no road beside it, so it cannot run.",
+      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this."
+    },
+    "facts": {
+      "residents": "Residents",
+      "jobs": "Jobs",
+      "of": "{n} of {max}",
+      "tax": "Tax a day",
+      "upkeep": "Upkeep a day"
+    },
+    "building": {
+      "constructing": "Still being built.",
+      "abandoned": "Everyone has left this building."
     }
   },
   "layer": {

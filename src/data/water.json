@@ -9,7 +9,7 @@
       "d": 2,
       "cost": 3500,
       "output": 12,
-      "upkeep": 30,
+      "upkeep": 20,
       "radiusTiles": 16,
       "unlockResidents": 0,
       "needs": "ground",

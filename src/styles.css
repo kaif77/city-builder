@@ -4508,7 +4508,7 @@ button.speed.active:focus-visible {
 }
 /* A laptop-wide bar is tight: the big clock repeats the Time stat beside it, so it steps aside and
    Walk and Drive stay in reach without scrolling the bar. */
-@media (min-width: 901px) and (max-width: 1700px) {
+@media (min-width: 901px) and (max-width: 2040px) {
   .topbar .clock {
     display: none;
   }
@@ -4523,7 +4523,7 @@ button.speed.active:focus-visible {
     min-width: 68px;
   }
 }
-@media (min-width: 901px) and (max-width: 1600px) {
+@media (min-width: 901px) and (max-width: 1800px) {
   .topbar .city-stage-next {
     display: none;
   }
@@ -4536,7 +4536,7 @@ button.speed.active:focus-visible {
     white-space: nowrap;
   }
 }
-@media (min-width: 901px) and (max-width: 1640px) {
+@media (min-width: 901px) and (max-width: 2040px) {
   .topbar {
     gap: 0.2rem;
     padding-inline: 0.45rem;
@@ -6619,4 +6619,131 @@ html[data-reduced-motion='true'] .weather-layer {
 .services-panel .service-footer-row .terrain-live {
   flex: 1 1 12rem;
   margin: 0;
+}
+
+/* ---- Utilities you can see (2026-12-28): the four meters, the notice and the building card ---- */
+.supply-meters {
+  display: flex;
+  flex: none;
+  gap: 0.2rem;
+}
+.supply-meter {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 2rem;
+  padding: 0.35rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #2c6b46;
+  font: inherit;
+  cursor: pointer;
+}
+.supply-meter:hover,
+.supply-meter[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.supply-meter.idle {
+  color: #6b6558;
+}
+.supply-meter.near {
+  color: #8a5a00;
+  background: #fdeec9;
+}
+.supply-meter.short {
+  color: #a3291c;
+  background: #fbe0dc;
+}
+.supply-meter-bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.16);
+}
+.supply-meter-bar > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.supply-meter-flag {
+  position: absolute;
+  top: 0.05rem;
+  right: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.now-open.supply-notice {
+  /* It floats over the map: a drag that starts under it still belongs to the map. */
+  pointer-events: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: min(21rem, 92vw);
+  background: rgba(122, 74, 0, 0.97);
+}
+.supply-notice > button {
+  pointer-events: auto;
+}
+.supply-notice > span {
+  flex: 1 1 100%;
+}
+.supply-list + .panel-actions,
+.supply-list + button {
+  margin-top: 0.5rem;
+}
+.supply-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0 0 0.5rem;
+}
+.supply-facts dt {
+  font-size: 0.72rem;
+}
+.supply-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+.place-earns {
+  color: #2c6b46;
+  font-weight: 700;
+}
+@media (min-width: 901px) and (max-width: 1700px) {
+  .supply-meters {
+    gap: 0.1rem;
+  }
+  .supply-meter {
+    width: 1.6rem;
+    padding-inline: 0.15rem;
+  }
+}
+/* What does not fit goes to a second row: a button off the screen's edge might as well not exist. */
+@media (min-width: 901px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+  }
+}
+/* 1280 to 1440 px laptops: one row, so the map keeps its height. The meters say what the counter's label says. */
+@media (min-width: 1181px) and (max-width: 1480px) {
+  .supply-meters {
+    gap: 0;
+  }
+  .supply-meter {
+    width: 1.35rem;
+    padding-inline: 0.05rem;
+  }
+  .topbar .speed-group button,
+  .topbar .history-group button,
+  .menu-group button {
+    padding-inline: 0.28rem;
+  }
+  .topbar .stat {
+    padding-inline: 0.15rem;
+  }
+  .topbar .stat-label {
+    font-size: 0.56rem;
+  }
 }

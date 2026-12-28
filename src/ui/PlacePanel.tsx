@@ -40,6 +40,8 @@ interface Props {
   liveLabel: string;
   liveAllowed: boolean | null;
   formatMoney: (value: number) => string;
+  /** What a card brings in a day once full (`expectedEarnings`); left out where there is no money. */
+  earnings?: (typeId: string, people: number) => number;
   onPickCategory: (categoryId: string) => void;
   onPickCard: (card: PlacedCard) => void;
   onClose: () => void;
@@ -90,6 +92,7 @@ export function PlacePanel({
   liveLabel,
   liveAllowed,
   formatMoney,
+  earnings,
   onPickCategory,
   onPickCard,
   onClose,
@@ -220,6 +223,11 @@ export function PlacePanel({
                     ? t('place.people', { n: people })
                     : t('place.jobs', { n: people })}
                 </span>
+                {earnings && !sandbox ? (
+                  <span className="place-detail place-earns" data-testid={`place-earns-${entry.id}`}>
+                    {t('place.earns', { amount: formatMoney(earnings(entry.typeId, people)) })}
+                  </span>
+                ) : null}
                 {locked ? (
                   <span className="zone-lock">{t('msg.lock.population', { n: entry.unlockResidents })}</span>
                 ) : null}

@@ -20,11 +20,13 @@ test('Save, main menu and Continue make one loop, and nothing asks to save twice
   expect(errors).toEqual([]);
 });
 
-for (const width of [1012, 1280, 375]) {
-  test(`every tool and the Menu button fit at ${width} px`, async ({ page }) => {
+for (const width of [1012, 1280, 1440, 1720, 375]) {
+  test(`every tool, the Menu button and the top bar fit at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await startCity(page);
     await expect(page.getByTestId('menu-button')).toBeInViewport({ ratio: 1 });
+    const over = await page.locator('.topbar').evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+    expect(over).toBeLessThanOrEqual(1);
     for (const tool of await page.locator('.bottom-bar .category').all()) await expect(tool).toBeInViewport({ ratio: 1 });
   });
 }

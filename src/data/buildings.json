@@ -1,10 +1,15 @@
 {
   "requiresUtilities": true,
   "utilityUse": {
-    "powerPerResident": 0.06,
-    "powerPerJob": 0.05,
+    "powerPerResident": 0.02,
+    "powerPerJob": 0.017,
     "waterPerResident": 0.02,
     "waterPerJob": 0.015
+  },
+  "utilityWarning": {
+    "_note": "Owner decision 2026-12-28: say that a utility is nearly full before it is short. It is said again only after use has dropped below clearPercent.",
+    "nearFullPercent": 85,
+    "clearPercent": 80
   },
   "construction": {
     "minDays": 0.5,

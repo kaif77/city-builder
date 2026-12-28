@@ -600,6 +600,7 @@ export function previewForTool(
       reasonKey: plan.reasonKey,
       reasonVars: plan.reasonVars,
       warningKey: plan.warningKey,
+      warningVars: plan.warningVars,
       place: {
         cardId: card.id,
         nameKey: card.nameKey,

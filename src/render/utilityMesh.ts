@@ -1,4 +1,4 @@
-import { solveUtilities, UTILITY_RULES } from '../engine/utilities';
+import { UTILITY_RULES } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { appendCardModel } from './cardModel';
 import type { MotionSink } from './buildingModels';
@@ -30,7 +30,6 @@ const CATEGORY_RGB: Record<string, Rgb> = {
 
 const ROOF_RGB = rgbOf('#6f665a');
 const PYLON_RGB = rgbOf('#8d8f93');
-const BADGE_RGB = rgbOf('#d8402f');
 
 export interface Buffers {
   positions: number[];
@@ -222,51 +221,9 @@ export function buildUtilityMesh(world: TerrainWorld, motion?: MotionSink): Mesh
   return toMesh(buffers);
 }
 
-/**
- * The red badge over every building that is missing a utility: two crossed panels, so it reads
- * from any camera angle (the same trick the lot markers use).
- */
-export function buildBadgeMesh(world: TerrainWorld, affected: readonly string[]): MeshData {
-  const buffers = emptyBuffers();
-  const half = (world.size * world.cellMeters) / 2;
-  const ids = new Set(affected);
-  for (const building of world.buildings) {
-    if (!ids.has(building.id)) continue;
-    const ground = world.cellHeight(building.x0, building.z0);
-    const top = ground + Math.max(1, building.floors) * 3.2 + 2.2;
-    const cx = (building.x0 + building.x1 + 1) / 2;
-    const cz = (building.z0 + building.z1 + 1) / 2;
-    const size = 0.55;
-    const ax = cx * CELL_METERS - half;
-    const az = cz * CELL_METERS - half;
-    pushQuad(
-      buffers,
-      [ax - size, top - size, az],
-      [ax + size, top - size, az],
-      [ax + size, top + size, az],
-      [ax - size, top + size, az],
-      BADGE_RGB,
-    );
-    pushQuad(
-      buffers,
-      [ax, top - size, az - size],
-      [ax, top - size, az + size],
-      [ax, top + size, az + size],
-      [ax, top + size, az - size],
-      BADGE_RGB,
-    );
-  }
-  return toMesh(buffers);
-}
-
 /** True when there is anything to draw, so the scene can skip an empty rebuild. */
 export function utilityMeshEmpty(world: TerrainWorld): boolean {
   return world.utilities.length === 0 && world.powerLines.length === 0;
-}
-
-/** The affected list, worked out once for both the badges and the HUD counter. */
-export function affectedBuildings(world: TerrainWorld): string[] {
-  return solveUtilities(world).affected;
 }
 
 /** A cheap number that changes when a plant site moves to its next step, so the scene redraws it. */

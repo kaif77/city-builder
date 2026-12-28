@@ -1,3 +1,4 @@
+import { housesServed } from '../engine/supplyInfo';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isLocked } from '../engine/progression';
@@ -74,6 +75,8 @@ export function UtilityPanel({
     return t('utility.unitWater', { n: output });
   };
 
+  const amount = new Intl.NumberFormat('en');
+
   return (
     <section className="tool-panel utility-panel" data-testid="tool-panel" data-panel="utilities">
       <header className="panel-header">
@@ -148,7 +151,18 @@ export function UtilityPanel({
                 <span className="place-detail">
                   <OutputIcon />
                   {unit(card.output)}
+                  {sandbox || money === null ? null : (
+                    <>
+                      {' · '}
+                      <span data-testid={`utility-upkeep-${card.id}`}>{t('utility.upkeep', { cost: formatMoney(card.upkeep) })}</span>
+                    </>
+                  )}
                 </span>
+                {housesServed(card) !== null ? (
+                  <span className="place-detail" data-testid={`utility-serves-${card.id}`}>
+                    {t('utility.serves', { n: amount.format(housesServed(card) ?? 0) })}
+                  </span>
+                ) : null}
                 <span className="place-detail">
                   {t('utility.size', { w: card.w, d: card.d })} ·{' '}
                   {card.radiusTiles > 0

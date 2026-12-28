@@ -1,5 +1,14 @@
 # Progress
 
+**2026-12-28 — Fair supply, map pins, cards that help, early money (Claude Opus 5.6).**
+All 13 fixes of `docs/reviews/first-hour-help-vs-reference.md`; choices in `docs/DECISIONS.md` (2026-12-28).
+New: `src/render/supplyPins.ts`, `utilityIcons.ts`, `src/ui/SupplyMeters.tsx`, `SupplyNotice.tsx`. Also: the top bar no longer
+hides buttons between 1181 and 2040 px.
+**Verified on exactly this version:** lint, `tsc -b`, build, 2,532 unit tests, and the full browser run in three parts:
+239 passed, 18 skipped, 0 failed. Speed tests passed earlier in the work (256 map: day 215 ms of 330); at the end the computer
+was busy and the version before this work was just as slow side by side, so **run `npx vitest run src/perf` once on a quiet computer.**
+**Known limit:** fog still cuts turbines to 60 %, so houses can go dark on a foggy day; the game warns and says why.
+
 **2026-12-28 — Cars stop, queue, use every lane and obey changing lights (Claude Opus 5.6).**
 New: `src/engine/laneNet.ts`, `junctionArms.ts`, `laneLook.ts`, `src/render/signalMesh.ts`; `vehicles.ts` rewritten for driving.
 Tests: `src/engine/driving.test.ts`, `tests/e2e/traffic-lights.spec.ts`. Choices: `docs/DECISIONS.md` (2026-12-28).

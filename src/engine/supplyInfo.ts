@@ -1,9 +1,16 @@
+import buildingData from '../data/buildings.json';
+import { taxOf, upkeepOf } from './budget';
 import type { BuildingRecord } from './buildings';
+import { placedCard, placedCapacity } from './placedBuildings';
 import {
+  powerByWeather,
   solveUtilities,
   utilityCard,
+  utilityNeed,
   type UtilityCategoryId,
+  type UtilityCard,
   type UtilityRecord,
+  type UtilityReport,
 } from './utilities';
 import type { TerrainWorld, TileCoord } from './world';
 
@@ -44,7 +51,7 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
     power: report.missing.power,
     water: report.missing.water,
     sewage: report.missing.sewage,
-    garbage: report.garbage.unserved.length,
+    garbage: report.missing.garbage,
   };
   let nextSet = false;
   const rows = CHECKLIST_ORDER.map((kind) => {
@@ -57,9 +64,108 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
   return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: !nextSet };
 }
 
+/** Whole numbers when they are big, one decimal when they are small: "3.9 of 4", "112 of 240". */
+export function supplyNumber(value: number): number {
+  return value >= 20 ? Math.round(value) : Math.round(value * 10) / 10;
+}
+
+export type MeterState = 'idle' | 'ok' | 'near' | 'short';
+
+export interface UtilityMeter {
+  kind: UtilityCategoryId;
+  used: number;
+  made: number;
+  /** Share of the supply that is asked for, 0 to 100 and more; 0 when nothing is asked. */
+  percent: number;
+  /** Buildings that go without. */
+  missing: number;
+  /** What is left on the worst day the weather can bring; the same as `made` for all but power. */
+  worst: number;
+  /** True when only the weather makes it short: the plants would do on an ordinary day. */
+  weather: boolean;
+  state: MeterState;
+}
+
+export const SUPPLY_WARNING = buildingData.utilityWarning;
+
+/** The four small meters of the top bar: how much of each utility is in use, and who goes without. */
+export function utilityMeters(world: TerrainWorld): UtilityMeter[] {
+  const sky = powerByWeather(world);
+  return utilityChecklist(world).rows.map((row) => {
+    const percent = row.demand <= 0 ? 0 : row.supply <= 0 ? 100 : (row.demand / row.supply) * 100;
+    let state: MeterState = 'ok';
+    if (row.missing > 0) state = 'short';
+    else if (row.demand <= 0 && row.supply <= 0) state = 'idle';
+    else if (percent >= SUPPLY_WARNING.nearFullPercent) state = 'near';
+    const worst = row.kind === 'power' ? Math.min(sky.worst, row.supply) : row.supply;
+    const risky = row.supply > 0 && row.demand > worst + 1e-9;
+    if (state === 'ok' && risky) state = 'near';
+    const enoughNormally = row.kind === 'power' && row.demand <= sky.normal + 1e-9;
+    const weather = enoughNormally && (row.demand > row.supply + 1e-9 || (risky && percent < SUPPLY_WARNING.nearFullPercent));
+    return { kind: row.kind, used: row.demand, made: row.supply, percent, missing: row.missing, worst, weather, state };
+  });
+}
+
+/**
+ * Which utility to warn about now, if any. `told` remembers what was said, so a warning comes once and
+ * again only after use has dropped well below the line. Only running plants can be "nearly full": a
+ * utility the city has not started on is the guide's business.
+ */
+export function supplyNews(meters: readonly UtilityMeter[], told: Set<UtilityCategoryId>): UtilityMeter | null {
+  let news: UtilityMeter | null = null;
+  for (const meter of meters) {
+    const risky = meter.used > meter.worst + 1e-9;
+    if (meter.percent < SUPPLY_WARNING.clearPercent && !risky) told.delete(meter.kind);
+    if (meter.made <= 0 || (meter.percent < SUPPLY_WARNING.nearFullPercent && !risky) || told.has(meter.kind)) continue;
+    if (news) continue;
+    told.add(meter.kind);
+    news = meter;
+  }
+  return news;
+}
+
+/** The buildings that lack one utility, in map order from the oldest: what "Show next" walks through. */
+export function lackingBuildings(world: TerrainWorld, kind: UtilityCategoryId): string[] {
+  const report = solveUtilities(world);
+  return [...(kind === 'garbage' ? report.garbage.unserved : report[kind].unserved)];
+}
+
+/** The one after `current` in a list, wrapping round; the first when `current` is not in it. */
+export function nextOf(ids: readonly string[], current: string | null): string | null {
+  if (ids.length === 0) return null;
+  return ids[(ids.indexOf(current ?? '') + 1) % ids.length];
+}
+
+/** How many ordinary houses a plant can carry, or null for one that makes nothing itself. */
+export function housesServed(card: UtilityCard): number | null {
+  const house = placedCard('cottage');
+  if (!house || card.output <= 0) return null;
+  const people = placedCapacity(house, house.default.w * house.default.d, house.floors.default);
+  return Math.floor(card.output / utilityNeed(card.categoryId, 'homes', people) + 1e-9);
+}
+
+/**
+ * Why a building goes without: `none` no plant at all, `building` one is going up, `noRoad` the plants
+ * have no street to run on, `full` it is reached but newer than the supply goes, `weather` the same but
+ * only for today, `reach` too far.
+ */
+export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'reach';
+
+function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityCategoryId, id: string): SupplyReason {
+  if (!report[kind].unserved.includes(id)) return 'ok';
+  const plants = world.utilities.filter((record) => record.categoryId === kind);
+  if (plants.some((record) => record.state === 'running')) return report[kind].waiting.includes(id) ? 'full' : 'reach';
+  if (plants.some((record) => record.state === 'constructing')) return 'building';
+  return plants.length > 0 ? 'noRoad' : 'none';
+}
+
 export interface BuildingSupplyRow {
   kind: UtilityCategoryId;
   ok: boolean;
+  reason: SupplyReason;
+  /** What the plants of this kind make and what the city asks for. */
+  used: number;
+  made: number;
   /** Any running plant of this kind exists. */
   hasSource: boolean;
   /** Tiles to the nearest running plant of this kind (null when there is none). */
@@ -71,6 +177,14 @@ export interface BuildingSupplyInfo {
   nameKey: string;
   rows: BuildingSupplyRow[];
   inactive: boolean;
+  state: BuildingRecord['state'];
+  typeId: string;
+  /** Who lives or works here now, and how many fit. */
+  people: number;
+  capacity: number;
+  /** What it pays and costs a day right now. */
+  tax: number;
+  upkeep: number;
 }
 
 function centre(record: { x0: number; z0: number; x1: number; z1: number }) {
@@ -90,20 +204,30 @@ function nearestSource(world: TerrainWorld, kind: UtilityCategoryId, from: { x: 
 
 export function buildingSupplyInfo(world: TerrainWorld, building: BuildingRecord): BuildingSupplyInfo {
   const report = solveUtilities(world);
-  const supply = report.byBuilding[building.id];
-  const garbageOk = !report.garbage.unserved.includes(building.id);
   const from = centre(building);
-  const ok: Record<UtilityCategoryId, boolean> = {
-    power: supply ? supply.power : true,
-    water: supply ? supply.water : true,
-    sewage: supply ? supply.sewage : true,
-    garbage: garbageOk,
-  };
+  const usage = new Map(utilityMeters(world).map((meter) => [meter.kind, meter]));
   return {
     id: building.id,
     nameKey: building.nameKey,
-    inactive: supply?.inactive ?? false,
-    rows: CHECKLIST_ORDER.map((kind) => ({ kind, ok: ok[kind], ...nearestSource(world, kind, from) })),
+    inactive: report.byBuilding[building.id]?.inactive ?? false,
+    state: building.state,
+    typeId: building.typeId,
+    people: building.typeId === 'homes' ? building.residents : building.jobs,
+    capacity: building.capacity,
+    tax: taxOf(world, building),
+    upkeep: upkeepOf(building),
+    rows: CHECKLIST_ORDER.map((kind) => {
+      const why = supplyReason(world, report, kind, building.id);
+      const reason = why === 'full' && usage.get(kind)?.weather ? 'weather' : why;
+      return {
+        kind,
+        ok: reason === 'ok',
+        reason,
+        used: usage.get(kind)?.used ?? 0,
+        made: usage.get(kind)?.made ?? 0,
+        ...nearestSource(world, kind, from),
+      };
+    }),
   };
 }
 

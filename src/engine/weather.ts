@@ -130,6 +130,13 @@ export function rollWeather(state: WeatherState, season: Season = state.season):
   return { ...state, seed: draw.seed, state: chosen, hoursLeft: hours };
 }
 
+/** Every weather this city can ever get, with its effects: what a careful plan has to survive. */
+export function possibleWeather(state: WeatherState): WeatherEffects[] {
+  if (state.cosmetic) return [weatherEffectsOf(state)];
+  const table = climateTable(state.climate);
+  return WEATHER_STATES.filter((id) => (table[id] ?? 0) > 0).map((id) => weatherEffectsOf({ ...state, state: id }));
+}
+
 function snowAllowed(id: WeatherId, season: Season, climate: Climate): boolean {
   if (id !== 'snow') return true;
   if (climate === 'tropical') return false;

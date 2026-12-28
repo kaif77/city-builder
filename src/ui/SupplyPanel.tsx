@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import type { BuildingSupplyInfo, Checklist, PlantInfo } from '../engine/supplyInfo';
+import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
 import type { UtilityCategoryId } from '../engine/utilities';
 
 export type SupplyView =
   | { kind: 'checklist' }
-  | { kind: 'building'; info: BuildingSupplyInfo }
+  | { kind: 'building'; info: BuildingSupplyInfo; lack?: UtilityCategoryId }
   | { kind: 'plant'; info: PlantInfo };
 
 interface Props {
@@ -12,6 +13,11 @@ interface Props {
   checklist: Checklist;
   onBuild: (kind: UtilityCategoryId) => void;
   onShow: (kind: UtilityCategoryId) => void;
+  /** Fly to the next building that lacks this utility and open its card. */
+  onNext: (kind: UtilityCategoryId) => void;
+  formatMoney: (value: number) => string;
+  /** Sandbox has no money, so the card leaves tax and upkeep out. */
+  sandbox: boolean;
   onClose: () => void;
 }
 
@@ -23,7 +29,7 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, formatMoney, sandbox, onClose }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -82,6 +88,11 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props
                   <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
                     {t('supply.build')}
                   </button>
+                  {row.missing > 0 ? (
+                    <button type="button" data-testid={`supply-next-${row.kind}`} onClick={() => onNext(row.kind)}>
+                      {t('supply.showNext')}
+                    </button>
+                  ) : null}
                   <button type="button" data-testid={`supply-show-${row.kind}`} onClick={() => onShow(row.kind)}>
                     {t('supply.show')}
                   </button>
@@ -99,6 +110,29 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props
 
       {view.kind === 'building' ? (
         <>
+          <dl className="supply-facts" data-testid="supply-facts">
+            <div>
+              <dt>{t(view.info.typeId === 'homes' ? 'supply.facts.residents' : 'supply.facts.jobs')}</dt>
+              <dd data-testid="supply-people">{t('supply.facts.of', { n: view.info.people, max: view.info.capacity })}</dd>
+            </div>
+            {sandbox ? null : (
+              <>
+                <div>
+                  <dt>{t('supply.facts.tax')}</dt>
+                  <dd data-testid="supply-tax">{formatMoney(view.info.tax)}</dd>
+                </div>
+                <div>
+                  <dt>{t('supply.facts.upkeep')}</dt>
+                  <dd data-testid="supply-upkeep">{formatMoney(view.info.upkeep)}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+          {view.info.state !== 'built' ? (
+            <p className="zone-note" data-testid="supply-state">
+              {t(`supply.building.${view.info.state}`)}
+            </p>
+          ) : null}
           {view.info.inactive ? (
             <p className="zone-note bad" data-testid="supply-inactive">
               {t('supply.inactive')}
@@ -113,11 +147,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props
                 <span className="supply-main">
                   <strong>{t(`supply.kind.${row.kind}`)}</strong>
                   <span className="supply-why">
-                    {row.ok
-                      ? t('supply.connected')
-                      : row.hasSource
-                        ? t('supply.notReached', { n: row.nearestTiles ?? 0 })
-                        : t('supply.noSource')}
+                    {reasonOf(row, t)}
                   </span>
                 </span>
                 {!row.ok ? (
@@ -165,10 +195,25 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onClose }: Props
           <button type="button" onClick={() => onShow(view.kind === 'plant' ? view.info.kind : firstMissing(view.info))} data-testid="supply-show">
             {t('supply.show')}
           </button>
+          {view.kind === 'building' && checklist.rows.some((row) => row.missing > 0) ? (
+            <button type="button" className="primary" onClick={() => onNext(view.lack ?? firstMissing(view.info))} data-testid="supply-next">
+              {t('supply.showNext')}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </section>
   );
+}
+
+/** Why this building goes without, in one plain sentence: the reason the solve gives, not a guess. */
+function reasonOf(row: BuildingSupplyRow, t: (key: string, vars?: Record<string, unknown>) => unknown): string {
+  if (row.reason === 'reach') return String(t('supply.notReached', { n: row.nearestTiles ?? 0 }));
+  if (row.reason === 'full' || row.reason === 'weather') {
+    const amount = t(`supply.amount.${row.kind}`, { used: supplyNumber(row.used), made: supplyNumber(row.made) });
+    return String(t(`supply.reason.${row.reason}`, { amount }));
+  }
+  return String(t(row.reason === 'ok' ? 'supply.connected' : row.reason === 'none' ? 'supply.noSource' : `supply.reason.${row.reason}`));
 }
 
 function firstMissing(info: BuildingSupplyInfo): UtilityCategoryId {

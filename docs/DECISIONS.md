@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-28 — Fair supply, map pins, cards that help, early money
+
+Owner request: "Build all four. Fair supply first, then map pins, better cards and early money." The comparison behind it is
+`docs/reviews/first-hour-help-vs-reference.md`. **Conflict with the spec:** `power.md` §2 and `water.md` said the farthest
+building loses supply first; the owner's request wins and the specs are updated.
+
+- **The oldest buildings are served first, the newest wait**, for power, water, sewage and garbage. The queue is strict: once
+  one building waits, every newer one waits too, so adding a plant never darkens anything.
+- **Power use is a third of what it was** (0.02 MW a resident, 0.017 a job). One turbine carries about 33 houses, was 11.
+- **A plant costs upkeep only while it runs.** Turbine 40 to 25 a day, water tower 30 to 20.
+- **Taxes count double in a small Casual town**, up to 1,000 people, fading to normal at 3,000. Not in Advanced or scenarios.
+- **Pins replace the tiny red mark.** One pin shows the first thing to fix; close pins join and show a number.
+- **Four meters join the one counter** (owner rule 2026-11-17: one counter). The counter stays, and now includes garbage.
+- **A warning comes at 85 % used**, again only after use fell below 80 %. It also comes when the worst weather would leave
+  too little. Weather numbers are unchanged: fog still cuts turbines to 60 %.
+- **A plain click on your own building opens its card** even with a housing card in hand. Only a drag resizes.
+
 ## 2026-12-28 — Cars drive in lanes, queue and obey lights
 
 Owner request: "Cars stop, queue and use every lane, with changing lights; money rules stay the same."
