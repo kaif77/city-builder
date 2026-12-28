@@ -33,6 +33,10 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 11. Which new ideas now? Recommended: the snow warning and the district needs estimate, as part of group 3. Leave "move this factory", the bus route view and auto-pause at milestones for later.
 12. What should health cover do for ill people? The spec says only uncovered sick people cost happiness and covered ones are treated, but the game does neither. Recommended: follow the spec, so treated people recover faster and cost no approval, within the building's capacity. Suggest the numbers. (124)
 13. Rezoning lived-in homes to another density: DECISIONS.md has a design marked as approved by me, "Rezoning lived-in homes rebuilds them in place". Show me a short summary of it, settle its two open details with me (what counts as low demand, and what zone a home that is left alone stands on), and ask me to confirm that you should build it in this job. Recommended: yes, in group 4. (125)
+14. Notifications: DECISIONS.md has two designs marked as approved by me, "Messages a player can keep up with" and its addition "City talk". Show me a short summary, settle their open details with me (how long a text earns more than 6 seconds, how the two numbers on the buttons differ, and what Quiet does to resident posts), and ask me to confirm. Recommended: yes, the first half in group 4 and the second half in group 7. (126)
+15. Homes on better land pay more tax: DECISIONS.md has a design marked as approved by me. Show me a short summary, settle its one open detail with me (what a building card promises before it is placed), and ask me to confirm that you should build it in this job. Recommended: yes, together with question 3, so taxes are balanced once. (127)
+16. Level 5 homes can only be reached beside water. Recommended: let a very well served area without water reach level 4, and keep level 5 special. Suggest the numbers. (129)
+17. One list of everything I can do to raise approval. If DECISIONS.md has an approved design for it by now, show me a summary and ask me to confirm. If not, ask me about the details. Recommended: list the city's real causes, biggest gain first, each with the place, a Show button and the points I could win back. No advice that does not work. (130)
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
@@ -50,6 +54,7 @@ Group 2, smoke and approval: I must see the cause and what to do.
 - Which plants cause the smoke, how far it reaches before placing, how long it takes to clear, and which homes are hit: 20, 28, 40, 67, 83, 99, 100, 108, 114
 - Clinics and hospitals really treat people, and the health panel names the main cause of illness: 124
 - Who approval counts, jobs, and how a home feels on its own card: 31, 86, 87
+- One list of what raises approval, as I answered in question 17. Build it last in this group, after the causes are right: 130
 
 Group 3, warnings before things go wrong.
 - Finished plants with no road get a map pin, a checklist line and a "Show" button: 45, 49, 50, 75
@@ -63,6 +68,8 @@ Group 4, less clicking and steadier panels.
 - Box-select buildings with the bulldozer, with one clear confirmation, and no road removed by a near miss: 25, 102, 112
 - Rezoning homes to another density rebuilds them in place, only if I confirm question 13; follow the DECISIONS entry and its test list: 125
 - Panels and tabs do not jump, and stay collapsed: 5, 6, 10, 13, 27, 32, 43, 54, 57, 61, 78
+- Messages, first half, only if I confirm question 14: real-clock timing, warnings that stay until fixed, "Needs you now" and "Fixed today": 126
+- A home's card says what each level added and what the next one needs; check that a Low home at level 1 holds 5, not 10: 128
 - Notices never cover panels or swallow clicks: 22, 33, 34, 44, 69, 106
 - Guide and start: 1, 3, 4
 - Zoning and roads: 11, 24, 58, 59, 98
@@ -71,12 +78,16 @@ Group 4, less clicking and steadier panels.
 
 Group 5, balance and rules: only what I answered in Step 1.
 - Questions 1 and 12 are built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
-- 55, 62, 66, 70, 72, 81, 92, 115, 119
+- 55, 62, 66, 70, 72, 81, 92, 115, 119, 129
+- Homes on better land pay more tax, only if I confirm question 15; follow the DECISIONS entry and its test list: 127
 
 Group 6, looks.
 - Dams buried in the bank: 76, 121
 - Night brightness, black wet roads, map edge, layer colours: 12, 14, 41, 68, 77
 - Large plants that look like cottages, and repeated card pictures: 52, 105
+
+Group 7, messages, second half: only if I confirmed question 14.
+- Queueing and combining pop-ups and small news in the list, then the residents' posts with drawn faces: 126
 
 FOR EVERY GROUP
 - Add an automated test for each rule you fix. For each bug, write a test that fails before the fix and passes after it.

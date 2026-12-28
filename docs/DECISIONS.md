@@ -1,5 +1,89 @@
 # Decisions
 
+## 2026-12-28 — Messages a player can keep up with (design approved, NOT built)
+
+Owner request: there are too many notifications and they go too fast to read. Partly a repair: `city-info-feed.md` already asks
+for 20 seconds a card and for extra cards to wait their turn. Today a card's time runs on the game clock (about 5 seconds at 4x),
+only the newest 3 are shown, and a new pop-up replaces the last one. No code changed yet.
+
+**Approved by the owner**
+
+- **News cards stay 20 real seconds and pop-ups 6** (long ones up to 10), at every game speed.
+- **Serious warnings do not slow the game** by default. A setting, off at first, drops it to 1x.
+- **Build parts 1 and 3 first**, then 2 and 4.
+
+**The rest of the approved design**
+
+1. **Real clock.** The timer stops while the game is paused or the mouse is over the message.
+2. **Queue and combine.** A pop-up waits for the current one, up to 5 in line; past that the oldest small ones go to the news list.
+   The same problem in several places is one message ("3 homes have no water") whose Show button steps through them. Replies to the
+   player's own click appear at once.
+3. **Serious warnings stay** until closed or fixed, and clear themselves when fixed. At most 3 show, worst first, then "2 more". One
+   that was closed returns after 2 game days if the problem is still there. Serious means: no power, water or sewage, people leaving,
+   fire or disaster, running out of money, a sudden approval drop.
+4. **Small news goes straight to the list**, with only a number on the news button. It counts unread posts; opening the list clears it.
+
+For all four: a message never covers an open panel and never blocks a click on the map. Every number belongs in the data files.
+
+**Tests needed:** reading time at 1x and 4x, pause and mouse-over, ten messages at once, combining repeats, a warning that clears
+when fixed and one that returns, the unread number, the 1x setting, clicks beside a message, and phone size.
+
+**For the builder to settle first:** how long a pop-up's text must be to earn more than 6 seconds.
+
+### Addition, same day: one sorted panel, "City talk" (design approved, NOT built)
+
+Owner request: sort the messages well, show fixed problems as resolved, and make what residents say pleasant to read. It adds to
+the four parts above and changes none of them. The panel has three parts, in this order.
+
+**Approved by the owner**
+
+- **Drawn faces for residents** instead of initials: simple, original, recorded in `docs/ASSETS.md`.
+- **About one resident post every 30 real seconds**, fewer on Quiet and more on Chatty.
+- **It starts as a small button** with a red number for open problems, and opens on a click.
+
+**The rest of the approved design**
+
+1. **Needs you now.** Worst first, then the longest-lasting. One row per problem, with how to fix it and a Show button.
+2. **People are saying.** Newest first, happy and unhappy posts mixed. Posts come only from things that really happened, and say
+   where the person lives or works. Similar posts fold into one ("60 people feel the same"). At least 20 residents, each with several
+   ways of saying things; today there are 3.
+3. **Fixed today.** A solved problem turns green, says "Resolved" with the time, and moves here. It leaves after one game day but
+   stays in the history. Only a real fix counts: closing a warning does not. A resident sometimes says thank you.
+
+**Build order:** parts 1 and 3 of this panel first, then the residents. It goes with the first half of the message work.
+
+**Tests needed:** the sort order, one row per problem, a fix that moves the row and one that comes undone, closing without fixing,
+the day limit, the red number, posting pace at 1x and 4x and on each setting, folding similar posts, an empty panel, and phone size.
+
+**For the builder to settle first:** the unread number (part 4 above) and the red problem number must not look alike, and what
+Quiet does to resident posts, since `city-info-feed.md` says Quiet shows only warnings.
+
+## 2026-12-28 — Homes on better land pay more tax (design approved, NOT built)
+
+Owner decision, after finding that buildings and decorations never let the city earn more per person. The approved specs already
+ask for it (`population-demand.md` §19, `land-value.md` §2), but `budget.ts` never reads the wealth band. No code changed yet.
+
+**Approved by the owner**
+
+- **A smooth rise, not steps.** Homes tax is multiplied by 1.0 up to land value 40, rising in a straight line to 1.2 at 86 and
+  above (50: +4 %, 63: +10 %, 70: +13 %). It replaces the 1.0 / 1.1 / 1.2 steps for tax only; the Townsfolk bands stay. Reason: the
+  first step starts at 70, and a home away from water usually reaches about 63.
+- **+20 % is the most**, the number already approved.
+- **Decorations keep their land value** (+5 at most, about 2 % more tax). Look at it again after a play-test.
+
+**The rest of the approved design**
+
+- Homes only. Shops, offices and industry do not change. It never goes below the normal tax.
+- Approval still reads the tax rate alone, so the bonus costs no approval.
+- It follows the daily land value, so smoke, crime and rubbish lower it.
+- The home's card shows it ("Good area: +10 % tax") and the Budget shows the day's total. Card and books use the same sum (`taxOf`).
+- The three numbers (40, 86, 1.2) belong in the data files.
+
+**Tests needed:** each land value above, below 40 and over 86; the bonus falling when smoke arrives; card and Budget agreeing;
+other zones unchanged; and the 50-year city test, because every city earns a little more.
+
+**For the builder to settle first:** what a building card promises before it is placed (`expectedEarnings` has no land value yet).
+
 ## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (design approved, NOT built)
 
 Owner decision, after having to bulldoze homes by hand to get a higher density. It replaces the 2026-11-16 rule

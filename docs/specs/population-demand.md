@@ -90,6 +90,8 @@ Status approved 2026-11-18 (owner, as written). Owner sign-off ☑ 2026-11-18.
 | High school | — | + offices L1–2 | |
 | University | — | + offices L3, high-tech | |
 
+**Approved 2026-12-28, not built yet:** the tax multiplier for homes becomes a smooth rise with land value (1.0 at 40 to 1.2 at 86) instead of these steps. Rules: `docs/DECISIONS.md`, "Homes on better land pay more tax".
+
 ## 20. Lifecycle
 
 ```text

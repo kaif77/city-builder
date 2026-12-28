@@ -45,6 +45,12 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 - [ ] The Transport panel's buttons do not move while you make a line. (54)
 - [ ] Messages do not cover an open panel or block a road drag. (34, 44, 69, 106)
 - [ ] You can find and open an old message again after it fades. (117)
+- [ ] Play a busy city at 4x. You can read each message before it goes, and a new one does not wipe out the old one. (126)
+- [ ] Several buildings with the same problem give one message, not many. (126)
+- [ ] A serious warning stays until you close it or fix the problem. (126)
+- [ ] The City talk button shows how many problems are open. Inside, the worst one is first and has a Show button. (126)
+- [ ] Fix a problem. It turns green, says "Resolved" and moves to "Fixed today". Only closing the warning does not count as a fix. (126)
+- [ ] Residents' posts have drawn faces, match what is really happening, and do not come too fast. (126)
 - [ ] Centre keeps your zoom. (30)
 - [ ] Dragging from a panel does not turn the text blue. (11)
 - [ ] The "Turn this city into Sandbox" button is hard to press by accident. Do not press it. (13)
@@ -73,6 +79,8 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 
 - [ ] Health, Police, Education, Parks and Deathcare all use the same number of people, and it makes sense next to the population. (37, 89, 91, 110, 118)
 - [ ] Approval explains who is counted. (86)
+- [ ] One list shows everything you can do to raise approval, with the place and what you would gain. (130)
+- [ ] Do the first thing on the list. After a few days approval rises by about what it said. (130)
 - [ ] Click a home. You see how its people feel and why. (87)
 - [ ] Build a hospital near ill homes. Over a few days the number of ill people and the Illness cost go down. (124)
 - [ ] The Health layer names the main cause of illness. (124)
@@ -111,6 +119,9 @@ Watch the headline strip for two game days.
 
 - [ ] The City bond works the way you chose. (66, 70)
 - [ ] Taxes feel like a real choice. (115)
+- [ ] A home in a good area shows a higher tax on its card, and the Budget shows the total. Approval does not fall because of it. (127)
+- [ ] A Low home holds 5 people at level 1. When it goes up a level, the card says what was added. (128)
+- [ ] Homes away from water can reach the level you chose. (129)
 - [ ] High-rises fill at a pace you can follow, or you can pause growth. (81, 92)
 - [ ] Parks inside blocks work the way you chose. (72)
 
