@@ -70,6 +70,8 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 - [ ] Health, Police, Education, Parks and Deathcare all use the same number of people, and it makes sense next to the population. (37, 89, 91, 110, 118)
 - [ ] Approval explains who is counted. (86)
 - [ ] Click a home. You see how its people feel and why. (87)
+- [ ] Build a hospital near ill homes. Over a few days the number of ill people and the Illness cost go down. (124)
+- [ ] The Health layer names the main cause of illness. (124)
 - [ ] Open Air pollution. The legend has colours and the affected homes are marked, also between tall buildings. (20, 99)
 - [ ] It names the plants that make the most smoke. (40, 67)
 - [ ] Remove a smoky plant. The game says the air is clearing and about how long it takes. (83, 108, 114)

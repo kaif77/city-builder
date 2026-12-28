@@ -31,6 +31,7 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 9. The dam? Recommended: let it touch the water and look like part of the river. Crossing the whole river can come later. (55)
 10. Snow? Recommended: keep the extra 10% power use, and warn a day before. (120)
 11. Which new ideas now? Recommended: the snow warning and the district needs estimate, as part of group 3. Leave "move this factory", the bus route view and auto-pause at milestones for later.
+12. What should health cover do for ill people? The spec says only uncovered sick people cost happiness and covered ones are treated, but the game does neither. Recommended: follow the spec, so treated people recover faster and cost no approval, within the building's capacity. Suggest the numbers. (124)
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
@@ -46,6 +47,7 @@ Group 1, trust: the game must not mislead me or spend my money by accident.
 Group 2, smoke and approval: I must see the cause and what to do.
 - Guide step 4 and the wind direction: 17, 18
 - Which plants cause the smoke, how far it reaches before placing, how long it takes to clear, and which homes are hit: 20, 28, 40, 67, 83, 99, 100, 108, 114
+- Clinics and hospitals really treat people, and the health panel names the main cause of illness: 124
 - Who approval counts, jobs, and how a home feels on its own card: 31, 86, 87
 
 Group 3, warnings before things go wrong.
@@ -66,7 +68,7 @@ Group 4, less clicking and steadier panels.
 - Bus stops and lines are easy to see: 53, 103
 
 Group 5, balance and rules: only what I answered in Step 1.
-- Question 1 is built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
+- Questions 1 and 12 are built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
 - 55, 62, 66, 70, 72, 81, 92, 115, 119
 
 Group 6, looks.
