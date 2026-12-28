@@ -1,5 +1,39 @@
 # Decisions
 
+## 2026-12-28 — Animations that tell you something (design approved, NOT built)
+
+Owner request: improve the animations, and keep the numbers easy to change. The game already has walkers, cars, chimney smoke, sway,
+demolition dust and turning wind turbines. No code changed yet.
+
+**Approved by the owner**
+
+- **Group 1 first**, buildings that react; then groups 2 and 3.
+- **Short and calm:** under about 1 second for a building, so a big city does not flash everywhere.
+- **Animations keep their normal speed at 4x.**
+- **Every number is easy to change later:** all in `src/data/motion.json` with a short note.
+
+**The groups**
+
+1. **Buildings that react.** Going up: a crane and rising floors, then a small bounce. Levelling up: a short sparkle and a new floor
+   sliding in. In trouble: lights dim without power, and a closed building goes dark.
+2. **Services at work.** A fire engine drives to the fire and sprays water; an ambulance collects ill people; a rubbish truck stops at
+   homes; children walk to school in the morning; a small, quiet procession goes to the cemetery.
+3. **A city that feels alive.** People gather in parks and at events; shops are busy by day; windows light up one by one in the
+   evening; money and approval changes float up briefly where they happen.
+
+**Keeping it smooth:** far-away animations switch off, a limit on how many run at once, less on Low graphics, off with Reduced motion.
+Everything drawn is our own and recorded in `docs/ASSETS.md`.
+
+**Tests needed:** each one starts and ends; many at once stay inside the limit; pause; 4x; a building removed halfway through; Low
+graphics and Reduced motion; loading a city must not replay them all; and the frame rate with 3,000 buildings (60 a second).
+
+**For the builder to settle first**
+
+- "Lights flicker" was suggested to the owner. Make it a slow dimming: fast flashing can harm people with photosensitive epilepsy.
+- A building can finish in under a minute at 4x, so the crane must also look right when it is cut short.
+- Vehicles in group 2 are for show. They must not change when a fire is reached or how full a service is.
+- Check what `docs/specs/buildings.md` §6 already asks for and what of it is built, before adding anything.
+
 ## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, NOT built)
 
 Owner idea: a cemetery has limited space, new space comes with time, and the player is told when it runs short. The owner asked for one

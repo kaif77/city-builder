@@ -47,6 +47,8 @@ These designs in DECISIONS.md are marked as approved by me, but they are new fea
 - "Utilities wear out: repair or replace".
 - Parts 2 and 4 of "Choices that make the player think".
 - "Each building gets its own idea, cemetery first": the 20 cemetery spaces and their warning, then power and school, then the rest one at a time.
+- "Animations that tell you something".
+- Any other design in DECISIONS.md marked "design approved, NOT built" that this prompt does not name. I may keep adding designs while you work; they all wait for the next job.
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
