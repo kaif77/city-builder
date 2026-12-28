@@ -51,6 +51,7 @@ STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
 
 Group 1, trust: the game must not mislead me or spend my money by accident.
+- FIRST: a plain click on any building opens its card. Reproduce it, then open the existing inspector for service buildings, with only one card open at a time. Check landmarks, bus stops and decorations too: anything without a card gets a simple one with its name and what it does. Test each service type, a home, a utility, empty ground, going from one card to another, no card while a build tool is in hand, and phone width: 132
 - Closing any panel puts its tool away, for every tool: 84, 90
 - One honest count of people in every service and layer: 37, 89, 91, 110, 118
 - Headlines are current, name the real cause, use good grammar and the city's name: 15, 16, 23, 42, 46, 64, 88, 95, 104, 116, 122

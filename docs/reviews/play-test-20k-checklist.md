@@ -23,6 +23,13 @@ You need two cities:
 - [ ] Zone a box slightly too deep. The part that is allowed gets zoned. (24)
 - [ ] At 100 people, the Village card is centred and the headline uses your city's name. (22, 23)
 
+## Clicking buildings (do this first)
+
+- [ ] With no tool in hand, click a school, clinic, police station, fire station, cemetery and park. Each opens a card about that building. (132)
+- [ ] Click a home, then a clinic, then a power plant. The card changes each time and only one is open. Click empty ground and it closes. (132)
+- [ ] Click a landmark, a bus stop and a decoration. Each says what it is. (132)
+- [ ] Pick a build tool and click a clinic. No card opens. (132)
+
 ## B. Tools and accidental spending
 
 Do this with Roads, Zones, Utilities, Services and Bulldoze.
