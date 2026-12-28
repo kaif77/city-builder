@@ -1358,6 +1358,23 @@
       "description": "Board-clad workshop with a roller door, a lean-to, a flue and stacked stock. Our own design. No text, no logos."
     },
     {
+      "id": "us-boiler-house",
+      "name": "Boiler House",
+      "category": "industry",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick and amber",
+        "Grey brick and blue"
+      ],
+      "approved": "",
+      "description": "Tall flat-roofed brick block with a high smoking stack, a silo on legs and a loading door. Our own design. No text, no logos."
+    },
+    {
       "id": "us-parts-works",
       "name": "Parts Works",
       "category": "industry",

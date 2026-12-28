@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { freeSpot, useReading } from './messageTiming';
+import { freeSpot, useReading, type Box } from './messageTiming';
 
 /** The same as a part of a page: put it beside the message it times. */
 export function ReadingTime({ id, seconds, running, onDone }: { id: string; seconds: number; running: boolean; onDone: () => void }) {
@@ -27,7 +27,11 @@ export function MessageStack({ paused, children }: Props) {
   const place = useRef(() => {});
   place.current = () => {
     const stack = ref.current;
-    if (!stack || stack.childElementCount === 0) return;
+    const guide = document.querySelector('.tutorial-card');
+    if (!stack || stack.childElementCount === 0) {
+      guide?.classList.remove('gives-way');
+      return;
+    }
     // A waiting message is only taken out of the column, not unmeasured, so this cannot chase itself.
     const ticker = document.querySelector('.city-ticker')?.getBoundingClientRect();
     const bar = document.querySelector('.topbar')?.getBoundingClientRect();
@@ -38,20 +42,25 @@ export function MessageStack({ paused, children }: Props) {
       top: Math.max(ticker?.bottom ?? 0, bar?.bottom ?? 0) + 8,
       bottom: (tools && tools.height > 0 ? tools.top : window.innerHeight) - 8,
     };
-    const taken = [...document.querySelectorAll<HTMLElement>(TAKEN)]
-      .filter((item) => !stack.contains(item))
-      .map((item) => item.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
+    const boxes = (items: HTMLElement[]) => items.map((item) => item.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
+    const inTheWay = [...document.querySelectorAll<HTMLElement>(TAKEN)].filter((item) => !stack.contains(item));
     // All of them if there is room; otherwise as many as fit, from the top: the newest answer to the player first.
     const items = [...stack.children] as HTMLElement[];
     const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
-    let next: { left: number; top: number } | null = null;
-    let fits = items.length;
-    for (; fits > 0 && !next; fits -= 1) {
-      const height = items.slice(0, fits).reduce((sum, item) => sum + item.offsetHeight, (fits - 1) * gap);
-      next = freeSpot({ width: stack.offsetWidth, height }, area, taken, spotRef.current);
-      if (next) break;
-    }
+    const look = (taken: Box[]): { fits: number; spot: { left: number; top: number } | null } => {
+      for (let count = items.length; count > 0; count -= 1) {
+        const height = items.slice(0, count).reduce((sum, item) => sum + item.offsetHeight, (count - 1) * gap);
+        const free = freeSpot({ width: stack.offsetWidth, height }, area, taken, spotRef.current);
+        if (free) return { fits: count, spot: free };
+      }
+      return { fits: 0, spot: null };
+    };
+    let { fits, spot: next } = look(boxes(inTheWay));
+    // On a phone the guide's card fills the screen for the whole tutorial, so no message would ever show:
+    // the card steps aside until it is read. A panel the player opened never does.
+    const stepsAside = guide !== null && next === null;
+    if (stepsAside) ({ fits, spot: next } = look(boxes(inTheWay.filter((item) => item !== guide))));
+    guide?.classList.toggle('gives-way', stepsAside && next !== null);
     items.forEach((item, index) => item.classList.toggle('waits', next !== null && index >= fits));
     setNoRoom((was) => (was === (next === null) ? was : next === null));
     const old = spotRef.current;

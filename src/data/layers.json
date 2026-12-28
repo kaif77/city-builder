@@ -8,12 +8,10 @@
       "buildCategory": "utilities",
       "legend": [
         "layer.power.legend.0",
-        "layer.power.legend.1",
         "layer.power.legend.2",
-        "layer.power.legend.3",
         "layer.power.legend.4"
       ],
-      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
+      "legendAt": [0.1, 0.5, 1]
     },
     {
       "id": "water",
@@ -23,12 +21,10 @@
       "buildCategory": "utilities",
       "legend": [
         "layer.water.legend.0",
-        "layer.water.legend.1",
         "layer.water.legend.2",
-        "layer.water.legend.3",
         "layer.water.legend.4"
       ],
-      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
+      "legendAt": [0.1, 0.5, 1]
     },
     {
       "id": "sewage",
@@ -38,12 +34,10 @@
       "buildCategory": "utilities",
       "legend": [
         "layer.sewage.legend.0",
-        "layer.sewage.legend.1",
         "layer.sewage.legend.2",
-        "layer.sewage.legend.3",
         "layer.sewage.legend.4"
       ],
-      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
+      "legendAt": [0.1, 0.5, 1]
     },
     {
       "id": "garbage",
@@ -52,13 +46,11 @@
       "ramp": "problem",
       "buildCategory": "utilities",
       "legend": [
-        "layer.garbage.legend.0",
         "layer.garbage.legend.1",
         "layer.garbage.legend.2",
-        "layer.garbage.legend.3",
         "layer.garbage.legend.4"
       ],
-      "legendAt": [0.1, 0.3, 0.5, 0.8, 1]
+      "legendAt": [0.1, 0.6, 1]
     },
     {
       "id": "air",

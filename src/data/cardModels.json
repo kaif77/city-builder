@@ -1,9 +1,16 @@
 {
   "_note": "Which approved American Hometown model (src/models/american, listed in americanModels.json) draws a service, park or utility card. Cards not listed here keep their own simple shapes. The model is baked once, turned to face the nearest street and scaled down to fit the card's footprint.",
+  "variants": {
+    "primarySchool": 1,
+    "highSchool": 1,
+    "medicalCentre": 1,
+    "policeStation": 1,
+    "fireStation": 1
+  },
   "cards": {
     "kindergarten": "us-elementary-school",
     "primarySchool": "us-elementary-school",
-    "highSchool": "us-elementary-school",
+    "highSchool": "us-quad-hall",
     "clinic": "us-family-clinic",
     "medicalCentre": "us-family-clinic",
     "policePost": "us-sheriff-office",

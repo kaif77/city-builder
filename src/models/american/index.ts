@@ -76,6 +76,7 @@ import {
 import {
   buildDepartmentStore, buildGlassOffice, buildPartsWorks, buildSlimOffice, buildStreetShop, buildYardWorkshop,
   DEPARTMENT_VARIANTS, GLASS_OFFICE_VARIANTS, PARTS_WORKS_VARIANTS, SLIM_OFFICE_VARIANTS, STREET_SHOP_VARIANTS, YARD_WORKSHOP_VARIANTS,
+  buildBoilerHouse, BOILER_HOUSE_VARIANTS,
 } from './infillWork';
 
 export interface ModelDef {
@@ -93,6 +94,7 @@ export const americanModels: Record<string, ModelDef> = {
   'us-department-store': { build: buildDepartmentStore, variants: DEPARTMENT_VARIANTS.length },
   'us-slim-office': { build: buildSlimOffice, variants: SLIM_OFFICE_VARIANTS.length },
   'us-glass-office': { build: buildGlassOffice, variants: GLASS_OFFICE_VARIANTS.length },
+  'us-boiler-house': { build: buildBoilerHouse, variants: BOILER_HOUSE_VARIANTS.length },
   'us-yard-workshop': { build: buildYardWorkshop, variants: YARD_WORKSHOP_VARIANTS.length },
   'us-parts-works': { build: buildPartsWorks, variants: PARTS_WORKS_VARIANTS.length },
   'us-clapboard-home': { build: buildClapboardHome, variants: homeVariants.length },

@@ -12,7 +12,7 @@
     "offices/high": { "us-slim-office": 0.4, "us-glass-office": 1, "us-brick-midrise": 0.4, "us-skyline-tower": 0.8 },
     "industry/low": { "us-yard-workshop": 1, "us-machine-shop": 1, "us-farm-silos": 0.35 },
     "industry/medium": { "us-yard-workshop": 0.6, "us-parts-works": 1, "us-freight-warehouse": 0.9, "us-cannery": 0.8 },
-    "industry/high": { "us-yard-workshop": 0.3, "us-parts-works": 1, "us-cannery": 0.9, "us-steel-mill": 1 }
+    "industry/high": { "us-boiler-house": 0.3, "us-parts-works": 1, "us-cannery": 0.9, "us-steel-mill": 1 }
   },
   "walls": {
     "siding": ["#f1ece0", "#ecd9a0", "#b3c2a4", "#a9bccb", "#d9a58c", "#d9c3a5", "#c9d2cf", "#c98f78"],

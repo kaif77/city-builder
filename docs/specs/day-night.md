@@ -9,6 +9,7 @@ A calendar and clock drive the simulation; a day/night cycle with lit windows ma
 - Calendar starts at the city's start year; default **2 real minutes per game day at ×1** (`time.minutesPerDay`, slider 1–10). **Owner-tuned 2026-11-16:** the first build used 24 minutes per day (slider 6–60), which made a house take over an hour of real play to appear; every day-based rule (60-day idle decay, 7-day decline, the 365-day year) now runs on a clock the player can actually watch. See DECISIONS 2026-11-16.
 - Speeds: pause, ×1, ×2, ×4 (keys P/1/2/3).
 - Day/night: sun path, colour grading; windows light one by one in the evening; street lamps on at dusk.
+- **Changed 2026-12-28 (play-test 20k):** the map stays readable at night and in rain. Light strengths and the wet-road tint are in `balance.json` `light`.
 - Options: "day turns into night" on/off; presets Morning/Afternoon/Evening/Night (fixed light).
 
 ## 3. Validation

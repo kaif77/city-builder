@@ -340,3 +340,47 @@ export function buildPartsWorks(variant = 0): THREE.Group {
   bins(root, { x: -6.6, z: 6 });
   return root;
 }
+
+export const BOILER_HOUSE_VARIANTS = [
+  { brick: '#8d4f3c', trim: '#d8cdb8', accent: '#c98f2f' },
+  { brick: '#8b8f92', trim: '#e6e1d6', accent: '#2f6f8f' },
+];
+
+/** Boiler House, 1×1: a tall flat-roofed brick block with a high stack, a silo and a pipe bridge, so a small plot of heavy industry never looks like a home. */
+export function buildBoilerHouse(variant = 0): THREE.Group {
+  const root = new THREE.Group();
+  root.name = 'model:us-boiler-house';
+  const c = BOILER_HOUSE_VARIANTS[variant % BOILER_HOUSE_VARIANTS.length];
+  const brick = mat(c.brick, { map: textures.brick(c.brick) });
+  const trim = mat(c.trim, { roughness: 0.75 });
+  const accent = mat(c.accent, { roughness: 0.6 });
+  const steel = mat('#a7adb1', { roughness: 0.5, metalness: 0.4 });
+  const { glass, lit } = glassPair('#7d9aa8');
+  const body = { x: -1, z: -0.9, w: 5.2, d: 5.6 };
+  const top = 7.2;
+
+  box(root, 7.9, 0.06, 7.9, mat('#7f7d79', { roughness: 0.95 }), { y: 0.03 }, 'yard');
+  box(root, body.w, top, body.d, brick, { x: body.x, y: top / 2, z: body.z }, 'walls');
+  box(root, body.w + 0.16, 0.5, body.d + 0.16, trim, { x: body.x, y: 0.25, z: body.z }, 'foundation');
+  parapetRoof(root, body, top, brick, trim, 0.5);
+  roofUnit(root, body.x + 0.9, top, body.z + 1.2);
+  const f = wallFace(root, 'front', body);
+  box(f, 2.6, 3, 0.1, steel, { x: -0.9, y: 1.55, z: 0.05 }, 'roll-up-door');
+  for (let i = 0; i < 6; i += 1) box(f, 2.6, 0.05, 0.05, trim, { x: -0.9, y: 0.5 + i * 0.45, z: 0.12 }, 'door-slat');
+  box(f, 3.1, 0.25, 1.1, accent, { x: -0.9, y: 3.4, z: 0.55 }, 'dock-canopy');
+  doorUnit(f, 1.6, 0.06, 0.95, 2.1, accent, trim);
+  wallLamp(f, 0.75, 2.7);
+  const style: WindowStyle = { frame: trim, glass, sill: trim, muntins: true };
+  windowRows(f, [-1.5, 0, 1.5], [5.2], 0.95, 2, style, lit);
+  for (const side of ['left', 'back'] as const) windowRows(wallFace(root, side, body), [-1.6, 0, 1.6], [4.6], 0.95, 2.8, style, lit, 1);
+  // the stack, a silo on legs and the pipe between it and the hall
+  cylinder(root, 0.5, 0.78, 13, brick, { x: 2.75, y: 6.5, z: -2.8 }, 12, 'stack');
+  for (const y of [10, 12.7]) cylinder(root, 0.68, 0.68, 0.35, trim, { x: 2.75, y, z: -2.8 }, 12, 'stack-band');
+  smoke(root, 2.75, 13.3, -2.8, 0.55, -0.4);
+  cylinder(root, 0.95, 0.95, 3.4, steel, { x: 2.8, y: 3.5, z: 0.4 }, 12, 'silo');
+  cylinder(root, 0.12, 1, 0.6, steel, { x: 2.8, y: 5.5, z: 0.4 }, 12, 'silo-roof');
+  for (const sx of [-0.6, 0.6]) for (const sz of [-0.6, 0.6]) box(root, 0.14, 1.9, 0.14, steel, { x: 2.8 + sx, y: 0.95, z: 0.4 + sz }, 'silo-leg');
+  cylinder(root, 0.14, 0.14, 1.4, accent, { x: 1.9, y: 4.6, z: 0.4, rz: Math.PI / 2 }, 8, 'pipe');
+  drums(root, 2.7, 3, c.accent);
+  return root;
+}

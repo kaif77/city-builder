@@ -115,7 +115,7 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     }
     for (const building of built) {
       const missing = unserved.has(building.id);
-      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.35);
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.1);
       if (missing && pins.length < 8) pins.push({ x: building.x0, z: building.z0 });
     }
     return {
@@ -335,7 +335,7 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     const short = new Set(report.garbage.unserved);
     for (const building of built) {
       const missing = short.has(building.id);
-      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.3);
+      paintBuilding(building.x0, building.x1, building.z0, building.z1, missing ? 1 : 0.1);
       if (missing && pins.length < 8) pins.push({ x: building.x0, z: building.z0 });
     }
     for (const record of world.utilities) {
@@ -370,7 +370,9 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
     };
     for (const index of world.roadCells) {
       const { x, z } = world.cellFromIndex(index);
-      grid[toGrid(x, z)] = Math.max(0, trafficLayerValue(world, index));
+      const value = trafficLayerValue(world, index);
+      // An empty street is "Clear", not without a colour (play-test 20k: 41).
+      if (value >= 0) grid[toGrid(x, z)] = Math.max(grid[toGrid(x, z)], def.legendAt[0], value);
     }
     if (report.worst) {
       const spot = world.cellFromIndex(report.worst.cell);

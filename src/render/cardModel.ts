@@ -9,9 +9,15 @@ import { appendBakedModel, bakedModel, type BufferTarget } from './buildingModel
  */
 
 const MODELS = cardModels.cards as Record<string, string>;
+const VARIANTS = cardModels.variants as Record<string, number>;
 
 export function cardModelId(cardId: string): string | undefined {
   return MODELS[cardId];
+}
+
+/** Which of its model's approved colours a card uses, so two cards never look the same (play-test 20k: 52). */
+export function cardModelVariant(cardId: string): number {
+  return VARIANTS[cardId] ?? 0;
 }
 
 interface Footprint {
@@ -49,7 +55,7 @@ export function appendCardModel(
 ): boolean {
   const modelId = MODELS[cardId];
   if (!modelId) return false;
-  const model = bakedModel(modelId);
+  const model = bakedModel(modelId, cardModelVariant(cardId));
   if (!model) return false;
   const cell = world.cellMeters;
   const spanX = (f.x1 - f.x0 + 1) * cell;

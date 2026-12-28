@@ -109,6 +109,13 @@
     "decorRadiusMeters": 32,
     "areaMinSide": 2
   },
+  "light": {
+    "_note": "Play-test 20k (14, 68): how bright the map is. sun and sky are the strength of the two lights at noon and at night; a player must be able to read the map and build at any hour. nightBack is the colour round the map at night. wetRoad tints the asphalt in rain: near white keeps the lane markings, darker turns the streets into ink.",
+    "sun": { "day": 2.5, "night": 1.25 },
+    "sky": { "day": 1.15, "night": 1.35 },
+    "nightBack": "#2c4166",
+    "wetRoad": { "tint": "#c3ccd4", "roughness": 0.55, "metalness": 0.05 }
+  },
   "landValue": {
     "_note": "land-value.md §2, §4, §8 and §19 (Phase 7, P-7.2). One 0-100 value per cell, worked out once a day from engines that already exist: parks through their own coverage and card values (src/engine/parks.ts), pollution from the Phase 4 grids, crime from the P-6.4 grid, garbage from the utility solve. The park side keeps its own numbers — parks.landValueCap 12, parks.memorialBonus 2.5, parks.decorRadiusMeters 32 — and is never counted twice. base is the value of empty, ordinary land; stackCap is the approved +40 ceiling on everything good; the bands and the max home level are the approved §19 table. decoration is the Phase 13 decoration bonus (taken now, worth nothing until decorations exist), transit and heritage wait for Phases 11 and 13 and are 0. Every number here is a starting value the owner can tune.",
     "base": 30,

@@ -545,3 +545,92 @@ test.describe('group 5: money and growth', () => {
     });
   }
 });
+
+test.describe('group 6: looks', () => {
+  /** How bright the middle of the map is on the screen, 0 to 255. */
+  const brightness = async (page: Page, name: string): Promise<number> => {
+    const clip = { x: 360, y: 170, width: 560, height: 150 };
+    const shot = await page.screenshot({ clip, ...(process.env.SHOT_DIR ? { path: `${process.env.SHOT_DIR}/${name}.png` } : {}) });
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+      let sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] * 0.3 + pixels[i + 1] * 0.59 + pixels[i + 2] * 0.11;
+      return sum / (pixels.length / 4);
+    }, shot.toString('base64'));
+  };
+
+  test('night, rain, the edge of the map and an empty street stay readable (12, 14, 41, 68, 77)', async ({ page }) => {
+    test.setTimeout(120_000);
+    page.setDefaultTimeout(10_000);
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    await page.getByTestId('speed-pause').click();
+    const row = await page.evaluate(() => {
+      const w = (window as any).__terra.world;
+      const open = (x: number, z: number) => !w.isWater(x, z) && !w.occupantAt(x, z) && w.slopePercent(x, z) < 4;
+      for (let dz = 0; dz < 40; dz += 1) for (let x = w.start.x - 20; x < w.start.x + 20; x += 1) if ([...Array(12).keys()].every((i) => open(x + i, w.start.z + dz))) return { x, z: w.start.z + dz };
+      return null;
+    });
+    if (!row) throw new Error('no level row');
+    await centerOn(page, row.x + 5, row.z, 170, 0.25);
+    await page.keyboard.press('t');
+    // Fold the panel: it stands over this part of the street.
+    await page.getByTestId('road-collapse').click();
+    const [from, to] = [await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 11, row.z)];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(({ x, z }) => (window as any).__terra.world.roadCells.has(z * (window as any).__terra.world.size + x + 5), row)).toBe(true);
+
+    const sky = async (time: string, weather: string) => {
+      await page.getByTestId('time-menu-button').click();
+      await page.getByTestId(`time-preset-${time}`).click();
+      await page.getByTestId(`weather-state-${weather}`).click();
+      await page.getByTestId('time-menu-button').click();
+      await page.waitForTimeout(1200);
+    };
+    await sky('afternoon', 'clear');
+    const noon = await brightness(page, 'noon');
+    await sky('night', 'clear');
+    const night = await brightness(page, 'night');
+    expect(night / noon).toBeGreaterThan(0.4);
+    await sky('afternoon', 'rain');
+    await brightness(page, 'rain');
+    await sky('afternoon', 'clear');
+    if (process.env.SHOT_DIR) {
+      const water = await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        const edge = [...Array(w.size).keys()].map((i) => ({ x: i, z: w.size - 2 })).concat([...Array(w.size).keys()].map((i) => ({ x: w.size - 2, z: i })));
+        return { size: w.size, edge: edge.find((c) => w.isWater(c.x, c.z)) ?? null };
+      });
+      for (const [name, at] of [['corner', { x: water.size - 3, z: water.size - 3 }], ['river', water.edge]] as const) {
+        if (!at) continue;
+        await centerOn(page, at.x, at.z, 190, 0);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` });
+      }
+      await centerOn(page, row.x + 5, row.z, 170, 0.25);
+    }
+
+    // No two rows of a legend say the same.
+    await page.keyboard.press('i');
+    for (const id of ['traffic', 'power', 'water', 'sewage', 'garbage']) {
+      await page.getByTestId(`layer-${id}`).click();
+      const words = await page.getByTestId('layer-legend').locator('li').allTextContents();
+      expect(words.length).toBeGreaterThan(1);
+      expect(new Set(words).size).toBe(words.length);
+      await page.waitForTimeout(400);
+      if (process.env.SHOT_DIR && id !== 'water') await page.screenshot({ path: `${process.env.SHOT_DIR}/layer-${id}.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+});

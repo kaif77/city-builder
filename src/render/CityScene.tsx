@@ -786,9 +786,10 @@ export function CityScene(props: Props) {
       weatherKey = key;
       // Wet asphalt: darker and glossier, so the sun and the night lamps catch on it.
       // Any glossier and a low sun turns whole streets into one white glare (play-test 2026-12-27).
-      roadMaterial.roughness = look.wet ? 0.5 : 0.9;
-      roadMaterial.metalness = look.wet ? 0.12 : 0;
-      roadMaterial.color.setHex(look.wet ? 0x858f98 : 0xffffff);
+      const wetRoad = balance.light.wetRoad;
+      roadMaterial.roughness = look.wet ? wetRoad.roughness : 0.9;
+      roadMaterial.metalness = look.wet ? wetRoad.metalness : 0;
+      roadMaterial.color.set(look.wet ? wetRoad.tint : 0xffffff);
       snowAmount.value = look.snow;
       if (look.particles && look.count > 0) {
         const field = particleField(look.particles, look.count, 20261120);
@@ -2539,7 +2540,7 @@ export function CityScene(props: Props) {
       const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
       return t * t * (3 - 2 * t);
     };
-    const nightColor = new THREE.Color(0x1a2a45);
+    const nightColor = new THREE.Color(balance.light.nightBack);
     const dayColor = new THREE.Color(0xa9cfe0);
     const warmColor = new THREE.Color(0xd9a77c);
     const daySun = new THREE.Color(0xfff0d2);
@@ -2565,9 +2566,10 @@ export function CityScene(props: Props) {
       (scene.background as THREE.Color).copy(mixed);
       scene.fog?.color.copy(mixed);
       // Moonlight, not darkness: a player must be able to build at night (play-test 2026-12-27).
-      sun.intensity = 0.55 + 1.95 * day - 0.6 * warmth * day;
+      const { sun: sunRule, sky: skyRule } = balance.light;
+      sun.intensity = sunRule.night + (sunRule.day - sunRule.night) * day - 0.6 * warmth * day;
       sun.color.copy(moonColor).lerp(warmth > 0.5 ? duskSun : daySun, day);
-      hemi.intensity = 0.62 + 0.53 * day;
+      hemi.intensity = skyRule.night + (skyRule.day - skyRule.night) * day;
       hemi.color.copy(moonSky).lerp(daySky, day);
       // Street lamps and windows come on through dusk and off again after dawn (day-night §2).
       nightStrength.value = glowStrength(clock);

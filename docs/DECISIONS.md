@@ -61,6 +61,10 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 5 | A building reached by police, health care, a school and a park gets 21 more land value, on top of the +40 cap. Beside water the bonus is left out. | Street noise takes about 6 points everywhere, so 14 was not enough. Level 5 stays as hard as before. | `balance.json → landValue.wellServed` |
 | 5 | Road forecast: the busiest road is noted every midnight. The player is told when it stands at 50 % or more and will be full within 4 days at the pace of the last 3 days. It goes away once the road is 3 percent emptier. | Early enough to act, late enough to be true. | `traffic.json → warning.forecast` |
 | 5 | Every approval tip has at least two ways. A second way may be small (from 0.05 points) when the first is worth a tip. After a disaster at 0 % homes tax only waiting is left. | Part 1 of 131. | `approvalTips.json → minOption` |
+| 6 | Night has a sun strength of 1.25 (was 0.55) and a sky of 1.35 (was 0.62); wet asphalt is tinted light grey instead of dark. | Players build at night too; the picture must stay readable. | `balance.json`: `light` |
+| 6 | Served streets and served buildings share one green in the power, water and sewage layers; collected rubbish too. | Two greens and two yellows had the same word. Three states need three colours. | `layers.json`, `layers.ts` |
+| 6 | The high school uses the campus hall in grey brick; the medical centre, police station, fire station and primary school use the second colours of their model. | No new art was needed, and neighbours in a tab no longer look the same. | `cardModels.json`: `variants` |
+| 6 | New small model "Boiler House" for the 1x1 plots of high-density industry. Its look waits for your approval, like the other zone models. | The only 1x1 factory looked like a cottage. | `zoneModels.json`, `infillWork.ts` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)

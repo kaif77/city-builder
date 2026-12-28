@@ -7299,7 +7299,7 @@ export function GameScreen({
                 </button>
               ) : null}
               <button type="button" className="toast-action toast-close" data-testid="toast-close" aria-label={t('common.close')} onClick={() => setToast(null)}>
-                {'×'}
+                <span className="close-mark" aria-hidden="true" />
               </button>
               <ReadingTime id={`${toastCount}`} seconds={popupSeconds(toast)} running={running} onDone={() => setToast(null)} />
             </div>
@@ -7322,7 +7322,7 @@ export function GameScreen({
                 </button>
               ) : null}
               <button type="button" className="toast-action toast-close" aria-label={t('common.close')} onClick={() => setNotBuilt(null)}>
-                {'×'}
+                <span className="close-mark" aria-hidden="true" />
               </button>
               <ReadingTime id={`refused-${notBuilt.count}`} seconds={popupSeconds(notBuilt.text)} running={running} onDone={() => setNotBuilt(null)} />
             </div>

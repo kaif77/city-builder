@@ -14,7 +14,9 @@ import { SITE_STAGES, stageOf } from './buildingMesh';
 
 export type Rgb = [number, number, number];
 
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+function toLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
 
 export function rgbOf(hex: string): Rgb {
   const value = parseInt(hex.slice(1), 16);

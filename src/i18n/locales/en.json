@@ -1403,7 +1403,12 @@
     "managerReturned": "The manager has gone. {name} runs itself again.",
     "boxRemoved": "Buildings removed: {n}",
     "boxRemovedRefund": "Buildings removed: {n} · {cost} back",
-    "roadNotBuilt": "Road not built. {reason}"
+    "roadNotBuilt": "Road not built. {reason}",
+    "decliningMany": "{n} buildings are going downhill — they need power, water, sewage or their own zone back",
+    "abandonedMany": "{n} buildings were abandoned and stand empty",
+    "healthLeftMany": "People are leaving {n} buildings: they were ill for a week and no clinic had room for them",
+    "deathcareUncollectedMany": "In {n} buildings somebody has waited three days to be laid to rest",
+    "utilityNoRoadMany": "{n} plants need a road beside them to run"
   },
   "junction": {
     "popover": {
@@ -1905,9 +1910,7 @@
       "headline": "{n} of {total} buildings have no power",
       "legend": {
         "0": "Has power",
-        "1": "Has power",
-        "2": "Short of power",
-        "3": "Losing power",
+        "2": "Not enough power",
         "4": "No power"
       }
     },
@@ -1917,9 +1920,7 @@
       "headline": "{n} of {total} buildings have no water",
       "legend": {
         "0": "Has water",
-        "1": "Has water",
-        "2": "Short of water",
-        "3": "Losing water",
+        "2": "Not enough water",
         "4": "No water"
       }
     },
@@ -1928,11 +1929,9 @@
       "sentence": "Sewage never blocks a building, but homes empty after 14 days without it.",
       "headline": "{n} of {total} buildings have no sewage",
       "legend": {
-        "0": "Sewage works",
-        "1": "Sewage works",
-        "2": "Near capacity",
-        "3": "Over capacity",
-        "4": "No sewage"
+        "0": "Has a drain",
+        "2": "Drains nearly full",
+        "4": "No drain"
       }
     },
     "garbage": {
@@ -1940,11 +1939,9 @@
       "sentence": "A home is collected when it is inside a facility circle and a road reaches it.",
       "headline": "{n} of {total} homes are not collected",
       "legend": {
-        "0": "Collected",
         "1": "Collected",
-        "2": "Partly collected",
-        "3": "Bags piling up",
-        "4": "Buried in garbage"
+        "2": "Landfill or plant",
+        "4": "Not collected"
       }
     },
     "air": {
@@ -2416,8 +2413,8 @@
     "log": "The days worth remembering"
   },
   "feed": {
-    "title": "City feed",
-    "openHint": "What the city is saying (F)",
+    "title": "City talk",
+    "openHint": "What people say and what needs you (F)",
     "empty": "Nothing new just yet. Go and build something.",
     "history": "Earlier posts",
     "historyEmpty": "No earlier posts.",
@@ -2426,11 +2423,11 @@
     "repeats": "×{n}",
     "unread": "{n} unread",
     "bell": "Notifications",
-    "bellHint": "Open the city feed",
+    "bellHint": "Open City talk",
     "ticker": "City headlines",
     "tickerEmpty": "The city is quiet.",
     "verbosity": "How much the city says",
-    "verbosityHint": "Quiet only shows warnings. Chatty shows the small talk too.",
+    "verbosityHint": "Quiet: only warnings, and now and then a complaint. Chatty: more small talk.",
     "verbosityLevel": {
       "chatty": "Chatty",
       "normal": "To the point",
@@ -2438,14 +2435,16 @@
     },
     "rail": {
       "label": "City information",
-      "feed": "Feed",
+      "feed": "City talk",
       "advisors": "Advisors",
       "quests": "Quests",
       "city": "City",
       "region": "Region",
       "soon": "Arrives in a later phase",
       "worried": "Advisors worried: {n}",
-      "disasters": "Disasters"
+      "disasters": "Disasters",
+      "problems": "Problems now: {n}",
+      "unread": "Unread news: {n}"
     },
     "role": {
       "guide": "Guide",
@@ -2510,7 +2509,9 @@
       "scenarioStage": "Stage cleared in {stage}. The council has more to ask of you.",
       "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it.",
       "achievement": "Badge earned: {badge}. {what}",
-      "approvalDropCause": "Mood in the city fell {n} points today, most of all because of this: {cause}."
+      "approvalDropCause": "Mood in the city fell {n} points today, most of all because of this: {cause}.",
+      "homesReady": "New homes finished today: {n}. The latest is {name}.",
+      "jobsReady": "New workplaces finished today: {n}. The latest is {name}."
     }
   },
   "advisor": {
@@ -3788,7 +3789,314 @@
       "plantNoRoad": "Every finished plant has its road",
       "coldTomorrow": "There is enough power for tomorrow",
       "roadNearFull": "Your busiest road has room again",
-      "noCemetery": "The town has a cemetery"
+      "noCemetery": "The town has a cemetery",
+      "roadFilling": "Your busiest road has stopped filling up"
+    },
+    "showNext": "Show {at} of {n}"
+  },
+  "voices": {
+    "heading": "People are saying",
+    "empty": "Nobody has said anything yet. People start to talk once they live here.",
+    "lives": "Lives near: {place}",
+    "side": {
+      "north": "Lives on the north side",
+      "south": "Lives on the south side",
+      "east": "Lives on the east side",
+      "west": "Lives on the west side",
+      "middle": "Lives in the middle of town"
+    },
+    "same": "{n} people feel the same",
+    "raise": "Raise your approval",
+    "mood": {
+      "happy": "Happy",
+      "sad": "Unhappy",
+      "thanks": "Thankful"
+    },
+    "say": {
+      "noPower": {
+        "warm": {
+          "0": "We're telling stories by candlelight. Lovely for one evening, less so for two.",
+          "1": "The fridge has gone quiet. Neighbours, come and help us eat the ice cream!"
+        },
+        "dry": {
+          "0": "Tried the light switch again. It remains a decoration.",
+          "1": "My alarm clock and I have both stopped working."
+        },
+        "blunt": {
+          "0": "No power at home. Somebody plug this street in.",
+          "1": "The lights are off. Fix that first, please."
+        }
+      },
+      "noWater": {
+        "warm": {
+          "0": "Carrying buckets keeps us fit, but I do miss my tap.",
+          "1": "If anyone has water to spare, our tomatoes would be so grateful."
+        },
+        "dry": {
+          "0": "Turned on the shower. It thought about it.",
+          "1": "The kettle is ready. It is waiting for the city."
+        },
+        "blunt": {
+          "0": "Dry taps. We need water here.",
+          "1": "No water, no washing. You can smell the problem."
+        }
+      },
+      "sewage": {
+        "warm": {
+          "0": "We are keeping the windows shut and our spirits up. A drain would help!",
+          "1": "The children call it Swamp Street now. I wish it were a joke."
+        },
+        "dry": {
+          "0": "Our drain has retired without notice.",
+          "1": "The bathroom has become a room for thinking only."
+        },
+        "blunt": {
+          "0": "Waste is not draining. We will not stay in this.",
+          "1": "Get us a working drain or we are moving out."
+        }
+      },
+      "smoke": {
+        "warm": {
+          "0": "I hung out white sheets and took in grey ones. Could we have some trees?",
+          "1": "My little one asked if clouds always smell like this."
+        },
+        "dry": {
+          "0": "The view is excellent, on the days there is one.",
+          "1": "I no longer salt my dinner. The air does that."
+        },
+        "blunt": {
+          "0": "Too much smoke and noise here. Move it away from our homes.",
+          "1": "I cough, the windows rattle. Do something."
+        }
+      },
+      "crime": {
+        "warm": {
+          "0": "We walk home in pairs now. A patrol passing by would calm everyone.",
+          "1": "My bicycle is gone again. If you borrowed it, just bring it back, dear."
+        },
+        "dry": {
+          "0": "New lock on the door. The old one went with the last door.",
+          "1": "The only regular visitor on this street is a burglar."
+        },
+        "blunt": {
+          "0": "Break-ins again. Where are the police?",
+          "1": "I do not feel safe here at night. Send a patrol."
+        }
+      },
+      "health": {
+        "warm": {
+          "0": "Half our stairwell has a cough. I made soup, but soup is not a doctor.",
+          "1": "Get well soon to everyone at number nine, and number ten, and eleven."
+        },
+        "dry": {
+          "0": "The waiting room now has its own waiting room.",
+          "1": "I would see a doctor, if there were one to see."
+        },
+        "blunt": {
+          "0": "People are ill and there is no room at the clinic.",
+          "1": "We need more doctors. Today, not next year."
+        }
+      },
+      "deathcare": {
+        "warm": {
+          "0": "We said our goodbyes days ago. Please let our neighbour rest.",
+          "1": "It is a sad week here, and nobody has come yet."
+        },
+        "dry": {
+          "0": "Even the last journey has a queue in this town.",
+          "1": "Three days of waiting is no way to leave."
+        },
+        "blunt": {
+          "0": "Nobody has come to collect the dead. That is not right.",
+          "1": "Send someone to our street. We have waited long enough."
+        }
+      },
+      "commute": {
+        "warm": {
+          "0": "I sing on the way to work. I am on my second album by now.",
+          "1": "I left before breakfast and I'm nearly there. Save me a seat!"
+        },
+        "dry": {
+          "0": "My car and I spend more time together than most couples.",
+          "1": "I have named every traffic light on my way to work."
+        },
+        "blunt": {
+          "0": "The drive to work takes far too long.",
+          "1": "Work is close. The road makes it far. Fix the road."
+        }
+      },
+      "taxes": {
+        "warm": {
+          "0": "I love this town, but my purse is getting very light.",
+          "1": "We skipped the weekend trip. The tax letter came first."
+        },
+        "dry": {
+          "0": "Opened my pay letter. The city had opened it first.",
+          "1": "I am renting my own wages, it seems."
+        },
+        "blunt": {
+          "0": "Taxes are too high. Bring them down.",
+          "1": "I work for the city now, and I do not even work there."
+        }
+      },
+      "funding": {
+        "warm": {
+          "0": "Our nurses and teachers do wonders with so little. Give them more!",
+          "1": "The fire crew held a cake sale. I bought two, but still."
+        },
+        "dry": {
+          "0": "The service desk now opens for lunch. Only for lunch.",
+          "1": "I called for help. They will call back when they can afford it."
+        },
+        "blunt": {
+          "0": "Stop cutting the services. We need them.",
+          "1": "You saved money on the wrong things."
+        }
+      },
+      "jobless": {
+        "warm": {
+          "0": "I'd be glad of any work. I bake, I fix, I turn up on time!",
+          "1": "Another day of letters to employers. Cross your fingers for me."
+        },
+        "dry": {
+          "0": "I am between jobs. The gap is wide.",
+          "1": "My calendar is wonderfully free. My wallet agrees."
+        },
+        "blunt": {
+          "0": "I want to work and there are no jobs. Build some.",
+          "1": "No work here. How are we meant to stay?"
+        }
+      },
+      "disaster": {
+        "warm": {
+          "0": "We are sweeping up together. This street has a big heart.",
+          "1": "The roof has a new window. We are all right, that is what counts."
+        },
+        "dry": {
+          "0": "Redecorated by nature. I would not have chosen this.",
+          "1": "Found my garden chair. It is in someone else's garden."
+        },
+        "blunt": {
+          "0": "Clear the ruins and help us rebuild.",
+          "1": "We lost a lot. We need the city now."
+        }
+      },
+      "newHome": {
+        "warm": {
+          "0": "The boxes are still full, but the neighbours brought pie. We are home!",
+          "1": "First night in the new place. I can hear nothing but crickets."
+        },
+        "dry": {
+          "0": "Moved in. The sofa did not fit. The view does.",
+          "1": "New door, new key, same old lamp."
+        },
+        "blunt": {
+          "0": "Moved in. Good house. No complaints yet.",
+          "1": "New home, solid walls. I am happy with it."
+        }
+      },
+      "goodLand": {
+        "warm": {
+          "0": "I took the long way round, just to look at our street.",
+          "1": "Friends came to visit and asked if there is a house free. There is not!"
+        },
+        "dry": {
+          "0": "My street has become smart. I had to buy better shoes.",
+          "1": "The neighbours polish their letterbox now. So do I."
+        },
+        "blunt": {
+          "0": "Nice area. Keep it like this.",
+          "1": "This is the best street I have lived in."
+        }
+      },
+      "shortCommute": {
+        "warm": {
+          "0": "Home for lunch and back again. I can even water the roses.",
+          "1": "Ten minutes and I'm at my desk. My coffee is still hot!"
+        },
+        "dry": {
+          "0": "I arrived at work before my excuse was ready.",
+          "1": "The drive is so short that I never finish a song."
+        },
+        "blunt": {
+          "0": "Quick trip to work. That is how it should be.",
+          "1": "No jams, no waiting. Good roads."
+        }
+      },
+      "lowTax": {
+        "warm": {
+          "0": "There was something left this month, so we all went out for noodles!",
+          "1": "Low taxes, new curtains. Thank you, City Hall."
+        },
+        "dry": {
+          "0": "Checked the tax letter twice. It really was that small.",
+          "1": "My savings jar has started to rattle."
+        },
+        "blunt": {
+          "0": "Fair taxes. Leave them there.",
+          "1": "I keep most of what I earn. Good."
+        }
+      },
+      "park": {
+        "warm": {
+          "0": "Picnic on the grass until the ants won. Same time tomorrow!",
+          "1": "My father has a favourite bench now. He tells everyone about it."
+        },
+        "dry": {
+          "0": "Went to the park to be alone. So did everyone else.",
+          "1": "A duck looked at my sandwich. We reached an agreement."
+        },
+        "blunt": {
+          "0": "Good park. The kids are out all day.",
+          "1": "Trees, grass, a bench. More of that, please."
+        }
+      },
+      "growing": {
+        "warm": {
+          "0": "They built a floor on top and now we can see the sunset!",
+          "1": "Our building got taller, and somehow friendlier too."
+        },
+        "dry": {
+          "0": "The building went up a level. So did the stairs.",
+          "1": "We have a better address without moving. Efficient."
+        },
+        "blunt": {
+          "0": "The street is doing well. You can see it.",
+          "1": "Better building, same neighbours. I will take it."
+        }
+      }
+    },
+    "thanks": {
+      "power": {
+        "warm": "The lights are back! We cheered so loudly the dog hid.",
+        "dry": "Power is back. The microwave says it is midnight. I do not mind.",
+        "blunt": "Lights work. Thank you."
+      },
+      "water": {
+        "warm": "Water! I have never been so happy to do the dishes.",
+        "dry": "The tap has resumed its career. Thank you.",
+        "blunt": "Water is running again. Good job."
+      },
+      "sewage": {
+        "warm": "Windows open again! Fresh air, how I missed you.",
+        "dry": "The drain is back from retirement. Much obliged.",
+        "blunt": "Drains work. Thank you. About time."
+      },
+      "fire": {
+        "warm": "The fire is out and everyone is safe. Hugs to the whole crew!",
+        "dry": "The fire is out. My toast was not to blame, for once.",
+        "blunt": "Fire is out. Good work, crew."
+      },
+      "road": {
+        "warm": "The road flows again! I waved at everyone and they all waved back.",
+        "dry": "I drove to work and forgot to be annoyed. Thank you.",
+        "blunt": "The road moves again. Thanks."
+      },
+      "cemetery": {
+        "warm": "There is a quiet place to remember our people now. Thank you.",
+        "dry": "A peaceful corner for everyone, sooner or later. Well done.",
+        "blunt": "The town has a cemetery. It was needed. Thank you."
+      }
     }
   }
 }

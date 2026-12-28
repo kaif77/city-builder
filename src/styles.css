@@ -6991,6 +6991,9 @@ button.demand-bar[aria-expanded='true'] {
 }
 /* No free spot at all (a phone with a panel over the whole map): only the answer to the player's own click
    shows, over the top bar, and lets every tap through. The rest waits. */
+.tutorial-card.gives-way {
+  visibility: hidden;
+}
 .message-stack.no-room {
   top: 0.3rem;
   left: 50%;
@@ -7038,10 +7041,10 @@ button.demand-bar[aria-expanded='true'] {
     --panel-height: 21.6rem;
   }
   .tool-panel[data-panel='services'] {
-    --panel-height: 25.2rem;
+    --panel-height: 24.8rem;
   }
   .tool-panel[data-panel='zones'] {
-    --panel-height: 27.5rem;
+    --panel-height: 24.5rem;
   }
   .tool-panel[data-panel='layers'] {
     --panel-height: 26rem;
@@ -7141,4 +7144,15 @@ button.demand-bar[aria-expanded='true'] {
 .zone-panel .zone-cards .zone-card {
   min-width: 0;
   padding-inline: 0.25rem;
+}
+
+/* Drawn, not written, so a message's text is only its words. */
+.close-mark::before {
+  content: '×';
+}
+/* A laptop has little height: the layer list keeps the map in view and scrolls sooner. */
+@media (min-width: 701px) and (max-height: 800px) {
+  .tool-panel[data-panel='layers'] {
+    --panel-height: 21rem;
+  }
 }

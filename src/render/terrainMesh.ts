@@ -168,6 +168,15 @@ function nearbyWaterLevel(world: TerrainWorld, x: number, z: number): number {
   return level;
 }
 
+/** Metres the water sheet goes under the ground at the far side of a bank tile. */
+const SHORE_DIP = 0.4;
+
+/** True when one of the four tiles around a corner holds water. */
+function touchesWater(world: TerrainWorld, cornerX: number, cornerZ: number): boolean {
+  for (let z = cornerZ - 1; z <= cornerZ; z += 1) for (let x = cornerX - 1; x <= cornerX; x += 1) if (world.isWater(x, z)) return true;
+  return false;
+}
+
 /**
  * Flat water surfaces for one chunk. Water also spreads one cell onto the
  * bank; the ground hides it where the bank is higher, which gives a natural shoreline.
@@ -217,7 +226,10 @@ export function buildWaterMesh(world: TerrainWorld, chunkX: number, chunkZ: numb
     for (let c = 0; c < 4; c += 1) {
       const base = (q * 4 + c) * 3;
       positions[base] = corners[c][0] * m - half;
-      positions[base + 1] = level;
+      // Away from the open water the sheet dips under the ground, so low land beside a river ends in a
+      // smooth shore instead of a saw-tooth of square tiles (play-test 20k: 12).
+      const dips = !world.isWater(x, z) && !touchesWater(world, corners[c][0], corners[c][1]);
+      positions[base + 1] = dips ? Math.min(level, world.cornerHeight(corners[c][0], corners[c][1]) - SHORE_DIP) : level;
       positions[base + 2] = corners[c][1] * m - half;
       normals[base + 1] = 1;
       // Deeper water is darker; shallow edges are lighter and greener.
@@ -255,7 +267,9 @@ export function buildSkirtMesh(world: TerrainWorld, depth = 30): MeshData {
   const colors = new Float32Array(edges.length * 4 * 3);
   const indices = new Uint32Array(edges.length * 6);
   edges.forEach(([ax, az, bx, bz, nx, nz], e) => {
-    const top = [world.cornerHeight(ax, az), world.cornerHeight(bx, bz)];
+    const cell = { x: Math.min(size - 1, Math.min(ax, bx)), z: Math.min(size - 1, Math.min(az, bz)) };
+    const water = world.isWater(cell.x, cell.z) ? world.waterLevelAt(cell.x, cell.z) : -Infinity;
+    const top = [Math.max(water, world.cornerHeight(ax, az)), Math.max(water, world.cornerHeight(bx, bz))];
     const pts = [
       [ax, top[0], az],
       [bx, top[1], bz],
@@ -275,7 +289,8 @@ export function buildSkirtMesh(world: TerrainWorld, depth = 30): MeshData {
       colors[base + 2] = toLinear(0.26 * dark);
     });
     const v = e * 4;
-    indices.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], e * 6);
+    // Seen from outside: turned the other way, only the inside of the far wall showed, as a black wedge (12).
+    indices.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], e * 6);
   });
   return { positions, normals, colors, indices };
 }

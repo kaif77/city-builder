@@ -13,7 +13,10 @@ import { americanModels } from '../models/american';
 import type { GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
 
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+// A hoisted function: the card pictures' tool enters this import circle from the other side.
+function toLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
 
 /** sRGB hex → the linear RGB the merged building buffer stores. */
 export function rgbOf(hex: string): [number, number, number] {
@@ -169,12 +172,12 @@ function variedWallOf(node: THREE.Object3D): THREE.Object3D | null {
 }
 
 /** Copy one model's triangles out of its materials and into one vertex-coloured buffer. */
-function bakeModel(modelId: string): BakedModel | null {
+function bakeModel(modelId: string, variant: number): BakedModel | null {
   const definition = americanModels[modelId];
   if (!definition) return null;
   builds.set(modelId, (builds.get(modelId) ?? 0) + 1);
 
-  const root = definition.build(0);
+  const root = definition.build(variant);
   root.updateMatrixWorld(true);
   const positions: number[] = [];
   const normals: number[] = [];
@@ -328,11 +331,12 @@ function bakeModel(modelId: string): BakedModel | null {
   };
 }
 
-/** A model's baked triangles, built once and reused for the life of the page. */
-export function bakedModel(modelId: string): BakedModel | null {
-  if (cache.has(modelId)) return cache.get(modelId) ?? null;
-  const baked = bakeModel(modelId);
-  cache.set(modelId, baked);
+/** A model's baked triangles, built once and reused for the life of the page. `variant` picks its colours. */
+export function bakedModel(modelId: string, variant = 0): BakedModel | null {
+  const key = variant ? `${modelId}#${variant}` : modelId;
+  if (cache.has(key)) return cache.get(key) ?? null;
+  const baked = bakeModel(modelId, variant);
+  cache.set(key, baked);
   return baked;
 }
 

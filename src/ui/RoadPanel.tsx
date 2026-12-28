@@ -274,9 +274,9 @@ export function RoadPanel({
                         }
                         // On a small screen the open panel hides the ground you are about to draw on,
                         // so it folds away once a road is chosen; the chevron opens it again.
-                        if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px), (max-height: 800px)').matches) {
-                          setCollapsed(true);
-                        }
+                        // The road already in hand was only asked about, so on a laptop the panel stays; a phone needs its map.
+                        const small = armed && selected === type.id ? '(max-width: 700px)' : '(max-width: 700px), (max-height: 800px)';
+                        if (typeof window !== 'undefined' && window.matchMedia?.(small).matches) setCollapsed(true);
                       }}
                       onPointerEnter={() => setHovered(type)}
                       onPointerLeave={() => setHovered(null)}
