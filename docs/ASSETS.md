@@ -121,3 +121,4 @@ phase baked from those models.
 | Traffic lights (post, head, three lamps) | `src/render/signalMesh.ts` | Ours (4BEX) | Plain cylinders and a box, instanced. |
 | Player car (six cars) | `src/render/exploreMesh.ts` | Ours (4BEX) | The same drawn vehicle bodies the traffic uses (`vehicleMesh.ts`) with a colour choice. |
 | Footsteps and engine sounds | `src/audio/effects.ts` | Ours (4BEX) | Short oscillator tones built at play time; no sample files. |
+| Smoke and spanner signs on the map | `src/render/utilityIcons.ts` | Ours (4BEX) | Two own vector paths. No outside files. |

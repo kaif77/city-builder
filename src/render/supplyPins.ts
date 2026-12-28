@@ -1,10 +1,12 @@
+import { conditionOf } from '../engine/wear';
+import { smokyHomes } from '../engine/smoke';
 import * as THREE from 'three';
 import { gapKey, supplyGaps } from '../engine/roadGaps';
 import { CHECKLIST_ORDER } from '../engine/supplyInfo';
 import type { UtilityCategoryId, UtilityReport } from '../engine/utilities';
 import type { TerrainWorld } from '../engine/world';
 import { drawnHeight } from './cityModels';
-import { BREAK_MARK, UTILITY_MARK } from './utilityIcons';
+import { BREAK_MARK, REPAIR_MARK, SMOKE_MARK, UTILITY_MARK } from './utilityIcons';
 
 /**
  * The pins over buildings that go without a utility (owner decision 2026-12-28). They keep one size on
@@ -15,7 +17,8 @@ import { BREAK_MARK, UTILITY_MARK } from './utilityIcons';
 /** High enough to clear the roof of any plant. */
 const PLANT_TOP_METERS = 14;
 
-export type PinKind = UtilityCategoryId | 'break';
+export type PinKind = UtilityCategoryId | 'break' | 'smoke' | 'worn' | 'poor' | 'broken';
+const RED_PINS: PinKind[] = ['break', 'broken'];
 export interface SupplyPin {
   kind: PinKind;
   /** Tile position, and the height of the tallest roof under the pin in metres. */
@@ -47,14 +50,20 @@ export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: num
   const idle: SupplyPin[] = world.utilities.filter((record) => record.state === 'waitingRoad').map((record) => ({
     kind: 'break', x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id,
   }));
-  if (wanted.size === 0) return idle;
+  for (const record of world.utilities) {
+    const condition = record.state === 'constructing' ? 'good' : conditionOf(record);
+    if (condition === 'good') continue;
+    idle.push({ kind: condition, x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id });
+  }
+  // Homes in thick smoke get a sign too, once the city is big enough for it to matter (growing-care.md).
+  const smoky = smokyHomes(world);
+  if (wanted.size === 0 && smoky.size === 0) return idle;
   const gaps = supplyGaps(world);
   const breaks = new Map<string, SupplyPin>();
   for (const building of world.buildings) {
-    if (!wanted.has(building.id)) continue;
-    const kind = firstLack(report, building.id);
+    const kind = (wanted.has(building.id) ? firstLack(report, building.id) : null) ?? (smoky.has(building.id) ? 'smoke' : null);
     if (!kind) continue;
-    const gap = kind === 'sewage' ? undefined : gaps[kind].get(building.id);
+    const gap = kind === 'sewage' || kind === 'smoke' ? undefined : gaps[kind].get(building.id);
     if (gap && !breaks.has(gapKey(gap))) {
       const at = gap.tiles[Math.floor(gap.tiles.length / 2)];
       breaks.set(gapKey(gap), { kind: 'break', x: at.x + 0.5, z: at.z + 0.5, top: world.cellHeight(at.x, at.z) + 1, count: 1, buildingId: building.id });
@@ -86,6 +95,14 @@ export function pinCountText(count: number): string {
 
 const SIZE = 128;
 
+/** The drawing on a pin, and its colour on the cream ones. */
+function markOf(kind: PinKind): { path: string; color: string } {
+  if (kind === 'break') return { path: BREAK_MARK, color: '#ffffff' };
+  if (kind === 'smoke') return { path: SMOKE_MARK, color: '#5d5a57' };
+  if (kind === 'worn' || kind === 'poor' || kind === 'broken') return { path: REPAIR_MARK, color: kind === 'worn' ? '#8a5a08' : '#b3261e' };
+  return UTILITY_MARK[kind];
+}
+
 function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
@@ -97,17 +114,17 @@ function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
     ctx.lineTo(42, 92);
     ctx.arc(64, 54, 44, Math.PI * 0.67, Math.PI * 0.33);
     ctx.closePath();
-    ctx.fillStyle = kind === 'break' ? '#b3261e' : '#fff8ea';
+    ctx.fillStyle = RED_PINS.includes(kind) ? '#b3261e' : '#fff8ea';
     ctx.fill();
     ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = kind === 'break' ? '#fff8ea' : '#b3261e';
+    ctx.strokeStyle = RED_PINS.includes(kind) ? '#fff8ea' : kind === 'worn' ? '#8a5a08' : '#b3261e';
     ctx.stroke();
     ctx.save();
     ctx.translate(64 - 29, 54 - 29);
     ctx.scale(58 / 24, 58 / 24);
-    ctx.fillStyle = kind === 'break' ? '#ffffff' : UTILITY_MARK[kind].color;
-    ctx.fill(new Path2D(kind === 'break' ? BREAK_MARK : UTILITY_MARK[kind].path));
+    ctx.fillStyle = RED_PINS.includes(kind) ? '#ffffff' : markOf(kind).color;
+    ctx.fill(new Path2D(markOf(kind).path));
     ctx.restore();
     if (label) {
       ctx.beginPath();
@@ -162,7 +179,9 @@ export class SupplyPinLayer {
       sprite.material = this.material(pin.kind, pinCountText(pin.count));
       sprite.position.set(pin.x * world.cellMeters - half, pin.top, pin.z * world.cellMeters - half);
       // The cause stays on top of the houses it darkens.
-      sprite.renderOrder = pin.kind === 'break' ? 20 : 19;
+      sprite.renderOrder = RED_PINS.includes(pin.kind) ? 20 : 19;
+      // Worn is only a hint, so its sign is small.
+      sprite.scale.setScalar(pin.kind === 'worn' ? 0.026 : 0.04);
       sprite.visible = true;
     });
     for (let i = pins.length; i < this.group.children.length; i += 1) this.group.children[i].visible = false;

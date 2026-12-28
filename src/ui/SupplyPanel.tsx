@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BuildingSupplyInfo, Checklist, ChecklistRow, PlantInfo } from '../engine/supplyInfo';
 import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
@@ -29,6 +30,10 @@ interface Props {
   /** How the people of the home on show feel; left out for anything that is not a lived-in home. */
   mood?: HomeMood | null;
   onShowSmoke?: (source: SmokeSource) => void;
+  /** What else to know about this building, such as its fire risk. */
+  notes?: Sentence[];
+  /** The condition of the plant on show, with repair and replace. */
+  plantCare?: ReactNode;
   /** Fly to a finished plant that waits for a road, with its card open. */
   onShowPlant?: (plant: UtilityRecord) => void;
   /** What the weather does to the power need, today or tomorrow. */
@@ -43,7 +48,7 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, onShowSmoke, onShowPlant, weather }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, notes = [], plantCare = null, onShowSmoke, onShowPlant, weather }: Props) {
   const { t } = useTranslation();
   /** A row is in trouble when buildings go without or a finished plant stands still. */
   const bad = (row: ChecklistRow) => row.missing > 0 || row.waiting.length > 0;
@@ -231,6 +236,11 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </li>
             ))}
           </ul>
+          {notes.map((line) => (
+            <p key={line.key} className="zone-note" data-testid="building-note">
+              {say(t, line)}
+            </p>
+          ))}
           {mood ? <MoodLines mood={mood} onShowSmoke={onShowSmoke} /> : null}
         </>
       ) : null}
@@ -259,6 +269,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </span>
             </li>
           </ul>
+          {plantCare}
         </>
       ) : null}
 

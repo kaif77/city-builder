@@ -214,7 +214,31 @@
     "growthResume": "Let it grow again",
     "growthPaused": "Growth is paused here",
     "growthNote": "Pause it when jobs, power or services cannot keep up.",
-    "growthPausedNote": "Growth is paused: no new building starts on empty plots and nothing upgrades. What is already going up is finished, and nobody has to leave."
+    "growthPausedNote": "Growth is paused: no new building starts on empty plots and nothing upgrades. What is already going up is finished, and nobody has to leave.",
+    "kind": {
+      "families": "Mostly families live here.",
+      "workers": "Mostly working people live here.",
+      "richer": "Mostly well-off people live here."
+    },
+    "wish": {
+      "school": {
+        "yes": "A school is close.",
+        "no": "They want a school close by."
+      },
+      "quiet": {
+        "yes": "It is quiet and the air is clean.",
+        "no": "They want quiet and clean air."
+      },
+      "jobs": {
+        "yes": "There is work close by.",
+        "no": "They want work close by."
+      },
+      "park": {
+        "yes": "Parks are close.",
+        "no": "They want parks close by."
+      }
+    },
+    "mood": "Mood here: {points}."
   },
   "panel": {
     "fold": "Fold this panel away",
@@ -375,7 +399,9 @@
       "commute": "Drive to work",
       "disaster": "Disaster",
       "other": "Policies, schools and landmarks",
-      "needs": "Things the city is missing"
+      "needs": "Things the city is missing",
+      "decisions": "What you decided",
+      "district": "What the neighbourhoods want"
     },
     "fix": {
       "taxes": "Lower a tax rate in the Budget.",
@@ -388,7 +414,9 @@
       "landValue": "Add parks, trees and yard items.",
       "commute": "Put jobs closer to homes, or add a bus line.",
       "disaster": "This passes in a few days.",
-      "needs": "Look at the City needs list."
+      "needs": "Look at the City needs list.",
+      "decisions": "It passes by itself in a few days.",
+      "district": "Open Districts and look at what each one wants."
     },
     "panelTitle": "Why people feel this way",
     "panelHint": "The feelings of the people who live here, in points, worst first. Shops, offices and factories do not vote.",
@@ -410,7 +438,9 @@
       "why": "Why",
       "tips": "Raise it"
     },
-    "needs": "People go without things they need"
+    "needs": "People go without things they need",
+    "decisions": "Some of what you decided",
+    "district": "A neighbourhood misses what it wants"
   },
   "speed": {
     "pause": "Pause",
@@ -1456,7 +1486,9 @@
     "decor": "Yard piece",
     "decorRemove": "Yard piece removed",
     "surface": "Surface painted",
-    "landmark": "Landmark"
+    "landmark": "Landmark",
+    "repair": "Repair",
+    "replace": "New plant"
   },
   "road": {
     "help": "How road tools work",
@@ -1809,7 +1841,8 @@
       "constructing": "Under construction",
       "waitingRoad": "Waiting for a road",
       "running": "Running",
-      "ready": "Under construction, ready in about {n} days"
+      "ready": "Under construction, ready in about {n} days",
+      "broken": "Broken down"
     },
     "unit": {
       "power": "Rated {n} MW",
@@ -1879,7 +1912,8 @@
       "full": "Connected, but full: {amount}. Older buildings are served first.",
       "building": "A plant is going up. It will start when it is finished.",
       "noRoad": "Your plant has no road beside it, so it cannot run.",
-      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this."
+      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this.",
+      "broken": "Your plant has broken down. Repair it."
     },
     "facts": {
       "residents": "Residents",
@@ -2167,7 +2201,8 @@
         "abandoned": "abandoned, pays nothing",
         "building": "still being built",
         "waitingRoad": "no street beside it, not running",
-        "off": "switched off"
+        "off": "switched off",
+        "broken": "broken down, not running"
       },
       "goodAreas": "Homes in good areas add {amount} of this."
     },
@@ -2883,7 +2918,7 @@
     "repairValue": "{n} tiles · {price}",
     "repairEmpty": "No wrecked streets",
     "rebuild": "Rebuild one ruin",
-    "rebuildHint": "Click a ruin on the map to clear it.",
+    "rebuildHint": "Click a ruin on the map to put the same building back",
     "restore": "Restore the city",
     "restoreHint": "Sandbox only: put the city back within one game hour.",
     "restoreClosed": "The hour for putting the city back has passed.",
@@ -2908,7 +2943,7 @@
     },
     "toastClear": "{n} ruins cleared · {price}",
     "toastRepair": "{n} street tiles repaired · {price}",
-    "toastRebuild": "{name} cleared · {price}",
+    "toastRebuild": "{name} is going up again · {price}",
     "toastRestore": "The city is back as it was.",
     "restoreNoSnapshot": "No disaster to put back yet."
   },
@@ -3539,7 +3574,8 @@
     },
     "ruin": {
       "name": "Ruin",
-      "text": "This building was destroyed. Open Disasters to clear it or build it again."
+      "text": "This building was destroyed. Rebuild puts the same one back.",
+      "rebuild": "Rebuild · {price}"
     },
     "scenery": {
       "text": "Part of the landscape. It was here before the city."
@@ -3886,7 +3922,12 @@
       "needPark": "Build one",
       "needHighSchool": "Build one",
       "needBus": "Plan a line",
-      "slowGrowth": "Raise your approval"
+      "slowGrowth": "Raise your approval",
+      "tallFire": "Add a fire station",
+      "rubbishFull": "Add a landfill",
+      "plantBroken": "Repair",
+      "plantPoor": "Repair",
+      "decision": "Decide"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3897,7 +3938,27 @@
       "low": "Money runs out in about {days} days: the city loses about {loss} a day."
     },
     "approvalDrop": "Approval fell from {before} to {after} in one day.",
-    "emptying": "Buildings on ground zoned for something else: {n}. They are left empty after {days} days."
+    "emptying": "Buildings on ground zoned for something else: {n}. They are left empty after {days} days.",
+    "tallFire": {
+      "soon": "Tall buildings catch fire more easily in {days} days. Buildings of level {level} and up with no fire station within {km} km: {n}.",
+      "now": "Tall buildings catch fire more easily. Buildings of level {level} and up with no fire station within {km} km: {n}."
+    },
+    "rubbishFull": {
+      "soon": "Bigger buildings will make more rubbish in {days} days: {made} t a day. Your trucks can take {capacity} t.",
+      "now": "The city makes {made} t of rubbish a day. Your trucks can take {capacity} t."
+    },
+    "plantBroken": {
+      "one": "{name} has broken down and stopped. Repair costs {cost}.",
+      "many": "Plants that broke down: {n}, among them {name}. Repairing them costs {cost}."
+    },
+    "plantPoor": {
+      "one": "{name} is in poor condition and makes {percent} % less. Repair costs {cost}, and more once it breaks.",
+      "many": "Plants in poor condition: {n}, among them {name}. They make {percent} % less. Repairing them costs {cost}."
+    },
+    "decision": {
+      "open": "{who} asks for a decision: {title}. {n} days left.",
+      "last": "{who} still waits for a decision: {title}. Today is the last day."
+    }
   },
   "hand": {
     "hint": "Touch the map to use the tool.",
@@ -3948,7 +4009,12 @@
       "needPark": "The town has a park",
       "needHighSchool": "Young people have a high school",
       "needBus": "A bus line is running",
-      "slowGrowth": "People move in at the normal speed again"
+      "slowGrowth": "People move in at the normal speed again",
+      "tallFire": "Tall buildings have a fire station near",
+      "rubbishFull": "The trucks can take all the rubbish",
+      "plantBroken": "Every plant works again",
+      "plantPoor": "No plant is in poor condition",
+      "decision": "The question is answered"
     },
     "showNext": "Show {at} of {n}"
   },
@@ -4476,5 +4542,227 @@
     "half": "Growth is at half speed because approval is {approval} %. From {good} % it is normal again.",
     "quarter": "Growth is at a quarter of its speed because approval is {approval} %. From {good} % it is normal again.",
     "stopped": "Almost nobody moves in because approval is {approval} %. From {good} % growth is normal again."
+  },
+  "care": {
+    "fire": {
+      "level": "Level {level}: it catches fire {percent} % more easily than a small building.",
+      "near": "A fire station is within {km} km by road, and that halves the risk.",
+      "far": "No fire station within {km} km by road. One there would halve the risk."
+    },
+    "crime": "{percent} % of the people have no work. That alone adds {points} points of crime everywhere, so new workplaces help as much as officers."
+  },
+  "wear": {
+    "condition": {
+      "good": "Condition: good",
+      "worn": "Condition: worn",
+      "poor": "Condition: poor",
+      "broken": "Broken"
+    },
+    "word": {
+      "worn": "worn",
+      "poor": "poor",
+      "broken": "broken"
+    },
+    "effect": {
+      "good": "It works fully.",
+      "worn": "It still works fully, and repair is cheap now.",
+      "poor": "It makes {percent} % less.",
+      "broken": "It has stopped. Repair it, or put a better one in its place."
+    },
+    "next": "In about {n} days it will be {condition}.",
+    "use": {
+      "full": "The city uses {percent} % of what is made. Plants this busy wear 1.5 times as fast, and one more would help.",
+      "easy": "The city uses {percent} % of what is made. With this much to spare, plants last longer."
+    },
+    "repair": "Repair · {price}",
+    "repairAll": "Repair all {n} · {price}",
+    "autoOff": "Repair by itself: off (costs {percent} % more)",
+    "autoOn": "Repair by itself: on (costs {percent} % more)",
+    "replaceTitle": "Put a better one here",
+    "replace": "Replace · {price}",
+    "toast": {
+      "repaired": "Repaired: {n}. Paid {price}.",
+      "replaced": "The new plant stands here in about a day. Until then this spot makes nothing.",
+      "offer": "The city can repair plants by itself. Any plant's card has the switch.",
+      "auto": "The city repaired plants: {n}. Paid {price}.",
+      "autoNoMoney": "There is no money for automatic repair."
+    }
+  },
+  "decision": {
+    "pace": "People ask you to decide",
+    "paces": {
+      "normal": "Normal",
+      "relaxed": "Less often",
+      "off": "Never"
+    },
+    "later": "Decide later",
+    "choose": "Choose",
+    "short": "Not enough money",
+    "left": "Decide within {n} days. No answer is a small no.",
+    "lastDay": "Today is the last day to decide. No answer is a small no.",
+    "cost": "Costs {money} now",
+    "gain": "Brings {money} now",
+    "costDaily": "Costs {money} a day for {days} days",
+    "gainDaily": "Brings {money} a day for {days} days",
+    "approval": "Approval {points} from day {after}, for {days} days",
+    "nothing": "Changes nothing you would notice",
+    "thanks": "Decided. You will hear how it went.",
+    "ignored": "{title}: nobody got an answer, and people noticed.",
+    "streetFair": {
+      "title": "A street fair",
+      "ask": "would like a street fair with music and long tables. Somebody has to pay for the stage.",
+      "pay": "The city pays for the stage",
+      "alone": "They may, but on their own",
+      "no": "Not this year",
+      "result": {
+        "pay": "The street fair was a success. People still hum the songs.",
+        "alone": "The street fair was small, and the cake ran out first.",
+        "no": "There was no street fair. The tables stayed in the cellar."
+      }
+    },
+    "nightShift": {
+      "title": "Factories by night",
+      "ask": "runs a factory and wants to work through the night. The neighbours like their sleep.",
+      "allNight": "Work all night",
+      "untilTen": "Until ten in the evening",
+      "no": "Nights are for sleeping",
+      "result": {
+        "allNight": "The factories hum all night. Money comes in, sleep goes out.",
+        "untilTen": "The factories stop at ten. Both sides grumble a little.",
+        "no": "The nights stay quiet, and the factories count what they miss."
+      }
+    },
+    "oldOak": {
+      "title": "The old oak",
+      "ask": "says the old oak drops branches on the path. Others learned to climb in it.",
+      "cut": "Cut it down",
+      "prune": "Have it cared for",
+      "keep": "Leave it alone",
+      "result": {
+        "cut": "The oak is gone, and the square looks far too big.",
+        "prune": "The oak got a careful trim. It looks ten years younger.",
+        "keep": "The oak dropped a branch again. Nobody was under it."
+      }
+    },
+    "lateShops": {
+      "title": "Shops in the evening",
+      "ask": "owns a shop and wants to stay open until late. The staff would like to see their families.",
+      "yes": "Open late every day",
+      "saturday": "Only on Saturdays",
+      "no": "Close at six",
+      "result": {
+        "yes": "The shops are open late. The tills ring, the staff yawn.",
+        "saturday": "Saturday evening shopping has become a small outing.",
+        "no": "The shops close at six, and the streets are quiet by seven."
+      }
+    },
+    "filmCrew": {
+      "title": "A film crew",
+      "ask": "brings a film crew that wants to close a street. They pay, but nobody gets to their door.",
+      "wholeStreet": "They may have the whole street",
+      "sunday": "Only on a Sunday",
+      "no": "No filming here",
+      "result": {
+        "wholeStreet": "The film crew left. So did the parking places, for a week.",
+        "sunday": "The film crew was done by Sunday evening. Three people are in the background.",
+        "no": "The film was made somewhere else. It has our weather, though."
+      }
+    },
+    "schoolBooks": {
+      "title": "New school books",
+      "ask": "teaches, and says the school books still call the radio a new thing.",
+      "all": "New books for everybody",
+      "half": "New books for half of them",
+      "no": "The old ones will do",
+      "result": {
+        "all": "The new books arrived. They smell wonderful.",
+        "half": "Two pupils share one new book. They argue about who turns the page.",
+        "no": "The old books stay. The radio is still new in them."
+      }
+    },
+    "warmCoats": {
+      "title": "Warm coats",
+      "ask": "drives a rubbish truck. The mornings are cold and the coats are thin.",
+      "coats": "Buy good coats",
+      "tea": "Hot tea at the depot",
+      "no": "There is no money for coats",
+      "result": {
+        "coats": "The drivers have warm coats, and they wave now.",
+        "tea": "There is hot tea at the depot. It helps until about nine.",
+        "no": "The drivers are cold, and they tell everybody."
+      }
+    },
+    "cityRun": {
+      "title": "The city run",
+      "ask": "wants a run through the middle of town. The shops there would sell less that day.",
+      "center": "Straight through the middle",
+      "outside": "Around the edge of town",
+      "no": "No run",
+      "result": {
+        "center": "The run went through the middle. The last runner got the loudest cheer.",
+        "outside": "The run went around the town. Two runners asked a farmer for the way.",
+        "no": "There was no run. A few people ran anyway, for the bus."
+      }
+    },
+    "wallPainting": {
+      "title": "A painted wall",
+      "ask": "and some friends want to paint a grey wall. Nobody knows what it will look like.",
+      "free": "Paint what you like",
+      "vote": "Let the neighbours vote",
+      "no": "Walls stay grey",
+      "result": {
+        "free": "The wall shows a very large pigeon. Opinions differ.",
+        "vote": "The neighbours chose a field of flowers. It took four evenings.",
+        "no": "The wall stayed grey. Someone wrote \"grey\" on it."
+      }
+    },
+    "homeDoctor": {
+      "title": "The doctor at the door",
+      "ask": "knows old people who cannot get to the doctor. The doctor could come to them.",
+      "daily": "Every day",
+      "weekly": "Once a week",
+      "no": "The clinic is open",
+      "result": {
+        "daily": "The doctor visits every day and has gained weight from all the cake.",
+        "weekly": "The doctor comes on Wednesdays. People save up their coughs.",
+        "no": "The old people still wait for a lift to the clinic."
+      }
+    },
+    "cornerSale": {
+      "title": "An empty corner",
+      "ask": "would buy the empty corner where the children play football.",
+      "sell": "Sell it",
+      "rent": "Rent it out",
+      "no": "It stays a football field",
+      "result": {
+        "sell": "The corner has a fence now, and the ball is on the wrong side.",
+        "rent": "The corner is rented on weekdays. Football is on Sundays.",
+        "no": "The corner is still a football field. The score is 41 to 39."
+      }
+    },
+    "duckCrossing": {
+      "title": "Ducks on the road",
+      "ask": "watched a duck and seven ducklings cross the main road. Everybody braked, just.",
+      "sign": "Put up a sign",
+      "guard": "Somebody helps them across",
+      "no": "Ducks have wings",
+      "result": {
+        "sign": "The duck sign is up. The ducks cross somewhere else.",
+        "guard": "A helper with a small flag walks the ducks over. People come to watch.",
+        "no": "The ducks still cross when they like, and drivers still brake."
+      }
+    },
+    "busMusic": {
+      "title": "Music on the bus",
+      "ask": "plays the accordion and would like to play on the bus. Every day.",
+      "yes": "Let there be music",
+      "quietBus": "One bus with, one without",
+      "no": "Buses are for riding",
+      "result": {
+        "yes": "There is music on the bus. Some people get off a stop later to hear the end.",
+        "quietBus": "There is a music bus and a quiet bus. Both are full.",
+        "no": "The bus is quiet. The accordion is in the park now."
+      }
+    }
   }
 }

@@ -11,6 +11,7 @@ Rare events that test the city: fire, tornado, earthquake, meteor, flood. Player
 - Alert card with Show and Pause.
 - Damage: buildings → ruins; streets → wrecked tiles; earthquakes cause secondary fires.
 - Aftermath tools: "Clear the rubble" (all ruins at once, cost per ruin), "Repair the streets" (cost per tile), rebuild single ruin by click; some ruins rebuild by themselves over time.
+- **Built 2026-12-29 (unreviewed):** "Rebuild" on a ruin's card puts the same building back, empty, at its old level. See [utility-wear.md](utility-wear.md) §21.
 
 ## 3. Validation
 

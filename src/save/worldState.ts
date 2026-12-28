@@ -1,3 +1,6 @@
+import { applySavedDecisions } from '../engine/decisions';
+import { applySavedWear } from '../engine/wear';
+import { applySavedCare } from '../engine/growingCare';
 import { createClock, sanitizeClock, type ClockState } from '../engine/clock';
 import { generateWorldData } from '../engine/mapGen';
 import { mapWorldInit } from '../engine/mapWorld';
@@ -193,6 +196,9 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
     approvalRun: world.lowApprovalMonths,
     demandNow: world.demandNow ? { ...world.demandNow } : null,
     needs: world.needs.map((item) => ({ ...item })),
+    careDays: world.careDays,
+    wear: { ...world.wear },
+    decisions: structuredClone(world.decisions),
     preferences: { language: options.language ?? base.preferences.language },
   };
 }
@@ -324,6 +330,9 @@ export function worldFromSave(save: SaveData): LiveCity {
   world.ending = save.ending ? { ...save.ending } : null;
   world.demandNow = demandFromSave(save.demandNow);
   applySavedNeeds(world, save.needs);
+  applySavedCare(world, save.careDays);
+  applySavedWear(world, save.wear);
+  applySavedDecisions(world, save.decisions);
   world.lowApprovalMonths = Number.isFinite(save.approvalRun) ? Math.max(0, Math.floor(save.approvalRun)) : 0;
   world.population = Number.isFinite(save.meta.residents) ? Math.max(0, save.meta.residents) : world.population;
 

@@ -1,0 +1,24 @@
+{
+  "_note": "Growing cities need more care (docs/specs/growing-care.md, owner design 2026-12-28). Nothing here begins below fromResidents. The days are counted one by one from then on, so an old save of a big city gets the same warning time as a new one. Sandbox has none of it.",
+  "fromResidents": 1000,
+  "fire": {
+    "_note": "APPROVED: risk by level 1 to 5, and a fire station within about 1 km by road halves it. PROPOSED: warned from the first day, real from startsOnDay; a building counts as tall from tallLevel.",
+    "levelRisk": [1, 1.15, 1.3, 1.5, 1.7],
+    "nearMeters": 1000,
+    "nearRisk": 0.5,
+    "startsOnDay": 6,
+    "tallLevel": 3,
+    "warnFromBuildings": 5
+  },
+  "rubbish": {
+    "_note": "PROPOSED: a level already holds half as many people again, who make rubbish of their own, so each person in a higher building makes only a little more. It begins ten days after the fire rule, one new trouble at a time.",
+    "levelFactor": [1, 1.05, 1.1, 1.15, 1.2],
+    "warnOnDay": 11,
+    "startsOnDay": 16,
+    "warnFromShare": 0.9
+  },
+  "smoke": {
+    "_note": "APPROVED: a home in smoke gets a sign on the map. PROPOSED: from air band 3 (the full charge), so the sign means something.",
+    "pinFromBand": 3
+  }
+}

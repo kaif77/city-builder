@@ -1,3 +1,4 @@
+import { CARE } from './growingCare';
 import pollutionData from '../data/pollution.json';
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
@@ -263,4 +264,15 @@ export function smokePreview(world: TerrainWorld, footprint: readonly TileCoord[
 export function smokeStrength(what: { utilityCardId?: string; industry?: boolean }): number {
   if (what.industry) return pollutionData.industryAir;
   return what.utilityCardId ? (utilityCard(what.utilityCardId)?.airPollution ?? 0) : 0;
+}
+
+/** Homes in air this thick get a sign on the map. Their card already names where it comes from. */
+export function smokyHomes(world: TerrainWorld): Set<string> {
+  const found = new Set<string>();
+  if (world.meta.mode === 'sandbox' || world.population < CARE.fromResidents) return found;
+  const state = pollutionGrids(world);
+  for (const building of world.buildings) {
+    if (building.residents > 0 && airBand(airOf(world, building, state)) >= CARE.smoke.pinFromBand) found.add(building.id);
+  }
+  return found;
 }

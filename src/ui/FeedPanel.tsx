@@ -1,3 +1,4 @@
+import type { DecisionPace } from '../engine/decisions';
 import { useEffect, useRef, useState } from 'react';
 import type { CityWarning } from '../engine/cityWarnings';
 import { emptyWarningLog, stepNewsCards, type NewsCards, type WarningLog } from '../engine/warningLog';
@@ -38,6 +39,9 @@ interface Props {
   unread: number;
   formatMoney: (value: number) => string;
   onVerbosity: (verbosity: Verbosity) => void;
+  /** How often somebody asks for a decision. */
+  pace?: DecisionPace;
+  onPace?: (pace: DecisionPace) => void;
   onShow: (post: FeedPost) => void;
   onClose: () => void;
 }
@@ -79,7 +83,7 @@ function FeedAvatar({ personaId }: { personaId: string }) {
   );
 }
 
-export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, paused = false, onShowWarning, onFixWarning, placeStep = {}, voices = [], onShowVoice = () => {}, onRaiseApproval = () => {}, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, onShow, onClose }: Props) {
+export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, paused = false, onShowWarning, onFixWarning, placeStep = {}, voices = [], onShowVoice = () => {}, onRaiseApproval = () => {}, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, pace = 'normal', onPace, onShow, onClose }: Props) {
   const { t } = useTranslation();
   // The instruments that name money arrive as strings already, so the panel needs no formatter of
   // its own; the prop is kept so a caller can pass the game's own one and is unused on purpose.
@@ -138,6 +142,16 @@ export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, pa
           </button>
         ))}
       </div>
+      {onPace ? (
+        <div className="feed-verbosity" role="group" aria-label={t('decision.pace')}>
+          <span className="feed-verbosity-label">{t('decision.pace')}</span>
+          {(['normal', 'relaxed', 'off'] as const).map((id) => (
+            <button key={id} type="button" className={pace === id ? 'feed-verbosity-button active' : 'feed-verbosity-button'} aria-pressed={pace === id} data-testid={`feed-pace-${id}`} onClick={() => onPace(id)}>
+              {t(`decision.paces.${id}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <p className="panel-note">{t('feed.verbosityHint', { defaultValue: '' })}</p>
 
       {/* One live region for the worst warning (§14): a screen reader hears the serious posts. */}

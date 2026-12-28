@@ -1,3 +1,7 @@
+import { resident } from './residents';
+import { conditionOf, repairPrice, WEAR } from './wear';
+import { tallFarFromFire } from './fire';
+import { CARE } from './growingCare';
 import trafficData from '../data/traffic.json';
 import messages from '../data/messages.json';
 import { growthSentence, NEED_RULES, needStatus, type NeedId } from './cityNeeds';
@@ -9,11 +13,11 @@ import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
 import type { ServiceId } from './services';
 import { trafficReport } from './traffic';
-import { powerAhead, solveUtilities, type UtilityCategoryId } from './utilities';
+import { powerAhead, rubbishAhead, solveUtilities, type UtilityCategoryId } from './utilities';
 import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | NeedWarningId;
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | NeedWarningId;
 /** One warning for each thing people ask for, `needSchool` for `school`. */
 export type NeedWarningId = `need${Capitalize<NeedId>}`;
 
@@ -26,7 +30,7 @@ export interface CityWarning extends Sentence {
   /** Every place it is true for, when there are several: the Show button steps through them. */
   spots?: TileCoord[];
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'decision' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -53,6 +57,29 @@ function plantWarning(world: TerrainWorld): CityWarning | null {
     spots: placesOf(idle),
     fix: { panel: 'roads' },
   };
+}
+
+/** Somebody waits for an answer (city-decisions.md). */
+function decisionWarning(world: TerrainWorld): CityWarning | null {
+  const { open } = world.decisions;
+  const who = open ? resident(open.who) : undefined;
+  if (!open || !who) return null;
+  return { id: 'decision', level: 'now', key: open.left === 1 ? 'warn.decision.last' : 'warn.decision.open', vars: { who: who.name, n: open.left }, names: { title: `decision.${open.id}.title` }, spot: null, fix: { panel: 'decision' } };
+}
+
+/** Plants that stopped, and plants that soon will (utility-wear.md). */
+function wearWarnings(world: TerrainWorld): CityWarning[] {
+  const list: CityWarning[] = [];
+  for (const [condition, id, level] of [['broken', 'plantBroken', 'now'], ['poor', 'plantPoor', 'soon']] as const) {
+    const plants = world.utilities.filter((record) => record.state !== 'constructing' && conditionOf(record) === condition);
+    if (plants.length === 0) continue;
+    const price = plants.reduce((sum, record) => sum + repairPrice(world, record), 0);
+    list.push({
+      id, level, key: `warn.${id}.${plants.length === 1 ? 'one' : 'many'}`, vars: { n: plants.length, cost: price.toLocaleString('en'), percent: Math.round((1 - WEAR.poorOutput) * 100) }, names: { name: plants[0].nameKey },
+      spot: middleOf(plants[0]), spots: placesOf(plants), fix: { panel: 'plant', id: plants[0].id },
+    });
+  }
+  return list;
 }
 
 /** Buildings that stand dark, dry or without a drain now (serious, so the message stays until it is fixed). */
@@ -209,6 +236,28 @@ function needWarnings(world: TerrainWorld): CityWarning[] {
     }));
 }
 
+/** Higher buildings burn more easily and make more rubbish: said before it is real, one after the other (growing-care.md). */
+function careWarnings(world: TerrainWorld): CityWarning[] {
+  if (world.careDays <= 0 || world.population < CARE.fromResidents) return [];
+  const list: CityWarning[] = [];
+  const far = tallFarFromFire(world);
+  if (far.length >= CARE.fire.warnFromBuildings) {
+    const left = CARE.fire.startsOnDay - world.careDays;
+    list.push({
+      id: 'tallFire', level: 'soon', key: left > 0 ? 'warn.tallFire.soon' : 'warn.tallFire.now', vars: { n: far.length, days: left, km: CARE.fire.nearMeters / 1000, level: CARE.fire.tallLevel },
+      spot: middleOf(far[0]), spots: placesOf(far), fix: { panel: 'services', tab: 'fire' },
+    });
+  }
+  if (world.careDays >= CARE.rubbish.warnOnDay) {
+    const { made, capacity } = rubbishAhead(world);
+    if (capacity > 0 && made > capacity * CARE.rubbish.warnFromShare) {
+      const left = CARE.rubbish.startsOnDay - world.careDays;
+      list.push({ id: 'rubbishFull', level: 'soon', key: left > 0 ? 'warn.rubbishFull.soon' : 'warn.rubbishFull.now', vars: { made: Math.round(made), capacity: Math.round(capacity), days: left }, spot: null, fix: { panel: 'utilities', tab: 'garbage' } });
+    }
+  }
+  return list;
+}
+
 /** People move in slower than they could, and why. */
 function growthWarning(world: TerrainWorld): CityWarning | null {
   const line = growthSentence(world);
@@ -224,13 +273,18 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
   const busyRoad = roadWarning(world, shown.has('roadNearFull'));
   return [
     fireWarning(world),
+    // The cause before what follows from it: a broken plant first, then the dark buildings.
+    ...wearWarnings(world).filter((item) => item.level === 'now'),
     ...missingWarnings(world),
     plantWarning(world),
     moneyWarning(world),
+    decisionWarning(world),
     emptyingWarning(world),
     approvalWarning(world),
     powerWarning(world, day),
     busyRoad ?? roadForecast(world),
+    ...wearWarnings(world).filter((item) => item.level === 'soon'),
+    ...careWarnings(world),
     growthWarning(world),
     ...needWarnings(world),
   ].filter((item): item is CityWarning => item !== null);

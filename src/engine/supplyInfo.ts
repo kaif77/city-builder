@@ -167,7 +167,7 @@ export function housesServed(card: UtilityCard): number | null {
  * have no street to run on, `full` it is reached but newer than the supply goes, `weather` the same but only for today, `gap` a road
  * runs there but is broken on the way, `reach` too far.
  */
-export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'gap' | 'reach';
+export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'gap' | 'reach' | 'broken';
 
 function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityCategoryId, id: string): SupplyReason {
   if (!report[kind].unserved.includes(id)) return 'ok';
@@ -177,6 +177,7 @@ function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityC
     return kind !== 'sewage' && supplyGaps(world)[kind].has(id) ? 'gap' : 'reach';
   }
   if (plants.some((record) => record.state === 'constructing')) return 'building';
+  if (plants.some((record) => record.state === 'broken')) return 'broken';
   return plants.length > 0 ? 'noRoad' : 'none';
 }
 

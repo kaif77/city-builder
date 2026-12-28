@@ -1,3 +1,4 @@
+import { neighbourhoods } from '../engine/neighbourhoods';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FoldButton } from './FoldButton';
@@ -91,6 +92,7 @@ export function DistrictsPanel({
   const [renaming, setRenaming] = useState(false);
   const selected: DistrictRecord | null = selectedId ? (world.districts.find((d) => d.id === selectedId) ?? null) : null;
 
+  const wants = selected ? neighbourhoods(world).get(selected.id) : undefined;
   const districtPolicies = POLICY_LIST.filter((def) => def.scope === 'district');
   const selectedPolicies = selectedId ? (world.economy.policies.districts[String(selectedId)] ?? []) : [];
 
@@ -224,6 +226,12 @@ export function DistrictsPanel({
             {t('district.jobs', { n: districtJobs(world, selected.id) })}
           </p>
 
+          {wants ? (
+            <p className="zone-note" data-testid="district-wants" data-kind={wants.kind}>
+              {t(`district.kind.${wants.kind}`)} {wants.wishes.map((wish) => `${wish.met ? '✓' : '✗'} ${t(`district.wish.${wish.id}.${wish.met ? 'yes' : 'no'}`)}`).join(' ')}{' '}
+              {wants.points !== 0 ? t('district.mood', { points: wants.points > 0 ? `+${wants.points}` : `−${-wants.points}` }) : null}
+            </p>
+          ) : null}
           <div className="brush-row" role="group" aria-label={t('district.color')}>
             {DISTRICT_RULES.palette.map((color) => (
               <button

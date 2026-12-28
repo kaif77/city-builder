@@ -6,7 +6,7 @@ Status: approved · Phase: 4 · Owner sign-off: ☑ 2026-11-17 · Related: [traf
 Every home and job makes trash. Trucks collect it and take it to landfills, recycling centres or incinerators. Missed pickups lower land value and anger residents.
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
+- **Built 2026-12-29 (unreviewed):** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Production: tonnes/day per building (`buildings.json → garbage`).
 - Facilities have capacity (t/day) and storage (landfill fills up).
 - **Phase 4 collection is coverage-based** (owner decision 2026-11-17): a home or job is served when it is inside a

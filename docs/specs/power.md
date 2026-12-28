@@ -8,7 +8,7 @@ built and paid for with or without a supply, and a building with no power simply
 reaches it (§20a). Choosing power sources is a trade-off between cost, output and pollution.
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
+- **Built 2026-12-29 (unreviewed):** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Sources produce MW; buildings consume MW (`buildings.json → powerUse`).
 - Distribution: roads carry power automatically; **power lines** carry it across empty land (no road needed); substations extend reach; each source also powers a radius (`power.json → radiusTiles`).
 - Network solver (each game hour): connected components; each component's supply is shared; if demand > supply, buildings farthest from sources lose power first.

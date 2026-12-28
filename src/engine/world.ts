@@ -1,3 +1,5 @@
+import type { DecisionState } from './decisions';
+import type { WearState } from './wear';
 import type { NeedRecord } from './cityNeeds';
 import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
@@ -339,6 +341,12 @@ export class TerrainWorld {
   lowApprovalMonths = 0;
   /** What people have been missing, for how long, and what it costs (cityNeeds.ts). Saved. */
   needs: NeedRecord[] = [];
+  /** Days this city has had 1,000 residents or more: new troubles begin one after the other (growingCare.ts). Saved. */
+  careDays = 0;
+  /** Automatic repair and the pause between two breakdowns (wear.ts). Saved. */
+  /** The open question, what was decided and how often people ask (decisions.ts). Saved. */
+  decisions: DecisionState = { pace: 'normal', next: 5, open: null, effects: [], asked: [], count: 0 };
+  wear: WearState = { auto: false, gap: 0, offered: false };
   /** The demand bars as they stand now, on their way to what the formula says. Null until the first hour. Saved. */
   demandNow: Demand | null = null;
   /**

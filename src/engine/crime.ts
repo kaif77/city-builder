@@ -1,3 +1,4 @@
+import type { Sentence } from './lotReason';
 import crimeData from '../data/crime.json';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
@@ -281,4 +282,12 @@ export function applySavedCrime(world: TerrainWorld, saved: unknown): void {
     world.crimeGrid[index] = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   }
   world.touchCrime();
+}
+
+/** What the Police panel says about work: it is already one of the three causes, only nobody was told (growing-care.md). */
+export function crimeNotes(world: TerrainWorld): Sentence[] {
+  const { residents, unemployment } = crimeSources(world);
+  const percent = Math.round(unemployment * 100);
+  if (world.meta.mode === 'sandbox' || residents === 0 || percent < 5) return [];
+  return [{ key: 'care.crime', vars: { percent, points: Math.round(unemployment * CRIME.weights.unemployment) } }];
 }

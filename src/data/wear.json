@@ -1,0 +1,22 @@
+{
+  "_note": "Utilities wear out (docs/specs/utility-wear.md, owner design 2026-12-28). Only power, water, treatment plants and landfills. One day of wear at ordinary use is one game day. APPROVED: the four conditions, their days, the output and the repair prices, and nothing below fromResidents. The rest is PROPOSED.",
+  "fromResidents": 1000,
+  "wornFrom": 60,
+  "poorFrom": 90,
+  "brokenFrom": 120,
+  "poorOutput": 0.75,
+  "repairShare": { "worn": 0.1, "poor": 0.25, "broken": 0.5 },
+  "_automatic": "Automatic repair is off at the start and costs this much more.",
+  "automaticExtra": 0.1,
+  "_use": "How fast a plant wears by how much of what is made is used, city-wide for its kind: from this share on, this many days a day.",
+  "use": [
+    { "from": 0.9, "rate": 1.5, "id": "full" },
+    { "from": 0.5, "rate": 1, "id": "normal" },
+    { "from": 0, "rate": 0.75, "id": "easy" }
+  ],
+  "_spread": "Two plants built on the same day differ by this much either way, and after one breaks no other breaks for breakGapDays.",
+  "spread": 0.1,
+  "breakGapDays": 6,
+  "_oldSave": "Plants from a save without wear start somewhere between 0 and this many days, each its own.",
+  "oldSaveSpreadDays": 30
+}

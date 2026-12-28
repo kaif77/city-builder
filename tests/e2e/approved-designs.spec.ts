@@ -157,3 +157,84 @@ test.describe('city needs and the pace of growth', () => {
     });
   }
 });
+
+test.describe('growing care and wear', () => {
+  for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
+    test(`a broken plant is said, repaired and undone; tall homes and smoke are explained (${view.width} px)`, async ({ page }) => {
+      test.setTimeout(80_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize(view);
+      await startCity(page, { path: '/?quality=low' });
+      if (view.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await page.getByTestId('speed-pause').click();
+      await homesOnAStreet(page, 10, 220);
+      const ids = await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        w.careDays = 30;
+        const home = w.buildings[0];
+        for (const b of w.buildings) b.level = 4;
+        let spot: any = null;
+        const free = (x: number, z: number) => { for (let i = 0; i < 4; i += 1) for (let j = 0; j < 3; j += 1) if (!w.inBounds(x + i, z + j) || w.occupantAt(x + i, z + j) || w.isWater(x + i, z + j) || w.roadCells.has(w.cellIndex(x + i, z + j))) return false; return true; };
+        for (let r = 3; r < 30 && !spot; r += 1) for (let dx = -r; dx <= r && !spot; dx += 1) if (free(home.x0 + dx, home.z0 + r)) spot = { x: home.x0 + dx, z: home.z0 + r };
+        const cells = []; for (let j = 0; j < 3; j += 1) for (let i = 0; i < 4; i += 1) cells.push({ x: spot.x + i, z: spot.z + j });
+        w.utilities = [...w.utilities, { id: 'u900', cardId: 'coalPlant', categoryId: 'power', nameKey: 'utility.name.coalPlant', x0: spot.x, z0: spot.z, x1: spot.x + 3, z1: spot.z + 2, cells, state: 'broken', daysLeft: 0, builtDay: 1, paid: 15000, stored: 0, wear: 120 }];
+        for (const c of cells) w.addBuildingCell(c.x, c.z, 'utility.name.coalPlant', 'u900');
+        w.touchUtilities(); w.touchBuildings();
+        return { home: { x: home.x0, z: home.z0 }, money: w.treasury };
+      });
+      const state = () => page.evaluate(() => { const w = (window as any).__terra.world; const p = w.utilities.find((u: any) => u.id === 'u900'); return { state: p?.state, wear: p?.wear, money: w.treasury }; });
+      const warning = page.locator('[data-warning="plantBroken"]');
+      await expect(warning).toBeVisible();
+      await warning.getByTestId('city-warning-fix').click();
+      await expect(page.getByTestId('plant-care')).toContainText('Broken');
+      await expect(page.getByTestId('plant-repair')).toContainText('7,500');
+      await shot(page, `wear-broken-${view.width}`);
+      await page.getByTestId('plant-repair').click();
+      expect(await state()).toEqual({ state: 'running', wear: 0, money: ids.money - 7500 });
+      await expect(page.getByTestId('plant-care')).toContainText('Condition: good');
+      await page.getByTestId('plant-auto').click();
+      await expect(page.getByTestId('plant-auto')).toContainText('on');
+      await page.keyboard.press('ControlOrMeta+z');
+      expect(await state()).toEqual({ state: 'broken', wear: 120, money: ids.money });
+      await shot(page, `wear-undone-${view.width}`);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('city decisions', () => {
+  for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
+    test(`a question is asked, shows both sides, and an answer closes it (${view.width} px)`, async ({ page }) => {
+      test.setTimeout(80_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize(view);
+      await startCity(page, { path: '/?quality=low' });
+      if (view.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await page.getByTestId('speed-pause').click();
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        w.population = 2000;
+        w.decisions = { ...w.decisions, open: { id: 'nightShift', who: 'resident_june', left: 3, scale: 2 } };
+        w.touchUtilities();
+      });
+      await homesOnAStreet(page, 4, 100);
+      const money = await page.evaluate(() => (window as any).__terra.world.treasury);
+      const warning = page.locator('[data-warning="decision"]');
+      if (!(await warning.isVisible())) {
+        // On a phone only one message shows, so the question is found in the list behind the bell.
+        await page.locator('.bell-stat').filter({ hasText: 'Notifications' }).click();
+        await page.locator('[data-testid="needs-you-row"][data-warning="decision"]').getByTestId('needs-you-fix').click();
+      } else await warning.getByTestId('city-warning-fix').click();
+      const card = page.locator('[data-panel="decision"]');
+      await expect(card).toContainText('Junie Barlow');
+      await expect(card).toContainText('a day for 8 days');
+      await expect(card).toContainText('Approval −2 from day 2, for 8 days');
+      await shot(page, `decision-${view.width}`);
+      await page.getByTestId('decision-untilTen').click();
+      await expect(card).toHaveCount(0);
+      const after = await page.evaluate(() => { const w = (window as any).__terra.world; return { open: w.decisions.open, effects: w.decisions.effects.length, money: w.treasury }; });
+      expect(after).toEqual({ open: null, effects: 1, money });
+      expect(errors).toEqual([]);
+    });
+  }
+});

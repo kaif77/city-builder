@@ -1,3 +1,6 @@
+import { advanceDecisions } from '../engine/decisions';
+import { advanceWear } from '../engine/wear';
+import { advanceCare } from '../engine/growingCare';
 import { advanceRebuilding } from '../engine/rebuild';
 import { advanceBuildingLevels } from '../engine/levels';
 import { advanceChronicle, chronicleYear } from '../engine/chronicle';
@@ -47,7 +50,12 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
   time('fire', () => rollFires(world, 1, { day, minute: 0 }));
   time('health', () => advanceHealthDays(world, 1, { day }));
   time('education', () => advanceEducationDays(world, 1, { day }));
-  time('needs', () => advanceNeeds(world, 1));
+  time('needs', () => {
+    advanceNeeds(world, 1);
+    advanceCare(world, 1);
+    advanceWear(world, 1);
+    advanceDecisions(world, 1);
+  });
   time('progression', () => {
     advanceProgression(world);
     advanceChronicle(world, day, chronicleYear(world, day), world.population, demandFor(world, world.meta.mode));

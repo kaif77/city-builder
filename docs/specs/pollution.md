@@ -11,6 +11,7 @@ Cities make a mess. Pollution makes places less pleasant, lowers land value and 
 - **Air:** from industry, coal/gas plants and incinerators. Drifts with a global wind vector and decays over
   distance. The wind is **fixed east by default, per map** (approved 2026-11-17); weather-driven wind is Phase 15.
   Traffic exhaust is Phase 11 (see the moved rows below).
+- **Built 2026-12-29 (unreviewed):** a home in thick smoke has a sign on the map from 1,000 residents. See [growing-care.md](growing-care.md).
 - **Ground/water:** from landfills, industry, sewage outfalls; spreads in water bodies downstream.
 - **Noise:** from **roads by road type** and from **industry** only in Phase 4 (owner decision 2026-11-17); it does
   not drift and does not use traffic counts. Airport and rail noise are Phase 11.

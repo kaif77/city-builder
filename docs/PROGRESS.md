@@ -12,6 +12,10 @@
   Not played: a whole winter by hand.
 - **Part 3, city needs and growth pace: done.** People ask for 8 things as the city grows, slowly and with a way to say no; the Approval card has a "City needs" tab;
   approval sets how fast people move in from 2,000 residents. Spec: `docs/specs/city-needs.md`. Tests: `cityNeeds.test.ts`, browser at 1440 and 375 px.
+- **Part 4, more care, wear, city decisions, neighbourhoods: built.** Bigger buildings bring more fire risk and rubbish, said days before; plants go Good, Worn, Poor, Broken
+  and can be repaired or replaced; a ruin's Rebuild puts the same building back; 13 questions with good and bad sides; painted districts want something. Specs:
+  `growing-care.md`, `utility-wear.md`, `city-decisions.md`. Verified: lint, `tsc -b`, all 3,034 unit tests (before one last rename, its own tests after it), build,
+  browser cases at 1440 and 375 px. Still running when this was written: the full browser suite, the speed measurement and the fair play to 5,000 residents.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

@@ -3,7 +3,7 @@ import type { InfoTarget } from '../engine/mapTarget';
 import { say } from './sentence';
 
 /** The simple card: what this thing is called and what it does. */
-export function InfoCard({ target, onClose }: { target: InfoTarget; onClose: () => void }) {
+export function InfoCard({ target, onClose, action }: { target: InfoTarget; onClose: () => void; action?: { label: string; onClick: () => void } | null }) {
   const { t } = useTranslation();
   return (
     <section className="tool-panel supply-panel" data-testid="tool-panel" data-panel="info">
@@ -21,6 +21,13 @@ export function InfoCard({ target, onClose }: { target: InfoTarget; onClose: () 
             </p>
           ))}
         </div>
+        {action ? (
+          <div className="panel-actions">
+            <button type="button" className="primary" data-testid="info-action" onClick={action.onClick}>
+              {action.label}
+            </button>
+          </div>
+        ) : null}
       </div>
     </section>
   );

@@ -33,6 +33,19 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 3 | Does low approval slow the Homes bar or moving in? | Moving in: how fast homes fill and how many start each night. The bar and its 10 % floor stay. | The bar says what people want; the pace says how many dare to come. | `buildings.ts` |
 | 3 | What is "almost nobody"? | 5 % of the normal speed. | Never fully stopped, so a city can recover. | `cityNeeds.json → growth` |
 | 3 | Which game is Casual? | The difficulty chosen in the wizard. A Tough city always uses the whole table. | Classic starts on Casual, so new players get the mild version. | `growthPace` |
+| 4 | How much more rubbish does a level make? | 5 % more for each person per level. | A level already adds half as many people, who bring their own rubbish. | `growingCare.json → rubbish` |
+| 4 | "A warning first, one trouble at a time" | The city counts days from 1,000 residents: tall buildings warned day 1, real day 6; rubbish warned day 11, real day 16. | Old big cities get the same time as new ones. | `growingCare.json` |
+| 4 | Fire spread: near station only, or anywhere a station reaches? | As today: no spread wherever a station reaches. "Near" only halves the risk. | Making it stricter would be harsher than today. | `fire.ts` |
+| 4 | How fast does a full plant wear, and what is full? | 1.5 times from 90 % use, 0.75 times below half. | Room to spare is worth building. | `wear.json → use` |
+| 4 | What does automatic repair cost? | 10 % more. | The suggestion in the design. | `wear.json → automaticExtra` |
+| 4 | Poor landfill | Takes in 25 % less a day, keeps its room. | Rubbish that is there cannot disappear. | `utilities.ts` |
+| 4 | Is 60 days too late to matter? | Kept at 60. A busy plant gets there in 40, about 20 minutes at 4x. | The approved number; change it after a play-test. | `wear.json → wornFrom` |
+| 4 | What may replace a plant? | The same kind, at least the same output and a higher price (gas after coal, treatment after an outfall). It costs only the difference, even for a broken one. | "For the difference in price." It can be cheaper than repairing a broken plant. | `wear.ts → replaceOptions` |
+| 4 | Two plants built the same day | Up to 10 % apart, and 6 days between two breakdowns. | "Never all at once." | `wear.json` |
+| 4 | What does Rebuild do now? | The same building goes up again, empty, at its old level. The button is on the ruin's own card. Before, only the plot was freed. | The design says "the same building". | `disasters.ts → buildAgain` |
+| 4 | Which city decisions are there? | 13 questions with 39 answers, from 500 residents. | Small stories of our own, each with a good and a bad side. | `decisions.json` |
+| 4 | A relaxed setting for decisions | Normal, Less often (12 to 14 days) or Never, on the card and in the messages panel. | Easy to find when it bothers you. | `decisions.json → everyDays` |
+| 4 | Which districts want something? | Only districts the player painted, from 200 residents. | Nobody is punished for not using districts. | `decisions.json → neighbourhoods` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
@@ -365,7 +378,7 @@ and with three bonds; the daily payment; the badge with and without debt; Tough;
 
 **For the builder to settle first:** a small income could make the bond smaller than the 300,000 loan, so say what the card shows then.
 
-## 2026-12-28 — Utilities wear out: repair or replace (design approved, NOT built)
+## 2026-12-28 — Utilities wear out: repair or replace (built 2026-12-29, unreviewed)
 
 Owner request: when a utility fails, the player repairs or rebuilds it. Nothing in the utilities wears out today. No code changed yet.
 
@@ -400,7 +413,7 @@ saves, whose plants must not all be old at once; undo; save and load; Rebuild af
 and whether a landfill loses space or only daily intake when Poor. 60 days are about 2 real hours at 1x and 30 minutes at 4x, so
 the 52-day play-test city would have seen no wear at all. Check that this is not too late to matter.
 
-## 2026-12-28 — Growing cities need more care (design approved, NOT built)
+## 2026-12-28 — Growing cities need more care (built 2026-12-29, unreviewed)
 
 Owner request: smoke should make people ill, higher levels should raise fire risk and need more fire stations nearby, without making
 the game too hard. No code changed yet.
@@ -426,7 +439,7 @@ covered; nothing new below 1,000 residents; rubbish per level; and the 50-year c
 **For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
 more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
 
-## 2026-12-28 — Choices that make the player think (built 2026-12-28, unreviewed)
+## 2026-12-28 — Choices that make the player think (parts 1 and 3 built 2026-12-28, parts 2 and 4 built 2026-12-29, unreviewed)
 
 Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
 taxes are never worth it, so the trade is not felt). No code changed yet.

@@ -1,3 +1,5 @@
+import { oldSaveWear, wearOutput } from './wear';
+import { levelRubbish, plannedRubbish, rubbishCareRuns } from './growingCare';
 import buildingData from '../data/buildings.json';
 import garbageData from '../data/garbage.json';
 import serviceData from '../data/services.json';
@@ -81,7 +83,7 @@ export function utilityCards(categoryId: string | null | undefined): UtilityCard
 export const POWER_PLACE_TOOL = 'utility';
 export const POWER_LINE_TOOL = 'powerLine';
 
-export type UtilityState = 'constructing' | 'waitingRoad' | 'running';
+export type UtilityState = 'constructing' | 'waitingRoad' | 'running' | 'broken';
 
 export interface UtilityRecord {
   id: string;
@@ -99,6 +101,8 @@ export interface UtilityRecord {
   paid: number;
   /** Landfill only: tonnes stored. */
   stored: number;
+  /** Days of wear since it was new or repaired (wear.ts); a missing one is new. */
+  wear?: number;
 }
 
 /** A stretch of power line over empty land (its cells are conductors, never roads). */
@@ -142,7 +146,7 @@ function cellsOf(x0: number, z0: number, x1: number, z1: number): TileCoord[] {
 }
 
 /** Round to whole coins, so every price the panel shows is the price charged. */
-function roundMoney(value: number): number {
+export function roundMoney(value: number): number {
   return Math.round(value);
 }
 
@@ -166,6 +170,8 @@ export interface UtilityPlan {
 }
 
 export interface UtilityPlaceOptions {
+  /** Put in the place of this plant, whose price counts towards the new one. */
+  replaces?: { id: string; worth: number };
   mode: ModeId;
   money: number | null;
   residents: number;
@@ -216,7 +222,7 @@ export function planUtilityPlacement(
   const z1 = tile.z + card.d - 1;
   const tiles = x1 < world.size && z1 < world.size ? cellsOf(x0, z0, x1, z1) : [];
   const free = options.mode === 'sandbox' || options.money === null;
-  const price = free ? 0 : roundMoney(card.cost);
+  const price = free ? 0 : roundMoney(Math.max(0, card.cost - (options.replaces?.worth ?? 0)));
   const plan: UtilityPlan = {
     card,
     x0,
@@ -259,7 +265,7 @@ export function planUtilityPlacement(
   }
 
   const blocked = tiles.filter(
-    (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
+    (cell) => (world.occupantAt(cell.x, cell.z) && world.occupantAt(cell.x, cell.z)?.id !== options.replaces?.id) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
   );
   if (blocked.length > 0) {
     const first = blocked[0];
@@ -326,6 +332,7 @@ export function placeUtilityCommand(
     builtDay: options.day,
     paid: plan.price,
     stored: 0,
+    wear: 0,
   };
   const pay = (sign: 1 | -1) => {
     if (world.treasury === null || plan.price === 0) return;
@@ -641,7 +648,14 @@ function demandWater(building: BuildingRecord): number {
  */
 function demandGarbage(world: TerrainWorld, building: BuildingRecord): number {
   const perPerson = building.typeId === 'homes' ? UTILITY_RULES.garbagePerPerson : UTILITY_RULES.garbagePerJob;
-  return building.capacity * perPerson * garbageShare(world);
+  return building.capacity * perPerson * garbageShare(world) * levelRubbish(world, building);
+}
+
+/** Tonnes a day once higher levels count, and what the trucks can take: the warning looks ahead with it. */
+export function rubbishAhead(world: TerrainWorld): { made: number; capacity: number } {
+  const real = rubbishCareRuns(world);
+  const made = demandBuildings(world).reduce((sum, item) => sum + demandGarbage(world, item) * (real ? 1 : plannedRubbish(item)), 0);
+  return { made, capacity: solveUtilities(world).garbage.capacity };
 }
 
 /** Buildings that a utility serves: finished, and not a utility building itself. */
@@ -693,7 +707,7 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
     if (!card) continue;
     // Every other plant is unaffected, so an old city reads exactly as it did.
     const natural = card.look === 'turbine' ? weather.wind : card.look === 'solar' ? weather.solar : 1;
-    out.push({ record, card, output: card.output * share * natural });
+    out.push({ record, card, output: card.output * share * natural * wearOutput(record) });
   }
   return out;
 }
@@ -715,7 +729,7 @@ function powerUnderSky(world: TerrainWorld, sky: { wind: number; solar: number }
   return world.utilities.reduce((sum, record) => {
     const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
     if (!card) return sum;
-    return sum + card.output * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
+    return sum + card.output * wearOutput(record) * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
   }, 0);
 }
 
@@ -1054,7 +1068,7 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
   let storageLeft = 0;
   let storageTotal = 0;
   for (const { card, record } of facilities) {
-    capacity += card.output;
+    capacity += card.output * wearOutput(record);
     if (card.storage) {
       storageTotal += card.storage;
       storageLeft += Math.max(0, card.storage - record.stored);
@@ -1121,7 +1135,7 @@ function solveSewage(world: TerrainWorld): KindReport {
   const facilities = runningSources(world, 'sewage');
   const buildings = demandBuildings(world);
   let supply = 0;
-  for (const { card } of facilities) supply += card.output;
+  for (const { card, record } of facilities) supply += card.output * wearOutput(record);
   const need = (building: BuildingRecord) => demandPowerOrWater(building, 'sewage');
   const demand = buildings.reduce((sum, building) => sum + need(building), 0);
   const queue = queueFor([...buildings].sort(oldestFirst), supply, need);
@@ -1653,7 +1667,7 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
     }
     if (!inside) continue;
     const state: UtilityState =
-      item.state === 'constructing' || item.state === 'waitingRoad' ? item.state : 'running';
+      item.state === 'constructing' || item.state === 'waitingRoad' || item.state === 'broken' ? item.state : 'running';
     const record: UtilityRecord = {
       id: typeof item.id === 'string' && item.id ? item.id : `u${world.nextUtilityId}`,
       cardId: card.id,
@@ -1670,6 +1684,7 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
       paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
       stored: Number.isFinite(Number(item.stored)) ? Number(item.stored) : 0,
     };
+    record.wear = Number.isFinite(Number(item.wear ?? NaN)) ? Math.max(0, Number(item.wear)) : oldSaveWear(record.id);
     world.utilities.push(record);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, record.nameKey, record.id);
     const number = Number(String(record.id).replace(/^u/, ''));

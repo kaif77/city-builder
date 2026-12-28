@@ -10,9 +10,10 @@ Approval (0–100 %) is the city's mood toward the mayor. It drives growth, tell
 **Changed 2026-12-29 (unreviewed):** one new line, "Things the city is missing" (0 to −10), and approval now sets how fast people move in. Rules: [city-needs.md](city-needs.md).
 
 **Changed 2026-12-28 (play-test 20k, owner's answers):** approval is the average of residents. Shops, offices and factories no longer have a vote; they still cause smoke and noise for the homes near them. the card names real causes and places, and its second tab "Raise it" lists what to do, biggest gain first, with two or three choices each. A home's own card shows how its people feel.
-- **Approved 2026-12-28, not built yet:** missing city needs cost up to 4 points each, 10 in total. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
-- **Approved 2026-12-28, not built yet:** low approval slows how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
-**Approved 2026-12-28, not built yet:** a "Raise your approval" list in the Approval card, with tips from the city's real causes. Rules: `docs/DECISIONS.md`, "A "Raise your approval" list".
+- **Built 2026-12-29 (unreviewed):** missing city needs cost up to 4 points each, 10 in total. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
+- **Built 2026-12-29 (unreviewed):** low approval slows how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
+- **Built 2026-12-29 (unreviewed):** two more lines, "What you decided" and "What the neighbourhoods want". See [city-decisions.md](city-decisions.md).
+**Built 2026-12-28 (unreviewed):** a "Raise your approval" list in the Approval card, with tips from the city's real causes. Rules: `docs/DECISIONS.md`, "A "Raise your approval" list".
 
 - Approval = weighted average of building happiness, each from components (`balance.json → approval.*`): taxes (curve), service coverage, funding cuts, pollution, commute, crime, health, land value, decrees, disaster aftermath.
 - **Tax curve since 2026-12-28 (play-test 115), homes tax only:** 0 % → +14, 5 % → +4, 7 % → 0, 14 % → −14, 20 % → −28, 30 % → −45. It replaces the next line.

@@ -1,3 +1,5 @@
+import type { DecisionState } from '../engine/decisions';
+import type { WearState } from '../engine/wear';
 import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
@@ -213,6 +215,12 @@ export interface SaveData {
   demandNow?: Demand | null;
   /** What people have been missing and for how long (city-needs.md); missing starts every need at its first step. */
   needs?: NeedRecord[];
+  /** Days counted by growing-care.md; missing starts the count today. */
+  careDays?: number;
+  /** Automatic repair (utility-wear.md); missing means off. Each plant keeps its own `wear`. */
+  wear?: WearState;
+  /** City decisions (city-decisions.md); missing starts with none. */
+  decisions?: DecisionState;
   preferences: { language: string };
 }
 

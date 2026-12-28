@@ -1,3 +1,8 @@
+import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
+import { DecisionCard } from './DecisionCard';
+import { advanceWear, conditionOf, daysToNext, needRepair, repairAllPrice, repairCommand, repairPrice, replaceCommand, replaceOptions, workloadOf, type ReplaceOption } from '../engine/wear';
+import { PlantCare } from './PlantCare';
+import { advanceCare, fireNotes } from '../engine/growingCare';
 import { advanceNeeds, needStatus, refuseNeed } from '../engine/cityNeeds';
 import { dateOf } from '../engine/calendar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -148,8 +153,8 @@ import {
   spareCapacity,
   type ResourceId,
 } from '../engine/region';
-import { advanceCrimeDays } from '../engine/crime';
-import { ALREADY_BURNING_KEY, engineReaches, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
+import { advanceCrimeDays, crimeNotes } from '../engine/crime';
+import { ALREADY_BURNING_KEY, besideStreets, engineReaches, fireReport, nearFireStreets, rollFires, startFire, stepFires } from '../engine/fire';
 import {
   DISASTERS,
   DISASTER_TOOL,
@@ -162,6 +167,7 @@ import {
   maybeRandomDisaster,
   pendingMeteor,
   rebuildRuin,
+  ruinRebuildCost,
   repairStreets,
   restoreCity,
   ruinAt,
@@ -2363,8 +2369,18 @@ export function GameScreen({
     if (days <= 0) return;
     needsDayRef.current = needsDay;
     advanceNeeds(world, days);
+    advanceCare(world, days);
+    // utility-wear.md: plants age, and with automatic repair on, the city mends them for a little more.
+    const wear = advanceWear(world, days);
+    if (wear.broken.length > 0) tellNews({ key: 'warn.plantBroken.one', vars: { cost: formatMoney(repairPrice(world, wear.broken[0])) }, names: { name: wear.broken[0].nameKey } }, wear.broken);
+    if (wear.repaired.count > 0) smallNews({ key: 'wear.toast.auto', vars: { n: wear.repaired.count, price: formatMoney(wear.repaired.price) } });
+    if (wear.noMoney) tellNews({ key: 'wear.toast.autoNoMoney' });
+    // city-decisions.md: results of earlier answers, a question that ran out, and maybe a new one.
+    const asked = advanceDecisions(world, days);
+    for (const effect of asked.results) tellNews({ key: `decision.${effect.id}.result.${effect.option}` });
+    if (asked.ignored) tellNews({ key: 'decision.ignored', names: { title: `decision.${asked.ignored}.title` } });
     setNeedsTick((value) => value + 1);
-  }, [needsDay, world]);
+  }, [formatMoney, needsDay, smallNews, tellNews, world]);
 
   /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
   const advanceDeathcare = useCallback(
@@ -6021,6 +6037,32 @@ export function GameScreen({
     setSupplyView({ kind: 'plant', id: plant.id });
     showPlace({ x: Math.floor((plant.x0 + plant.x1) / 2), z: Math.floor((plant.z0 + plant.z1) / 2), tiles: plant.cells });
   };
+  /** utility-wear.md: repair these plants now, in one step that can be undone. */
+  const repairPlants = (plants: UtilityRecord[]) => {
+    const price = plants.reduce((sum, plant) => sum + repairPrice(world, plant), 0);
+    const command = repairCommand(world, plants);
+    if (!command) {
+      if (price > 0) showToast(reasonText('msg.money.notEnough', { cost: price }));
+      return;
+    }
+    busRef.current.execute(command);
+    afterHistory();
+    showToast(t('wear.toast.repaired', { n: plants.length, price: formatMoney(price) }));
+    // The first repair is the moment to say that the city can do this itself.
+    if (!world.wear.offered && world.treasury !== null) {
+      world.wear = { ...world.wear, offered: true };
+      tellNews({ key: 'wear.toast.offer' });
+    }
+  };
+  const replacePlant = (plant: UtilityRecord, option: ReplaceOption) => {
+    const command = replaceCommand(world, plant, option.plan, clock.day);
+    if (!command) return;
+    busRef.current.execute(command);
+    afterHistory();
+    const fresh = world.utilities.find((item) => item.x0 === option.plan.x0 && item.z0 === option.plan.z0);
+    setSupplyView(fresh ? { kind: 'plant', id: fresh.id } : null);
+    showToast(t('wear.toast.replaced'));
+  };
   /** Fly from one building that lacks a utility to the next, with its card open. */
   const showNextLacking = (kind: UtilityCategoryId) => {
     const id = nextOf(lackingBuildings(world, kind), supplyView?.kind === 'building' ? supplyView.id : null);
@@ -6171,7 +6213,7 @@ export function GameScreen({
     warningsShownRef.current = new Set(list.map((item) => item.id));
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions stand for the world's changes
-  }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length, world.needs]);
+  }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length, world.needs, world.decisions]);
   const onMap = warningsOnMap(warnings, warningsClosed, demandHour, isSmallScreen() ? messages.warningsShownPhone : messages.warningsShown);
   const [warningLog, setWarningLog] = useState(emptyWarningLog);
   const slowRef = useRef(slowForWarnings);
@@ -6231,6 +6273,19 @@ export function GameScreen({
     if (item.fix.panel === 'approval') {
       if (item.id === 'slowGrowth') setApprovalStart('tips');
       setApprovalOpen(true);
+      return;
+    }
+    if (item.fix.panel === 'decision') {
+      setSupplyView(null);
+      setInfoTile(null);
+      setInspectId(null);
+      setOpenPanel('decision');
+      return;
+    }
+    if (item.fix.panel === 'plant') {
+      const { id } = item.fix;
+      const plant = world.utilities.find((record) => record.id === id);
+      if (plant) showPlant(plant);
       return;
     }
     setSupplyView(null);
@@ -6869,6 +6924,30 @@ export function GameScreen({
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
           mood={viewedBuilding && supplyCard.kind === 'building' ? homeMood(world, viewedBuilding) : null}
+          notes={viewedBuilding && supplyCard.kind === 'building' ? fireNotes(world, viewedBuilding, besideStreets(world, nearFireStreets(world), viewedBuilding)) : []}
+          plantCare={
+            viewedPlant && viewedPlant.state !== 'constructing' ? (
+              <PlantCare
+                condition={conditionOf(viewedPlant)}
+                daysLeft={daysToNext(world, viewedPlant)}
+                use={workloadOf(world, viewedPlant.categoryId)}
+                repairPrice={repairPrice(world, viewedPlant)}
+                all={{ count: needRepair(world).length, price: repairAllPrice(world) }}
+                auto={world.wear.auto}
+                options={replaceOptions(world, viewedPlant, { mode: world.meta.mode, residents: gateResidents(world), money: world.treasury, day: clock.day })}
+                unit={(output) => t(`supply.unit.${viewedPlant.categoryId}`, { n: output })}
+                formatMoney={formatMoney}
+                sandbox={world.treasury === null}
+                onRepair={() => repairPlants([viewedPlant])}
+                onRepairAll={() => repairPlants(needRepair(world))}
+                onAuto={() => {
+                  world.wear = { ...world.wear, auto: !world.wear.auto, offered: true };
+                  setRevision((value) => value + 1);
+                }}
+                onReplace={(option) => replacePlant(viewedPlant, option)}
+              />
+            ) : null
+          }
           onShowPlant={showPlant}
           weather={supplyCard.kind === 'checklist' ? powerWeatherLine : null}
           onShowSmoke={(source) => showPlace({ x: Math.floor(source.x), z: Math.floor(source.z), tiles: source.tiles })}
@@ -6901,13 +6980,50 @@ export function GameScreen({
           onClose={() => setInspectId(null)}
         />
       ) : infoCard ? (
-        <InfoCard target={infoCard} onClose={() => setInfoTile(null)} />
+        <InfoCard
+          target={infoCard}
+          onClose={() => setInfoTile(null)}
+          action={
+            infoCard.kind === 'ruin' && infoTile && ruinAt(world, infoTile)
+              ? {
+                  label: t('info.ruin.rebuild', { price: formatMoney(ruinRebuildCost(world, ruinAt(world, infoTile)!.ruin)) }),
+                  onClick: () => {
+                    commitRebuildRuin(infoTile);
+                    setInfoTile(null);
+                  },
+                }
+              : null
+          }
+        />
+      ) : openPanel === 'decision' && world.decisions.open ? (
+        <DecisionCard
+          state={world.decisions}
+          money={world.treasury}
+          formatMoney={formatMoney}
+          onAnswer={(option) => {
+            if (!answerDecision(world, option)) return;
+            setOpenPanel(null);
+            showToast(t('decision.thanks'));
+            setRevision((value) => value + 1);
+          }}
+          onPace={(pace) => {
+            setDecisionPace(world, pace);
+            if (pace === 'off') setOpenPanel(null);
+            setRevision((value) => value + 1);
+          }}
+          onClose={() => setOpenPanel(null)}
+        />
       ) : openPanel === 'feed' ? (
         <FeedPanel
           cards={feedCards}
           log={warningLog}
           hour={demandHour}
           paused={clock.speed === 0 || paused}
+          pace={world.decisions.pace}
+          onPace={(pace) => {
+            setDecisionPace(world, pace);
+            setRevision((value) => value + 1);
+          }}
           onShowWarning={showWarning}
           onFixWarning={fixWarning}
           placeStep={placeStep}
@@ -7284,7 +7400,7 @@ export function GameScreen({
           report={serviceReport ?? cityCoverage(world)}
           schools={openPanel === 'services' && serviceTab === 'education' && serviceReport ? schoolLines(world, serviceReport) : []}
           records={world.services}
-          notes={openPanel === 'services' && serviceTab === 'health' ? healthNotes(world, clock.day) : []}
+          notes={openPanel !== 'services' ? [] : serviceTab === 'health' ? healthNotes(world, clock.day) : serviceTab === 'police' ? crimeNotes(world) : []}
           liveLabel={preview?.result.service ? previewText : ''}
           liveAllowed={preview?.result.service ? preview.result.allowed : null}
           inspectArmed={armedTool === SERVICE_INSPECT_TOOL}

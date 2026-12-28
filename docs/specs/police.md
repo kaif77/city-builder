@@ -8,6 +8,7 @@ Crime rises where there is no police, with unemployment and abandoned buildings.
 ## 2. Core functionality
 - Crime per cell 0–100 grows from unemployment, abandoned buildings, low land value, population density; reduced by police coverage.
 - Patrol cars respond to incidents; capacity in residents covered.
+- **Built 2026-12-29 (unreviewed):** the panel says how much crime unemployment adds today; the rule is unchanged. See [growing-care.md](growing-care.md).
 
 ## 3. Validation
 Standard. HQ locked below 6,000 residents.
