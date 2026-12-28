@@ -76,6 +76,10 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | all | The game never lowers the graphics by itself while a mouse button or finger is held. | Lowering draws the map anew, and that silently lost the road or zone being dragged. | `pointerHeldRef` in `GameScreen.tsx` |
 | all | A drag that ends over a panel, or on a road that is already there, says so. | Silence looks like a broken game. | texts `toast.letGoOverPanel`, `road.preview.already` |
 | 4 | Every panel that puts a tool in your hand can be folded: Disasters, Districts, Landmarks, Surfaces, Terrain, Transport and Yard now too. | Closing a panel puts its tool away since finding 84, so without a fold a tall panel hid the ground the tool needs. | `FoldButton.tsx` |
+| 4 | A panel folded by hand opens whole when a message, a tip, the checklist or the guide sends you to it. | "Add water" opened a folded bar with nothing to pick (fair play-test). | `unfoldPanel` in `panelFold.ts` |
+| 7 | When no fire station can reach a fire, residents say so and name the cure. The same for a building that burned down. | "Engines are on their way" was untrue in a city without a fire station. | `engineReaches` in `fire.ts`, `feed-templates.json`: `noEngine` |
+| 7 | The same answer given twice comes in again, with its short movement. | A second refused road looked as if nothing had happened. | keys in `GameScreen.tsx`, message stack |
+| 7 | The guide's card makes room for messages on phones only. On a short laptop window it is wider, so its buttons fit in one row above the road panel. | On a wide screen the card is small and may be being read; the road panel covered "Hide the guide". | `MessageStack.tsx`, `.tutorial-card` in `styles.css` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
