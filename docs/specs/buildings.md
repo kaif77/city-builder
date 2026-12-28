@@ -88,7 +88,7 @@ Building names and stats translated; warning icons have text tooltips.
 Missing model → placeholder box with a log entry (never shown in release builds).
 
 ## 16. Art & assets
-**Grown homes (owner request 2026-12-28):** own light parts by density: porch, door, chimney, dormer, wing or garage, path, fence or hedge and trees; terraces with bays; flats with balconies. The front faces the plot's own street. Shops, offices and industry follow the same way (`workShapes.ts`), one set per density.
+**Grown buildings (owner request 2026-12-28):** the catalogue's own models, chosen by zone and density (`src/data/zoneModels.json`), side by side along the plot's street, with a garden (homes) or car park (the rest) behind. Colours vary per building.
 
 Per style: houses, townhouses, walk-ups, blocks, towers, shops, malls, offices, factories; detail bar from the Build Guide (window frames, roofs, shopfronts); 3 LODs; parametric facade kits for stretchable buildings.
 

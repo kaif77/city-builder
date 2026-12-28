@@ -1,5 +1,12 @@
 # Progress
 
+**2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
+New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.
+Choices: `docs/DECISIONS.md`. Reference check: `docs/reviews/zoning-growth-vs-reference.md`. Pictures: `docs/reviews/img/zone-models-*.png`. Tests: `zoneModels.test.ts`, `phase3.spec.ts`.
+**Verified:** lint, `tsc -b`, build, unit tests (2,652 of 2,654; the two city speed tests go over their time limit when this Mac is busy, on the last commit too). Browser set phase0, 3, 7, 10, supply, card-models, traffic-lights, improvement-plan, play-fixes, one at a time: 1 failed,4 skipped,75 passed (21.6m).
+**Known, not from this change:** "people walk the pavements near the camera" (`improvement-plan.spec.ts`) fails every time, on the last commit too: nobody appears. Cause not looked into.
+**Waiting for the owner:** approval of the 11 new models; whether they should also get cards.
+
 **2026-12-28 — Automatic upgrades are on (Claude Opus 5.6).** `levels.ts`, `levelLook.ts`, the building card, `balance.json`, `buildings.json`.
 Choices and balance: `docs/DECISIONS.md`. Pictures: `docs/reviews/img/level-*.png`. Tests: `levels`, `homeShapes`, `balance`, `SupplyUi`.
 **Verified:** lint, `tsc -b`, 2,581 unit tests, the upgrade play test in `phase7.spec.ts`. Browser set phase3, phase4, phase7, supply on low graphics, in a private copy: 43 passed, 4 skipped, 0 failed.

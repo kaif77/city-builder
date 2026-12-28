@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-28 — Zones grow the catalogue's own buildings
+
+Owner request: "the zone building looks like boxes ... compare the zone buildings in cityrt and check do they build the existing design or
+new for zones ... and do the same for our game". Replaces the "own light shapes" part of the entry "Zoned homes get porches" below.
+
+- **The reference reuses its catalogue.** Four buildings checked, all ordinary Housing cards (`docs/reviews/zoning-growth-vs-reference.md`).
+- **Ours now does too.** `src/data/zoneModels.json` lists which models grow on each zone and density, 31 in all: 20 approved
+  ones and 11 new. `homeShapes.ts` and `workShapes.ts` are gone.
+- **A plot is filled along its street**, model beside model, because plots run from 1×1 to 4×4 and models come in a few sizes. The ground
+  behind is a garden for homes and a marked car park for the rest (`zoneModels.ts`).
+- **11 new small and mid-size models**, needed so that every plot can be filled: `infillHomes.ts`, `infillWork.ts`. **Not approved yet, owner to confirm**
+  from `docs/reviews/img/zone-models-sheet.png` and `zone-models-sheet-2.png` (`building-catalog.md` asks for a sheet per model). They have no card, so they grow but cannot be placed by hand.
+- **Colours change per building**, picked by its id, so nothing is saved and old cities change their looks on loading. Other city styles
+  move them half way to their own colours (`styleShare`, assumed).
+- **Drawn as shared copies in four detail levels** (`cityModels.ts`). Far or crowded views use lighter versions; no building is left out. Limits per graphics
+  preset are in `zoneModels.json → detail` (assumed). 2,841 buildings (5,040 models): 60 frames a second at every zoom tried on the owner's Mac.
+- **Levels keep their additions** (`levelLook.ts`), now standing on the largest model of the plot.
+- **Stretched or re-floored hand-placed buildings still use the simple shape.** Unchanged, not part of this request.
+
 ## 2026-12-28 — Upgrades switched on, automatic
 
 Owner: "Switch on automatic", with the balance retested and each level looking different. Replaces the decision of 2026-11-20.
@@ -34,7 +53,7 @@ Owner request: "back and side windows of the detached house only, varied per hou
 
 Owner request: "make the zoned homes look better like the placed ones and enable upgrade options later".
 
-- **Our own light shapes, not the placed models** (`src/render/homeShapes.ts`). A placed model has 2,400 to 4,500 triangles and fits
+- **(Replaced the same day, see "Zones grow the catalogue's own buildings".) Our own light shapes, not the placed models** (`src/render/homeShapes.ts`). A placed model has 2,400 to 4,500 triangles and fits
   two plot sizes; a grown home has about 215 to 250 and fits every plot from 1×1 to 4×4. The home's own number picks its look.
 - **A finished home is kept, not worked out again** on every change in the city. Redrawing 3,000 buildings takes 0.19 s, was 0.77 s.
 - **A plot faces its own street** (`lots.ts → frontageOf`). A road tile at the plot's corner used to win, so homes on north–south
