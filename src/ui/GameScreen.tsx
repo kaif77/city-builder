@@ -1,3 +1,4 @@
+import { advanceNeeds, needStatus, refuseNeed } from '../engine/cityNeeds';
 import { dateOf } from '../engine/calendar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -107,7 +108,8 @@ import {
   type PhotoFilterId,
 } from '../render/photoFilter';
 import { TutorialCard } from './TutorialCard';
-import { ApprovalPanel, type ShownPlace } from './ApprovalPanel';
+import { ApprovalPanel, type ApprovalTab, type ShownPlace } from './ApprovalPanel';
+import { NeedsTab } from './NeedsTab';
 import { StatDelta } from './StatDelta';
 import {
   TUTORIAL_STEPS,
@@ -781,6 +783,7 @@ export function GameScreen({
   const fireDay = night.dayOf('fire');
   const healthDay = night.dayOf('health');
   const educationDay = night.dayOf('education');
+  const needsDay = night.dayOf('needs');
   const progressDay = night.dayOf('progress');
   const scenarioDay = night.dayOf('scenario');
   const questDay = night.dayOf('quests');
@@ -823,7 +826,7 @@ export function GameScreen({
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
   /** The Approval number's own card: each reason in points. */
   const [approvalOpen, setApprovalOpen] = useState(false);
-  const [approvalStart, setApprovalStart] = useState<'why' | 'tips'>('why');
+  const [approvalStart, setApprovalStart] = useState<ApprovalTab>('why');
   useEffect(() => {
     if (!approvalOpen) setApprovalStart('why');
   }, [approvalOpen]);
@@ -1007,6 +1010,8 @@ export function GameScreen({
   const fireDayRef = useRef(clockRef.current.day);
   const healthDayRef = useRef(clockRef.current.day);
   const educationDayRef = useRef(clockRef.current.day);
+  const needsDayRef = useRef(clockRef.current.day);
+  const [, setNeedsTick] = useState(0);
   const deathcareDayRef = useRef(clockRef.current.day);
   const landDayRef = useRef(clockRef.current.day);
   const progressDayRef = useRef(clockRef.current.day);
@@ -2351,6 +2356,15 @@ export function GameScreen({
     educationDayRef.current = educationDay;
     advanceEducation(days, educationDay);
   }, [advanceEducation, educationDay]);
+
+  // city-needs.md: one more day without the things people asked for, or a day with them.
+  useEffect(() => {
+    const days = needsDay - needsDayRef.current;
+    if (days <= 0) return;
+    needsDayRef.current = needsDay;
+    advanceNeeds(world, days);
+    setNeedsTick((value) => value + 1);
+  }, [needsDay, world]);
 
   /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
   const advanceDeathcare = useCallback(
@@ -6157,7 +6171,7 @@ export function GameScreen({
     warningsShownRef.current = new Set(list.map((item) => item.id));
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions stand for the world's changes
-  }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length]);
+  }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length, world.needs]);
   const onMap = warningsOnMap(warnings, warningsClosed, demandHour, isSmallScreen() ? messages.warningsShownPhone : messages.warningsShown);
   const [warningLog, setWarningLog] = useState(emptyWarningLog);
   const slowRef = useRef(slowForWarnings);
@@ -6215,6 +6229,7 @@ export function GameScreen({
     if (!item.fix) return;
     setArmedTool(null);
     if (item.fix.panel === 'approval') {
+      if (item.id === 'slowGrowth') setApprovalStart('tips');
       setApprovalOpen(true);
       return;
     }
@@ -6783,6 +6798,26 @@ export function GameScreen({
             showPlace({ x: home.x0, z: home.z0, tiles: home.cells });
           }}
           startTab={approvalStart}
+          needs={
+            <NeedsTab
+              needs={needStatus(world)}
+              residents={world.population}
+              sandbox={world.meta.mode === 'sandbox'}
+              onBuild={({ def }) => {
+                setArmedTool(null);
+                if (def.service) setServiceTab(def.service);
+                const panel = def.service ? 'services' : 'transport';
+                unfoldPanel(panel);
+                chooseCategory(panel);
+                setOpenPanel(panel);
+              }}
+              onShow={(place) => showPlace(place)}
+              onRefuse={(id, refused) => {
+                refuseNeed(world, id, refused);
+                setNeedsTick((value) => value + 1);
+              }}
+            />
+          }
           onClose={() => setApprovalOpen(false)}
         />
       ) : null}

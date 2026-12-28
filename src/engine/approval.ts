@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import sewageData from '../data/sewage.json';
+import { needsKey, needsPenalty } from './cityNeeds';
 import { crimeOfBuilding, crimePenalty } from './crime';
 import { disasterApprovalHit } from './disasters';
 import { deathcarePenalty } from './deathcare';
@@ -52,6 +53,7 @@ export type ApprovalReasonId =
   | 'crime'
   | 'health'
   | 'deathcare'
+  | 'needs'
   | 'landValue'
   | 'commute'
   | 'disaster';
@@ -63,6 +65,7 @@ export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'crime',
   'health',
   'deathcare',
+  'needs',
   'landValue',
   'commute',
   'disaster',
@@ -100,6 +103,7 @@ function emptyReasons(): Record<ApprovalReasonId, number> {
     crime: 0,
     health: 0,
     deathcare: 0,
+    needs: 0,
     landValue: 0,
     commute: 0,
     disaster: 0,
@@ -241,6 +245,8 @@ function buildingHappinessWithGrid(
   reasons.health = people > 0 ? healthPenalty(sickInBuilding(world, building.id) / people) : 0;
   // A body nobody has collected for three days costs the home 15 happiness (P-6.8).
   reasons.deathcare = deathcarePenalty(world, building.id);
+  // What people have asked for and still go without. Never on top of the line that already says the same.
+  reasons.needs = needsPenalty(world, reasons);
   // Good ground is worth real points, and a long drive to work costs them (P-7.5).
   reasons.landValue = landValueLift(world, building);
   reasons.commute = commuteCharge(commuteMinutes, employed);
@@ -262,6 +268,7 @@ function buildingHappinessWithGrid(
       reasons.crime +
       reasons.health +
       reasons.deathcare +
+      reasons.needs +
       reasons.landValue +
       reasons.commute +
       education +
@@ -327,6 +334,7 @@ function cacheKey(world: TerrainWorld): string {
     world.transitVersion,
     world.trafficControlVersion,
     world.wreckedCells.size,
+    needsKey(world),
   ].join(':');
 }
 
@@ -363,6 +371,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.crime += happinessOf.reasons.crime * people;
     totals.health += happinessOf.reasons.health * people;
     totals.deathcare += happinessOf.reasons.deathcare * people;
+    totals.needs += happinessOf.reasons.needs * people;
     totals.landValue += happinessOf.reasons.landValue * people;
     totals.commute += happinessOf.reasons.commute * people;
     totals.disaster += happinessOf.reasons.disaster * people;

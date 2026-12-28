@@ -1,0 +1,38 @@
+{
+  "_note": "City needs and the pace of growth (owner designs of 2026-12-28, built 2026-12-29; numbers marked PROPOSED wait for the owner). People ask, the game never forces.",
+  "_needs": "`from` is the number of residents from which people ask (approved). `cards` are the buildings that answer it, the first one is the one the button opens; `coverage` reads the share of people the service reaches, `school` the share of its pupils with a place, `bus` any running line. `sharedWith` is the approval line that already punishes the same lack: only the larger of the two counts.",
+  "needs": [
+    { "id": "school", "from": 500, "kind": "school", "service": "education", "cards": ["primarySchool"] },
+    { "id": "clinic", "from": 500, "kind": "coverage", "service": "health", "cards": ["clinic", "medicalCentre"], "sharedWith": "health" },
+    { "id": "police", "from": 1000, "kind": "coverage", "service": "police", "cards": ["policePost", "policeStation"], "sharedWith": "crime" },
+    { "id": "fire", "from": 1000, "kind": "coverage", "service": "fire", "cards": ["volunteerFireHouse", "fireStation"] },
+    { "id": "cemetery", "from": 2000, "kind": "coverage", "service": "deathcare", "cards": ["cemetery", "crematorium"], "sharedWith": "deathcare" },
+    { "id": "park", "from": 2000, "kind": "coverage", "service": "parks", "cards": ["park"] },
+    { "id": "highSchool", "from": 3000, "kind": "school", "service": "education", "cards": ["highSchool"] },
+    { "id": "bus", "from": 5000, "kind": "bus", "service": null, "cards": [] }
+  ],
+  "_reach": "PROPOSED. Below `missingBelow` of the people reached, a building that stands counts as missing; from `metFrom` the row is green; between them it is amber and costs nothing.",
+  "missingBelow": 0.1,
+  "metFrom": 0.6,
+  "_pressure": "Approved: City talk from the first day, under 'Needs you now' after 5 days, 1 approval after 10, at most 4 for one need and 10 together, gone 2 days after it is built. PROPOSED: one point more every 5 days.",
+  "remindAfterDays": 5,
+  "costAfterDays": 10,
+  "firstPoints": 1,
+  "daysPerPoint": 5,
+  "mostPerNeed": 4,
+  "mostTogether": 10,
+  "fadeDays": 2,
+  "_growth": "Approved: how fast people move in at each average approval of the last 3 days, from 2,000 residents. `casualLeast` keeps Casual at half speed or better. PROPOSED: 0.05 for 'almost nobody'.",
+  "growth": {
+    "fromResidents": 2000,
+    "averageDays": 3,
+    "casualLeast": 0.5,
+    "steps": [
+      { "from": 60, "pace": 1.1 },
+      { "from": 45, "pace": 1 },
+      { "from": 35, "pace": 0.5 },
+      { "from": 25, "pace": 0.25 },
+      { "from": 0, "pace": 0.05 }
+    ]
+  }
+}

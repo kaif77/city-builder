@@ -7325,3 +7325,24 @@ button.demand-bar[aria-expanded='true'] {
   padding: 0.25rem 0;
   font-size: 0.88rem;
 }
+
+/* City needs: a light, a sign and a word, never the colour alone. */
+.need-light {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+}
+.need-light.green {
+  background: #2c6b46;
+}
+.need-light.amber {
+  background: #8a5a08;
+}
+.need-light.red {
+  background: #a8371f;
+}

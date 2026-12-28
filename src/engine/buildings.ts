@@ -1,3 +1,4 @@
+import { growthPace } from './cityNeeds';
 import balance from '../data/balance.json';
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
@@ -308,6 +309,8 @@ function refillBuildings(
   days: number,
   demand: Demand,
   isActive?: (building: BuildingRecord) => boolean,
+  /** How fast people move into homes (`growthPace`). */
+  pace = 1,
 ): void {
   for (const building of world.buildings) {
     if (building.state !== 'built' || building.declining || building.moveInLeft > 0) continue;
@@ -319,7 +322,7 @@ function refillBuildings(
     }
     if ((demand[building.typeId as DemandTypeId] ?? 0) <= 0) continue;
     if (isActive && !isActive(building)) continue;
-    const due = (refillCarry.get(building) ?? 0) + building.capacity * BUILDING_RULES.refillSharePerDay * days;
+    const due = (refillCarry.get(building) ?? 0) + building.capacity * BUILDING_RULES.refillSharePerDay * days * (homes ? pace : 1);
     const arriving = Math.min(empty, Math.floor(due + 1e-9));
     refillCarry.set(building, arriving === empty ? 0 : due - arriving);
     if (arriving <= 0) continue;
@@ -357,7 +360,7 @@ function startOrder(world: TerrainWorld, lot: ZoneLot): number {
  * Start building on some of the lots that can, never all at once: a painted street fills in plot by
  * plot. The first plot starts straight away, so the player sees that zoning worked.
  */
-function startWaitingLots(world: TerrainWorld, days: number, demand: Demand): BuildingRecord[] {
+function startWaitingLots(world: TerrainWorld, days: number, demand: Demand, pace: number): BuildingRecord[] {
   const ready = new Map<DemandTypeId, ZoneLot[]>();
   for (const lot of lotsOf(world)) {
     if (!lotReadyToGrow(world, lot, demand)) continue;
@@ -372,7 +375,7 @@ function startWaitingLots(world: TerrainWorld, days: number, demand: Demand): Bu
   const started: BuildingRecord[] = [];
   for (const [type, lots] of ready) {
     const carried = before[type];
-    const due = (carried ?? 1) + startsPerDay(lots.length, demand[type]) * days;
+    const due = (carried ?? 1) + startsPerDay(lots.length, demand[type]) * days * (type === 'homes' ? pace : 1);
     const count = Math.min(lots.length, Math.floor(due + 1e-9));
     if (count < lots.length) after[type] = due - count;
     if (count <= 0) continue;
@@ -396,6 +399,8 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
   const events: GrowthEvents = { started: [], completed: [], movedIn: [] };
   if (!Number.isFinite(days) || days <= 0) return events;
 
+  // Low approval slows moving in, never the demand bar itself, and nobody is made to leave.
+  const { pace } = growthPace(world);
   for (const building of world.buildings) {
     if (building.state === 'constructing') {
       // Never round the remainder: the clock ticks many times a day, and rounding a small step
@@ -415,7 +420,7 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       if (options.isActive && !options.isActive(building)) continue;
       // People and jobs arrive **during** the move-in day, not in one jump at the end, so a
       // finished house fills up while the player watches (owner pacing report, 2026-11-16).
-      building.moveInLeft = Math.max(0, building.moveInLeft - days);
+      building.moveInLeft = Math.max(0, building.moveInLeft - days * (building.typeId === 'homes' ? pace : 1));
       const done = building.moveInLeft === 0;
       const target = done
         ? building.capacity
@@ -436,8 +441,8 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
   }
 
   const demand = options.demand ?? demandFor(world, options.mode);
-  refillBuildings(world, days, demand, options.isActive);
-  events.started.push(...startWaitingLots(world, days, demand));
+  refillBuildings(world, days, demand, options.isActive, pace);
+  events.started.push(...startWaitingLots(world, days, demand, pace));
   return events;
 }
 

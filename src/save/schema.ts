@@ -11,6 +11,7 @@ import { defaultCredit } from '../engine/loans';
 import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
 import type { Demand } from '../engine/buildings';
+import type { NeedRecord } from '../engine/cityNeeds';
 import type { WeatherState } from '../engine/weather';
 import type { TourismState } from '../engine/tourism';
 import { seedProgression, type ProgressionState } from '../engine/progression';
@@ -210,6 +211,8 @@ export interface SaveData {
   approvalRun: number;
   /** The demand bars as they stood; null or missing starts them from the formula (play-test 20k). */
   demandNow?: Demand | null;
+  /** What people have been missing and for how long (city-needs.md); missing starts every need at its first step. */
+  needs?: NeedRecord[];
   preferences: { language: string };
 }
 

@@ -18,6 +18,7 @@ export const NIGHT_ORDER = [
   'fire',
   'health',
   'education',
+  'needs',
   'progress',
   'scenario',
   'quests',

@@ -10,6 +10,8 @@
 - **Part 2, seasons: done.** A real date from 1 March, a calendar, a 5-day forecast that says what it means, a power warning up to 3 days ahead, snow in spells,
   seasons that differ, own weather in each city. Tests: `calendar.test.ts` and others; all 2,982 unit tests, lint, `tsc -b`, build; browser at 1440 and 375 px.
   Not played: a whole winter by hand.
+- **Part 3, city needs and growth pace: done.** People ask for 8 things as the city grows, slowly and with a way to say no; the Approval card has a "City needs" tab;
+  approval sets how fast people move in from 2,000 residents. Spec: `docs/specs/city-needs.md`. Tests: `cityNeeds.test.ts`, browser at 1440 and 375 px.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

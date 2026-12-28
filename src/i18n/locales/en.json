@@ -374,7 +374,8 @@
       "landValue": "Pleasant surroundings",
       "commute": "Drive to work",
       "disaster": "Disaster",
-      "other": "Policies, schools and landmarks"
+      "other": "Policies, schools and landmarks",
+      "needs": "Things the city is missing"
     },
     "fix": {
       "taxes": "Lower a tax rate in the Budget.",
@@ -386,7 +387,8 @@
       "deathcare": "Build a cemetery.",
       "landValue": "Add parks, trees and yard items.",
       "commute": "Put jobs closer to homes, or add a bus line.",
-      "disaster": "This passes in a few days."
+      "disaster": "This passes in a few days.",
+      "needs": "Look at the City needs list."
     },
     "panelTitle": "Why people feel this way",
     "panelHint": "The feelings of the people who live here, in points, worst first. Shops, offices and factories do not vote.",
@@ -407,7 +409,8 @@
     "tab": {
       "why": "Why",
       "tips": "Raise it"
-    }
+    },
+    "needs": "People go without things they need"
   },
   "speed": {
     "pause": "Pause",
@@ -2332,13 +2335,34 @@
     "help": "How services work",
     "note": "A service building needs a street beside it, power and water to work. When it is full, the people farthest away lose their place first. You can switch a building off to save its upkeep, and its coverage goes with it.",
     "why": {
-      "gain": { "people": "Would cover {gain} people who have none now", "pupils": "Would cover {gain} pupils who have no school place now" },
-      "room": { "people": "Room for {gain} of {without} people without cover here", "pupils": "Room for {gain} of {without} pupils without a place here" },
-      "none": { "people": "Nobody lives in the city yet.", "pupils": "No pupils at this level yet. They come up from the school below." },
-      "already": { "people": "Everybody in reach is covered already. Try another part of the city.", "pupils": "Every pupil in reach has a place already. Try another part of the city." },
-      "nobodyNear": { "people": "No homes in reach. Place it nearer to homes.", "pupils": "No homes with these pupils in reach. Place it nearer to them." },
-      "noRoom": { "people": "Too small for the nearest building: {without} people in reach have no cover.", "pupils": "Too small for the nearest building: {without} pupils in reach have no place." },
-      "full": { "people": "Full: {without} people in reach miss out, the farthest first. Build another one near them.", "pupils": "Full: {without} pupils in reach miss out, the farthest first. Build another one near them." },
+      "gain": {
+        "people": "Would cover {gain} people who have none now",
+        "pupils": "Would cover {gain} pupils who have no school place now"
+      },
+      "room": {
+        "people": "Room for {gain} of {without} people without cover here",
+        "pupils": "Room for {gain} of {without} pupils without a place here"
+      },
+      "none": {
+        "people": "Nobody lives in the city yet.",
+        "pupils": "No pupils at this level yet. They come up from the school below."
+      },
+      "already": {
+        "people": "Everybody in reach is covered already. Try another part of the city.",
+        "pupils": "Every pupil in reach has a place already. Try another part of the city."
+      },
+      "nobodyNear": {
+        "people": "No homes in reach. Place it nearer to homes.",
+        "pupils": "No homes with these pupils in reach. Place it nearer to them."
+      },
+      "noRoom": {
+        "people": "Too small for the nearest building: {without} people in reach have no cover.",
+        "pupils": "Too small for the nearest building: {without} pupils in reach have no place."
+      },
+      "full": {
+        "people": "Full: {without} people in reach miss out, the farthest first. Build another one near them.",
+        "pupils": "Full: {without} pupils in reach miss out, the farthest first. Build another one near them."
+      },
       "tooFar": "Homes are near, but the way by street is too long. A more direct street would help.",
       "notJoined": "Homes are near, but no street leads to them. Join the streets.",
       "waitsPower": "No power here yet, so it waits",
@@ -2353,7 +2377,12 @@
       "lowFunding": "Funding is {percent}%, which takes places away.",
       "parking": "Too few parking spaces make its reach shorter."
     },
-    "fix": { "road": "Draw a road", "power": "Add power", "water": "Add water", "funding": "Open funding" },
+    "fix": {
+      "road": "Draw a road",
+      "power": "Add power",
+      "water": "Add water",
+      "funding": "Open funding"
+    },
     "state": {
       "constructing": "Still being built",
       "off": "Switched off",
@@ -3595,7 +3624,8 @@
       "commuteJam": "This road is jammed. The average drive to work is {n} min",
       "commuteFar": "Work is far away. The average drive is {n} min",
       "disaster": "A disaster upset everyone. Days left: {n}",
-      "education": "More people could finish school"
+      "education": "More people could finish school",
+      "needs": "{why}"
     },
     "do": {
       "taxStep": "Lower the homes tax a little",
@@ -3635,7 +3665,9 @@
       "ownOutfall": "Build an outfall on this side of the break",
       "jobsCrime": "Zone work for the people without a job",
       "recycleRubbish": "Build a recycling centre",
-      "taxRelief": "Lower the homes tax until people feel better"
+      "taxRelief": "Lower the homes tax until people feel better",
+      "volunteerFireHouse": "Build a fire house",
+      "fireStation": "Build a fire station"
     },
     "good": {
       "taxStep": "Works at once: every percent counts.",
@@ -3675,7 +3707,9 @@
       "ownOutfall": "No road to mend.",
       "jobsCrime": "Less crime everywhere, and more tax.",
       "recycleRubbish": "Takes away the rubbish without a dump.",
-      "taxRelief": "Works at once."
+      "taxRelief": "Works at once.",
+      "volunteerFireHouse": "Cheap, and it comes quickly to homes nearby.",
+      "fireStation": "It reaches far and has more trucks."
     },
     "bad": {
       "taxStep": "You earn less every day.",
@@ -3715,7 +3749,9 @@
       "ownOutfall": "It dirties the water, and you pay for it every day.",
       "jobsCrime": "Slow, and factories bring smoke.",
       "recycleRubbish": "Takes less rubbish than a landfill.",
-      "taxRelief": "You earn less every day."
+      "taxRelief": "You earn less every day.",
+      "volunteerFireHouse": "It has few trucks.",
+      "fireStation": "It costs more every day."
     }
   },
   "mood": {
@@ -3743,7 +3779,12 @@
     "dateYear": "{date} {year}",
     "open": "{date}, {season}. Open the calendar and the forecast.",
     "today": "{date} {year}, {season}",
-    "season": { "spring": "spring", "summer": "summer", "autumn": "autumn", "winter": "winter" },
+    "season": {
+      "spring": "spring",
+      "summer": "summer",
+      "autumn": "autumn",
+      "winter": "winter"
+    },
     "dayOfCity": "Day {day} of your city",
     "now": "today: {weather}",
     "year": "The months and seasons of the year",
@@ -3779,12 +3820,32 @@
       "scenario": "Last day for \"{name}\"."
     },
     "month": {
-      "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June",
-      "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December"
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
     },
     "short": {
-      "1": "Jan", "2": "Feb", "3": "Mar", "4": "Apr", "5": "May", "6": "Jun",
-      "7": "Jul", "8": "Aug", "9": "Sep", "10": "Oct", "11": "Nov", "12": "Dec"
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sep",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
     }
   },
   "warn": {
@@ -3806,19 +3867,26 @@
       "soon": "This {road} will be full in about {days} days if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes.",
       "tomorrow": "This {road} will be full in about a day if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes."
     },
-    "noCemetery": "Your town has no cemetery. Families have nowhere to lay people to rest, and that costs approval.",
     "fix": {
       "plantNoRoad": "Draw a road",
       "coldTomorrow": "Add power",
       "roadNearFull": "Traffic layer",
-      "noCemetery": "Build one",
       "noPower": "Add power",
       "noWater": "Add water",
       "noSewage": "Add treatment",
       "moneyLow": "Open the budget",
       "approvalDrop": "See why",
       "emptying": "Open zones",
-      "roadFilling": "Traffic layer"
+      "roadFilling": "Traffic layer",
+      "needSchool": "Build one",
+      "needClinic": "Build one",
+      "needPolice": "Build one",
+      "needFire": "Build one",
+      "needCemetery": "Build one",
+      "needPark": "Build one",
+      "needHighSchool": "Build one",
+      "needBus": "Plan a line",
+      "slowGrowth": "Raise your approval"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3871,8 +3939,16 @@
       "plantNoRoad": "Every finished plant has its road",
       "coldTomorrow": "There is enough power for tomorrow",
       "roadNearFull": "Your busiest road has room again",
-      "noCemetery": "The town has a cemetery",
-      "roadFilling": "Your busiest road has stopped filling up"
+      "roadFilling": "Your busiest road has stopped filling up",
+      "needSchool": "The children have a school",
+      "needClinic": "People can see a doctor",
+      "needPolice": "There are police in town",
+      "needFire": "A fire crew is ready",
+      "needCemetery": "The town has a cemetery",
+      "needPark": "The town has a park",
+      "needHighSchool": "Young people have a high school",
+      "needBus": "A bus line is running",
+      "slowGrowth": "People move in at the normal speed again"
     },
     "showNext": "Show {at} of {n}"
   },
@@ -4146,6 +4222,118 @@
           "0": "The street is doing well. You can see it.",
           "1": "Better building, same neighbours. I will take it."
         }
+      },
+      "needSchool": {
+        "warm": {
+          "0": "My little one asks every morning when school starts. I have run out of answers.",
+          "1": "So many bright children here, and no classroom for them."
+        },
+        "dry": {
+          "0": "My son is now an expert in sitting on walls. A school might widen that.",
+          "1": "The children teach each other. Today's subject was mud."
+        },
+        "blunt": {
+          "0": "We need a primary school. Soon.",
+          "1": "Children should be in class, not in the street."
+        }
+      },
+      "needClinic": {
+        "warm": {
+          "0": "I held my neighbour's hand all night. A clinic would have done more.",
+          "1": "We look after each other, but none of us is a doctor."
+        },
+        "dry": {
+          "0": "Our medical plan is a hot drink and hope.",
+          "1": "The nearest nurse is a very kind lady with a cupboard."
+        },
+        "blunt": {
+          "0": "Build a clinic. People get ill.",
+          "1": "This town has no doctor. Fix that."
+        }
+      },
+      "needPolice": {
+        "warm": {
+          "0": "I would sleep better if somebody walked our streets at night.",
+          "1": "We are good people here, but a police post would calm us."
+        },
+        "dry": {
+          "0": "Our night watch is one cat, and it sleeps.",
+          "1": "I locked my door twice. Then I locked the lock."
+        },
+        "blunt": {
+          "0": "No police in this town. That is asking for trouble.",
+          "1": "Send police. We are too many to go without."
+        }
+      },
+      "needFire": {
+        "warm": {
+          "0": "I keep thinking about the candles on every table. Please, a fire house.",
+          "1": "It would warm my heart to have a crew nearby. Only my heart."
+        },
+        "dry": {
+          "0": "If my kitchen burns, I am to write a letter, I think.",
+          "1": "Our fire plan is a bucket with a hole."
+        },
+        "blunt": {
+          "0": "No fire crew here. One spark is enough.",
+          "1": "Build a fire house before we need it."
+        }
+      },
+      "needCemetery": {
+        "warm": {
+          "0": "We have lost good friends, and there is no quiet place to visit them.",
+          "1": "I would like somewhere green to remember my mother."
+        },
+        "dry": {
+          "0": "Even the longest stay here has no last address.",
+          "1": "The town plans for everything except the one sure thing."
+        },
+        "blunt": {
+          "0": "A town this size needs a cemetery.",
+          "1": "People die. Give them a place."
+        }
+      },
+      "needPark": {
+        "warm": {
+          "0": "All I want is a bench, a tree and an hour with friends.",
+          "1": "The children asked me what grass is for. We need a park."
+        },
+        "dry": {
+          "0": "I had a picnic at the roundabout. Two stars.",
+          "1": "My dog has seen every lamp post. Twice."
+        },
+        "blunt": {
+          "0": "Nothing but walls here. Build a park.",
+          "1": "We need a green place. Not a big one."
+        }
+      },
+      "needHighSchool": {
+        "warm": {
+          "0": "My daughter finished primary school and cried because it was over. She wants more.",
+          "1": "Our young ones are ready for the next step, and there is no next step."
+        },
+        "dry": {
+          "0": "My nephew has read every book in town. Both of them.",
+          "1": "Teenagers with nothing to do. What could happen?"
+        },
+        "blunt": {
+          "0": "Primary school is not enough. Build a high school.",
+          "1": "No high school, no office jobs. Simple."
+        }
+      },
+      "needBus": {
+        "warm": {
+          "0": "I would visit my sister every day if there were a bus.",
+          "1": "Not everybody can drive. A bus would bring us together."
+        },
+        "dry": {
+          "0": "I know my car better than my family now.",
+          "1": "I walked to the shop. It closed while I was on the way."
+        },
+        "blunt": {
+          "0": "This town is too big to walk. Start a bus line.",
+          "1": "Too many cars. Where is the bus?"
+        }
       }
     },
     "thanks": {
@@ -4178,7 +4366,115 @@
         "warm": "There is a quiet place to remember our people now. Thank you.",
         "dry": "A peaceful corner for everyone, sooner or later. Well done.",
         "blunt": "The town has a cemetery. It was needed. Thank you."
+      },
+      "school": {
+        "warm": "The school is open! You should see the new backpacks.",
+        "dry": "My son has homework. He is less thankful than I am.",
+        "blunt": "School is open. Good."
+      },
+      "clinic": {
+        "warm": "A real doctor, close by! I feel better already.",
+        "dry": "The clinic is open. My hot drink has been relieved of duty.",
+        "blunt": "We have a clinic. Thank you."
+      },
+      "police": {
+        "warm": "I said good evening to an officer today. How nice that is.",
+        "dry": "Police in town. The cat has retired from the night watch.",
+        "blunt": "Police are here. Right decision."
+      },
+      "park": {
+        "warm": "I sat under a tree for an hour. It was perfect.",
+        "dry": "A park! The roundabout will miss me.",
+        "blunt": "We got our park. Thank you."
+      },
+      "highSchool": {
+        "warm": "She got her first high school timetable and hung it on the wall!",
+        "dry": "The teenagers are in class. The town is suspiciously quiet.",
+        "blunt": "High school is open. Well done."
+      },
+      "bus": {
+        "warm": "I took the bus to my sister. We talked until the last one home!",
+        "dry": "The bus came. I checked my watch out of habit. It was on time.",
+        "blunt": "Buses run. Good job."
+      },
+      "fireHouse": {
+        "warm": "The crew waved from their truck. I waved back with both arms.",
+        "dry": "We have a fire house. I may cook again.",
+        "blunt": "Fire crew is here. Good."
       }
     }
+  },
+  "needs": {
+    "tab": "City needs",
+    "hint": "What people ask for as the city grows. You may say no, and live with the lower approval.",
+    "empty": "People ask for nothing yet. From {n} residents they start to have wishes.",
+    "sandbox": "In Sandbox this list is only advice. It costs no approval.",
+    "next": "Next, at {n} residents: {list}.",
+    "name": {
+      "school": "Primary school",
+      "clinic": "Clinic",
+      "police": "Police",
+      "fire": "Fire house",
+      "cemetery": "Cemetery",
+      "park": "Park",
+      "highSchool": "High school",
+      "bus": "Bus line"
+    },
+    "good": {
+      "school": "Children learn, and people with schooling can work in offices one day.",
+      "clinic": "Ill people get well sooner, and fewer fall ill.",
+      "police": "Crime falls where the officers reach.",
+      "fire": "A crew puts fires out before a street is lost.",
+      "cemetery": "Families have a place to go, and nobody waits to be laid to rest.",
+      "park": "Homes around it are worth more, and people like living there.",
+      "highSchool": "Its graduates fill office jobs.",
+      "bus": "Fewer cars on the road, and shorter drives to work."
+    },
+    "state": {
+      "met": "In place. It reaches {percent} % of those who need it.",
+      "metBus": "In place. A bus line is running.",
+      "part": "In place, but it reaches only {percent} % of those who need it. This costs no approval.",
+      "building": "On its way.",
+      "none": "Missing.",
+      "closed": "It stands there, but it is not working.",
+      "far": "It stands there, but it reaches only {percent} % of those who need it."
+    },
+    "days": "Missing for {n} days.",
+    "costs": "It costs {n} approval.",
+    "soon": "It starts to cost approval in {n} days.",
+    "shared": "Crime, illness or waiting families already cost more than this, so it is not counted twice.",
+    "build": "Build one",
+    "more": "Add one more",
+    "line": "Plan a line",
+    "show": "Show",
+    "refuse": "Stop asking",
+    "ask": "Let them ask",
+    "refused": "You asked people to stop asking. It still costs approval.",
+    "light": {
+      "green": "Fine",
+      "amber": "Not for everyone",
+      "red": "Missing"
+    },
+    "warn": {
+      "none": "People keep asking: {name}. {why}",
+      "closed": "{name}: it stands there, but it is not working. {why}",
+      "far": "{name}: it stands there, but it reaches almost nobody. {why}"
+    },
+    "why": {
+      "school": "There is no primary school for the children.",
+      "clinic": "Nobody can see a doctor.",
+      "police": "There are no police in town.",
+      "fire": "No crew would come to a fire.",
+      "cemetery": "Families have nowhere to lay people to rest.",
+      "park": "There is no park to sit in.",
+      "highSchool": "Young people have no high school.",
+      "bus": "The town has grown too big to walk, and no bus runs."
+    }
+  },
+  "growth": {
+    "fast": "People move in {percent} % faster because approval is {approval} %.",
+    "half": "Growth is at half speed because approval is {approval} %. From {good} % it is normal again.",
+    "quarter": "Growth is at a quarter of its speed because approval is {approval} %. From {good} % it is normal again.",
+    "stopped": "Almost nobody moves in because approval is {approval} %. From {good} % growth is normal again."
   }
 }

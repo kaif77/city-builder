@@ -60,7 +60,7 @@ describe('the figure beside a HUD number (E1)', () => {
 
 describe('the approval card (C4)', () => {
   it('lists each reason in points, worst first, with what to do about it', () => {
-    const reasons = { taxes: 4, funding: 0, pollution: -14, sewage: -3, crime: 0, health: 0, deathcare: 0, landValue: 0, commute: 0, disaster: 0 };
+    const reasons = { taxes: 4, funding: 0, pollution: -14, sewage: -3, crime: 0, health: 0, deathcare: 0, needs: 0, landValue: 0, commute: 0, disaster: 0 };
     const opened: unknown[] = [];
     const tip: ApprovalTip = {
       id: 'taxes', reason: 'taxes', title: { key: 'tip.title.taxes', vars: { rate: 20 } }, place: { x: 3, z: 4 }, points: 6, size: 'large',

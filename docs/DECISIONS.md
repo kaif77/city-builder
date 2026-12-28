@@ -24,6 +24,15 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 2 | Is everyone's Daily Challenge weather the same? | Yes, it comes from the date. All other new cities differ. | A shared challenge must be fair. | `LoadingScreen.tsx` |
 | 2 | What does the calendar list as coming? | The next season, last loan payments, the day the cemeteries fill ("about"), a scenario deadline. | These are the dates the game really knows. | `src/engine/calendar.ts` |
 | 2 | What happens in skipped days? | Each day is worked out in turn; before, a skipped week rolled once. | The forecast must come true. One older test was changed to the new rule. | `src/engine/weather.ts` |
+| 3 | Missing police, clinics and cemeteries already cost approval through crime, illness and waiting bodies. Which counts? | The larger of the two, for each home, never both. | No double charge, and a safe town without police still hears it. | `cityNeeds.json → sharedWith` |
+| 3 | When is a need amber, when green? | Green from 60 % of the people reached; under 10 % it counts as missing; between them amber, which costs nothing. | One small clinic for a big town is not an answer, but a partial one is not punished. | `cityNeeds.json → missingBelow, metFrom` |
+| 3 | How fast does the loss grow from 1 to 4? | One point every 5 days, so 4 on day 25. | "Slowly". | `cityNeeds.json → daysPerPoint` |
+| 3 | Can the player say no? | "Stop asking" in the list: no more talk or reminders, the approval loss stays. | "The player may refuse." | `NeedsTab.tsx` |
+| 3 | Where is the list? | A third tab in the Approval card. | It is about approval, and it adds no button to a full bar. | `ApprovalPanel.tsx` |
+| 3 | The old cemetery reminder at 2,000 residents | Replaced by the cemetery need (asked from day 1, reminded from day 5). | Two reminders for one thing. | `cityWarnings.ts` |
+| 3 | Does low approval slow the Homes bar or moving in? | Moving in: how fast homes fill and how many start each night. The bar and its 10 % floor stay. | The bar says what people want; the pace says how many dare to come. | `buildings.ts` |
+| 3 | What is "almost nobody"? | 5 % of the normal speed. | Never fully stopped, so a city can recover. | `cityNeeds.json → growth` |
+| 3 | Which game is Casual? | The difficulty chosen in the wizard. A Tough city always uses the whole table. | Classic starts on Casual, so new players get the mild version. | `growthPace` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
@@ -262,7 +271,7 @@ a closed one, old saves with more than 20 used plots, save and load, and the 50-
 - Power storage was left out of version 1 (`power.md`). The owner has now chosen it, so that spec needs updating before it is built.
 - Power and school need their own full rules and numbers, approved by the owner, before they are built.
 
-## 2026-12-28 — City needs: people ask for the necessary buildings (design approved, NOT built)
+## 2026-12-28 — City needs: people ask for the necessary buildings (built 2026-12-29, unreviewed)
 
 Owner request, after play-test finding 109: a city of 27,000 had no cemetery, it cost 0.2 approval, and nothing had asked for one. No
 code changed yet.
@@ -299,7 +308,7 @@ again; one that exists but does not reach the homes; refusing for a long time; o
 - What makes a row amber: how much of the city has to be reached.
 - The cemetery card says 3,000 plots, which is also what it covers. Raising it changes how long it takes to fill.
 
-## 2026-12-28 — Low approval slows growth (design approved, NOT built)
+## 2026-12-28 — Low approval slows growth (built 2026-12-29, unreviewed)
 
 Owner request: past about 7,000 residents the game felt like only building and decorating. Partly a repair: `approval.md` §1 says
 approval "drives growth", but the homes demand sum in `population.ts` never reads it. No code changed yet.

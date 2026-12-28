@@ -3,8 +3,8 @@
 Paste `docs/prompts/build-approved-designs.md` (everything below its line) into a new session opened in this folder. It goes on from here.
 
 - **Branch:** `build-approved-designs`, from `fix-play-test-20k`. Nothing is pushed. Both are unreviewed.
-- **Done:** part 1 (speed); the added request, who a service building would cover (1b); part 2 (seasons).
-- **Next:** part 3, city needs, then low approval slows growth.
+- **Done:** part 1 (speed); the added request, who a service building would cover (1b); part 2 (seasons); part 3 (city needs, growth pace).
+- **Next:** part 4, growing cities need more care, utilities wear out, and parts 2 and 4 of the player's choices.
 - **Choices to confirm:** the table at the top of `docs/DECISIONS.md`.
 - **Speed must stay:** `npm run test:speed`, and `scripts/speed/browser.mjs ... --check` (see `docs/reviews/speed-baseline.md`).
 - **Open from before:** "people walk the pavements near the camera" (`improvement-plan.spec.ts:129`) fails since before the repairs. Real phones, Safari,

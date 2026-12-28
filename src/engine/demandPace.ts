@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import type { Demand, DemandTypeId } from './buildings';
+import { growthSentence } from './cityNeeds';
 import { cityPollutionShare } from './approval';
 import { demandFrom, populationReport, taxDemandCost } from './population';
 import type { Sentence } from './lotReason';
@@ -49,6 +50,8 @@ export function demandReasons(world: TerrainWorld, type: DemandTypeId): DemandRe
     if (people.unemployed > 0) say(false, 'unemployed', { n: people.unemployed });
     if (cityPollutionShare(world) >= 0.05) say(false, 'smoke', { n: Math.round(cityPollutionShare(world) * 100) });
     if (newJobs === 0) say(false, 'noJobs');
+    const pace = growthSentence(world);
+    if (pace) lines.push({ up: !pace.slow, key: pace.key, vars: pace.vars });
   } else if (type === 'shops') {
     const jobs = people.slotsByType.shops;
     const each = jobs > 0 ? people.residents / jobs : 0;

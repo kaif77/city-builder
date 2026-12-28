@@ -234,15 +234,7 @@ describe('a road that is nearly full (play-test 93)', () => {
   });
 });
 
-describe('a grown city without a cemetery is told (play-test 109)', () => {
-  it('speaks from the set number of residents on', () => {
-    const world = flatWorld({ size: 40, mode: 'classic' });
-    world.population = balance.deathcare.remindFromResidents - 1;
-    expect(cityWarnings(world, 1).some((item) => item.id === 'noCemetery')).toBe(false);
-    world.population += 1;
-    expect(cityWarnings(world, 1).find((item) => item.id === 'noCemetery')).toMatchObject({ level: 'soon' });
-  });
-});
+// 'a grown city without a cemetery is told' (play-test 109) became one of the city needs: see `cityNeeds.test.ts`.
 
 describe('plants and stations snap to a road one tile away (play-test 74)', () => {
   it('moves one tile when that joins the road, and never moves a spot that works', () => {

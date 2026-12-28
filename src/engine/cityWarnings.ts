@@ -1,19 +1,21 @@
 import trafficData from '../data/traffic.json';
-import balance from '../data/balance.json';
 import messages from '../data/messages.json';
+import { growthSentence, NEED_RULES, needStatus, type NeedId } from './cityNeeds';
 import { budgetForecast } from './budget';
 import { buildingWrongZone } from './buildings';
 import { LEVEL_RULES } from './levels';
 import type { Sentence } from './lotReason';
 import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
-import { serviceCard } from './services';
+import type { ServiceId } from './services';
 import { trafficReport } from './traffic';
 import { powerAhead, solveUtilities, type UtilityCategoryId } from './utilities';
 import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'noCemetery';
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | NeedWarningId;
+/** One warning for each thing people ask for, `needSchool` for `school`. */
+export type NeedWarningId = `need${Capitalize<NeedId>}`;
 
 /** Something that will go wrong soon, or stands still unseen: what, where, and what to do about it. */
 export interface CityWarning extends Sentence {
@@ -24,7 +26,7 @@ export interface CityWarning extends Sentence {
   /** Every place it is true for, when there are several: the Show button steps through them. */
   spots?: TileCoord[];
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: 'deathcare' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -190,11 +192,27 @@ function roadForecast(world: TerrainWorld): CityWarning | null {
   };
 }
 
-/** A grown city that never built a cemetery was never told it needs one (play-test 20k: 109). */
-function cemeteryWarning(world: TerrainWorld): CityWarning | null {
-  if (world.population < balance.deathcare.remindFromResidents) return null;
-  if (world.services.some((record) => serviceCard(record.cardId)?.serviceId === 'deathcare')) return null;
-  return { id: 'noCemetery', level: 'soon', key: 'warn.noCemetery', spot: null, fix: { panel: 'services', tab: 'deathcare' } };
+export const needWarningId = (id: NeedId): NeedWarningId => `need${id[0].toUpperCase()}${id.slice(1)}` as NeedWarningId;
+
+/** What people have asked for long enough (city-needs.md). A need the player refused is not brought up again. */
+function needWarnings(world: TerrainWorld): CityWarning[] {
+  if (!world.needs.some((item) => item.days >= NEED_RULES.remindAfterDays && !item.refused)) return [];
+  return needStatus(world)
+    .filter((item) => item.light === 'red' && !item.refused && item.days >= NEED_RULES.remindAfterDays)
+    .map((item) => ({
+      id: needWarningId(item.def.id),
+      level: 'soon',
+      key: `needs.warn.${item.state}`,
+      names: { name: `needs.name.${item.def.id}`, why: `needs.why.${item.def.id}` },
+      spot: item.building ? middleOf(item.building) : null,
+      fix: item.def.service ? { panel: 'services', tab: item.def.service } : { panel: 'transport' },
+    }));
+}
+
+/** People move in slower than they could, and why. */
+function growthWarning(world: TerrainWorld): CityWarning | null {
+  const line = growthSentence(world);
+  return line?.slow ? { id: 'slowGrowth', level: 'soon', key: line.key, vars: line.vars, spot: null, fix: { panel: 'approval' } } : null;
 }
 
 /**
@@ -213,6 +231,7 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
     approvalWarning(world),
     powerWarning(world, day),
     busyRoad ?? roadForecast(world),
-    cemeteryWarning(world),
+    growthWarning(world),
+    ...needWarnings(world),
   ].filter((item): item is CityWarning => item !== null);
 }

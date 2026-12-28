@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { APPROVAL, APPROVAL_REASONS, type ApprovalReport } from '../engine/approval';
 import { TIPS, type ApprovalTip, type TipAction, type TipCost, type TipList } from '../engine/approvalTips';
@@ -11,9 +11,13 @@ export interface ShownPlace {
   tiles?: Array<{ x: number; z: number }>;
 }
 
+export type ApprovalTab = 'why' | 'needs' | 'tips';
+
 interface Props {
   /** The tab it opens on: City talk's button goes straight to the tips. */
-  startTab?: 'why' | 'tips';
+  startTab?: ApprovalTab;
+  /** The City needs list, with everything it needs to work. */
+  needs?: ReactNode;
   report: ApprovalReport;
   tips: TipList;
   /** Tips the player finished, with the points their line really gained. */
@@ -32,9 +36,9 @@ interface Props {
 const SOURCES_SHOWN = 3;
 
 /** Approval in points: what everyone starts at, each reason, where the smoke comes from, and what to do. */
-export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMoney, onShow, onOpen, onUnhappiest, onClose, startTab = 'why' }: Props) {
+export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMoney, onShow, onOpen, onUnhappiest, onClose, needs = null, startTab = 'why' }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'why' | 'tips'>(startTab);
+  const [tab, setTab] = useState<ApprovalTab>(startTab);
   const rows = APPROVAL_REASONS.map((id) => ({ id, points: Math.round(report.reasons[id] * 10) / 10 }))
     .filter((row) => row.points !== 0)
     .sort((a, b) => a.points - b.points);
@@ -65,7 +69,7 @@ export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMon
   return (
     <section className="tool-panel supply-panel" data-testid="tool-panel" data-panel="approval">
       <header className="panel-header">
-        <h2>{t(tab === 'tips' ? 'tip.heading' : 'approval.panelTitle')}</h2>
+        <h2>{t(tab === 'tips' ? 'tip.heading' : tab === 'needs' ? 'needs.tab' : 'approval.panelTitle')}</h2>
         <button type="button" onClick={onClose} data-testid="panel-close">
           {t('common.close')}
         </button>
@@ -75,13 +79,15 @@ export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMon
       ) : (
         <>
           <div className="brush-row" role="group" aria-label={t('approval.panelTitle')}>
-            {(['why', 'tips'] as const).map((id) => (
+            {(['why', 'needs', 'tips'] as const).map((id) => (
               <button key={id} type="button" className={tab === id ? 'chip active' : 'chip'} aria-pressed={tab === id} data-testid={`approval-tab-${id}`} onClick={() => setTab(id)}>
-                {t(`approval.tab.${id}`)}
+                {t(id === 'needs' ? 'needs.tab' : `approval.tab.${id}`)}
               </button>
             ))}
           </div>
-          {tab === 'tips' ? (
+          {tab === 'needs' ? (
+            needs
+          ) : tab === 'tips' ? (
             <TipsTab tips={tips} done={done} formatMoney={formatMoney} onShow={onShow} onOpen={onOpen} />
           ) : (
             <>

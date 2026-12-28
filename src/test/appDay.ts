@@ -15,6 +15,7 @@ import { advanceTowns } from '../engine/region';
 import { advanceUtilityDays, solveUtilities } from '../engine/utilities';
 import { ageLots } from '../engine/lots';
 import { approvalOf } from '../engine/approval';
+import { advanceNeeds } from '../engine/cityNeeds';
 import { closeDay } from '../engine/budget';
 import { demandFor, growCity } from '../engine/buildings';
 import { populationReport } from '../engine/population';
@@ -46,6 +47,7 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
   time('fire', () => rollFires(world, 1, { day, minute: 0 }));
   time('health', () => advanceHealthDays(world, 1, { day }));
   time('education', () => advanceEducationDays(world, 1, { day }));
+  time('needs', () => advanceNeeds(world, 1));
   time('progression', () => {
     advanceProgression(world);
     advanceChronicle(world, day, chronicleYear(world, day), world.population, demandFor(world, world.meta.mode));

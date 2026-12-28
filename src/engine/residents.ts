@@ -1,3 +1,4 @@
+import { loudestNeed, type NeedId } from './cityNeeds';
 import data from '../data/residents.json';
 import { homesHappiness, type ApprovalReasonId } from './approval';
 import type { BuildingRecord } from './buildings';
@@ -39,6 +40,8 @@ interface TopicRule {
   days?: number;
   level?: number;
   money?: boolean;
+  /** Said while the city misses this (city-needs.md). */
+  need?: NeedId;
 }
 
 export const RESIDENTS = data.residents as Resident[];
@@ -94,6 +97,8 @@ export function whatPeopleFeel(world: TerrainWorld, day: number): Heard[] {
   const homes = homesHappiness(world);
   if (homes.length === 0) return [];
   const supply = solveUtilities(world).byBuilding;
+  // One missing thing at a time, or nobody would talk about anything else.
+  const asked = loudestNeed(world);
   const parks = parksCoverage(world);
   const jobless = populationReport(world).unemployed;
   const heard = TOPICS.filter((rule) => !(rule.money && world.meta.mode === 'sandbox')).map((rule): Heard => ({ rule, people: 0, homes: [] }));
@@ -109,6 +114,7 @@ export function whatPeopleFeel(world: TerrainWorld, day: number): Heard[] {
       else if (rule.id === 'sewage') holds = has?.sewage === false;
       else if (rule.id === 'jobless') holds = jobless >= (rule.from ?? 0);
       else if (rule.id === 'newHome') holds = home.builtDay > 0 && day - home.builtDay <= (rule.days ?? 0);
+      else if (rule.need) holds = rule.need === asked;
       else if (rule.id === 'growing') holds = home.level >= (rule.level ?? 0);
       else if (rule.id === 'park') holds = (parks.coveredBy[home.id]?.length ?? 0) > 0;
       if (!holds) continue;

@@ -1,3 +1,4 @@
+import type { NeedRecord } from './cityNeeds';
 import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
 import type { EconomyState } from './budget';
@@ -336,6 +337,8 @@ export class TerrainWorld {
    * floor (Phase 14, answer 16a). Saved, so a reload never resets a city's run of bad months.
    */
   lowApprovalMonths = 0;
+  /** What people have been missing, for how long, and what it costs (cityNeeds.ts). Saved. */
+  needs: NeedRecord[] = [];
   /** The demand bars as they stand now, on their way to what the formula says. Null until the first hour. Saved. */
   demandNow: Demand | null = null;
   /**

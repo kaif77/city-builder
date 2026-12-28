@@ -125,3 +125,35 @@ test.describe('seasons you can plan for', () => {
     });
   }
 });
+
+test.describe('city needs and the pace of growth', () => {
+  for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
+    test(`the list shows what is missing, opens the right panel and can be refused (${view.width} px)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize(view);
+      await startCity(page, { path: '/?quality=low' });
+      if (view.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await homesOnAStreet(page, 10, 220);
+      await page.getByTestId('speed-pause').click();
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        w.needs = [{ id: 'clinic', days: 12, loss: 1, refused: false }, { id: 'police', days: 6, loss: 0, refused: false }];
+        w.economy.history = [1, 2, 3].map((day) => ({ day, approval: 42, income: 0, costs: 0, net: 0 }));
+      });
+      const card = page.locator('.bell-stat').filter({ hasText: 'Approval' });
+      await card.click();
+      await page.getByTestId('approval-tab-needs').click();
+      await expect(page.getByTestId('need-clinic')).toContainText('Missing for 12 days. It costs 1 approval.');
+      await expect(page.getByTestId('need-police')).toContainText('It starts to cost approval in 4 days.');
+      await expect(page.getByTestId('needs-next')).toContainText('at 3,000 residents: High school');
+      await shot(page, `needs-${view.width}`);
+      await page.getByTestId('need-refuse-police').click();
+      await expect(page.getByTestId('need-police')).toContainText('You asked people to stop asking');
+      await page.getByTestId('need-build-clinic').click();
+      await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'services');
+      await expect(page.getByTestId('service-card-clinic')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+});

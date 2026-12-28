@@ -101,8 +101,6 @@
     "_note": "deathcare.md §2, §4, §7, §9 and §20. Deaths are a share of the people a year, spread over the days; a cemetery holds its card's 3,000 plots and a crematorium its card's 40 a day. Three days with a body nobody collects costs 15 happiness (approval.md §19). The land-value numbers are PROPOSED and wait for Phase 7's grid. The spec calls the rate population.deathRate; the game keeps it here with the other balance numbers.",
     "deathsPerYear": 0.008,
     "uncollectedDays": 3,
-    "remindFromResidents": 2000,
-    "_remindFromResidents": "Play-test 20k (109): a city this big without a cemetery is told so.",
     "happinessPenalty": 15,
     "landValue": { "cemetery": -5, "memorialPark": 5 }
   },

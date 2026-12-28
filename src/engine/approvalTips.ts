@@ -5,6 +5,7 @@ import transitData from '../data/transit.json';
 import { APPROVAL, approvalReport, commuteCharge, landValueLift, type ApprovalReasonId, type ApprovalReport } from './approval';
 import { BUDGET, collectTaxes, FUNDING, fundingApprovalOf, fundingCosts, FUNDING_SERVICES, taxApproval } from './budget';
 import type { BuildingRecord } from './buildings';
+import { needStatus } from './cityNeeds';
 import { crimeOfBuilding, crimePenalty, crimeSources } from './crime';
 import { DEATHCARE, deathcareReport } from './deathcare';
 import { EDUCATION, educationApprovalBonus } from './education';
@@ -259,6 +260,17 @@ function deathcareTip(world: TerrainWorld, lost: number): ApprovalTip | null {
   ]);
 }
 
+/** The missing thing that costs the most. Several at once are fixed one after the other. */
+function needTip(world: TerrainWorld, lost: number): ApprovalTip | null {
+  if (lost <= 0) return null;
+  const costly = needStatus(world).filter((item) => item.loss > 0);
+  if (costly.length === 0) return null;
+  const worst = costly.reduce((most, item) => (item.loss > most.loss ? item : most));
+  const points = Math.min(lost, worst.loss);
+  const options = worst.def.kind === 'bus' ? [busLine(world, points)] : worst.def.cards.map((cardId) => build(world, cardId, points, cardId));
+  return tip(`needs:${worst.def.id}`, 'needs', { key: 'tip.title.needs', names: { why: `needs.why.${worst.def.id}` } }, null, options);
+}
+
 function surroundingsTip(world: TerrainWorld): ApprovalTip | null {
   const rules = APPROVAL.landValue;
   const covered = cityCoverage(world).coveredBy;
@@ -330,6 +342,7 @@ export function approvalTips(world: TerrainWorld, day: number): TipList {
     crimeTip(world),
     healthTip(world, day),
     deathcareTip(world, lost('deathcare')),
+    needTip(world, lost('needs')),
     driveTip(world),
     disasterTip(world, lost('disaster')),
   ]
