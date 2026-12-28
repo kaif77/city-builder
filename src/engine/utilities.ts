@@ -13,7 +13,7 @@ import { buildRefusal } from './ladder';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
-import { possibleWeather, weatherEffectsOf, weatherOf } from './weather';
+import { possibleWeather, weatherEffectsOf, weatherOf, weatherTomorrow, type WeatherId } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
 import { redoCheck } from './redoCheck';
 
@@ -404,6 +404,21 @@ export function advanceUtilities(world: TerrainWorld, days: number): UtilityReco
   return finished;
 }
 
+/**
+ * Start every finished plant that has a road beside it now. Asked after each road edit, so a plant joined
+ * while the game is paused stops saying "no road" at once (play-test 20k: 50). True when one started.
+ */
+export function startJoinedPlants(world: TerrainWorld): boolean {
+  let started = false;
+  for (const record of world.utilities) {
+    if (record.state !== 'waitingRoad' || !roadNear(world, record.cells)) continue;
+    record.state = 'running';
+    started = true;
+  }
+  if (started) world.touchUtilities();
+  return started;
+}
+
 // ---------------------------------------------------------------------------
 // Power lines
 // ---------------------------------------------------------------------------
@@ -685,14 +700,39 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
  * slows turbines and dark skies dim solar farms, which otherwise looks like a fault to the player.
  */
 export function powerByWeather(world: TerrainWorld): { normal: number; worst: number } {
+  return {
+    normal: powerUnderSky(world, { wind: 1, solar: 1 }),
+    worst: Math.min(...possibleWeather(weatherOf(world)).map((sky) => powerUnderSky(world, sky))),
+  };
+}
+
+/** What the running power plants make under one kind of sky. */
+function powerUnderSky(world: TerrainWorld, sky: { wind: number; solar: number }): number {
   const share = fundingShare(world.economy?.funding, 'utilities');
-  const total = (sky: { wind: number; solar: number }) =>
-    world.utilities.reduce((sum, record) => {
-      const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
-      if (!card) return sum;
-      return sum + card.output * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
-    }, 0);
-  return { normal: total({ wind: 1, solar: 1 }), worst: Math.min(...possibleWeather(weatherOf(world)).map(total)) };
+  return world.utilities.reduce((sum, record) => {
+    const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
+    if (!card) return sum;
+    return sum + card.output * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
+  }, 0);
+}
+
+export interface PowerForecast {
+  weather: WeatherId;
+  /** What the city needs now, and what it will need and make tomorrow, in MW. */
+  needNow: number;
+  need: number;
+  made: number;
+  /** Tomorrow is colder than today, so the same buildings ask for more. */
+  colder: boolean;
+}
+
+/** Tomorrow's power in tomorrow's weather, for the city as it stands (play-test 20k: 120). */
+export function powerTomorrow(world: TerrainWorld, day: number): PowerForecast {
+  const next = weatherTomorrow(world, day);
+  const sky = weatherEffectsOf(next);
+  const today = weatherEffectsOf(weatherOf(world));
+  const needNow = solveUtilities(world).power.demand;
+  return { weather: next.state, needNow, need: (needNow / today.heating) * sky.heating, made: powerUnderSky(world, sky), colder: sky.heating > today.heating };
 }
 
 /** Isolation among conductor cells: roads always conduct; power lines conduct only for power. */

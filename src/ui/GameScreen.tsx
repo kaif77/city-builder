@@ -50,6 +50,7 @@ import {
   type RoadSide,
   type RoadType,
   type TileBox,
+  looseRoadEnd,
 } from '../engine/roads';
 import { TerrainEditor } from '../engine/terrainEditor';
 import {
@@ -300,6 +301,9 @@ import {
   POWER_LINE_TOOL,
   POWER_PLACE_TOOL,
   advanceUtilityDays,
+  powerTomorrow,
+  startJoinedPlants,
+  type UtilityRecord,
   buildPowerLineCommand,
   placeUtilityCommand,
   planPowerLine,
@@ -337,7 +341,7 @@ import {
   recordStage,
   recordTourism,
 } from '../engine/chronicle';
-import { advanceBuildingLevels, levelNews, buildingCondition } from '../engine/levels';
+import { LEVEL_RULES, advanceBuildingLevels, levelNews, buildingCondition } from '../engine/levels';
 import {
   advanceProgression,
   isUnlocked,
@@ -382,8 +386,8 @@ import {
 import { toggleDistrictPolicy } from '../engine/policies';
 import { STYLES } from '../engine/styles';
 import { ageLots, lotDecayCommand, lotsSummary, type LotAges, type LotEdge } from '../engine/lots';
-import { buildingsSummary, demandFor, growCity } from '../engine/buildings';
-import { populationReport } from '../engine/population';
+import { buildingsSummary, demandFor, growCity, type DemandTypeId } from '../engine/buildings';
+import { demandFrom, populationReport } from '../engine/population';
 import {
   DEZONE_TOOL,
   ZONE_DENSITIES,
@@ -409,10 +413,17 @@ import { CategoryIcon } from './CategoryIcon';
 import { SupplyPanel, type SupplyView } from './SupplyPanel';
 import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
 import { mapTargetAt } from '../engine/mapTarget';
-import { officeWaitSentence } from '../engine/lotReason';
+import { officeWaitSentence, type Sentence } from '../engine/lotReason';
 import { say } from './sentence';
 import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
+import { WarningNotice } from './WarningNotice';
+import { DemandCard } from './DemandCard';
+import { HandStrip } from './HandStrip';
+import { cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
+import { advanceDemand, demandReasons } from '../engine/demandPace';
+import { snapService, snapUtility } from '../engine/placeSnap';
+import { zoneNeeds } from '../engine/zoneNeeds';
 import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
@@ -453,6 +464,10 @@ import {
   visitorsOf,
 } from '../engine/tourism';
 import type { Language } from '../i18n';
+
+/** Days a building stands on a zone that is not its own before its people leave. */
+const DECLINE_DAYS = LEVEL_RULES.decline.wrongZoneDays;
+const looseEndKey = (gap: number) => (gap === 0 ? 'msg.roads.looseTouch' : 'msg.roads.looseGap');
 
 interface Props {
   world: TerrainWorld;
@@ -1289,6 +1304,13 @@ export function GameScreen({
     if (changes.length === 0) return;
     syncWeather();
     const last = changes[changes.length - 1];
+    // Snow is said a day before it falls. When it would leave the city short, the warning card says it instead.
+    const next = powerTomorrow(world, clock.day);
+    const enough = next.made >= next.need;
+    if (next.colder && next.needNow && enough) {
+      showToast(t('weather.snowTomorrow', { now: Math.ceil(next.needNow), need: Math.ceil(next.need), made: Math.floor(next.made) }));
+      return;
+    }
     showToast(
       last.newSeason
         ? t('weather.seasonChanged', { season: t(WEATHER_NAMES[last.season]) })
@@ -1563,6 +1585,8 @@ export function GameScreen({
   }, [world]);
 
   const afterHistory = useCallback(() => {
+    // A road just drawn may be the one a finished plant waited for: it starts at once, also while paused.
+    startJoinedPlants(world);
     setHistory((value) => value + 1);
     setRevision((value) => value + 1);
     setStats({ money: world.treasury, population: world.population });
@@ -2460,6 +2484,16 @@ export function GameScreen({
     if (refreshFeed(world, feedFacts(world, { schools: false }))) bumpFeed();
   }, [bumpFeed, feedHour, world]);
 
+  // The demand bars walk with the clock, so they stand still while the game is paused (play-test 35, 65, 111).
+  const demandHourRef = useRef(clock.day * 24 + feedHour);
+  const demandHour = clock.day * 24 + feedHour;
+  useEffect(() => {
+    const hours = demandHour - demandHourRef.current;
+    if (hours <= 0 && world.demandNow) return;
+    demandHourRef.current = demandHour;
+    advanceDemand(world, world.meta.mode, hours);
+  }, [demandHour, world]);
+
   // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
   useEffect(() => {
     const days = clock.day - deathcareDayRef.current;
@@ -2838,12 +2872,8 @@ export function GameScreen({
     (tile: TileCoord) => {
       const cardId = utilityCardRef.current;
       if (!cardId) return;
-      const plan = planUtilityPlacement(world, cardId, tile, {
-        mode: world.meta.mode,
-        money: world.treasury,
-        residents: gateResidents(world),
-        day: clockRef.current.day,
-      });
+      const rules = { mode: world.meta.mode, money: world.treasury, residents: gateResidents(world), day: clockRef.current.day };
+      const plan = planUtilityPlacement(world, cardId, snapUtility(world, cardId, tile, rules), rules);
       if (!plan) return;
       if (!plan.allowed) {
         if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
@@ -2890,12 +2920,8 @@ export function GameScreen({
     (tile: TileCoord) => {
       const cardId = serviceCardRef.current;
       if (!cardId) return;
-      const plan = planServicePlacement(world, cardId, tile, {
-        mode: world.meta.mode,
-        money: world.treasury,
-        residents: gateResidents(world),
-        day: clockRef.current.day,
-      });
+      const rules = { mode: world.meta.mode, money: world.treasury, residents: gateResidents(world), day: clockRef.current.day };
+      const plan = planServicePlacement(world, cardId, snapService(world, cardId, tile, rules), rules);
       if (!plan) return;
       if (!plan.allowed) {
         if (plan.reasonKey) showToast(reasonText(plan.reasonKey, plan.reasonVars));
@@ -3239,7 +3265,7 @@ export function GameScreen({
         setPillNote(String(t('msg.roads.tooShort')));
         return;
       }
-      const plan = planRoadShape(world, roadTypeRef.current, start, tile, {
+      const shape = {
         shape: roadShapeRef.current,
         arcMid: mid,
         trail,
@@ -3253,7 +3279,9 @@ export function GameScreen({
         mode: world.meta.mode,
         residents: gateResidents(world),
         day: clockRef.current.day,
-      });
+      };
+      const plan = planRoadShape(world, roadTypeRef.current, start, tile, shape);
+      const loose = looseRoadEnd(world, plan, start, tile, shape);
       const command = roadCommand(world, plan);
       if (!command) {
         if (plan.noop) return;
@@ -3264,7 +3292,9 @@ export function GameScreen({
       audio.effect('place');
       noteTutorial('road');
       // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
-      showToast(world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) }));
+      const built = world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) });
+      if (loose) showToast(`${built} ${t(looseEndKey(loose.gap), { n: loose.gap })}`, loose.tile);
+      else showToast(built);
       afterHistory();
     },
     [afterHistory, clearTrail, formatMoney, getPreview, noteTutorial, reasonText, resetArc, showToast, t, world],
@@ -3565,13 +3595,13 @@ export function GameScreen({
       if (picked?.typeId === 'homes') noteTutorial('homes');
       if (picked) {
         showToast(
-          t('toast.zonePainted', {
+          `${t('toast.zonePainted', {
             count: plan.cells.length,
             type: t(zoneType(picked.typeId)?.nameKey ?? 'bar.zones'),
-          }),
+          })}${plan.standing > 0 ? `. ${t('zone.stayRezone', { n: plan.standing, days: DECLINE_DAYS })}` : ''}`,
         );
       } else {
-        showToast(t('toast.zoneCleared', { count: plan.cells.length }));
+        showToast(`${t('toast.zoneCleared', { count: plan.cells.length })}${plan.standing > 0 ? `. ${t('zone.stayDezone', { n: plan.standing, days: DECLINE_DAYS })}` : ''}`);
       }
       afterHistory();
     },
@@ -5453,6 +5483,7 @@ export function GameScreen({
     for (const part of roadProfileText(info)) text += ` · ${part}`;
     // C-2.6: a road that would not join the city's network still builds; the pill says so.
     if (info.notLinked) text += ` · ${t('msg.roads.notLinked')}`;
+    if (info.looseEnd) text += ` · ${t(looseEndKey(info.looseEnd.gap), { n: info.looseEnd.gap })}`;
     return text;
   };
 
@@ -5580,12 +5611,13 @@ export function GameScreen({
     if (!info) return '';
     if (!result.allowed) return reasonText(result.reasonKey ?? 'preview.blocked', result.reasonVars);
     if (info.already) return String(t('zone.already'));
-    if (info.deleting) return String(t('zone.liveDezone', { count: info.cells }));
+    const stay = info.standing > 0 ? ` · ${t(info.deleting ? 'zone.stayDezone' : 'zone.stayRezone', { n: info.standing, days: DECLINE_DAYS })}` : '';
+    if (info.deleting) return `${t('zone.liveDezone', { count: info.cells })}${stay}`;
     const picked = zoneAtValue(info.value);
     const typeName = t(zoneType(picked?.typeId ?? '')?.nameKey ?? 'bar.zones');
     const densityName = t(zoneDensity(picked?.densityId ?? '')?.nameKey ?? 'zone.density.low');
     const text = String(t('zone.live', { count: info.cells, type: typeName, density: densityName }));
-    return info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text;
+    return (info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text) + stay;
   };
   // A plant or a clinic with no street beside it builds but never opens, so the pill says so first.
   const smokeSeen = preview?.result.allowed ? preview.result.area?.smoke : null;
@@ -5609,7 +5641,7 @@ export function GameScreen({
         })
       : !preview.result.allowed &&
           (preview.result.parksArea || preview.result.service || preview.result.utility || preview.result.line)
-        ? reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
+        ? `${reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)}${preview.result.area?.areas.some((item) => item.kind === 'spots' && item.tiles.length > 0) ? `. ${t('utility.spotsHint')}` : ''}`
       : preview.result.parksArea
       ? t('service.parksPill', {
           n: preview.result.parksArea.blocks,
@@ -5749,6 +5781,13 @@ export function GameScreen({
       setOpenPanel(action.panel);
     }
   };
+  /** Fly to a plant with its card open. */
+  const showPlant = (plant: UtilityRecord) => {
+    setOpenPanel(null);
+    setArmedTool(null);
+    setSupplyView({ kind: 'plant', id: plant.id });
+    showPlace({ x: Math.floor((plant.x0 + plant.x1) / 2), z: Math.floor((plant.z0 + plant.z1) / 2), tiles: plant.cells });
+  };
   /** Fly from one building that lacks a utility to the next, with its card open. */
   const showNextLacking = (kind: UtilityCategoryId) => {
     const id = nextOf(lackingBuildings(world, kind), supplyView?.kind === 'building' ? supplyView.id : null);
@@ -5882,6 +5921,39 @@ export function GameScreen({
   }, [clock.day, photoFilterId, photoMinute, showToast, t, world]);
 
   const demand = demandFor(world, world.meta.mode);
+  // A touch on the map with a tool in hand tucks the panel away on a phone; another panel or no tool brings it back.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => setTucked(false), [armedTool, openPanel]);
+  const [demandOpen, setDemandOpen] = useState<DemandTypeId | null>(null);
+  // What is about to go wrong (play-test 45, 75, 93, 109, 120), looked at once an hour and after each change.
+  const warningsShownRef = useRef<ReadonlySet<WarningId>>(new Set());
+  const [warningsClosed, setWarningsClosed] = useState<Partial<Record<WarningId, number>>>({});
+  const warnings = useMemo(() => {
+    const list = cityWarnings(world, clock.day, warningsShownRef.current);
+    warningsShownRef.current = new Set(list.map((item) => item.id));
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions stand for the world's changes
+  }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length]);
+  const warning = warnings.find((item) => demandHour >= (warningsClosed[item.id] ?? 0)) ?? null;
+  const fixWarning = (item: CityWarning) => {
+    if (!item.fix) return;
+    setArmedTool(null);
+    setSupplyView(null);
+    if (item.fix.panel === 'utilities') setUtilityCategory(item.fix.tab);
+    if (item.fix.panel === 'services') setServiceTab(item.fix.tab);
+    if (item.fix.panel === 'layers') setLayerId(item.fix.layer);
+    else chooseCategory(item.fix.panel);
+    setOpenPanel(item.fix.panel);
+  };
+  /** Snow makes every building ask for more power: the checklist says so today and the day before. */
+  const powerWeatherLine = useMemo((): Sentence | null => {
+    if (supplyView?.kind !== 'checklist') return null;
+    const today = weatherEffectsOf(weatherOf(world)).heating;
+    if (today > 1) return { key: 'supply.snowNow', vars: { percent: Math.round((today - 1) * 100) } };
+    const next = powerTomorrow(world, clock.day);
+    return next.colder ? { key: 'supply.snowTomorrow', vars: { need: Math.ceil(next.need), made: Math.floor(next.made) } } : null;
+  }, [clock.day, supplyView?.kind, world]);
+  const strokeNeed = preview?.result.zone && !preview.result.zone.deleting && preview.result.allowed ? { value: preview.result.zone.value, cells: preview.result.zone.cells } : null;
   const people = populationReport(world);
   const layerViewOpen = layerId ? layerView(world, layerId) : null;
   const year = world.meta.startYear + Math.floor((clock.day - 1) / balance.time.daysPerYear);
@@ -5900,7 +5972,10 @@ export function GameScreen({
 
   return (
     <div
-      className="game-root"
+      className={`game-root${armedTool ? ' tool-in-hand' : ''}${tucked ? ' tucked' : ''}`}
+      onPointerDownCapture={(event) => {
+        if (event.pointerType === 'touch' && armedTool && event.target instanceof HTMLCanvasElement) setTucked(true);
+      }}
       data-testid="game-screen"
       data-elevation={elevation}
       data-ui-hidden={hideUi || photoMode || exploreSession !== null}
@@ -6123,7 +6198,7 @@ export function GameScreen({
             {formatClock(clock)}
           </span>
         </button>
-        <DemandBars demand={demand} />
+        <DemandBars demand={demand} open={demandOpen} onOpen={(type) => setDemandOpen((open) => (open === type ? null : type))} />
         <button
           type="button"
           className={openPanel === 'budget' ? 'stat money-stat active' : 'stat money-stat'}
@@ -6472,6 +6547,8 @@ export function GameScreen({
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
           mood={viewedBuilding && supplyCard.kind === 'building' ? homeMood(world, viewedBuilding) : null}
+          onShowPlant={showPlant}
+          weather={supplyCard.kind === 'checklist' ? powerWeatherLine : null}
           onShowSmoke={(source) => showPlace({ x: Math.floor(source.x), z: Math.floor(source.z), tiles: source.tiles })}
           onBuild={(kind) => {
             setSupplyView(null);
@@ -6620,6 +6697,10 @@ export function GameScreen({
           onCategory={chooseUtilityCategory}
           onPickCard={pickUtilityCard}
           onPickLine={pickLineTool}
+          onShowWaiting={() => {
+            const plant = world.utilities.find((record) => record.state === 'waitingRoad');
+            if (plant) showPlant(plant);
+          }}
           onClose={() => setOpenPanel(null)}
         />
       ) : openPanel === 'layers' ? (
@@ -6837,6 +6918,7 @@ export function GameScreen({
           liveLabel={preview?.result.zone ? previewText : ''}
           liveAllowed={preview?.result.zone ? preview.result.allowed : null}
           officeWait={officeWaitText}
+          needs={world.meta.mode === 'sandbox' ? [] : zoneNeeds(world, strokeNeed)}
           onPickType={pickZoneType}
           onPickDensity={pickZoneDensity}
           onPickBrush={pickZoneBrush}
@@ -7088,6 +7170,37 @@ export function GameScreen({
             setSupplyView(null);
             setSupplyNotice(null);
             setOpenPanel('utilities');
+          }}
+        />
+      ) : null}
+
+      {warning && !supplyNotice && nowOpen.length === 0 && !celebration && !photoMode && !exploreSession ? (
+        <WarningNotice
+          warning={warning}
+          onShow={() => {
+            if (warning.id === 'roadNearFull') {
+              setLayerId('traffic');
+              setOpenPanel('layers');
+            }
+            if (warning.spot) showPlace(warning.spot);
+          }}
+          onFix={() => fixWarning(warning)}
+          onClose={() => setWarningsClosed((closed) => ({ ...closed, [warning.id]: demandHour + 24 * balance.game.warningReturnDays[warning.level] }))}
+        />
+      ) : null}
+
+      {demandOpen && !photoMode && !exploreSession ? (
+        <DemandCard type={demandOpen} now={demand} goal={demandFrom(world, world.meta.mode)} reasons={demandReasons(world, demandOpen)} onClose={() => setDemandOpen(null)} />
+      ) : null}
+
+      {tucked && armedTool ? (
+        <HandStrip
+          text={previewText}
+          allowed={preview?.result.allowed ?? null}
+          onOptions={() => setTucked(false)}
+          onDone={() => {
+            setArmedTool(null);
+            setOpenPanel(null);
           }}
         />
       ) : null}

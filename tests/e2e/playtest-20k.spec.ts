@@ -213,3 +213,116 @@ test.describe('group 2: smoke and approval', () => {
     expect(new Set(colours).size).toBe(5);
   });
 });
+
+test.describe('group 3: warnings before it hurts', () => {
+  /** Draw a street by hand between two cells of one row. */
+  const drawStreet = async (page: Page, a: { x: number; z: number }, b: { x: number; z: number }) => {
+    const phone = page.viewportSize()!.width < 500;
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await centerOn(page, (a.x + b.x) / 2, a.z, 150, phone ? 0.05 : 0.3);
+    if (phone) {
+      // A finger: the first touch tucks the panel away, so the whole map is there for the drag.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
+      const free = { x: 60, y: 140 };
+      await touch('touchStart', free);
+      await touch('touchEnd');
+      await expect(page.getByTestId('hand-strip')).toBeVisible();
+      await expect(page.getByTestId('tool-panel')).toBeHidden();
+      const from = await cellPoint(page, a.x, a.z);
+      const to = await cellPoint(page, b.x, b.z);
+      await touch('touchStart', from);
+      for (let i = 1; i <= 6; i += 1) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 6, y: from.y + ((to.y - from.y) * i) / 6 });
+      await touch('touchEnd');
+      return;
+    }
+    const from = await cellPoint(page, a.x, a.z);
+    const to = await cellPoint(page, b.x, b.z);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  /** A finished wind turbine in the open, two tiles from where a road could reach it, waiting for that road. */
+  const idleTurbine = (page: Page) =>
+    page.evaluate(() => {
+      const w = (window as any).__terra.world;
+      const free = (x: number, z: number) => w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) && !w.roadCells.has(w.cellIndex(x, z)) && w.slopePercent(x, z) < 8;
+      for (let r = 6; r < 50; r += 1) {
+        for (const [x, z] of [[w.start.x - r, w.start.z - r], [w.start.x + r, w.start.z - r], [w.start.x - r, w.start.z + r], [w.start.x + r, w.start.z + r]]) {
+          let ok = true;
+          for (let i = -5; i <= 5 && ok; i += 1) for (let k = -5; k <= 5 && ok; k += 1) ok = free(x + i, z + k);
+          if (!ok) continue;
+          w.utilities.push({ id: 'u900', cardId: 'windTurbine', categoryId: 'power', nameKey: 'utility.name.windTurbine', x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'waitingRoad', daysLeft: 0, builtDay: 1, paid: 0, stored: 0 });
+          w.touchUtilities();
+          w.touch();
+          return { x, z };
+        }
+      }
+      throw new Error('no free ground');
+    });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {
+    test(`a plant with no road has a warning, a pin and a checklist line, and a road fixes it while paused, at ${size.width} px (45, 49, 50, 75)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page, { mode: 'classic', path: '/?quality=low' });
+      await page.getByTestId('speed-pause').click();
+      const at = await idleTurbine(page);
+      await expect(page.getByTestId('city-warning')).toContainText('no road touches it');
+      await expect.poll(() => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.plantId).length)).toBe(1);
+      await page.getByTestId('city-warning-show').click();
+      await page.getByTestId('supply-meter-power').click();
+      await expect(page.getByTestId('supply-idle-power')).toContainText('Wind turbine');
+      await page.getByTestId('supply-idle-show-power').click();
+      await expect(page.getByTestId('supply-plant-state')).toContainText('Waiting for a road');
+      await page.getByTestId('panel-close').first().click();
+      // A street right beside it, drawn while the clock stands still.
+      await drawStreet(page, { x: at.x - 3, z: at.z - 1 }, { x: at.x + 3, z: at.z - 1 });
+      await expect.poll(() => page.evaluate(() => (window as any).__terra.world.utilities.find((item: any) => item.id === 'u900').state)).toBe('running');
+      await expect(page.getByTestId('city-warning')).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('a demand bar opens its reasons, and a locked density says so on the button (26, 65, 111)', async ({ page }) => {
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await page.getByTestId('demand-homes').click();
+    await expect(page.getByTestId('demand-card')).toContainText('No open jobs');
+    await page.getByTestId('demand-industry').click();
+    await expect(page.getByTestId('demand-card')).toHaveAttribute('data-type', 'industry');
+    await page.getByTestId('demand-card-close').click();
+    await expect(page.getByTestId('demand-card')).toHaveCount(0);
+    await page.keyboard.press('z');
+    await page.getByTestId('zone-card-homes').click();
+    await expect(page.getByTestId('zone-density-medium')).toContainText('Unlocks at 500 residents');
+    await expect(page.getByTestId('zone-density-low')).toHaveText('Low');
+  });
+
+  test('a plant one tile from the road moves to it (74)', async ({ page }) => {
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await page.getByTestId('speed-pause').click();
+    const at = await idleTurbine(page);
+    await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });
+    // Two tiles from the street: the plant's own edge misses it by one.
+    const spot = { x: at.x + 2, z: at.z - 1 };
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('l');
+    await page.getByTestId('utility-card-windTurbine').click();
+    await centerOn(page, spot.x, spot.z, 160, 0.3);
+    const point = await cellPoint(page, spot.x, spot.z);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+    await expect(page.getByTestId('preview-label')).not.toContainText('No road touches it');
+    await page.mouse.click(point.x, point.y);
+    const built = await page.evaluate(() => { const record = (window as any).__terra.world.utilities.at(-1); return { x: record.x0, z: record.z0 }; });
+    expect(built).not.toEqual(spot);
+    expect(Math.abs(built.x - spot.x) + Math.abs(built.z - spot.z)).toBe(1);
+  });
+});

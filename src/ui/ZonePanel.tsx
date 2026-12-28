@@ -10,6 +10,8 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import type { ModeId } from '../engine/world';
+import { supplyNumber } from '../engine/supplyInfo';
+import type { ZoneNeed } from '../engine/zoneNeeds';
 import { bindingForAction } from './hotkeys';
 
 interface Props {
@@ -24,6 +26,8 @@ interface Props {
   liveAllowed: boolean | null;
   /** What the larger office demand still waits for: a few words for the button, the sentence for its hint. */
   officeWait?: { short: string; full: string } | null;
+  /** What the empty zoned land, with the stroke in hand, will ask of the utilities. */
+  needs?: ZoneNeed[];
   onPickType: (type: ZoneTypeDef) => void;
   onPickDensity: (density: ZoneDensityDef) => void;
   onPickBrush: (brush: ZoneBrush) => void;
@@ -55,6 +59,7 @@ export function ZonePanel({
   liveLabel,
   liveAllowed,
   officeWait = null,
+  needs = [],
   onPickType,
   onPickDensity,
   onPickBrush,
@@ -202,6 +207,7 @@ export function ZonePanel({
                 onClick={() => onPickDensity(density)}
               >
                 {t(density.nameKey)}
+                {isLocked ? <span className="zone-lock">{t('zone.locked', { n: zoneUnlock(picked.typeId, density.id) })}</span> : null}
               </button>
             );
           })}
@@ -220,6 +226,16 @@ export function ZonePanel({
       <p className="zone-note" data-testid="zone-lots">
         {lotText}
       </p>
+      {needs.some((item) => item.need > 0) ? (
+        <p className="zone-note" data-testid="zone-needs">
+          {t('zone.needs.lead')}{' '}
+          {needs.map((item) => (
+            <span key={item.kind} className={item.enough ? 'zone-need' : 'zone-need bad'} data-testid={`zone-need-${item.kind}`} data-enough={item.enough}>
+              {t(`zone.needs.${item.kind}`, { need: supplyNumber(item.need), spare: supplyNumber(item.spare) })}
+            </span>
+          ))}
+        </p>
+      ) : null}
       <div id="zone-help" className="place-help" data-testid="zone-help" hidden={!helpOpen}>
         <strong>{t('zone.help')}</strong>
         <p className="zone-note">{t('zone.helpText')}</p>

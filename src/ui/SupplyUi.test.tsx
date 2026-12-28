@@ -65,7 +65,7 @@ describe('a building card', () => {
       row({ kind: 'garbage', ok: false, reason: 'building' }),
     ],
   };
-  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2, broken: null }] };
+  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2, broken: null, waiting: [], coming: null, covered: false }] };
   const panel = (over: Partial<Parameters<typeof SupplyPanel>[0]> = {}) => (
     <SupplyPanel
       view={{ kind: 'building', info }} checklist={checklist} sandbox={false} formatMoney={money}
@@ -83,7 +83,7 @@ describe('a building card', () => {
     expect(screen.queryByTestId('supply-fix-power')).toBeNull();
     fireEvent.click(screen.getByTestId('supply-gap-power'));
     expect(onShowGap).toHaveBeenCalledWith(gap);
-    const list = (short: number): Checklist => ({ built: 9, allGood: false, rows: [{ kind: 'power', missing: 7, next: true, supply: 64, demand: 4, short, broken: { gap, buildings: 7 } }] });
+    const list = (short: number): Checklist => ({ built: 9, allGood: false, rows: [{ kind: 'power', missing: 7, next: true, supply: 64, demand: 4, short, broken: { gap, buildings: 7 }, waiting: [], coming: null, covered: false }] });
     rerender(panel({ view: { kind: 'checklist' }, checklist: list(0), onShowGap }));
     expect(screen.getByTestId('supply-row-power').textContent).toContain('The road is broken and cuts off 7 buildings.');
     expect(screen.getByTestId('supply-gap-power').className).toBe('primary');

@@ -1,5 +1,6 @@
 import type { PreviewResult } from './preview';
 import { placedCard } from './placedBuildings';
+import { riverSpots } from './placeSnap';
 import { reachCells, serviceCard, type ServiceRecord } from './services';
 import { smokePreview, smokeStrength } from './smoke';
 import { reachCellsOf, utilityCard, type UtilityRecord } from './utilities';
@@ -12,7 +13,7 @@ import { zoneAtValue } from './zones';
  * never has to guess from "Reach 8 tiles".
  */
 export interface PreviewArea {
-  kind: 'reach' | 'smoke';
+  kind: 'reach' | 'smoke' | 'spots';
   tiles: TileCoord[];
 }
 
@@ -40,6 +41,7 @@ export function placeArea(world: TerrainWorld, result: PreviewResult): PlaceArea
   const areas: PreviewArea[] = [];
   if (utility && utility.radiusTiles > 0) areas.push({ kind: 'reach', tiles: reachCellsOf(world, spot as UtilityRecord, utility.radiusTiles) });
   if (service) areas.push({ kind: 'reach', tiles: reachCells(world, { ...spot, cardId: service.id, equipLevel: 0 } as ServiceRecord) });
+  if (utility?.needs === 'water') areas.push({ kind: 'spots', tiles: riverSpots(world, utility.id, first) });
   const smoke = smokePreview(world, result.tiles, smokeStrength({ utilityCardId: utility?.id, industry }));
   if (smoke) areas.push({ kind: 'smoke', tiles: smoke.tiles });
   const area: PlaceArea = { areas, smoke: smoke ? { homes: smoke.homes, heavy: smoke.heavy } : null };

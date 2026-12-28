@@ -6,6 +6,8 @@ Status: approved · Phase: 3 · Owner sign-off: ☑ 2026-11-16 · Related: [buil
 Zoning tells the city what may grow where: homes, shops, offices or industry. The player paints land along roads; buildings then grow by themselves when there is demand and utilities.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** The panel says what empty zoned land will want in power, water and sewage; a locked density shows its lock; a brush over standing buildings says how many stay and that they are left empty after 7 days.
 - Brushes: rectangle drag, fill (fills an enclosed block), paint (freehand along a road), de-zone.
 - Zone cells must touch a road frontage within depth `zoning.maxDepthCells` = 4 cells (32 m).
 - Zone types and densities in aspect 19. Each cell stores `{zoneType, density, style}`; style comes from the district pen under it.

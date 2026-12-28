@@ -6843,3 +6843,96 @@ html[data-reduced-motion='true'] .weather-layer {
 .mood-lines { gap: 0.15rem; font-size: 0.85rem; }
 .mood-lines li { display: flex; justify-content: space-between; }
 .mood-lines li.bad { color: var(--red); }
+
+/* ---- Play-test 20k, group 3: warnings before it hurts ---- */
+button.demand-bar {
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.demand-bar[aria-expanded='true'] {
+  border-color: currentColor;
+}
+.demand-card {
+  position: fixed;
+  z-index: 31;
+  top: calc(var(--topbar-h, 4.2rem) + 0.6rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(24rem, calc(100vw - 1.5rem));
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.demand-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.demand-reasons {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.demand-reasons li {
+  display: flex;
+  gap: 0.5rem;
+}
+.demand-reasons .up > :first-child {
+  color: #2f7d46;
+}
+.demand-reasons .down > :first-child {
+  color: #b3261e;
+}
+.zone-need {
+  display: inline-block;
+  margin-right: 0.7rem;
+}
+.zone-need.bad,
+.supply-why.bad {
+  color: #a3271c;
+  font-weight: 600;
+}
+.brush-row .chip .zone-lock {
+  display: block;
+  font-size: 0.68rem;
+}
+
+/* A phone with a tool in hand keeps the map in sight: only money, speed and undo stay on the top bar, the
+   guide steps aside, and the panel makes way for a slim strip once the map is touched. */
+.hand-strip {
+  display: none;
+}
+@media (max-width: 700px) {
+  .tool-in-hand .topbar > *:not(.money-stat):not(.speed-group):not(.history-group):not(.time-menu),
+  .tool-in-hand .tutorial-card,
+  .tool-in-hand .left-rail,
+  .tucked .tool-panel {
+    display: none;
+  }
+  .tucked .hand-strip {
+    position: absolute;
+    z-index: 6;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 7.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+  .hand-strip p {
+    flex: 1;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+}

@@ -269,6 +269,40 @@
       "up": "rising",
       "down": "falling",
       "flat": "steady"
+    },
+    "why": {
+      "title": "{type}: why this bar?",
+      "click": "Click to see why.",
+      "rising": "The city wants {now} % now, and it is climbing towards {goal} %.",
+      "falling": "The city wants {now} % now, and it is sinking towards {goal} %.",
+      "steady": "The city wants {now} %. The bar is steady now.",
+      "homes": {
+        "jobs": "Jobs waiting for new people: {n}",
+        "unemployed": "People here without work: {n}",
+        "noJobs": "No open jobs that would bring new people in.",
+        "tax": "The home tax of {rate} % keeps some people away.",
+        "smoke": "Smoke over the homes: {n} % of the worst it can be",
+        "fix": "To raise it, build workplaces that the people here cannot fill alone."
+      },
+      "shops": {
+        "nobody": "Nobody lives here yet, so there is nobody to shop.",
+        "none": "There are no shops yet.",
+        "busy": "Residents for every shop job: {n}. The shops are busy.",
+        "many": "Residents for every shop job: {n}. There are plenty of shops for now.",
+        "fix": "To raise it, bring in more residents."
+      },
+      "industry": {
+        "trade": "Factories also sell to other towns, so some are always wanted.",
+        "workers": "People without a diploma looking for work: {n}",
+        "noWorkers": "Nobody without a diploma is looking for work.",
+        "fix": "It rises when more people without a diploma look for work."
+      },
+      "offices": {
+        "noSchool": "No high school reaches the homes yet, so few people can do office work.",
+        "graduates": "People with a diploma looking for work: {n}",
+        "noGraduates": "Nobody with a diploma is looking for work.",
+        "fix": "To raise it, build high schools and a university."
+      }
     }
   },
   "townsfolk": {
@@ -458,7 +492,8 @@
       "summer": "Summer",
       "autumn": "Autumn",
       "winter": "Winter"
-    }
+    },
+    "snowTomorrow": "Snow is coming tomorrow. Power use will go from {now} to about {need} MW, and you make {made} MW."
   },
   "audio": {
     "muted": "Sound off",
@@ -823,7 +858,9 @@
       "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
       "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them.",
       "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road.",
-      "notLinked": "Not linked to the city yet"
+      "notLinked": "Not linked to the city yet",
+      "looseTouch": "This end touches a road but does not join it. Drag one tile further to join.",
+      "looseGap": "This end stops {n} tiles short of a road. Drag further to join."
     },
     "structures": {
       "clearance": "There's not enough room under this road for the road it crosses.",
@@ -1582,7 +1619,15 @@
         "outOfReach": "{school}: no places",
         "noPupils": "Needs people"
       }
-    }
+    },
+    "needs": {
+      "lead": "Empty zoned land will want, once full:",
+      "power": "Power {need} MW ({spare} spare)",
+      "water": "Water {need} thousand m³ ({spare} spare)",
+      "sewage": "Sewage {need} thousand m³ ({spare} spare)"
+    },
+    "stayRezone": "Buildings standing on it: {n}. They are left empty after {days} days, or bulldoze them now",
+    "stayDezone": "Buildings standing on it: {n}. They lose their zone and are left empty after {days} days"
   },
   "place": {
     "pick": "Pick a card, then drag on the map to draw its footprint.",
@@ -1693,7 +1738,8 @@
     "helpRoads": "Power, water and sewage run under your streets. Every building on a street joined to a running plant is reached, however far away it is. A plant needs a street beside it.",
     "helpReach": "Reach is a circle measured from the middle of the plant. Power and water jump to every street and building inside it, even with no street between them. Rubbish trucks only work inside their circle, and only along joined streets.",
     "helpLines": "A power line joins streets that do not touch, for example across a river. A substation makes no power: it passes on the power of the streets inside its circle.",
-    "helpShare": "A plant that is too small serves the oldest buildings first. Build a second one on the same streets and they share the load."
+    "helpShare": "A plant that is too small serves the oldest buildings first. Build a second one on the same streets and they share the load.",
+    "spotsHint": "The green tiles along the bank are allowed."
   },
   "supply": {
     "title": "Utilities checklist",
@@ -1724,7 +1770,8 @@
     "state": {
       "constructing": "Under construction",
       "waitingRoad": "Waiting for a road",
-      "running": "Running"
+      "running": "Running",
+      "ready": "Under construction, ready in about {n} days"
     },
     "unit": {
       "power": "Rated {n} MW",
@@ -1803,7 +1850,18 @@
     "building": {
       "constructing": "Still being built.",
       "abandoned": "Everyone has left this building."
-    }
+    },
+    "idle": "{name}: finished, but no road touches it, so it stands still. Plants like this: {n}",
+    "idleShow": "Show the plant",
+    "covered": "Enough is already being built. No need to buy more.",
+    "coming": {
+      "power": "Being built: {n} MW more, ready in about {days} days",
+      "water": "Being built: {n} thousand m³ a day more, ready in about {days} days",
+      "sewage": "Being built: room for {n} thousand m³ a day more, ready in about {days} days",
+      "garbage": "Being built: room for {n} tonnes a day more, ready in about {days} days"
+    },
+    "snowNow": "Snow makes every building ask for {percent} % more power.",
+    "snowTomorrow": "Snow tomorrow: about {need} MW will be needed. You make {made} MW."
   },
   "layer": {
     "list": "Map layers",
@@ -3592,5 +3650,31 @@
       },
       "none": "Nobody is ill today."
     }
+  },
+  "warn": {
+    "plantNoRoad": {
+      "one": "{name} is finished but no road touches it, so it cannot run.",
+      "many": "Finished plants that no road touches, so they cannot run: {n}. The first is {name}."
+    },
+    "powerTomorrow": {
+      "cold": "{weather} tomorrow. Power use will go from {now} to about {need} MW, and you make {made} MW. Add {add} MW more today or some buildings go dark.",
+      "dark": "{weather} tomorrow. Your plants will make only {made} MW, and {need} MW is needed. Add {add} MW more today or some buildings go dark."
+    },
+    "road": {
+      "near": "{road} is nearly full: {cars} of {room} cars an hour at its busiest spot. Past that, drives to work get much longer.",
+      "full": "{road} is full: {cars} cars an hour on a road for {room}. Drives to work are getting longer."
+    },
+    "noCemetery": "Your town has no cemetery. Families have nowhere to lay people to rest, and that costs approval.",
+    "fix": {
+      "plantNoRoad": "Draw a road",
+      "coldTomorrow": "Add power",
+      "roadNearFull": "Traffic layer",
+      "noCemetery": "Build one"
+    }
+  },
+  "hand": {
+    "hint": "Touch the map to use the tool.",
+    "options": "Options",
+    "done": "Done"
   }
 }

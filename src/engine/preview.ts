@@ -54,6 +54,7 @@ import {
   surfaceStrokeCells,
   type SurfaceTool,
 } from './surfaces';
+import { snapService, snapUtility } from './placeSnap';
 import { placeArea, type PlaceArea } from './placeArea';
 import { LANDMARK_TOOL, planLandmark } from './landmarks';
 import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopAtCell } from './transit';
@@ -180,6 +181,8 @@ export interface RoadPreviewInfo {
    * still builds, and the pill clears as soon as the road joins.
    */
   notLinked?: boolean;
+  /** An end that stops just short of another road, and the empty tiles left to it. */
+  looseEnd?: { tile: TileCoord; gap: number } | null;
 }
 
 export interface PreviewResult {
@@ -333,6 +336,8 @@ export interface PreviewResult {
     skipped: number;
     /** Every cell already carries this zone: nothing would change. */
     already: boolean;
+    /** Buildings that stay standing on the changed ground. */
+    standing: number;
     cost: number;
   };
 }
@@ -659,12 +664,13 @@ function resultForTool(
 
   if (tool === SERVICE_PLACE_TOOL) {
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
-    const plan = planServicePlacement(world, options.serviceCardId, tile, {
+    const rules = {
       mode: options.mode ?? world.meta.mode,
       money: options.money === undefined ? world.treasury : options.money,
       residents: options.residents ?? world.population,
       day: options.day ?? 1,
-    });
+    };
+    const plan = planServicePlacement(world, options.serviceCardId, options.serviceCardId ? snapService(world, options.serviceCardId, tile, rules) : tile, rules);
     if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
     return {
       tool,
@@ -690,12 +696,13 @@ function resultForTool(
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
     const cardId = options.utilityCardId;
     if (!cardId) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
-    const plan = planUtilityPlacement(world, cardId, tile, {
+    const rules = {
       mode: options.mode ?? world.meta.mode,
       money: options.money === undefined ? world.treasury : options.money,
       residents: options.residents ?? world.population,
       day: options.day ?? 1,
-    });
+    };
+    const plan = planUtilityPlacement(world, cardId, snapUtility(world, cardId, tile, rules), rules);
     if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
     return {
       tool,
@@ -844,6 +851,7 @@ function resultForTool(
         cells: plan.cells.length,
         skipped: plan.skipped,
         already: plan.cells.length === 0 && plan.already > 0 && plan.allowed,
+        standing: plan.standing,
         cost: plan.cost,
       },
     };

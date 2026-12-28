@@ -5,7 +5,8 @@ Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fix
 Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-baseline.md`.
 - **Group 1, trust: done.** Lint, `tsc -b`, unit tests, browser sets phase5, phase8, phase15a, playtest-20k pass.
 - **Group 2, smoke and approval: done.** New `smoke.ts`, `approvalTips.ts`, `homeMood.ts`, `placeArea.ts`. Also found and fixed: planted parks and trees did not clean the air.
-- Groups 3 to 7, the fair play-test and the checklist: not done yet.
+- **Group 3, early warnings: done.** Plants without a road get a pin, a warning, a checklist line and start the moment a road touches them; the checklist says what is being built and when; zoning shows what a district will want; demand bars walk and explain themselves; snow and full roads are said in advance; river banks light up; plants and road ends snap; locked density and buildings left on a changed zone are named. Also fixed: a phone with a tool in hand showed no map.
+- Groups 4 to 7, the fair play-test and the checklist: not done yet.
 
 **2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
 New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.

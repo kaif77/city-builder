@@ -10,6 +10,7 @@ import type { SavedDeathcare } from '../engine/deathcare';
 import { defaultCredit } from '../engine/loans';
 import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
+import type { Demand } from '../engine/buildings';
 import type { WeatherState } from '../engine/weather';
 import type { TourismState } from '../engine/tourism';
 import { seedProgression, type ProgressionState } from '../engine/progression';
@@ -205,6 +206,8 @@ export interface SaveData {
   tourism: TourismState | null;
   /** The run of low-approval months the failure ladder has counted (game-modes.md §19). */
   approvalRun: number;
+  /** The demand bars as they stood; null or missing starts them from the formula (play-test 20k). */
+  demandNow?: Demand | null;
   preferences: { language: string };
 }
 

@@ -9,7 +9,7 @@ The living part of the simulation: how many people live and work in the city, wh
 
 ## 2. Core functionality
 
-**Changed 2026-12-28 (play-test 20k, owner's answers):** 8 % of new adults arrive with schooling, so offices have a small demand (at most 25 %) before a high school works. The big demand still needs pupils in a high school. The zone button and an empty plot say what is missing or how many days are left.
+**Changed 2026-12-28 (play-test 20k, owner's answers):** 8 % of new adults arrive with schooling, so offices have a small demand (at most 25 %) before a high school works. The big demand still needs pupils in a high school. The zone button and an empty plot say what is missing or how many days are left. The bars walk towards the formula at 3 points a game hour, never while paused, and a click on a bar lists its reasons.
 - **Approved 2026-12-28, not built yet:** approval changes how fast people move in. Rules: `docs/DECISIONS.md`, "Low approval slows growth".
 - Aggregate model (no individual citizens in v1): per building residents, workers, age groups (child, adult, senior), wealth band (modest, middle, well-off), education level (none, primary, high school, university).
 - Jobs per building by type/level; workers matched by education to job tiers; commuters to/from neighbour towns.

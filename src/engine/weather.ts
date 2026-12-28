@@ -130,6 +130,16 @@ export function rollWeather(state: WeatherState, season: Season = state.season):
   return { ...state, seed: draw.seed, state: chosen, hoursLeft: hours };
 }
 
+/**
+ * The weather of the next day. The roll only depends on the saved seed, so the forecast is always right
+ * unless the player changes the weather by hand.
+ */
+export function weatherTomorrow(world: TerrainWorld, day: number, hoursPerDay = 24): WeatherState {
+  const state = weatherOf(world, day);
+  const season = seasonOfDay(day + 1);
+  return state.auto && state.hoursLeft <= hoursPerDay ? { ...rollWeather(state, season), season } : { ...state, season };
+}
+
 /** Every weather this city can ever get, with its effects: what a careful plan has to survive. */
 export function possibleWeather(state: WeatherState): WeatherEffects[] {
   if (state.cosmetic) return [weatherEffectsOf(state)];

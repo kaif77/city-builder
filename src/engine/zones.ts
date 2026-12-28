@@ -138,6 +138,8 @@ export interface ZonePlan {
   skipped: number;
   /** Cells that already carry exactly this type and density (nothing to write). */
   already: number;
+  /** Buildings under the brush that keep standing on ground whose zone this stroke changes. */
+  standing: number;
   cost: number;
   allowed: boolean;
   reasonKey: string | null;
@@ -205,6 +207,18 @@ export function enclosedBlock(world: TerrainWorld, start: TileCoord): TileCoord[
   return block;
 }
 
+/** Grown buildings on these cells whose own zone is not `value`: a brush never takes them down itself. */
+function standingOn(world: TerrainWorld, cells: TileCoord[], value: number): number {
+  const seen = new Set<string>();
+  for (const cell of cells) {
+    const occupant = world.occupantAt(cell.x, cell.z);
+    if (occupant?.kind !== 'building' || seen.has(occupant.id)) continue;
+    const building = world.buildingById(occupant.id);
+    if (building && building.placedBy !== 'player' && building.zoneValue !== value) seen.add(occupant.id);
+  }
+  return seen.size;
+}
+
 /**
  * The rule for one zone (or de-zone) stroke over an explicit list of cells: a rectangle, a
  * freehand trail or a whole block. The reason is read from the cell under the pointer, so a red
@@ -227,6 +241,7 @@ export function planZoneCells(
     cells: [],
     skipped: 0,
     already: 0,
+    standing: 0,
     cost: 0,
     allowed: false,
     reasonKey: null,
@@ -237,7 +252,7 @@ export function planZoneCells(
   if (tool === 'dezone') {
     const cells = tiles.filter((cell) => world.zoneValueAt(cell.x, cell.z) !== 0);
     if (cells.length === 0) return { ...base, tiles, reasonKey: 'msg.zoning.nothing' };
-    return { ...base, tiles, cells, allowed: true };
+    return { ...base, tiles, cells, standing: standingOn(world, cells, 0), allowed: true };
   }
 
   const picked = zoneAtValue(value);
@@ -270,7 +285,7 @@ export function planZoneCells(
   const alreadyZoned = !reasonKey && cells.length === 0 && already === tiles.length;
   if (!reasonKey && cells.length === 0 && !alreadyZoned) reasonKey = 'msg.zoning.nothing';
   const cost = Math.round(cells.length * ZONE_RULES.costPerCell);
-  return { ...base, tiles, cells, skipped, already, cost, allowed: !reasonKey, reasonKey };
+  return { ...base, tiles, cells, skipped, already, standing: standingOn(world, cells, value), cost, allowed: !reasonKey, reasonKey };
 }
 
 /** Rectangle brush: the cells between where the drag began and the pointer. */
@@ -303,6 +318,7 @@ export function planZoneTrail(
       cells: [],
       skipped: 0,
       already: 0,
+      standing: 0,
       cost: 0,
       allowed: false,
       reasonKey: 'msg.place.offMap',
@@ -330,6 +346,7 @@ export function planZoneFill(
     cells: [],
     skipped: 0,
     already: 0,
+    standing: 0,
     cost: 0,
     allowed: false,
     reasonKey,

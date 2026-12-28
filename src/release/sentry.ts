@@ -18,7 +18,7 @@ export function crashServiceConfigured(): boolean {
   return dsn.length > 0;
 }
 
-type Client = typeof import('@sentry/browser');
+type Client = typeof import('./sentryParts');
 let client: Client | null = null;
 let starting: Promise<boolean> | null = null;
 
@@ -27,7 +27,7 @@ export function startCrashService(): Promise<boolean> {
   if (!crashServiceConfigured()) return Promise.resolve(false);
   if (client) return Promise.resolve(true);
   if (starting) return starting;
-  starting = import('@sentry/browser')
+  starting = import('./sentryParts')
     .then((Sentry) => {
       Sentry.init({
         dsn,

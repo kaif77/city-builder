@@ -7,7 +7,7 @@ import { defaultPolicies } from './policies';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
-import type { BuildingRecord } from './buildings';
+import type { BuildingRecord, Demand } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
 import type { CustomMap } from './mapEditor';
@@ -313,6 +313,8 @@ export class TerrainWorld {
    * floor (Phase 14, answer 16a). Saved, so a reload never resets a city's run of bad months.
    */
   lowApprovalMonths = 0;
+  /** The demand bars as they stand now, on their way to what the formula says. Null until the first hour. Saved. */
+  demandNow: Demand | null = null;
   /**
    * The city feed (Phase 8): the last posts, their cooldowns and the read marker. Made on first use,
    * so a save from before this piece loads with an empty feed.

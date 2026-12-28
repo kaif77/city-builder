@@ -2,7 +2,7 @@
   "_note": "Road rules and numbers (spec roads.md aspect 19, owner-approved 2026-11-13). widthCells and the slope multipliers are PROPOSED (decisions Q1 / R-05) until the owner sees them in play. Bridge, viaduct and tunnel rows arrive with step 2.4. Each type has a tile icon object (surface, marks) and, in the Streets tab, a group; both are PROPOSED panel data (road-panel-ui-prep.md). treeClearCost (coins per tree cut for a road) and each type's upgradeRank (which road is 'better' when one is drawn over another; follows junctions.md right-of-way order) are PROPOSED owner rules of 2026-11-14.",
   "cellMeters": 8,
   "snap": {
-    "endMeters": 6,
+    "looseEndTiles": 2, "endMeters": 6,
     "angleStepDeg": 15
   },
   "minLengthMeters": 8,

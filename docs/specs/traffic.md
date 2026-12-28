@@ -6,6 +6,8 @@ Status: approved (2026-11-19, as written) · Phase: 11 · Owner sign-off: ☑ 20
 Vehicles bring the city to life and turn road layouts into a puzzle: bad layouts cause jams that hurt commutes and approval.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** A road at 90 % of its cars an hour is warned about before it jams.
 - Trips generated hourly from homes to jobs, shops, services (aggregate demand), assigned to modes (car, transit, bike, walk).
 - Pathfinding A* on the road graph in a Web Worker with link capacity and a congestion factor (BPR-style: time × (1 + 0.15 (flow/cap)^4), PROPOSED).
 - Visual vehicles sample the flows (not every trip): sedans, sports cars, vans, trucks, buses, police, fire, ambulance, garbage.

@@ -149,7 +149,8 @@ export function constructionDaysForSize(cells: number, floors: number): number {
  * function is the one seam every caller has used since Phase 3, so it stays and delegates.
  */
 export function demandFor(world: TerrainWorld, mode: ModeId): Demand {
-  return demandFrom(world, mode);
+  // The city acts on the bars as they stand; `advanceDemand` walks them towards the formula by the hour.
+  return mode === 'sandbox' || !world.demandNow ? demandFrom(world, mode) : world.demandNow;
 }
 
 /** True when a lot already has a grown building on it (its cells are occupied by one). */

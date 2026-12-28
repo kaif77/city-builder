@@ -5,8 +5,8 @@ import type { Demand, DemandTypeId } from '../engine/buildings';
 /**
  * The four demand bars (`population-demand.md` §5 and §6): homes, shops, industry and offices, each
  * 0–100 with its number beside it, a tooltip that says what the bar means and an arrow for the way
- * it moved since the last look. The bars are read-only: they are the model's answer, never an
- * input.
+ * it moved since the last look. The bars are the model's answer, never an input; a click opens the
+ * reasons (`DemandCard`).
  */
 
 const ORDER: readonly DemandTypeId[] = ['homes', 'shops', 'industry', 'offices'];
@@ -24,9 +24,12 @@ interface Props {
   demand: Demand;
   /** The bars as they were a moment ago; when left out the component remembers its own last look. */
   previous?: Demand | null;
+  /** The bar whose "why" card is open, and a click on a bar. */
+  open?: DemandTypeId | null;
+  onOpen?: (type: DemandTypeId) => void;
 }
 
-export function DemandBars({ demand, previous }: Props) {
+export function DemandBars({ demand, previous, open = null, onOpen }: Props) {
   const { t } = useTranslation();
   const lastRef = useRef<Demand | null>(previous ?? null);
   const before = previous === undefined ? lastRef.current : previous;
@@ -50,12 +53,15 @@ export function DemandBars({ demand, previous }: Props) {
         const shown = value(type);
         const move = trend(type);
         return (
-          <div
+          <button
             key={type}
+            type="button"
+            aria-expanded={open === type}
+            onClick={() => onOpen?.(type)}
             className={`demand-bar demand-${type}`}
             data-testid={`demand-${type}`}
             data-trend={move}
-            title={`${t(`demand.hint.${type}`)} — ${t(`demand.trend.${move}`)}`}
+            title={`${t(`demand.hint.${type}`)} — ${t(`demand.trend.${move}`)}. ${t('demand.why.click')}`}
           >
             <span className="demand-label">{t(`demand.type.${type}`)}</span>
             <span
@@ -74,7 +80,7 @@ export function DemandBars({ demand, previous }: Props) {
             <span className={`demand-trend ${move}`} aria-hidden="true">
               {ARROW[move]}
             </span>
-          </div>
+          </button>
         );
       })}
     </div>

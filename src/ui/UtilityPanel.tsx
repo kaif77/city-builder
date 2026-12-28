@@ -23,6 +23,8 @@ interface Props {
   money: number | null;
   /** Plants built but with no street within one tile, so they cannot run yet. */
   waitingForRoad: number;
+  /** Fly to the first of them. */
+  onShowWaiting?: () => void;
   liveLabel: string;
   liveAllowed: boolean | null;
   formatMoney: (value: number) => string;
@@ -57,6 +59,7 @@ export function UtilityPanel({
   unlocked,
   money,
   waitingForRoad,
+  onShowWaiting,
   liveLabel,
   liveAllowed,
   formatMoney,
@@ -215,7 +218,10 @@ export function UtilityPanel({
       </p>
       {waitingForRoad > 0 ? (
         <p className="terrain-live bad" data-testid="utility-waiting-road">
-          {t('utility.waitingRoad', { n: waitingForRoad })}
+          {t('utility.waitingRoad', { n: waitingForRoad })}{' '}
+          <button type="button" data-testid="utility-waiting-show" onClick={onShowWaiting}>
+            {t('common.show')}
+          </button>
         </p>
       ) : null}
       <div id="utility-help" className="place-help" data-testid="utility-help" hidden={!helpOpen}>

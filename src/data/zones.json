@@ -2,6 +2,7 @@
   "maxDepthCells": 4,
   "maxSlopePercent": 35,
   "costPerCell": 0,
+  "zoneNeeds": { "_note": "Play-test 20k (38): how many tiles one plot takes on average, for the estimate of what a brush stroke will want.", "tilesPerLot": 5 },
   "requiresUtilities": false,
   "types": [
     {

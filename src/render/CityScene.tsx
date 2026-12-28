@@ -210,6 +210,9 @@ interface Rig {
   yaw: number;
 }
 
+/** Blue is what a building serves, orange its smoke, green the ground it may stand on. */
+const AREA_COLORS = { reach: 0x3d8fd1, smoke: 0xc0662a, spots: 0x52ff8a } as const;
+const AREA_OPACITY = { reach: 0.3, smoke: 0.4, spots: 0.5 } as const;
 const SCENERY_COLORS: Record<string, [number, number]> = {
   'fishing-shed': [0x8c6b4f, 0x5b4636],
   'stone-barn': [0xb7ab95, 0x7a3d2c],
@@ -1609,8 +1612,8 @@ export function CityScene(props: Props) {
     localGrid.renderOrder = 4;
     localGrid.visible = false;
     // What the building in hand would reach, and the smoke it would make (play-test 9, 18, 99).
-    const areaMeshes = (['reach', 'smoke'] as const).map((kind) => {
-      const material = new THREE.MeshBasicMaterial({ color: kind === 'reach' ? 0x3d8fd1 : 0xc0662a, transparent: true, opacity: kind === 'reach' ? 0.3 : 0.4, depthWrite: false, depthTest: false });
+    const areaMeshes = (['reach', 'smoke', 'spots'] as const).map((kind) => {
+      const material = new THREE.MeshBasicMaterial({ color: AREA_COLORS[kind], transparent: true, opacity: AREA_OPACITY[kind], depthWrite: false, depthTest: false });
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.renderOrder = kind === 'reach' ? 3 : 4;
       mesh.visible = false;
@@ -2372,7 +2375,7 @@ export function CityScene(props: Props) {
           goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
           return;
         }
-        const pinned = pin ? world.buildingById(pin.buildingId) : null;
+        const pinned = pin ? (pin.plantId ? world.utilities.find((record) => record.id === pin.plantId) : world.buildingById(pin.buildingId)) : null;
         const tile = pinned ? pinned.cells[0] : tileAt(event.clientX, event.clientY);
         if (tile) propsRef.current.onTileClick(tile, readMods(event));
         return;

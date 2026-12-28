@@ -12,6 +12,9 @@ import { BREAK_MARK, UTILITY_MARK } from './utilityIcons';
  * a glance from far away and house by house from near.
  * A broken road that cuts buildings off has a red pin of its own over the hole (owner request 2026-12-28).
  */
+/** High enough to clear the roof of any plant. */
+const PLANT_TOP_METERS = 14;
+
 export type PinKind = UtilityCategoryId | 'break';
 export interface SupplyPin {
   kind: PinKind;
@@ -22,6 +25,8 @@ export interface SupplyPin {
   count: number;
   /** One building the pin stands for: what a click opens. */
   buildingId: string;
+  /** Set when the pin stands over a plant that has no road: what a click opens instead. */
+  plantId?: string;
 }
 
 /** The first thing to fix for one building, in the checklist's order. */
@@ -38,7 +43,11 @@ export function pinCell(zoom: number): number {
 export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: number): SupplyPin[] {
   const wanted = new Set(report.attention);
   const groups = new Map<string, { pin: SupplyPin; sumX: number; sumZ: number }>();
-  if (wanted.size === 0) return [];
+  // A finished plant or dam with no road stands still, and only a pin says so on the map (play-test 45, 49, 75).
+  const idle: SupplyPin[] = world.utilities.filter((record) => record.state === 'waitingRoad').map((record) => ({
+    kind: 'break', x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id,
+  }));
+  if (wanted.size === 0) return idle;
   const gaps = supplyGaps(world);
   const breaks = new Map<string, SupplyPin>();
   for (const building of world.buildings) {
@@ -64,7 +73,7 @@ export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: num
       groups.set(key, { pin: { kind, x, z, top, count: 1, buildingId: building.id }, sumX: x, sumZ: z });
     }
   }
-  return [...[...groups.values()].map(({ pin, sumX, sumZ }) => ({ ...pin, x: sumX / pin.count, z: sumZ / pin.count })), ...breaks.values()];
+  return [...[...groups.values()].map(({ pin, sumX, sumZ }) => ({ ...pin, x: sumX / pin.count, z: sumZ / pin.count })), ...breaks.values(), ...idle];
 }
 
 /** The number on a joined pin. Few different texts, so few textures are ever made. */

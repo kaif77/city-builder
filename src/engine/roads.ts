@@ -2122,10 +2122,14 @@ export function planRoadShape(
       }
     }
   }
-  if (alongGround && drawn && !options.snapAngle) {
-    // A pencil road or an arc joins the same way: each end looks one tile on, the way the line is heading there.
+  const corner = options.shape === 'straight' ? cornerTile(startTile, endTile) : null;
+  const slanted = !drawn && startTile.x !== endTile.x && startTile.z !== endTile.z;
+  if (alongGround && (drawn || slanted) && !options.snapAngle) {
+    // A pencil road, an arc, an L or a free line joins the same way: each end looks one tile on, the way the
+    // line is heading there.
     const pencil = options.shape === 'curve' && options.trail && options.trail.length > 1 ? options.trail : null;
-    const inner = pencil ?? [startTile, ...(options.arcMid ? [options.arcMid] : []), endTile];
+    const bend = options.arcMid ?? corner;
+    const inner = pencil ?? [startTile, ...(bend ? [bend] : []), endTile];
     const look = (tile: TileCoord, back: TileCoord) => {
       const dx = tile.x - back.x;
       const dz = tile.z - back.z;
@@ -2146,6 +2150,44 @@ export function planRoadShape(
   const drawnPlan = planDrawnShape(world, typeId, startTile, endTile, options);
   if (drawnPlan.allowed || !MERGE_REASONS.has(drawnPlan.reasonKey ?? '')) return drawnPlan;
   return planMerged(world, typeId, startTile, endTile, options) ?? drawnPlan;
+}
+
+/**
+ * An end of a drawn road that stops just short of another road without joining it (play-test 20k: 96): the
+ * end's tile and how many empty tiles are left to it. Null when both ends join, or nothing is near.
+ */
+export function looseRoadEnd(world: TerrainWorld, plan: RoadPlan, startTile: TileCoord, endTile: TileCoord, options: RoadShapeOptions): { tile: TileCoord; gap: number } | null {
+  if (!plan.allowed || plan.noop) return null;
+  const type = roadType(plan.typeId);
+  if (!type) return null;
+  const own = new Set(plan.tiles.map((cell) => world.cellIndex(cell.x, cell.z)));
+  const isRoad = (cell: TileCoord) => world.inBounds(cell.x, cell.z) && world.roadCells.has(world.cellIndex(cell.x, cell.z));
+  const lines = drawnLines(type, startTile, endTile, options);
+  if (lines.length === 0) return null;
+  const ends = [
+    { tile: endTile, line: lines[lines.length - 1], t: 1, sign: 1 },
+    { tile: startTile, line: lines[0], t: 0, sign: -1 },
+  ];
+  for (const { tile, line, t, sign } of ends) {
+    const at = t === 1 ? line.b : line.a;
+    // Joined already: the new road shares a tile with an old one right here.
+    const joined = plan.tiles.some((cell) => Math.abs(cell.x - tile.x) <= 1 && Math.abs(cell.z - tile.z) <= 1 && isRoad(cell));
+    if (joined || isRoad(tile)) continue;
+    const way = directionAlong(line, t);
+    let gap = 0;
+    let previous = -1;
+    for (let step = 0.5; step <= roadsData.snap.looseEndTiles + type.widthCells + 1; step += 0.5) {
+      const cell = { x: Math.floor((at.x + way.x * sign * step * CELL_METERS) / CELL_METERS), z: Math.floor((at.z + way.z * sign * step * CELL_METERS) / CELL_METERS) };
+      if (!world.inBounds(cell.x, cell.z)) break;
+      const index = world.cellIndex(cell.x, cell.z);
+      if (index === previous || own.has(index)) continue;
+      previous = index;
+      if (isRoad(cell)) return { tile, gap };
+      gap += 1;
+      if (gap > roadsData.snap.looseEndTiles) break;
+    }
+  }
+  return null;
 }
 
 /** The refusals a bent route can solve: too flat, too close, or running over a road beside the crossing. */
@@ -2460,6 +2502,7 @@ export function previewRoad(
       deckMeters: plan.deckMeters,
       structureSpanMeters: plan.structureSpanMeters,
       bridgeStyle: plan.bridgeStyle,
+      looseEnd: dragging && options.dragStart ? looseRoadEnd(world, plan, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle) }) : null,
     },
   };
 }

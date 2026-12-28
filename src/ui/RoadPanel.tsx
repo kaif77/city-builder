@@ -263,12 +263,11 @@ export function RoadPanel({
                       data-locked={!open}
                       title={tooltip(type, open)}
                       onClick={() => {
-                        if (armed && selected === type.id) {
-                          setRePicked(type.id);
-                          return;
+                        if (armed && selected === type.id) setRePicked(type.id);
+                        else {
+                          setRePicked(null);
+                          onPick(type);
                         }
-                        setRePicked(null);
-                        onPick(type);
                         // On a small screen the open panel hides the ground you are about to draw on,
                         // so it folds away once a road is chosen; the chevron opens it again.
                         if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px), (max-height: 800px)').matches) {

@@ -39,6 +39,12 @@ export interface ChecklistRow {
   short: number;
   /** The broken road that cuts off the most buildings, and how many it cuts off. */
   broken: { gap: RoadGap; buildings: number } | null;
+  /** Finished plants of this kind that stand still because no road touches them. */
+  waiting: UtilityRecord[];
+  /** What is already being built: how much it will add, and the days until all of it runs. */
+  coming: { output: number; days: number } | null;
+  /** What is being built closes the whole gap, so there is nothing more to buy. */
+  covered: boolean;
 }
 
 export interface Checklist {
@@ -59,13 +65,21 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
   };
   let nextSet = false;
   const rows = CHECKLIST_ORDER.map((kind) => {
-    const next = !nextSet && missing[kind] > 0;
-    if (next) nextSet = true;
     const supply = kind === 'garbage' ? report.garbage.capacity : report[kind].supply;
     const demand = kind === 'garbage' ? report.garbage.produced : report[kind].demand;
-    return { kind, missing: missing[kind], next, supply, demand, short: Math.max(0, demand - supply), broken: missing[kind] > 0 ? worstGap(world, kind) : null };
+    const short = Math.max(0, demand - supply);
+    const plants = world.utilities.filter((record) => record.categoryId === kind);
+    const waiting = plants.filter((record) => record.state === 'waitingRoad');
+    const rising = plants.filter((record) => record.state === 'constructing');
+    const coming = rising.length > 0
+      ? { output: rising.reduce((sum, record) => sum + (utilityCard(record.cardId)?.output ?? 0), 0), days: Math.max(...rising.map((record) => record.daysLeft)) }
+      : null;
+    const covered = short > 0 && coming !== null && coming.output >= short;
+    const next = !nextSet && (missing[kind] > 0 || waiting.length > 0) && !covered;
+    if (next) nextSet = true;
+    return { kind, missing: missing[kind], next, supply, demand, short, broken: missing[kind] > 0 ? worstGap(world, kind) : null, waiting, coming, covered };
   });
-  return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: !nextSet };
+  return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: rows.every((row) => row.missing === 0 && row.waiting.length === 0) };
 }
 
 /** Whole numbers when they are big, one decimal when they are small: "3.9 of 4", "112 of 240". */
@@ -252,6 +266,8 @@ export interface PlantInfo {
   nameKey: string;
   kind: UtilityCategoryId;
   state: UtilityRecord['state'];
+  /** Days until it is finished; 0 once it stands. */
+  daysLeft: number;
   /** What this plant is rated for (MW, K m³/day or t/day). */
   output: number;
   /** What every plant of this kind makes and what the city asks for. */
@@ -279,6 +295,7 @@ export function plantInfo(world: TerrainWorld, record: UtilityRecord): PlantInfo
     nameKey: record.nameKey,
     kind: record.categoryId,
     state: record.state,
+    daysLeft: record.daysLeft,
     output: card.output,
     citySupply: kindReport ? kindReport.supply : report.garbage.capacity,
     cityDemand: kindReport ? kindReport.demand : report.garbage.produced,
