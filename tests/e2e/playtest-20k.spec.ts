@@ -750,3 +750,13 @@ test.describe('group 7: messages and City talk', () => {
     });
   }
 });
+
+test('from Parks, the other service tabs open too, and the bar follows', async ({ page }) => {
+  await startCity(page, { mode: 'classic', path: '/?quality=low' });
+  await page.keyboard.press('k');
+  await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('service-tab-health').click();
+  await expect(page.getByTestId('service-tab-health')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('service-card-park')).toHaveCount(0);
+});

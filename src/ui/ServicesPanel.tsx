@@ -118,6 +118,7 @@ export function ServicesPanel({
   const def = serviceDef(serviceId);
   const cards = SERVICE_CARDS.filter((card) => card.serviceId === serviceId);
   const summary = report.byService[serviceId];
+  const rising = records.filter((record) => record.serviceId === serviceId && record.daysLeft > 0).length;
   const placed = records.filter((record) => record.serviceId === serviceId);
   const trouble = placed.filter((record) => ['noRoad', 'noPower', 'noWater'].includes(report.byBuilding[record.id]?.blocked ?? 'ok')).length;
 
@@ -275,6 +276,7 @@ export function ServicesPanel({
                 served: summary.served,
                 uncovered: summary.uncovered,
               })}
+          {rising > 0 ? ` · ${t('service.rising', { n: rising })}` : null}
         </p>
       ) : null}
 

@@ -96,6 +96,16 @@ describe('the Services panel (P-6.2)', () => {
     expect(onSwitch).toHaveBeenCalledWith('s1');
   });
 
+  it('says how many are still being built, so "0 working" is not a riddle (play-test 20k, fair play)', () => {
+    const world = worldWithPark();
+    const { rerender } = render(<ServicesPanel {...panelProps(world)} />);
+    expect(screen.getByTestId('service-summary').textContent).not.toContain('being built');
+    world.services[0].daysLeft = 2;
+    rerender(<ServicesPanel {...panelProps(world)} />);
+    expect(screen.getByTestId('service-summary').textContent).toContain('0 working');
+    expect(screen.getByTestId('service-summary').textContent).toContain('1 still being built');
+  });
+
   it('keeps the list of buildings shut until asked, and says on the button when one is not working', () => {
     const world = worldWithPark();
     render(<ServicesPanel {...panelProps(world)} />);

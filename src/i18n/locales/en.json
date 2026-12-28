@@ -2322,6 +2322,7 @@
     "served": "Covers {served} of {capacity}",
     "none": "No building of this service yet. Nothing is covered.",
     "summary": "{buildings} built, {operating} working · covers {served} people · {uncovered} not covered",
+    "rising": "{n} still being built",
     "switchOff": "Switch off",
     "switchOn": "Switch on",
     "closePark": "Close as a memorial park",

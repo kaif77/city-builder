@@ -2989,6 +2989,8 @@ export function GameScreen({
   const chooseService = useCallback(
     (id: ServiceId) => {
       setServiceTab(id);
+      // The Parks button opens this panel on parks only: another tab belongs to Services, so the bar follows.
+      setOpenPanel((current) => (current === 'parks' && id !== 'parks' ? 'services' : current));
       serviceCardRef.current = null;
       setServiceCardId(null);
       setArmedTool(null);
