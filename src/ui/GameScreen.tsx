@@ -1412,6 +1412,11 @@ export function GameScreen({
     audio.setMusicScene(musicSceneFor(stats.population, clock.minute));
   }, [stats.population, clock.minute]);
 
+  // Once the clock has run, a later pause is the player's own, and building must not end it.
+  useEffect(() => {
+    if (clock.speed > 0) waitingRef.current = false;
+  }, [clock.speed]);
+
   // day-night.md §6: the city-air filter drops after dusk.
   useEffect(() => {
     audio.setAmbienceTone(ambienceToneFor(isNightMinute(clock.minute)));
@@ -6468,6 +6473,8 @@ export function GameScreen({
               aria-pressed={clock.speed === button.speed}
               data-testid={button.testId}
               onClick={() => {
+                // The player chose: a pause pressed by hand is kept, also in a city that has not begun.
+                waitingRef.current = false;
                 setClock((current) => setSpeed(current, button.speed));
                 if (button.speed >= 2) noteTutorial('speed');
               }}

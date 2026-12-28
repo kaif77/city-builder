@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 export interface CityOptions {
+  /** Leave the clock as a new city has it: standing still until something is built. */
+  waiting?: boolean;
   map?: string;
   mode?: 'sandbox' | 'classic' | 'tough';
   name?: string;
@@ -30,6 +32,8 @@ export async function startCity(page: Page, options: CityOptions = {}) {
   await page.getByTestId('wizard-build').click();
   await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
+  // A new city waits for its first building (play-test 1). These tests are about a running city, unless they say so.
+  if (!options.waiting) await page.getByTestId('speed-1').click();
   // Let the first frames draw the chunks.
   await page.waitForFunction(() => Boolean((window as unknown as { __terra?: unknown }).__terra));
   // Record the city's own roads (C-2.6: a new city starts with one from the map's entrance), so a

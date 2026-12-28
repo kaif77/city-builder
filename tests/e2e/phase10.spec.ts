@@ -88,9 +88,9 @@ test.describe('Phase 10 — disasters', () => {
 
     // Fire armed, the panel put away (the tool stays in hand), then a click on the home: the alert
     // card appears and offers Show and Pause.
-    await centerOn(page, homes[0].x, homes[0].z, 260, 0.08);
+    await centerOn(page, homes[0].x, homes[0].z, 260, 0.36);
+    // Closing a panel puts its tool away (play-test 84), so the panel stays open and the home lies above it.
     await page.getByTestId('disaster-card-fire').click();
-    await page.getByTestId('panel-close').click();
     const point = await cellPoint(page, homes[0].x, homes[0].z);
     await page.mouse.click(point.x, point.y);
     await expect(page.getByTestId('disaster-alert')).toBeVisible();
@@ -119,9 +119,9 @@ test.describe('Phase 10 — disasters', () => {
     expect(homes.length).toBeGreaterThanOrEqual(2);
 
     await page.getByTestId('rail-disasters').click();
-    await centerOn(page, homes[0].x, homes[0].z, 260, 0.08);
+    await centerOn(page, homes[0].x, homes[0].z, 260, 0.36);
+    // Closing a panel puts its tool away (play-test 84), so the panel stays open and the home lies above it.
     await page.getByTestId('disaster-card-earthquake').click();
-    await page.getByTestId('panel-close').click();
     const point = await cellPoint(page, homes[0].x, homes[0].z);
     await page.mouse.click(point.x, point.y);
     await expect(page.getByTestId('disaster-alert-title')).toContainText('Earthquake');

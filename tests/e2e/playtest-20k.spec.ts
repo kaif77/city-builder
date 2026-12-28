@@ -347,7 +347,7 @@ async function streetOfHomes(page: Page, at: { x: number; z: number }, count: nu
 test.describe('group 4: fewer clicks, steady panels, messages', () => {
   test('a new city waits for the first thing the player builds; the guide shows, skips and asks before it hides (1, 3, 4)', async ({ page }) => {
     const errors = collectErrors(page);
-    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await startCity(page, { mode: 'classic', path: '/?quality=low', waiting: true });
     await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
     const time = await page.getByTestId('clock-value').textContent();
     const camera = () => page.evaluate(() => JSON.stringify((window as any).__terra.camera()));
@@ -394,13 +394,15 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
 
   test('a bulldozer box asks once, counts the people, leaves the street, and undoes in one step (25, 102, 112)', async ({ page }) => {
     const errors = collectErrors(page);
-    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await startCity(page, { mode: 'classic', path: '/?quality=low', waiting: true });
+    // A pause pressed by hand in a city that has not begun is the player's: building does not end it.
+    await page.getByTestId('speed-pause').click();
     const at = await idleTurbine(page);
     const row = { x: at.x - 4, z: at.z - 3 };
     await drawStreet(page, row, { x: row.x + 8, z: row.z });
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
-    await page.getByTestId('speed-pause').click();
+    await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
     await streetOfHomes(page, { x: row.x + 1, z: row.z - 1 }, 5);
     const state = () => page.evaluate(() => { const w = (window as any).__terra.world; return { homes: w.buildings.length, people: w.population, roads: w.roadCells.size }; });
     const before = await state();

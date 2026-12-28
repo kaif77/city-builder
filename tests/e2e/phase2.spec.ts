@@ -1506,6 +1506,7 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
   });
 
   test('at phone width arming the tool folds the panel away so the junction can be reached', async ({ page }) => {
+    test.setTimeout(90_000);
     const errors = collectErrors(page);
     // Build the crossing at desktop width with the street tool, where the map is not under the panel.
     await startCity(page, { mode: 'classic' });

@@ -2,14 +2,21 @@
 
 Groups 1 to 7 are built and committed on the local branch `fix-play-test-20k` (group 5 `a5ed21d`, group 6 `99d6d4b`, group 7 `279b75e`). All are unreviewed. The FINISH steps are not done.
 
-## 1. Browser tests: not finished
-The full run (one worker) was still going, at about test 60 of 284. Failures so far, not yet looked into except where noted:
-- `improvement-plan.spec.ts:129` people walk the pavements: known, fails on old commits too.
-- `p36-hunt.spec.ts:63`: 0 zones where 30 or more were expected.
-- `p36-hunt.spec.ts:135` (phone): the toast stayed on "Graphics lowered to Medium" and never said "placed".
-- `phase10.spec.ts:74` and `:114`: cause not read yet.
-The Mac was also running the fair play-test, so rerun each one alone before calling it a bug.
-Also to rerun: `phase7.spec.ts:386` and `:448` at 375 px, and `cityBudget.test.ts` when the Mac is quiet.
+## 1. Browser tests: run once, failures still open (2026-12-29)
+Full run on the group 7 build, one worker: 238 passed, 28 failed, 18 skipped. The Mac was also running the fair play-test for part of it.
+
+Then the group 4 session handed over a real bug fix, now in: in a new city, pausing by hand and then building started the clock again (`GameScreen.tsx`, `waitingRef`). Its test changes came with it (`startCity` starts the clock unless `waiting: true`).
+After the fix, on a new build, these pass: `p36-hunt:63`, `p36-hunt:135`, the bulldozer box test in `playtest-20k`.
+
+Failed in the full run and NOT rerun since the fix (it may have mended some):
+- `phase2:1508` (the other session: times out even with 90 s)
+- `phase3:96, 170, 277, 332, 428, 458, 530, 659, 767, 807, 878, 1152`
+- `phase4:216`, `phase6:379, 548, 727, 898, 1079`, `phase7:448`, `supply:239`
+- `phase10:74, 114` (the other session: the click still raises no alert, cause not found)
+- `playtest-20k:430` (refused road: no refusal message appeared; compare with finding 5 below, it may be the same bug)
+Still fails after the fix: `playtest-20k:348`. The other session says the camera returns within a rounding error, so compare rounded numbers.
+Fails on old builds too: `improvement-plan:129`.
+Also to rerun: `cityBudget.test.ts` when the Mac is quiet. The unit tests were not rerun after the clock fix; `tsc -b`, lint and the build are clean.
 
 ## 2. Fair play-test: 724 residents of 5,000, day 8
 City "Amber Reach": Green Valley, Classic, Casual, 128 x 128. Money 37,156, approval 30 %. Real clicks only.

@@ -517,6 +517,8 @@ test.describe('Phase 6 — services', () => {
     // A fire in the first home: the alert names it and offers to fly there. Since Phase 8 the feed
     // is the one place a fire is announced (owner answer 2026-11-18), so the card carries Show and
     // there is no second toast for the same fire.
+    // The city is paused, so the fire house's own message waits to be read (play-test 126): close it first.
+    if (await page.getByTestId('toast-close').count()) await page.getByTestId('toast-close').click();
     const lit = await page.evaluate(() =>
       (window as unknown as { __terraFires: { ignite: (id: string) => boolean } }).__terraFires.ignite('fire-h0'),
     );
