@@ -1087,7 +1087,7 @@ export function CityScene(props: Props) {
     const syncLandmarks = () => {
       if (landmarkVersion === world.landmarkRevision) return;
       landmarkVersion = world.landmarkRevision;
-      noteRises(landmarkRise, world.landmarks, landmarkMesh.geometry);
+      noteRises(landmarkRise, world.landmarks.map((record) => ({ ...record, daysLeft: record.left })), landmarkMesh.geometry);
       landmarkMesh.geometry.dispose();
       landmarkMesh.geometry = toGeometry(buildLandmarkMesh(world));
       needsDraw = true;

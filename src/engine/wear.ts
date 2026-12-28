@@ -55,7 +55,8 @@ export function workloadOf(world: TerrainWorld, kind: UtilityCategoryId): { shar
   const step = WEAR.use.find((item) => share >= item.from)!;
   return { share, rate: step.rate, id: step.id };
 }
-const ownRate = (record: UtilityRecord) => 1 + (ownShare(record.id) * 2 - 1) * WEAR.spread;
+/** A carefully built plant wears more slowly for good. */
+const ownRate = (record: UtilityRecord) => (1 + (ownShare(record.id) * 2 - 1) * WEAR.spread) * (record.speed === 'careful' ? BUILDERS.careful.wear : 1);
 
 /** Days until this plant reaches its next condition at today's use; null when nothing wears here. */
 export function daysToNext(world: TerrainWorld, record: UtilityRecord): number | null {

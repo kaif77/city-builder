@@ -7230,6 +7230,15 @@ button.demand-bar[aria-expanded='true'] {
 }
 
 /* The date and the calendar. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  /* On a small laptop the bar stays one line: a second one would cover the map's top edge. */
+  .topbar .date-button [data-testid='day'] {
+    display: none;
+  }
+  .topbar {
+    gap: 0.08rem;
+  }
+}
 .date-button {
   display: flex;
   gap: 0.4rem;

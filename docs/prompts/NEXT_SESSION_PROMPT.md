@@ -5,8 +5,8 @@ Paste `docs/prompts/build-approved-designs.md` (everything below its line) into 
 - **Branch:** `build-approved-designs`, from `fix-play-test-20k`. Nothing is pushed. Both are unreviewed.
 - **Done:** part 1 (speed); the added request, who a service building would cover (1b); part 2 (seasons); part 3 (city needs, growth pace);
   part 4 (more care, wear, city decisions, neighbourhoods);
-  part 5 (builder teams, the base).
-- **Next:** part 6, builder teams, the choices (`docs/plans/builder-teams.md`, step 2; `docs/specs/builder-teams.md`).
+  part 5 (builder teams, the base); part 6 (builder teams, the choices).
+- **Next:** part 7, builder teams, the pure fun (`docs/plans/builder-teams.md`, step 3; `docs/specs/builder-teams.md`).
 - **Choices to confirm:** the table at the top of `docs/DECISIONS.md`.
 - **Speed must stay:** `npm run test:speed`, and `scripts/speed/browser.mjs ... --check` (see `docs/reviews/speed-baseline.md`).
 - **Open from before:** "people walk the pavements near the camera" (`improvement-plan.spec.ts:129`) fails since before the repairs. Real phones, Safari,

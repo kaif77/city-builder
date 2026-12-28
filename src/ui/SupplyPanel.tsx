@@ -34,6 +34,8 @@ interface Props {
   notes?: Sentence[];
   /** The condition of the plant on show, with repair and replace. */
   plantCare?: ReactNode;
+  /** The builders' choices, and who built it. */
+  extra?: ReactNode;
   /** Fly to a finished plant that waits for a road, with its card open. */
   onShowPlant?: (plant: UtilityRecord) => void;
   /** What the weather does to the power need, today or tomorrow. */
@@ -48,7 +50,7 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, notes = [], plantCare = null, onShowSmoke, onShowPlant, weather }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, notes = [], plantCare = null, extra = null, onShowSmoke, onShowPlant, weather }: Props) {
   const { t } = useTranslation();
   /** A row is in trouble when buildings go without or a finished plant stands still. */
   const bad = (row: ChecklistRow) => row.missing > 0 || row.waiting.length > 0;
@@ -273,6 +275,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
         </>
       ) : null}
 
+      {view.kind !== 'checklist' ? extra : null}
       {view.kind !== 'checklist' ? (
         <div className="panel-actions">
           <button type="button" onClick={() => onShow(view.kind === 'plant' ? view.info.kind : firstMissing(view.info))} data-testid="supply-show">

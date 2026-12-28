@@ -10,6 +10,7 @@
  * Every number is in `src/data/tourism.json` → `tourBuses`.
  */
 import tourismData from '../data/tourism.json';
+import { standing } from './landmarks';
 import { carRoad, neighboursOf, roadPath } from './roadWalk';
 import { roadBesideCells } from './services';
 import { type TerrainWorld } from './world';
@@ -79,7 +80,7 @@ function outAndBack(world: TerrainWorld, start: number): number[] | null {
 export function tourRoute(world: TerrainWorld): TourRoute | null {
   if (!tourismOn(world)) return null;
   const visits: number[] = [];
-  for (const record of world.landmarks) {
+  for (const record of standing(world)) {
     const cell = visitCell(world, record);
     if (cell === null || visits.includes(cell)) continue;
     visits.push(cell);

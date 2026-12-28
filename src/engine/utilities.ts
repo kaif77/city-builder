@@ -11,8 +11,9 @@ import waterData from '../data/water.json';
 import type { Command } from './commands';
 import { streetCellsOf } from './access';
 import { fundingShare } from './funding';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
 import { buildRefusal } from './ladder';
-import { advanceWork, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, type Work } from './builders';
+import { advanceWork, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, workRate, type Work } from './builders';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
@@ -86,7 +87,7 @@ export const POWER_LINE_TOOL = 'powerLine';
 
 export type UtilityState = 'constructing' | 'waitingRoad' | 'running' | 'broken';
 
-export interface UtilityRecord {
+export interface UtilityRecord extends BuiltWith {
   id: string;
   cardId: string;
   categoryId: UtilityCategoryId;
@@ -413,9 +414,9 @@ export function advanceUtilities(world: TerrainWorld, days: number): UtilityReco
   for (const record of world.utilities) {
     if (record.state === 'constructing') {
       if (waitsForTeam(world, record.id)) continue;
-      record.daysLeft = Math.max(0, record.daysLeft - days);
+      record.daysLeft = Math.max(0, record.daysLeft - days * workRate(world, record));
       if (record.daysLeft > 0) continue;
-      jobDone(world, record.id);
+      jobDone(world, record.id, record);
       record.state = roadNear(world, record.cells) ? 'running' : 'waitingRoad';
       finished.push(record);
       world.touchUtilities();
@@ -1700,6 +1701,7 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
       stored: Number.isFinite(Number(item.stored)) ? Number(item.stored) : 0,
     };
     record.wear = Number.isFinite(Number(item.wear ?? NaN)) ? Math.max(0, Number(item.wear)) : oldSaveWear(record.id);
+    Object.assign(record, savedBuiltWith(item));
     const work = savedWork(item.work);
     if (work && state !== 'constructing') record.work = work;
     world.utilities.push(record);

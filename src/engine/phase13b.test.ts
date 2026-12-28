@@ -56,6 +56,12 @@ import { applyMigrations } from '../save/migrations';
 import { CURRENT_SAVE_VERSION, createSave } from '../save/schema';
 import { flatWorld } from '../test/worlds';
 
+/** The landmark's own rules; as a big project it is tested in buildersChoices.test.ts. */
+const noTeams = () => {
+  const world = flatWorld();
+  world.builders.on = false;
+  return world;
+};
 const options = { mode: 'classic' as const, money: 100000 };
 
 describe('P-13.4 decor', () => {
@@ -169,7 +175,7 @@ describe('P-13.3 landmarks', () => {
   });
 
   it('is refused below its population gate and builds once', () => {
-    const world = flatWorld();
+    const world = noTeams();
     const locked = planLandmark(world, 'monument', { x: 4, z: 4 }, { ...options, residents: 5999 })!;
     expect(locked.reasonKey).toBe('msg.lock.population');
     const plan = planLandmark(world, 'monument', { x: 4, z: 4 }, { ...options, residents: 6000 })!;
@@ -181,7 +187,7 @@ describe('P-13.3 landmarks', () => {
   });
 
   it('displaces a prop under it, refunds it, and undo puts it back', () => {
-    const world = flatWorld();
+    const world = noTeams();
     const prop = planDecorPlacement(world, DECOR_CARDS[0].id, { x: 5, z: 5 }, options)!;
     decorCommand(world, prop)!.do();
     const afterProp = world.treasury ?? 0;
@@ -199,7 +205,7 @@ describe('P-13.3 landmarks', () => {
   });
 
   it('gives its approval, shop income and land value', () => {
-    const world = flatWorld();
+    const world = noTeams();
     const depot = planLandmark(world, 'depot', { x: 4, z: 4 }, { ...options, residents: 12000 })!;
     landmarkCommand(world, depot, 1)!.do();
     expect(landmarkShopFactor(world)).toBeCloseTo(1.1);
@@ -463,7 +469,7 @@ describe('P-13.4 the hover preview covers the three new tools', () => {
   });
 
   it('shows a landmark footprint and its population gate', () => {
-    const world = flatWorld();
+    const world = noTeams();
     const card = LANDMARK_CARDS[0];
     const locked = previewForTool(LANDMARK_TOOL, { x: 4, z: 4 }, world, {
       landmarkCardId: card.id,

@@ -10,7 +10,7 @@ const TOP_METERS = 12;
 export function sitePins(world: TerrainWorld): SupplyPin[] {
   if (!buildersOn(world)) return [];
   return jobsOf(world).map((job) => {
-    const done = Math.min(RING_STEPS - 1, Math.max(0, Math.floor((1 - job.left / Math.max(0.01, job.total)) * RING_STEPS)));
+    const done = Math.min(RING_STEPS - 1, Math.max(0, Math.floor(job.done * RING_STEPS)));
     return {
       kind: waitsForTeam(world, job.id) ? 'wait' : (`work-${done}` as const),
       x: job.x, z: job.z, top: world.cellHeight(Math.floor(job.x), Math.floor(job.z)) + TOP_METERS, count: 1, buildingId: '', siteId: job.id,

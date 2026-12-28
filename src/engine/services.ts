@@ -2,8 +2,9 @@ import servicesData from '../data/services.json';
 import balance from '../data/balance.json';
 import { fundingShare, type FundingLevels } from './funding';
 import { streetCellsOf } from './access';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
 import { buildRefusal } from './ladder';
-import { advanceWork, buildersOn, BUILDERS, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, yardRefusal, type Work } from './builders';
+import { advanceWork, buildersOn, BUILDERS, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, workRate, yardRefusal, type Work } from './builders';
 import { cityPolicyPercent } from './policies';
 import type { Command } from './commands';
 import { ROAD_NONE, solveUtilities, utilityCard } from './utilities';
@@ -96,7 +97,7 @@ export function serviceCards(serviceId: string | null | undefined): ServiceCard[
 }
 
 /** A placed service building. P-6.2 keeps these in the world and the save; today they are passed in. */
-export interface ServiceRecord {
+export interface ServiceRecord extends BuiltWith {
   id: string;
   cardId: string;
   serviceId: ServiceId;
@@ -1149,9 +1150,9 @@ export function advanceServiceDays(world: TerrainWorld, days: number): ServiceRe
   syncBuilders(world);
   for (const record of world.services) {
     if (record.daysLeft <= 0 || waitsForTeam(world, record.id)) continue;
-    record.daysLeft = Math.max(0, record.daysLeft - days);
+    record.daysLeft = Math.max(0, record.daysLeft - days * workRate(world, record));
     if (record.daysLeft === 0) {
-      jobDone(world, record.id);
+      jobDone(world, record.id, record);
       finished.push(record);
     }
     world.touchServices();
@@ -1368,6 +1369,7 @@ export function applySavedServices(world: TerrainWorld, saved: unknown): void {
     const plots = Number(item.plotsUsed);
     if (Number.isFinite(plots) && plots > 0) record.plotsUsed = Math.round(plots);
     if (item.closedAsPark === true) record.closedAsPark = true;
+    Object.assign(record, savedBuiltWith(item));
     const work = savedWork(item.work);
     if (work && record.daysLeft === 0) record.work = work;
     const number = Number(String(record.id).replace(/^s/, ''));

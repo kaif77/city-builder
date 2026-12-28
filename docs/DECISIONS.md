@@ -56,6 +56,14 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 5 | Teams in older cities | On, with the teams they have earned. Sites already begun are finished without a team. | "Old cities load without stopping work already begun." The Builders panel can switch teams off. | `builders.ts → applySavedBuilders` |
 | 5 | Landmarks | Still stand at once; they become big projects in part 6. | One change instead of two. | part 6 |
 | 5 | Truck and small workers | Come with part 7, where they can be clicked. | They are drawn once, with their jokes. | part 7 |
+| 6 | Until when can the speed be chosen? | Until a quarter of the work is done. | The choice sits on the building's card, after placing; a second question before every click would slow building down. | `builders.json → speed.chooseUntil` |
+| 6 | How much is "+1 land value close by", and its limit? | Within 3 tiles, at most +3 on any spot. | The plan asks for a limit, like parks have. | `builders.json → careful` |
+| 6 | An addition: "build with care unless I choose otherwise" | A tick box in the Builders panel, off. | Saves a click for every building. | Builders panel |
+| 6 | How do stars count with two teams, and on big projects? | With two teams the better one's stars count. On a big project each star saves a thirtieth, so three teams with 3 stars save 30 %. | Otherwise two good teams would always hit the limit of a third. | `builders.ts → workRate` |
+| 6 | Three teams are not free at once | They come one by one and hold their place; work starts with the third. | Otherwise a busy city could never begin a landmark. | `builders.ts → syncBuilders` |
+| 6 | What does an unfinished landmark bring? | Nothing: no approval, land value, visitors or tour bus. | It is a building site. | `landmarks.ts → standing` |
+| 6 | Do all five landmarks count as big projects? | Yes, the small monument too. | The plan says "a landmark". It now needs 8 teams, so about 10,000 residents, or 1,000 with a yard. | `builders.json → project` |
+| 6 | "Day 1" in the top bar | Hidden between 901 and 1360 pixels width; it is in the date's tooltip. | With the date from part 2 the bar took two lines on a small laptop and covered the map's top edge. | `styles.css`, "The date and the calendar" |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 

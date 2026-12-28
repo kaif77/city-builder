@@ -1,7 +1,7 @@
 import tourismData from '../data/tourism.json';
 import { linkedEdgeIds } from './cityLink';
 import { crimeReport } from './crime';
-import { landmarkCard } from './landmarks';
+import { landmarkCard, standing } from './landmarks';
 import { roadType } from './roads';
 import { cityCoverage } from './services';
 import { solveUtilities } from './utilities';
@@ -125,7 +125,7 @@ function cleanShare(world: TerrainWorld): number {
  */
 export function attractionOf(world: TerrainWorld): AttractionBreakdown {
   const rules = TOURISM.attraction;
-  const landmarks = world.landmarks.reduce((sum, record) => sum + (landmarkCard(record.cardId)?.attraction ?? 0), 0);
+  const landmarks = standing(world).reduce((sum, record) => sum + (landmarkCard(record.cardId)?.attraction ?? 0), 0);
   const parks = Math.round(rules.parksPoints * parkShare(world));
   const heritage = world.districts.filter((district) => district.heritage).length * rules.heritagePointsPerDistrict;
   const beaches = Math.min(

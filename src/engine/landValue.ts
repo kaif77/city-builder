@@ -1,3 +1,4 @@
+import { carefulField } from './builders';
 import balance from '../data/balance.json';
 import servicesData from '../data/services.json';
 import type { BuildingRecord } from './buildings';
@@ -224,6 +225,7 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
   const planted = decorLandValueField(world);
   const landmarkField = landmarkLandValueField(world);
   const noiseWeight = rules.pollution.noiseWeight;
+  const careful = carefulField(world);
   const districtBonus = (index: number): number => {
     const id = world.districtCells[index] ?? 0;
     if (!id) return 0;
@@ -258,7 +260,7 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
       const isWater = world.isWater(x, z);
       if (!isWater && nearWater[index]) value += rules.water.value;
       if (!builtCells.has(index)) value += decor[index] + planted[index] + landmarkField[index];
-      value += districtBonus(index);
+      value += districtBonus(index) + (careful.get(index) ?? 0);
       const gi = coarseIndex(pollution.res, size, x, z);
       value += Math.max(0, pollution.air[gi] ?? 0) * rules.pollution.airWeight;
       value += Math.max(0, pollution.noise[gi] ?? 0) * rules.pollution.noiseWeight;

@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { InfoTarget } from '../engine/mapTarget';
 import { say } from './sentence';
 
 /** The simple card: what this thing is called and what it does. */
-export function InfoCard({ target, onClose, action }: { target: InfoTarget; onClose: () => void; action?: { label: string; onClick: () => void } | null }) {
+export function InfoCard({ target, onClose, action, extra }: { target: InfoTarget; onClose: () => void; action?: { label: string; onClick: () => void } | null; extra?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <section className="tool-panel supply-panel" data-testid="tool-panel" data-panel="info">
@@ -21,6 +22,7 @@ export function InfoCard({ target, onClose, action }: { target: InfoTarget; onCl
             </p>
           ))}
         </div>
+        {extra}
         {action ? (
           <div className="panel-actions">
             <button type="button" className="primary" data-testid="info-action" onClick={action.onClick}>

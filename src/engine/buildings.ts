@@ -1,4 +1,5 @@
-import { BUILDERS, buildersOn, jobDone, privateBuilders, syncBuilders, waitsForTeam } from './builders';
+import { BUILDERS, buildersOn, jobDone, privateBuilders, syncBuilders, waitsForTeam, workRate } from './builders';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
 import { growthPace } from './cityNeeds';
 import balance from '../data/balance.json';
 import buildingData from '../data/buildings.json';
@@ -41,7 +42,7 @@ export interface BuildingForm {
   jobs: number;
 }
 
-export interface BuildingRecord {
+export interface BuildingRecord extends BuiltWith {
   id: string;
   typeId: string;
   densityId: string;
@@ -444,15 +445,20 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
 
   // Low approval slows moving in, never the demand bar itself, and nobody is made to leave.
   const { pace } = growthPace(world);
+  world.builders.day = options.day;
   syncBuilders(world);
   for (const building of world.buildings) {
     if (building.state === 'constructing') {
       if (waitsForTeam(world, building.id)) continue;
       // Never round the remainder: the clock ticks many times a day, and rounding a small step
       // back to two decimals froze construction completely (found while measuring the pacing).
-      building.daysLeft = Math.max(0, building.daysLeft - days);
+      building.daysLeft = Math.max(0, building.daysLeft - days * (building.placedBy === 'player' ? workRate(world, building) : 1));
       if (building.daysLeft > 0) continue;
-      jobDone(world, building.id);
+      if (buildersOn(world) && building.placedBy !== 'player') {
+        building.by = [];
+        building.byDay = options.day;
+      }
+      jobDone(world, building.id, building);
       building.state = 'built';
       building.builtDay = options.day;
       building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);
@@ -650,6 +656,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       restyleTo: typeof item.restyleTo === 'string' && item.restyleTo ? item.restyleTo : null,
       restyleDays: Number.isFinite(Number(item.restyleDays)) ? Number(item.restyleDays) : 0,
     };
+    Object.assign(building, savedBuiltWith(item));
     const order = item.rebuild;
     if (order && zoneAtValue(Number(order.value))?.typeId === 'homes') {
       building.rebuild = { value: Number(order.value), perDay: Math.max(1, Math.floor(Number(order.perDay)) || 1), stroke: Math.floor(Number(order.stroke)) || 1 };

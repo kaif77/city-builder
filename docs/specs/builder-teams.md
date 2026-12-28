@@ -1,6 +1,6 @@
 # Builder teams
 
-Status: approved by the owner's prompt of 2026-12-29, numbers marked PROPOSED to confirm · Step 1 built 2026-12-29, unreviewed · Related: [services](services.md),
+Status: approved by the owner's prompt of 2026-12-29, numbers marked PROPOSED to confirm · Steps 1 and 2 built 2026-12-29, unreviewed · Related: [services](services.md),
 [buildings](buildings.md), [utility-wear](utility-wear.md), [game-modes](game-modes.md)
 
 Design: `docs/plans/builder-teams.md` (owner, 2026-12-28). Numbers: `src/data/builders.json`. Code: `src/engine/builders.ts`, `buildersState.ts`,
@@ -81,3 +81,20 @@ Placed → waits → being built → done. Cancelled only while it waits.
 
 ## 21. Combinations & conversions
 With [utility-wear](utility-wear.md): repair by itself uses the teams too. With [city-needs](city-needs.md): a building that waits counts as "being built".
+
+## 22. Step 2: the choices
+Code: `builders.ts`, `BuilderWork.tsx`, `BuildersPanel.tsx`, `landmarkMesh.ts`. Tests: `buildersChoices.test.ts`, `approved-designs.spec.ts`.
+- **Names:** up to 24 letters. A name another team has is refused, whatever its capitals. An empty name gives the team's own name back. The personality stays.
+- **Stars:** one for every 10 jobs, one for each big project, 3 at most; each saves 10 % of the time.
+- **Two teams on one job:** 40 % less time. A free team can be sent from the building's card or the panel, and called back. The better team's stars count.
+- **Speed**, on the card of what the player places: fast (30 % less time, 40 % dearer), normal, careful (30 % more time, same price). Open until a quarter of the work is
+  done (PROPOSED), undoable, not for ruins built up again or plants replaced. A setting in the panel builds everything carefully unless chosen otherwise.
+- **Careful** is worth +1 land value within 3 tiles, at most +3 on any spot (PROPOSED), and such a plant wears out 25 % more slowly.
+- **Never less than a third** of the normal time, whatever adds up.
+- **"Built by"** on the card: the teams' names as they were that day and the season, "private builders" for zones, nothing for buildings from before there were teams.
+- **Big projects:** every landmark. The city needs 8 teams. 3 teams work 10 days, in 4 stages the player can watch: its own walls rise inside a scaffold. They come one by one and
+  hold their place; work starts when all three are there. Before it stands it brings no approval, land value, visitors or shop income.
+- **Pause** gives the teams back at once and keeps the stage. Going on again means standing in line. Money back in full only while nothing has been done.
+- **When it is done:** a star for each team, a plaque beside it and the names on its card. A team that had 3 stars already gets the gold helmet, which changes nothing else.
+- In Sandbox, and without teams, a landmark stands at once. Landmarks in older cities simply stand.
+- Saved: `speed`, `by`, `byDay` on a building; `left`, `paused` on a landmark; `bonus`, `gold` on a team; `careful`, `day` on the builders.

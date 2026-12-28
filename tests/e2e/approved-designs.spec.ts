@@ -287,3 +287,101 @@ test.describe('builder teams', () => {
     });
   }
 });
+
+/** Bring a tile to where nothing covers the map, on a phone too, and say where it is. */
+async function openPoint(page: Page, x: number, z: number) {
+  const height = page.viewportSize()!.height;
+  for (let back = 0; back < 30; back += 3) {
+    await centerOn(page, x - back / 2, z - back / 2);
+    const point = await cellPoint(page, x, z);
+    if (point.y > height * 0.45) return point;
+  }
+  throw new Error('the tile stays under the top bar');
+}
+
+test('the top bar stays one line on a small laptop in a rich city', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await startCity(page);
+  await page.evaluate(() => {
+    const w = (window as any).__terra.world;
+    w.treasury = 1_234_567;
+    w.population = 45_678;
+  });
+  await expect(page.getByTestId('money')).toContainText('1,234,567');
+  const bar = await page.locator('header.topbar').boundingBox();
+  expect(bar!.height).toBeLessThan(85);
+  await shot(page, 'bar-1280');
+});
+
+test.describe('builder teams, the choices', () => {
+  test.setTimeout(90_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`names, speed, a second team and a big project (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        w.treasury = 500_000;
+        w.builders.milestones = 3;
+        w.builders.teams[0] = { id: 0, name: null, built: 30, bonus: 0, gold: false, job: null };
+        w.services = [...w.services, { id: 's900', cardId: 'clinic', serviceId: 'health', x0: x, z0: z + 4, x1: x + 1, z1: z + 5, daysLeft: 2, builtDay: 0, paid: 12000, switchedOff: false, equipLevel: 0 }];
+        for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) w.addBuildingCell(x + dx, z + 4 + dz, 'service.building.clinic', 's900');
+        w.touchServices();
+      }, at);
+      const terra = (code: string) => page.evaluate(code);
+      await page.getByTestId('rail-builders').click();
+      await expect(page.getByTestId('builders-team-0')).toContainText('Building: Clinic', { timeout: 15_000 });
+      await expect(page.getByTestId('team-stars-0')).toContainText('★★★');
+      // A team's name: refused when another has it, kept when it is new.
+      await page.getByTestId('team-rename-0').click();
+      await page.getByTestId('team-name-input').fill('slow & steady');
+      await page.getByTestId('team-name-save').click();
+      await expect(page.getByTestId('team-name-taken')).toBeVisible();
+      await page.getByTestId('team-name-input').fill('Red Boots');
+      await page.getByTestId('team-name-save').click();
+      await expect(page.getByTestId('builders-team-0')).toContainText('Red Boots');
+      await shot(page, `builders-names-${size.width}`);
+      await page.getByTestId('panel-close').click();
+      // The building's own card: fast, back to careful, and a second team.
+      if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
+      const point = await openPoint(page, at.x, at.z + 5);
+      await page.mouse.click(point.x, point.y);
+      await expect(page.getByTestId('builder-work')).toBeVisible();
+      const money = await terra('window.__terra.world.treasury') as number;
+      await page.getByTestId('speed-fast').click();
+      await expect(page.getByTestId('speed-note')).toContainText('4,800');
+      expect(await terra('window.__terra.world.treasury')).toBe(money - 4800);
+      await page.getByTestId('speed-careful').click();
+      expect(await terra('window.__terra.world.treasury')).toBe(money);
+      await page.getByTestId('second-send').click();
+      await expect(page.getByText(/Red Boots and Slow & Steady are building this together/)).toBeVisible();
+      await shot(page, `builders-choices-${size.width}`);
+      await page.getByTestId('second-back').click();
+      await expect(page.getByTestId('second-send')).toBeVisible();
+      await page.getByTestId('panel-close').click();
+      // A big project, from the first day to its plaque.
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        const record = { id: 'l900', cardId: 'theater', x0: x + 6, z0: z + 4, x1: x + 7, z1: z + 6, builtDay: 0, paid: 9000, left: 4.8 };
+        w.landmarks = [...w.landmarks, record];
+        for (let cx = record.x0; cx <= record.x1; cx += 1) for (let cz = record.z0; cz <= record.z1; cz += 1) w.addBuildingCell(cx, cz, 'landmark.theater.name', 'l900');
+        w.touchLandmarks();
+      }, at);
+      await expect.poll(() => terra(`window.__terra.world.builders.teams.filter((team) => team.job === 'l900').length`)).toBe(3);
+      const stage = await openPoint(page, at.x + 6, at.z + 6);
+      await page.mouse.click(stage.x, stage.y);
+      await expect(page.getByTestId('info-card-text')).toContainText('stage 3 of 4');
+      await shot(page, `project-${size.width}`);
+      await page.getByTestId('project-pause').click();
+      await expect(page.getByTestId('info-card-text')).toContainText('Paused at stage 3 of 4');
+      expect(await terra(`window.__terra.world.builders.teams.filter((team) => team.job === 'l900').length`)).toBe(0);
+      await page.getByTestId('project-pause').click();
+      await terra(`window.__terra.world.landmarks.find((item) => item.id === 'l900').left = 0.01`);
+      await expect(page.getByTestId('built-by')).toContainText('Built by', { timeout: 20_000 });
+      await shot(page, `project-done-${size.width}`);
+      expect(errors).toEqual([]);
+    });
+  }
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BUILDERS, buildersOn, daysToStart, jobsOf, privateBuilders, teamCount, teamNameKey, teamsOf, type Job } from '../engine/builders';
+import { BUILDERS, NAME_MOST, buildersOn, canSendSecond, notBegun, starsOf, teamsOn, daysToStart, jobsOf, privateBuilders, teamCount, teamNameKey, teamsOf, type Job } from '../engine/builders';
 import type { TerrainWorld } from '../engine/world';
 
 interface Props {
@@ -8,15 +8,20 @@ interface Props {
   onShow: (job: Job) => void;
   onUp: (job: Job) => void;
   onCancel: (job: Job) => void;
+  onSecond: (job: Job, send: boolean) => void;
+  /** False when another team already has that name. */
+  onRename: (id: number, name: string) => boolean;
+  onCareful: (careful: boolean) => void;
   onSwitch: (on: boolean) => void;
   onYard: () => void;
   onClose: () => void;
 }
 
 /** The builders: what every team does, what waits for one, and how the city gets more of them (builder-teams.md §5). */
-export function BuildersPanel({ world, onShow, onUp, onCancel, onSwitch, onYard, onClose }: Props) {
+export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRename, onCareful, onSwitch, onYard, onClose }: Props) {
   const { t } = useTranslation();
   const [idle, setIdle] = useState(false);
+  const [naming, setNaming] = useState<{ id: number; name: string; taken?: boolean } | null>(null);
   const on = buildersOn(world);
   const jobs = jobsOf(world);
   const byId = new Map(jobs.map((job) => [job.id, job]));
@@ -65,7 +70,7 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSwitch, onYard,
                         </button>
                       ) : null}
                       {show(job)}
-                      {world.builders.urgent.includes(job.id) ? null : (
+                      {world.builders.urgent.includes(job.id) || (job.kind === 'project' && !notBegun(world, job.id)) ? null : (
                         <button type="button" data-testid={`builders-cancel-${job.id}`} onClick={() => onCancel(job)}>
                           {t('builders.cancel')}
                         </button>
@@ -82,12 +87,64 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSwitch, onYard,
               return (
                 <li key={team.id} className="supply-row ok" data-testid={`builders-team-${team.id}`}>
                   <span className="supply-main">
-                    <strong>{team.name ?? t(teamNameKey(team))}</strong>
+                    {naming?.id === team.id ? (
+                      <form
+                        className="team-name"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (onRename(team.id, naming.name)) setNaming(null);
+                          else setNaming({ ...naming, taken: true });
+                        }}
+                      >
+                        <input
+                          autoFocus
+                          aria-label={t('builders.name.label')}
+                          data-testid="team-name-input"
+                          maxLength={NAME_MOST}
+                          value={naming.name}
+                          placeholder={t(teamNameKey(team))}
+                          onChange={(event) => setNaming({ id: team.id, name: event.target.value })}
+                          onKeyDown={(event) => {
+                            event.stopPropagation();
+                            if (event.key === 'Escape') setNaming(null);
+                          }}
+                        />
+                        <button type="submit" data-testid="team-name-save">{t('builders.name.save')}</button>
+                        {naming.taken ? <span className="supply-why" role="alert" data-testid="team-name-taken">{t('builders.name.taken')}</span> : null}
+                      </form>
+                    ) : (
+                      <strong>
+                        {team.name ?? t(teamNameKey(team))}
+                        {starsOf(team) > 0 ? (
+                          <span className="team-stars" role="img" aria-label={t('builders.stars', { n: starsOf(team) })} data-testid={`team-stars-${team.id}`}>
+                            {' '}{'★'.repeat(starsOf(team))}
+                          </span>
+                        ) : null}
+                      </strong>
+                    )}
+                    {team.gold ? <span className="supply-why" data-testid={`team-gold-${team.id}`}>{t('builders.gold')}</span> : null}
                     <span className="supply-why">
                       {job ? t(`builders.does.${job.kind}`, { name: t(job.nameKey), left: days(job.left) }) : t('builders.idle')}
                     </span>
                   </span>
-                  {job ? <span className="supply-actions">{show(job)}</span> : null}
+                  <span className="supply-actions">
+                    {naming?.id === team.id ? null : (
+                      <button type="button" data-testid={`team-rename-${team.id}`} onClick={() => setNaming({ id: team.id, name: team.name ?? '' })}>
+                        {t('builders.name.change')}
+                      </button>
+                    )}
+                    {job ? show(job) : null}
+                    {job && canSendSecond(world, job) ? (
+                      <button type="button" data-testid={`builders-second-${job.id}`} onClick={() => onSecond(job, true)}>
+                        {t('builders.second.short')}
+                      </button>
+                    ) : null}
+                    {job && job.kind !== 'project' && teamsOn(world, job.id)[1] === team ? (
+                      <button type="button" data-testid={`builders-back-${job.id}`} onClick={() => onSecond(job, false)}>
+                        {t('builders.second.back')}
+                      </button>
+                    ) : null}
+                  </span>
                 </li>
               );
             })}
@@ -100,6 +157,11 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSwitch, onYard,
           ) : null}
         </>
       )}
+      {on ? (
+        <label className="zone-note">
+          <input type="checkbox" data-testid="builders-careful" checked={world.builders.careful} onChange={(event) => onCareful(event.target.checked)} /> {t('builders.careful')}
+        </label>
+      ) : null}
       <div className="panel-actions">
         {on && free.length > 0 ? (
           <button type="button" data-testid="builders-idle" aria-expanded={idle} onClick={() => setIdle((value) => !value)}>

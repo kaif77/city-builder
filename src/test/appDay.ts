@@ -1,4 +1,4 @@
-import { advanceBuilders } from '../engine/builders';
+import { advanceBuilders, advanceProjects } from '../engine/builders';
 import { advanceDecisions } from '../engine/decisions';
 import { advanceWear } from '../engine/wear';
 import { advanceCare } from '../engine/growingCare';
@@ -77,6 +77,7 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
   // The bars walk with the clock, hour by hour in the game; a whole day here.
   time('demand', () => advanceDemand(world, world.meta.mode, 24));
   time('growth', () => growCity(world, 1, { day, mode: world.meta.mode, isActive: active }));
+  time('projects', () => advanceProjects(world, 1));
   time('levels', () => advanceBuildingLevels(world, 1, { day, active }));
   time('crime', () => advanceCrimeDays(world, 1));
   time('services', () => {

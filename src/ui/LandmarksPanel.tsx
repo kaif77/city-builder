@@ -16,6 +16,8 @@ interface Props {
   liveLabel: string;
   liveAllowed: boolean | null;
   onPick: (cardId: string) => void;
+  /** What a landmark asks of the builder teams; null without teams. */
+  projectNote?: string | null;
   onClose: () => void;
 }
 
@@ -52,6 +54,7 @@ export function LandmarksPanel({
   formatMoney,
   liveLabel,
   liveAllowed,
+  projectNote = null,
   onPick,
   onClose,
 }: Props) {
@@ -74,6 +77,7 @@ export function LandmarksPanel({
         </div>
       </header>
       <p className="zone-note">{t('landmark.subtitle')}</p>
+      {projectNote ? <p className="zone-note" data-testid="landmarks-project">{projectNote}</p> : null}
 
       <div className="place-card-strip">
         <div className="place-cards">

@@ -1,7 +1,8 @@
 import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
 import { DecisionCard } from './DecisionCard';
-import { advanceBuilders, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
+import { BUILDERS, buildersOn, advanceBuilders, advanceProjects, pauseProject, renameTeam, secondTeam, speedCommand, teamNameKey, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
 import { BuildersPanel } from './BuildersPanel';
+import { BuilderWork } from './BuilderWork';
 import { advanceWear, conditionOf, daysToNext, needRepair, repairAllPrice, repairCommand, repairPrice, replaceCommand, replaceOptions, workloadOf, type ReplaceOption } from '../engine/wear';
 import { PlantCare } from './PlantCare';
 import { advanceCare, fireNotes } from '../engine/growingCare';
@@ -2048,6 +2049,14 @@ export function GameScreen({
           return state ? state.power && state.water : true;
         },
       });
+      // Big projects (builder-teams.md §22) go up in stages the player is told about.
+      const projects = advanceProjects(world, days);
+      for (const record of projects.stages) smallNews({ key: 'builders.toast.stage', names: { name: `landmark.${record.cardId}.name` } }, { x: record.x0, z: record.z0 });
+      for (const record of projects.finished) {
+        tellNews({ key: 'builders.toast.project', names: { name: `landmark.${record.cardId}.name` } }, [record]);
+        audio.effect('place');
+      }
+      if (projects.finished.length > 0) afterHistory();
       // Levels, decline and the abandoned state (P-7.3): the same clock, the same supply check.
       const levels = advanceBuildingLevels(world, days, {
         day: clockRef.current.day,
@@ -6060,6 +6069,28 @@ export function GameScreen({
       tellNews({ key: 'wear.toast.offer' });
     }
   };
+  /** The choices about one site, and the names of those who built it. */
+  const builderWork = (id: string | undefined) =>
+    id ? (
+      <BuilderWork
+        world={world}
+        id={id}
+        formatMoney={formatMoney}
+        onSpeed={(speed) => {
+          const command = speedCommand(world, id, speed);
+          if (!command) return;
+          busRef.current.execute(command);
+          afterHistory();
+        }}
+        onSecond={(send) => {
+          if (secondTeam(world, id, send)) setRevision((value) => value + 1);
+        }}
+        onPause={(paused) => {
+          pauseProject(world, id, paused);
+          setRevision((value) => value + 1);
+        }}
+      />
+    ) : null;
   /** Call off something that still waits for a team: all of the money comes back, and it can be undone. */
   const cancelJob = (job: Job) => {
     const record = world.serviceById(job.id) ?? world.utilities.find((item) => item.id === job.id);
@@ -6496,7 +6527,7 @@ export function GameScreen({
               className={`date-button ${today.season}`}
               data-testid="date"
               aria-expanded={openPanel === 'calendar'}
-              title={t('calendar.open', { date: dateText(t, today), season: t(`calendar.season.${today.season}`) })}
+              title={t('calendar.open', { date: dateText(t, today), season: t(`calendar.season.${today.season}`), day: clock.day })}
               onClick={() => setOpenPanel((previous) => (previous === 'calendar' ? null : 'calendar'))}
             >
               <span data-testid="year">{t('calendar.dateYear', { date: dateText(t, today, true), year: today.year })}</span>
@@ -6940,6 +6971,7 @@ export function GameScreen({
           formatMoney={formatMoney}
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
+          extra={builderWork(viewedBuilding?.id ?? viewedPlant?.id)}
           mood={viewedBuilding && supplyCard.kind === 'building' ? homeMood(world, viewedBuilding) : null}
           notes={viewedBuilding && supplyCard.kind === 'building' ? viewedBuilding.state === 'constructing' ? [siteNote(world, viewedBuilding.id, true)].filter((line) => line !== null) : fireNotes(world, viewedBuilding, besideStreets(world, nearFireStreets(world), viewedBuilding)) : []}
           plantCare={
@@ -6989,6 +7021,7 @@ export function GameScreen({
           landBand={inspectionLandBand}
           sandbox={world.meta.mode === 'sandbox'}
           formatMoney={formatMoney}
+          extra={builderWork(inspection.id)}
           onEquip={equipInspected}
           onSwitch={() => switchPlacedService(inspection.id)}
           reasons={inspectedReasons}
@@ -7000,6 +7033,7 @@ export function GameScreen({
         <InfoCard
           target={infoCard}
           onClose={() => setInfoTile(null)}
+          extra={infoCard.kind === 'landmark' ? builderWork(infoCard.id) : null}
           action={
             infoCard.kind === 'ruin' && infoTile && ruinAt(world, infoTile)
               ? {
@@ -7039,6 +7073,19 @@ export function GameScreen({
             setRevision((value) => value + 1);
           }}
           onCancel={cancelJob}
+          onSecond={(job, send) => {
+            if (secondTeam(world, job.id, send)) setRevision((value) => value + 1);
+          }}
+          onRename={(id, name) => {
+            const others = teamsOf(world).filter((team) => team.id !== id).map((team) => team.name ?? t(teamNameKey(team)));
+            const done = renameTeam(world, id, name, others);
+            if (done) setRevision((value) => value + 1);
+            return done;
+          }}
+          onCareful={(careful) => {
+            world.builders.careful = careful;
+            setRevision((value) => value + 1);
+          }}
           onSwitch={(on) => {
             setBuilders(world, on);
             afterHistory();
@@ -7403,6 +7450,7 @@ export function GameScreen({
           formatMoney={formatMoney}
           liveLabel={preview?.result.landmark ? previewText : ''}
           liveAllowed={preview?.result.landmark ? preview.result.allowed : null}
+          projectNote={buildersOn(world) ? t('builders.project.needs', { teams: BUILDERS.project.teams, days: BUILDERS.project.days, n: BUILDERS.project.cityTeams }) : null}
           onPick={pickLandmarkCard}
           onClose={() => setOpenPanel(null)}
         />

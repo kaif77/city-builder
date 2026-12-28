@@ -123,3 +123,4 @@ phase baked from those models.
 | Footsteps and engine sounds | `src/audio/effects.ts` | Ours (4BEX) | Short oscillator tones built at play time; no sample files. |
 | Smoke and spanner signs on the map | `src/render/utilityIcons.ts` | Ours (4BEX) | Two own vector paths. No outside files. |
 | Builders' Yard model, its picture, the hourglass and hard hat signs, the waiting plot | `src/models/american/buildersYard.ts`, `public/thumbs/buildersYard.png`, `src/render/utilityIcons.ts`, `src/render/utilityMesh.ts` | Ours (4BEX) | Built in code. No text, logos or outside files. |
+| The scaffold and stages of a big project, the plaque | `src/render/landmarkMesh.ts` | Ours (4BEX) | Built in code. The plaque has no letters. |

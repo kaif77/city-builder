@@ -1,3 +1,4 @@
+import { projectLines } from './builders';
 import { decorCard } from './decor';
 import { landmarkCard } from './landmarks';
 import { stopAtCell } from './transit';
@@ -37,7 +38,7 @@ export function mapTargetAt(world: TerrainWorld, tile: TileCoord): MapTarget | n
   const landmark = world.landmarks.find((record) => inside(tile, record));
   if (landmark) {
     const card = landmarkCard(landmark.cardId);
-    if (card) return { type: 'info', kind: 'landmark', id: landmark.id, nameKey: card.nameKey, textKey: card.descriptionKey, textVars: {} };
+    if (card) return { type: 'info', kind: 'landmark', id: landmark.id, nameKey: card.nameKey, textKey: card.descriptionKey, textVars: {}, lines: [{ key: card.descriptionKey }, ...projectLines(world, landmark)] };
   }
   if (!world.inBounds(tile.x, tile.z)) return null;
   const at = `${tile.x},${tile.z}`;

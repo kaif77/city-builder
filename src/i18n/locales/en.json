@@ -1057,7 +1057,8 @@
       "full": "{n} buildings already wait for a team. Wait until one starts, or call one off.",
       "waits": "All teams are busy. It will wait in line.",
       "yards": "A city can have {n} builders' yards.",
-      "extending": "Builders are extending this building."
+      "extending": "Builders are extending this building.",
+      "project": "A big project needs a city with {need} builder teams. You have {n}. More come as the city grows, and with a builders' yard."
     }
   },
   "demo": {
@@ -1499,7 +1500,8 @@
     "repair": "Repair",
     "replace": "New plant",
     "cancelWork": "Work called off",
-    "bulldoze": "Bulldoze"
+    "bulldoze": "Bulldoze",
+    "buildSpeed": "Building speed"
   },
   "road": {
     "help": "How road tools work",
@@ -3828,7 +3830,7 @@
   "calendar": {
     "date": "{day} {month}",
     "dateYear": "{date} {year}",
-    "open": "{date}, {season}. Open the calendar and the forecast.",
+    "open": "{date}, {season}, day {day} of your city. Open the calendar and the forecast.",
     "today": "{date} {year}, {season}",
     "season": {
       "spring": "spring",
@@ -4798,7 +4800,8 @@
     "does": {
       "build": "Building: {name}, {left} left",
       "upgrade": "Extending: {name}, {left} left",
-      "repair": "Repairing: {name}, {left} left"
+      "repair": "Repairing: {name}, {left} left",
+      "project": "Big project: {name}, {left} of work left"
     },
     "private": "Zones have private builders: {busy} of {most} sites busy. Every 1,000 residents bring one more site.",
     "more": "More teams come as the city grows, and with a builders' yard. {max} is the most.",
@@ -4815,11 +4818,18 @@
       "upgrade": "{team} are extending this. Ready in about {n} days. It works as before until then.",
       "repair": "{team} are repairing this. Ready in about {n} days.",
       "plain": "Under construction, ready in about {n} days.",
-      "private": "Private builders are at work here. Ready in about {n} days."
+      "private": "Private builders are at work here. Ready in about {n} days.",
+      "build2": "{team} and {team2} are building this together. Ready in about {n} days.",
+      "upgrade2": "{team} and {team2} are extending this together. Ready in about {n} days. It works as before until then.",
+      "repair2": "{team} and {team2} are repairing this together. Ready in about {n} days.",
+      "project3": "{team}, {team2} and {team3} are at work. Ready in about {n} days.",
+      "gathers": "{here} of {n} teams are here. Work starts when all of them have come."
     },
     "toast": {
       "joined": "A new builder team has joined. You have {n} now.",
-      "cancelled": "Called off: {name}. {price} came back."
+      "cancelled": "Called off: {name}. {price} came back.",
+      "stage": "{name}: the next stage is finished.",
+      "project": "{name} is finished. Its builders got a star each and a plaque with their names."
     },
     "team": {
       "earlyBirds": {
@@ -4855,6 +4865,56 @@
         "2": "First Day on the Job"
       }
     },
-    "day": "a day"
+    "day": "a day",
+    "by": {
+      "private": "Built by private builders, {season} {year}.",
+      "1": "Built by {team}, {season} {year}.",
+      "2": "Built by {team} and {team2}, {season} {year}.",
+      "3": "Built by {team}, {team2} and {team3}, {season} {year}."
+    },
+    "season": {
+      "spring": "spring",
+      "summer": "summer",
+      "autumn": "autumn",
+      "winter": "winter"
+    },
+    "speed": {
+      "title": "How should it be built?",
+      "fast": "Fast",
+      "normal": "Normal",
+      "careful": "Careful",
+      "poor": "Fast costs {price} more than you have to spare.",
+      "note": {
+        "normal": "Fast takes {less}% less time and costs {price} more. Careful takes {more}% longer and makes the ground nearby worth a little more.",
+        "fast": "{less}% less time. {price} extra is paid.",
+        "careful": "{more}% more time. The ground nearby will be worth a little more, and a plant will wear out more slowly."
+      },
+      "was": {
+        "fast": "It went up fast.",
+        "careful": "It was built with care."
+      }
+    },
+    "second": {
+      "send": "Send a second team: {n}% less time",
+      "back": "Call the second team back",
+      "short": "Add a team"
+    },
+    "name": {
+      "label": "Name of the team",
+      "change": "Rename",
+      "save": "Save",
+      "taken": "Another team already has that name."
+    },
+    "stars": "{n} of 3 stars",
+    "gold": "Gold helmet: finished a big project with three stars.",
+    "careful": "Build new buildings with care unless I choose otherwise",
+    "project": {
+      "needs": "A big project: {teams} builder teams for {days} days. Needs a city with {n} teams.",
+      "stage": "Being built: stage {n} of {of}.",
+      "paused": "Paused at stage {n} of {of}. The teams are free for other work.",
+      "pause": "Pause the work",
+      "resume": "Go on with the work",
+      "plaque": "A small plaque beside it carries the names of its builders."
+    }
   }
 }

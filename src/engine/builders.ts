@@ -7,9 +7,11 @@
  */
 import data from '../data/builders.json';
 import { constructionDaysForSize, type BuildingRecord } from './buildings';
-import { emptyBuilders, type BuildersState, type BuilderTeam } from './buildersState';
+import { emptyBuilders, type BuildersState, type BuilderTeam, type BuildSpeed, type BuiltWith } from './buildersState';
+import { dateOf } from './calendar';
 import type { Command } from './commands';
 import { stageFor, stageIndex } from './progression';
+import type { LandmarkRecord } from './landmarks';
 import type { Sentence } from './lotReason';
 import { SERVICE_RULES, type ServiceRecord } from './services';
 import { UTILITY_RULES, type UtilityRecord } from './utilities';
@@ -28,13 +30,14 @@ export interface Work {
 
 export interface Job {
   id: string;
-  kind: 'build' | 'upgrade' | 'repair';
+  kind: 'build' | 'upgrade' | 'repair' | 'project';
   urgent: boolean;
   nameKey: string;
-  /** Days of work left. */
+  /** Days until it is done, at the pace of whoever works on it. */
   left: number;
-  /** And how many there were at the start. */
-  total: number;
+  /** How much of the work is done, from 0 to 1. */
+  done: number;
+  speed: BuildSpeed;
   x: number;
   z: number;
   paid: number;
@@ -48,12 +51,16 @@ export const buildersOn = (world: TerrainWorld): boolean => world.builders.on &&
 
 const isOwn = (world: TerrainWorld, building: BuildingRecord) => building.placedBy === 'player' || world.builders.urgent.includes(building.id);
 
-/** Everything the player's teams have to do, in no order. */
+/** Everything the player's teams have to do, in no order. A paused project is not among them. */
 export function jobsOf(world: TerrainWorld): Job[] {
   const jobs: Job[] = [];
   const { urgent } = world.builders;
-  const add = (record: { id: string; x0: number; z0: number; x1: number; z1: number; paid?: number }, nameKey: string, kind: Job['kind'], left: number, total: number, paid: number) =>
-    jobs.push({ id: record.id, kind, nameKey, left, total, paid, urgent: kind === 'repair' || urgent.includes(record.id), x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2 });
+  const add = (record: { id: string; x0: number; z0: number; x1: number; z1: number } & BuiltWith, nameKey: string, kind: Job['kind'], left: number, total: number, paid: number) =>
+    jobs.push({
+      id: record.id, kind, nameKey, paid, left: left / workRate(world, record, kind), done: Math.min(1, Math.max(0, 1 - left / Math.max(0.01, total))),
+      speed: kind === 'build' ? (record.speed ?? 'normal') : 'normal', urgent: kind === 'repair' || urgent.includes(record.id),
+      x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2,
+    });
   for (const record of world.services) {
     if (record.daysLeft > 0) {
       if (needsTeam(record.cardId)) add(record, `service.building.${record.cardId}`, 'build', record.daysLeft, SERVICE_RULES.constructionDays, record.paid);
@@ -66,7 +73,31 @@ export function jobsOf(world: TerrainWorld): Job[] {
   for (const building of world.buildings) {
     if (building.state === 'constructing' && isOwn(world, building)) add(building, building.nameKey, 'build', building.daysLeft, constructionDaysForSize(building.cells.length, building.floors), building.paid);
   }
+  for (const record of world.landmarks) {
+    if (record.left && !record.paused) add(record, `landmark.${record.cardId}.name`, 'project', record.left, BUILDERS.project.days, record.paid);
+  }
   return jobs;
+}
+
+/** One star for every ten jobs and one for each big project, three at most. */
+export const starsOf = (team: Pick<BuilderTeam, 'built' | 'bonus'>): number => Math.min(BUILDERS.stars.most, Math.floor(team.built / BUILDERS.stars.every) + team.bonus);
+export const teamsOn = (world: TerrainWorld, id: string): BuilderTeam[] => world.builders.teams.filter((team) => team.job === id);
+
+/**
+ * How many days of work are done in one day: more with stars, a second team or "fast", fewer with "careful",
+ * never more than three. A big project keeps its own pace, and only its teams' stars count.
+ */
+export function workRate(world: TerrainWorld, record: { id: string } & BuiltWith, kind: Job['kind'] = 'build'): number {
+  const teams = teamsOn(world, record.id);
+  let time = 1;
+  if (kind === 'project') {
+    time -= teams.reduce((sum, team) => sum + starsOf(team), 0) * (BUILDERS.stars.faster / BUILDERS.project.teams);
+  } else {
+    if (kind === 'build' && record.speed) time *= BUILDERS.speed[record.speed];
+    if (teams.length > 0) time *= 1 - Math.max(...teams.map(starsOf)) * BUILDERS.stars.faster;
+    if (teams.length > 1) time *= BUILDERS.secondTeam;
+  }
+  return 1 / Math.max(BUILDERS.leastTime, time);
 }
 
 /** Working builders' yards. A yard being built, switched off or without a road brings nobody. */
@@ -112,7 +143,7 @@ export function syncBuilders(world: TerrainWorld): void {
   }
   const jobs = new Map(jobsOf(world).map((job) => [job.id, job]));
   const count = teamCount(world);
-  for (let id = state.teams.length; id < count; id += 1) state.teams.push({ id, name: null, built: 0, job: null });
+  for (let id = state.teams.length; id < count; id += 1) state.teams.push({ id, name: null, built: 0, bonus: 0, gold: false, job: null });
   const known = new Set<string>();
   for (const team of state.teams) {
     if (team.job && !jobs.has(team.job)) team.job = null;
@@ -125,15 +156,28 @@ export function syncBuilders(world: TerrainWorld): void {
   const early = world.population < BUILDERS.helpersBelowResidents && state.milestones === 0;
   for (const job of jobs.values()) {
     if (known.has(job.id)) continue;
+    if (state.careful && !early && job.kind === 'build' && !job.urgent && job.done === 0) {
+      const site = siteOf(world, job.id);
+      if (site && !site.speed) site.speed = 'careful';
+    }
     if (early) state.helped.push(job.id);
     else if (job.urgent) {
       const at = state.queue.findIndex((id) => !jobs.get(id)!.urgent);
       state.queue.splice(at < 0 ? state.queue.length : at, 0, job.id);
     } else state.queue.push(job.id);
   }
-  for (const team of state.teams) {
-    if (state.queue.length === 0) break;
-    if (!team.job && team.id < count) team.job = state.queue.shift()!;
+  const free = state.teams.filter((team) => !team.job && team.id < count);
+  const urgentWait = () => state.queue.length > 0 && jobs.get(state.queue[0])!.urgent;
+  while (free.length > 0 && urgentWait()) free.shift()!.job = state.queue.shift()!;
+  // A big project gathers its teams one by one as they come free, before the rest of the line moves on.
+  const gather = (id: string) => {
+    for (let missing = BUILDERS.project.teams - teamsOn(world, id).length; missing > 0 && free.length > 0; missing -= 1) free.shift()!.job = id;
+  };
+  for (const job of jobs.values()) if (job.kind === 'project' && teamsOn(world, job.id).length > 0) gather(job.id);
+  while (free.length > 0 && state.queue.length > 0) {
+    const id = state.queue.shift()!;
+    if (jobs.get(id)!.kind === 'project') gather(id);
+    else free.shift()!.job = id;
   }
   redraw(world);
 }
@@ -148,25 +192,33 @@ function redraw(world: TerrainWorld): void {
   if (world.services.some((record) => ids.has(record.id))) world.touchServices();
   if (world.utilities.some((record) => ids.has(record.id))) world.touchUtilities();
   if (world.buildings.some((record) => ids.has(record.id))) world.touchBuildings();
+  if (world.landmarks.some((record) => ids.has(record.id))) world.touchLandmarks();
 }
 
 /** This job stands in line, so no work is done on it. */
 export const waitsForTeam = (world: TerrainWorld, id: string): boolean => world.builders.queue.length > 0 && buildersOn(world) && world.builders.queue.includes(id);
-export const teamOn = (world: TerrainWorld, id: string): BuilderTeam | undefined => world.builders.teams.find((team) => team.job === id);
 
-/** A job is done: its team counts it and is free for the next one. */
-export function jobDone(world: TerrainWorld, id: string): void {
-  const team = teamOn(world, id);
-  if (!team) return;
-  team.built += 1;
-  team.job = null;
+/** The names on a finished building, as they are today. */
+const signature = (team: BuilderTeam): string => team.name ?? teamNameKey(team);
+
+/** A job is done: its teams count it and are free for the next one. With a record it also says who built it. */
+export function jobDone(world: TerrainWorld, id: string, built?: BuiltWith): void {
+  const teams = teamsOn(world, id);
+  if (teams.length > 0 && built) {
+    built.by = teams.slice(0, 3).map(signature);
+    built.byDay = world.builders.day;
+  }
+  for (const team of teams) {
+    team.built += 1;
+    team.job = null;
+  }
 }
 
 /** Work on standing buildings moves on. `finish` is what the end of the work brings. */
 export function advanceWork<T extends { id: string; work?: Work }>(world: TerrainWorld, records: readonly T[], days: number, finish: (record: T, work: Work) => void): void {
   for (const record of records) {
     if (!record.work || waitsForTeam(world, record.id)) continue;
-    record.work.left = Math.max(0, record.work.left - days);
+    record.work.left = Math.max(0, record.work.left - days * workRate(world, record, record.work.kind));
     if (record.work.left > 0) continue;
     const { work } = record;
     delete record.work;
@@ -193,7 +245,8 @@ export const yardRefusal = (world: TerrainWorld, cardId: string): string | null 
   cardId === BUILDERS.yard.cardId && world.services.filter((record) => record.cardId === cardId).length >= BUILDERS.yard.most ? 'msg.builders.yards' : null;
 
 /** Nothing has been done yet, so all the money comes back. Something rebuilt or replaced was not empty ground, so it keeps the usual rule. */
-export const notBegun = (world: TerrainWorld, id: string): boolean => waitsForTeam(world, id) && !world.builders.urgent.includes(id);
+export const notBegun = (world: TerrainWorld, id: string): boolean =>
+  waitsForTeam(world, id) && !world.builders.urgent.includes(id) && (world.landmarks.find((item) => item.id === id)?.left ?? BUILDERS.project.days) >= BUILDERS.project.days;
 
 /** Move a waiting job one place up. Repairs stay in front of everything else. */
 export function moveUp(world: TerrainWorld, id: string): boolean {
@@ -292,9 +345,180 @@ export function siteNote(world: TerrainWorld, id: string, isPrivate = false): Se
   if (waitsForTeam(world, id)) {
     return { key: 'builders.note.waits', vars: { place: world.builders.queue.indexOf(id) + 1, n: Math.max(1, Math.ceil(daysToStart(world, id, jobs) ?? 0)) } };
   }
-  const team = teamOn(world, id);
-  if (!team) return { key: 'builders.note.plain', vars: { n } };
-  return team.name ? { key: `builders.note.${job.kind}`, vars: { n, team: team.name } } : { key: `builders.note.${job.kind}`, vars: { n }, names: { team: teamNameKey(team) } };
+  const teams = teamsOn(world, id);
+  if (teams.length === 0) return { key: 'builders.note.plain', vars: { n } };
+  if (job.kind === 'project' && teams.length < BUILDERS.project.teams) return { key: 'builders.note.gathers', vars: { here: teams.length, n: BUILDERS.project.teams } };
+  return named(teams.length === 1 ? `builders.note.${job.kind}` : `builders.note.${job.kind}${Math.min(3, teams.length)}`, teams.map(signature), { n });
+}
+
+/** A sentence with one to three team names in it: `team`, `team2` and `team3`. */
+function named(key: string, by: string[], vars: Record<string, string | number>): Sentence {
+  const line: Sentence = { key, vars: { ...vars }, names: {} };
+  by.slice(0, 3).forEach((name, at) => {
+    const slot = at === 0 ? 'team' : `team${at + 1}`;
+    if (name.startsWith('builders.team.')) line.names![slot] = name;
+    else line.vars![slot] = name;
+  });
+  return line;
+}
+
+/** "Built by the Early Birds, spring 1950". Null when nobody knows who built it. */
+export function builtByLine(world: TerrainWorld, record: BuiltWith, day = record.byDay): Sentence | null {
+  if (!record.by || day === undefined) return null;
+  const { season, year } = dateOf(world, day);
+  const line = record.by.length === 0 ? named('builders.by.private', [], { year }) : named(`builders.by.${Math.min(3, record.by.length)}`, record.by, { year });
+  return { ...line, names: { ...line.names, season: `builders.season.${season}` } };
+}
+
+type Site = BuiltWith & { id: string; paid: number };
+/** The record behind a job of the kind "build". */
+export function siteOf(world: TerrainWorld, id: string): Site | undefined {
+  return world.services.find((item) => item.id === id) ?? world.utilities.find((item) => item.id === id) ?? world.buildingById(id);
+}
+
+/** What "fast" adds to the price of this job. */
+export const fastPrice = (world: TerrainWorld, job: Pick<Job, 'id' | 'paid'>): number => {
+  const site = siteOf(world, job.id);
+  const base = site?.speed === 'fast' ? job.paid / (1 + BUILDERS.speed.fastExtra) : job.paid;
+  return world.treasury === null ? 0 : Math.round(base * BUILDERS.speed.fastExtra);
+};
+/** The choice stays open until a quarter of the work is done. A rebuilt ruin or a new plant on an old spot has none. */
+export const canChooseSpeed = (job: Job): boolean => job.kind === 'build' && !job.urgent && job.done < BUILDERS.speed.chooseUntil;
+
+/** Fast, normal or careful for one building, as a step that can be undone. Null when it is too late, no change, or too dear. */
+export function speedCommand(world: TerrainWorld, id: string, speed: BuildSpeed): Command | null {
+  const job = jobsOf(world).find((item) => item.id === id);
+  const site = siteOf(world, id);
+  if (!job || !site || !canChooseSpeed(job) || job.speed === speed) return null;
+  const before = site.speed;
+  const extra = fastPrice(world, job);
+  const price = (speed === 'fast' ? extra : 0) - (before === 'fast' ? extra : 0);
+  if (world.treasury !== null && price > world.treasury) return null;
+  const set = (value: BuiltWith['speed'], cost: number) => {
+    if (value) site.speed = value;
+    else delete site.speed;
+    site.paid += cost;
+    if (world.treasury !== null) world.treasury = Math.round((world.treasury - cost) * 100) / 100;
+  };
+  return {
+    labelKey: 'cmd.buildSpeed',
+    moneyDelta: -price,
+    canUndo: () => ({ ok: true }),
+    canRedo: () => (world.treasury !== null && price > world.treasury ? { ok: false, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } } : { ok: true }),
+    do: () => set(speed === 'normal' ? undefined : speed, price),
+    undo: () => set(before, -price),
+  };
+}
+
+const freeTeams = (world: TerrainWorld): BuilderTeam[] => {
+  const count = teamCount(world);
+  return world.builders.teams.filter((team) => !team.job && team.id < count);
+};
+/** A second team can join while one works alone and another is free. */
+export const canSendSecond = (world: TerrainWorld, job: Job): boolean => job.kind !== 'project' && teamsOn(world, job.id).length === 1 && freeTeams(world).length > 0;
+/** Send a second team to a job, or call it back. */
+export function secondTeam(world: TerrainWorld, id: string, send: boolean): boolean {
+  const teams = teamsOn(world, id);
+  const job = jobsOf(world).find((item) => item.id === id);
+  if (!job || job.kind === 'project') return false;
+  if (send && canSendSecond(world, job)) freeTeams(world)[0].job = id;
+  else if (!send && teams.length > 1) teams[1].job = null;
+  else return false;
+  syncBuilders(world);
+  return true;
+}
+
+export const NAME_MOST = 24;
+/** Call a team something else; an empty name gives its own back. `others` are the names of the other teams as the player reads them. */
+export function renameTeam(world: TerrainWorld, id: number, raw: string, others: string[]): boolean {
+  const team = world.builders.teams.find((item) => item.id === id);
+  const name = raw.trim().replace(/\s+/g, ' ').slice(0, NAME_MOST);
+  if (!team || others.some((other) => other.trim().toLowerCase() === name.toLowerCase())) return false;
+  team.name = name || null;
+  return true;
+}
+
+/** Why a big project cannot begin here yet. */
+export function projectRefusal(world: TerrainWorld): { key: string; vars: Record<string, number> } | null {
+  if (!buildersOn(world)) return null;
+  const n = teamCount(world);
+  return n < BUILDERS.project.cityTeams ? { key: 'msg.builders.project', vars: { need: BUILDERS.project.cityTeams, n } } : null;
+}
+/** The stage a project has reached, 0 to 3; null once it stands. */
+export const projectStage = (record: Pick<LandmarkRecord, 'left'>): number | null =>
+  record.left ? Math.min(BUILDERS.project.stages - 1, Math.floor((1 - record.left / BUILDERS.project.days) * BUILDERS.project.stages)) : null;
+/** Stop a project, or go on with it. Its teams are free at once and its stage stays as it is. */
+export function pauseProject(world: TerrainWorld, id: string, paused: boolean): void {
+  const record = world.landmarks.find((item) => item.id === id);
+  if (!record?.left) return;
+  if (paused) record.paused = true;
+  else delete record.paused;
+  syncBuilders(world);
+}
+
+/** What a landmark's card says: the work on it, or the plaque beside it. */
+export function projectLines(world: TerrainWorld, record: LandmarkRecord): Sentence[] {
+  const stage = projectStage(record);
+  if (stage === null) {
+    const by = builtByLine(world, record);
+    return by ? [{ key: 'builders.project.plaque' }] : [];
+  }
+  const vars = { n: stage + 1, of: BUILDERS.project.stages };
+  if (record.paused) return [{ key: 'builders.project.paused', vars }];
+  const note = siteNote(world, record.id);
+  return [{ key: 'builders.project.stage', vars }, ...(note ? [note] : [])];
+}
+
+export interface ProjectEvents {
+  /** Projects that reached their next stage today. */
+  stages: LandmarkRecord[];
+  finished: LandmarkRecord[];
+}
+/** Big projects move on while all their teams are there. The last day brings a plaque, a star for each team, and gold for the best. */
+export function advanceProjects(world: TerrainWorld, days: number): ProjectEvents {
+  const events: ProjectEvents = { stages: [], finished: [] };
+  if (!(days > 0)) return events;
+  for (const record of world.landmarks) {
+    if (!record.left || record.paused) continue;
+    const teams = teamsOn(world, record.id);
+    if (buildersOn(world) && teams.length < BUILDERS.project.teams) continue;
+    const before = projectStage(record);
+    record.left = Math.max(0, record.left - days * workRate(world, record, 'project'));
+    if (record.left > 0) {
+      if (projectStage(record) !== before) {
+        events.stages.push(record);
+        world.touchLandmarks();
+      }
+      continue;
+    }
+    delete record.left;
+    for (const team of teams) {
+      if (starsOf(team) >= BUILDERS.stars.most) team.gold = true;
+      else team.bonus += 1;
+    }
+    jobDone(world, record.id, record);
+    events.finished.push(record);
+    world.touchLandmarks();
+  }
+  return events;
+}
+
+/** The land value careful buildings add around them, never more than `most` on one spot. */
+export function carefulField(world: TerrainWorld): Map<number, number> {
+  const field = new Map<number, number>();
+  const { landValue, radiusTiles, most } = BUILDERS.careful;
+  const stands = [...world.services.filter((record) => record.daysLeft <= 0), ...world.utilities.filter((record) => record.state !== 'constructing'), ...world.buildings.filter((record) => record.speed && record.state === 'built')];
+  for (const record of stands) {
+    if (record.speed !== 'careful') continue;
+    for (let z = record.z0 - radiusTiles; z <= record.z1 + radiusTiles; z += 1) {
+      for (let x = record.x0 - radiusTiles; x <= record.x1 + radiusTiles; x += 1) {
+        if (!world.inBounds(x, z)) continue;
+        const index = world.cellIndex(x, z);
+        field.set(index, Math.min(most, (field.get(index) ?? 0) + landValue));
+      }
+    }
+  }
+  return field;
 }
 
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
@@ -314,14 +538,16 @@ export function applySavedBuilders(world: TerrainWorld, raw: unknown): void {
   state.queue = texts(item.queue);
   state.helped = texts(item.helped);
   state.urgent = texts(item.urgent);
-  const taken = new Set<string>();
+  state.careful = item.careful === true;
+  state.day = Math.max(1, Math.floor(Number(item.day)) || 1);
   for (const team of (Array.isArray(item.teams) ? item.teams : []).slice(0, BUILDERS.maxTeams)) {
-    const job = typeof team?.job === 'string' && !taken.has(team.job) ? team.job : null;
-    if (job) taken.add(job);
+    const job = typeof team?.job === 'string' ? team.job : null;
     state.teams.push({
       id: state.teams.length,
       name: typeof team?.name === 'string' && team.name.trim() ? team.name.trim().slice(0, 24) : null,
       built: Math.max(0, Math.floor(Number(team?.built)) || 0),
+      bonus: Math.min(BUILDERS.stars.most, Math.max(0, Math.floor(Number(team?.bonus)) || 0)),
+      gold: team?.gold === true,
       job,
     });
   }

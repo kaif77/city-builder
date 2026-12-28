@@ -67,7 +67,7 @@ export function bulldozeTarget(world: TerrainWorld, tile: TileCoord, day: number
     }
     const landmark = world.landmarks.find((item) => item.id === occupant.id);
     if (landmark) {
-      return { ...base, kind: 'landmark', tiles: rectCells(landmark), refund: paidBack(landmark.paid, landmark.builtDay), confirm: needsConfirm(1, true) };
+      return { ...base, kind: 'landmark', tiles: rectCells(landmark), refund: paidBack(landmark.paid, landmark.builtDay, landmark.id), confirm: needsConfirm(1, true) };
     }
     return null;
   }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ServiceInspection } from '../engine/services';
 import { equipCostStep, equipStep } from '../engine/services';
@@ -9,6 +10,8 @@ interface Props {
   inspection: ServiceInspection;
   sandbox: boolean;
   formatMoney: (value: number) => string;
+  /** The builders' choices, and who built it. */
+  extra?: ReactNode;
   onEquip: () => void;
   onSwitch: () => void;
   /** A cemetery can become a memorial park (P-6.8); optional for every other building. */
@@ -36,6 +39,7 @@ export function InspectorPanel({
   inspection,
   sandbox,
   formatMoney,
+  extra = null,
   onEquip,
   onSwitch,
   onClosePark,
@@ -164,6 +168,7 @@ export function InspectorPanel({
         ) : null}
       </dl>
 
+      {extra}
       <div className="panel-actions">
         <button
           type="button"
