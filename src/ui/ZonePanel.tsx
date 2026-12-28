@@ -4,6 +4,7 @@ import {
   ZONE_BRUSHES,
   ZONE_DENSITIES,
   ZONE_TYPES,
+  zoneTypeUnlock,
   zoneUnlock,
   type ZoneBrush,
   type ZoneDensityDef,
@@ -133,8 +134,8 @@ export function ZonePanel({
           <div className="zone-cards">
             {ZONE_TYPES.map((type) => {
               const isPicked = zoneArmed && picked.typeId === type.id;
-              const lockedAt = zoneUnlock(type.id, picked.densityId);
-              const isLocked = !unlocked(type.id, picked.densityId);
+              const lockedAt = zoneTypeUnlock(type.id);
+              const isLocked = !sandbox && residents < lockedAt;
               const classes = ['zone-card'];
               if (isPicked) classes.push('armed');
               if (isLocked) classes.push('locked');

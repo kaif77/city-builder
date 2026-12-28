@@ -403,6 +403,8 @@ import {
   zoneAtValue,
   zoneDensity,
   zoneType,
+  openDensity,
+  zoneTypeUnlock,
   zoneUnlock,
   zoneValue,
   type ZoneBrush,
@@ -4918,12 +4920,17 @@ export function GameScreen({
   /** A zone card: the lock is read from the data, so the toast and the tile agree. */
   const pickZoneType = useCallback(
     (type: ZoneTypeDef) => {
-      const unlock = zoneUnlock(type.id, zonePickRef.current.densityId);
-      if (world.meta.mode !== 'sandbox' && world.population < unlock) {
+      const unlock = zoneTypeUnlock(type.id);
+      const sandbox = world.meta.mode === 'sandbox';
+      if (!sandbox && world.population < unlock) {
         showToast(t('msg.lock.population', { n: unlock }));
         return;
       }
-      setZonePick((current) => ({ ...current, typeId: type.id }));
+      setZonePick((current) => ({
+        ...current,
+        typeId: type.id,
+        densityId: sandbox ? current.densityId : openDensity(type.id, current.densityId, world.population),
+      }));
       setArmedTool(ZONE_TOOL);
       refreshPreviewNow();
     },

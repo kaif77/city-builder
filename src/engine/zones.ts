@@ -78,6 +78,21 @@ export function zoneUnlock(typeId: string, densityId: string): number {
   return zoneType(typeId)?.unlocks[densityId] ?? 0;
 }
 
+/** Residents needed before this type may be painted at all: its easiest density decides. */
+export function zoneTypeUnlock(typeId: string): number {
+  return Math.min(...ZONE_DENSITIES.map((density) => zoneUnlock(typeId, density.id)));
+}
+
+/**
+ * The density to use when the player picks a type: the one in hand when it is open for that type,
+ * else the densest one that is. So "high" in hand never makes an open type look locked.
+ */
+export function openDensity(typeId: string, wantedId: string, residents: number): string {
+  if (residents >= zoneUnlock(typeId, wantedId)) return wantedId;
+  const open = ZONE_DENSITIES.filter((density) => residents >= zoneUnlock(typeId, density.id));
+  return open[open.length - 1]?.id ?? wantedId;
+}
+
 /**
  * How far a cell is from the nearest road frontage, in cells, counting a road tile as 0.
  * A square (Chebyshev) measure, so a block is zoned as deep as it is wide: 4 rows behind

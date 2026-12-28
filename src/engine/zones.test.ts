@@ -8,11 +8,13 @@ import {
   applySavedZones,
   frontageDistance,
   hasFrontage,
+  openDensity,
   planZoneFill,
   planZoneStroke,
   planZoneTrail,
   zoneAtValue,
   zoneCommand,
+  zoneTypeUnlock,
   zoneUnlock,
   zoneValue,
   zonedCellCount,
@@ -271,5 +273,24 @@ describe('zone rules (P-3.1)', () => {
     // Bad entries are ignored, never crash a load.
     applySavedZones(fresh, { tiles: [-1, 5, 999999, 5, 3, 999, 4] });
     expect(fresh.zoneValueAt(11, 10)).toBe(0);
+  });
+});
+
+describe('a density in hand never locks an open type (play-test 20k, fair play)', () => {
+  it('a type opens with its easiest density', () => {
+    expect(zoneTypeUnlock('offices')).toBe(zoneUnlock('offices', 'low'));
+    expect(zoneTypeUnlock('homes')).toBe(0);
+  });
+
+  it('keeps the density in hand when it is open, else takes the densest open one', () => {
+    const medium = zoneUnlock('offices', 'medium');
+    expect(openDensity('offices', 'high', zoneUnlock('offices', 'high'))).toBe('high');
+    expect(openDensity('offices', 'high', medium)).toBe('medium');
+    expect(openDensity('offices', 'high', medium - 1)).toBe('low');
+    expect(openDensity('offices', 'low', medium)).toBe('low');
+  });
+
+  it('nothing open: the density in hand stays, and the type itself is locked', () => {
+    expect(openDensity('offices', 'high', 0)).toBe('high');
   });
 });
