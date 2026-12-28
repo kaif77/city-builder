@@ -1,5 +1,11 @@
 # Progress
 
+**2026-12-29 — Building the approved designs: IN PROGRESS, unreviewed (Claude Opus 5.6). Not pushed.** Branch `build-approved-designs`, from
+`fix-play-test-20k` (also unreviewed). Work order: `docs/prompts/build-approved-designs.md`. Choices to confirm: top of `docs/DECISIONS.md`.
+- **Part 1, speed: done.** 60 frames a second in every test city up to 50,000 (was 7 in the largest), midnight pause 17 to 67 ms (was up to 2.3 s).
+  New: `streetWalk.ts`, `useNightSteps.ts`, the 50,000-resident speed test. Same city day by day as before. Verified: lint, `tsc -b`, all 2,948 unit tests
+  (the speed tests run alone now), build, browser sets phase5 and phase8 (13 passed). Numbers: `docs/reviews/speed-baseline.md`.
+
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.
 Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-baseline.md`.
@@ -14,7 +20,7 @@ Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-
 - **Verified:** lint, `tsc -b`, build. 2,935 unit tests: 2,934 passed together, the last one (a timing test) passes alone. Full browser run, one at a time:
   267 passed, 18 skipped, 3 failed. Of the 3, one was a real fault (the guide lay over the time menu), fixed and rerun; one (empty plots after 60 days) passes
   3 times of 3 alone; one is the old failure below. The full run was not repeated after that last style fix.
-- **Speed:** no clear loss, measured beside the first version: `docs/reviews/speed-baseline.md`. The midnight pause and big-city frames still miss their targets.
+- **Speed:** no clear loss, measured beside the first version: `docs/reviews/speed-baseline.md`. (Fixed 2026-12-29, part 1 above.)
 - **Known, open:** "people walk the pavements near the camera" (`improvement-plan.spec.ts:129`) fails, as before this job. A road message can lie over the top bar while the
   pause menu is open. On a phone with a tall panel open, messages wait until it closes.
 - **Next:** the owner's checklist `docs/reviews/play-test-20k-checklist.md`, then `docs/prompts/NEXT_SESSION_PROMPT.md`.

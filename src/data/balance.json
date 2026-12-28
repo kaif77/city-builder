@@ -21,6 +21,10 @@
     "pauseInMenus": true,
     "daysPerYear": 365
   },
+  "performance": {
+    "_note": "From this many residents the work of midnight is spread over several screen updates, so the picture never stands still for long. The day itself comes out the same.",
+    "spreadNightFrom": 2000
+  },
   "undo": {
     "maxSteps": 100,
     "restoreResidentsWithinGameHours": 1

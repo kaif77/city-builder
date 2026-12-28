@@ -97,3 +97,19 @@ Phone-size window, low graphics: high-rise 25,000 gives 58 (was 58), mixed 25,00
 **Result.** The numbers are lower than on 2026-12-28, but the unchanged first version is lower by about as much, so most of it is the busier computer.
 Nothing became clearly slower through groups 2 to 7. Runs differ by up to half on this computer today, so a small loss (about 10 %) cannot be ruled out; repeat it
 once with nothing else running. The targets missed before are still missed, for the same two reasons as above.
+
+## After the speed work (2026-12-29, branch `build-approved-designs`)
+
+Same computer, scripts and cities. `node scripts/speed/browser.mjs URL FOLDER high --check` fails when a target is missed.
+
+| City | Frames a second: before / now | Midnight pause: before / now | Opens in |
+|---|---|---|---|
+| High-rise 10,000 | 60 / 60 | 83 to 133 / **17 ms** | 1.1 s |
+| High-rise 25,000 | 56 / **60** | 217 to 300 / **50 ms** | 1.0 s |
+| High-rise 50,000 | 21 to 29 / **60** | 617 to 833 / **50 ms** | 1.0 s |
+| Mixed 10,000 | 40 to 57 / **60** | 333 to 500 / **33 ms** | 1.0 s |
+| Mixed 25,000 | 13 to 16 / **60** | 650 to 1,400 / **50 ms** | 1.2 s |
+| Mixed 50,000 | 6 to 7 / **60** | 1,833 to 2,333 / **67 ms** (up to 90 in other runs) | 1.4 s |
+
+All the midnight sums together, mixed 50,000: 1,594 to 2,377 ms before, about 340 ms now. **Every target is met on this computer.** A normal laptop,
+a phone, Safari, Firefox and Edge are still not measured.

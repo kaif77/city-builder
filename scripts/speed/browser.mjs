@@ -1,12 +1,16 @@
 /**
  * Frames a second, the midnight pause and the time to open a saved city, in a real browser.
  * Run: node scripts/speed/browser.mjs URL FOLDER_OF_CITY_FILES [quality] [phone|laptop] [part of a city's file name]
+ * Add --check at the end to fail when a city misses the targets in src/data/perf-budgets.json (bigCity).
  * Playwright's Chrome runs without a window but with this computer's graphics chip.
  */
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-const [, , url, dir, quality = 'high', phone, only = ''] = process.argv;
+const check = process.argv.includes('--check');
+const targets = JSON.parse(readFileSync(new URL('../../src/data/perf-budgets.json', import.meta.url), 'utf8')).bigCity;
+let missed = 0;
+const [, , url, dir, quality = 'high', phone, only = ''] = process.argv.filter((word) => word !== '--check');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let told = false;
 for (const file of readdirSync(dir).filter((name) => name.endsWith('.city') && name.includes(only)).sort()) {
@@ -62,6 +66,11 @@ for (const file of readdirSync(dir).filter((name) => name.endsWith('.city') && n
     };
   });
   console.log(`${file.replace('.city', '')}: ${result.fps} frames a second (slow frames ${result.slowFrame} ms, worst ${result.worstCalm} ms), midnight pause ${result.midnight} ms${result.turned ? '' : ' (day did not turn)'}, opens in ${(openMs / 1000).toFixed(1)} s`);
+  if (result.fps < targets.fps || result.midnight >= targets.midnightPauseMs || openMs / 1000 >= targets.openSeconds) missed += 1;
   await context.close();
 }
 await browser.close();
+if (check && missed > 0) {
+  console.log(`${missed} cities missed the targets`);
+  process.exitCode = 1;
+}

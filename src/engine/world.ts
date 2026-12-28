@@ -137,6 +137,27 @@ export function terrainTypeAt(index: number): TerrainTypeDef {
 
 const keyOf = (x: number, z: number) => `${x},${z}`;
 
+/** A set of cells that counts its own changes, so a sum over the streets knows when it is out of date. */
+export class CellSet extends Set<number> {
+  version = 0;
+
+  add(value: number): this {
+    if (!this.has(value)) this.version = (this.version || 0) + 1;
+    return super.add(value);
+  }
+
+  delete(value: number): boolean {
+    const had = super.delete(value);
+    if (had) this.version += 1;
+    return had;
+  }
+
+  clear(): void {
+    if (this.size > 0) this.version += 1;
+    super.clear();
+  }
+}
+
 /**
  * The real world for Phase 1: one height per grid corner, one ground type and
  * one water level per cell, plus trees, scenery and future road/building cells.
@@ -182,7 +203,7 @@ export class TerrainWorld {
   styleId: string;
 
   private readonly occupancy = new Map<number, Occupant>();
-  readonly roadCells = new Set<number>();
+  readonly roadCells = new CellSet();
   /** Road graph (nodes + edges). It keeps `roadCells` in step, so terrain tools stay locked out. */
   readonly roads = new RoadNetwork({
     claim: (index) => {
@@ -257,7 +278,7 @@ export class TerrainWorld {
    * in constant time (a wrecked tile is closed until it is repaired, `disasters.md` §2). Rebuilt
    * from `disasters.wrecked` on load; never saved on its own.
    */
-  readonly wreckedCells = new Set<number>();
+  readonly wreckedCells = new CellSet();
   /**
    * Bus stops and lines (Phase 11, P-11.4). Made on first use, so a save from before version 20 loads
    * with no bus. Saved.

@@ -80,6 +80,7 @@ import { BadgePopup } from './BadgePopup';
 import { NowOpenCard } from './NowOpenCard';
 import { ProfileScreen } from './ProfileScreen';
 import { useCitySave } from './useCitySave';
+import { useNightSteps } from './useNightSteps';
 import { checkCityEnding } from '../engine/cityEnding';
 import { evaluateAchievements, recordCityStats, recordCitiesSaved, recordLoanRepaid, badgeById } from '../engine/achievements';
 import type { Profile } from '../engine/profile';
@@ -765,7 +766,25 @@ export function GameScreen({
   const [demoSignal, setDemoSignal] = useState(0);
   const [stats, setStats] = useState({ money: world.treasury, population: world.population });
   /** Saving (Phase 14): autosave, Ctrl+S, the two-tab lock and the "saved just now" marker. */
-  const citySave = useCitySave({ world, clock, cityId, revision, language, persist: !testPlay });
+  const night = useNightSteps(clock.day, world.population);
+  const nightBusyRef = night.busyRef;
+  const weatherDay = night.dayOf('weather');
+  const tourismDay = night.dayOf('tourism');
+  const lotDay = night.dayOf('lots');
+  const regionDay = night.dayOf('region');
+  const budgetDay = night.dayOf('budget');
+  const fireDay = night.dayOf('fire');
+  const healthDay = night.dayOf('health');
+  const educationDay = night.dayOf('education');
+  const progressDay = night.dayOf('progress');
+  const scenarioDay = night.dayOf('scenario');
+  const questDay = night.dayOf('quests');
+  const landDay = night.dayOf('land');
+  const feedDay = night.dayOf('feed');
+  const demandDay = night.dayOf('demand');
+  const deathcareDay = night.dayOf('deathcare');
+  const growthDay = night.dayOf('growth');
+  const citySave = useCitySave({ world, clock, beforeSave: night.finishNight, cityId, revision, language, persist: !testPlay });
   const saveNowRef = useRef(citySave.saveNow);
   saveNowRef.current = citySave.saveNow;
 
@@ -1386,15 +1405,15 @@ export function GameScreen({
 
   // seasons-weather.md §20: the calendar's season and the weather roll on the day tick.
   useEffect(() => {
-    const days = clock.day - weatherDayRef.current;
+    const days = weatherDay - weatherDayRef.current;
     if (days <= 0) return;
-    weatherDayRef.current = clock.day;
-    const changes = advanceWeatherDays(world, days, clock.day);
+    weatherDayRef.current = weatherDay;
+    const changes = advanceWeatherDays(world, days, weatherDay);
     if (changes.length === 0) return;
     syncWeather();
     const last = changes[changes.length - 1];
     // Snow is said a day before it falls. When it would leave the city short, the warning card says it instead.
-    const next = powerTomorrow(world, clock.day);
+    const next = powerTomorrow(world, weatherDay);
     const enough = next.made >= next.need;
     if (next.colder && next.needNow && enough) {
       showToast(t('weather.snowTomorrow', { now: Math.ceil(next.needNow), need: Math.ceil(next.need), made: Math.floor(next.made) }));
@@ -1406,18 +1425,18 @@ export function GameScreen({
         ? { key: 'weather.seasonChanged', names: { season: WEATHER_NAMES[last.season] } }
         : { key: 'weather.changed', names: { state: WEATHER_NAMES[last.to] } },
     );
-  }, [clock.day, showToast, smallNews, syncWeather, t, world]);
+  }, [weatherDay, showToast, smallNews, syncWeather, t, world]);
 
   // tourism.md §2/§5: the chronicle gets the two tourism lines worth remembering (the first
   // visitors, then a boom). The day's visitors and their money are written by the midnight close
   // (`closeDay`), so the history row, the panel and the books can never disagree.
   useEffect(() => {
-    const days = clock.day - tourismDayRef.current;
+    const days = tourismDay - tourismDayRef.current;
     if (days <= 0) return;
-    tourismDayRef.current = clock.day;
-    const line = tourismChronicleKey(visitorsOf(world, clock.day));
-    if (line) recordTourism(world, clock.day, chronicleYear(world, clock.day), line.key, line.vars);
-  }, [clock.day, world]);
+    tourismDayRef.current = tourismDay;
+    const line = tourismChronicleKey(visitorsOf(world, tourismDay));
+    if (line) recordTourism(world, tourismDay, chronicleYear(world, tourismDay), line.key, line.vars);
+  }, [tourismDay, world]);
 
   // A disaster keeps visitors away for a week (`tourism.md` §4): one window per alert.
   const tourismDisasterRef = useRef<unknown>(null);
@@ -1665,13 +1684,15 @@ export function GameScreen({
       );
       // Photo mode freezes the city (photo-mode.md §7): the picture must not age while it is set up.
       if (photoRef.current) return;
+      // The clock waits while midnight is being worked out.
+      if (nightBusyRef.current) return;
       // Walking and driving pause the city's clock (walk-mode.md §2, owner answer 2026-11-19).
       if (exploreRef.current) return;
       if (!shouldClockRun(pausedRef.current, settingsRef.current, balance.time.pauseInMenus)) return;
       setClock((current) => advanceClock(current, delta));
     }, 250);
     return () => window.clearInterval(timer);
-  }, [world]);
+  }, [nightBusyRef, world]);
 
   const afterHistory = useCallback(() => {
     // A road just drawn may be the one a finished plant waited for: it starts at once, also while paused.
@@ -2149,24 +2170,24 @@ export function GameScreen({
   );
 
   useEffect(() => {
-    const days = clock.day - lotDayRef.current;
+    const days = lotDay - lotDayRef.current;
     if (days <= 0) return;
-    lotDayRef.current = clock.day;
+    lotDayRef.current = lotDay;
     advanceLotDays(days);
-  }, [advanceLotDays, clock.day]);
+  }, [advanceLotDays, lotDay]);
 
   // The region's day (Phase 9): chains make goods and shops sell them, the neighbours offer deals
   // and live their lives. One post per kind of news, however many days passed at once.
   useEffect(() => {
-    const days = clock.day - regionDayRef.current;
+    const days = regionDay - regionDayRef.current;
     if (days <= 0) return;
-    regionDayRef.current = clock.day;
-    const industry = advanceIndustryDays(world, days, clock.day);
-    const towns = advanceTowns(world, clock.day, days);
+    regionDayRef.current = regionDay;
+    const industry = advanceIndustryDays(world, days, regionDay);
+    const towns = advanceTowns(world, regionDay, days);
     for (const offer of towns.newOffers) {
       emitFeed(world, {
         trigger: 'dealRequest',
-        day: clock.day,
+        day: regionDay,
         minute: clock.minute,
         vars: { town: t(offer.town.nameKey) },
       });
@@ -2174,34 +2195,34 @@ export function GameScreen({
     for (const town of towns.newEvents) {
       emitFeed(world, {
         trigger: 'neighbourNews',
-        day: clock.day,
+        day: regionDay,
         minute: clock.minute,
         vars: { town: t(town.nameKey) },
       });
     }
     if (industry.shelvesBecameEmpty) {
-      emitFeed(world, { trigger: 'shelvesEmpty', day: clock.day, minute: clock.minute });
+      emitFeed(world, { trigger: 'shelvesEmpty', day: regionDay, minute: clock.minute });
     }
-    if (noticeOutfall(world, clock.day)) showToast(t('region.reason.outfall'));
+    if (noticeOutfall(world, regionDay)) showToast(t('region.reason.outfall'));
     if (towns.newOffers.length > 0 || towns.newEvents.length > 0 || industry.shelvesBecameEmpty) bumpFeed();
     bumpRegion();
-  }, [bumpFeed, bumpRegion, clock.day, clock.minute, showToast, t, world]);
+  }, [bumpFeed, bumpRegion, regionDay, clock.minute, showToast, t, world]);
 
   // The money close runs at midnight (budget-taxes §2): taxes in, upkeep out, one post per day. A
   // Sandbox city has no treasury, so `closeDay` returns null and nothing is charged.
   useEffect(() => {
-    const days = clock.day - budgetDayRef.current;
+    const days = budgetDay - budgetDayRef.current;
     if (days <= 0) return;
-    budgetDayRef.current = clock.day;
+    budgetDayRef.current = budgetDay;
     let closed = null as ReturnType<typeof closeDay>;
     // The mood goes into the day's record (Phase 8), so the approval graph has a history to draw.
     const mood = approvalOf(world);
     for (let index = days; index >= 1; index -= 1) {
-      closed = closeDay(world, clock.day - index + 1, mood, busiestRoad(world)?.percent ?? null) ?? closed;
+      closed = closeDay(world, budgetDay - index + 1, mood, busiestRoad(world)?.percent ?? null) ?? closed;
     }
     // The failure ladder's last step (game-modes.md §19, answer 16a): a month's last day under
     // 35 % approval counts, and enough months in a row end the city.
-    const ending = checkCityEnding(world, clock.day - 1, mood);
+    const ending = checkCityEnding(world, budgetDay - 1, mood);
     if (ending) {
       setRevision((value) => value + 1);
       setPaused(true);
@@ -2252,26 +2273,26 @@ export function GameScreen({
       }
     }
     afterHistory();
-  }, [afterHistory, bumpFeed, clock.day, clock.minute, formatMoney, showToast, smallNews, tellNews, t, world]);
+  }, [afterHistory, bumpFeed, budgetDay, clock.minute, formatMoney, showToast, smallNews, tellNews, t, world]);
 
   // Fire risk rolls once a day (fire.md §2): every built building, one roll, and the city says so.
   useEffect(() => {
-    const days = clock.day - fireDayRef.current;
+    const days = fireDay - fireDayRef.current;
     if (days <= 0) return;
-    fireDayRef.current = clock.day;
-    const started = rollFires(world, days, { day: clock.day, minute: clock.minute });
+    fireDayRef.current = fireDay;
+    const started = rollFires(world, days, { day: fireDay, minute: clock.minute });
     if (started.length === 0) return;
     const building = world.buildings.find((item) => item.id === started[0].buildingId);
     emitFeed(world, {
       trigger: 'fire',
-      day: clock.day,
+      day: fireDay,
       minute: clock.minute,
       vars: { name: t(building?.nameKey ?? 'zone.type.homes') },
       focus: building ? { x: building.x0, z: building.z0 } : null,
     });
     bumpFeed();
     afterHistory();
-  }, [afterHistory, bumpFeed, clock.day, clock.minute, showToast, t, world]);
+  }, [afterHistory, bumpFeed, fireDay, clock.minute, showToast, t, world]);
 
   const healthQueueSaidRef = useRef(-Infinity);
   /** One run of illness: the clock's days and the test hook both go through here, so the city
@@ -2296,11 +2317,11 @@ export function GameScreen({
   // Illness moves once a day (health.md §2): the sick count grows towards its target and the
   // seven uncovered days are counted. It is the one place the coverage solve runs for health.
   useEffect(() => {
-    const days = clock.day - healthDayRef.current;
+    const days = healthDay - healthDayRef.current;
     if (days <= 0) return;
-    healthDayRef.current = clock.day;
-    advanceHealth(days, clock.day);
-  }, [advanceHealth, clock.day]);
+    healthDayRef.current = healthDay;
+    advanceHealth(days, healthDay);
+  }, [advanceHealth, healthDay]);
 
   /** One run of school: the clock's days and the test hook both go through here, so a graduation
    *  is announced the same way however it happened. */
@@ -2320,11 +2341,11 @@ export function GameScreen({
   // Pupils move up a year at a time (education.md §2): every level is covered, a whole term on the
   // same coverage, and a graduate moves to the next level. Simulation, never an undo step.
   useEffect(() => {
-    const days = clock.day - educationDayRef.current;
+    const days = educationDay - educationDayRef.current;
     if (days <= 0) return;
-    educationDayRef.current = clock.day;
-    advanceEducation(days, clock.day);
-  }, [advanceEducation, clock.day]);
+    educationDayRef.current = educationDay;
+    advanceEducation(days, educationDay);
+  }, [advanceEducation, educationDay]);
 
   /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
   const advanceDeathcare = useCallback(
@@ -2379,15 +2400,15 @@ export function GameScreen({
   }, [afterHistory, bumpFeed, t, world]);
 
   useEffect(() => {
-    const days = clock.day - progressDayRef.current;
+    const days = progressDay - progressDayRef.current;
     if (days <= 0) return;
-    progressDayRef.current = clock.day;
+    progressDayRef.current = progressDay;
     runProgressionDay();
     // Districts take one day too: a Rebuild now finishes, and a heritage revocation's hit lapses.
-    advanceDistrictDays(world, clock.day);
+    advanceDistrictDays(world, progressDay);
     advanceRebuilding(world);
     afterHistory();
-  }, [afterHistory, clock.day, runProgressionDay, world]);
+  }, [afterHistory, progressDay, runProgressionDay, world]);
 
   // --- Scenarios (Phase 12) ------------------------------------------------------------------
   /** Save a finished campaign or challenge in the player's profile, once, and never lose a star. */
@@ -2410,7 +2431,8 @@ export function GameScreen({
    * The clock is the only thing that can move it, so a paused city never loses a stage to time.
    */
   useEffect(() => {
-    const hour = clock.day * 24 + Math.floor(clock.minute / 60);
+    if (scenarioDay < clockRef.current.day) return;
+    const hour = scenarioDay * 24 + Math.floor(clock.minute / 60);
     const previous = scenarioHourRef.current;
     if (hour <= previous) return;
     scenarioHourRef.current = hour;
@@ -2422,7 +2444,7 @@ export function GameScreen({
         const def = scenarioById(world.scenario?.id ?? '');
         emitFeed(world, {
           trigger: 'scenarioStage',
-          day: clock.day,
+          day: scenarioDay,
           minute: clock.minute,
           vars: { stage: t(def?.nameKey ?? 'scenario.title') },
         });
@@ -2432,7 +2454,7 @@ export function GameScreen({
         const state = world.scenario;
         emitFeed(world, {
           trigger: 'scenarioCleared',
-          day: clock.day,
+          day: scenarioDay,
           minute: clock.minute,
           vars: { stars: event.stars ?? 1 },
         });
@@ -2447,7 +2469,7 @@ export function GameScreen({
         tellNews({ key: 'scenario.toast.overtime' });
       }
       if (event.kind === 'forcedDisaster') {
-        const hit = forceScenarioDisaster(world, { day: clock.day, minute: clock.minute });
+        const hit = forceScenarioDisaster(world, { day: scenarioDay, minute: clock.minute });
         if (hit) postDisaster(hit.kind, hit, { x: hit.x, z: hit.z });
       }
     }
@@ -2456,22 +2478,22 @@ export function GameScreen({
     setScenarioTick((value) => value + 1);
     setRevision((value) => value + 1);
     afterHistory();
-  }, [afterHistory, bumpFeed, clock.day, clock.minute, postDisaster, rememberScenario, showToast, tellNews, t, world]);
+  }, [afterHistory, bumpFeed, scenarioDay, clock.minute, postDisaster, rememberScenario, showToast, tellNews, t, world]);
 
   // The quests' own day (Phase 12): the season may turn and a met goal pays once.
   useEffect(() => {
-    const days = clock.day - questDayRef.current;
+    const days = questDay - questDayRef.current;
     if (days <= 0) return;
-    questDayRef.current = clock.day;
+    questDayRef.current = questDay;
     for (let index = 1; index <= days; index += 1) {
-      const result = advanceQuests(world, clock.day - days + index);
+      const result = advanceQuests(world, questDay - days + index);
       if (result.paid) {
         showToast(t('quests.toastPaid', { amount: formatMoney(result.paid.reward) }));
         afterHistory();
       }
     }
     setScenarioTick((value) => value + 1);
-  }, [afterHistory, clock.day, formatMoney, showToast, t, world]);
+  }, [afterHistory, questDay, formatMoney, showToast, t, world]);
 
   /** A scenario begins its story on the screen the city opens on. */
   useEffect(() => {
@@ -2529,12 +2551,12 @@ export function GameScreen({
   // Land value is recomputed once a day (land-value.md §2 and §12). The grid is derived, never
   // saved, and yesterday's is kept if the solve fails (§15), so the map never goes blank.
   useEffect(() => {
-    const days = clock.day - landDayRef.current;
+    const days = landDay - landDayRef.current;
     if (days <= 0) return;
-    landDayRef.current = clock.day;
-    refreshLandValue(world, clock.day);
+    landDayRef.current = landDay;
+    refreshLandValue(world, landDay);
     setRevision((value) => value + 1);
-  }, [clock.day, world]);
+  }, [landDay, world]);
 
   /**
    * The feed's own daily look at the city (Phase 8). Every post here is caused by a real number the
@@ -2563,22 +2585,31 @@ export function GameScreen({
   );
 
   useEffect(() => {
-    const days = clock.day - feedDayRef.current;
+    const days = feedDay - feedDayRef.current;
     if (days <= 0) return;
-    feedDayRef.current = clock.day;
-    runFeedDay(clock.day, clock.minute);
-  }, [clock.day, clock.minute, runFeedDay]);
+    feedDayRef.current = feedDay;
+    runFeedDay(feedDay, clock.minute);
+  }, [feedDay, clock.minute, runFeedDay]);
 
   // Every game hour the headlines are held against the city: a fixed problem leaves at once and the
   // numbers follow (play-test 64, 88, 122). The schools wait for midnight, when pupils move.
   const feedHour = Math.floor(clock.minute / 60);
+  // Asking all five advisors means looking at the whole city, so it is done once a game hour and after a change,
+  // not on every screen update (docs/reviews/speed-baseline.md: 70 % of the time in a big city).
+  // The number stands still until a midnight is finished.
+  const worriedRef = useRef({ key: '', count: 0 });
+  const worriedKey = `${clock.day}:${feedHour}:${revision}:${history}`;
+  if (worriedRef.current.key === '' || (!night.busy && worriedRef.current.key !== worriedKey)) {
+    worriedRef.current = { key: worriedKey, count: worriedAdvisors(world) };
+  }
+  const worriedCount = worriedRef.current.count;
   useEffect(() => {
     if (refreshFeed(world, feedFacts(world, { schools: false }))) bumpFeed();
   }, [bumpFeed, feedHour, world]);
 
   // The demand bars walk with the clock, so they stand still while the game is paused (play-test 35, 65, 111).
   const demandHourRef = useRef(clock.day * 24 + feedHour);
-  const demandHour = clock.day * 24 + feedHour;
+  const demandHour = demandDay * 24 + feedHour;
   useEffect(() => {
     const hours = demandHour - demandHourRef.current;
     if (hours <= 0 && world.demandNow) return;
@@ -2588,21 +2619,22 @@ export function GameScreen({
 
   // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
   useEffect(() => {
-    const days = clock.day - deathcareDayRef.current;
+    const days = deathcareDay - deathcareDayRef.current;
     if (days <= 0) return;
-    deathcareDayRef.current = clock.day;
+    deathcareDayRef.current = deathcareDay;
     advanceDeathcare(days);
-  }, [advanceDeathcare, clock.day]);
+  }, [advanceDeathcare, deathcareDay]);
 
   // Growth follows the clock itself, not only the roll of a day, so a site appears as soon as a lot
   // is ready and a half-day build really takes half a day (owner pacing report, 2026-11-16).
   useEffect(() => {
-    const progress = clock.day + clock.minute / MINUTES_PER_DAY;
+    if (growthDay < clock.day) return;
+    const progress = growthDay + clock.minute / MINUTES_PER_DAY;
     const elapsed = progress - growthDayRef.current;
     if (elapsed <= 0) return;
     growthDayRef.current = progress;
     advanceBuildingDays(elapsed);
-  }, [advanceBuildingDays, clock.day, clock.minute]);
+  }, [advanceBuildingDays, clock.day, clock.minute, growthDay]);
 
   // Test hook for the idle decay, like __terraRoad: it runs the real command, toast and undo.
   useEffect(() => {
@@ -6243,6 +6275,7 @@ export function GameScreen({
         world={world}
         revision={revision}
         armedTool={armedTool}
+        nightBusy={night.busy}
         clock={photoMode ? { ...clock, minute: photoMinute, fixedPreset: null } : clock}
         weather={weather.state}
         cameraScale={photoMode ? photoSpeed : 1}
@@ -6657,7 +6690,7 @@ export function GameScreen({
         openPanel={openPanel}
         unread={bellUnread}
         problems={warningLog.open.length}
-        worried={worriedAdvisors(world)}
+        worried={worriedCount}
         catalogueOpen={catalogueOpen}
         catalogueNewCount={catalogueNewCount}
         onOpen={openRailPanel}

@@ -161,6 +161,8 @@ interface Props extends SceneHandlers {
   showDistricts?: boolean;
   /** Draw the district name labels (Phase 13B): the Layers panel's switch, from the medium zoom. */
   showDistrictLabels?: boolean;
+  /** Midnight is being worked out: what the city looks like is drawn when it is done. */
+  nightBusy?: boolean;
   /** Goes up when something other than the pointer changed the preview (Shift, the road shape, an Esc step). */
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
@@ -955,6 +957,20 @@ export function CityScene(props: Props) {
     let darkKey = '';
     let darkDrawn = '';
     let darkChecked = 0;
+    /**
+     * In a big city one part of the picture is made anew on each screen update, and none while midnight is
+     * being worked out, so the picture never stands still for long. A part that has to wait is asked again
+     * on the next update. In a small city everything follows at once.
+     */
+    let restFrames = 0;
+    let lateFrames = 0;
+    const mayRebuild = (): boolean => {
+      if (world.population < balance.performance.spreadNightFrom || firstDraw) return true;
+      if (restFrames > 0 || propsRef.current.nightBusy) return false;
+      restFrames = 2;
+      return true;
+    };
+    let firstDraw = true;
     const syncBuildings = () => {
       // A site fills in step by step as days pass, which does not bump the revision.
       const signature = siteStageSignature(world.buildings);
@@ -967,6 +983,7 @@ export function CityScene(props: Props) {
         darkKey = [...dark].join();
       }
       if (buildingVersion === world.buildingRevision && signature === siteSignature && darkKey === darkDrawn) return;
+      if (!mayRebuild()) return;
       buildingVersion = world.buildingRevision;
       siteSignature = signature;
       darkDrawn = darkKey;
@@ -1246,8 +1263,8 @@ export function CityScene(props: Props) {
     scene.add(layerMesh);
     let utilityVersion = '';
     const syncUtilities = () => {
-      const key = `${world.utilityRevision}:${world.buildingRevision}:${utilitySiteSignature(world.utilities)}`;
-      if (utilityVersion === key) return;
+      const key = `${world.utilityRevision}:${utilitySiteSignature(world.utilities)}`;
+      if (utilityVersion === key || !mayRebuild()) return;
       utilityVersion = key;
       noteRises(utilityRise, world.utilities, utilityMesh.geometry);
       utilityMesh.geometry.dispose();
@@ -1261,7 +1278,7 @@ export function CityScene(props: Props) {
       const wanted = propsRef.current.layerId;
       const mode = propsRef.current.colorMode ?? 'normal';
       const key = `${wanted ?? ''}:${world.revision}:${mode}`;
-      if (layerKey === key) return;
+      if (layerKey === key || !mayRebuild()) return;
       layerKey = key;
       layerMesh.geometry.dispose();
       layerMesh.geometry = wanted
@@ -2743,6 +2760,7 @@ export function CityScene(props: Props) {
     };
     const animate = () => {
       const now = performance.now();
+      const before = previous;
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       waterTime.value = (now / 1000) % 1000;
@@ -2754,6 +2772,13 @@ export function CityScene(props: Props) {
         refreshPreview();
       }
 
+      // An update that already comes late gets no more work, but never more than five in a row.
+      const late = !firstDraw && world.population >= balance.performance.spreadNightFrom && now - before > 40 && lateFrames < 5;
+      lateFrames = late ? lateFrames + 1 : 0;
+      if (late) restFrames = Math.max(restFrames, 2);
+      // The update that ends the night has its own work to do, so the picture follows one later.
+      if (propsRef.current.nightBusy) restFrames = 2;
+      else if (restFrames > 0) restFrames -= 1;
       syncRoads();
       syncZones();
       syncDistricts();
@@ -2777,8 +2802,9 @@ export function CityScene(props: Props) {
       syncPins(now);
       syncTransit();
       syncLayer();
+      firstDraw = false;
       stepExplore(dt, now);
-      updateVehicles(dt);
+      if (!late) updateVehicles(dt);
       syncWeather();
       updatePrecipitation(dt, (now / 1000) % 1000);
       stepMotion(dt, now);

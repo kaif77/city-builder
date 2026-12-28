@@ -226,6 +226,8 @@ function buildingHappinessWithGrid(
   commuteMinutes: number,
   /** How many people actually commute; with none, the commute line is neutral. */
   employed = 0,
+  /** What the city's graduates are worth, the same for everybody: added up once for the whole report. */
+  education = educationApprovalBonus(world),
 ): BuildingHappiness {
   const reasons = emptyReasons();
   reasons.taxes = taxApproval(world.economy.taxRates[taxZoneOf(building)]);
@@ -249,9 +251,6 @@ function buildingHappinessWithGrid(
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
   // lifts by itself on the first close back out of the red, because it reads the budget's state.
   const ladder = world.economy.warning === 'second' ? FAILURE.secondWarningApproval : 0;
-  // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
-  // to the mood like a policy, and it is always derived from the graduates, never stored.
-  const education = educationApprovalBonus(world);
   // Revoking a heritage district costs everyone 3 points for that one day (Phase 13).
   const heritage = heritageApprovalPenalty(world);
   const happiness = clamp(
@@ -345,6 +344,9 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   // The reported commute is the **congested** one (traffic.md §2; DECISIONS 2026-11-19, answer 4a). The
   // job model above keeps its free-flow measure, so a jam makes people crosser without costing a job.
   const commuteMinutes = cityCommuteMinutes(world);
+  // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
+  // to the mood like a policy, and it is always derived from the graduates, never stored.
+  const education = educationApprovalBonus(world);
   const totals = emptyReasons();
   let weight = 0;
   let happiness = 0;
@@ -353,7 +355,7 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     // Residents only (owner, play-test 20k question 1): a factory in its own smoke has no opinion.
     const people = building.residents;
     if (people <= 0) continue;
-    const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed);
+    const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed, education);
     totals.taxes += happinessOf.reasons.taxes * people;
     totals.funding += happinessOf.reasons.funding * people;
     totals.pollution += happinessOf.reasons.pollution * people;

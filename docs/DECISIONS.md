@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-29 — Building the approved designs: choices made while the owner was away
+
+The owner asked for every part of `docs/prompts/build-approved-designs.md` without stopping, approved the specs written for it and lifted the
+hold on the builder teams, the cat and goat, and the surprises. Everything here is unreviewed.
+
+### Assumed, owner to confirm
+
+| Part | Question | What was chosen | Why | Where to change it |
+|---|---|---|---|---|
+| 1 | How is a midnight under 0.1 seconds reached? | Less work first (each street walk and the service cover are worked out once and shared), then one piece of the day on each screen update from 2,000 residents. The clock waits, about a quarter of a second. | The day comes out exactly the same: 19 days of four cities were compared with the old code. | `balance.json → performance.spreadNightFrom` |
+| 1 | Which computer counts as "normal"? | Only this Mac (Apple M4) could be measured, so a normal laptop and a phone are still open. | No other device was at hand. | - |
+| 1 | What does the automatic speed test check? | All sums of one midnight at 50,000 residents under 700 ms and the longest piece under 200 ms in the test runner; 55 frames a second, 100 ms and 5 seconds in the browser script. | The test runner is about half as fast as the game and shares the computer. | `perf-budgets.json → bigCity` |
+| 1 | The speed tests failed only beside 170 other test files. | `npm test` runs them after the others, alone. The limits are unchanged. | A speed test beside other work measures the other work. | `package.json` |
+
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
 The owner answered all 18 questions of `docs/prompts/fix-play-test-20k.md` with "all recommended" and left every open number
@@ -123,7 +137,7 @@ different weather; the same city with the same weather after a reload; weather s
 - Skipping several days rolls the weather once today; a forecast that has been shown must still come true then.
 - The season effects in point 5 that do not exist yet need numbers approved by the owner.
 
-## 2026-12-28 — Smooth up to 50,000 residents (targets approved, NOT measured or built)
+## 2026-12-28 — Smooth up to 50,000 residents (built 2026-12-29, unreviewed)
 
 Owner request: the game must stay fast up to 50,000 residents. The present bar is 3,000 buildings and says nothing about residents.
 The play-test city reached 31,183 with no slowdown noted, but its speed was not measured. No code changed yet.

@@ -4,10 +4,10 @@ import type { BuildingRecord } from './buildings';
 import {
   cityCoverage,
   roadBesideCells,
-  roadDistances,
   serviceCard,
   type ServiceRecord,
 } from './services';
+import { frontageOf, placesReached, streetWalk, type Frontage } from './streetWalk';
 import { CELL_METERS, type TerrainWorld } from './world';
 
 /**
@@ -106,30 +106,27 @@ function deathcareReach(world: TerrainWorld, coverage: ReturnType<typeof cityCov
     (building) => building.state === 'built' && building.typeId === 'homes' && building.residents > 0,
   );
   const reach = new Map<string, string[]>();
+  let front: Frontage | null = null;
   for (const record of world.services) {
     const card = serviceCard(record.cardId);
     if (!card || card.serviceId !== 'deathcare') continue;
     const info = coverage.byBuilding[record.id];
     if (!info || info.state !== 'operating') continue;
     const limit = info.reachMeters;
-    const map = card.reachMode === 'radius' ? null : roadDistances(world, roadBesideCells(world, record), limit);
-    if (card.reachMode !== 'radius' && !map) continue;
+    if (card.reachMode !== 'radius') {
+      const walk = streetWalk(world, roadBesideCells(world, record), limit);
+      if (walk.cells.length === 0) continue;
+      front ??= frontageOf(world, homes.map((home) => roadBesideCells(world, home).map((cell) => world.cellIndex(cell.x, cell.z))));
+      reach.set(record.id, placesReached(walk, front, CELL_METERS, limit).map(({ place }) => homes[place].id));
+      continue;
+    }
     const parts: string[] = [];
     for (const building of homes) {
       const centre = { x: (building.x0 + building.x1 + 1) / 2 - 0.5, z: (building.z0 + building.z1 + 1) / 2 - 0.5 };
-      let distance: number;
-      if (card.reachMode === 'radius') {
-        distance = Math.hypot(
-          centre.x - (record.x0 + record.x1 + 1) / 2,
-          centre.z - (record.z0 + record.z1 + 1) / 2,
-        ) * CELL_METERS;
-      } else {
-        distance = Infinity;
-        for (const cell of roadBesideCells(world, building)) {
-          const d = map!.get(world.cellIndex(cell.x, cell.z));
-          if (d !== undefined && d + CELL_METERS < distance) distance = d + CELL_METERS;
-        }
-      }
+      const distance = Math.hypot(
+        centre.x - (record.x0 + record.x1 + 1) / 2,
+        centre.z - (record.z0 + record.z1 + 1) / 2,
+      ) * CELL_METERS;
       if (distance <= limit + 1e-9) parts.push(building.id);
     }
     reach.set(record.id, parts);

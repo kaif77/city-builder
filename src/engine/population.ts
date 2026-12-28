@@ -141,13 +141,6 @@ export interface PopulationReport {
   schooledNewcomersFree: number;
 }
 
-const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
-
 function emptyTiers(): Record<EducationTier, number> {
   return { none: 0, primary: 0, high: 0, university: 0 };
 }
@@ -197,9 +190,51 @@ interface JobReach {
   owners: number[];
 }
 
+/** The streets as a list: each tile's (up to four) neighbours, so a search never looks a tile up twice. */
+interface StreetList {
+  version: number;
+  /** Cell index to its place in the list, −1 when it is no street. */
+  slot: Int32Array;
+  cells: Int32Array;
+  /** Four places in the list for each tile, −1 where there is no street: east, west, south, north. */
+  next: Int32Array;
+}
+
+const streetLists = new WeakMap<TerrainWorld, StreetList>();
+
+function streetList(world: TerrainWorld): StreetList {
+  const known = streetLists.get(world);
+  if (known && known.version === world.roadCells.version) return known;
+  const size = world.size;
+  const cells = Int32Array.from(world.roadCells);
+  const slot = new Int32Array(size * size).fill(-1);
+  cells.forEach((cell, index) => {
+    slot[cell] = index;
+  });
+  const next = new Int32Array(cells.length * 4).fill(-1);
+  cells.forEach((cell, index) => {
+    const x = cell % size;
+    const z = Math.floor(cell / size);
+    if (x + 1 < size) next[index * 4] = slot[cell + 1];
+    if (x > 0) next[index * 4 + 1] = slot[cell - 1];
+    if (z + 1 < size) next[index * 4 + 2] = slot[cell + size];
+    if (z > 0) next[index * 4 + 3] = slot[cell - size];
+  });
+  const list = { version: world.roadCells.version, slot, cells, next };
+  streetLists.set(world, list);
+  return list;
+}
+
+/** What one search found: for every street tile, the metres to the nearest job (−1: none) and whose it is. */
+interface JobField {
+  size: number;
+  metres: Float64Array;
+  owners: Array<number[] | undefined>;
+}
+
 /**
  * One pass over the road network from every workplace that wants this tier, keeping for each road
- * cell the nearest such workplace. The services' `roadDistances` stops at the distance only; the
+ * cell the nearest such workplace. The services' walk stops at the distance only; the
  * job model also needs to know **whose** job is nearest, which is what this adds.
  */
 function commuteField(
@@ -207,60 +242,65 @@ function commuteField(
   workplaces: WorkplaceSource[],
   tier: EducationTier,
   limit: number,
-): Map<number, JobReach> {
-  const found = new Map<number, JobReach>();
-  const queue: Array<{ x: number; z: number; d: number; owners: number[] }> = [];
+): JobField {
+  const { slot, next, cells } = streetList(world);
+  const metres = new Float64Array(cells.length).fill(-1);
+  const owners = new Array<number[] | undefined>(cells.length);
+  const queue = new Int32Array(cells.length);
+  let size = 0;
   workplaces.forEach((workplace, owner) => {
     if (workplace.education !== tier) return;
     for (const cell of workplace.frontage) {
       if (!world.inBounds(cell.x, cell.z)) continue;
-      const index = world.cellIndex(cell.x, cell.z);
-      const seated = found.get(index);
+      const at = slot[world.cellIndex(cell.x, cell.z)];
+      if (at < 0) continue;
+      const seated = owners[at];
       // A street cell can be the frontage of several buildings (shops side by side). Every one of
       // them is a source, or the ones the first hid could never take a single worker.
       if (seated) {
-        if (!seated.owners.includes(owner)) seated.owners.push(owner);
+        if (!seated.includes(owner)) seated.push(owner);
         continue;
       }
-      const owners = [owner];
-      found.set(index, { distance: 0, owners });
-      queue.push({ x: cell.x, z: cell.z, d: 0, owners });
+      owners[at] = [owner];
+      metres[at] = 0;
+      queue[size] = at;
+      size += 1;
     }
   });
-  let head = 0;
-  while (head < queue.length) {
-    const current = queue[head];
-    head += 1;
-    for (const [dx, dz] of NEIGHBOURS) {
-      const x = current.x + dx;
-      const z = current.z + dz;
-      if (!world.inBounds(x, z)) continue;
-      const index = world.cellIndex(x, z);
-      if (!world.roadCells.has(index) || found.has(index)) continue;
-      const d = current.d + CELL_METERS;
-      if (d > limit + 1e-9) continue;
-      const owners = current.owners;
-      found.set(index, { distance: d, owners });
-      queue.push({ x, z, d, owners });
+  for (let head = 0; head < size; head += 1) {
+    const at = queue[head];
+    const d = metres[at] + CELL_METERS;
+    // The queue is nearest first, so nothing after this one is nearer.
+    if (d > limit + 1e-9) break;
+    for (let side = 0; side < 4; side += 1) {
+      const to = next[at * 4 + side];
+      if (to < 0 || metres[to] >= 0) continue;
+      metres[to] = d;
+      owners[to] = owners[at];
+      queue[size] = to;
+      size += 1;
     }
   }
-  return found;
+  return { size, metres, owners };
 }
 
 /** The nearest job a building can walk or drive to, in metres; null when no street reaches one. */
 function nearestJob(
   world: TerrainWorld,
-  field: Map<number, JobReach>,
+  field: JobField,
   frontage: TileCoord[],
 ): JobReach | null {
-  let best: JobReach | null = null;
+  const { slot } = streetList(world);
+  let best = -1;
+  let distance = Infinity;
   for (const cell of frontage) {
     if (!world.inBounds(cell.x, cell.z)) continue;
-    const reach = field.get(world.cellIndex(cell.x, cell.z));
-    if (!reach) continue;
-    if (!best || reach.distance < best.distance) best = reach;
+    const at = slot[world.cellIndex(cell.x, cell.z)];
+    if (at < 0 || field.metres[at] < 0 || field.metres[at] >= distance) continue;
+    best = at;
+    distance = field.metres[at];
   }
-  return best;
+  return best < 0 ? null : { distance, owners: field.owners[best]! };
 }
 
 interface HomeBase {
