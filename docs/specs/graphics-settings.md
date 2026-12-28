@@ -15,6 +15,7 @@ Not applicable - limited options.
 
 ## 4. Edge cases
 WebGL context lost: reload renderer, keep city. Preset too high: auto-drop if FPS < 25 for 10 s (with a toast, can disable).
+**Changed 2026-12-28 (play-test 20k):** an auto-drop waits until no mouse button or finger is held, because it redraws the map and would lose the road or zone being dragged. Its message waits in the news line and never replaces the answer to a click.
 
 ## 5. Controls & UI
 Settings → Graphics.

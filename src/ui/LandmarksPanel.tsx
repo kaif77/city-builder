@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import { LANDMARK_CARDS, type LandmarkCard } from '../engine/landmarks';
 import type { ModeId } from '../engine/world';
 
@@ -54,18 +56,22 @@ export function LandmarksPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('landmarks');
   const sandbox = mode === 'sandbox';
 
   return (
-    <section className="tool-panel place-panel" data-testid="tool-panel" data-panel="landmarks">
+    <section className={fold.folded ? 'tool-panel place-panel folded' : 'tool-panel place-panel'} data-testid="tool-panel" data-panel="landmarks">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('landmark.title')}</h2>
           <kbd className="place-hotkey">{t('landmark.hotkey')}</kbd>
         </div>
-        <button type="button" className="panel-close" onClick={onClose} data-testid="landmarks-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
+          <button type="button" className="panel-close" onClick={onClose} data-testid="landmarks-close">
+            {t('common.close')}
+          </button>
+        </div>
       </header>
       <p className="zone-note">{t('landmark.subtitle')}</p>
 

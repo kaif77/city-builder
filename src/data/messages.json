@@ -7,6 +7,8 @@
   "popupLongFromLetters": 90,
   "popupsInLine": 5,
   "placesToShow": 20,
+  "middleFreeShare": 0.4,
+  "middleFreeFromWidth": 900,
   "warningsShown": 3,
   "warningsShownPhone": 1,
   "fixedStaysHours": 24,

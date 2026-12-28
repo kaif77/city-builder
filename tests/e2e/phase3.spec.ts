@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeToast, collectErrors, startCity } from './helpers';
 
 type LotInfo = {
   id: string;
@@ -550,6 +550,7 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     expect(await zoneCount(page)).toBe(6);
     const decayed = await page.evaluate(() => (window as unknown as { __terraLots: { age: (d: number) => number } }).__terraLots.age(1));
     expect(decayed).toBe(6);
+    await closeToast(page);
     await expect(page.getByTestId('toast')).toContainText('went back to unzoned');
     expect(await zoneCount(page)).toBe(0);
     expect((await lotsNow(page)).length).toBe(0);
@@ -692,7 +693,9 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     await growDays(page, 4);
     const finished = await buildingsNow(page);
     expect(finished.every((building) => building.state === 'built')).toBe(true);
-    await expect.poll(() => sawToast(page, 'waiting for its utility'), { timeout: 5000 }).toBe(true);
+    await expect
+      .poll(async () => (await sawToast(page, 'waiting for its utility')) || (await closeToast(page), false), { timeout: 15_000 })
+      .toBe(true);
 
     // Nobody moves into a home with no power or water (Phase 4). Supply it, and a day later they do.
     await growDays(page, 1);

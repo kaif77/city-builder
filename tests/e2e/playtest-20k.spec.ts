@@ -350,7 +350,7 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     await startCity(page, { mode: 'classic', path: '/?quality=low', waiting: true });
     await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
     const time = await page.getByTestId('clock-value').textContent();
-    const camera = () => page.evaluate(() => JSON.stringify((window as any).__terra.camera()));
+    const camera = () => page.evaluate(() => JSON.stringify((window as any).__terra.camera(), (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)));
     const before = await camera();
     await page.getByTestId('tutorial-show').click();
     await expect.poll(camera).not.toBe(before);
@@ -433,13 +433,24 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     await startCity(page, { mode: 'classic', path: '/?quality=low' });
     const at = await idleTurbine(page);
     await page.evaluate(([x, z]) => (window as any).__terra.world.addBuildingCell(x, z, 'utility.name.windTurbine', 'u900'), [at.x, at.z] as const);
-    await drawStreet(page, { x: at.x, z: at.z - 3 }, { x: at.x, z: at.z + 4 });
+    // Four tiles, through the turbine: longer would let go over the road panel, which is another refusal.
+    await drawStreet(page, { x: at.x, z: at.z - 3 }, { x: at.x, z: at.z + 1 });
     await expect(page.getByTestId('toast-refused')).toContainText('Road not built');
     await page.keyboard.press('Escape');
     await page.getByTestId('panel-close').first().click();
     await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });
     await expect(page.getByTestId('toast')).toContainText('built');
     await expect(page.getByTestId('toast-refused')).toBeVisible();
+  });
+
+  test('an open road panel leaves every button of the guide free on a small laptop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('road-settings')).toBeVisible();
+    await page.getByTestId('tutorial-hide').click({ timeout: 5000 });
+    await page.getByTestId('tutorial-hide-confirm').click({ timeout: 5000 });
+    await expect(page.locator('.tutorial-card')).toHaveCount(0);
   });
 
   test('Centre goes home at the height the player works at (30)', async ({ page }) => {

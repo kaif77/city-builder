@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import { BRUSH_SIZES, TERRAIN_TOOLS, toolUnlocked, type TerrainToolDef } from '../engine/terrainTools';
 import { TERRAIN, type ModeId } from '../engine/world';
 import { bindingForAction } from './hotkeys';
@@ -66,12 +68,13 @@ export function TerrainPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('terrain');
   const [helpOpen, setHelpOpen] = useState(false);
   const armed = TERRAIN_TOOLS.find((tool) => tool.id === armedTool);
   const showBrush = !armed || armed.shape === 'brush';
 
   return (
-    <section className="tool-panel terrain-panel" data-testid="tool-panel" data-panel="terrain">
+    <section className={fold.folded ? 'tool-panel terrain-panel folded' : 'tool-panel terrain-panel'} data-testid="tool-panel" data-panel="terrain">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('bar.terrain')}</h2>
@@ -88,6 +91,7 @@ export function TerrainPanel({
           {t('terrain.elevation')}
         </button>
         <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
           <button
             type="button"
             className="place-icon-button"

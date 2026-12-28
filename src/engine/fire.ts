@@ -405,6 +405,11 @@ function stepSlice(
   }
 }
 
+/** Can an engine from a working fire station drive to this place at all? */
+export function engineReaches(world: TerrainWorld, place: { x0: number; z0: number; x1: number; z1: number }): boolean {
+  return roadMetresTo(world, stationRoads(world, cityCoverage(world)), place) !== null;
+}
+
 export interface FireReport {
   /** Buildings on fire right now. */
   burning: number;

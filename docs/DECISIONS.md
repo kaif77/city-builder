@@ -71,6 +71,11 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 7 | Finished buildings, first levels, graduates, a repaid loan and a better credit rating go to the list only. Decline, empty buildings, illness, an empty treasury, a worse rating and lots that go back to unzoned still pop up. | Bad news needs an answer; good news can wait. | `GameScreen.tsx`: `smallNews`, `tellNews` |
 | 7 | Show steps through at most 20 places. | Nobody clicks through 200 homes. | `messages.json`: `placesToShow` |
 | 7 | On a phone the guide's card steps aside while a message shows. | It filled the screen, so no message was ever seen there during the tutorial. | `MessageStack.tsx` |
+| 7 | On a wide screen messages stand at the side, never over the middle 40 % of the map, and stay where they are until the pile is empty or something covers them. On a phone they stay at the top middle. | The player builds in the middle and "Show" puts its place there. A message that slid in under the mouse, or a pile that jumped, took the click (fair play-test). | `messages.json`: `middleFreeShare`, `middleFreeFromWidth` |
+| 7 | Weather and new seasons go to the news list only. Tomorrow's snow still pops up, since it can cost power. | Everyday weather asks nothing of the player. | `GameScreen.tsx` |
+| all | The game never lowers the graphics by itself while a mouse button or finger is held. | Lowering draws the map anew, and that silently lost the road or zone being dragged. | `pointerHeldRef` in `GameScreen.tsx` |
+| all | A drag that ends over a panel, or on a road that is already there, says so. | Silence looks like a broken game. | texts `toast.letGoOverPanel`, `road.preview.already` |
+| 4 | Every panel that puts a tool in your hand can be folded: Disasters, Districts, Landmarks, Surfaces, Terrain, Transport and Yard now too. | Closing a panel puts its tool away since finding 84, so without a fold a tall panel hid the ground the tool needs. | `FoldButton.tsx` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)

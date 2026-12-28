@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeToast, collectErrors, startCity } from './helpers';
 
 type Hook = {
   world: {
@@ -242,8 +242,8 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     await page.waitForTimeout(300);
     await expect(page.getByTestId('utility-waiting-road')).toBeVisible();
     await expect(page.getByTestId('utility-waiting-road')).toContainText('no road beside them');
-    const toasts = await page.evaluate(() => (window as unknown as { __toastLog?: string[] }).__toastLog ?? []);
-    expect(toasts.some((text) => text.includes('needs a road beside it to run'))).toBe(true);
+    const said = () => page.evaluate(() => ((window as unknown as { __toastLog?: string[] }).__toastLog ?? []).some((text) => text.includes('needs a road beside it to run')));
+    await expect.poll(async () => (await said()) || (await closeToast(page), false), { timeout: 15_000 }).toBe(true);
 
     // A street within one tile: the note and the message both go, and the tower runs.
     // The row directly above the tower: one tile from its footprint, which is all the rule needs.

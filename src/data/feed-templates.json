@@ -418,6 +418,20 @@
       ]
     },
     {
+      "id": "fireNoEngine",
+      "persona": "citizen_ray",
+      "trigger": "fire",
+      "variant": "noEngine",
+      "severity": 2,
+      "cooldownDays": 0,
+      "likes": 7,
+      "reposts": 12,
+      "textKey": "feed.post.fireNoEngine",
+      "vars": [
+        "name"
+      ]
+    },
+    {
       "id": "fireOut",
       "persona": "utilityboard",
       "trigger": "fireOut",
@@ -439,6 +453,20 @@
       "likes": 9,
       "reposts": 6,
       "textKey": "feed.post.ruin",
+      "vars": [
+        "name"
+      ]
+    },
+    {
+      "id": "ruinNoEngine",
+      "persona": "citizen_ray",
+      "trigger": "ruin",
+      "variant": "noEngine",
+      "severity": 2,
+      "cooldownDays": 0,
+      "likes": 9,
+      "reposts": 6,
+      "textKey": "feed.post.ruinNoEngine",
       "vars": [
         "name"
       ]

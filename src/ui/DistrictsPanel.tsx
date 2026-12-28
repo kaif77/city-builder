@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import {
   DISTRICT_RULES,
   districtCellCount,
@@ -84,6 +86,7 @@ export function DistrictsPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('districts');
   const [draftName, setDraftName] = useState('');
   const [renaming, setRenaming] = useState(false);
   const selected: DistrictRecord | null = selectedId ? (world.districts.find((d) => d.id === selectedId) ?? null) : null;
@@ -92,13 +95,14 @@ export function DistrictsPanel({
   const selectedPolicies = selectedId ? (world.economy.policies.districts[String(selectedId)] ?? []) : [];
 
   return (
-    <section className="tool-panel district-panel" data-testid="tool-panel" data-panel="districts">
+    <section className={fold.folded ? 'tool-panel district-panel folded' : 'tool-panel district-panel'} data-testid="tool-panel" data-panel="districts">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('district.title')}</h2>
           <kbd className="place-hotkey">{(bindingForAction('tools.districts') ?? 'x').toUpperCase()}</kbd>
         </div>
         <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
           <button type="button" className="place-icon-button" data-testid="panel-close" aria-label={t('common.close')} onClick={onClose}>
             ×
           </button>

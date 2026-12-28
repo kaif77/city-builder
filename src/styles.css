@@ -5805,6 +5805,14 @@ button.danger {
   width: min(14rem, 40vw);
 }
 
+/* On a short window the road panel stands higher than the card's second row of buttons: wider, they fit in one row. */
+@media (max-height: 800px) and (min-width: 1100px) {
+  .tutorial-card:not(.collapsed) {
+    width: 25.5rem;
+    z-index: 7; /* the "Hide the guide?" question is a row taller: it goes over the panel, never under it */
+  }
+}
+
 .tutorial-card.just-advanced {
   animation: tutorial-tick 0.9s ease-out;
 }

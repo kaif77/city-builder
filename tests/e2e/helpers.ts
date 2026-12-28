@@ -126,3 +126,9 @@ export async function unfoldPanel(page: Page) {
   const list = page.locator('[data-testid="service-list-toggle"][aria-expanded="false"]');
   if ((await list.count()) > 0) await list.click();
 }
+
+/** Close the message on screen: news waits behind it, and while the game is paused its reading time stands still. */
+export async function closeToast(page: Page) {
+  const close = page.getByTestId('toast-close');
+  if (await close.isVisible()) await close.click({ timeout: 2000 }).catch(() => {});
+}

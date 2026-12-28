@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toolBelongsTo } from './toolPanels';
 
@@ -16,5 +17,14 @@ describe('a tool is only in hand while its own panel is open', () => {
     expect(toolBelongsTo(tool, panel)).toBe(true);
     expect(toolBelongsTo(tool, null)).toBe(false);
     expect(toolBelongsTo(tool, 'budget')).toBe(false);
+  });
+});
+
+describe('a panel that arms a tool can be folded', () => {
+  // Closing it would put the tool away, so without a fold the panel would hide the ground the tool needs.
+  it.each(['Disaster', 'Districts', 'Landmarks', 'Place', 'Services', 'Surfaces', 'Terrain', 'Transport', 'Utility', 'Yard', 'Zone'])('%s', (name) => {
+    const code = readFileSync(`src/ui/${name}Panel.tsx`, 'utf8');
+    expect(code).toMatch(/<FoldButton |data-testid="panel-fold"/);
+    expect(code).toMatch(/fold\.folded \? '[^']*folded/);
   });
 });

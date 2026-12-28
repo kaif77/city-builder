@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { freeSpot, useReading, type Box } from './messageTiming';
+import { besideSpot, freeSpot, isWide, stillGood, useReading, type Box } from './messageTiming';
 
 /** The same as a part of a page: put it beside the message it times. */
 export function ReadingTime({ id, seconds, running, onDone }: { id: string; seconds: number; running: boolean; onDone: () => void }) {
@@ -23,6 +23,7 @@ export function MessageStack({ paused, children }: Props) {
   const [noRoom, setNoRoom] = useState(false);
   const [hovered, setHovered] = useState(false);
   const spotRef = useRef(spot);
+  const hoveredRef = useRef(false);
 
   const place = useRef(() => {});
   place.current = () => {
@@ -30,6 +31,7 @@ export function MessageStack({ paused, children }: Props) {
     const guide = document.querySelector('.tutorial-card');
     if (!stack || stack.childElementCount === 0) {
       guide?.classList.remove('gives-way');
+      spotRef.current = null; // the next message starts where the player looks first
       return;
     }
     // A waiting message is only taken out of the column, not unmeasured, so this cannot chase itself.
@@ -48,22 +50,30 @@ export function MessageStack({ paused, children }: Props) {
     const items = [...stack.children] as HTMLElement[];
     const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
     const look = (taken: Box[]): { fits: number; spot: { left: number; top: number } | null } => {
-      for (let count = items.length; count > 0; count -= 1) {
-        const height = items.slice(0, count).reduce((sum, item) => sum + item.offsetHeight, (count - 1) * gap);
-        const free = freeSpot({ width: stack.offsetWidth, height }, area, taken, spotRef.current);
-        if (free) return { fits: count, spot: free };
+      // Fewer messages at the side come before all of them over the middle, where the player builds.
+      for (const find of [besideSpot, freeSpot]) {
+        for (let count = items.length; count > 0; count -= 1) {
+          const height = items.slice(0, count).reduce((sum, item) => sum + item.offsetHeight, (count - 1) * gap);
+          const size = { width: stack.offsetWidth, height };
+          const old = spotRef.current;
+          const free = old && stillGood(size, area, taken, old) ? old : find(size, area, taken, old);
+          if (free) return { fits: count, spot: free };
+        }
       }
       return { fits: 0, spot: null };
     };
     let { fits, spot: next } = look(boxes(inTheWay));
     // On a phone the guide's card fills the screen for the whole tutorial, so no message would ever show:
     // the card steps aside until it is read. A panel the player opened never does.
-    const stepsAside = guide !== null && next === null;
+    // On a wide screen the messages wait instead: the guide is a small card there, and the player may be reading it.
+    const stepsAside = guide !== null && next === null && !isWide(area);
     if (stepsAside) ({ fits, spot: next } = look(boxes(inTheWay.filter((item) => item !== guide))));
     guide?.classList.toggle('gives-way', stepsAside && next !== null);
     items.forEach((item, index) => item.classList.toggle('waits', next !== null && index >= fits));
     setNoRoom((was) => (was === (next === null) ? was : next === null));
     const old = spotRef.current;
+    // A button must not slide away from under the mouse, so the pile only moves when the mouse is off it.
+    if (old && next && hoveredRef.current) return;
     if (next && (!old || Math.abs(old.left - next.left) > 1 || Math.abs(old.top - next.top) > 1)) {
       spotRef.current = next;
       setSpot(next);
@@ -85,6 +95,7 @@ export function MessageStack({ paused, children }: Props) {
         const { clientX: x, clientY: y } = event;
         return Math.min(x - box.left, box.right - x, y - box.top, box.bottom - y) >= 0;
       });
+      hoveredRef.current = over;
       setHovered(over);
     };
     window.addEventListener('pointermove', move);

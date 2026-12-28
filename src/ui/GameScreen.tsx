@@ -145,7 +145,7 @@ import {
   type ResourceId,
 } from '../engine/region';
 import { advanceCrimeDays } from '../engine/crime';
-import { ALREADY_BURNING_KEY, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
+import { ALREADY_BURNING_KEY, engineReaches, fireReport, rollFires, startFire, stepFires } from '../engine/fire';
 import {
   DISASTERS,
   DISASTER_TOOL,
@@ -1322,6 +1322,21 @@ export function GameScreen({
     if (openPanel === 'advisors') noteTutorial('approval');
   }, [openPanel, noteTutorial]);
 
+  // A lower preset draws the map anew, and that would drop a road or zone being dragged: it waits for the release.
+  const pointerHeldRef = useRef(false);
+  useEffect(() => {
+    const down = () => void (pointerHeldRef.current = true);
+    const up = (event: PointerEvent) => void (pointerHeldRef.current = event.buttons > 0);
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, []);
+
   // graphics-settings.md §2/§4: one loop measures the frame rate for the counter and the auto-drop.
   useEffect(() => {
     if (!showFps && !autoDropFps) return;
@@ -1334,18 +1349,18 @@ export function GameScreen({
       if (value !== before) setFps(value);
       const delta = last ? now - last : 0;
       last = now;
-      if (!document.hidden && autoDropFps) {
+      if (!document.hidden && autoDropFps && !pointerHeldRef.current) {
         const next = autoDropRef.current.update(delta, meter.fps, graphics, true);
         if (next && next !== graphics) {
           onGraphics(next);
-          showToast(t('settings.autoDropped', { preset: t(PRESET_LABEL_KEYS[next]) }));
+          tellNews({ key: 'settings.autoDropped', names: { preset: PRESET_LABEL_KEYS[next] } });
         }
       }
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [autoDropFps, graphics, onGraphics, showFps, showToast, t]);
+  }, [autoDropFps, graphics, onGraphics, showFps, tellNews]);
 
   // performance.md §15: the memory watchdog. Chrome and Edge report the heap; elsewhere this does
   // nothing, and it never fires twice.
@@ -1354,16 +1369,17 @@ export function GameScreen({
     const watch = new MemoryWatch();
     const everyMs = perfBudgets.memory.watchSeconds * 1000;
     const timer = window.setInterval(() => {
+      if (pointerHeldRef.current) return;
       const result = watch.update(everyMs);
       if (!result.over) return;
       console.warn(memoryWarning(result.usedMb ?? 0));
       const next = stepDownPreset(graphics);
       if (!next) return;
       onGraphics(next);
-      showToast(t('settings.autoDropped', { preset: t(PRESET_LABEL_KEYS[next]) }));
+      tellNews({ key: 'settings.autoDropped', names: { preset: PRESET_LABEL_KEYS[next] } });
     }, everyMs);
     return () => window.clearInterval(timer);
-  }, [graphics, onGraphics, showToast, t]);
+  }, [graphics, onGraphics, tellNews]);
 
   // seasons-weather.md §20: the calendar's season and the weather roll on the day tick.
   useEffect(() => {
@@ -1381,12 +1397,13 @@ export function GameScreen({
       showToast(t('weather.snowTomorrow', { now: Math.ceil(next.needNow), need: Math.ceil(next.need), made: Math.floor(next.made) }));
       return;
     }
-    showToast(
+    // Everyday weather asks nothing of the player, so it goes to the list, not in the way (126).
+    smallNews(
       last.newSeason
-        ? t('weather.seasonChanged', { season: t(WEATHER_NAMES[last.season]) })
-        : t('weather.changed', { state: t(WEATHER_NAMES[last.to]) }),
+        ? { key: 'weather.seasonChanged', names: { season: WEATHER_NAMES[last.season] } }
+        : { key: 'weather.changed', names: { state: WEATHER_NAMES[last.to] } },
     );
-  }, [clock.day, showToast, syncWeather, t, world]);
+  }, [clock.day, showToast, smallNews, syncWeather, t, world]);
 
   // tourism.md §2/§5: the chronicle gets the two tourism lines worth remembering (the first
   // visitors, then a boom). The day's visitors and their money are written by the midnight close
@@ -2031,6 +2048,7 @@ export function GameScreen({
         // A fire is announced once, by the feed (owner answer 2026-11-18), with Show on the card.
         emitFeed(world, {
           trigger: 'fire',
+          variant: building && !engineReaches(world, building) ? 'noEngine' : undefined,
           day: clockRef.current.day,
           minute: clockRef.current.minute,
           vars: { name: nameOf(caught.buildingId) },
@@ -2052,6 +2070,7 @@ export function GameScreen({
         const ruin = fires.ruined[0];
         emitFeed(world, {
           trigger: 'ruin',
+          variant: engineReaches(world, ruin) ? undefined : 'noEngine',
           day: clockRef.current.day,
           minute: clockRef.current.minute,
           vars: { name: t(ruin.nameKey ?? 'zone.type.homes') },
@@ -3354,7 +3373,10 @@ export function GameScreen({
       const loose = looseRoadEnd(world, plan, start, tile, shape);
       const command = roadCommand(world, plan);
       if (!command) {
-        if (plan.noop) return;
+        if (plan.noop) {
+          showToast(t('road.preview.already', { type: t(roadType(plan.existingTypeId ?? roadTypeRef.current)?.nameKey ?? 'bar.roads') }));
+          return;
+        }
         if (plan.reasonKey) showNotBuilt(reasonText(plan.reasonKey, plan.reasonVars), tile);
         return;
       }
@@ -3363,8 +3385,8 @@ export function GameScreen({
       noteTutorial('road');
       // Row C19: say what it cost, the same number that was charged (Sandbox pays nothing).
       const built = world.treasury === null ? t('toast.roadBuilt') : t('toast.roadBuiltCost', { cost: formatMoney(plan.cost) });
-      if (endsInWater(world, plan, start, tile)) showToast(`${built} ${t('msg.roads.endsInWater')}`, tile);
-      else if (loose) showToast(`${built} ${t(looseEndKey(loose.gap), { n: loose.gap })}`, loose.tile);
+      if (endsInWater(world, plan, start, tile)) showToast(t('toast.roadBuiltNote', { built, note: t('msg.roads.endsInWater') }), tile);
+      else if (loose) showToast(t('toast.roadBuiltNote', { built, note: t(looseEndKey(loose.gap), { n: loose.gap }) }), loose.tile);
       else showToast(built);
       afterHistory();
     },
@@ -3600,7 +3622,9 @@ export function GameScreen({
     refreshPreviewNow();
   }, [afterHistory, applyBulldozePlan, boxRoads, bulldozeSingle, confirmBox, confirmRoad, confirmTarget, formatMoney, reasonText, refreshPreviewNow, removeTarget, showToast, t, world]);
 
-  const onStrokeAbort = useCallback(() => {
+  const onStrokeAbort = useCallback((overPanel = false) => {
+    // A drag that ends in nothing says so: silence looks like a broken game (fair play-test, 2026-12-28).
+    if (overPanel) showToast(t('toast.letGoOverPanel'));
     lineStartRef.current = null;
     bulldozeBoxRef.current = null;
     zoneDragRef.current = null;
@@ -3610,7 +3634,7 @@ export function GameScreen({
     if (arcStepBack()) return;
     roadDragRef.current = null;
     trailRef.current = null;
-  }, [arcStepBack]);
+  }, [arcStepBack, showToast, t]);
 
   /** Right-click without a drag: an arc goes back one point; otherwise the tool is put away. */
   const handleCancel = useCallback(() => {
@@ -5887,6 +5911,8 @@ export function GameScreen({
     budgetShownRef.current.set(group.key, spot.id);
     showPlace({ x: spot.x, z: spot.z, tiles: spot.cells });
   };
+  /** How far to the left of the open card a place is put on a wide screen. */
+  const placeSide = () => ((window.innerWidth / 4 + 78) * 0.83) / window.innerHeight;
   /** Fly to a place and light up its tiles, with the open card left beside it. */
   const showPlace = (spot: ShownPlace) => {
     // The panel stands in the middle of a wide screen, so the place goes to its left; a phone has no room for both,
@@ -5896,8 +5922,7 @@ export function GameScreen({
       setOpenPanel(null);
       setApprovalOpen(false);
     }
-    const pixels = window.innerWidth / 4 + 78;
-    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? (pixels * 0.83) / window.innerHeight : 0, lift: wide ? 0 : -0.17 });
+    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? placeSide() : 0, lift: wide ? 0 : -0.17 });
     setFocusSignal((value) => value + 1);
     const meters = (cell: TileCoord) => Math.hypot(cell.x - spot.x, cell.z - spot.z) * world.cellMeters;
     setReachFlash({ cells: (spot.tiles ?? [{ x: spot.x, z: spot.z }]).map((cell) => ({ ...cell, meters: meters(cell) })) });
@@ -6719,7 +6744,7 @@ export function GameScreen({
             // shown low on the screen: the guide's card covers the middle.
             const phone = window.matchMedia?.('(max-width: 700px)').matches;
             if (phone) setSupplyView(null);
-            setFlyTarget({ ...gap.tiles[Math.floor(gap.tiles.length / 2)], lift: phone ? -0.14 : undefined });
+            setFlyTarget({ ...gap.tiles[Math.floor(gap.tiles.length / 2)], lift: phone ? -0.14 : undefined, side: phone ? undefined : placeSide() });
             setFocusSignal((value) => value + 1);
           }}
           formatMoney={formatMoney}

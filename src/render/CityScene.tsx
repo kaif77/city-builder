@@ -134,7 +134,8 @@ export interface SceneHandlers {
   onStrokeTick: (tile: TileCoord, dt: number, mods: StrokeModifiers) => void;
   onStrokeEnd: (tile: TileCoord | null) => void;
   /** The stroke was dropped (right-click, or released over a panel): build nothing. */
-  onStrokeAbort: () => void;
+  /** `overPanel`: the player let go over a panel, so nothing was done. */
+  onStrokeAbort: (overPanel?: boolean) => void;
   onCancel: () => void;
   onBrushWheel: (kind: 'size' | 'strength', direction: 1 | -1) => void;
 }
@@ -2387,7 +2388,7 @@ export function CityScene(props: Props) {
             isZoneTool(propsRef.current.armedTool)) &&
           overUi(event.clientX, event.clientY)
         ) {
-          propsRef.current.onStrokeAbort();
+          propsRef.current.onStrokeAbort(true);
         } else {
           propsRef.current.onStrokeEnd(strokeTile);
         }

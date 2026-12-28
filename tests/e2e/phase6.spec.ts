@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity, unfoldPanel } from './helpers';
+import { cellPoint, centerOn, closeToast, collectErrors, startCity, unfoldPanel } from './helpers';
 
 type Point = { x: number; z: number };
 
@@ -718,6 +718,7 @@ test.describe('Phase 6 — services', () => {
     );
     await infect(12, 6);
     await step(1);
+    await closeToast(page);
     await expect(page.getByTestId('toast')).toContainText('People are leaving');
     const populationAfter = await page.evaluate(
       () => (window as unknown as { __terra: { world: { population: number } } }).__terra.world.population,
@@ -1068,6 +1069,7 @@ test.describe('Phase 6 — services', () => {
     const waiting = await report();
     expect(waiting.waiting).toBeGreaterThanOrEqual(2);
     expect(waiting.complaining).toBeGreaterThanOrEqual(1);
+    await closeToast(page);
     await expect(page.getByTestId('toast')).toContainText('to be laid to rest');
 
     // It fits a phone.
