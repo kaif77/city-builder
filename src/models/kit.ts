@@ -28,6 +28,8 @@ function canvasTexture(key: string, draw: Draw, size = 256): THREE.Texture | nul
       texture.wrapT = THREE.RepeatWrapping;
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
+      // Says what it shows, e.g. `brick:#9a4a36`: the city draws the pattern itself (render/cityModels.ts).
+      texture.name = key;
     }
   }
   textureCache.set(key, texture);
@@ -207,6 +209,8 @@ export function mat(color: string, options: MatOptions = {}): THREE.MeshStandard
     if (options.emissiveMap) material.emissiveMap = options.emissiveMap;
     material.userData.nightGlow = true;
   }
+  // The plain colour behind a texture, for the game's merged buffers that carry no textures.
+  material.userData.base = color;
   matCache.set(key, material);
   return material;
 }
@@ -578,6 +582,8 @@ export function facadeBox(
   const geometry = worldUV(new THREE.BoxGeometry(w, h, d), bayW * FACADE_BAYS, floorH * FACADE_FLOORS, h / 2);
   const mesh = place(new THREE.Mesh(geometry, material), at);
   mesh.name = name;
+  // The window grid of the wall, so the game can draw the windows without the texture.
+  mesh.userData.windows = { bay: bayW, floor: floorH };
   parent.add(mesh);
   return mesh;
 }

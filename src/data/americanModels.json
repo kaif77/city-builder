@@ -1182,6 +1182,197 @@
       ],
       "approved": "2026-11-19",
       "description": "Arc-furnace shed with a glowing door, baghouse filters, a cooling tower, a rolling-mill shed with a crane gantry, scrap and billet yards. No text, no logos."
+    },
+    {
+      "id": "us-gable-cottage",
+      "name": "Gable Cottage",
+      "category": "housing",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Butter and navy",
+        "Pale blue and brick red",
+        "Terracotta and green"
+      ],
+      "approved": "",
+      "description": "Small cottage with its gable to the street, a deep front porch, shutters, a brick side chimney and a picket fence. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-lane-house",
+      "name": "Lane House",
+      "category": "housing",
+      "footprint": {
+        "w": 1,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Cream and brown",
+        "Sage and gold"
+      ],
+      "approved": "",
+      "description": "Long, narrow two-storey house with a bay window, a hooded door, a low rear wing, a shed and a back garden. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-brick-rowhouse",
+      "name": "Brick Row House",
+      "category": "housing",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Buff brick",
+        "Brown brick"
+      ],
+      "approved": "",
+      "description": "Three-storey brick row house built wall to wall, with a stoop, a stone bay and a bracketed cornice. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-corner-walkup",
+      "name": "Corner Walk-Up",
+      "category": "housing",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 6,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Buff brick"
+      ],
+      "approved": "",
+      "description": "Slim six-storey flats with a stone foot, balconies up the middle and an iron fire escape behind. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-garden-apartments",
+      "name": "Garden Apartments",
+      "category": "housing",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 7,
+      "triangleBudget": 5000,
+      "variants": [
+        "Cream and rust",
+        "Brick and slate",
+        "Grey and green"
+      ],
+      "approved": "",
+      "description": "Seven-storey apartment block with two forward wings, corner balconies, a glass lobby and a court garden. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-street-shop",
+      "name": "Street Shop",
+      "category": "shops",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Cream and blue",
+        "Brick and green",
+        "Sage and red"
+      ],
+      "approved": "",
+      "description": "Glass shopfront under a striped awning with a flat above and a stepped front. Blank sign. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-department-store",
+      "name": "Corner Department Store",
+      "category": "shops",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 3,
+      "triangleBudget": 5000,
+      "variants": [
+        "Cream and red",
+        "Brick and green"
+      ],
+      "approved": "",
+      "description": "Three tall floors with a round corner tower, a row of shop windows and a blank roof sign. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-slim-office",
+      "name": "Slim Office",
+      "category": "offices",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 4,
+      "triangleBudget": 5000,
+      "variants": [
+        "Brick and stone",
+        "Grey and slate"
+      ],
+      "approved": "",
+      "description": "Narrow four-storey office with tall windows between stone piers over a glass lobby. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-glass-office",
+      "name": "Glass Office",
+      "category": "offices",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 10,
+      "triangleBudget": 5000,
+      "variants": [
+        "Blue glass",
+        "Green glass"
+      ],
+      "approved": "",
+      "description": "Ten-storey glass office on a stone foot, with a set-back top and a planted terrace. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-yard-workshop",
+      "name": "Yard Workshop",
+      "category": "industry",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Sage and red",
+        "Tan and blue"
+      ],
+      "approved": "",
+      "description": "Board-clad workshop with a roller door, a lean-to, a flue and stacked stock. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-parts-works",
+      "name": "Parts Works",
+      "category": "industry",
+      "footprint": {
+        "w": 2,
+        "d": 2
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick",
+        "Stone and blue"
+      ],
+      "approved": "",
+      "description": "Brick works under a saw-tooth glass roof, with a tall stack, a tank and a loading dock. Our own design. No text, no logos."
     }
   ]
 }
