@@ -453,6 +453,37 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     await expect(page.locator('.tutorial-card')).toHaveCount(0);
   });
 
+  test('graphics are lowered after a drag, never during it: the road is built', async ({ page }) => {
+    test.setTimeout(100_000);
+    // Chosen as a player does: a ?quality= address would hold the graphics where they are.
+    await page.addInitScript(() => localStorage.setItem('terra-nova.preferences', JSON.stringify({ graphics: 'medium', autoDropFps: true })));
+    await startCity(page, { mode: 'classic' });
+    const at = await idleTurbine(page);
+    await page.keyboard.press('t');
+    await page.getByTestId('road-card-street').click();
+    await centerOn(page, at.x, at.z, 150, 0.3);
+    const roads = () => page.evaluate(() => (window as any).__terra.world.roads.edges.size as number);
+    const sameCanvas = () => page.evaluate(() => document.querySelector('[data-testid="city-canvas"] canvas')?.getAttribute('data-first') === 'yes');
+    const before = await roads();
+    const from = await cellPoint(page, at.x - 3, at.z);
+    const to = await cellPoint(page, at.x + 3, at.z);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    // A slow computer: every frame takes 60 ms longer, well under the 25 pictures a second that lower the graphics.
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="city-canvas"] canvas')!.setAttribute('data-first', 'yes');
+      const slow = () => { const end = performance.now() + 60; while (performance.now() < end); requestAnimationFrame(slow); };
+      requestAnimationFrame(slow);
+    });
+    await page.waitForTimeout(16_000);
+    expect(await sameCanvas()).toBe(true);
+    await page.mouse.up();
+    await expect.poll(roads).toBeGreaterThan(before);
+    // The lower graphics do come, once the hand is off the button.
+    await expect.poll(sameCanvas, { timeout: 40_000 }).toBe(false);
+  });
+
   test('Centre goes home at the height the player works at (30)', async ({ page }) => {
     await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
     const rig = () => page.evaluate(() => ({ ...(window as any).__terra.rig }));
