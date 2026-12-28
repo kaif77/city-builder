@@ -1389,7 +1389,7 @@
     "fireOut": "The fire in {name} is out",
     "fireRuin": "{name} burned down",
     "healthLeft": "People are leaving {name}: they were ill for a week and no clinic had room for them",
-    "healthQueue": "Long lines at the doctor's",
+    "healthQueue": "Long lines at the doctor's: the clinics are full. Another clinic, or less smoke, shortens them.",
     "deathcareUncollected": "{name}: somebody has waited three days to be laid to rest",
     "educationGraduated": "Pupils are graduating. People here who finished university: {n}",
     "educationWaiting": "Some pupils have no school at their level",

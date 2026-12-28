@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import {
@@ -14,7 +14,7 @@ import {
   type RoadType,
 } from '../engine/roads';
 import type { ModeId } from '../engine/world';
-import { rememberedFold, rememberFold } from './panelFold';
+import { rememberedFold, rememberFold, useUnfoldCall } from './panelFold';
 import { SURFACES } from '../render/roadLook';
 import { bindingForAction } from './hotkeys';
 import { RoadGlyph } from './RoadGlyph';
@@ -109,6 +109,8 @@ export function RoadPanel({
   const [hovered, setHovered] = useState<RoadType | null>(null);
   /** Collapsed panel (remembered until the page is closed): the header, settings row and live line stay, the tiles go. */
   const [collapsed, setCollapsed] = useState(() => rememberedFold('roads'));
+  const unfold = useCallback(() => setCollapsed(false), []);
+  useUnfoldCall('roads', unfold);
   /** The armed tile was clicked again: say it is already in use instead of doing nothing. */
   const [rePicked, setRePicked] = useState<string | null>(null);
   // The "already in use" hint goes as soon as the tool is used or put away (F-09).

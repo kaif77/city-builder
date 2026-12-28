@@ -13,3 +13,8 @@ export function showLabel(t: TFunction, warning: CityWarning, step = 0): string 
   const places = warning.spots?.length ?? 0;
   return places > 1 ? t('messages.showNext', { at: (step % places) + 1, n: places }) : t('common.show');
 }
+
+/** Ends a text with a full stop, unless it has an end mark already, so another sentence can follow it. */
+export function endSentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}

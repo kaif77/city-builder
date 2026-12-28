@@ -414,7 +414,7 @@ import { SupplyPanel, type SupplyView } from './SupplyPanel';
 import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
 import { mapTargetAt } from '../engine/mapTarget';
 import { officeWaitSentence, type Sentence } from '../engine/lotReason';
-import { say } from './sentence';
+import { endSentence, say } from './sentence';
 import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
 import { WarningNotice } from './WarningNotice';
@@ -425,7 +425,7 @@ import { newsSentence, queueNews, type CityNews } from '../engine/newsQueue';
 import { latestVoices, sayThanks, secondsBetween, speakUp } from '../engine/residents';
 import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap, type WarningLog } from '../engine/warningLog';
 import { MessageStack, ReadingTime } from './MessageStack';
-import { isSmallScreen } from './panelFold';
+import { isSmallScreen, unfoldPanel } from './panelFold';
 import { busiestRoad, cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
 import { advanceDemand, demandReasons } from '../engine/demandPace';
 import { snapService, snapUtility } from '../engine/placeSnap';
@@ -4837,6 +4837,7 @@ export function GameScreen({
       const panel = step.show.panel;
       if (panel === 'budget') setOpenPanel((previous) => (previous === 'budget' ? previous : 'budget'));
       else if (panel && openPanel !== panel) chooseCategory(panel);
+      if (panel) unfoldPanel(panel);
       setTutorialPulse({ selector: step.show.selector, at: Date.now() });
       // Nothing opens for "look around", so the map itself shows the three moves (play-test 3).
       if (step.id === 'look') setDemoSignal((value) => value + 1);
@@ -5805,7 +5806,9 @@ export function GameScreen({
         })
       : !preview.result.allowed &&
           (preview.result.parksArea || preview.result.service || preview.result.utility || preview.result.line)
-        ? `${reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)}${preview.result.area?.areas.some((item) => item.kind === 'spots' && item.tiles.length > 0) ? `. ${t('utility.spotsHint')}` : ''}`
+        ? preview.result.area?.areas.some((item) => item.kind === 'spots' && item.tiles.length > 0)
+          ? `${endSentence(reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars))} ${t('utility.spotsHint')}`
+          : reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
       : preview.result.parksArea
       ? t('service.parksPill', {
           n: preview.result.parksArea.blocks,
@@ -5935,6 +5938,7 @@ export function GameScreen({
   /** A tip opens the right tool or tab, and never builds anything itself. */
   const openTipTool = (action: TipAction) => {
     setApprovalOpen(false);
+    unfoldPanel(action.kind === 'service' ? 'services' : action.kind === 'utility' ? 'utilities' : action.panel);
     if (action.kind === 'service') {
       chooseCategory('services');
       setServiceTab(action.tab);
@@ -6162,6 +6166,7 @@ export function GameScreen({
       return;
     }
     setSupplyView(null);
+    unfoldPanel(item.fix.panel);
     if (item.fix.panel === 'utilities') setUtilityCategory(item.fix.tab);
     if (item.fix.panel === 'services') setServiceTab(item.fix.tab);
     if (item.fix.panel === 'layers') setLayerId(item.fix.layer);
@@ -6758,6 +6763,7 @@ export function GameScreen({
             setSupplyView(null);
             setUtilityCategory(kind);
             setArmedTool(null);
+            unfoldPanel('utilities');
             setOpenPanel('utilities');
           }}
           onShow={(kind) => {
@@ -6939,6 +6945,7 @@ export function GameScreen({
           onBuild={() => {
             // Utilities layers open the utilities; the crime layer opens Services on police (P-6.4).
             const category = layerViewOpen?.def.buildCategory;
+            unfoldPanel(category === 'services' || category === 'transport' ? category : 'utilities');
             if (category === 'services') {
               setServiceTab((layerViewOpen?.def.buildTab as ServiceId | undefined) ?? 'police');
               serviceCardRef.current = null;
@@ -7499,6 +7506,7 @@ export function GameScreen({
                 setArmedTool(null);
                 setSupplyView(null);
                 setSupplyNotice(null);
+                unfoldPanel('utilities');
                 setOpenPanel('utilities');
               }}
             />
