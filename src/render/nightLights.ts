@@ -13,10 +13,10 @@
 import balance from '../data/balance.json';
 import type { ClockState } from '../engine/clock';
 import type { MeshData } from './terrainMesh';
-import { hash01 } from './hash01';
+import { hash01, seedOf } from './hash01';
 import { rgbOf, type Rgb } from './utilityMesh';
 
-export { hash01 };
+export { hash01, seedOf };
 
 const TIME = balance.time;
 
@@ -236,16 +236,6 @@ export function glowStrength(clock: Pick<ClockState, 'minute' | 'fixedPreset'>):
 /** The strength at which a window comes on: spread across dusk, so they light one by one. */
 export function windowThreshold(seed: number): number {
   return 0.06 + hash01(seed) * 0.7;
-}
-
-/** A cheap number from a record id, so each building's windows keep their own pattern. */
-export function seedOf(id: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < id.length; i += 1) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 16777619) >>> 0;
-  }
-  return hash >>> 0;
 }
 
 /** How many of a house's back and side windows are lit on average, and a switch-on point no night reaches. */

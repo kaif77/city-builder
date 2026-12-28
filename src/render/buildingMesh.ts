@@ -12,18 +12,18 @@ import {
   glowQuad,
   type GlowBuffers,
 } from './nightLights';
-import { homeShape, type HomeColour, type HomeShape } from './homeShapes';
+import { dressLevel } from './levelLook';
+import { PLOT_EDGE, type HomeColour, type HomePart, type HomeShape } from './plotParts';
 import type { MeshData } from './terrainMesh';
-import { workShape } from './workShapes';
-import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, type MotionSink } from './buildingModels';
+import { modelInfo, type ModelItem } from './cityModels';
+import { modelPaint, plotGrounds, plotOf, type ZonePiece } from './zoneModels';
+import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, yawFor, type MotionSink } from './buildingModels';
 
 /**
- * Our own small parametric buildings (aspect 16 of `docs/specs/buildings.md`, Phase 3 slice).
- *
- * A grown building is a handful of boxes and one gable roof, sized to its lot and scaled by its
- * floors — no borrowed art and no catalogue models (`src/models/**` belongs to Phase 13). A
- * building under construction shows a pale scaffold instead of walls. Everything is merged into
- * one buffer, so a city of thousands of buildings is still one draw call.
+ * Every building of the city in one merged mesh (aspect 16 of `docs/specs/buildings.md`), except the walls
+ * of those that grew on a zone: they are catalogue models drawn as shared copies (`cityModels.ts`), and this
+ * builder only says which model stands where, and draws the grounds around them, the building sites and the
+ * marks. A building placed by hand is its card's model, or our own simple shape when it was stretched.
  */
 
 const FLOOR_HEIGHT = 3.2;
@@ -171,16 +171,8 @@ function pushWalls(
   buffers.facades?.push({ start, data });
 }
 
-/** Roof materials a street mixes in with its style's own: slate, brick tile, brown shingle, zinc. */
-const ROOF_MIX = [rgbOf('#5b5f66'), rgbOf('#8f4f3b'), rgbOf('#7a5c44'), rgbOf('#8b9297')];
-
 function blend(a: readonly [number, number, number], b: readonly [number, number, number], share: number): [number, number, number] {
   return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
-}
-
-/** The same colour a little lighter or darker, so neighbours do not match. */
-function tint(rgb: readonly [number, number, number], by: number): [number, number, number] {
-  return [Math.min(1, rgb[0] * by), Math.min(1, rgb[1] * by), Math.min(1, rgb[2] * by)];
 }
 
 /** A gable roof along X: two slopes and two triangular ends, sitting on top of the walls. */
@@ -317,10 +309,7 @@ function pushWindows(
   }
 }
 
-/** Siding a street mixes in with its style's own wall colour, and the fixed colours of a home's parts. */
-const SIDING = [rgbOf('#f1ece0'), rgbOf('#e6cf8e'), rgbOf('#a9b89a'), rgbOf('#9fb2c2'), rgbOf('#b5654c'), rgbOf('#d9b99a')];
-const FRONT_DOORS = [rgbOf('#2f4a6b'), rgbOf('#8c3b32'), rgbOf('#3f6148'), rgbOf('#5a4636')];
-/** Awnings, bands and containers. */
+/** Flower beds, signs, flags and parked cars. */
 const BRIGHT = [rgbOf('#b8483a'), rgbOf('#2f6f8f'), rgbOf('#3f7a52'), rgbOf('#d09a33'), rgbOf('#74507f')];
 const HOME_COLOURS = {
   trim: rgbOf('#f3efe4'),
@@ -333,23 +322,39 @@ const HOME_COLOURS = {
   glass: rgbOf('#5d7f92'),
   steel: rgbOf('#9aa1a6'),
   dark: rgbOf('#5c5d5f'),
+  carRed: rgbOf('#a8433a'),
+  carBlue: rgbOf('#3f6788'),
+  carCream: rgbOf('#ddd2b4'),
+  carGreen: rgbOf('#4f6f56'),
 } as const;
 /** On ground steeper than this across the plot the yard is left out: fences would hang in the air. */
 const YARD_MAX_DROP = 1.2;
+/** Ground this even across a plot needs no plinth. */
+const LEVEL_ENOUGH = 0.15;
 
-/** A roof with its ends in the wall colour, or a plant: the parts `pushBox` cannot draw. */
-function pushRoof(
-  buffers: Buffers, cx: number, y: number, cz: number, w: number, h: number, d: number, alongX: boolean,
-  roof: readonly [number, number, number], end: readonly [number, number, number],
-) {
-  // Worked out with the ridge along x; for the other way x and z change places (and so the winding).
-  const hx = (alongX ? w : d) / 2;
-  const hz = (alongX ? d : w) / 2;
-  const p = (a: number, py: number, b: number) => (alongX ? [cx + a, y + py, cz + b] : [cx - b, y + py, cz + a]);
-  pushQuad(buffers, p(-hx, 0, hz), p(hx, 0, hz), p(hx, h, 0), p(-hx, h, 0), roof);
-  pushQuad(buffers, p(hx, 0, -hz), p(-hx, 0, -hz), p(-hx, h, 0), p(hx, h, 0), roof);
-  pushTriangle(buffers, p(hx - 0.3, 0, hz), p(hx - 0.3, 0, -hz), p(hx - 0.3, h, 0), end);
-  pushTriangle(buffers, p(-hx + 0.3, 0, -hz), p(-hx + 0.3, 0, hz), p(-hx + 0.3, h, 0), end);
+/** The grounds of a zoned plot and what the building's level adds, around the models that stand on it. */
+function plotShape(building: BuildingRecord, pieces: readonly ZonePiece[], seed: number, plotW: number, plotD: number): HomeShape | null {
+  // The biggest model carries the marks and the additions.
+  const main = [...pieces].sort((a, b) => b.w * b.d - a.w * a.d)[0];
+  const info = main && modelInfo(main.model);
+  if (!info) return null;
+  const shape: HomeShape = {
+    parts: plotGrounds(building.typeId, seed, pieces, plotD / CELL_METERS),
+    body: { ...info.frame, x: main.x + info.frame.x, z: main.z + info.frame.z },
+    top: { ...info.top, x: main.x + info.top.x, z: main.z + info.top.z },
+    plinths: pieces.map(({ x, z, w, d }) => ({ x, z, w, d })),
+  };
+  if (building.state !== 'abandoned') return dressLevel(shape, building.typeId, seed, plotW, plotD, building.level);
+  // P-7.3: planks across the street side, so an empty block reads at a glance.
+  for (const piece of pieces) {
+    const { frame } = modelInfo(piece.model)!;
+    const face = Math.min(piece.z + frame.z + frame.d / 2 + 0.25, plotD / 2 - PLOT_EDGE);
+    for (const up of [1.3, 2.3]) {
+      const plank: HomePart = { kind: 'box', x: piece.x + frame.x, y: up, z: face, w: frame.w * 0.8, h: 0.35, d: 0.22, colour: 'trunk' };
+      shape.parts.push(plank);
+    }
+  }
+  return shape;
 }
 
 function pushPlant(
@@ -397,11 +402,14 @@ function pushHome(
   colours: Record<HomeColour, readonly [number, number, number]>,
 ) {
   const sideways = front === 'E' || front === 'W';
-  const { body } = shape;
-  const [bx, bz] = turned(front, body.x, body.z);
   const drop = at.base - at.low;
-  // The foundation reaches down to the lowest ground, so a home on a slope never floats.
-  pushBox(buffers, at.cx + bx, at.low - 0.2, at.cz + bz, (sideways ? body.d : body.w) + 0.3, drop + 0.55, (sideways ? body.w : body.d) + 0.3, colours.stone);
+  // On a slope each model stands on a plinth that reaches down to the lowest ground, so nothing floats.
+  if (drop > LEVEL_ENOUGH) {
+    for (const lot of shape.plinths) {
+      const [px, pz] = turned(front, lot.x, lot.z);
+      pushBox(buffers, at.cx + px, at.low - 0.2, at.cz + pz, (sideways ? lot.d : lot.w) - 0.1, drop + 0.22, (sideways ? lot.w : lot.d) - 0.1, colours.stone);
+    }
+  }
   for (const part of shape.parts) {
     if (part.yard && drop > YARD_MAX_DROP) continue;
     const [px, pz] = turned(front, part.x, part.z);
@@ -409,14 +417,10 @@ function pushHome(
     const z = at.cz + pz;
     const w = sideways ? part.d : part.w;
     const d = sideways ? part.w : part.d;
-    const plain = colours[part.colour];
-    const rgb = part.tint ? tint(plain, part.tint) : plain;
+    const rgb = colours[part.colour];
     const ground = part.yard ? world.surfaceHeightAt(Math.floor((x + at.half) / CELL_METERS), Math.floor((z + at.half) / CELL_METERS)) : at.base;
     if (part.kind === 'walls') pushWalls(buffers, x, ground + part.y, z, w, part.h, d, rgb);
-    else if (part.kind === 'gable') {
-      const alongX = (part.ridge === 'x') !== sideways;
-      pushRoof(buffers, x, ground + part.y, z, w, part.h, d, alongX, rgb, colours.wall);
-    } else if (part.kind === 'box') {
+    else if (part.kind === 'box') {
       // Yard pieces go a little into the ground, so gentle slopes show no gap.
       const sink = part.yard ? 0.3 : 0;
       pushBox(buffers, x, ground + part.y - sink, z, w, part.h + sink, d, rgb);
@@ -509,6 +513,7 @@ export function buildBuildingMesh(
   glowTarget?: GlowBuffers,
   motion?: MotionSink,
   dark: ReadonlySet<string> = new Set(),
+  models: ModelItem[] = [],
 ): MeshData {
   const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], motion, facades: [] };
   const half = (world.size * world.cellMeters) / 2;
@@ -520,14 +525,10 @@ export function buildBuildingMesh(
     if (motion) motion.running = awake;
     const look = lookFor(building);
     const abandoned = building.state === 'abandoned';
-    // Grown neighbours differ a little in height and colour, so a district is not one flat slab
-    // (play-test 2026-12-27). A placed building keeps exactly the look its card promised.
-    const grown = !building.cardId && !abandoned;
+    const pieces = plotOf(building);
     const seed = seedOf(building.id);
-    const varied = (salt: number, spread: number) => (grown ? 1 + (hash01(seed + salt) - 0.5) * 2 * spread : 1);
-    const wall = tint(rgbOf(abandoned ? BOARD_WALL : look.wall), varied(11, 0.16));
-    const plainRoof = tint(rgbOf(abandoned ? BOARD_ROOF : look.roof), varied(23, 0.25));
-    const roof = grown ? blend(plainRoof, ROOF_MIX[Math.floor(hash01(seed + 29) * ROOF_MIX.length)], 0.6) : plainRoof;
+    const wall = rgbOf(abandoned ? BOARD_WALL : look.wall);
+    const roof = rgbOf(abandoned ? BOARD_ROOF : look.roof);
     const accent = rgbOf(abandoned ? BOARD_PLANK : look.accent);
 
     // A small building on a big lot keeps a yard around it: only the tall forms fill the lot.
@@ -536,12 +537,10 @@ export function buildBuildingMesh(
     const spanZ = building.z1 - building.z0 + 1;
     const cappedCells =
       building.form === 'house' ? 2 : building.form === 'row' ? 2 : building.form === 'shop' ? 3 : Infinity;
-    // Tall grown blocks step back from each other, so light and street show between them.
-    const tall = grown && (building.form === 'block' || building.form === 'office');
-    let width = Math.min(spanX, cappedCells) * CELL_METERS - WALL_INSET * 2;
-    let depth = Math.min(spanZ, cappedCells) * CELL_METERS - WALL_INSET * 2;
-    let cx = ((building.x0 + building.x1 + 1) / 2) * CELL_METERS - half;
-    let cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
+    const width = Math.min(spanX, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    const depth = Math.min(spanZ, cappedCells) * CELL_METERS - WALL_INSET * 2;
+    const cx = ((building.x0 + building.x1 + 1) / 2) * CELL_METERS - half;
+    const cz = ((building.z0 + building.z1 + 1) / 2) * CELL_METERS - half;
     // Sit on the highest ground under the footprint, so nothing floats on a slope.
     let base = -Infinity;
     let low = Infinity;
@@ -552,36 +551,24 @@ export function buildBuildingMesh(
         low = Math.min(low, corner);
       }
     }
-    // Whole floors only, so the windows still line up.
-    const drawnFloors = tall ? Math.max(2, Math.round(building.floors * varied(37, 0.28))) : building.floors;
-    const height = Math.max(FLOOR_HEIGHT, drawnFloors * FLOOR_HEIGHT);
-
-    // A grown building is drawn from its own parts; the scaffold, the lit windows and the marks follow its body.
-    const plot = { cx, cz, base, low, half };
-    let shape: HomeShape | null = null;
-    if (grown) {
-      const sideways = building.front === 'E' || building.front === 'W';
-      const across = (sideways ? spanZ : spanX) * CELL_METERS;
-      const deep = (sideways ? spanX : spanZ) * CELL_METERS;
-      shape =
-        building.typeId === 'homes'
-          ? homeShape(building.form, seed, across, deep, drawnFloors, building.level)
-          : workShape(building.typeId, building.densityId, seed, across, deep, drawnFloors, building.level);
-      const [bx, bz] = turned(building.front, shape.body.x, shape.body.z);
-      cx += bx;
-      cz += bz;
-      width = sideways ? shape.body.d : shape.body.w;
-      depth = sideways ? shape.body.w : shape.body.d;
-    }
+    const height = Math.max(FLOOR_HEIGHT, building.floors * FLOOR_HEIGHT);
+    const sideways = building.front === 'E' || building.front === 'W';
 
     if (building.state === 'constructing') {
-      pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
-      pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, height * 0.75, depth + 0.6);
-      // The walls climb inside the scaffold, one step at a time, so progress can be seen.
+      // One scaffold, or one round each model that is going up on a zoned plot.
+      const sites = pieces.length
+        ? pieces.map((piece) => {
+            const { frame } = modelInfo(piece.model)!;
+            const [px, pz] = turned(building.front, piece.x + frame.x, piece.z + frame.z);
+            return { x: cx + px, z: cz + pz, w: sideways ? frame.d : frame.w, h: frame.h, d: sideways ? frame.w : frame.d };
+          })
+        : [{ x: cx, z: cz, w: width, h: height, d: depth }];
       const stage = siteStage(building);
-      if (stage > 0) {
-        const wallHeight = (height * stage) / SITE_STAGES;
-        pushBox(buffers, cx, base, cz, width, wallHeight, depth, rgbOf(look.wall));
+      for (const site of sites) {
+        pushBox(buffers, site.x, base - 0.3, site.z, site.w + 0.8, 0.5, site.d + 0.8, SCAFFOLD_DARK);
+        pushScaffold(buffers, site.x, base + 0.2, site.z, site.w + 0.6, site.h * 0.75, site.d + 0.6);
+        // The walls climb inside the scaffold, one step at a time, so progress can be seen.
+        if (stage > 0) pushBox(buffers, site.x, base, site.z, site.w, (site.h * stage) / SITE_STAGES, site.d, wall);
       }
       continue;
     }
@@ -605,44 +592,36 @@ export function buildBuildingMesh(
       }
     }
 
-    if (shape) {
-      const parts = shape;
-      const key = [plot.cx, plot.cz, base, low, spanX, spanZ, building.front, building.form, drawnFloors, building.level, building.densityId, look.wall, look.roof, look.accent].join();
-      homes.push(
-        homeChunk(building, key, (target) => {
-          const pick = (list: ReadonlyArray<[number, number, number]>, salt: number) => list[Math.floor(hash01(seed + salt) * list.length)];
-          const homes = building.typeId === 'homes';
-          const mix = homes && building.form !== 'block' ? 0.6 : 0.35;
-          pushHome(target, world, parts, building.front, plot, {
-            ...HOME_COLOURS,
-            wall: blend(wall, pick(SIDING, 43), mix),
-            wall2: blend(wall, pick(SIDING, 47), 0.6),
-            roof,
-            // Shops, offices and factories carry a strong colour on awnings and bands, mixed with their style's own.
-            accent: blend(accent, pick(BRIGHT, 59), 0.65),
-            door: homes ? pick(FRONT_DOORS, 53) : pick(BRIGHT, 61),
-          });
-        }),
-      );
-      const sideways = building.front === 'E' || building.front === 'W';
-      for (const wallOf of shape.lit ?? [{ ...shape.body, y: 0 }]) {
-        const [lx, lz] = turned(building.front, wallOf.x, wallOf.z);
-        const [lw, ld] = sideways ? [wallOf.d, wallOf.w] : [wallOf.w, wallOf.d];
-        pushWindows(glow, building, plot.cx + lx, base + wallOf.y, plot.cz + lz, lw, ld, wallOf.h);
-      }
-      if (motion && awake) {
-        for (const outlet of shape.smoke ?? []) {
+    if (pieces.length > 0) {
+      pieces.forEach((piece, index) => {
+        const [px, pz] = turned(building.front, piece.x, piece.z);
+        const at = { x: cx + px, y: base, z: cz + pz };
+        const paint = abandoned
+          ? { wall: BOARD_WALL, roof: BOARD_ROOF, accent: BOARD_PLANK, style: null }
+          : modelPaint(building, seed, index);
+        models.push({ id: building.id, model: piece.model, ...at, yaw: yawFor(building.front), seed: seed + index * 101, lit: awake, paint });
+        if (!motion || !awake) return;
+        for (const outlet of modelInfo(piece.model)!.smoke) {
           const [sx, sz] = turned(building.front, outlet.x, outlet.z);
-          motion.smoke.push({ x: plot.cx + sx, y: base + outlet.y, z: plot.cz + sz, radius: outlet.radius });
+          motion.smoke.push({ x: at.x + sx, y: base + outlet.y, z: at.z + sz, radius: outlet.radius });
         }
-      }
-      // A stair house on top of flats, off centre and not always on the same side.
-      if (building.form === 'block') {
-        const side = hash01(seed + 51) > 0.5 ? 1 : -1;
-        pushBox(buffers, cx + side * width * 0.2, base + height + 0.7, cz, width * 0.3, 2.4, depth * 0.28, tint(wall, 0.86));
-      }
+      });
+      const across = (sideways ? spanZ : spanX) * CELL_METERS;
+      const deep = (sideways ? spanX : spanZ) * CELL_METERS;
+      const shape = plotShape(building, pieces, seed, across, deep)!;
+      const key = [cx, cz, base, low, spanX, spanZ, building.front, building.typeId, building.densityId, building.state, building.level, look.wall].join();
+      const pick = (salt: number) => BRIGHT[Math.floor(hash01(seed + salt) * BRIGHT.length)];
+      homes.push(
+        homeChunk(building, key, (target) =>
+          pushHome(target, world, shape, building.front, { cx, cz, base, low, half }, {
+            ...HOME_COLOURS, wall, wall2: blend(wall, HOME_COLOURS.trim, 0.5), roof, accent: pick(59), door: pick(61),
+          }),
+        ),
+      );
       if (buildingWrongZone(world, building)) {
-        pushBox(buffers, cx, base + FLOOR_HEIGHT - 0.7, cz, width + 0.5, 0.35, depth + 0.5, WRONG_ZONE);
+        const [bx, bz] = turned(building.front, shape.body.x, shape.body.z);
+        const [bw, bd] = sideways ? [shape.body.d, shape.body.w] : [shape.body.w, shape.body.d];
+        pushBox(buffers, cx + bx, base + FLOOR_HEIGHT - 0.7, cz + bz, bw + 0.5, 0.35, bd + 0.5, WRONG_ZONE);
       }
       continue;
     }

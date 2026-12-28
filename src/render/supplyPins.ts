@@ -3,6 +3,7 @@ import { gapKey, supplyGaps } from '../engine/roadGaps';
 import { CHECKLIST_ORDER } from '../engine/supplyInfo';
 import type { UtilityCategoryId, UtilityReport } from '../engine/utilities';
 import type { TerrainWorld } from '../engine/world';
+import { drawnHeight } from './cityModels';
 import { BREAK_MARK, UTILITY_MARK } from './utilityIcons';
 
 /**
@@ -51,7 +52,7 @@ export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: num
     }
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;
-    const top = world.cellHeight(building.x0, building.z0) + Math.max(1, building.floors) * 3.2 + 3;
+    const top = world.cellHeight(building.x0, building.z0) + drawnHeight(building) + 3;
     const key = `${kind}:${Math.floor(x / cell)}:${Math.floor(z / cell)}`;
     const group = groups.get(key);
     if (group) {

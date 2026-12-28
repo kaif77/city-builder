@@ -22,6 +22,7 @@ import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh, darkBuildings, siteStageSignature } from './buildingMesh';
+import { CityModels, type ModelItem } from './cityModels';
 import { buildFireMesh } from './fireMesh';
 import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
@@ -661,6 +662,8 @@ export function CityScene(props: Props) {
       state: RiseState,
       records: ReadonlyArray<{ id: string; x0: number; z0: number; x1: number; z1: number; daysLeft?: number }>,
       old: THREE.BufferGeometry,
+      /** The walls of a record that are not in the merged mesh. */
+      piecesOf?: (id: string) => MeshData | null,
     ) => {
       // A site and the finished building share an id; the key tells them apart, so finishing rises too.
       const keyOf = (record: { id: string; daysLeft?: number }) => `${record.id}${(record.daysLeft ?? 0) > 0 ? ':site' : ''}`;
@@ -671,7 +674,10 @@ export function CityScene(props: Props) {
           let pulled = 0;
           for (const [id, box] of state.boxes) {
             if (boxes.has(id)) continue;
-            cityMotion.crumble(old, box);
+            const pieces = piecesOf?.(id);
+            const walls = pieces ? toGeometry(pieces) : old;
+            cityMotion.crumble(walls, box);
+            if (walls !== old) walls.dispose();
             pulled += 1;
             if (pulled >= motionRules.crumble.maxAtOnce) break;
           }
@@ -918,6 +924,19 @@ export function CityScene(props: Props) {
     buildingMesh.frustumCulled = false;
     scene.add(buildingMesh);
     const buildingNight = makeNightMesh(buildingNightMaterial);
+    // The buildings that grew on zones: catalogue models, drawn as shared copies.
+    const cityModels = new CityModels(scene, nightStrength, shadows, preset);
+    applySnow(cityModels.material, 'snow-models');
+    const growing = (id: string) => {
+      const box = buildingRise.boxes.get(id);
+      if (!box) return 1;
+      for (const slot of buildingRise.slots) {
+        const p = (riseClock.value - slot.info.y) / RISE_SECONDS;
+        if (p < 0 || p >= 1 || slot.box.x !== box.x0 || slot.box.y !== box.z0) continue;
+        return 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2;
+      }
+      return 1;
+    };
     let buildingVersion = -1;
     let siteSignature = 0;
     let dark = new Set<string>();
@@ -939,11 +958,13 @@ export function CityScene(props: Props) {
       buildingVersion = world.buildingRevision;
       siteSignature = signature;
       darkDrawn = darkKey;
-      noteRises(buildingRise, world.buildings, buildingMesh.geometry);
+      noteRises(buildingRise, world.buildings, buildingMesh.geometry, (id) => cityModels.piecesOf(id));
       buildingMesh.geometry.dispose();
       const glow = emptyGlow();
       const motion = motionSink();
-      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow, motion, dark));
+      const models: ModelItem[] = [];
+      buildingMesh.geometry = toGeometry(buildBuildingMesh(world, glow, motion, dark, models));
+      cityModels.set(models);
       if (motion) cityMotion.setSources('buildings', motion);
       setGlowGeometry(buildingNight, toGlowMesh(glow));
       needsDraw = true;
@@ -2507,6 +2528,8 @@ export function CityScene(props: Props) {
       },
       /** What is moving besides the traffic (browser tests of the animations). */
       motion: () => ({ ...cityMotion.counts(), people: crowd.count(), reach: reachRing.visible(), sway: swayAmount.value, trees: trunks.count }),
+      /** How the grown buildings are drawn: how many, at how many triangles (tests and measurements). */
+      models: () => cityModels.stats(),
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       /**
        * Read the frame that is drawn right now (browser tests of the night lights): how bright it is,
@@ -2759,6 +2782,7 @@ export function CityScene(props: Props) {
         moved = true;
       }
       if (moved || Math.abs(groundAtScene(rig.targetX, rig.targetZ) - rig.targetY) > 0.05) applyRig();
+      if (cityModels.update(camera, riseActive(buildingRise) ? growing : null)) needsDraw = true;
       // Low quality redraws only when something changed (plus a slow tick for
       // the water), so weak devices stay responsive.
       if (shadows || (needsDraw && now - lastDraw >= 32) || now - lastDraw >= 250) {
@@ -2828,6 +2852,7 @@ export function CityScene(props: Props) {
       gridMat.dispose();
       badBaseMat.dispose();
       cityMotion.dispose();
+      cityModels.dispose();
       crowd.dispose();
       reachRing.dispose();
       pinLayer.dispose();

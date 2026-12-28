@@ -737,6 +737,10 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     );
     expect(plots).toBeGreaterThan(5);
 
+    const models = () =>
+      page.evaluate(() => (window as unknown as { __terra: { models: () => { placed: number; buildings: number; triangles: number } } }).__terra.models());
+    expect((await models()).placed).toBe(0);
+
     // The first plot starts at once; the others wait their turn, and all of them get one.
     await growDays(page, 1 / 144);
     expect((await buildingsNow(page)).length).toBe(1);
@@ -746,6 +750,16 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     expect(some).toBeLessThan(plots);
     for (let day = 0; day < 6; day += 1) await growDays(page, 1);
     expect((await buildingsNow(page)).length).toBe(plots);
+
+    // Every finished plot is filled with models from the catalogue, and they are on the screen.
+    for (let day = 0; day < 4; day += 1) await growDays(page, 1);
+    expect((await buildingsNow(page)).every((building) => building.state === 'built')).toBe(true);
+    await expect.poll(async () => (await models()).placed, { timeout: 5000 }).toBeGreaterThanOrEqual(plots);
+    await expect.poll(async () => (await models()).triangles, { timeout: 5000 }).toBeGreaterThan(1000);
+    if (process.env.REVIEW_SHOTS) {
+      await page.waitForTimeout(4000);
+      await page.screenshot({ path: 'docs/reviews/img/zone-models-street.png' });
+    }
 
     expect(errors).toEqual([]);
   });

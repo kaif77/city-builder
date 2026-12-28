@@ -390,7 +390,7 @@ export interface BufferTarget {
 }
 
 /** The yaw that turns a model's +z front towards `front` on the map. */
-function yawFor(front: string | null): number {
+export function yawFor(front: string | null): number {
   if (front === 'N') return Math.PI;
   if (front === 'E') return Math.PI / 2;
   if (front === 'W') return -Math.PI / 2;

@@ -1,5 +1,6 @@
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { rgbOf } from './buildingModels';
+import { drawnHeight } from './cityModels';
 import type { MeshData } from './terrainMesh';
 
 /**
@@ -144,7 +145,7 @@ export function buildFireMesh(world: TerrainWorld): FireMeshData {
         base = Math.max(base, world.cornerHeight(building.x0 + dx, building.z0 + dz));
       }
     }
-    const height = Math.max(3.2, building.floors * 3.2);
+    const height = drawnHeight(building);
     const seed = hashOf(building.id);
     const spanX = (building.x1 - building.x0 + 1) * CELL_METERS;
     const spanZ = (building.z1 - building.z0 + 1) * CELL_METERS;

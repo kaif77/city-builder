@@ -1,20 +1,19 @@
 import { hash01 } from './hash01';
-import type { HomeColour, HomePart, HomeShape } from './homeShapes';
+import type { HomeColour, HomePart, HomeShape } from './plotParts';
 
 /**
- * What an upgrade adds to a grown building (owner request 2026-12-28: "make each level look different"). Every level
- * keeps all of the one before it, so a player can read the level from the map:
- *   2  painted corners and a band under the roof, flower beds; a sign, a roof garden or roof vents by type
- *   3  a stone foot and lamps; a balcony, solar panels, flags or a water tower by type
+ * What an upgrade adds to a building that grew on a zone (owner request 2026-12-28: "make each level look
+ * different"). Every level keeps all of the one before it, so a player can read the level from the map:
+ *   2  flower beds at the street, and a sign, a roof garden or roof vents by type; hedges for a pitched-roof home
+ *   3  lamps at the street, and flags, solar panels or a water tower by type; a garden arch for a pitched-roof home
  *   4  (homes) a corner turret on a pitched roof, a top storey on a flat one
  *   5  (homes) a second turret or a mast, and a coloured crown
- * Same plot frame as `homeShapes.ts`; nothing leaves the plot.
+ * They stand on and around the biggest model of the plot. Same plot frame as `plotParts.ts`; nothing leaves the plot.
  */
 export function dressLevel(shape: HomeShape, typeId: string, seed: number, plotW: number, plotD: number, level: number): HomeShape {
   if (level <= 1) return shape;
-  const frame = shape.frame ?? shape.body;
-  const top = shape.top ?? { ...frame, y: frame.h, flat: false };
-  const { x, z, w, d, h } = frame;
+  const { top } = shape;
+  const { x, z, w, d, h } = shape.body;
   const face = z + d / 2;
   const s = hash01(seed + 104729) > 0.5 ? 1 : -1;
   const parts: HomePart[] = [...shape.parts];
@@ -23,12 +22,9 @@ export function dressLevel(shape: HomeShape, typeId: string, seed: number, plotW
   const curb = plotD / 2;
 
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) add('trim', [x + sx * (w / 2 - 0.13), 0, z + sz * (d / 2 - 0.13)], [0.5, h, 0.5]);
     add('accent', [sx * plotW * 0.36, 0, curb - 0.75], [Math.min(2.2, plotW * 0.16), 0.45, 0.8], { yard: true });
   }
-  add('trim', [x, h - 0.45, z], [w + 0.2, 0.45, d + 0.2]);
   if (level >= 3) {
-    add('stone', [x, 0, z], [w + 0.18, 1.1, d + 0.18]);
     for (const sx of [-1, 1]) {
       const post = sx * (plotW / 2 - 0.7);
       add('steel', [post, 0, curb - 0.7], [0.16, 3.2, 0.16], { yard: true });
@@ -73,9 +69,11 @@ export function dressLevel(shape: HomeShape, typeId: string, seed: number, plotW
       }
     }
   } else {
+    for (const sx of [-1, 1]) add('hedge', [sx * (plotW / 2 - 0.55), 0, curb - 2.2], [0.5, 1, 2.4], { yard: true });
     if (level >= 3) {
-      add('trim', [x, 3.4, face + 0.5], [Math.min(4, w * 0.45), 0.95, 1]);
-      add('door', [x, 3.6, face + 0.05], [1.1, 2.1, 0.12]);
+      for (const sx of [-1, 1]) add('trim', [x + sx * 0.9, 0, curb - 0.6], [0.16, 2.3, 0.16], { yard: true });
+      add('trim', [x, 2.3, curb - 0.6], [2.3, 0.18, 0.6], { yard: true });
+      add('leaf', [x, 2.3, curb - 0.6], [1.9, 0.8, 1], { kind: 'blob', yard: true });
     }
     // The first turret stands on the open corner, away from a wing or garage.
     const open = x === 0 ? s : Math.sign(x);
