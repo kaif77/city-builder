@@ -1,5 +1,42 @@
 # Decisions
 
+## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
+
+Owner request: snow falls from time to time and there is no calendar. The game knows the month and season, and snow falls only in
+December, January and February, but the player sees only a day number. In the play-test the first snow (Day 49) left 31 buildings
+dark with no warning (finding 120). No code changed yet.
+
+**Approved by the owner**
+
+- **A new city starts on 1 March**, not 1 January, so a new player gets nine calm months before the first winter.
+- **The forecast looks 5 days ahead.**
+- **Build order:** the date, the forecast and the warning first; then the calendar and the snow spells.
+
+**The rest of the approved design**
+
+1. **A real date** in the top bar: "18 February, winter", not only "Day 49".
+2. **A small calendar**, opened from the date: the year, the four seasons, and what is coming (events, loan payments, cemetery space).
+3. **The forecast says what it means:** "Snow in 2 days: homes will need about 70 MW more, and you have 45 spare." The last two of the
+   five days say "likely".
+4. **Snow comes in spells** of two to four days, a few times each winter, not as single odd days.
+5. **Every season asks for something.** Winter: more power use and slow roads. Spring: rain that clears smoke. Summer: more visitors
+   and sun. Autumn: storms and fog.
+6. **Different weather in every new city.** Today `defaultWeather` gives every city the same seed (12345).
+
+Every number (start date, days ahead, length and number of spells, season effects) goes in the data files with a short note.
+
+**Tests needed:** the date on the first and last day of each month and over a new year; a forecast that comes true; "likely" days that
+may change; the warning with and without enough spare power; spells only in winter and never on a tropical map; two new cities with
+different weather; the same city with the same weather after a reload; weather switched to "only a look"; old saves; and phone width.
+
+**For the builder to settle first**
+
+- Old cities keep their own day and season. Only new ones start on 1 March.
+- Loans, scenarios, seasonal goals and the day number in messages count from Day 1. Check each before moving the start.
+- Whether 5 days is long enough to build each power plant. If not, the warning should suggest something quicker.
+- Skipping several days rolls the weather once today; a forecast that has been shown must still come true then.
+- The season effects in point 5 that do not exist yet need numbers approved by the owner.
+
 ## 2026-12-28 — Smooth up to 50,000 residents (targets approved, NOT measured or built)
 
 Owner request: the game must stay fast up to 50,000 residents. The present bar is 3,000 buildings and says nothing about residents.
