@@ -6,6 +6,7 @@ Status: approved (owner, 2026-11-17, as written) · tested 2026-11-17 (Phase 5) 
 Loans let a growing city borrow for big projects and survive bad times. A credit rating rewards careful players with cheaper loans and punishes risky ones. Debt that runs out of control can end a Classic or Tough game.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** the City bond lends 20 days of income, over 120 days, one at a time. Rules: `docs/DECISIONS.md`, "A City bond that fits the city".
 **Owner decision (2026-11-13):** use the Build Guide model: **3 loan sizes, up to 3 active loans, credit rating AAA–D, city bonds later**. The research "one loan with growing tiers" model is not used. Refinancing stays only as a scenario/story event.
 
 - **Loan offers:** three sizes, each with amount, interest (flat %), term in game days (`loans.json`).

@@ -8,6 +8,7 @@ water is placed, built and paid for normally, then sits **inactive** (same rule 
 reaches it. Players must find water sources and keep them clean.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Sources produce K m³/day; buildings consume (`buildings.json → waterUse`).
 - Pipes follow roads automatically; each source also serves a radius in tiles.
 - Intakes need a river/lake; wells need groundwater (`terrain` wetness; approved 2026-11-17: any cell that is not rock); towers need nothing.

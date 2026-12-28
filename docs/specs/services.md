@@ -6,6 +6,7 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: 
 Shared rules for all public service buildings: how they cover the city, how capacity and staff work, how they are funded, extended or switched off. Each service's own spec adds its specifics.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** a City needs list; a missing necessary building slowly lowers approval. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
 - Each service building: `peopleServed` (capacity), `reachMeters`, `reachMode` (`road` = drive time, `foot` = walking distance, `radius` = straight line), `staff`, `upkeep`, `vehicles`.
 - Coverage: a home is covered if within reach of a building with free capacity; when capacity runs out, the **farthest homes lose coverage first**.
 - Load % = served ÷ capacity; staff shortage reduces capacity proportionally.

@@ -1,5 +1,160 @@
 # Decisions
 
+## 2026-12-28 — City needs: people ask for the necessary buildings (design approved, NOT built)
+
+Owner request, after play-test finding 109: a city of 27,000 had no cemetery, it cost 0.2 approval, and nothing had asked for one. No
+code changed yet.
+
+**Approved by the owner**
+
+- **People ask, the game never forces.** The player may refuse and live with lower approval.
+- **At most 4 approval points for each missing need, and 10 in total.**
+- **A cemetery serves about 10,000 people** (now about 3,000), so it is a decision and not a chore.
+
+**The rest of the approved design**
+
+- A **City needs** list, green, amber or red, each row with a Show button. Asked for from:
+
+| Need | Residents |
+|---|---|
+| School, clinic | 500 |
+| Police, fire | 1,000 |
+| Cemetery, park | 2,000 |
+| High school | 3,000 |
+| Bus line | 5,000 |
+
+- **Pressure rises slowly:** first a resident asks in City talk; after 5 days it is under "Needs you now"; after 10 days approval falls
+  by 1, then slowly to 4. Once built, the loss goes over 2 days and a resident says thank you.
+- **Each need should be worth having**, not only a way to avoid a loss.
+
+**Tests needed:** each need just below and at its size; each step of the pressure; the limit of 4 and of 10; building it, and losing it
+again; one that exists but does not reach the homes; refusing for a long time; old saves, which must start at the first step; the
+10,000 cemetery places; save and load; and the 50-year city test.
+
+**For the builder to settle first**
+
+- **No double charge.** Missing police and clinics already lower approval through crime and illness. Decide which of the two counts.
+- What makes a row amber: how much of the city has to be reached.
+- The cemetery card says 3,000 plots, which is also what it covers. Raising it changes how long it takes to fill.
+
+## 2026-12-28 — Low approval slows growth (design approved, NOT built)
+
+Owner request: past about 7,000 residents the game felt like only building and decorating. Partly a repair: `approval.md` §1 says
+approval "drives growth", but the homes demand sum in `population.ts` never reads it. No code changed yet.
+
+**Approved by the owner**
+
+| Approval | New people moving in |
+|---|---|
+| 60 % or more | 10 % faster |
+| 45 to 59 % | normal |
+| 35 to 44 % | half speed |
+| 25 to 34 % | quarter speed |
+| below 25 % | almost nobody |
+
+- **45 % is the line** where growth slows.
+- **Casual is milder:** never below half speed. The other difficulties use the whole table.
+
+**The rest of the approved design**
+
+- It starts at 2,000 residents.
+- Nobody is forced to leave, so a city can always recover.
+- It reads a 3-day average, so one bad day changes nothing.
+- The game says it: "Growth is at half speed because approval is 42 %", with a link to the "Raise your approval" list.
+
+**Tests needed:** each row and both sides of each line; 1,999 and 2,000 residents; Casual at 20 %; one bad day; a slow city that
+recovers; the message and its link; save and load (the average must survive); and the 50-year city test.
+
+**For the builder to settle first:** whether it slows the homes demand bar or the moving-in itself, not both; and how "almost nobody"
+fits the approved 10 % floor on homes demand, which stays.
+
+## 2026-12-28 — A City bond that fits the city (design approved, NOT built)
+
+Owner request, same reason. Play-test findings 66, 70 and 71: one click gave 1,000,000 Coins at 10,000 residents and ended every
+money decision, and up to three bonds could be open. No code changed yet.
+
+**Approved by the owner**
+
+- **The bond lends 20 days of income**, up to 1,000,000 (now always 1,000,000).
+
+**The rest of the approved design**
+
+- Paid back over 120 days (now 365), at the same 6 %.
+- One bond at a time. The three smaller loans do not change.
+- Income is the 7-day average, so one lucky day does not count.
+- Bonds already open in a saved city keep their own terms.
+- Borrowed money does not earn the "Deep Pockets" badge.
+- The same on every difficulty; Tough keeps its two extra interest points.
+
+**What to expect (worked out, not measured):** the play-test city could have borrowed at least about 350,000 at 10,000 residents and
+paid about 3,100 a day; 1,000,000 needs an income of about 50,000 a day.
+
+**Tests needed:** the amount from a steady and a jumping income; the limit; a second bond refused with a reason; an old save with one
+and with three bonds; the daily payment; the badge with and without debt; Tough; and the 50-year city test.
+
+**For the builder to settle first:** a small income could make the bond smaller than the 300,000 loan, so say what the card shows then.
+
+## 2026-12-28 — Utilities wear out: repair or replace (design approved, NOT built)
+
+Owner request: when a utility fails, the player repairs or rebuilds it. Nothing in the utilities wears out today. No code changed yet.
+
+**Approved by the owner**
+
+| Condition | From about | Effect | Repair costs |
+|---|---|---|---|
+| Good | new | works fully | nothing |
+| Worn | 60 days | works fully, small sign | 10 % of its price |
+| Poor | 90 days | makes 25 % less | 25 % |
+| Broken | 120 days | stops | 50 %, or rebuild |
+
+- These times and prices are the starting values, to be tuned after a play-test.
+- **Automatic repair is off at the start.** The game offers it at the first repair. It costs a little more.
+- **Only utilities wear out**: power plants, water, treatment plants and landfills. Not roads, services, homes or workplaces.
+
+**The rest of the approved design**
+
+- Running nearly full wears a plant faster; room to spare makes it last longer.
+- **Repair or replace:** a better plant can go on the same spot for the difference in price, if it fits.
+- **Repair all worn**, one button, with the total price shown first.
+- Plants never all break at once, and nothing wears out below 1,000 residents.
+- After a fire or disaster, one **Rebuild** button puts the same building back for half its price (`disasters.json`, `rebuildShare`
+  already holds that half; grown buildings have their own price there).
+- The signs and the Broken warning use the approved message design ("Needs you now", then "Fixed today").
+
+**Tests needed:** each condition and what it does; wear at low and high use; repair at each step; replace that fits, does not fit or
+cannot be paid; repair all; automatic repair on, off and without money; two plants built the same day; under 1,000 residents; old
+saves, whose plants must not all be old at once; undo; save and load; Rebuild after a fire; and the 50-year city test.
+
+**For the builder to settle first:** what automatic repair adds to the price (10 % suggested), how much faster a full plant wears,
+and whether a landfill loses space or only daily intake when Poor. 60 days are about 2 real hours at 1x and 30 minutes at 4x, so
+the 52-day play-test city would have seen no wear at all. Check that this is not too late to matter.
+
+## 2026-12-28 — Growing cities need more care (design approved, NOT built)
+
+Owner request: smoke should make people ill, higher levels should raise fire risk and need more fire stations nearby, without making
+the game too hard. No code changed yet.
+
+**Approved by the owner**
+
+- **Fire risk rises with level:** x1 / 1.15 / 1.3 / 1.5 / 1.7 for levels 1 to 5. Today level makes no difference.
+- **A fire station near halves the risk.** So a covered building is at 0.5 / 0.58 / 0.65 / 0.75 / 0.85 of today's risk, never above it.
+- **Extra troubles for now: rubbish and crime only.** Traffic from busy shops is left out.
+
+**The rest of the approved design**
+
+- "Near" is about 1 km. It is not the station's whole reach (2 to 3 km), so a big city needs stations spread out.
+- **Smoke and illness:** the strength stays. A home in smoke gets a sign, and its card names the cause.
+- **Rubbish:** higher levels make more of it, so trucks need planning.
+- **Crime:** unemployment already raises it (`crime.json`, weight 35). Do not add it twice; say it plainly in the Police panel and tips.
+- **Never too harsh:** nothing new below 1,000 residents, a warning first with time to act, one new kind of trouble at a time, a cheap
+  fix for each, and fire does not spread from building to building where a station is near.
+
+**Tests needed:** fire risk at each level with and without a near station; a station inside its reach but not near; no spread where
+covered; nothing new below 1,000 residents; rubbish per level; and the 50-year city test.
+
+**For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
+more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
+
 ## 2026-12-28 — Choices that make the player think (design approved, NOT built)
 
 Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low

@@ -119,7 +119,7 @@ Watch the headline strip for two game days.
 
 ## J. Balance (depends on your answers to the questions)
 
-- [ ] The City bond works the way you chose. (66, 70)
+- [ ] The City bond works the way you chose: how much it lends, how long you pay, and only one at a time. (66, 70)
 - [ ] Taxes feel like a real choice. (115)
 - [ ] A home in a good area shows a higher tax on its card, and the Budget shows the total. Approval does not fall because of it. (127)
 - [ ] A Low home holds 5 people at level 1. When it goes up a level, the card says what was added. (128)
