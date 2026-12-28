@@ -62,8 +62,9 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 
 ## E. Offices, schools and demand
 
-- [ ] Zone offices with no high school. The game says a high school is needed. (82, 123)
-- [ ] Build a high school near homes and let it finish. The Offices bar rises and office buildings appear. (82, 123)
+- [ ] Zone offices with no high school. The game gives the real reason why offices are not growing, and what to do. (82, 123)
+- [ ] Build a high school near homes and let it finish. The Offices bar rises and office buildings appear, or the game says how many days are left. (82, 123)
+- [ ] Keep playing for 10 more days. The Offices bar does not drop back to 0% for no stated reason. (82, 123)
 - [ ] The Education panel shows each type of school separately. (51)
 - [ ] Click each demand bar. It says why it is high or low. (65)
 - [ ] Watch the Homes bar for two days. It does not jump from 100% to 20% and back. (35, 111)

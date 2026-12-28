@@ -24,7 +24,7 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 2. City bond? Recommended: lend at most about 30 days of the city's income, one loan at a time. It ended all money worries. (66, 70)
 3. Taxes? Recommended: each tax step changes approval more, so low tax is a real choice. Homes tax from 1% to 3% tripled that income for one point. Suggest the numbers. (115)
 4. High-rise growth? Recommended: both a slower fill and a "pause growth" switch for each district. (81, 92)
-5. Offices? Recommended: a small demand without a high school and much more with one, with the reason shown on the zone button and on empty lots. (82, 123)
+5. Offices? By the code, office demand stays at 0% for about the first 60 game days even with a finished high school, because every pupil starts at kindergarten. First reproduce this in a running city, since I had high schools and still got no offices. Recommended: some new residents arrive already educated, so offices get a small demand early and much more once a high school has pupils. The game shows the real reason and the days left on the zone button and on empty lots. This changes an approved spec, so I must agree to it and to the numbers. (82, 123)
 6. Should one library cover all of Education? Recommended: no. Show and count each type of school separately. (51)
 7. Waterworks price and cemetery size? Recommended: make the waterworks better value than the starter intake, and let one cemetery serve more people. Suggest the numbers. (62, 109, 119)
 8. Parks inside blocks without a road? Recommended: yes for small parks and squares, reached on foot. (72)
