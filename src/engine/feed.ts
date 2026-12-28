@@ -2,6 +2,8 @@ import balance from '../data/balance.json';
 import feedData from '../data/feed-templates.json';
 import personasData from '../data/personas.json';
 import type { FeedFacts } from './feedFacts';
+import type { Sentence } from './lotReason';
+import { loadVoices, type Voice } from './residents';
 import type { TerrainWorld } from './world';
 
 /**
@@ -76,7 +78,9 @@ export type FeedTrigger =
   // Phase 14: one post per badge earned (achievements.md §6).
   | 'achievement'
   // Phase 15A: the guide says one line as each tutorial step is done (tutorial.md §6).
-  | 'guideStep';
+  | 'guideStep'
+  // Play-test 20k (126): small news that goes straight to the list, without a pop-up.
+  | 'cityNews';
 
 export interface Persona {
   id: string;
@@ -164,6 +168,8 @@ export interface FeedState {
   verbosity: Verbosity;
   /** A counter for post ids, so two posts in the same day never collide. */
   nextId: number;
+  /** What residents said lately (`residents.ts`), newest last. Missing in saves from before 2026-12-28. */
+  voices?: Voice[];
 }
 
 export function defaultFeed(): FeedState {
@@ -267,6 +273,25 @@ export function emitFeed(world: TerrainWorld, event: FeedEvent): FeedPost | null
 }
 
 /**
+ * News that needs no pop-up goes straight to the list (126). The same news on the same day stays one card
+ * with the newest words. `always` is for a pop-up that found the line full: that one is kept on Quiet too.
+ */
+export function listNews(world: TerrainWorld, news: Sentence & { focus?: FeedPost['focus'] }, stamp: { day: number; minute: number }, always = false): FeedPost | null {
+  const template = TEMPLATE_BY_ID.get('cityNews')!;
+  const state = feedOf(world);
+  if (!always && !allows(state.verbosity, template.severity)) return null;
+  const words = { vars: { ...news.vars }, ...(news.names ? { names: { ...news.names } } : {}), focus: news.focus ?? null };
+  const today = state.posts.find((post) => post.templateId === template.id && post.textKey === news.key && post.day === stamp.day);
+  if (today) return Object.assign(today, words);
+  const { likes, reposts, severity } = template;
+  const post: FeedPost = { id: `${template.id}:${stamp.day}:${state.nextId}`, templateId: template.id, personaId: template.persona, ...stamp, severity, textKey: news.key, likes, reposts, repeats: 1, ...words };
+  state.nextId += 1;
+  state.posts.push(post);
+  if (state.posts.length > FEED.keep) state.posts.splice(0, state.posts.length - FEED.keep);
+  return post;
+}
+
+/**
  * The cards on show: every post from the last `cardMinutes` game minutes, newest `visible` of them,
  * worst first. A warning sorts above a quiet tip from the same moment (§4: priority by severity).
  */
@@ -359,7 +384,7 @@ export function tickerPosts(world: TerrainWorld, now: { day: number; minute: num
   for (let index = posts.length - 1; index >= 0 && lines.length < FEED.tickerLines; index -= 1) {
     const post = posts[index];
     const trigger = TEMPLATE_BY_ID.get(post.templateId)?.trigger;
-    if (!trigger || post.over) continue;
+    if (!trigger || trigger === 'cityNews' || post.over) continue;
     if (!LASTING.has(trigger) && feedMinute(post.day, post.minute) < oldest) continue;
     if (seen.has(trigger)) continue;
     seen.add(trigger);
@@ -388,6 +413,7 @@ export function feedToSave(world: TerrainWorld): SavedFeed {
     lastReadId: state.lastReadId,
     verbosity: state.verbosity,
     nextId: state.nextId,
+    ...(state.voices?.length ? { voices: state.voices.map((item) => ({ ...item, place: { ...item.place }, focus: { ...item.focus } })) } : {}),
   };
 }
 
@@ -461,6 +487,8 @@ export function applySavedFeed(world: TerrainWorld, raw: unknown): void {
   const nextId = Number(source.nextId);
   // Never reuse an id that a loaded post already holds.
   state.nextId = Number.isFinite(nextId) && nextId > 0 ? Math.floor(nextId) : state.posts.length + 1;
+  const voices = loadVoices(source.voices);
+  if (voices.length > 0) state.voices = voices;
   world.feed = state;
 }
 

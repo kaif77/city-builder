@@ -210,6 +210,14 @@ export function buildingHappiness(world: TerrainWorld, building: BuildingRecord,
   return buildingHappinessWithGrid(world, building, grid, cityCommuteMinutes(world), people.employed);
 }
 
+/** Every lived-in home with its mood. The city-wide sums are read once, so a big city takes no longer than a blink. */
+export function homesHappiness(world: TerrainWorld): Array<{ home: BuildingRecord } & BuildingHappiness> {
+  const grid = hasPollutionSource(world) ? pollutionGrids(world) : null;
+  const { employed } = populationReport(world);
+  const commute = cityCommuteMinutes(world);
+  return world.buildings.filter((item) => item.state === 'built' && item.residents > 0).map((home) => ({ home, ...buildingHappinessWithGrid(world, home, grid, commute, employed) }));
+}
+
 function buildingHappinessWithGrid(
   world: TerrainWorld,
   building: BuildingRecord,

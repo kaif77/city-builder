@@ -14,11 +14,19 @@ export interface WarningLog {
 
 export const emptyWarningLog = (): WarningLog => ({ open: [], fixed: [] });
 
+/** A forecast that came true, or a full road that is only a little better, is not solved. */
+const SAME_PROBLEM: Partial<Record<WarningId, WarningId[]>> = {
+  roadFilling: ['roadNearFull'],
+  roadNearFull: ['roadFilling'],
+  coldTomorrow: ['noPower'],
+};
+
 /** `warnings` comes worst first; within that order the problem that has lasted longest stays ahead of its equals. */
 export function stepWarningLog(log: WarningLog, warnings: readonly CityWarning[], hour: number): WarningLog {
   const now = new Set<WarningId>(warnings.map((item) => item.id));
   const since = new Map(log.open.map((item) => [item.warning.id, item.since]));
-  const gone = log.open.filter((item) => !now.has(item.warning.id)).map((item) => ({ warning: item.warning, at: hour }));
+  const turnedInto = (id: WarningId): boolean => (SAME_PROBLEM[id] ?? []).some((other) => now.has(other));
+  const gone = log.open.filter((item) => !now.has(item.warning.id) && !turnedInto(item.warning.id)).map((item) => ({ warning: item.warning, at: hour }));
   const justFixed = new Set(gone.map((item) => item.warning.id));
   const kept = log.fixed.filter((item) => hour - item.at < messages.fixedStaysHours && !now.has(item.warning.id) && !justFixed.has(item.warning.id));
   return {

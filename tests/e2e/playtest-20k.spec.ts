@@ -634,3 +634,68 @@ test.describe('group 6: looks', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('group 7: messages and City talk', () => {
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`${size.width} px: problems, residents and small news each have their place (126)`, async ({ page }) => {
+      test.setTimeout(120_000);
+      page.setDefaultTimeout(15_000);
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page, { mode: 'classic', path: '/?quality=low' });
+      // Six homes on a street, without a plant or a tower.
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        const { x, z } = w.start;
+        for (let i = 0; i < 8; i += 1) w.addRoadCell(x + i, z);
+        w.buildings = Array.from({ length: 6 }, (_, i) => ({
+          id: `t${i}`, typeId: 'homes', densityId: 'low', nameKey: 'zone.type.homes', form: 'house', zoneValue: 1, x0: x + i, z0: z + 1, x1: x + i, z1: z + 1, cells: [{ x: x + i, z: z + 1 }],
+          floors: 1, level: 1, state: 'built', builtDay: 1, daysLeft: 0, moveInLeft: 0, capacity: 10, residents: 10, jobs: 0, placedBy: 'growth', cardId: null, variant: 0, front: 'N', paid: 0, placedDay: 1, noSewageDays: 0,
+        }));
+        w.population = 60;
+        w.touchBuildings();
+        w.touchUtilities();
+      });
+      await page.getByTestId('speed-1').click();
+      await expect(page.getByTestId('rail-badge-problems')).toBeVisible();
+      // The two numbers do not look alike.
+      const colours = await page.evaluate(() => ['rail-badge-problems', 'rail-badge-feed'].map((id) => getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!).backgroundColor));
+      expect(colours[0]).not.toBe(colours[1]);
+
+      // One message for six homes, and Show goes to the next one each time.
+      const warning = page.locator('[data-testid="city-warning"][data-warning="noPower"]');
+      await expect(warning).toHaveCount(1);
+      await expect(warning).toContainText('6');
+      if (size.width > 700) {
+        await expect(warning.getByTestId('city-warning-show')).toHaveText('Show 1 of 6');
+        await warning.getByTestId('city-warning-show').click();
+        await expect(warning.getByTestId('city-warning-show')).toHaveText('Show 2 of 6');
+      }
+
+      // Somebody speaks within the Chatty pace.
+      await page.getByTestId('rail-feed').click();
+      const voice = page.getByTestId('voice').first();
+      await expect(voice).toBeVisible({ timeout: 25_000 });
+      await expect(voice.getByTestId('resident-face')).toBeVisible();
+      await expect(voice.getByTestId('voice-same')).toContainText('60 people');
+      await expect(page.getByTestId('rail-badge-feed')).toHaveCount(0);
+      await expect(page.getByTestId('rail-badge-problems')).toBeVisible();
+      const spills = await page.evaluate(() => {
+        const panel = document.querySelector('[data-testid="tool-panel"]')!;
+        return panel.scrollWidth - panel.clientWidth;
+      });
+      expect(spills).toBeLessThanOrEqual(1);
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/talk-${size.width}.png` });
+
+      // Paused, nobody speaks.
+      await page.getByTestId('speed-pause').click();
+      const before = await page.getByTestId('voice').count();
+      await page.waitForTimeout(17_000);
+      expect(await page.getByTestId('voice').count()).toBe(before);
+
+      await page.getByTestId('raise-approval').click();
+      await expect(page.getByTestId('approval-tips')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+});

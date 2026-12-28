@@ -65,6 +65,12 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 6 | Served streets and served buildings share one green in the power, water and sewage layers; collected rubbish too. | Two greens and two yellows had the same word. Three states need three colours. | `layers.json`, `layers.ts` |
 | 6 | The high school uses the campus hall in grey brick; the medical centre, police station, fire station and primary school use the second colours of their model. | No new art was needed, and neighbours in a tab no longer look the same. | `cardModels.json`: `variants` |
 | 6 | New small model "Boiler House" for the 1x1 plots of high-density industry. Its look waits for your approval, like the other zone models. | The only 1x1 factory looked like a cottage. | `zoneModels.json`, `infillWork.ts` |
+| 7 | City talk has two numbers: a red round one for problems open now, and a blue square one for news not read yet. Opening the list clears the blue one only. New cards in the search button are green. | The two must not look alike. | `LeftRail.tsx`, `styles.css` |
+| 7 | On Quiet a resident speaks every 90 seconds and only to complain, with no thank-yous; every 30 on "To the point", every 15 on Chatty. Residents' posts do not count as unread. | Quiet stays about what is wrong, and the unread number would never rest. | `residents.json`: `seconds` |
+| 7 | 24 residents in three manners of speaking, with two lines for each of 18 topics and a thank-you for six kinds of fixed problems. A topic is said once in 24 game hours; after that the old post gets the new number of people and moves up. | Every line is true for the home it comes from. Lines and names are ours to change. | `residents.json`, `en.json`: `voices` |
+| 7 | Finished buildings, first levels, graduates, a repaid loan and a better credit rating go to the list only. Decline, empty buildings, illness, an empty treasury, a worse rating and lots that go back to unzoned still pop up. | Bad news needs an answer; good news can wait. | `GameScreen.tsx`: `smallNews`, `tellNews` |
+| 7 | Show steps through at most 20 places. | Nobody clicks through 200 homes. | `messages.json`: `placesToShow` |
+| 7 | On a phone the guide's card steps aside while a message shows. | It filled the screen, so no message was ever seen there during the tutorial. | `MessageStack.tsx` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
@@ -373,7 +379,7 @@ covered; nothing new below 1,000 residents; rubbish per level; and the 50-year c
 **For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
 more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
 
-## 2026-12-28 — Choices that make the player think (parts 1 and 3 built 2026-12-28, unreviewed; parts 2 and 4 NOT built)
+## 2026-12-28 — Choices that make the player think (built 2026-12-28, unreviewed)
 
 Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
 taxes are never worth it, so the trade is not felt). No code changed yet.
@@ -492,7 +498,7 @@ when fixed and one that returns, the unread number, the 1x setting, clicks besid
 
 **For the builder to settle first:** how long a pop-up's text must be to earn more than 6 seconds.
 
-### Addition, same day: one sorted panel, "City talk" (parts 1 and 3 built 2026-12-28, unreviewed; residents' posts NOT built)
+### Addition, same day: one sorted panel, "City talk" (built 2026-12-28, unreviewed)
 
 Owner request: sort the messages well, show fixed problems as resolved, and make what residents say pleasant to read. It adds to
 the four parts above and changes none of them. The panel has three parts, in this order.

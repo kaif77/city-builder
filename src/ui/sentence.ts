@@ -1,8 +1,15 @@
 import type { TFunction } from 'i18next';
+import type { CityWarning } from '../engine/cityWarnings';
 import type { Sentence } from '../engine/lotReason';
 
 /** Put a sentence from the engine into words: the names inside it are translated first. */
 export function say(t: TFunction, line: Sentence): string {
   const names = Object.fromEntries(Object.entries(line.names ?? {}).map(([name, key]) => [name, t(key)]));
   return t(line.key, { ...line.vars, ...names });
+}
+
+/** "Show", or "Show 2 of 5" when the problem stands in several places and each click goes to the next. */
+export function showLabel(t: TFunction, warning: CityWarning, step = 0): string {
+  const places = warning.spots?.length ?? 0;
+  return places > 1 ? t('messages.showNext', { at: (step % places) + 1, n: places }) : t('common.show');
 }

@@ -2,6 +2,16 @@
   "_note": "city-info-feed.md \u00a72, \u00a74, \u00a719 and \u00a721. One row per kind of post. `trigger` is what the game calls; `variant` picks one of several rows with the same trigger (a profitable day or a losing one). `severity` is 0 quiet, 1 worth a word, 2 a warning that also gets the screen-reader live region. `cooldownDays` is how long the same row waits before it may post again; a repeat inside the window folds into the earlier card as \u00d7N (\u00a721). `once` rows post at most once per city. `likes` and `reposts` are fixed starting counts (owner answer 2026-11-18: no fake drift). `money` rows are hidden in Sandbox. `built: false` marks a trigger a later phase owns: the row stays in the data so the day it lands it needs no new file.",
   "templates": [
     {
+      "id": "cityNews",
+      "persona": "cityhall",
+      "trigger": "cityNews",
+      "severity": 1,
+      "cooldownDays": 0,
+      "likes": 3,
+      "reposts": 0,
+      "textKey": "feed.post.homesReady"
+    },
+    {
       "id": "welcome",
       "persona": "guide",
       "trigger": "tip",

@@ -9,7 +9,8 @@ Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-
 - **Group 4, fewer clicks, steady panels, messages: done.** Painting another homes density over lived-in homes rebuilds them a few a night; a bulldozer box clears buildings after one question; panels keep one height and stay folded; every message stands in one column clear of panels, in real seconds, and serious ones stay until fixed; bus stops and lines show on the map; the guide can skip a step and shows how to look around; a new city waits for its first building.
 - **Group 5, money and growth: done.** The City bond fits the city; homes tax is a real choice and work taxes cost demand; good land pays more tax; dense homes fill slowly and a district can pause growth; waterworks are the better buy; small parks work inside a block; dams stand in the river; level 4 without water; a road forecast; two real ways in every approval tip.
 - **Group 6, looks: done.** Readable nights and wet streets, clean map edges and river banks, one word and one colour per legend row, green empty streets, a different picture for every service card, a boiler house instead of a cottage on small factory plots.
-- Group 7, the fair play-test and the checklist: not done yet.
+- **Group 7, messages and City talk: done.** News waits in line, repeats are one message, small news goes to the list, residents talk with their own faces. Also fixed: messages were never seen on a phone during the tutorial; the badge card now stands in the message column.
+- The fair play-test and the checklist: not done yet.
 
 **2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
 New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.

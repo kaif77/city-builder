@@ -5,6 +5,7 @@ import { ACHIEVEMENT_IDS } from '../engine/achievements';
 import { APPROVAL } from '../engine/approval';
 import type { ApprovalTip } from '../engine/approvalTips';
 import { ApprovalPanel } from './ApprovalPanel';
+import messages from '../data/messages.json';
 import { GATES } from '../engine/progression';
 import { BadgePopup } from './BadgePopup';
 import { NowOpenCard } from './NowOpenCard';
@@ -18,13 +19,13 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('the badge card (D1)', () => {
-  it('leaves after five seconds even when its parent redraws all the time', () => {
+  it('leaves after its reading time even when its parent redraws all the time', () => {
     const dismissed: string[] = [];
     const id = ACHIEVEMENT_IDS[0];
-    const view = render(<BadgePopup queue={[id]} onDismiss={(item) => dismissed.push(item)} />);
-    for (let tick = 0; tick < 24; tick += 1) {
+    const view = render(<BadgePopup queue={[id]} running onDismiss={(item) => dismissed.push(item)} />);
+    for (let tick = 0; tick < messages.popupSeconds * 4; tick += 1) {
       act(() => void vi.advanceTimersByTime(250));
-      view.rerender(<BadgePopup queue={[id]} onDismiss={(item) => dismissed.push(item)} />);
+      view.rerender(<BadgePopup queue={[id]} running onDismiss={(item) => dismissed.push(item)} />);
     }
     expect(dismissed).toEqual([id]);
   });

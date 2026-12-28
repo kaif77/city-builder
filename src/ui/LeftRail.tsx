@@ -13,6 +13,8 @@ export type RailPanel = 'feed' | 'advisors' | 'quests' | 'city' | 'region' | 'di
 interface Props {
   openPanel: string | null;
   unread: number;
+  /** Problems that stand open now: the red number. */
+  problems: number;
   worried: number;
   /** The catalogue overlay (`/`) — Phase 13B: one search over every card in the game. */
   catalogueOpen: boolean;
@@ -32,7 +34,7 @@ const BUTTONS: Array<{ id: RailPanel; labelKey: string; glyph: string; testId: s
   { id: 'disasters', labelKey: 'feed.rail.disasters', glyph: 'D', testId: 'rail-disasters' },
 ];
 
-export function LeftRail({ openPanel, unread, worried, catalogueOpen, catalogueNewCount, onOpen, onCatalogue }: Props) {
+export function LeftRail({ openPanel, unread, problems, worried, catalogueOpen, catalogueNewCount, onOpen, onCatalogue }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -51,9 +53,14 @@ export function LeftRail({ openPanel, unread, worried, catalogueOpen, catalogueN
           <span className="rail-glyph" aria-hidden="true">
             <CategoryIcon id={button.id} size={18} />
           </span>
-          {/* The feed's badge is the unread count; the advisors' is how many are worried. */}
+          {/* Red and round, top right: problems open now. Blue and square, bottom right: news not read yet. */}
+          {button.id === 'feed' && problems > 0 ? (
+            <span className="rail-badge" data-testid="rail-badge-problems" title={t('feed.rail.problems', { n: problems })}>
+              {problems}
+            </span>
+          ) : null}
           {button.id === 'feed' && unread > 0 ? (
-            <span className="rail-badge" data-testid="rail-badge-feed">
+            <span className="rail-badge unread" data-testid="rail-badge-feed" title={t('feed.rail.unread', { n: unread })}>
               {unread > 99 ? '99+' : unread}
             </span>
           ) : null}
@@ -82,7 +89,7 @@ export function LeftRail({ openPanel, unread, worried, catalogueOpen, catalogueN
           </svg>
         </span>
         {catalogueNewCount > 0 ? (
-          <span className="rail-badge" data-testid="catalogue-new-count">
+          <span className="rail-badge new" data-testid="catalogue-new-count">
             {catalogueNewCount > 99 ? '99+' : catalogueNewCount}
           </span>
         ) : null}

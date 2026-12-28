@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CityWarning } from '../engine/cityWarnings';
 import { emptyWarningLog, stepNewsCards, type NewsCards, type WarningLog } from '../engine/warningLog';
-import { say } from './sentence';
+import { say, showLabel } from './sentence';
 import { useTranslation } from 'react-i18next';
 import { VERBOSITIES, type FeedPost, type Verbosity } from '../engine/feed';
 import { persona } from '../engine/feed';
+import { resident, type Voice } from '../engine/residents';
+import { PeopleSaying } from './PeopleSaying';
+import { ResidentFace } from './ResidentFace';
 
 /**
  * The city feed (`city-info-feed.md` §5, §6, §14 and §20) — Phase 8.
@@ -25,6 +28,11 @@ interface Props {
   paused?: boolean;
   onShowWarning?: (warning: CityWarning) => void;
   onFixWarning?: (warning: CityWarning) => void;
+  /** Which place the Show button of a problem goes to next. */
+  placeStep?: Partial<Record<string, number>>;
+  voices?: Voice[];
+  onShowVoice?: (voice: Voice) => void;
+  onRaiseApproval?: () => void;
   history: FeedPost[];
   verbosity: Verbosity;
   unread: number;
@@ -61,6 +69,8 @@ function initials(name: string): string {
 
 function FeedAvatar({ personaId }: { personaId: string }) {
   const person = persona(personaId);
+  const face = resident(personaId);
+  if (face) return <ResidentFace look={face.face} />;
   const tone = AVATAR_TONE[person?.kind ?? 'citizen'] ?? 'citizen';
   return (
     <span className={`feed-avatar ${tone}`} aria-hidden="true">
@@ -69,7 +79,7 @@ function FeedAvatar({ personaId }: { personaId: string }) {
   );
 }
 
-export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, paused = false, onShowWarning, onFixWarning, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, onShow, onClose }: Props) {
+export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, paused = false, onShowWarning, onFixWarning, placeStep = {}, voices = [], onShowVoice = () => {}, onRaiseApproval = () => {}, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, onShow, onClose }: Props) {
   const { t } = useTranslation();
   // The instruments that name money arrive as strings already, so the panel needs no formatter of
   // its own; the prop is kept so a caller can pass the game's own one and is unused on purpose.
@@ -149,7 +159,7 @@ export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, pa
               </span>
               {item.spot && onShowWarning ? (
                 <button type="button" data-testid="needs-you-show" onClick={() => onShowWarning(item)}>
-                  {t('common.show')}
+                  {showLabel(t, item, placeStep[item.id])}
                 </button>
               ) : null}
               {item.fix && onFixWarning ? (
@@ -161,6 +171,24 @@ export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, pa
           ))}
         </ul>
       )}
+
+      <PeopleSaying voices={voices} onShow={onShowVoice} onRaise={onRaiseApproval} />
+
+      {log.fixed.length > 0 ? (
+        <>
+          <h3 className="loan-heading">{t('messages.fixedToday')}</h3>
+          <ul className="needs-you fixed" data-testid="fixed-today">
+            {log.fixed.map(({ warning: item, at }) => (
+              <li key={item.id} data-testid="fixed-today-row" data-warning={item.id}>
+                <span aria-hidden="true">{'✓'}</span>
+                <span>
+                  <strong>{t(`messages.fixed.${item.id}`)}</strong> <small>{t('messages.resolved', { time: ago(at) })}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <h3 className="loan-heading">{t('messages.news')}</h3>
       <div className="feed-cards" data-testid="feed-cards" onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
@@ -215,22 +243,6 @@ export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, pa
           })
         )}
       </div>
-
-      {log.fixed.length > 0 ? (
-        <>
-          <h3 className="loan-heading">{t('messages.fixedToday')}</h3>
-          <ul className="needs-you fixed" data-testid="fixed-today">
-            {log.fixed.map(({ warning: item, at }) => (
-              <li key={item.id} data-testid="fixed-today-row" data-warning={item.id}>
-                <span aria-hidden="true">{'✓'}</span>
-                <span>
-                  <strong>{t(`messages.fixed.${item.id}`)}</strong> <small>{t('messages.resolved', { time: ago(at) })}</small>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
 
       <h3 className="loan-heading">{t('feed.history')}</h3>
       {history.length === 0 ? (

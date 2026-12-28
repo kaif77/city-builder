@@ -21,11 +21,20 @@ export interface CityWarning extends Sentence {
   /** `now` costs the player something already or tomorrow; `soon` can wait. */
   level: 'now' | 'soon';
   spot: TileCoord | null;
+  /** Every place it is true for, when there are several: the Show button steps through them. */
+  spots?: TileCoord[];
   /** The panel where it is fixed. */
   fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: 'deathcare' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
+
+const middleOf = (item: { x0: number; z0: number; x1: number; z1: number }): TileCoord => ({
+  x: Math.floor((item.x0 + item.x1) / 2),
+  z: Math.floor((item.z0 + item.z1) / 2),
+});
+
+const placesOf = (items: readonly Parameters<typeof middleOf>[0][]): TileCoord[] => items.slice(0, messages.placesToShow).map(middleOf);
 
 /** Finished plants and dams that stand still because no road touches them (play-test 20k: 45, 49, 75). */
 function plantWarning(world: TerrainWorld): CityWarning | null {
@@ -38,15 +47,11 @@ function plantWarning(world: TerrainWorld): CityWarning | null {
     key: idle.length === 1 ? 'warn.plantNoRoad.one' : 'warn.plantNoRoad.many',
     vars: { n: idle.length },
     names: { name: first.nameKey },
-    spot: { x: Math.floor((first.x0 + first.x1) / 2), z: Math.floor((first.z0 + first.z1) / 2) },
+    spot: middleOf(first),
+    spots: placesOf(idle),
     fix: { panel: 'roads' },
   };
 }
-
-const middleOf = (item: { x0: number; z0: number; x1: number; z1: number }): TileCoord => ({
-  x: Math.floor((item.x0 + item.x1) / 2),
-  z: Math.floor((item.z0 + item.z1) / 2),
-});
 
 /** Buildings that stand dark, dry or without a drain now (serious, so the message stays until it is fixed). */
 function missingWarnings(world: TerrainWorld): CityWarning[] {
@@ -54,13 +59,14 @@ function missingWarnings(world: TerrainWorld): CityWarning[] {
   const list: CityWarning[] = [];
   for (const [kind, id] of [['power', 'noPower'], ['water', 'noWater'], ['sewage', 'noSewage']] as const) {
     if (report.missing[kind] <= 0) continue;
-    const first = world.buildings.find((item) => report.byBuilding[item.id]?.[kind] === false);
+    const without = world.buildings.filter((item) => report.byBuilding[item.id]?.[kind] === false);
     list.push({
       id,
       level: 'now',
       key: `warn.${id}`,
       vars: { n: report.missing[kind] },
-      spot: first ? middleOf(first) : null,
+      spot: without.length > 0 ? middleOf(without[0]) : null,
+      spots: placesOf(without),
       fix: { panel: 'utilities', tab: kind },
     });
   }
@@ -70,8 +76,8 @@ function missingWarnings(world: TerrainWorld): CityWarning[] {
 function fireWarning(world: TerrainWorld): CityWarning | null {
   const burning = world.fires.filter((item) => !item.out);
   if (burning.length === 0) return null;
-  const building = world.buildings.find((item) => item.id === burning[0].buildingId);
-  return { id: 'fire', level: 'now', key: 'warn.fire', vars: { n: burning.length }, spot: building ? middleOf(building) : null, fix: null };
+  const alight = world.buildings.filter((item) => burning.some((fire) => fire.buildingId === item.id));
+  return { id: 'fire', level: 'now', key: 'warn.fire', vars: { n: burning.length }, spot: alight.length > 0 ? middleOf(alight[0]) : null, spots: placesOf(alight), fix: null };
 }
 
 function moneyWarning(world: TerrainWorld): CityWarning | null {
@@ -94,7 +100,7 @@ function approvalWarning(world: TerrainWorld): CityWarning | null {
 function emptyingWarning(world: TerrainWorld): CityWarning | null {
   const list = world.buildings.filter((item) => item.state === 'built' && buildingWrongZone(world, item));
   if (list.length === 0) return null;
-  return { id: 'emptying', level: 'now', key: 'warn.emptying', vars: { n: list.length, days: LEVEL_RULES.decline.wrongZoneDays }, spot: middleOf(list[0]), fix: { panel: 'zones' } };
+  return { id: 'emptying', level: 'now', key: 'warn.emptying', vars: { n: list.length, days: LEVEL_RULES.decline.wrongZoneDays }, spot: middleOf(list[0]), spots: placesOf(list), fix: { panel: 'zones' } };
 }
 
 /** Tomorrow's weather asks for more power than the plants make (play-test 20k: 120). */

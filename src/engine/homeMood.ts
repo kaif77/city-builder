@@ -1,4 +1,4 @@
-import { APPROVAL_REASONS, buildingHappiness, type ApprovalReasonId } from './approval';
+import { APPROVAL_REASONS, buildingHappiness, homesHappiness, type ApprovalReasonId } from './approval';
 import type { BuildingRecord } from './buildings';
 import { smokeOver, type SmokeSource } from './smoke';
 import type { TerrainWorld } from './world';
@@ -25,9 +25,7 @@ export function homeMood(world: TerrainWorld, building: BuildingRecord): HomeMoo
 export function unhappiestHome(world: TerrainWorld): BuildingRecord | null {
   let worst: BuildingRecord | null = null;
   let low = Infinity;
-  for (const building of world.buildings) {
-    if (building.residents <= 0) continue;
-    const { happiness } = buildingHappiness(world, building);
+  for (const { home: building, happiness } of homesHappiness(world)) {
     if (happiness < low || (happiness === low && building.residents > (worst?.residents ?? 0))) [low, worst] = [happiness, building];
   }
   return worst;

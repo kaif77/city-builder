@@ -12,6 +12,8 @@ export interface ShownPlace {
 }
 
 interface Props {
+  /** The tab it opens on: City talk's button goes straight to the tips. */
+  startTab?: 'why' | 'tips';
   report: ApprovalReport;
   tips: TipList;
   /** Tips the player finished, with the points their line really gained. */
@@ -30,9 +32,9 @@ interface Props {
 const SOURCES_SHOWN = 3;
 
 /** Approval in points: what everyone starts at, each reason, where the smoke comes from, and what to do. */
-export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMoney, onShow, onOpen, onUnhappiest, onClose }: Props) {
+export function ApprovalPanel({ report, tips, done, smoke, unemployed, formatMoney, onShow, onOpen, onUnhappiest, onClose, startTab = 'why' }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'why' | 'tips'>('why');
+  const [tab, setTab] = useState<'why' | 'tips'>(startTab);
   const rows = APPROVAL_REASONS.map((id) => ({ id, points: Math.round(report.reasons[id] * 10) / 10 }))
     .filter((row) => row.points !== 0)
     .sort((a, b) => a.points - b.points);

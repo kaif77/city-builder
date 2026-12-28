@@ -5,6 +5,8 @@
   "popupSeconds": 6,
   "popupLongSeconds": 10,
   "popupLongFromLetters": 90,
+  "popupsInLine": 5,
+  "placesToShow": 20,
   "warningsShown": 3,
   "warningsShownPhone": 1,
   "fixedStaysHours": 24,

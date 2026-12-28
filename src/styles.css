@@ -3314,6 +3314,15 @@ button.speed.active:focus-visible {
   display: grid;
   place-items: center;
 }
+.rail-badge.unread {
+  top: auto;
+  bottom: -0.2rem;
+  border-radius: 3px;
+  background: #2f6f9f;
+}
+.rail-badge.new {
+  background: #2c6b46;
+}
 .rail-badge.worried {
   background: #d68910;
 }
@@ -5182,10 +5191,7 @@ button.danger {
 }
 
 .badge-popup {
-  position: fixed;
-  left: 1rem;
-  bottom: 5.6rem; /* clear of the bottom tool bar */
-  z-index: 60;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -5284,12 +5290,6 @@ button.danger {
     grid-template-columns: 1fr;
   }
 
-  .badge-popup {
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: 5.4rem;
-    max-width: none;
-  }
 }
 
 /* A folded card panel keeps only its header, so the ground stays visible while you place. */
@@ -6573,9 +6573,6 @@ html[data-reduced-motion='true'] .weather-layer {
   .left-rail {
     bottom: 7.4rem;
   }
-  .badge-popup {
-    bottom: 11rem;
-  }
 }
 @media (max-width: 480px) {
   .topbar .city-card {
@@ -7154,5 +7151,61 @@ button.demand-bar[aria-expanded='true'] {
 @media (min-width: 701px) and (max-height: 800px) {
   .tool-panel[data-panel='layers'] {
     --panel-height: 21rem;
+  }
+}
+
+/* City talk: residents with a drawn face. */
+.people-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.voices {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.voice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #b06a2c;
+  border-radius: 6px;
+  background: rgba(176, 106, 44, 0.08);
+}
+.voice.happy,
+.voice.thanks {
+  border-color: #2c6b46;
+  background: rgba(44, 107, 70, 0.09);
+}
+.voice > div {
+  flex: 1;
+  min-width: 0;
+}
+.voice p {
+  margin: 0;
+}
+.voice-who {
+  font-size: 0.8rem;
+}
+.voice small,
+.voice-who span {
+  color: var(--ink-soft);
+}
+.resident-face {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+}
+@media (max-width: 700px) {
+  .needs-you li {
+    flex-wrap: wrap;
+  }
+  .needs-you:not(.fixed) li > span:first-child {
+    flex: 1 1 100%;
   }
 }

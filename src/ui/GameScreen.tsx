@@ -285,6 +285,7 @@ import {
   emitFeed,
   feedHistory,
   feedOf,
+  listNews,
   markFeedRead,
   setVerbosity,
   tickerPosts,
@@ -420,7 +421,9 @@ import { WarningNotice } from './WarningNotice';
 import { DemandCard } from './DemandCard';
 import { HandStrip } from './HandStrip';
 import messages from '../data/messages.json';
-import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap } from '../engine/warningLog';
+import { newsSentence, queueNews, type CityNews } from '../engine/newsQueue';
+import { latestVoices, sayThanks, secondsBetween, speakUp } from '../engine/residents';
+import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap, type WarningLog } from '../engine/warningLog';
 import { MessageStack, ReadingTime } from './MessageStack';
 import { isSmallScreen } from './panelFold';
 import { busiestRoad, cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
@@ -793,6 +796,10 @@ export function GameScreen({
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
   /** The Approval number's own card: each reason in points. */
   const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approvalStart, setApprovalStart] = useState<'why' | 'tips'>('why');
+  useEffect(() => {
+    if (!approvalOpen) setApprovalStart('why');
+  }, [approvalOpen]);
   /** The approval tips this player has seen, so a finished one can say what it really gained. */
   const tipsSeenRef = useRef<SeenTips>(new Map());
   const [tutorialFlash, setTutorialFlash] = useState(false);
@@ -1131,6 +1138,33 @@ export function GameScreen({
     // The same words twice are two messages: the second gets its own reading time.
     setToastCount((value) => value + 1);
     setToastFocus(focus ?? null);
+  }, []);
+
+  /** News the city brings up by itself waits in line behind the message being read; small news goes to the list only (126). */
+  const [newsLine, setNewsLine] = useState<CityNews[]>([]);
+  const newsLineRef = useRef<CityNews[]>([]);
+  const [newsStep, setNewsStep] = useState(0);
+  const newsStamp = () => ({ day: clockRef.current.day, minute: Math.floor(clockRef.current.minute) });
+  const smallNews = useCallback(
+    (news: Sentence, spot: TileCoord | null = null) => {
+      if (listNews(world, { ...news, focus: spot }, newsStamp())) setFeedTick((value) => value + 1);
+    },
+    [world],
+  );
+  const tellNews = useCallback(
+    (news: Sentence & { many?: string }, places: readonly { x0: number; z0: number }[] = []) => {
+      const { line, toList } = queueNews(newsLineRef.current, { ...news, spots: places.slice(0, messages.placesToShow).map((item) => ({ x: item.x0, z: item.z0 })) });
+      newsLineRef.current = line;
+      setNewsLine(line);
+      for (const item of toList) listNews(world, { ...newsSentence(item), focus: item.spots[0] ?? null }, newsStamp(), true);
+      if (toList.length > 0) setFeedTick((value) => value + 1);
+    },
+    [world],
+  );
+  const nextNews = useCallback(() => {
+    newsLineRef.current = newsLineRef.current.slice(1);
+    setNewsLine(newsLineRef.current);
+    setNewsStep(0);
   }, []);
 
   /** A road that was not built keeps its own message: the next road's "built" may not wipe it away (play-test 33). */
@@ -1924,11 +1958,11 @@ export function GameScreen({
       if (!command) return 0;
       busRef.current.execute(command);
       audio.effect('place');
-      showToast(t('toast.zoneDecayed', { tiles: cells.length }));
+      tellNews({ key: 'toast.zoneDecayed', vars: { tiles: cells.length } });
       afterHistory();
       return cells.length;
     },
-    [afterHistory, showToast, t, world],
+    [afterHistory, tellNews, world],
   );
 
   /**
@@ -1960,16 +1994,14 @@ export function GameScreen({
       if (levels.upgraded.length > 0) {
         // Said once for each level the city reaches, not for every house.
         const up = levelNews(world, levels.upgraded);
-        if (up) showToast(t('toast.levelUp', { name: t(up.nameKey), level: up.level }), { x: up.x0, z: up.z0 });
+        if (up) smallNews({ key: 'toast.levelUp', vars: { level: up.level }, names: { name: up.nameKey } }, { x: up.x0, z: up.z0 });
         afterHistory();
       }
       if (levels.declining.length > 0) {
-        const down = levels.declining[0];
-        showToast(t('toast.declining', { name: t(down.nameKey) }), { x: down.x0, z: down.z0 });
+        tellNews({ key: 'toast.declining', many: 'toast.decliningMany', names: { name: levels.declining[0].nameKey } }, levels.declining);
       }
       if (levels.abandoned.length > 0) {
-        const gone = levels.abandoned[0];
-        showToast(t('toast.abandoned', { name: t(gone.nameKey) }), { x: gone.x0, z: gone.z0 });
+        tellNews({ key: 'toast.abandoned', many: 'toast.abandonedMany', names: { name: levels.abandoned[0].nameKey } }, levels.abandoned);
         afterHistory();
       }
       // Service buildings (P-6.2) count their construction days down with the same clock.
@@ -2058,35 +2090,35 @@ export function GameScreen({
       // Sewage is the delayed one: 14 days without it empties the homes, never the building.
       const utility = advanceUtilityDays(world, days);
       if (utility.emptied.length > 0) {
-        showToast(t('toast.sewageEmpty', { n: utility.emptied.length }));
+        tellNews({ key: 'toast.sewageEmpty', vars: { n: utility.emptied.length } });
         afterHistory();
       }
       if (utility.completed.length > 0) afterHistory();
       // A plant with no street beside it never runs: say so when it finishes, not silently.
       if (utility.waitingRoad.length > 0) {
-        showToast(t('toast.utilityNoRoad', { name: t(utility.waitingRoad[0].nameKey) }));
+        tellNews({ key: 'toast.utilityNoRoad', many: 'toast.utilityNoRoadMany', names: { name: utility.waitingRoad[0].nameKey } }, utility.waitingRoad);
       }
       if (events.completed.length > 0) {
-        const last = events.completed[events.completed.length - 1];
         // audio.md §2: a finished building makes its own short sound.
         audio.effect('built');
-        showToast(
-          t(last.typeId === 'homes' ? 'toast.buildingReadyHomes' : 'toast.buildingReadyJobs', {
-            name: t(last.nameKey),
-            n: last.capacity,
-          }),
-        );
+        for (const [key, list] of [
+          ['feed.post.homesReady', events.completed.filter((item) => item.typeId === 'homes')],
+          ['feed.post.jobsReady', events.completed.filter((item) => item.typeId !== 'homes')],
+        ] as const) {
+          const last = list[list.length - 1];
+          if (last) smallNews({ key, vars: { n: list.length }, names: { name: last.nameKey } }, { x: last.x0, z: last.z0 });
+        }
       }
       if (events.started.length > 0 || events.movedIn.length > 0) afterHistory();
       // A finished building that is waiting for a utility says so once, in the feed.
       if (events.completed.length > 0) {
         const report = solveUtilities(world);
         const waiting = events.completed.find((building) => report.byBuilding[building.id]?.inactive);
-        if (waiting) showToast(t('toast.utilityWaiting'), { x: waiting.x0, z: waiting.z0 });
+        if (waiting) tellNews({ key: 'toast.utilityWaiting' }, [waiting]);
       }
       return events;
     },
-    [afterHistory, alertText, bumpDisaster, bumpFeed, postDisaster, showToast, t, world],
+    [afterHistory, alertText, bumpDisaster, bumpFeed, postDisaster, smallNews, tellNews, t, world],
   );
 
   useEffect(() => {
@@ -2176,21 +2208,23 @@ export function GameScreen({
     }
     bumpFeed();
     // The failure ladder speaks once per step (P-5.8): its own line, never a game-over screen.
-    if (closed.warning.moved === 'first') showToast(t('toast.treasuryEmpty'));
+    if (closed.warning.moved === 'first') tellNews({ key: 'toast.treasuryEmpty' });
     if (closed.warning.moved === 'second') {
-      showToast(t('toast.treasuryStillRed', { days: world.economy.warningDays, points: Math.abs(failureReport(world).approval) }));
+      tellNews({ key: 'toast.treasuryStillRed', vars: { days: world.economy.warningDays, points: Math.abs(failureReport(world).approval) } });
     }
     // The bank's part of the close (P-5.5): name the payment the player did not have to remember,
     // and speak up when the rating moves.
     if (closed.loans) {
-      if (closed.loans.repaid.length > 0) showToast(t('toast.loanRepaid'));
+      if (closed.loans.repaid.length > 0) smallNews({ key: 'toast.loanRepaid' });
       if (closed.loans.ratingAfter !== closed.loans.ratingBefore) {
         const up = closed.loans.ratingAfter.length > closed.loans.ratingBefore.length;
-        showToast(t(up ? 'toast.ratingUp' : 'toast.ratingDown', { rating: closed.loans.ratingAfter }));
+        const vars = { rating: closed.loans.ratingAfter };
+        if (up) smallNews({ key: 'toast.ratingUp', vars });
+        else tellNews({ key: 'toast.ratingDown', vars });
       }
     }
     afterHistory();
-  }, [afterHistory, bumpFeed, clock.day, clock.minute, formatMoney, showToast, t, world]);
+  }, [afterHistory, bumpFeed, clock.day, clock.minute, formatMoney, showToast, smallNews, tellNews, t, world]);
 
   // Fire risk rolls once a day (fire.md §2): every built building, one roll, and the city says so.
   useEffect(() => {
@@ -2218,18 +2252,17 @@ export function GameScreen({
     (days: number, day: number) => {
       const events = advanceHealthDays(world, days, { day });
       if (events.left.length > 0) {
-        const building = events.left[0];
-        showToast(t('toast.healthLeft', { name: t(building.nameKey) }), { x: building.x0, z: building.z0 });
+        tellNews({ key: 'toast.healthLeft', many: 'toast.healthLeftMany', names: { name: events.left[0].nameKey } }, events.left);
         afterHistory();
       }
       // Said once, then not again for a while: the same line every day is noise.
       if (events.queued.length > 0 && day - healthQueueSaidRef.current >= balance.game.repeatNewsDays) {
         healthQueueSaidRef.current = day;
-        showToast(t('toast.healthQueue'));
+        tellNews({ key: 'toast.healthQueue' });
       }
       return events;
     },
-    [afterHistory, showToast, t, world],
+    [afterHistory, tellNews, world],
   );
 
   // Illness moves once a day (health.md §2): the sick count grows towards its target and the
@@ -2248,12 +2281,12 @@ export function GameScreen({
       const events = advanceEducationDays(world, days, { day });
       if (events.finished.length > 0) {
         const graduates = educationReport(world).graduates;
-        showToast(t('toast.educationGraduated', { n: graduates }));
+        smallNews({ key: 'toast.educationGraduated', vars: { n: graduates } });
         afterHistory();
       }
       return events;
     },
-    [afterHistory, showToast, t, world],
+    [afterHistory, smallNews, world],
   );
 
   // Pupils move up a year at a time (education.md §2): every level is covered, a whole term on the
@@ -2270,16 +2303,12 @@ export function GameScreen({
     (days: number) => {
       const events = advanceDeathcareDays(world, days, { day: clockRef.current.day });
       if (events.uncollected.length > 0) {
-        const building = events.uncollected[0];
-        showToast(t('toast.deathcareUncollected', { name: t(building.nameKey) }), {
-          x: building.x0,
-          z: building.z0,
-        });
+        tellNews({ key: 'toast.deathcareUncollected', many: 'toast.deathcareUncollectedMany', names: { name: events.uncollected[0].nameKey } }, events.uncollected);
         afterHistory();
       }
       return events;
     },
-    [afterHistory, showToast, t, world],
+    [afterHistory, tellNews, world],
   );
 
   // Stages and unlocks (progression.md §2, §4 and §10): the list only ever grows, and reaching the
@@ -2387,7 +2416,7 @@ export function GameScreen({
         setScenarioPopup('failed');
       }
       if (event.kind === 'starLost') {
-        showToast(t('scenario.toast.overtime'));
+        tellNews({ key: 'scenario.toast.overtime' });
       }
       if (event.kind === 'forcedDisaster') {
         const hit = forceScenarioDisaster(world, { day: clock.day, minute: clock.minute });
@@ -2399,7 +2428,7 @@ export function GameScreen({
     setScenarioTick((value) => value + 1);
     setRevision((value) => value + 1);
     afterHistory();
-  }, [afterHistory, bumpFeed, clock.day, clock.minute, postDisaster, rememberScenario, showToast, t, world]);
+  }, [afterHistory, bumpFeed, clock.day, clock.minute, postDisaster, rememberScenario, showToast, tellNews, t, world]);
 
   // The quests' own day (Phase 12): the season may turn and a met goal pays once.
   useEffect(() => {
@@ -6058,12 +6087,42 @@ export function GameScreen({
     // A nearly full utility has its own notice; once buildings go without, the warning says it better.
     setSupplyNotice((notice) => (notice && warnings.some((item) => item.fix?.panel === 'utilities' && item.fix.tab === notice.kind) ? null : notice));
   }, [demandHour, warnings]);
+  // Residents speak in real seconds, never while the game stands still (126).
+  const [placeStep, setPlaceStep] = useState<Partial<Record<WarningId, number>>>({});
+  const thanksDue = useRef<WarningLog['fixed']>([]);
+  const thanked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const item of warningLog.fixed) {
+      const key = `${item.warning.id}:${item.at}`;
+      if (thanked.current.has(key)) continue;
+      thanked.current.add(key);
+      thanksDue.current.push(item);
+    }
+  }, [warningLog]);
+  const silence = useRef(0);
+  const talking = clock.speed > 0 && !paused && !photoMode && !exploreSession;
+  useEffect(() => {
+    if (!talking) return undefined;
+    const timer = window.setInterval(() => {
+      silence.current += 1;
+      if (silence.current < secondsBetween(feedOf(world).verbosity)) return;
+      silence.current = 0;
+      const now = { day: clockRef.current.day, minute: Math.floor(clockRef.current.minute) };
+      const solved = thanksDue.current.shift();
+      if ((solved && sayThanks(world, solved.warning, now)) || speakUp(world, now)) setFeedTick((value) => value + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [talking, world]);
   const showWarning = (item: CityWarning) => {
     if (item.id === 'roadNearFull' || item.id === 'roadFilling') {
       setLayerId('traffic');
       setOpenPanel('layers');
     }
-    if (item.spot) showPlace(item.spot);
+    const places = item.spots ?? [];
+    const step = placeStep[item.id] ?? 0;
+    const spot = places.length > 1 ? places[step % places.length] : item.spot;
+    if (places.length > 1) setPlaceStep((steps) => ({ ...steps, [item.id]: step + 1 }));
+    if (spot) showPlace(spot);
   };
   const fixWarning = (item: CityWarning) => {
     if (!item.fix) return;
@@ -6549,6 +6608,7 @@ export function GameScreen({
       <LeftRail
         openPanel={openPanel}
         unread={bellUnread}
+        problems={warningLog.open.length}
         worried={worriedAdvisors(world)}
         catalogueOpen={catalogueOpen}
         catalogueNewCount={catalogueNewCount}
@@ -6607,6 +6667,7 @@ export function GameScreen({
             openMapCard({ x: home.x0, z: home.z0 });
             showPlace({ x: home.x0, z: home.z0, tiles: home.cells });
           }}
+          startTab={approvalStart}
           onClose={() => setApprovalOpen(false)}
         />
       ) : null}
@@ -6696,6 +6757,17 @@ export function GameScreen({
           paused={clock.speed === 0 || paused}
           onShowWarning={showWarning}
           onFixWarning={fixWarning}
+          placeStep={placeStep}
+          voices={latestVoices(world)}
+          onShowVoice={(voice) => showPlace(voice.focus)}
+          onRaiseApproval={() => {
+            setOpenPanel(null);
+            setSupplyView(null);
+            setInspectId(null);
+            setInfoTile(null);
+            setApprovalStart('tips');
+            setApprovalOpen(true);
+          }}
           history={feedRows}
           verbosity={feedVerbosity}
           unread={bellUnread}
@@ -7304,6 +7376,31 @@ export function GameScreen({
               <ReadingTime id={`${toastCount}`} seconds={popupSeconds(toast)} running={running} onDone={() => setToast(null)} />
             </div>
           ) : null}
+          {!toast && newsLine.length > 0 ? (
+            <div className="toast" data-testid="toast" data-news={newsLine[0].key} role="status">
+              <span>{say(t, newsSentence(newsLine[0]))}</span>
+              {newsLine[0].spots.length > 0 ? (
+                <button
+                  type="button"
+                  className="toast-action"
+                  data-testid="toast-show"
+                  onClick={() => {
+                    const { spots } = newsLine[0];
+                    setFlyTarget(spots[newsStep % spots.length]);
+                    setFocusSignal((value) => value + 1);
+                    if (spots.length === 1) nextNews();
+                    else setNewsStep((value) => value + 1);
+                  }}
+                >
+                  {newsLine[0].spots.length > 1 ? t('messages.showNext', { at: (newsStep % newsLine[0].spots.length) + 1, n: newsLine[0].spots.length }) : t('common.show')}
+                </button>
+              ) : null}
+              <button type="button" className="toast-action toast-close" data-testid="toast-close" aria-label={t('common.close')} onClick={nextNews}>
+                <span className="close-mark" aria-hidden="true" />
+              </button>
+              <ReadingTime id={`${newsLine[0].key}-${newsLine[0].count}`} seconds={popupSeconds(say(t, newsSentence(newsLine[0])))} running={running} onDone={nextNews} />
+            </div>
+          ) : null}
           {notBuilt ? (
             <div className="toast toast-refused" data-testid="toast-refused" role="alert">
               <span>{notBuilt.text}</span>
@@ -7354,6 +7451,7 @@ export function GameScreen({
               </button>
             </section>
           ) : null}
+          {!celebration ? <BadgePopup queue={badgeQueue} running={running} onDismiss={(id) => setBadgeQueue((queue) => queue.filter((item) => item !== id))} /> : null}
           {nowOpen.length > 0 && !celebration ? (
             <NowOpenCard gates={nowOpen} onShow={showUnlocked} running={running} onClose={() => setNowOpen([])} />
           ) : null}
@@ -7378,6 +7476,7 @@ export function GameScreen({
                 <WarningNotice
                   key={warning.id}
                   warning={warning}
+                  step={placeStep[warning.id]}
                   onShow={() => showWarning(warning)}
                   onFix={() => fixWarning(warning)}
                   onClose={() => setWarningsClosed((closed) => ({ ...closed, [warning.id]: demandHour + 24 * balance.game.warningReturnDays[warning.level] }))}
@@ -7472,10 +7571,6 @@ export function GameScreen({
 
       {profileOpen ? <ProfileScreen profile={profile} onClose={() => setProfileOpen(false)} /> : null}
 
-      <BadgePopup
-        queue={badgeQueue}
-        onDismiss={(id) => setBadgeQueue((queue) => queue.filter((item) => item !== id))}
-      />
 
       {unsavedPrompt ? (
         <div className="overlay" role="dialog" aria-modal="true" data-testid="unsaved-prompt">

@@ -8,6 +8,7 @@ The city talks back. A feed of short posts from citizens, City Hall and advisors
 ## 2. Core functionality
 
 **Changed 2026-12-28 (play-test 20k, owner's answers):** a lasting problem is a headline only while it is true and shows this hour's number; other news leaves the strip after 12 game hours. One line per kind of news. Messages run on real seconds and stop while paused or under the mouse. One column, never over a panel. Serious warnings stay until fixed or closed. The list has "Needs you now", "News" and "Fixed today" (`messages.json`).
+**Added 2026-12-28 (group 7):** the panel is called "City talk" and also has "People are saying": 24 residents with drawn faces say what is true for their home, in real seconds (`residents.json`). News that comes by itself waits in line, five at most; the same problem in several places is one message whose Show button steps through them; small news goes to the list only. Red number: open problems. Blue number: unread news. On Quiet, residents only complain, and rarely.
 - **Feed:** cards with persona, @handle, in-game time, text, likes, reposts; max 3 visible; unread badge; collapsible.
 - **Templates** in `feed-templates.json`: `{id, persona, trigger, severity, cooldownDays, textKeys[], vars[]}`; triggers include first road, first zone, no power/water, ribbon cutting, daily balance, stage change, disaster, deal request, approval drop, neighbour news.
 - **Ticker:** one line of rotating headlines.
@@ -70,7 +71,7 @@ Persona avatars (original), icons.
 - Given 10 events in a minute, Then max 3 visible, rest queued.
 - Given Show, Then camera flies to the target.
 - Per advisor mood thresholds, Then mood changes.
-- Given verbosity Quiet, Then only severity 2 posts.
+- Given verbosity Quiet, Then only severity 2 posts, and residents only complain.
 
 ## 18. Documentation & sign-off
 Status **approved** 2026-11-18. Owner sign-off ☑ 2026-11-18.
