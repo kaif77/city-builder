@@ -108,7 +108,7 @@ describe('a building card', () => {
   it('says its level and what the next one waits for, and nothing for a placed building', () => {
     const { rerender } = render(panel());
     expect(screen.queryByTestId('supply-level')).toBeNull();
-    const level = { level: 2, top: 5, next: 'land' as const, landValue: 31, needed: 40 };
+    const level = { level: 2, top: 5, next: 'land' as const, landValue: 31, needed: 40, holds: 8, nextHolds: 10 };
     rerender(panel({ view: { kind: 'building', info: { ...info, level } } }));
     expect(screen.getByTestId('supply-level').textContent).toMatch(/Level 2 of 5.*reaches 40.*it is 31/);
     rerender(panel({ view: { kind: 'building', info: { ...info, level: { ...level, level: 5, next: 'top' } } } }));

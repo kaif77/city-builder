@@ -218,7 +218,7 @@
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
     "bulldozeIdle": "The bulldozer is put away.",
     "armBulldoze": "Pick up the bulldozer",
-    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
+    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over buildings or roads, or press Esc to cancel.",
     "moreTitle": "Other views",
     "openDistricts": "Districts",
     "openLayers": "Layers"
@@ -470,7 +470,8 @@
     "tourism": "Tourism module",
     "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
     "weatherEffects": "Weather affects the city",
-    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look."
+    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look.",
+    "slowWarnings": "Slow to 1x when a serious warning comes up"
   },
   "weather": {
     "seasonLabel": "Season",
@@ -502,16 +503,16 @@
   "tutorial": {
     "title": "First steps",
     "stepOf": "Step {n} of {total}",
-    "doneCount": "{done} of {total} done",
+    "doneCount": "{done} of {total} done, in any order",
     "show": "Show me",
-    "hide": "I know this, hide it",
+    "hide": "Hide the guide",
     "collapse": "Collapse the guide",
     "expand": "Open the guide",
     "complete": "All ten steps done. The city is yours.",
     "steps": {
       "look": {
         "title": "Look around",
-        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Nothing you do here can go wrong yet."
+        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Show me does all three. Time waits until you build something."
       },
       "street": {
         "title": "Lay a street",
@@ -549,7 +550,11 @@
         "title": "Choose a style pen",
         "text": "Press X for districts and pick a style pen. Every building in that district will follow the pen you choose."
       }
-    }
+    },
+    "skip": "Skip this step",
+    "hideAsk": "This hides all the steps. You can bring them back in Settings, under Tutorial.",
+    "hideYes": "Hide all steps",
+    "hideNo": "Keep the guide"
   },
   "keys": {
     "actions": {
@@ -755,11 +760,19 @@
       "confirmTarget": "Remove {name}?",
       "powerLine": "Power line",
       "boxTiles": "{count} road tiles",
-      "confirmTitle": "Remove roads",
+      "confirmTitle": "Remove",
       "confirm": "Remove {count} road tiles?",
       "confirmRefund": "{amount} comes back",
       "confirmButton": "Remove",
-      "roundabout": "Roundabout"
+      "roundabout": "Roundabout",
+      "confirmRoad": "This is a road, not a building. Remove this piece?",
+      "confirmBox": "Remove everything marked? Buildings: {n}.",
+      "boxPeople": "People who lose their home: {n}.",
+      "boxKept": "Protected, so they stay: {n}.",
+      "withRoads": "Remove the roads too, in tiles: {n}",
+      "boxItems": "Buildings to remove: {n}",
+      "roadsStay": "Roads stay",
+      "allKept": "Everything here is protected."
     },
     "undo": {
       "nothing": "Nothing to undo",
@@ -860,7 +873,8 @@
       "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road.",
       "notLinked": "Not linked to the city yet",
       "looseTouch": "This end touches a road but does not join it. Drag one tile further to join.",
-      "looseGap": "This end stops {n} tiles short of a road. Drag further to join."
+      "looseGap": "This end stops {n} tiles short of a road. Drag further to join.",
+      "endsInWater": "It ends over the water. Carry on to the other bank to finish the bridge."
     },
     "structures": {
       "clearance": "There's not enough room under this road for the road it crosses.",
@@ -1377,7 +1391,10 @@
     "landmarkBuilt": "{name} built · {cost}",
     "landmarkBuiltFree": "{name} built",
     "managerHired": "A manager now runs {name}.",
-    "managerReturned": "The manager has gone. {name} runs itself again."
+    "managerReturned": "The manager has gone. {name} runs itself again.",
+    "boxRemoved": "Buildings removed: {n}",
+    "boxRemovedRefund": "Buildings removed: {n} · {cost} back",
+    "roadNotBuilt": "Road not built. {reason}"
   },
   "junction": {
     "popover": {
@@ -1627,7 +1644,8 @@
       "sewage": "Sewage {need} thousand m³ ({spare} spare)"
     },
     "stayRezone": "Buildings standing on it: {n}. They are left empty after {days} days, or bulldoze them now",
-    "stayDezone": "Buildings standing on it: {n}. They lose their zone and are left empty after {days} days"
+    "stayDezone": "Buildings standing on it: {n}. They lose their zone and are left empty after {days} days",
+    "leftOut": "Left out, too far from a road or not flat dry land: {n}"
   },
   "place": {
     "pick": "Pick a card, then drag on the map to draw its footprint.",
@@ -1802,7 +1820,9 @@
       "time": "Things are going well here. It will upgrade by itself in a few days.",
       "land": "It upgrades when land value here reaches {needed}. Now it is {now}. Parks, police, clinics and schools nearby help.",
       "highway": "Its last upgrade needs a highway within 1 km.",
-      "needs": "It cannot upgrade until it has power, water, sewage and its own zone."
+      "needs": "It cannot upgrade until it has power, water, sewage and its own zone.",
+      "holds": "Room now: {now}. At the next level: {next}.",
+      "holdsTop": "Room now: {now}, the most this kind can hold."
     },
     "broken": "The road is broken and cuts off {n} buildings.",
     "gap": {
@@ -3669,12 +3689,65 @@
       "plantNoRoad": "Draw a road",
       "coldTomorrow": "Add power",
       "roadNearFull": "Traffic layer",
-      "noCemetery": "Build one"
-    }
+      "noCemetery": "Build one",
+      "noPower": "Add power",
+      "noWater": "Add water",
+      "noSewage": "Add treatment",
+      "moneyLow": "Open the budget",
+      "approvalDrop": "See why",
+      "emptying": "Open zones"
+    },
+    "noPower": "Buildings without power: {n}. They are switched off until they get it.",
+    "noWater": "Buildings without water: {n}. They are switched off until they get it.",
+    "noSewage": "Buildings without a drain: {n}. After 14 days homes empty.",
+    "fire": "Buildings on fire: {n}. Engines from a fire station reached by road put it out.",
+    "money": {
+      "empty": "The city has no money left and loses about {loss} a day.",
+      "low": "Money runs out in about {days} days: the city loses about {loss} a day."
+    },
+    "approvalDrop": "Approval fell from {before} to {after} in one day.",
+    "emptying": "Buildings on ground zoned for something else: {n}. They are left empty after {days} days."
   },
   "hand": {
     "hint": "Touch the map to use the tool.",
     "options": "Options",
     "done": "Done"
+  },
+  "rebuild": {
+    "toast": "To be rebuilt, a few each night: {n} homes",
+    "label": "Rebuilds {homes} homes · {people} people move out · room for {before} now, about {after} after",
+    "less": "There will be less room",
+    "kept": "Already hold as many and stay: {n}",
+    "note": "Waiting to be rebuilt as {density} density homes. The people here stay until its turn comes, then they leave the city.",
+    "soon": "Homes of this patch that start each night: up to {n}. Paint the old density back to cancel.",
+    "wait": {
+      "demand": "It waits because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
+      "supply": "It waits because this is nearly full: {kind}. Add more and the rebuilding goes on.",
+      "ban": "It waits because this district does not allow high-rise homes."
+    }
+  },
+  "messages": {
+    "more": "More warnings: {n}",
+    "needsYou": "Needs you now",
+    "needsYouEmpty": "Nothing is wrong right now.",
+    "news": "News",
+    "fixedToday": "Fixed today",
+    "since": "For {time}",
+    "resolved": "Resolved {time} ago",
+    "hours": "{n} hours",
+    "days": "{n} days",
+    "fixed": {
+      "noPower": "Every building has power again",
+      "noWater": "Every building has water again",
+      "noSewage": "Every building has a drain again",
+      "fire": "The fire is out",
+      "moneyLow": "The city can pay its bills again",
+      "approvalDrop": "Approval has stopped falling",
+      "emptying": "No building stands on the wrong zone",
+      "plantNoRoad": "Every finished plant has its road",
+      "coldTomorrow": "There is enough power for tomorrow",
+      "roadNearFull": "Your busiest road has room again",
+      "noCemetery": "The town has a cemetery"
+    }
   }
 }

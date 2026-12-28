@@ -7,7 +7,7 @@ Teach a first-time player to build a living city without reading a manual: short
 
 ## 2. Core functionality
 
-**Changed 2026-12-28 (play-test 20k, owner's answers):** step 4 suggests a wind turbine near homes, and a coal or gas plant far away on the east side.
+**Changed 2026-12-28 (play-test 20k, owner's answers):** step 4 suggests a wind turbine near homes, and a coal or gas plant far away on the east side. "Skip this step" ticks one step. "Hide the guide" asks once and names Settings. Show me on the first step moves, turns and zooms the map. The clock of a new free city waits for the first building.
 - 10 steps (approved 2026-11-19): look around → lay a street → paint homes → give power → bring water and sewage → speed up time → open the budget → place a school → check approval → choose a style pen.
 - Each step: title, one-line instruction with hotkey, "Show me" button that highlights the button **and opens its panel**, auto-advance on the action.
 - Card collapsible; "I know this, hide it" skips; restart from Settings.

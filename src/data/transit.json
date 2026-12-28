@@ -1,5 +1,6 @@
 {
   "_note": "Bus numbers (public-transport.md, approved 2026-11-19). Bus is the only mode Phase 11 v1 builds; tram and metro keep their approved rows in the spec for Phase 11B, and their numbers live here already so nothing has to move later. Fare default 2 coins a ride and the elasticity (+10 % fare ≈ −4 % riders) are the owner's answer 11a.",
+  "pick": { "_note": "Play-test 20k (53): a click beside a road means the road, and while making a line a click near a stop means the stop.", "stopSnapTiles": 1, "lineSnapTiles": 3 },
   "modes": {
     "bus": {
       "capacity": 60,

@@ -226,26 +226,6 @@ export function BudgetPanel({
         </button>
       </header>
 
-      {mode === 'classic' && onSwitchToSandbox ? (
-        <div className="mode-switch" data-testid="mode-switch">
-          <p className="panel-note">{t(confirmingSwitch ? 'mode.switchWarn' : 'mode.switchHint')}</p>
-          {confirmingSwitch ? (
-            <div className="chip-row">
-              <button type="button" className="danger" onClick={onSwitchToSandbox} data-testid="mode-switch-confirm">
-                {t('mode.switchConfirm')}
-              </button>
-              <button type="button" onClick={() => setConfirmingSwitch(false)} data-testid="mode-switch-cancel">
-                {t('common.cancel')}
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirmingSwitch(true)} data-testid="mode-switch-button">
-              {t('mode.switchButton')}
-            </button>
-          )}
-        </div>
-      ) : null}
-
       <div className="budget-tabs" role="tablist">
         {tabs.map((entry) => (
           <button
@@ -704,6 +684,27 @@ export function BudgetPanel({
           </p>
         </>
       )}
+
+      {/* It cannot be undone, so it stands on one tab only, below everything a player clicks often (play-test 13). */}
+      {activeTab === 'overview' && mode === 'classic' && onSwitchToSandbox ? (
+        <div className="mode-switch" data-testid="mode-switch">
+          <p className="panel-note">{t(confirmingSwitch ? 'mode.switchWarn' : 'mode.switchHint')}</p>
+          {confirmingSwitch ? (
+            <div className="chip-row">
+              <button type="button" className="danger" onClick={onSwitchToSandbox} data-testid="mode-switch-confirm">
+                {t('mode.switchConfirm')}
+              </button>
+              <button type="button" onClick={() => setConfirmingSwitch(false)} data-testid="mode-switch-cancel">
+                {t('common.cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmingSwitch(true)} data-testid="mode-switch-button">
+              {t('mode.switchButton')}
+            </button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1523,6 +1523,7 @@ test.describe('Phase 2 piece F-2.3 (Freebuff): the roundabout tool and its popov
     await expect(page.locator('.tutorial-card')).toHaveClass(/collapsed/);
     await page.locator('.tutorial-card [aria-expanded]').click();
     await page.getByTestId('tutorial-hide').click();
+    await page.getByTestId('tutorial-hide-confirm').click();
     await page.setViewportSize({ width: 375, height: 700 });
     await page.waitForTimeout(300);
     await expect(page.getByTestId('road-card-roundabout')).toBeVisible();

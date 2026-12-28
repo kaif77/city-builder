@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PERSONAS } from '../engine/feed';
 import { TUTORIAL_GUIDE, type TutorialStep } from '../engine/tutorial';
@@ -21,11 +22,14 @@ interface Props {
   justAdvanced: boolean;
   onCollapse: () => void;
   onShow: () => void;
+  onSkip: () => void;
   onHide: () => void;
 }
 
-export function TutorialCard({ step, index, total, done, collapsed, justAdvanced, onCollapse, onShow, onHide }: Props) {
+export function TutorialCard({ step, index, total, done, collapsed, justAdvanced, onCollapse, onShow, onSkip, onHide }: Props) {
   const { t } = useTranslation();
+  /** Hiding takes all ten steps away, so it asks once and says where they come back from (play-test 4). */
+  const [asking, setAsking] = useState(false);
   const guide = PERSONAS.find((persona) => persona.id === TUTORIAL_GUIDE);
 
   return (
@@ -74,10 +78,24 @@ export function TutorialCard({ step, index, total, done, collapsed, justAdvanced
             <button type="button" className="primary" data-testid="tutorial-show" onClick={onShow}>
               {t('tutorial.show')}
             </button>
-            <button type="button" data-testid="tutorial-hide" onClick={onHide}>
+            <button type="button" data-testid="tutorial-skip" onClick={onSkip}>
+              {t('tutorial.skip')}
+            </button>
+            <button type="button" data-testid="tutorial-hide" aria-expanded={asking} onClick={() => setAsking(!asking)}>
               {t('tutorial.hide')}
             </button>
           </div>
+          {asking ? (
+            <div className="tutorial-ask" role="alertdialog" aria-label={t('tutorial.hide')} data-testid="tutorial-ask">
+              <p>{t('tutorial.hideAsk')}</p>
+              <button type="button" className="primary" data-testid="tutorial-hide-confirm" onClick={onHide}>
+                {t('tutorial.hideYes')}
+              </button>
+              <button type="button" onClick={() => setAsking(false)}>
+                {t('tutorial.hideNo')}
+              </button>
+            </div>
+          ) : null}
         </>
       )}
     </aside>

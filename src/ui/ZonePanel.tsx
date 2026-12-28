@@ -10,6 +10,7 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import type { ModeId } from '../engine/world';
+import { usePanelFold } from './panelFold';
 import { supplyNumber } from '../engine/supplyInfo';
 import type { ZoneNeed } from '../engine/zoneNeeds';
 import { bindingForAction } from './hotkeys';
@@ -68,6 +69,7 @@ export function ZonePanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold('zones');
   const sandbox = mode === 'sandbox';
   const unlocked = (typeId: string, densityId: string) => sandbox || residents >= zoneUnlock(typeId, densityId);
   // Lots that are waiting, lots that lost their road, and lots with a finished building on them
@@ -84,13 +86,24 @@ export function ZonePanel({
           .join(' · ');
 
   return (
-    <section className="tool-panel zone-panel" data-testid="tool-panel" data-panel="zones">
+    <section className={fold.folded ? 'tool-panel zone-panel folded' : 'tool-panel zone-panel'} data-testid="tool-panel" data-panel="zones">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('bar.zones')}</h2>
           <kbd className="place-hotkey">{bindingForAction('tools.zones') ?? ''}</kbd>
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"

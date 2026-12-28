@@ -1,0 +1,13 @@
+{
+  "_note": "Messages a player can keep up with (owner design 2026-12-28). All seconds are real seconds, not game time, and stop while the game is paused, the mouse is over the message or it has no free spot to stand.",
+  "newsCardSeconds": 20,
+  "newsCardsShown": 3,
+  "popupSeconds": 6,
+  "popupLongSeconds": 10,
+  "popupLongFromLetters": 90,
+  "warningsShown": 3,
+  "warningsShownPhone": 1,
+  "fixedStaysHours": 24,
+  "moneyWarningDays": 5,
+  "approvalDropPoints": 8
+}

@@ -10,7 +10,7 @@ import { say } from './sentence';
 
 export type SupplyView =
   | { kind: 'checklist' }
-  | { kind: 'building'; info: BuildingSupplyInfo; lack?: UtilityCategoryId }
+  | { kind: 'building'; info: BuildingSupplyInfo; rebuild?: Sentence[]; lack?: UtilityCategoryId }
   | { kind: 'plant'; info: PlantInfo };
 
 interface Props {
@@ -179,10 +179,18 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               {t(`supply.building.${view.info.state}`)}
             </p>
           ) : null}
-          {view.info.level ? (
+          {(view.rebuild ?? []).map((line) => (
+            <p key={line.key} className="zone-note" data-testid="supply-rebuild">
+              {say(t, line)}
+            </p>
+          ))}
+          {view.info.level && !view.rebuild?.length ? (
             <p className="zone-note" data-testid="supply-level" data-level={view.info.level.level}>
               <strong>{t('supply.level.now', { level: view.info.level.level, top: view.info.level.top })}</strong>{' '}
-              {t(`supply.level.${view.info.level.next}`, { now: view.info.level.landValue, needed: view.info.level.needed })}
+              {t(`supply.level.${view.info.level.next}`, { now: view.info.level.landValue, needed: view.info.level.needed })}{' '}
+              <span data-testid="supply-level-holds">
+                {t(view.info.level.next === 'top' ? 'supply.level.holdsTop' : 'supply.level.holds', { now: view.info.level.holds, next: view.info.level.nextHolds })}
+              </span>
             </p>
           ) : null}
           {view.info.inactive ? (

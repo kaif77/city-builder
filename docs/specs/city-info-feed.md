@@ -7,7 +7,7 @@ The city talks back. A feed of short posts from citizens, City Hall and advisors
 
 ## 2. Core functionality
 
-**Changed 2026-12-28 (play-test 20k, owner's answers):** a lasting problem is a headline only while it is true and shows this hour's number; other news leaves the strip after 12 game hours. One line per kind of news.
+**Changed 2026-12-28 (play-test 20k, owner's answers):** a lasting problem is a headline only while it is true and shows this hour's number; other news leaves the strip after 12 game hours. One line per kind of news. Messages run on real seconds and stop while paused or under the mouse. One column, never over a panel. Serious warnings stay until fixed or closed. The list has "Needs you now", "News" and "Fixed today" (`messages.json`).
 - **Feed:** cards with persona, @handle, in-game time, text, likes, reposts; max 3 visible; unread badge; collapsible.
 - **Templates** in `feed-templates.json`: `{id, persona, trigger, severity, cooldownDays, textKeys[], vars[]}`; triggers include first road, first zone, no power/water, ribbon cutting, daily balance, stage change, disaster, deal request, approval drop, neighbour news.
 - **Ticker:** one line of rotating headlines.

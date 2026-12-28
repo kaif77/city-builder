@@ -36,6 +36,19 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 3 | A city of 2,000 without a cemetery is told so; closed, that reminder returns after 10 days, an urgent warning after 2. | The game never mentioned cemeteries up to 27,000 people (109). | `balance.json → deathcare.remindFromResidents`, `game.warningReturnDays` |
 | 3 | On a phone, a tool in hand leaves only money, speed and undo on the top bar and hides the guide; touching the map replaces the panel with a slim strip (Options, Done). | Found while playing: with a tool picked, the whole map was covered on a 375-pixel phone. | `src/styles.css` (last section), `src/ui/HandStrip.tsx` |
 | 3 | The notes inside the data files and the unused parts of the crash-report library are left out of the download. | The build had reached the approved 0.80 MB limit. It is 0.72 MB now and the limit is unchanged. | `vite.config.ts`, `src/release/sentryParts.ts` |
+| 4 | Rebuilding homes waits when homes demand is under 20 %, or (only when going denser) when power, water or sewage is at least 85 % full | The design said "low" and "nearly full" without numbers; 85 % is the number the supply warning already uses | `src/data/zones.json` → `rebuild`, `balance.json` → supply warning |
+| 4 | A zone stroke paints every tile that may be painted and says how many it left out; it is refused only when nothing fits | Finding 24 and 58. An older test expected one far corner to refuse the whole stroke; it now expects the valid part to be painted | `src/engine/zones.ts`, `rebuild.ts` |
+| 4 | Pop-ups: 6 s, long ones 10 s from 90 letters; 3 warnings on the map, 1 on a phone; fixed ones stay in the list for 24 game hours; money warning at 5 days of cash left; approval warning at a fall of 8 points | The design left the length and these limits to the builder | `src/data/messages.json` |
+| 4 | A bulldozer box always asks once when it touches a building, and leaves the roads unless the player ticks them. Power lines and protected buildings stay | Finding 112: a street was lost by a near miss. The safest default is to keep it | `src/engine/bulldoze.ts` |
+| 4 | After removing a building, a click that lands on a road asks once | The same finding. Road after road is still one click each | `GameScreen.tsx` → `bulldozeSingle` |
+| 4 | A new free city stands still until the first thing is built, or a speed is pressed | Finding 1. Looking around costs no time | `GameScreen.tsx` → `waitingRef` |
+| 4 | "Skip this step" is new; "Hide the guide" asks once and names Settings | Finding 4 | `TutorialCard.tsx` |
+| 4 | Centre keeps the height and the angle | Finding 30 | `CityScene.tsx` → `goHome` |
+| 4 | After a flick the map glides on for at most 0.6 of the way the hand moved | Finding 29: it went about 5.5 times as far | `balance.json` → `camera.glideShare` |
+| 4 | A road let go within 2 tiles of the bank ends on the bank; a bridge that stops further out is still allowed and says so before and after paying | Finding 59, without taking away bridges built in parts | `roads.json` → `snap.bankTiles` |
+| 4 | A road wider than one tile that is refused for want of room tries the lines one tile beside it, and the preview shows the one that fits | Finding 98 | `roads.json` → `snap.nudgeTiles` |
+| 4 | A bus stop snaps to a road 1 tile away; while making a line, a click within 3 tiles of a stop means that stop | Finding 53 | `transit.json` → `pick` |
+| 4 | Each panel has one fixed height; more text scrolls inside. A panel folded by hand stays folded until the page is closed | Findings 5, 6, 13, 27, 43, 54, 57, 61 | end of `src/styles.css`, `panelFold.ts` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
@@ -433,7 +446,7 @@ the gain measured after doing it; a finished tip; a city with no complaints; and
 **For the builder to settle first:** how the gain is worked out (it should reuse the approval sum, not a second copy), and how a
 real gain is measured when several things change on the same day.
 
-## 2026-12-28 — Messages a player can keep up with (design approved, NOT built)
+## 2026-12-28 — Messages a player can keep up with (parts 1 and 3 built 2026-12-28, unreviewed; parts 2 and 4 NOT built)
 
 Owner request: there are too many notifications and they go too fast to read. Partly a repair: `city-info-feed.md` already asks
 for 20 seconds a card and for extra cards to wait their turn. Today a card's time runs on the game clock (about 5 seconds at 4x),
@@ -463,7 +476,7 @@ when fixed and one that returns, the unread number, the 1x setting, clicks besid
 
 **For the builder to settle first:** how long a pop-up's text must be to earn more than 6 seconds.
 
-### Addition, same day: one sorted panel, "City talk" (design approved, NOT built)
+### Addition, same day: one sorted panel, "City talk" (parts 1 and 3 built 2026-12-28, unreviewed; residents' posts NOT built)
 
 Owner request: sort the messages well, show fixed problems as resolved, and make what residents say pleasant to read. It adds to
 the four parts above and changes none of them. The panel has three parts, in this order.
@@ -517,7 +530,7 @@ other zones unchanged; and the 50-year city test, because every city earns a lit
 
 **For the builder to settle first:** what a building card promises before it is placed (`expectedEarnings` has no land value yet).
 
-## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (design approved, NOT built)
+## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (built 2026-12-28, unreviewed)
 
 Owner decision, after having to bulldoze homes by hand to get a higher density. It replaces the 2026-11-16 rule
 ("wrong zone" is abandoned after 7 days) **only for homes painted with another homes density**. No code changed yet.

@@ -113,7 +113,7 @@ export function ServicesPanel({
   const [helpOpen, setHelpOpen] = useState(false);
   /** The list of placed buildings stays shut until asked for: open, it hid half of the map (F6). */
   const [listOpen, setListOpen] = useState(false);
-  const fold = usePanelFold();
+  const fold = usePanelFold('services');
   const sandbox = mode === 'sandbox';
   const def = serviceDef(serviceId);
   const cards = SERVICE_CARDS.filter((card) => card.serviceId === serviceId);

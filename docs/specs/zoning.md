@@ -7,7 +7,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 
 ## 2. Core functionality
 
-**Changed 2026-12-28 (play-test 20k, owner's answers):** The panel says what empty zoned land will want in power, water and sewage; a locked density shows its lock; a brush over standing buildings says how many stay and that they are left empty after 7 days.
+**Changed 2026-12-28 (play-test 20k, owner's answers):** The panel says what empty zoned land will want in power, water and sewage; a locked density shows its lock; a brush over standing buildings says how many stay and that they are left empty after 7 days. A stroke paints every valid tile and says how many it left out. Painting another homes density over lived-in homes marks them; 10 % of a stroke (at least 1) is rebuilt each night, waiting for demand and supply (`zones.json` → `rebuild`).
 - Brushes: rectangle drag, fill (fills an enclosed block), paint (freehand along a road), de-zone.
 - Zone cells must touch a road frontage within depth `zoning.maxDepthCells` = 4 cells (32 m).
 - Zone types and densities in aspect 19. Each cell stores `{zoneType, density, style}`; style comes from the district pen under it.

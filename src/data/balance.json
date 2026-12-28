@@ -169,6 +169,8 @@
     "labelsHideBelowPx": 900
   },
   "camera": {
+    "glideFade": 7,
+    "glideShare": 0.6,
     "minZoom": 20,
     "maxZoom": 1200,
     "minTilt": 15,

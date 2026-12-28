@@ -197,10 +197,15 @@ describe('zone rules (P-3.1)', () => {
     expect(zonedCellCount(world)).toBe(4);
     bus.undo();
     expect(zonedCellCount(world)).toBe(0);
-    // The far cell has no frontage, so the stroke keeps the line's near cells (rule per cell).
+    // The far cell has no frontage, so the stroke keeps the line's near cells (rule per cell). Until 2026-12-28
+    // the whole stroke was refused when the last cell was too far (play-test finding 24).
     const mixed = planZoneTrail(world, 'zone', [{ x: 11, z: 10 }, { x: 22, z: 22 }], HOMES_LOW, RULES);
-    expect(mixed.cells).toHaveLength(0);
-    expect(mixed.allowed).toBe(false);
+    expect(mixed.cells).toEqual([{ x: 11, z: 10 }]);
+    expect(mixed.leftOut).toBe(1);
+    expect(mixed.allowed).toBe(true);
+    const farOnly = planZoneTrail(world, 'zone', [{ x: 22, z: 22 }], HOMES_LOW, RULES);
+    expect(farOnly.allowed).toBe(false);
+    expect(farOnly.reasonKey).toBe('msg.zoning.noRoad');
   });
 
   it('treats painting the same zone over itself as a green no-op, not a refusal', () => {

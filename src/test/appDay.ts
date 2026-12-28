@@ -1,3 +1,4 @@
+import { advanceRebuilding } from '../engine/rebuild';
 import { advanceBuildingLevels } from '../engine/levels';
 import { advanceChronicle, chronicleYear } from '../engine/chronicle';
 import { advanceCrimeDays } from '../engine/crime';
@@ -49,6 +50,7 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
     advanceProgression(world);
     advanceChronicle(world, day, chronicleYear(world, day), world.population, demandFor(world, world.meta.mode));
     advanceDistrictDays(world, day);
+    advanceRebuilding(world);
   });
   time('landValue', () => refreshLandValue(world, day));
   time('utilities', () => solveUtilities(world));

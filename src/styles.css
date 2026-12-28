@@ -6936,3 +6936,203 @@ button.demand-bar[aria-expanded='true'] {
     font-size: 0.8rem;
   }
 }
+
+/* One column for every message on the map: it stands where no panel is, and the map under it stays clickable. */
+.message-stack {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: min(24rem, calc(100vw - 1rem));
+  pointer-events: none;
+}
+.message-stack:empty {
+  display: none;
+}
+.message-stack > .toast,
+.message-stack > .now-open,
+.message-stack > .now-open.supply-notice,
+.message-stack > .celebration-card {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  animation-name: ui-fade-in;
+}
+.message-stack > .toast > span:first-child,
+.message-stack > .now-open > span:first-child {
+  flex: 1 1 auto;
+}
+.message-stack > .now-open {
+  pointer-events: none;
+}
+.message-stack > .celebration-card {
+  pointer-events: none;
+}
+.message-stack button {
+  pointer-events: auto;
+}
+.toast-close {
+  margin-left: auto;
+}
+.more-warnings {
+  align-self: flex-end;
+  background: rgba(122, 74, 0, 0.97);
+}
+/* No free spot at all (a phone with a panel over the whole map): only the answer to the player's own click
+   shows, over the top bar, and lets every tap through. The rest waits. */
+.message-stack.no-room {
+  top: 0.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Hidden, not gone: the column keeps its size, or it would look small enough to fit and blink. */
+.message-stack.no-room > :not(.toast) {
+  visibility: hidden;
+}
+.needs-you {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.needs-you li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #a3291c;
+  border-radius: 6px;
+  background: rgba(163, 41, 28, 0.07);
+}
+.needs-you.fixed li {
+  border-color: #2c6b46;
+  background: rgba(44, 107, 70, 0.1);
+}
+.needs-you li > span:not([aria-hidden]) {
+  flex: 1;
+}
+.needs-you small {
+  color: var(--ink-soft);
+}
+
+/* Steady panels (play-test 5, 13, 27, 43, 54, 57, 61): a tab, a picked layer or a longer hint never moves the
+   button the player is about to press. Each panel is as tall as its tallest tab from the start; more scrolls. */
+@media (min-width: 701px) {
+  .tool-panel:not(.folded):is([data-panel='utilities'], [data-panel='services'], [data-panel='zones'], [data-panel='layers'], [data-panel='transport'], [data-panel='budget']) {
+    height: min(var(--panel-height), calc(100vh - 6.6rem - var(--topbar-h, 7rem)));
+  }
+  .tool-panel[data-panel='utilities'] {
+    --panel-height: 21.6rem;
+  }
+  .tool-panel[data-panel='services'] {
+    --panel-height: 25.2rem;
+  }
+  .tool-panel[data-panel='zones'] {
+    --panel-height: 27.5rem;
+  }
+  .tool-panel[data-panel='layers'] {
+    --panel-height: 26rem;
+  }
+  .tool-panel[data-panel='transport'] {
+    --panel-height: 23rem;
+  }
+  .tool-panel[data-panel='budget'] {
+    --panel-height: 48rem;
+  }
+  .tool-panel > .panel-header {
+    position: sticky;
+    top: -0.9rem;
+    z-index: 2;
+    background: var(--paper);
+  }
+}
+.zone-panel .terrain-live {
+  min-height: 2.6rem;
+}
+.zone-panel .zone-card {
+  min-height: 5.4rem;
+}
+.zone-panel [data-testid^='zone-density-'] {
+  flex: 1 1 0;
+}
+/* A drag that starts on a panel is a drag, not a selection of its words (11). Text fields still select. */
+.game-root {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.game-root :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Card strips show whole cards only: a name cut in half at the edge was read as another building (78). */
+@media (min-width: 701px) {
+  .place-cards:not(.centered) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 3 * 0.6rem) / 4);
+    scroll-snap-type: x mandatory;
+  }
+  .place-cards:not(.centered) > .place-card {
+    width: auto;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 1100px) {
+  .place-cards:not(.centered) {
+    grid-auto-columns: calc((100% - 5 * 0.6rem) / 6);
+  }
+}
+
+.tutorial-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.tutorial-ask p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.confirm-roads {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+}
+
+.toast-refused {
+  border-left: 0.35rem solid var(--bad, #b3261e);
+}
+@media (max-width: 700px) {
+  /* The same on a phone: one height for the panels whose tabs or layers differ in length. */
+  .tool-panel:not(.folded):is([data-panel='utilities'], [data-panel='layers']) {
+    height: min(24rem, calc(100vh - 6.6rem - var(--topbar-h, 7rem)));
+  }
+}
+
+/* No room for this one just now: it waits, out of the column but still measurable, until a panel closes. */
+.message-stack > .waits {
+  position: absolute;
+  visibility: hidden;
+  width: 100%;
+}
+/* All five zone cards in one row, so nothing under them is cut off. */
+.zone-panel .zone-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.zone-panel .zone-cards .zone-card {
+  min-width: 0;
+  padding-inline: 0.25rem;
+}

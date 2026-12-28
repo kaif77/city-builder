@@ -30,6 +30,8 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onShowFps: vi.fn(),
     autoDropFps: true,
     onAutoDropFps: vi.fn(),
+    slowForWarnings: false,
+    onSlowForWarnings: vi.fn(),
     onRestartTutorial: vi.fn(),
     onClose: vi.fn(),
     ...overrides,

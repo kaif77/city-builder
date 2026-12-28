@@ -128,13 +128,13 @@ describe('the bus-stop tool preview (P-11.4)', () => {
 });
 
 describe('claiming stops for a new line', () => {
-  it('is green only on a stop', () => {
+  it('is green on a stop and close beside one (play-test 53), red further away', () => {
     const world = busWorld();
     const stop = addStop(world, { x: 6, z: 6 }, 1);
     expect(stop).toBeTruthy();
     const on = previewForTool(LINE_PICK_TOOL, { x: 6, z: 6 }, world);
     expect(on.allowed).toBe(true);
-    const off = previewForTool(LINE_PICK_TOOL, { x: 8, z: 6 }, world);
+    const off = previewForTool(LINE_PICK_TOOL, { x: 12, z: 6 }, world);
     expect(off.allowed).toBe(false);
     expect(off.reasonKey).toBe('msg.transit.needsStop');
   });

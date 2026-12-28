@@ -9,7 +9,9 @@
 import type { Command, UndoCheck } from './commands';
 import { bulldozeBuildingCommand } from './buildings';
 import { decorCard, removeDecorCommand } from './decor';
+import { heritageAt } from './heritage';
 import { landmarkCard } from './landmarks';
+import { bulldozeRoadCommand, planRoadBulldozeBox, planRoadTiles, type RoadBulldozeOptions, type RoadBulldozePlan, type TileBox } from './roads';
 import { needsConfirm, refundAmount } from './refunds';
 import { bulldozeServiceCommand } from './services';
 import { bulldozeUtilityCommand } from './utilities';
@@ -171,5 +173,98 @@ export function bulldozeTargetCommand(world: TerrainWorld, target: BulldozeTarge
     canUndo,
     do: () => world.removeScenery(item),
     undo: () => world.restoreScenery(item),
+  };
+}
+
+export interface BulldozeBoxPlan {
+  allowed: boolean;
+  reasonKey: string | null;
+  reasonVars?: Record<string, string | number>;
+  /** Everything but roads that goes, whole buildings at a time. */
+  targets: BulldozeTarget[];
+  /** The tiles that light up: every building that goes, to its last corner. */
+  tiles: TileCoord[];
+  /** Residents who lose their home. */
+  people: number;
+  /** What comes back for the buildings. */
+  refund: number;
+  /** Buildings the box touches that may not go (heritage). */
+  kept: number;
+  /** The road in the box: it stays unless the player says so. */
+  roads: RoadBulldozePlan;
+}
+
+const boxTiles = (box: TileBox): TileCoord[] =>
+  rectCells({ x0: Math.min(box.minX, box.maxX), x1: Math.max(box.minX, box.maxX), z0: Math.min(box.minZ, box.maxZ), z1: Math.max(box.minZ, box.maxZ) });
+
+/**
+ * A bulldozer box over a district (play-test 25, 102, 112): every building it touches goes in one step, after one
+ * question. The roads in it are counted but stay, unless the player ticks them: a street is never lost by a near
+ * miss. A box with nothing but road in it is the road tool's own box, as before.
+ */
+export function planBulldozeBox(world: TerrainWorld, box: TileBox, options: RoadBulldozeOptions): BulldozeBoxPlan {
+  const tiles = boxTiles(box);
+  const none = { targets: [], people: 0, refund: 0, kept: 0 };
+  if (tiles.some((tile) => !world.inBounds(tile.x, tile.z))) {
+    const roads = planRoadBulldozeBox(world, box, options);
+    return { ...none, allowed: false, reasonKey: 'msg.place.outOfBounds', tiles: tiles.filter((tile) => world.inBounds(tile.x, tile.z)), roads };
+  }
+  const found = new Map<string, BulldozeTarget>();
+  const kept = new Set<string>();
+  let people = 0;
+  for (const tile of tiles) {
+    const occupant = world.occupantAt(tile.x, tile.z);
+    if (occupant && (found.has(occupant.id) || kept.has(occupant.id))) continue;
+    const target = bulldozeTarget(world, tile, options.day);
+    // A power line runs far beyond the box: it goes by a click on the line itself.
+    if (!target || target.kind === 'line') continue;
+    if (occupant && (occupant.protected || (occupant.kind === 'building' && heritageAt(world, tile.x, tile.z)))) {
+      kept.add(occupant.id);
+      continue;
+    }
+    found.set(target.id, target);
+    if (target.kind === 'building') people += world.buildingById(target.id)?.residents ?? 0;
+  }
+  const targets = [...found.values()];
+  const roads = planRoadTiles(world, tiles, options);
+  if (targets.length === 0) {
+    const allowed = roads.allowed && kept.size === 0;
+    return { ...none, kept: kept.size, allowed, reasonKey: allowed ? null : kept.size > 0 ? 'msg.bulldoze.allKept' : roads.reasonKey, reasonVars: roads.reasonVars, tiles, roads };
+  }
+  return {
+    allowed: true,
+    reasonKey: null,
+    targets,
+    tiles: targets.flatMap((target) => target.tiles),
+    people,
+    refund: Math.round(targets.reduce((sum, target) => sum + target.refund, 0) * 100) / 100,
+    kept: kept.size,
+    roads,
+  };
+}
+
+/** The whole box as one undo step. */
+export function bulldozeBoxCommand(world: TerrainWorld, plan: BulldozeBoxPlan, options: { day: number; withRoads: boolean }): Command | null {
+  if (!plan.allowed) return null;
+  const parts = plan.targets.map((target) => bulldozeTargetCommand(world, target, options.day)).filter((item): item is Command => item !== null);
+  const road = options.withRoads && plan.roads.allowed ? bulldozeRoadCommand(world, plan.roads) : null;
+  if (road) parts.push(road);
+  if (parts.length === 0) return null;
+  return {
+    labelKey: 'cmd.bulldoze',
+    moneyDelta: parts.reduce((sum, part) => sum + part.moneyDelta, 0),
+    canUndo: () => {
+      for (const part of parts) {
+        const check = part.canUndo?.() ?? { ok: true };
+        if (!check.ok) return check;
+      }
+      return { ok: true };
+    },
+    do: () => {
+      for (const part of parts) part.do();
+    },
+    undo: () => {
+      for (const part of [...parts].reverse()) part.undo();
+    },
   };
 }

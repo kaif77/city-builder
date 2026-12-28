@@ -99,7 +99,7 @@ export function PlacePanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
-  const fold = usePanelFold();
+  const fold = usePanelFold('place');
   const sandbox = mode === 'sandbox';
   const cards = cardsInCategory(categoryId);
   const category = PLACED_CATEGORIES.find((entry) => entry.id === categoryId);

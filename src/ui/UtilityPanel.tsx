@@ -1,6 +1,7 @@
 import { housesServed } from '../engine/supplyInfo';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePanelFold } from './panelFold';
 import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
 import {
@@ -70,6 +71,7 @@ export function UtilityPanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold('utilities');
   const cards = utilityCards(category);
   const sandbox = mode === 'sandbox';
   const unit = (output: number): string => {
@@ -81,7 +83,7 @@ export function UtilityPanel({
   const amount = new Intl.NumberFormat('en');
 
   return (
-    <section className="tool-panel utility-panel" data-testid="tool-panel" data-panel="utilities">
+    <section className={fold.folded ? 'tool-panel utility-panel folded' : 'tool-panel utility-panel'} data-testid="tool-panel" data-panel="utilities">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('bar.utilities')}</h2>
@@ -102,6 +104,17 @@ export function UtilityPanel({
           ))}
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"

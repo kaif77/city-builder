@@ -290,6 +290,15 @@ export default function App() {
     [preferences],
   );
 
+  const handleSlowForWarnings = useCallback(
+    (slowForWarnings: boolean) => {
+      const next = { ...preferences, slowForWarnings };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
   const handleRestartTutorial = useCallback(() => {
     saveProfile(restartTutorial(loadProfile()));
   }, []);
@@ -438,6 +447,8 @@ export default function App() {
           onShowFps={handleShowFps}
           autoDropFps={preferences.autoDropFps}
           onAutoDropFps={handleAutoDropFps}
+          slowForWarnings={preferences.slowForWarnings}
+          onSlowForWarnings={handleSlowForWarnings}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -467,6 +478,8 @@ export default function App() {
           onShowFps={handleShowFps}
           autoDropFps={preferences.autoDropFps}
           onAutoDropFps={handleAutoDropFps}
+          slowForWarnings={preferences.slowForWarnings}
+          onSlowForWarnings={handleSlowForWarnings}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -535,6 +548,8 @@ export default function App() {
           onShowFps={handleShowFps}
           autoDropFps={preferences.autoDropFps}
           onAutoDropFps={handleAutoDropFps}
+          slowForWarnings={preferences.slowForWarnings}
+          onSlowForWarnings={handleSlowForWarnings}
           onRestartTutorial={handleRestartTutorial}
           onClose={() => setSettingsOpen(false)}
         />

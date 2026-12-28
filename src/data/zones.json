@@ -3,6 +3,7 @@
   "maxSlopePercent": 35,
   "costPerCell": 0,
   "zoneNeeds": { "_note": "Play-test 20k (38): how many tiles one plot takes on average, for the estimate of what a brush stroke will want.", "tilesPerLot": 5 },
+  "rebuild": { "_note": "Owner decision 2026-12-28: homes painted with another homes density are rebuilt in place. sharePerDayPercent of the homes of one brush stroke start each midnight (rounded up, at least 1), and only while homes demand is at least minHomesDemand percent.", "sharePerDayPercent": 10, "minHomesDemand": 20 },
   "requiresUtilities": false,
   "types": [
     {

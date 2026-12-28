@@ -1,0 +1,95 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { freeSpot, useReading } from './messageTiming';
+
+/** The same as a part of a page: put it beside the message it times. */
+export function ReadingTime({ id, seconds, running, onDone }: { id: string; seconds: number; running: boolean; onDone: () => void }) {
+  useReading(id, seconds, running, onDone);
+  return null;
+}
+
+/** Everything a message must leave alone. */
+const TAKEN = '.tool-panel, .tutorial-card, .time-menu, .left-rail, .hand-strip, .confirm-bar, .disaster-alert, .stage-story, [role="dialog"]';
+
+interface Props {
+  paused: boolean;
+  /** Draws the messages; `running` is false while their reading time stands still. */
+  children: (running: boolean) => ReactNode;
+}
+
+/** The one column every message on the map stands in, so they never cover each other or a panel. */
+export function MessageStack({ paused, children }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<{ left: number; top: number } | null>(null);
+  const [noRoom, setNoRoom] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const spotRef = useRef(spot);
+
+  const place = useRef(() => {});
+  place.current = () => {
+    const stack = ref.current;
+    if (!stack || stack.childElementCount === 0) return;
+    // A waiting message is only taken out of the column, not unmeasured, so this cannot chase itself.
+    const ticker = document.querySelector('.city-ticker')?.getBoundingClientRect();
+    const bar = document.querySelector('.topbar')?.getBoundingClientRect();
+    const tools = document.querySelector('.bottom-bar')?.getBoundingClientRect();
+    const area = {
+      left: 8,
+      right: window.innerWidth - 8,
+      top: Math.max(ticker?.bottom ?? 0, bar?.bottom ?? 0) + 8,
+      bottom: (tools && tools.height > 0 ? tools.top : window.innerHeight) - 8,
+    };
+    const taken = [...document.querySelectorAll<HTMLElement>(TAKEN)]
+      .filter((item) => !stack.contains(item))
+      .map((item) => item.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    // All of them if there is room; otherwise as many as fit, from the top: the newest answer to the player first.
+    const items = [...stack.children] as HTMLElement[];
+    const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
+    let next: { left: number; top: number } | null = null;
+    let fits = items.length;
+    for (; fits > 0 && !next; fits -= 1) {
+      const height = items.slice(0, fits).reduce((sum, item) => sum + item.offsetHeight, (fits - 1) * gap);
+      next = freeSpot({ width: stack.offsetWidth, height }, area, taken, spotRef.current);
+      if (next) break;
+    }
+    items.forEach((item, index) => item.classList.toggle('waits', next !== null && index >= fits));
+    setNoRoom((was) => (was === (next === null) ? was : next === null));
+    const old = spotRef.current;
+    if (next && (!old || Math.abs(old.left - next.left) > 1 || Math.abs(old.top - next.top) > 1)) {
+      spotRef.current = next;
+      setSpot(next);
+    }
+  };
+  // Panels open, close and grow without telling this one; looking four times a second is enough to keep clear.
+  useLayoutEffect(() => {
+    place.current();
+    const timer = window.setInterval(() => place.current(), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // The messages let the mouse through to the map, so the page itself has to say where the mouse is.
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const over = [...(ref.current?.children ?? [])].some((item) => {
+        const box = item.getBoundingClientRect();
+        const { clientX: x, clientY: y } = event;
+        return Math.min(x - box.left, box.right - x, y - box.top, box.bottom - y) >= 0;
+      });
+      setHovered(over);
+    };
+    window.addEventListener('pointermove', move);
+    return () => window.removeEventListener('pointermove', move);
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className={noRoom ? 'message-stack no-room' : 'message-stack'}
+      data-testid="message-stack"
+      style={noRoom ? undefined : { left: spot?.left, top: spot?.top }}
+    >
+      {children(!paused && !hovered)}
+    </div>
+  );
+}

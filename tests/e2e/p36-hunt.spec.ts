@@ -142,6 +142,7 @@ test('P-3.6 hunt: a phone can zone, grow and place', async ({ page }) => {
   if (!row) throw new Error('no free row');
   // The guide's card and the tall bar share a phone with the map: hide the one, aim under the other.
   await page.getByTestId('tutorial-hide').click();
+  await page.getByTestId('tutorial-hide-confirm').click();
   await centerOn(page, row.x + 3, row.z + 2, 150, 0);
 
   await page.keyboard.press('t');

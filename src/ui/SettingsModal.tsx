@@ -33,6 +33,8 @@ interface Props {
   onShowFps: (on: boolean) => void;
   autoDropFps: boolean;
   onAutoDropFps: (on: boolean) => void;
+  slowForWarnings: boolean;
+  onSlowForWarnings: (on: boolean) => void;
   /**
    * Seasons & weather §2: the weather's effects on the city are on unless this is switched off.
    * Only shown in a running city (the weather belongs to the world, not the session), so the
@@ -95,6 +97,8 @@ export function SettingsModal({
   onShowFps,
   autoDropFps,
   onAutoDropFps,
+  slowForWarnings,
+  onSlowForWarnings,
   weatherEffects,
   onWeatherEffects,
   tourismEnabled,
@@ -292,6 +296,15 @@ export function SettingsModal({
             {t('settings.autoDrop')}
           </label>
           <p className="settings-hint">{t('settings.autoDropHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={slowForWarnings}
+              data-testid="settings-slow-warnings"
+              onChange={(event) => onSlowForWarnings(event.target.checked)}
+            />
+            {t('settings.slowWarnings')}
+          </label>
           {onWeatherEffects ? (
             <>
               <label className="settings-toggle">

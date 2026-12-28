@@ -15,6 +15,8 @@ Status: tested (Phase 2 slice) · Phase: 2 · Owner sign-off: ☑ 2026-11-13 · 
 Roads are the skeleton of the city. Zones only grow along roads, utilities' pipes follow them, and every vehicle and citizen moves on them. Drawing roads should feel like sketching with a pencil.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** A road let go within 2 tiles of the bank ends on the bank. A bridge that stops over water says so. A wide road refused for want of room takes the nearest line one tile beside it.
 - Draw by dragging: straight, curve (3-point), arc, or free-angle. Start from empty ground or snap to an existing road (end, side, or junction).
 - Snapping: to road ends within `roads.snap.endMeters` = 6 m, to road sides at any point, to 15° angle steps while Shift is held (`roads.snap.angleStepDeg` = 15).
 - Minimum segment length 8 m; minimum curve radius per type (table in aspect 19).

@@ -7,7 +7,7 @@ import type { PreviewResult, TileCoord } from '../engine/preview';
 import { isRoadTool } from '../engine/roads';
 import { isTerrainTool } from '../engine/terrainTools';
 import type { TerrainWorld } from '../engine/world';
-import { CAMERA_LIMITS, clampTarget, clampTilt, clampZoom } from './camera';
+import { CAMERA_LIMITS, capGlide, clampTarget, clampTilt, clampZoom } from './camera';
 import { previewFrame } from './previewFrame';
 import { GRAPHICS_PLANS, detectQuality, resolvePreset, type QualityPreset } from './quality';
 import { PARTICLE_BOX, particleField, weatherLook, type PrecipitationKind } from './weatherLook';
@@ -25,6 +25,7 @@ import { buildBuildingMesh, darkBuildings, siteStageSignature } from './building
 import { CityModels, drawnHeight, type ModelItem } from './cityModels';
 import { buildFireMesh } from './fireMesh';
 import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
+import { TransitLayer, type TransitView } from './transitLayer';
 import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
@@ -149,6 +150,8 @@ interface Props extends SceneHandlers {
   weather?: WeatherId;
   elevation: boolean;
   homeSignal: number;
+  /** Goes up when the guide's "Show me" asks the map to show how it moves, turns and zooms. */
+  demoSignal?: number;
   /** Which map layer is open (Phase 4), or null for none. */
   layerId: LayerId | null;
   /** Settings → Interface: the colour-blind palette for overlays, zones and the preview. */
@@ -163,6 +166,8 @@ interface Props extends SceneHandlers {
   focus?: { x: number; z: number; zoom: number; signal: number; lift?: number; side?: number };
   /** The pins over buildings that lack a utility; off in photo mode. */
   supplyPins?: boolean;
+  /** Bus stops and lines on the map; null while the Transport panel is closed. */
+  transit?: TransitView | null;
   /** A service was just built: the cells it reaches light up once (a new object each time). */
   reachFlash?: { cells: ReachCell[] } | null;
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
@@ -192,6 +197,7 @@ interface SceneHooks {
   setLight: (clock: ClockState) => void;
   setElevation: (on: boolean) => void;
   goHome: () => void;
+  showMoves: () => void;
   goTo: (x: number, z: number, zoom: number, lift?: number, side?: number) => void;
   hidePreview: () => void;
   refreshPreview: () => void;
@@ -495,6 +501,7 @@ export function CityScene(props: Props) {
     setLight: () => {},
     setElevation: () => {},
     goHome: () => {},
+    showMoves: () => {},
     goTo: () => {},
     hidePreview: () => {},
     refreshPreview: () => {},
@@ -1193,6 +1200,17 @@ export function CityScene(props: Props) {
     // The pins over buildings without a utility: one screen size at any zoom, joined when far away.
     const pinLayer = new SupplyPinLayer();
     scene.add(pinLayer.group);
+    const transitLayer = new TransitLayer();
+    scene.add(transitLayer.group);
+    let transitKey = '';
+    const syncTransit = () => {
+      const view = explore ? null : (propsRef.current.transit ?? null);
+      const key = view ? `${world.transitVersion ?? 0}:${world.roads.version}:${view.draft.join()}` : '';
+      if (key === transitKey) return;
+      transitKey = key;
+      transitLayer.set(world, view);
+      needsDraw = true;
+    };
     let pinReport: unknown = null;
     let pinSize = 0;
     let pinsCheckedAt = 0;
@@ -1789,12 +1807,31 @@ export function CityScene(props: Props) {
     rig.targetY = groundAtScene(rig.targetX, rig.targetZ);
     /** Where the wheel is taking the zoom, and the ground point it keeps under the cursor. */
     let zoomGoal: { zoom: number; at: { x: number; z: number } | null } | null = null;
-    const goHome = () => {
+    /** The guide's demonstration: slide, turn, come closer, each there and back. Any touch of the map ends it. */
+    let demo: { from: Rig; seconds: number } | null = null;
+    const showMoves = () => {
       zoomGoal = null;
+      demo = { from: { ...rig }, seconds: 0 };
+    };
+    const stepDemo = (dt: number): boolean => {
+      if (!demo) return false;
+      const { partSeconds, slideShare, turnDegrees, zoomShare } = motionRules.camera.demo;
+      demo.seconds += dt;
+      const part = Math.floor(demo.seconds / partSeconds);
+      const swing = part > 2 ? 0 : Math.sin(((demo.seconds % partSeconds) / partSeconds) * Math.PI);
+      const { from } = demo;
+      const slide = part === 0 ? swing * from.zoom * slideShare : 0;
+      rig.targetX = from.targetX + Math.cos(from.yaw) * slide;
+      rig.targetZ = from.targetZ - Math.sin(from.yaw) * slide;
+      rig.yaw = from.yaw + (part === 1 ? (swing * turnDegrees * Math.PI) / 180 : 0);
+      rig.zoom = clampZoom(from.zoom * (part === 2 ? 1 - swing * zoomShare : 1));
+      if (part > 2) demo = null;
+      return true;
+    };
+    const goHome = () => {
+      // Only the place changes: the player keeps the height and the angle they work at (play-test 30).
       rig.targetX = startScene.x;
       rig.targetZ = startScene.z;
-      rig.zoom = homeZoom;
-      rig.tilt = 48;
       applyRig();
     };
 
@@ -2174,6 +2211,8 @@ export function CityScene(props: Props) {
     let velocity = { x: 0, z: 0 };
     /** When the last pan move arrived: a hand that has stopped must not fling the map on release. */
     let pannedAt = 0;
+    /** Metres this pan has moved so far: the glide after it may never be a throw. */
+    let panned = 0;
     let strokeTile: TileCoord | null = null;
     const touches = new Map<number, { x: number; y: number }>();
     let pinch: { distance: number; angle: number; mid: { x: number; y: number } } | null = null;
@@ -2188,6 +2227,7 @@ export function CityScene(props: Props) {
       const at = performance.now();
       const seconds = Math.max(0.004, Math.min(0.1, (at - pannedAt) / 1000));
       pannedAt = at;
+      panned += Math.hypot(mx, mz);
       velocity = { x: velocity.x * 0.5 - (mx / seconds) * 0.5, z: velocity.z * 0.5 - (mz / seconds) * 0.5 };
     };
 
@@ -2275,6 +2315,8 @@ export function CityScene(props: Props) {
         return;
       }
       velocity = { x: 0, z: 0 };
+      demo = null;
+      panned = 0;
       readMods(event);
       renderer.domElement.setPointerCapture(event.pointerId);
       if (event.pointerType === 'touch') {
@@ -2351,7 +2393,7 @@ export function CityScene(props: Props) {
         strokeTile = null;
       }
       if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
-      if (performance.now() - pannedAt > PAN_RELEASE_MS) velocity = { x: 0, z: 0 };
+      velocity = performance.now() - pannedAt > PAN_RELEASE_MS ? { x: 0, z: 0 } : capGlide(velocity, panned);
       dragging = 'none';
       refreshPreview();
     };
@@ -2427,6 +2469,7 @@ export function CityScene(props: Props) {
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       if (explore) return;
+      demo = null;
       const tool = propsRef.current.armedTool;
       if (tool && isTerrainTool(tool) && (event.shiftKey || event.altKey)) {
         const delta = event.deltaY || event.deltaX;
@@ -2634,6 +2677,7 @@ export function CityScene(props: Props) {
         needsDraw = true;
       },
       goHome,
+      showMoves,
       goTo,
       refreshPreview,
       hidePreview: () => {
@@ -2728,6 +2772,7 @@ export function CityScene(props: Props) {
       }
       syncUtilities();
       syncPins(now);
+      syncTransit();
       syncLayer();
       stepExplore(dt, now);
       updateVehicles(dt);
@@ -2771,6 +2816,7 @@ export function CityScene(props: Props) {
       if (explore) zoomGoal = null;
       stepZoom(1 - Math.exp(-dt * motionRules.camera.zoomEase));
       let moved = false;
+      if (!explore && stepDemo(dt)) moved = true;
       if (explore) {
         // Walk and drive own the keys and the camera: the city camera and its flights wait.
       } else if (flight) {
@@ -2803,7 +2849,7 @@ export function CityScene(props: Props) {
         rig.targetX += velocity.x * dt;
         rig.targetZ += velocity.z * dt;
         // The same fade whatever the frame rate is.
-        const fade = Math.exp(-dt * 7);
+        const fade = Math.exp(-dt * CAMERA_LIMITS.glideFade);
         velocity = { x: velocity.x * fade, z: velocity.z * fade };
         moved = true;
       }
@@ -2886,6 +2932,7 @@ export function CityScene(props: Props) {
       crowd.dispose();
       reachRing.dispose();
       pinLayer.dispose();
+      transitLayer.dispose();
       for (const mesh of [roadMesh, serviceMesh, utilityMesh, layerMesh, paintedMesh, decorMesh, landmarkMesh, roadNight, decorNight, buildingNight]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
@@ -2918,6 +2965,10 @@ export function CityScene(props: Props) {
   useEffect(() => {
     if (props.homeSignal > 0) hooksRef.current.goHome();
   }, [props.homeSignal]);
+
+  useEffect(() => {
+    if ((props.demoSignal ?? 0) > 0) hooksRef.current.showMoves();
+  }, [props.demoSignal]);
 
   const focusX = props.focus?.x;
   const focusZ = props.focus?.z;

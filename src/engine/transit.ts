@@ -101,6 +101,32 @@ export function stopById(world: TerrainWorld, id: string): BusStop | undefined {
   return transitState(world).stops.find((stop) => stop.id === id);
 }
 
+/** The tile in reach of the pointer that `fits`, nearest first; a click beside the road means the road (play-test 53). */
+function nearestCell(world: TerrainWorld, tile: TileCoord, reach: number, fits: (cell: number) => boolean): TileCoord | null {
+  let best: { tile: TileCoord; away: number } | null = null;
+  for (let dz = -reach; dz <= reach; dz += 1) {
+    for (let dx = -reach; dx <= reach; dx += 1) {
+      const x = tile.x + dx;
+      const z = tile.z + dz;
+      const away = dx * dx + dz * dz;
+      if (!world.inBounds(x, z) || (best && away >= best.away) || !fits(world.cellIndex(x, z))) continue;
+      best = { tile: { x, z }, away };
+    }
+  }
+  return best?.tile ?? null;
+}
+
+/** Where a stop will stand for a click here: on the road beside the pointer when the pointer just missed it. */
+export function stopTile(world: TerrainWorld, tile: TileCoord): TileCoord {
+  return nearestCell(world, tile, transitData.pick.stopSnapTiles, (cell) => carRoad(world, cell)) ?? tile;
+}
+
+/** The stop a click means while a line is being made. */
+export function stopNear(world: TerrainWorld, tile: TileCoord): BusStop | undefined {
+  const at = nearestCell(world, tile, transitData.pick.lineSnapTiles, (cell) => stopAtCell(world, cell) !== undefined);
+  return at ? stopAtCell(world, world.cellIndex(at.x, at.z)) : undefined;
+}
+
 export interface StopPlan {
   allowed: boolean;
   reasonKey?: string;

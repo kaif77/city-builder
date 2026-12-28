@@ -1,5 +1,9 @@
 import trafficData from '../data/traffic.json';
 import balance from '../data/balance.json';
+import messages from '../data/messages.json';
+import { budgetForecast } from './budget';
+import { buildingWrongZone } from './buildings';
+import { LEVEL_RULES } from './levels';
 import type { Sentence } from './lotReason';
 import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
@@ -9,7 +13,7 @@ import { powerTomorrow, solveUtilities, type UtilityCategoryId } from './utiliti
 import { weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'noCemetery';
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'noCemetery';
 
 /** Something that will go wrong soon, or stands still unseen: what, where, and what to do about it. */
 export interface CityWarning extends Sentence {
@@ -18,7 +22,7 @@ export interface CityWarning extends Sentence {
   level: 'now' | 'soon';
   spot: TileCoord | null;
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: 'deathcare' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: 'deathcare' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -37,6 +41,60 @@ function plantWarning(world: TerrainWorld): CityWarning | null {
     spot: { x: Math.floor((first.x0 + first.x1) / 2), z: Math.floor((first.z0 + first.z1) / 2) },
     fix: { panel: 'roads' },
   };
+}
+
+const middleOf = (item: { x0: number; z0: number; x1: number; z1: number }): TileCoord => ({
+  x: Math.floor((item.x0 + item.x1) / 2),
+  z: Math.floor((item.z0 + item.z1) / 2),
+});
+
+/** Buildings that stand dark, dry or without a drain now (serious, so the message stays until it is fixed). */
+function missingWarnings(world: TerrainWorld): CityWarning[] {
+  const report = solveUtilities(world);
+  const list: CityWarning[] = [];
+  for (const [kind, id] of [['power', 'noPower'], ['water', 'noWater'], ['sewage', 'noSewage']] as const) {
+    if (report.missing[kind] <= 0) continue;
+    const first = world.buildings.find((item) => report.byBuilding[item.id]?.[kind] === false);
+    list.push({
+      id,
+      level: 'now',
+      key: `warn.${id}`,
+      vars: { n: report.missing[kind] },
+      spot: first ? middleOf(first) : null,
+      fix: { panel: 'utilities', tab: kind },
+    });
+  }
+  return list;
+}
+
+function fireWarning(world: TerrainWorld): CityWarning | null {
+  const burning = world.fires.filter((item) => !item.out);
+  if (burning.length === 0) return null;
+  const building = world.buildings.find((item) => item.id === burning[0].buildingId);
+  return { id: 'fire', level: 'now', key: 'warn.fire', vars: { n: burning.length }, spot: building ? middleOf(building) : null, fix: null };
+}
+
+function moneyWarning(world: TerrainWorld): CityWarning | null {
+  if (world.treasury === null || world.population <= 0) return null;
+  const { daysLeft, net, status } = budgetForecast(world);
+  if (daysLeft === null || daysLeft >= messages.moneyWarningDays) return null;
+  return { id: 'moneyLow', level: 'now', key: status === 'empty' ? 'warn.money.empty' : 'warn.money.low', vars: { days: daysLeft, loss: Math.round(Math.abs(net)) }, spot: null, fix: { panel: 'budget' } };
+}
+
+/** Yesterday's close against the day before: a slow slide is the approval card's business, a fall is news. */
+function approvalWarning(world: TerrainWorld): CityWarning | null {
+  const days = world.economy.history.filter((item) => typeof item.approval === 'number').slice(-2);
+  if (days.length < 2) return null;
+  const [before, after] = days.map((item) => Math.round(item.approval!));
+  if (before - after < messages.approvalDropPoints) return null;
+  return { id: 'approvalDrop', level: 'now', key: 'warn.approvalDrop', vars: { before, after }, spot: null, fix: { panel: 'approval' } };
+}
+
+/** Buildings on ground that is zoned for something else: their people leave within days. */
+function emptyingWarning(world: TerrainWorld): CityWarning | null {
+  const list = world.buildings.filter((item) => item.state === 'built' && buildingWrongZone(world, item));
+  if (list.length === 0) return null;
+  return { id: 'emptying', level: 'now', key: 'warn.emptying', vars: { n: list.length, days: LEVEL_RULES.decline.wrongZoneDays }, spot: middleOf(list[0]), fix: { panel: 'zones' } };
 }
 
 /** Tomorrow's weather asks for more power than the plants make (play-test 20k: 120). */
@@ -99,5 +157,14 @@ function cemeteryWarning(world: TerrainWorld): CityWarning | null {
  */
 export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySet<WarningId> = new Set()): CityWarning[] {
   if (world.meta.mode === 'sandbox' && world.buildings.length === 0) return [];
-  return [plantWarning(world), powerWarning(world, day), roadWarning(world, shown.has('roadNearFull')), cemeteryWarning(world)].filter((item): item is CityWarning => item !== null);
+  return [
+    fireWarning(world),
+    ...missingWarnings(world),
+    plantWarning(world),
+    moneyWarning(world),
+    emptyingWarning(world),
+    approvalWarning(world),
+    powerWarning(world, day),
+    roadWarning(world, shown.has('roadNearFull')), cemeteryWarning(world),
+  ].filter((item): item is CityWarning => item !== null);
 }

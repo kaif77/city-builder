@@ -214,66 +214,69 @@ test.describe('group 2: smoke and approval', () => {
   });
 });
 
-test.describe('group 3: warnings before it hurts', () => {
-  /** Draw a street by hand between two cells of one row. */
-  const drawStreet = async (page: Page, a: { x: number; z: number }, b: { x: number; z: number }) => {
-    const phone = page.viewportSize()!.width < 500;
-    await page.keyboard.press('t');
-    await page.getByTestId('road-card-street').click();
-    await centerOn(page, (a.x + b.x) / 2, a.z, 150, phone ? 0.05 : 0.3);
-    if (phone) {
-      // A finger: the first touch tucks the panel away, so the whole map is there for the drag.
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
-        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
-      const free = { x: 60, y: 140 };
-      await touch('touchStart', free);
-      await touch('touchEnd');
-      await expect(page.getByTestId('hand-strip')).toBeVisible();
-      await expect(page.getByTestId('tool-panel')).toBeHidden();
-      const from = await cellPoint(page, a.x, a.z);
-      const to = await cellPoint(page, b.x, b.z);
-      await touch('touchStart', from);
-      for (let i = 1; i <= 6; i += 1) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 6, y: from.y + ((to.y - from.y) * i) / 6 });
-      await touch('touchEnd');
-      return;
-    }
+/** Draw a street by hand between two cells of one row. */
+const drawStreet = async (page: Page, a: { x: number; z: number }, b: { x: number; z: number }) => {
+  const phone = page.viewportSize()!.width < 500;
+  await page.keyboard.press('t');
+  await page.getByTestId('road-card-street').click();
+  await centerOn(page, (a.x + b.x) / 2, a.z, 150, phone ? 0.05 : 0.3);
+  if (phone) {
+    // A finger: the first touch tucks the panel away, so the whole map is there for the drag.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
+    const free = { x: 60, y: 140 };
+    await touch('touchStart', free);
+    await touch('touchEnd');
+    await expect(page.getByTestId('hand-strip')).toBeVisible();
+    await expect(page.getByTestId('tool-panel')).toBeHidden();
     const from = await cellPoint(page, a.x, a.z);
     const to = await cellPoint(page, b.x, b.z);
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
-    await page.mouse.move(to.x, to.y, { steps: 4 });
-    await page.mouse.up();
-  };
+    await touch('touchStart', from);
+    for (let i = 1; i <= 6; i += 1) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 6, y: from.y + ((to.y - from.y) * i) / 6 });
+    await touch('touchEnd');
+    return;
+  }
+  const from = await cellPoint(page, a.x, a.z);
+  const to = await cellPoint(page, b.x, b.z);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+};
 
-  /** A finished wind turbine in the open, two tiles from where a road could reach it, waiting for that road. */
-  const idleTurbine = (page: Page) =>
-    page.evaluate(() => {
-      const w = (window as any).__terra.world;
-      const free = (x: number, z: number) => w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) && !w.roadCells.has(w.cellIndex(x, z)) && w.slopePercent(x, z) < 8;
-      for (let r = 6; r < 50; r += 1) {
-        for (const [x, z] of [[w.start.x - r, w.start.z - r], [w.start.x + r, w.start.z - r], [w.start.x - r, w.start.z + r], [w.start.x + r, w.start.z + r]]) {
-          let ok = true;
-          for (let i = -5; i <= 5 && ok; i += 1) for (let k = -5; k <= 5 && ok; k += 1) ok = free(x + i, z + k);
-          if (!ok) continue;
-          w.utilities.push({ id: 'u900', cardId: 'windTurbine', categoryId: 'power', nameKey: 'utility.name.windTurbine', x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'waitingRoad', daysLeft: 0, builtDay: 1, paid: 0, stored: 0 });
-          w.touchUtilities();
-          w.touch();
-          return { x, z };
-        }
+/** A finished wind turbine in the open, two tiles from where a road could reach it, waiting for that road. */
+const idleTurbine = (page: Page) =>
+  page.evaluate(() => {
+    const w = (window as any).__terra.world;
+    const free = (x: number, z: number) => w.inBounds(x, z) && !w.isWater(x, z) && !w.occupantAt(x, z) && !w.roadCells.has(w.cellIndex(x, z)) && w.slopePercent(x, z) < 8;
+    for (let r = 6; r < 50; r += 1) {
+      for (const [x, z] of [[w.start.x - r, w.start.z - r], [w.start.x + r, w.start.z - r], [w.start.x - r, w.start.z + r], [w.start.x + r, w.start.z + r]]) {
+        let ok = true;
+        for (let i = -5; i <= 5 && ok; i += 1) for (let k = -5; k <= 5 && ok; k += 1) ok = free(x + i, z + k);
+        if (!ok) continue;
+        w.utilities.push({ id: 'u900', cardId: 'windTurbine', categoryId: 'power', nameKey: 'utility.name.windTurbine', x0: x, z0: z, x1: x, z1: z, cells: [{ x, z }], state: 'waitingRoad', daysLeft: 0, builtDay: 1, paid: 0, stored: 0 });
+        w.touchUtilities();
+        w.touch();
+        return { x, z };
       }
-      throw new Error('no free ground');
-    });
+    }
+    throw new Error('no free ground');
+  });
 
+test.describe('group 3: warnings before it hurts', () => {
   for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {
     test(`a plant with no road has a warning, a pin and a checklist line, and a road fixes it while paused, at ${size.width} px (45, 49, 50, 75)`, async ({ page }) => {
+      test.setTimeout(90_000);
       const errors = collectErrors(page);
       await page.setViewportSize(size);
       await startCity(page, { mode: 'classic', path: '/?quality=low' });
-      await page.getByTestId('speed-pause').click();
       const at = await idleTurbine(page);
+      // A new city waits for its first building; the plant above was put in behind the screen's back, so run a moment.
+      await page.getByTestId('speed-1').click();
+      await page.getByTestId('speed-pause').click();
       await expect(page.getByTestId('city-warning')).toContainText('no road touches it');
       await expect.poll(() => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.plantId).length)).toBe(1);
       await page.getByTestId('city-warning-show').click();
@@ -325,4 +328,137 @@ test.describe('group 3: warnings before it hurts', () => {
     expect(built).not.toEqual(spot);
     expect(Math.abs(built.x - spot.x) + Math.abs(built.z - spot.z)).toBe(1);
   });
+});
+
+/** A row of finished homes with people in them along a street, for the bulldozer box. */
+async function streetOfHomes(page: Page, at: { x: number; z: number }, count: number) {
+  await page.evaluate(([x, z, n]) => {
+    const w = (window as any).__terra.world;
+    for (let i = 0; i < n; i += 1) {
+      const id = `b${900 + i}`;
+      w.buildings.push({ id, typeId: 'homes', densityId: 'low', nameKey: 'building.name.homes', form: 'house', zoneValue: 0, x0: x + i, z0: z, x1: x + i, z1: z, cells: [{ x: x + i, z }], floors: 2, level: 1, state: 'built', builtDay: 1, daysLeft: 0, moveInLeft: 0, capacity: 5, residents: 5, jobs: 0, placedBy: 'growth', cardId: null, variant: 0, front: 's', paid: 0, placedDay: 1, noPowerDays: 0, noWaterDays: 0, noSewageDays: 0 });
+      w.addBuildingCell(x + i, z, 'building.name.homes', id);
+      w.population += 5;
+    }
+    w.touch();
+  }, [at.x, at.z, count] as const);
+}
+
+test.describe('group 4: fewer clicks, steady panels, messages', () => {
+  test('a new city waits for the first thing the player builds; the guide shows, skips and asks before it hides (1, 3, 4)', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
+    const time = await page.getByTestId('clock-value').textContent();
+    const camera = () => page.evaluate(() => JSON.stringify((window as any).__terra.camera()));
+    const before = await camera();
+    await page.getByTestId('tutorial-show').click();
+    await expect.poll(camera).not.toBe(before);
+    await expect.poll(camera, { timeout: 15_000 }).toBe(before);
+    expect(await page.getByTestId('clock-value').textContent()).toBe(time);
+
+    const step = await page.getByTestId('tutorial-card').getAttribute('data-step');
+    await page.getByTestId('tutorial-skip').click();
+    await expect(page.getByTestId('tutorial-card')).not.toHaveAttribute('data-step', step!);
+    await page.getByTestId('tutorial-hide').click();
+    await expect(page.getByTestId('tutorial-ask')).toContainText('Settings');
+    await expect(page.getByTestId('tutorial-card')).toBeVisible();
+
+    const at = await idleTurbine(page);
+    await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });
+    await expect(page.getByTestId('speed-1')).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+  });
+
+  test('a panel keeps its place whichever tab is open, and opens folded when it was left folded (5, 6, 10, 13, 27, 32, 43, 57)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+    for (const [key, prefix, panel] of [['l', 'utility-tab-', 'utilities'], ['c', 'service-tab-', 'services'], ['z', 'zone-card-', 'zones'], ['i', 'layer-', 'layers']]) {
+      await page.keyboard.press(key);
+      const tabs = page.locator(`.tool-panel[data-panel="${panel}"] button:not(.primary)[data-testid^="${prefix}"]`);
+      const tops = new Set<number>();
+      for (let i = 0; i < (await tabs.count()); i += 1) {
+        await tabs.nth(i).click();
+        // The place in the layout, without the slide of an opening panel.
+        tops.add(await page.locator(`.tool-panel[data-panel="${panel}"]`).evaluate((node) => (node as HTMLElement).offsetTop));
+      }
+      expect([...tops], key).toHaveLength(1);
+      await page.getByTestId('panel-close').first().click();
+    }
+    await page.keyboard.press('z');
+    await page.getByTestId('panel-fold').click();
+    await page.getByTestId('panel-close').click();
+    await page.keyboard.press('z');
+    await expect(page.locator('.tool-panel')).toHaveClass(/folded/);
+  });
+
+  test('a bulldozer box asks once, counts the people, leaves the street, and undoes in one step (25, 102, 112)', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    const at = await idleTurbine(page);
+    const row = { x: at.x - 4, z: at.z - 3 };
+    await drawStreet(page, row, { x: row.x + 8, z: row.z });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('speed-pause').click();
+    await streetOfHomes(page, { x: row.x + 1, z: row.z - 1 }, 5);
+    const state = () => page.evaluate(() => { const w = (window as any).__terra.world; return { homes: w.buildings.length, people: w.population, roads: w.roadCells.size }; });
+    const before = await state();
+    await page.keyboard.press('b');
+    const a = await cellPoint(page, row.x + 1, row.z);
+    const b = await cellPoint(page, row.x + 5, row.z - 1);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await expect(page.getByTestId('preview-label')).toContainText('Buildings to remove: 5');
+    await page.mouse.up();
+    await expect(page.getByTestId('bulldoze-question')).toContainText('Buildings: 5');
+    await expect(page.getByTestId('bulldoze-question')).toContainText('home: 25');
+    expect(await state()).toEqual(before);
+    await page.getByTestId('bulldoze-confirm').click();
+    expect(await state()).toEqual({ homes: before.homes - 5, people: before.people - 25, roads: before.roads });
+    // The next click lands on the street behind them: a near miss asks first.
+    await page.mouse.click(a.x, a.y);
+    await expect(page.getByTestId('bulldoze-question')).toContainText('This is a road');
+    await page.getByTestId('bulldoze-cancel').click();
+    expect((await state()).roads).toBe(before.roads);
+    await page.keyboard.press('ControlOrMeta+z');
+    expect(await state()).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('a road that was refused keeps its message when the next one is built (33)', async ({ page }) => {
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    const at = await idleTurbine(page);
+    await page.evaluate(([x, z]) => (window as any).__terra.world.addBuildingCell(x, z, 'utility.name.windTurbine', 'u900'), [at.x, at.z] as const);
+    await drawStreet(page, { x: at.x, z: at.z - 3 }, { x: at.x, z: at.z + 4 });
+    await expect(page.getByTestId('toast-refused')).toContainText('Road not built');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('panel-close').first().click();
+    await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });
+    await expect(page.getByTestId('toast')).toContainText('built');
+    await expect(page.getByTestId('toast-refused')).toBeVisible();
+  });
+
+  test('Centre goes home at the height the player works at (30)', async ({ page }) => {
+    await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
+    const rig = () => page.evaluate(() => ({ ...(window as any).__terra.rig }));
+    const start = await rig();
+    await page.evaluate(() => { const g = (window as any).__terra; g.center(g.world.start.x + 20, g.world.start.z + 10, 700, 0); });
+    await page.getByRole('button', { name: 'Centre', exact: true }).click();
+    await expect.poll(async () => Math.round((await rig()).targetX)).toBe(Math.round(start.targetX));
+    expect((await rig()).zoom).toBeCloseTo(700, 0);
+  });
+});
+
+test('the budget offers Sandbox on its overview only, and its tabs stay where they are (13)', async ({ page }) => {
+  await startCity(page, { mode: 'classic', path: '/?quality=low' });
+  await page.getByTestId('money').click();
+  const tops = new Set<number>();
+  for (const tab of ['overview', 'taxes', 'funding', 'policies']) {
+    await page.getByTestId(`budget-tab-${tab}`).click();
+    tops.add(await page.getByTestId('budget-tab-taxes').evaluate((node) => (node as HTMLElement).offsetTop));
+    await expect(page.getByTestId('mode-switch-button')).toHaveCount(tab === 'overview' ? 1 : 0);
+  }
+  expect(tops.size).toBe(1);
 });

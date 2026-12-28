@@ -89,6 +89,9 @@ export interface LevelInfo {
   landValue: number;
   /** The land value the next level asks for (only with `land`). */
   needed: number;
+  /** How many people or jobs fit at this level, and at the next one (the same at the top). */
+  holds: number;
+  nextHolds: number;
 }
 
 /** The level line on a building's card, or null for a building that never upgrades. */
@@ -102,7 +105,8 @@ export function levelInfoOf(world: TerrainWorld, building: BuildingRecord, met: 
   const industry = building.typeId === 'industry';
   const held = maxLevelFor(building, landValue, industry && highwayNear(building, highwayTiles(world))) <= level;
   const next = level >= top ? 'top' : !met ? 'needs' : held ? (industry ? 'highway' : 'land') : 'time';
-  return { level, top, next, landValue: Math.floor(landValue), needed };
+  const holds = capacityAtLevel(building, level);
+  return { level, top, next, landValue: Math.floor(landValue), needed, holds, nextHolds: level >= top ? holds : capacityAtLevel(building, level + 1) };
 }
 
 /** The upgrade worth a notice: the first time the city reaches a level. Later ones only show on the map. */
@@ -225,6 +229,12 @@ export function advanceBuildingLevels(
 
   for (const building of [...world.buildings]) {
     if (building.state === 'abandoned' || building.state === 'constructing') continue;
+    // A home waiting to be rebuilt stands still: it neither declines nor climbs.
+    if (building.rebuild) {
+      building.needDays = 0;
+      building.declining = false;
+      continue;
+    }
 
     const wrongZone = buildingWrongZone(world, building);
     building.wrongZoneDays = wrongZone ? (building.wrongZoneDays ?? 0) + days : 0;

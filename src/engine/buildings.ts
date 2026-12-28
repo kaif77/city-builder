@@ -5,7 +5,7 @@ import { decorCard } from './decor';
 import { districtPolicyOn } from './heritage';
 import { type LotEdge, type ZoneLot, frontageOf, lotsOf } from './lots';
 import { demandFrom } from './population';
-import { zoneValue } from './zones';
+import { zoneAtValue, zoneValue } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 /**
@@ -106,12 +106,18 @@ export interface BuildingRecord {
   /** A Rebuild now order: the style it will become, and the days of re-skinning left (P-13.2). */
   restyleTo?: string | null;
   restyleDays?: number;
+  /**
+   * A home painted with another homes density (2026-12-28): it waits to be rebuilt as `value`. `perDay` is how
+   * many homes of that brush stroke may start in a day. Missing on every other building and in older saves.
+   */
+  rebuild?: { value: number; perDay: number; stroke: number };
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
 export type Demand = Record<DemandTypeId, number>;
 
-export type SavedBuilding = Omit<BuildingRecord, 'cells' | 'zoneValue'>;
+/** `zone` is saved only for a home left standing on another homes density than its own. */
+export type SavedBuilding = Omit<BuildingRecord, 'cells' | 'zoneValue'> & { zone?: number };
 
 export const BUILDING_RULES = {
   requiresUtilities: buildingData.requiresUtilities,
@@ -439,7 +445,11 @@ export function buildingWrongZone(world: TerrainWorld, building: BuildingRecord)
   // A building the player placed belongs to no zone, so no zone can be wrong under it.
   if (building.placedBy === 'player') return false;
   for (const cell of building.cells) {
-    if (world.zoneValueAt(cell.x, cell.z) !== building.zoneValue) return true;
+    const value = world.zoneValueAt(cell.x, cell.z);
+    if (value === building.zoneValue) continue;
+    // A home on any homes zone is at home: another density rebuilds it in place, it is never left to decay.
+    if (building.typeId === 'homes' && zoneAtValue(value)?.typeId === 'homes') continue;
+    return true;
   }
   return false;
 }
@@ -498,7 +508,9 @@ export function bulldozeBuildingCommand(world: TerrainWorld, building: BuildingR
 
 /** Buildings in a save: the rectangle and the state, never the cells (they are derived). */
 export function buildingsToSave(world: TerrainWorld): SavedBuilding[] {
-  return world.buildings.map(({ cells: _cells, zoneValue: _zoneValue, ...rest }) => ({ ...rest }));
+  return world.buildings.map(({ cells: _cells, zoneValue: zone, ...rest }) =>
+    zone === zoneValue(rest.typeId, rest.densityId) ? { ...rest } : { ...rest, zone },
+  );
 }
 
 /** Load buildings from a save into a world that already has its zones. Never throws on junk. */
@@ -543,7 +555,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       densityId: String(item.densityId),
       nameKey: def.nameKey,
       form: def.form,
-      zoneValue: zoneValue(String(item.typeId), String(item.densityId)),
+      zoneValue: zoneAtValue(Number(item.zone))?.typeId === item.typeId ? Number(item.zone) : zoneValue(String(item.typeId), String(item.densityId)),
       x0,
       z0,
       x1,
@@ -582,6 +594,10 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       restyleTo: typeof item.restyleTo === 'string' && item.restyleTo ? item.restyleTo : null,
       restyleDays: Number.isFinite(Number(item.restyleDays)) ? Number(item.restyleDays) : 0,
     };
+    const order = item.rebuild;
+    if (order && zoneAtValue(Number(order.value))?.typeId === 'homes') {
+      building.rebuild = { value: Number(order.value), perDay: Math.max(1, Math.floor(Number(order.perDay)) || 1), stroke: Math.floor(Number(order.stroke)) || 1 };
+    }
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);
     if (building.typeId === 'homes') world.population += building.residents;
