@@ -6,6 +6,7 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: 
 Cemeteries and crematoria respectfully handle residents who pass away. Without them homes become unhappy. Shared rules: [services](services.md). Only in the Build Guide; not observed in research.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not built yet:** a cemetery has 20 spaces and gains one every 5 days, with a warning when space runs short. Rules: `docs/DECISIONS.md`, "Each building gets its own idea, cemetery first".
 - **Approved 2026-12-28, not built yet:** a cemetery serves about 10,000 people, and residents ask for one from 2,000 residents. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
 - Deaths per year from seniors (`population.deathRate`).
 - Hearses collect; cemetery fills (plots), crematorium processes per day.

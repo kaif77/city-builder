@@ -1,5 +1,49 @@
 # Decisions
 
+## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, NOT built)
+
+Owner idea: a cemetery has limited space, new space comes with time, and the player is told when it runs short. The owner asked for one
+idea of its own for every kind of building. No code changed yet.
+
+**Approved by the owner**
+
+- **A cemetery starts with 20 spaces and gains one every 5 days.** This replaces the 3,000 plots. Tune it after a play-test.
+- **Build cemetery, power and school first.** The rest wait and are added one at a time.
+- **Every number must be easy to change later:** all of them in the data files with a short note, none in code.
+
+**The cemetery**
+
+- At the present death rate (0.8 % a year) this keeps up with about 9,000 people; in a bigger city it slowly fills.
+- At 5 spaces left it warns, with the days left at the present pace. When full it stays under "Needs you now".
+- Choices: build another, extend it, add a crematorium, or close it as a memorial park (already in the game).
+
+**The other ideas**
+
+| Building | Idea |
+|---|---|
+| Power (first group) | store spare power for snowy days |
+| School (first group) | classes fill up: bigger classes, cheap but slower, or a new school |
+| Clinic, hospital | winter flu: pay for extra staff or accept longer waits |
+| Police | choose the focus: homes, shops or factories |
+| Fire station | safety visits: one district has fewer fires this month |
+| Park | hold an event: happier neighbours, but noise and traffic that day |
+| Bus line | crowded at rush hour: add buses or raise the fare |
+| Water | dry summers lower the river: save water or build wells |
+| Rubbish | a full landfill can become a park, but a new one is needed |
+
+- They appear now and then, never all at once. Ignoring one leaves the building working as today. A full cemetery is the exception:
+  it takes nobody until there is space.
+
+**Tests needed for the cemetery:** filling, a space opening, the warning at 5, full, each of the four choices, two cemeteries sharing,
+a closed one, old saves with more than 20 used plots, save and load, and the 50-year city test.
+
+**For the builder to settle first**
+
+- Spaces and cover are two numbers now: "serves about 10,000" (City needs) is how many people it reaches, 20 is its space.
+- Old saves: a cemetery that already holds more than 20 must not be full and complaining the moment the city loads.
+- Power storage was left out of version 1 (`power.md`). The owner has now chosen it, so that spec needs updating before it is built.
+- Power and school need their own full rules and numbers, approved by the owner, before they are built.
+
 ## 2026-12-28 — City needs: people ask for the necessary buildings (design approved, NOT built)
 
 Owner request, after play-test finding 109: a city of 27,000 had no cemetery, it cost 0.2 approval, and nothing had asked for one. No

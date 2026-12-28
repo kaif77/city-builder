@@ -26,7 +26,7 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 4. High-rise growth? Recommended: both a slower fill and a "pause growth" switch for each district. (81, 92)
 5. Offices? By the code, office demand stays at 0% for about the first 60 game days even with a finished high school, because every pupil starts at kindergarten. First reproduce this in a running city, since I had high schools and still got no offices. Recommended: some new residents arrive already educated, so offices get a small demand early and much more once a high school has pupils. The game shows the real reason and the days left on the zone button and on empty lots. This changes an approved spec, so I must agree to it and to the numbers. (82, 123)
 6. Should one library cover all of Education? Recommended: no. Show and count each type of school separately. (51)
-7. Waterworks price and cemetery size? Recommended: make the waterworks better value than the starter intake, and suggest the numbers. For the cemetery, DECISIONS.md ("City needs") has about 10,000 people each marked as approved by me: ask me to confirm it, and settle how the plots fill up. Build only the cemetery size from that entry in this job. (62, 109, 119)
+7. Waterworks price and cemetery reach? Recommended: make the waterworks better value than the starter intake, and suggest the numbers. For the cemetery, DECISIONS.md ("City needs") has a reach of about 10,000 people marked as approved by me: ask me to confirm it. Change only how many people a cemetery reaches. The card uses one number (3,000) for both reach and plots today, so split them, and leave the plots as they are: the newer design with 20 spaces is for the next job. (62, 109, 119)
 8. Parks inside blocks without a road? Recommended: yes for small parks and squares, reached on foot. (72)
 9. The dam? Recommended: let it touch the water and look like part of the river. Crossing the whole river can come later. (55)
 10. Snow? Recommended: keep the extra 10% power use, and warn a day before. (120)
@@ -41,11 +41,12 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 
 NOT IN THIS JOB
 These designs in DECISIONS.md are marked as approved by me, but they are new features, not repairs. Do not build them now, and do not ask me about them. List them in your final report as the next job:
-- "City needs: people ask for the necessary buildings" (except the cemetery size, question 7). It needs City talk first.
+- "City needs: people ask for the necessary buildings" (except how many people a cemetery reaches, question 7). It needs City talk first.
 - "Low approval slows growth". It needs approval to be right and explained first.
 - "Growing cities need more care".
 - "Utilities wear out: repair or replace".
 - Parts 2 and 4 of "Choices that make the player think".
+- "Each building gets its own idea, cemetery first": the 20 cemetery spaces and their warning, then power and school, then the rest one at a time.
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
