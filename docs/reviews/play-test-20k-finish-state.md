@@ -1,3 +1,12 @@
+# Play-test 20k job: closed on 2026-12-29
+
+This note described a stop in the middle of the finish. The job went on from here, so the text below is history.
+- Its failed browser tests were repaired or rerun; results are in the newest entry of `docs/PROGRESS.md`.
+- Its five findings and eleven later ones are in `play-test-20k-2026-12-28.md`, "Fair play after the fixes".
+- The city reached 5,000 residents on Day 24.
+
+---
+
 # Play-test 20k job: where it stopped (2026-12-28)
 
 Groups 1 to 7 are built and committed on the local branch `fix-play-test-20k` (group 5 `a5ed21d`, group 6 `99d6d4b`, group 7 `279b75e`). All are unreviewed. The FINISH steps are not done.

@@ -5995,7 +5995,7 @@ button.danger {
 
 .time-menu {
   position: absolute;
-  z-index: 7;
+  z-index: 8; /* the player opened it, so it goes over the guide's card */
   top: calc(var(--topbar-h, 4.2rem) + 0.35rem);
   right: 0.8rem;
   width: min(18rem, calc(100vw - 1.6rem));
