@@ -3,9 +3,11 @@ import type { Command, UndoCheck } from './commands';
 import { JUNCTION_RULES, angleBetween, armDirection, cellAt, islandAt, isJunctionNode, junctionNodes, segmentCut } from './junctions';
 import { buildRefusal } from './ladder';
 import type { PreviewResult } from './preview';
-import { arcThrough, centrePath, fitPencilTrail, firstTrailCrossing, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt,
+import { arcThrough, centrePath, fitPencilTrail, lineCells, pieceLength, shapeCells, trailTightestBend, type PencilConstants, type Pt,
   endDirection,
 } from './roadCurve';
+import { directionAlong, lineCuts, lineLength, nearestOnLine, pointAlong, stretchMid, type RoadLine } from './roadCross';
+import { mergeRoutes, type MergeTarget } from './roadMerge';
 import { refundAmount } from './refunds';
 import {
   BRIDGE_VARIANTS,
@@ -177,7 +179,7 @@ export function snapPoint(world: TerrainWorld, tile: TileCoord): RoadSnap {
  * on the empty cell beside a road end could never join it: the two would stay separate points and the
  * one-cell gap could not be closed (owner report 2026-11-15).
  */
-function touchingNode(world: TerrainWorld, centre: Pt, limit: number, excludeNodeId?: string): RoadNode | null {
+function touchingNode(world: TerrainWorld, centre: Pt, limit: number, excludeNodeId?: string, skipEdges?: ReadonlySet<string>): RoadNode | null {
   let best: { node: RoadNode; distance: number } | null = null;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>) {
     const tx = Math.floor(centre.x / roadsData.cellMeters) + dx;
@@ -185,7 +187,7 @@ function touchingNode(world: TerrainWorld, centre: Pt, limit: number, excludeNod
     if (!world.inBounds(tx, tz)) continue;
     for (const id of world.roads.edgesAtCell(world.cellIndex(tx, tz))) {
       const edge = world.roads.edges.get(id);
-      if (!edge) continue;
+      if (!edge || skipEdges?.has(id)) continue;
       for (const nodeId of [edge.from, edge.to]) {
         const node = world.roads.nodes.get(nodeId);
         if (!node || node.id === excludeNodeId) continue;
@@ -198,14 +200,24 @@ function touchingNode(world: TerrainWorld, centre: Pt, limit: number, excludeNod
   return best ? best.node : null;
 }
 
-/** Snap a point (not always a tile centre: the end of a rounded corner) to the roads on the cell under it. */
-export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): RoadSnap {
+/** The line a road edge runs along: a straight stretch or an arc. */
+const edgeLine = (edge: RoadEdge, from: RoadNode, to: RoadNode): RoadLine => ({
+  a: from,
+  b: to,
+  mid: edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null,
+});
+
+/**
+ * Snap a point (not always a tile centre: the end of a rounded corner) to the roads on the cell under it.
+ * `skipEdges` are roads this drag has only just laid, which its own next point must not grab.
+ */
+export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt, skipEdges?: ReadonlySet<string>): RoadSnap {
   const free: RoadSnap = { kind: 'free', x: centre.x, z: centre.z, reachEdges: [] };
   const snapToNode = (node: RoadNode): RoadSnap => nodeSnap(world, node);
-  const edgeIds = world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z));
+  const edgeIds = world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z)).filter((id) => !skipEdges?.has(id));
   if (edgeIds.length === 0) {
     // Empty ground: a road point right next door still joins, so a one-cell gap can be filled.
-    const touching = touchingNode(world, centre, roadsData.cellMeters + 0.5);
+    const touching = touchingNode(world, centre, roadsData.cellMeters + 0.5, undefined, skipEdges);
     return touching ? snapToNode(touching) : free;
   }
 
@@ -220,9 +232,8 @@ export function snapAtPoint(world: TerrainWorld, tile: TileCoord, centre: Pt): R
       const distance = Math.hypot(node.x - centre.x, node.z - centre.z);
       if (!bestNode || distance < bestNode.distance) bestNode = { node, distance };
     }
-    if (edge.curve) continue; // A curved road is joined at its ends only until junctions arrive (step 2.3).
     if (edge.structure) continue; // A bridge, viaduct or tunnel is joined at its ends, never on its side.
-    const hit = distanceToSegment(centre.x, centre.z, from.x, from.z, to.x, to.z);
+    const hit = nearestOnLine(edgeLine(edge, from, to), centre);
     if (!bestSide || hit.distance < bestSide.distance) bestSide = { edge, x: hit.x, z: hit.z, distance: hit.distance };
   }
   const reach = roadsData.snap.endMeters;
@@ -295,6 +306,10 @@ export interface RoadPlan {
   structureSpanMeters?: number;
   /** Bridge style chosen by its span: beam / arch / cable. */
   bridgeStyle?: string;
+  /** The drag was bent so that a crossing too close or too flat goes through one junction. */
+  merged?: boolean;
+  /** Ids of the edges in `change` that are the new road itself (not the pieces of a road it cut). */
+  newEdgeIds?: string[];
 }
 
 function refuse(
@@ -400,11 +415,20 @@ function nodeSnap(world: TerrainWorld, node: RoadNode): RoadSnap {
   return { kind: 'node', x: node.x, z: node.z, nodeId: node.id, reachEdges: world.roads.edgesAtNode(node.id).map((edge) => edge.id) };
 }
 
-/** The edge that joins exactly these two nodes, if there is one. */
-function edgeBetween(world: TerrainWorld, a: string | undefined, b: string | undefined): RoadEdge | undefined {
+/** Two roads between the same ends are one road when their middles are this close (metres). */
+const SAME_LINE_METERS = 2;
+
+/** The edge that joins exactly these two nodes along this line, if there is one. */
+function edgeBetween(world: TerrainWorld, a: string | undefined, b: string | undefined, mid: Pt | null = null): RoadEdge | undefined {
   if (!a || !b) return undefined;
-  for (const edge of world.roads.edges.values()) {
-    if ((edge.from === a && edge.to === b) || (edge.from === b && edge.to === a)) return edge;
+  for (const edge of world.roads.edgesAtNode(a)) {
+    if (!((edge.from === a && edge.to === b) || (edge.from === b && edge.to === a))) continue;
+    const from = world.roads.nodes.get(edge.from);
+    const to = world.roads.nodes.get(edge.to);
+    if (!from || !to) continue;
+    // A bend and the straight line under it share both ends and are still two roads.
+    const middle = pointAlong({ a: from, b: to, mid }, 0.5);
+    if (nearestOnLine(edgeLine(edge, from, to), middle).distance <= SAME_LINE_METERS) return edge;
   }
   return undefined;
 }
@@ -413,7 +437,7 @@ function edgeBetween(world: TerrainWorld, a: string | undefined, b: string | und
 const pointKey = (point: Pt): string => `${Math.round(point.x * 10) / 10},${Math.round(point.z * 10) / 10}`;
 
 /**
- * A place where this drag meets an existing straight road that is not one of its own ends: the old
+ * A place where this drag meets an existing road (straight or curved) that is not one of its own ends: the old
  * road is cut there and a junction node is built (step C-2.3). `snappedNode` is set when the cut
  * lands on a node that is already there, so no second node is made a hair away.
  */
@@ -432,27 +456,17 @@ const unitDir = (a: Pt, b: Pt): Pt => {
   return { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
 };
 
-/** Edge direction as a unit vector (straight edges only). */
-const edgeDirection = (_edge: RoadEdge, from: RoadNode, to: RoadNode): Pt => unitDir(from, to);
-
 /**
  * Design heights for a piece cut out of an existing road: a road with a chosen profile keeps its
- * height line across the cut (interpolated by distance along the original edge).
+ * height line across the cut (`from` and `to` are the piece's shares of the original edge).
  */
 function pieceDesign(
   edge: RoadEdge,
-  from: RoadNode,
-  to: RoadNode,
-  anchors: RoadNode[],
+  from: number,
+  to: number,
 ): { profile?: RoadProfile; levels?: number[]; side?: RoadSide; structure?: StructureKind | null } | undefined {
   if (edge.profile === 'follow') return undefined;
-  const first = anchors[0];
-  const last = anchors[anchors.length - 1];
-  const span = Math.hypot(last.x - first.x, last.z - first.z) || 1;
-  const levelAt = (at: RoadNode): number => {
-    const t = Math.max(0, Math.min(1, Math.hypot(at.x - first.x, at.z - first.z) / span));
-    return edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
-  };
+  const levelAt = (t: number): number => edge.levels[0] + (edge.levels[edge.levels.length - 1] - edge.levels[0]) * t;
   return { profile: edge.profile, levels: [levelAt(from), levelAt(to)], side: edge.sideL, structure: edge.structure ?? null };
 }
 
@@ -481,6 +495,9 @@ type Span =
       grade: number;
       raw: number;
       pairs: Array<[RoadSnap, RoadSnap]>;
+      /** The point on the arc between the two ends (null = straight), and the heights chosen for them. */
+      mid: Pt | null;
+      heights?: { from: number; to: number };
       replace?: RoadEdge;
       /** Chosen height profile only: deepest cut and highest fill against the ground (metres). */
       cut?: number;
@@ -506,6 +523,26 @@ function growPastEnd(world: TerrainWorld, snap: RoadSnap, tile: TileCoord, other
   if (ahead && ahead.id === other.nodeId) return snap;
   const straight = ahead && distanceToSegment(centre.x, centre.z, back.x, back.z, ahead.x, ahead.z).distance < 0.5;
   return straight ? nodeSnap(world, ahead) : { kind: 'free', x: centre.x, z: centre.z, reachEdges: [] };
+}
+
+/**
+ * A street drawn on the empty tiles right beside an equally long one touches both of its ends, so both of
+ * its points jumped sideways onto the old street and nothing was built. When the two jumps are the same
+ * step sideways, the player means a second street: both points keep their own tiles.
+ */
+function keepBeside(world: TerrainWorld, start: RoadSnap, startTile: TileCoord, end: RoadSnap, endTile: TileCoord): [RoadSnap, RoadSnap] {
+  const empty = (tile: TileCoord) => world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z)).length === 0;
+  if (start.kind !== 'node' || end.kind !== 'node' || !empty(startTile) || !empty(endTile)) return [start, end];
+  const from = tileCentre(startTile);
+  const to = tileCentre(endTile);
+  const jump = { x: start.x - from.x, z: start.z - from.z };
+  const same = Math.hypot(end.x - to.x - jump.x, end.z - to.z - jump.z) < 0.5;
+  const sideways = Math.abs(jump.x * (to.x - from.x) + jump.z * (to.z - from.z)) < 0.5;
+  if (!same || !sideways || Math.hypot(jump.x, jump.z) < 0.5) return [start, end];
+  return [
+    { kind: 'free', x: from.x, z: from.z, reachEdges: [] },
+    { kind: 'free', x: to.x, z: to.z, reachEdges: [] },
+  ];
 }
 
 /** Rules for a straight road from one tile to another. Pure: nothing is changed. */
@@ -538,6 +575,7 @@ export function planRoad(
     if (other) start = nodeSnap(world, other);
   }
   if (!midTile) {
+    [start, end] = keepBeside(world, start, startTile, end, endTile);
     end = growPastEnd(world, end, endTile, start, startTile);
     start = growPastEnd(world, start, startTile, end, endTile);
   }
@@ -563,6 +601,30 @@ export interface BetweenOptions {
   side?: RoadSide;
   /** Shift+V: up to the override limit on any type, at the override cost multiplier. */
   steepOverride?: boolean;
+  /** One stretch of a longer drag: snapping its joints may leave it shorter than the shortest road. */
+  part?: boolean;
+  /** Where the whole drag crosses a road: around each, the two roads may share cells. */
+  crossings?: RoadCrossing[];
+  /** The stretches this drag laid just before this one; they touch it, so they are not in its way. */
+  ownEdges?: ReadonlySet<string>;
+}
+
+/** A place where a drag crosses a road, and how far from it the two bands still overlap (metres). */
+export interface RoadCrossing {
+  at: Pt;
+  reach: number;
+}
+
+/** The shortest stretch a longer drag may leave between two of its joints (metres). */
+const MIN_PART_METERS = 2;
+
+/** How far two bands at the flattest allowed angle still share cells (cells). */
+const FLAT_REACH_CELLS = 3.5;
+
+/** Two bands that cross at a flat angle share cells for longer than two that cross squarely. */
+function crossingReach(first: Pt, second: Pt, cells: number): number {
+  const sine = Math.abs(first.x * second.z - first.z * second.x);
+  return Math.min(CELL_METERS * FLAT_REACH_CELLS, Math.max(CELL_METERS * 1.5, (CELL_METERS * cells) / Math.max(sine, 0.1) + CELL_METERS / 2));
 }
 
 /** Longest arc turn allowed (degrees); beyond it the road nearly closes on itself. */
@@ -708,14 +770,13 @@ function structureConflict(
   lengthMeters: number,
 ): StructureConflict | null {
   const net = world.roads;
-  if (!mid) {
-    for (const edge of net.edges.values()) {
-      const ea = net.nodes.get(edge.from);
-      const eb = net.nodes.get(edge.to);
-      if (!ea || !eb) continue;
-      const cut = segmentCut(start, end, ea, eb);
-      if (!cut) continue;
-      const otherHeight = edgeHeightAt(world, edge, ea, eb, cut.alongEdge);
+  const ourLine: RoadLine = { a: start, b: end, mid };
+  for (const edge of edgesNear(world, shapeCells(world.size, start, end, mid, 1).cells)) {
+    const ea = net.nodes.get(edge.from);
+    const eb = net.nodes.get(edge.to);
+    if (!ea || !eb) continue;
+    for (const cut of lineCuts(ourLine, edgeLine(edge, ea, eb))) {
+      const otherHeight = edgeHeightAt(world, edge, ea, eb, cut.u);
       const ours = heightAt(cut.at);
       const cell = cellAt(world, cut.at);
       // Two structures cutting through each other is `deckConflict`'s job, so it also catches the
@@ -874,7 +935,7 @@ export function planBetween(
   const end = mid ? endSnap : slideToRoadEnd(world, type, endSnap, startSnap);
   const chord = Math.hypot(end.x - start.x, end.z - start.z);
   const length = arc ? arc.length : chord;
-  if (chord < roadsData.minLengthMeters) {
+  if (chord < (shapeOptions.part ? MIN_PART_METERS : roadsData.minLengthMeters)) {
     return refuse(typeId, ends, 'msg.roads.tooShort', undefined, { lengthMeters: length });
   }
 
@@ -905,6 +966,10 @@ export function planBetween(
     }
   }
   const net = world.roads;
+  const line: RoadLine = { a: start, b: end, mid };
+  /** The point on this road half-way between two points of it (null on a straight road). */
+  const midBetween = (from: Pt, to: Pt): Pt | null =>
+    mid && from === start && to === end ? mid : mid ? stretchMid(line, from === start ? 0 : nearestOnLine(line, from).t, to === end ? 1 : nearestOnLine(line, to).t) : null;
 
   // ---- Structures (C-2.4): a bridge over water, a viaduct above the ground, a tunnel below it.
   const heights = shapeOptions.heights;
@@ -979,7 +1044,26 @@ export function planBetween(
 
   // Drawing along a road that is already there (same type or better): nothing to build, free (P2-B-04).
   const coverage = shape.cells.map((cell) => net.edgesAtCell(world.cellIndex(cell.x, cell.z)));
-  if (shape.cells.length > 0 && coverage.every((ids) => ids.length > 0)) {
+  // A short stretch straight ACROSS a wide road, or over the gap between two road ends, also lies on road
+  // cells only, but it is new road.
+  const runsAlong = [0.1, 0.5, 0.9].every((share) => {
+    const at = pointAlong(line, share);
+    const heading = directionAlong(line, share);
+    const cell = cellAt(world, at);
+    if (!world.inBounds(cell.x, cell.z)) return false;
+    return net.edgesAtCell(world.cellIndex(cell.x, cell.z)).some((id) => {
+      const edge = net.edges.get(id);
+      const from = edge && net.nodes.get(edge.from);
+      const to = edge && net.nodes.get(edge.to);
+      if (!edge || !from || !to || shapeOptions.ownEdges?.has(id)) return false;
+      const other = edgeLine(edge, from, to);
+      const nearest = nearestOnLine(other, at);
+      if (nearest.distance > CELL_METERS / 2) return false;
+      const along = directionAlong(other, nearest.t);
+      return Math.abs(heading.x * along.x + heading.z * along.z) > Math.SQRT1_2;
+    });
+  });
+  if (shape.cells.length > 0 && (runsAlong || !shapeOptions.part) && coverage.every((ids) => ids.length > 0)) {
     let best: RoadType | undefined;
     let allCovered = true;
     for (const ids of coverage) {
@@ -1012,16 +1096,18 @@ export function planBetween(
   // that are already road are skipped (or upgraded) and only the new parts are built.
   const points: RoadSnap[] = [start];
   const interior: Array<{ t: number; node: RoadNode }> = [];
-  for (const node of mid ? [] : net.nodes.values()) {
+  // Only roads near this one can meet it, so a big city costs no more than a small one.
+  const nearby = edgesNear(world, shape.cells);
+  for (const node of shapeOptions.rounded ? [] : nodesOf(world, nearby)) {
     if (node.id === start.nodeId || node.id === end.nodeId) continue;
-    const hit = distanceToSegment(node.x, node.z, start.x, start.z, end.x, end.z);
+    const hit = nearestOnLine(line, node);
     if (hit.distance > 2 || hit.t <= 0 || hit.t >= 1) continue;
     if (Math.hypot(node.x - start.x, node.z - start.z) < 2 || Math.hypot(node.x - end.x, node.z - end.z) < 2) continue;
     interior.push({ t: hit.t, node });
   }
   interior.sort((a, b) => a.t - b.t);
   const chain = [start, ...interior.map((item) => nodeSnap(world, item.node)), end];
-  const matches = chain.slice(1).some((snap, i) => edgeBetween(world, chain[i].nodeId, snap.nodeId));
+  const matches = chain.slice(1).some((snap, i) => edgeBetween(world, chain[i].nodeId, snap.nodeId, midBetween(chain[i], snap)));
   // A straight drag across a point where roads already meet (a T, or two pieces end to end) joins them
   // there. No edge is cut, so without this the drag was refused although it crosses straight over.
   // Roundabouts keep their own rules, and a bridge, viaduct or tunnel never joins what it passes.
@@ -1038,35 +1124,42 @@ export function planBetween(
   const failures: RoadPlan[] = [];
 
   // ---- Crossings become junctions (C-2.3). ------------------------------------
-  // Where a straight stretch crosses an existing straight road, the old road is cut there and one
-  // junction node is built, instead of refusing. An arc (a three-point arc, a pencil bend) makes a junction
-  // where one of its ENDS lands on a road; its curve can cross where the chord does not, so a road it
-  // crosses on the way is still refused.
+  // Where a stretch crosses an existing road, the old road is cut there and one junction node is built,
+  // instead of refusing. Lines and arcs cut each other alike (`roadCross.ts`).
   const cutsByPoint = new Map<string, RoadCut>();
   const spanCutKeys: string[][] = [];
-  // A rounded corner of an L runs on from the road it touches, so it is no junction.
-  if (!shapeOptions.rounded) {
+  {
     for (let i = 0; i < points.length - 1; i += 1) {
       const a = points[i];
       const b = points[i + 1];
-      const found = new Map<string, { edge: RoadEdge; at: Pt; alongEdge: number; directions: Pt[] }>();
-      const addCut = (edge: RoadEdge, at: Pt, alongEdge: number, direction: Pt) => {
+      const stretch: RoadLine = { a, b, mid: midBetween(a, b) };
+      const found = new Map<string, { edge: RoadEdge; at: Pt; along: number; alongEdge: number; directions: Pt[] }>();
+      const addCut = (edge: RoadEdge, at: Pt, along: number, alongEdge: number, directions: Pt[]) => {
         const key = pointKey(at);
         const hit = found.get(key);
-        if (hit) hit.directions.push(direction);
-        else found.set(key, { edge, at, alongEdge, directions: [direction] });
+        if (hit) hit.directions.push(...directions);
+        else found.set(key, { edge, at, along, alongEdge, directions: [...directions] });
       };
-      const existingHere = edgeBetween(world, a.nodeId, b.nodeId);
-      for (const edge of mid ? [] : net.edges.values()) {
-        if (edge.curve) continue;
-        // Roads that only pass over or under each other make no junction (C-2.4).
+      const existingHere = edgeBetween(world, a.nodeId, b.nodeId, stretch.mid);
+      // Roads that only pass over or under each other make no junction (C-2.4): neither a new road under an
+      // old deck, nor a new viaduct or tunnel over or under an old road.
+      const passes = structure === 'viaduct' || structure === 'tunnel';
+      for (const edge of passes ? [] : nearby) {
         if (edge.structure) continue;
         if (existingHere && edge.id === existingHere.id) continue;
         const ea = net.nodes.get(edge.from);
         const eb = net.nodes.get(edge.to);
         if (!ea || !eb) continue;
-        const cut = segmentCut(a, b, ea, eb);
-        if (cut) addCut(edge, cut.at, cut.alongEdge, unitDir(b, a));
+        if (!edge.curve && !stretch.mid) {
+          const cut = segmentCut(a, b, ea, eb);
+          if (cut) addCut(edge, cut.at, cut.alongNew, cut.alongEdge, [unitDir(b, a)]);
+          continue;
+        }
+        const other = edgeLine(edge, ea, eb);
+        for (const cut of lineCuts(stretch, other)) {
+          const heading = directionAlong(stretch, cut.t);
+          addCut(edge, cut.at, cut.t, cut.u, [{ x: -heading.x, z: -heading.z }]);
+        }
       }
       // The drag's own side snaps cut their edge too: that is a T junction.
       for (const [snap, other] of [[a, b], [b, a]] as const) {
@@ -1074,11 +1167,13 @@ export function planBetween(
         const edge = net.edges.get(snap.edgeId);
         const ea = edge && net.nodes.get(edge.from);
         const eb = edge && net.nodes.get(edge.to);
-        if (!edge || !ea || !eb || edge.curve) continue;
-        const length = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
-        addCut(edge, { x: snap.x, z: snap.z }, Math.hypot(snap.x - ea.x, snap.z - ea.z) / length, mid ? endDirection(a, b, mid, snap === a) : unitDir(snap, other));
+        if (!edge || !ea || !eb) continue;
+        // The corner of an L runs on from the road it touches, so no arm angle is asked of it.
+        const directions = shapeOptions.rounded ? [] : [stretch.mid ? endDirection(a, b, stretch.mid, snap === a) : unitDir(snap, other)];
+        addCut(edge, { x: snap.x, z: snap.z }, snap === a ? 0 : 1, nearestOnLine(edgeLine(edge, ea, eb), snap).t, directions);
       }
-      spanCutKeys.push([...found.keys()]);
+      // In the order the drag meets them, whatever order the roads were built in.
+      spanCutKeys.push([...found.entries()].sort((p, q) => p[1].along - q[1].along).map(([key]) => key));
       for (const cut of found.values()) {
         const key = pointKey(cut.at);
         const merged = cutsByPoint.get(key);
@@ -1098,8 +1193,9 @@ export function planBetween(
       const eb = net.nodes.get(cut.edge.to);
       if (!ea || !eb) continue;
       let best: { node: RoadNode; distance: number } | null = null;
-      for (const node of net.nodes.values()) {
-        const onEdge = distanceToSegment(node.x, node.z, ea.x, ea.z, eb.x, eb.z).distance < 0.5;
+      for (const node of nodesOf(world, nearby)) {
+        if (Math.hypot(node.x - cut.at.x, node.z - cut.at.z) > JUNCTION_RULES.splitSnapMeters) continue;
+        const onEdge = nearestOnLine(edgeLine(cut.edge, ea, eb), node).distance < 0.5;
         if (!onEdge) continue;
         const distance = Math.hypot(node.x - cut.at.x, node.z - cut.at.z);
         if (distance <= JUNCTION_RULES.splitSnapMeters && (!best || distance < best.distance)) best = { node, distance };
@@ -1110,7 +1206,8 @@ export function planBetween(
     for (const cut of cutsByPoint.values()) {
       const cell = cellAt(world, cut.at);
       const at = cut.snappedNode ? { x: cut.snappedNode.x, z: cut.snappedNode.z } : cut.at;
-      const edgeDir = edgeDirection(cut.edge, net.nodes.get(cut.edge.from) as RoadNode, net.nodes.get(cut.edge.to) as RoadNode);
+      const edgeDir = directionAlong(edgeLine(cut.edge, net.nodes.get(cut.edge.from) as RoadNode, net.nodes.get(cut.edge.to) as RoadNode), cut.alongEdge);
+      if (cut.directions.length === 0) continue;
       if (cut.snappedNode) {
         for (const direction of cut.directions) {
           for (const arm of net.edgesAtNode(cut.snappedNode.id)) {
@@ -1174,37 +1271,46 @@ export function planBetween(
   // Edges that will be cut: their cells around the junction are road already, so they pass the
   // blocker check; cells further along them still refuse.
   const cutEdgeIds = new Set([...cutsByPoint.values()].filter((cut) => !cut.snappedNode).map((cut) => cut.edge.id));
+  const crossings = shapeOptions.crossings ?? crossingsOf(world, [{ line, widthCells: type.widthCells }]);
   // Arms this drag already plans to add at each node, so two stretches through one node count twice.
   const armsAdded = new Map<string, number>();
 
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
-    const spanLength = mid ? length : Math.hypot(b.x - a.x, b.z - a.z);
-    const existing = edgeBetween(world, a.nodeId, b.nodeId);
+    const spanMid = midBetween(a, b);
+    const spanLength = lineLength({ a, b, mid: spanMid });
+    const existing = edgeBetween(world, a.nodeId, b.nodeId, spanMid);
     const existingType = existing && roadType(existing.typeId);
-    const cells = points.length === 2 ? shape.cells : segmentCells(world.size, a.x, a.z, b.x, b.z, type.widthCells).cells;
+    const cells = points.length === 2 ? shape.cells : shapeCells(world.size, a, b, spanMid, type.widthCells).cells;
     if (existing && existingType && existingType.upgradeRank >= type.upgradeRank) {
       spans.push({ kind: 'noop', existing: existingType, cells });
       continue;
     }
     const reachMeters = roadsData.joinReachMeters;
     const allowedRoad = (cell: TileCoord, index: number): boolean => {
-      const owners = world.roads.edgesAtCell(index);
+      const owners = world.roads.edgesAtCell(index).filter((id) => !shapeOptions.ownEdges?.has(id));
+      if (owners.length === 0) return true;
       if (existing && owners.includes(existing.id)) return true;
       // A cell that only a structure claims is free: this road passes underneath it (no junction).
       if (owners.length > 0 && owners.every((id) => world.roads.edges.get(id)?.structure)) return true;
       const centre = tileCentre(cell);
+      // Well over the road (or well under it) is out of its way, even where the two run together for a while.
+      if (structure === 'viaduct' || structure === 'tunnel') {
+        const gap = Math.abs(heightAtPoint(centre) - world.heightAt(centre.x / CELL_METERS, centre.z / CELL_METERS));
+        if (gap >= VIADUCT_RULES.clearanceMeters) return true;
+      }
       const nearA = Math.hypot(centre.x - a.x, centre.z - a.z) <= reachMeters;
       const nearB = Math.hypot(centre.x - b.x, centre.z - b.z) <= reachMeters;
       if ((nearA && owners.some((id) => a.reachEdges.includes(id))) || (nearB && owners.some((id) => b.reachEdges.includes(id)))) return true;
       // A cell of an edge this drag cuts is free to build on around the junction itself.
       for (const id of owners) {
         if (!cutEdgeIds.has(id)) continue;
-        const cut = [...cutsByPoint.values()].find((entry) => !entry.snappedNode && entry.edge.id === id);
-        if (cut && Math.hypot(centre.x - cut.at.x, centre.z - cut.at.z) <= CELL_METERS * 1.5) return true;
+        for (const cut of cutsByPoint.values()) {
+          if (!cut.snappedNode && cut.edge.id === id && Math.hypot(centre.x - cut.at.x, centre.z - cut.at.z) <= CELL_METERS * 1.5) return true;
+        }
       }
-      return false;
+      return crossings.some((crossing) => Math.hypot(centre.x - crossing.at.x, centre.z - crossing.at.z) <= crossing.reach);
     };
     const { names, protectedName, bad } = nameOfBlockers(world, cells, allowedRoad);
     const blocked = blockedPlan(typeId, shape.cells, names, protectedName, bad);
@@ -1219,12 +1325,12 @@ export function planBetween(
     }
     // A chosen height profile replaces the ground's grade with the road's own (C-2.2.4). A structure
     // has its own deck, which is level, so the ground's grade does not apply to it.
-    const heights = shapeOptions.heights;
+    const heights = shapeOptions.heights && points.length > 2 ? { from: heightAtPoint(a), to: heightAtPoint(b) } : shapeOptions.heights;
     const grade = structure
       ? 0
       : heights
         ? (Math.abs(heights.to - heights.from) / Math.max(spanLength, 1e-6)) * 100
-        : gradeAlongShape(world, a, b, mid);
+        : gradeAlongShape(world, a, b, spanMid);
     // Steep override (Shift+V) raises the limit for any road; the cost multiplier is applied below.
     // The flag rides on the drag's own options as well as the height design: with the default
     // "follow ground" profile there is no design line, so only `options` carries it (F-2.6 bug:
@@ -1235,7 +1341,7 @@ export function planBetween(
       failures.push(refuse(typeId, shape.cells, 'msg.roads.tooSteep', undefined, { lengthMeters: length, gradePercent: grade, badTiles: cells }));
       continue;
     }
-    const design = heights ? designAgainstGround(world, a, b, mid, heights) : null;
+    const design = heights ? designAgainstGround(world, a, b, spanMid, heights) : null;
     if (!structure && design?.below) {
       failures.push(refuse(typeId, shape.cells, 'msg.roads.belowGround', undefined, { lengthMeters: length, gradePercent: grade, badTiles: design.bad }));
       continue;
@@ -1255,7 +1361,8 @@ export function planBetween(
           armRefusal = refuse(typeId, shape.cells, 'msg.junctions.tooManyArms', undefined, { lengthMeters: length, badTiles: [cellAt(world, node)] });
           break;
         }
-        const direction = unitDir(snap, other);
+        if (shapeOptions.rounded) continue;
+        const direction = spanMid ? endDirection(a, b, spanMid, snap === a) : unitDir(snap, other);
         for (const arm of net.edgesAtNode(node.id)) {
           const armDir = armDirection(world, node, arm, true);
           if (armDir && angleBetween(direction, armDir) < JUNCTION_RULES.minArmAngleDeg) {
@@ -1283,6 +1390,8 @@ export function planBetween(
       grade,
       raw,
       pairs: [[a, b]],
+      mid: spanMid,
+      heights,
       replace: existing,
       cut: design?.cut ?? 0,
       fill: design?.fill ?? 0,
@@ -1378,11 +1487,21 @@ export function planBetween(
     const oldB = edge && net.nodes.get(edge.to);
     if (!edge || !oldType || !oldA || !oldB) continue;
     removeEdges.push(edge);
-    const anchors = [oldA, ...list.sort((p, q) => p.alongEdge - q.alongEdge).map((cut) => cut.node), oldB];
+    const oldLine = edgeLine(edge, oldA, oldB);
+    const anchors = [
+      { node: oldA, t: 0 },
+      ...list.sort((p, q) => p.alongEdge - q.alongEdge).map((cut) => ({ node: cut.node, t: cut.alongEdge })),
+      { node: oldB, t: 1 },
+    ];
     for (let i = 0; i < anchors.length - 1; i += 1) {
-      addEdges.push(buildEdge(world, net.newEdgeId(), anchors[i], anchors[i + 1], oldType, options.day, edge, null, pieceDesign(edge, anchors[i], anchors[i + 1], anchors)));
+      const from = anchors[i];
+      const to = anchors[i + 1];
+      // A piece of an arc is an arc of the same circle, so the old road does not move when it is cut.
+      const pieceMid = stretchMid(oldLine, from.t, to.t);
+      addEdges.push(buildEdge(world, net.newEdgeId(), from.node, to.node, oldType, options.day, edge, pieceMid, pieceDesign(edge, from.t, to.t)));
     }
   }
+  const newEdgeIds: string[] = [];
   for (const span of building) {
     const [a, b] = span.pairs[0];
     const from = nodeFor(a);
@@ -1393,8 +1512,8 @@ export function planBetween(
     const structureLevels =
       span.structure === 'bridge' && span.deck !== undefined
         ? [span.deck, span.deck]
-        : shapeOptions.heights
-          ? [shapeOptions.heights.from, shapeOptions.heights.to]
+        : span.heights
+          ? [span.heights.from, span.heights.to]
           : undefined;
     const design =
       structureLevels || chosenSide || span.structure
@@ -1410,11 +1529,12 @@ export function planBetween(
             structure: span.structure ?? null,
           }
         : undefined;
-    const fresh = buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, mid, design);
+    const fresh = buildEdge(world, net.newEdgeId(), from, to, type, options.day, span.replace, span.mid, design);
     // A chosen surface is cosmetic (roads spec aspect 2): it only changes how the road is drawn. A
     // stretch that replaces an existing road keeps that road's own surface unless one is chosen.
     if (options.surface) fresh.surface = options.surface;
     addEdges.push(fresh);
+    newEdgeIds.push(fresh.id);
   }
 
   return {
@@ -1426,6 +1546,7 @@ export function planBetween(
     gradePercent: grade,
     cost,
     change: { addNodes, removeNodes: [], addEdges, removeEdges },
+    newEdgeIds,
     trees,
     curve: curveStats,
     cutMeters: Math.max(0, ...building.map((span) => span.cut ?? 0)),
@@ -1569,7 +1690,7 @@ export function cornerCut(type: RoadType, firstLeg: number, secondLeg: number): 
 }
 
 /** Add up what several pieces of one road cost. A tree standing where two pieces meet is priced once (F-08). */
-function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], options: RoadPlanOptions, curve?: RoadPlan['curve'], legs?: number[]): RoadPlan {
+function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], options: RoadPlanOptions, change: RoadChange, curve?: RoadPlan['curve'], legs?: number[]): RoadPlan {
   const tiles = unionCells(plans.map((plan) => plan.tiles));
   const lengthMeters = plans.map((plan) => plan.lengthMeters).reduce((sum, value) => sum + value, 0);
   const gradePercent = Math.max(...plans.map((plan) => plan.gradePercent));
@@ -1602,48 +1723,199 @@ function combinePlans(world: TerrainWorld, typeId: string, plans: RoadPlan[], op
   if (plans.every((plan) => plan.noop)) {
     return { ...plans[0], tiles, lengthMeters, legLengths, cost: 0, curve, ...structureExtras };
   }
-  const changes = plans.map((plan) => plan.change).filter((change): change is RoadChange => change !== null);
-  // Two pieces may both cut the same old road when they meet at one junction point (a T from two
-  // legs, or two pencil pieces): their junction nodes are twins and merge below. Two cuts at
-  // DIFFERENT points on one old road still refuse — a three-way split is a later step.
-  const cutAt = new Map<string, Pt>();
-  for (const change of changes) {
-    for (const edge of change.removeEdges) {
-      const from = world.roads.nodes.get(edge.from);
-      const to = world.roads.nodes.get(edge.to);
-      const junction = from && to ? change.addNodes.find((node) => distanceToSegment(node.x, node.z, from.x, from.z, to.x, to.z).distance < 0.5) : undefined;
-      if (!junction) continue;
-      const hit = cutAt.get(edge.id);
-      if (hit && Math.hypot(hit.x - junction.x, hit.z - junction.z) > 0.5) {
-        return refuse(typeId, tiles, 'msg.roads.crossingLater', undefined, numbers);
-      }
-      cutAt.set(edge.id, { x: junction.x, z: junction.z });
-    }
-  }
-  // Nodes made at the same spot by two pieces are one node.
-  const addNodes: RoadNode[] = [];
-  const idMap = new Map<string, string>();
-  for (const node of changes.flatMap((change) => change.addNodes)) {
-    const twin = addNodes.find((n) => Math.hypot(n.x - node.x, n.z - node.z) < 0.5);
-    if (twin) idMap.set(node.id, twin.id);
-    else addNodes.push(node);
-  }
-  // Pieces both sides of a shared junction are the same road twice: keep one of each pair.
-  const addEdges: RoadEdge[] = [];
-  const pairs = new Set<string>();
-  for (const edge of changes.flatMap((change) => change.addEdges)) {
-    const mapped = { ...edge, from: idMap.get(edge.from) ?? edge.from, to: idMap.get(edge.to) ?? edge.to };
-    const key = [mapped.from, mapped.to].sort().join('|');
-    if (pairs.has(key)) continue;
-    pairs.add(key);
-    addEdges.push(mapped);
-  }
-  const removeEdges = [...new Map(changes.flatMap((change) => change.removeEdges).map((edge) => [edge.id, edge])).values()];
   return {
     allowed: true, reasonKey: null, tiles, typeId, lengthMeters, gradePercent, cost, trees, legLengths, curve,
     ...structureExtras,
-    change: { addNodes, removeNodes: [], addEdges, removeEdges },
+    change,
   };
+}
+
+// ---- Several stretches in one drag: planned in order on a scratch copy ---------
+
+/** The same world with its own copy of the roads, so a drag can be tried out without touching the map. */
+function scratchWorld(world: TerrainWorld): TerrainWorld {
+  // Only the cells the drag changes are kept; every other cell is read from the map.
+  const changed = new Map<number, boolean>();
+  const roads = world.roads.fork({ claim: (index) => changed.set(index, true), release: (index) => changed.set(index, false) });
+  const roadCells = { has: (index: number) => changed.get(index) ?? world.roadCells.has(index) };
+  return Object.create(world, { roads: { value: roads }, roadCells: { value: roadCells } }) as TerrainWorld;
+}
+
+/**
+ * The roads on these cells or right beside them. A road that meets a line has to claim a cell there (a
+ * wide road's centre line runs along the edge of its band, so the cell beside counts too).
+ */
+function edgesNear(world: TerrainWorld, cells: TileCoord[]): RoadEdge[] {
+  const near = new Map<string, RoadEdge>();
+  const seen = new Set<number>();
+  for (const cell of cells) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (!world.inBounds(cell.x + dx, cell.z + dz)) continue;
+        const index = world.cellIndex(cell.x + dx, cell.z + dz);
+        if (seen.has(index)) continue;
+        seen.add(index);
+        if (!world.roadCells.has(index)) continue;
+        for (const id of world.roads.edgesAtCell(index)) {
+          const edge = world.roads.edges.get(id);
+          if (edge) near.set(id, edge);
+        }
+      }
+    }
+  }
+  return [...near.values()];
+}
+
+/** The road points at the ends of these roads. */
+function nodesOf(world: TerrainWorld, edges: RoadEdge[]): RoadNode[] {
+  const nodes = new Map<string, RoadNode>();
+  for (const edge of edges) {
+    for (const id of [edge.from, edge.to]) {
+      const node = world.roads.nodes.get(id);
+      if (node) nodes.set(id, node);
+    }
+  }
+  return [...nodes.values()];
+}
+
+/** Every place these stretches cross a road on the map, or each other. */
+function crossingsOf(world: TerrainWorld, stretches: Array<{ line: RoadLine; widthCells: number }>): RoadCrossing[] {
+  const found: RoadCrossing[] = [];
+  const add = (first: RoadLine, second: RoadLine, cells: number) => {
+    for (const cut of lineCuts(first, second)) {
+      found.push({ at: cut.at, reach: crossingReach(directionAlong(first, cut.t), directionAlong(second, cut.u), cells) });
+    }
+  };
+  for (const { line, widthCells } of stretches) {
+    for (const edge of edgesNear(world, shapeCells(world.size, line.a, line.b, line.mid, 1).cells)) {
+      const from = world.roads.nodes.get(edge.from);
+      const to = world.roads.nodes.get(edge.to);
+      if (!from || !to || edge.structure) continue;
+      add(line, edgeLine(edge, from, to), (widthCells + (roadType(edge.typeId)?.widthCells ?? 1)) / 2);
+    }
+  }
+  for (let i = 0; i < stretches.length; i += 1) {
+    for (let j = i + 2; j < stretches.length; j += 1) add(stretches[i].line, stretches[j].line, stretches[i].widthCells);
+  }
+  return found;
+}
+
+/** One stretch of a drag: where it runs before snapping, and how its far end looks for a road. */
+interface DragPiece {
+  line: RoadLine;
+  rounded?: boolean;
+  snapEnd: (world: TerrainWorld, skipEdges: ReadonlySet<string>) => RoadSnap;
+}
+
+/** The first loose road end a stretch passes within half a cell of, well inside the stretch. */
+function brushedEnd(world: TerrainWorld, line: RoadLine, skipEdges: ReadonlySet<string>, joined: ReadonlySet<string>): { node: RoadNode; t: number } | null {
+  let best: { node: RoadNode; t: number } | null = null;
+  for (const node of nodesOf(world, edgesNear(world, shapeCells(world.size, line.a, line.b, line.mid, 1).cells))) {
+    if (joined.has(node.id) || world.roads.armCount(node.id) !== 1) continue;
+    const [edge] = world.roads.edgesAtNode(node.id);
+    if (edge.structure || skipEdges.has(edge.id)) continue;
+    const hit = nearestOnLine(line, node);
+    if (hit.t <= 0 || hit.t >= 1 || hit.distance > CELL_METERS / 2 || (best && best.t <= hit.t)) continue;
+    const room = Math.min(Math.hypot(node.x - line.a.x, node.z - line.a.z), Math.hypot(node.x - line.b.x, node.z - line.b.z));
+    if (room > MIN_PART_METERS) best = { node, t: hit.t };
+  }
+  return best;
+}
+
+/** The middle of a bend whose ends snapped somewhere else: it moves along with them, so the bend keeps its shape. */
+const movedMid = (mid: Pt, was: { a: Pt; b: Pt }, a: Pt, b: Pt): Pt => ({
+  x: mid.x + (a.x - was.a.x + b.x - was.b.x) / 2,
+  z: mid.z + (a.z - was.a.z + b.z - was.b.z) / 2,
+});
+
+/** How many stretches back a drag's own road still touches the one being planned. */
+const OWN_STRETCHES = 2;
+
+/**
+ * Plan the stretches of one drag in order, each on the roads the earlier ones leave behind. That is
+ * what lets one drag cross the same road twice, cross itself (a loop) or close into a ring. The steps
+ * are then folded into a single change, so the drag is still one price and one undo.
+ */
+function planPieces(
+  world: TerrainWorld,
+  type: RoadType,
+  ends: TileCoord[],
+  firstSnap: RoadSnap,
+  pieces: DragPiece[],
+  options: RoadPlanOptions,
+  line: DesignLine | null,
+  side: RoadSide,
+): { plans: RoadPlan[]; change: RoadChange; result: TerrainWorld } {
+  const scratch = scratchWorld(world);
+  const net = scratch.roads;
+  const crossings = crossingsOf(world, pieces.map((piece) => ({ line: piece.line, widthCells: type.widthCells })));
+  const plans: RoadPlan[] = [];
+  const steps: RoadChange[] = [];
+  const own: string[][] = [];
+  let from = firstSnap;
+  const queue = [...pieces];
+  // A road end is joined once: two loose ends side by side must not send the drag back and forth between them.
+  const joinedEnds = new Set<string>();
+  while (queue.length > 0) {
+    let piece = queue.shift() as DragPiece;
+    const recent = new Set(own.slice(-OWN_STRETCHES).flat());
+    // A stretch that brushes past a road's end joins it there, so the part up to it is new road and the
+    // part after it can run on along the road that is already there.
+    const brushed = piece.rounded || pieces.length === 1 || line ? null : brushedEnd(scratch, piece.line, recent, joinedEnds);
+    if (brushed) {
+      joinedEnds.add(brushed.node.id);
+      const { node, t } = brushed;
+      const { line: whole, snapEnd } = piece;
+      queue.unshift({ line: { a: node, b: whole.b, mid: stretchMid(whole, t, 1) }, snapEnd });
+      piece = { line: { a: whole.a, b: node, mid: stretchMid(whole, 0, t) }, snapEnd: (at) => nodeSnap(at, node) };
+    }
+    const to = piece.snapEnd(scratch, recent);
+    // Two joints that snapped to one road point leave nothing to build between them.
+    if (to.nodeId && to.nodeId === from.nodeId && Math.hypot(piece.line.a.x - piece.line.b.x, piece.line.a.z - piece.line.b.z) > 0.5 && pieces.length > 1) continue;
+    // Roads that leave a joint at a flat angle share cells for a while, like two that cross at one.
+    if (to.kind !== 'free') crossings.push({ at: { x: to.x, z: to.z }, reach: CELL_METERS * FLAT_REACH_CELLS });
+    const plan = planBetween(scratch, type, from, to, ends, { ...options, money: null }, {
+      ...(piece.line.mid ? { mid: movedMid(piece.line.mid, piece.line, from, to) } : {}),
+      ...(piece.rounded ? { rounded: true } : {}),
+      part: pieces.length > 1,
+      crossings,
+      ownEdges: recent,
+      ...betweenDesign(line, from, to, side),
+    });
+    plans.push(plan);
+    own.push(plan.newEdgeIds ?? []);
+    if (plan.change) {
+      net.apply(plan.change);
+      steps.push(plan.change);
+    }
+    // The next stretch starts where this one ended: on its node when it was built.
+    let joint: RoadNode | undefined;
+    for (const id of plan.newEdgeIds ?? []) {
+      const edge = net.edges.get(id);
+      for (const nodeId of edge ? [edge.from, edge.to] : []) {
+        const node = net.nodes.get(nodeId);
+        if (node && Math.hypot(node.x - to.x, node.z - to.z) < 0.5) joint = node;
+      }
+    }
+    from = joint ? nodeSnap(scratch, joint) : to;
+  }
+  return { plans, change: foldChanges(steps), result: scratch };
+}
+
+/** Several edits made one after the other, as the one edit that has the same result. */
+function foldChanges(steps: RoadChange[]): RoadChange {
+  const addNodes = new Map<string, RoadNode>();
+  const addEdges = new Map<string, RoadEdge>();
+  const removeEdges = new Map<string, RoadEdge>();
+  for (const step of steps) {
+    for (const edge of step.removeEdges) {
+      // An edge an earlier step made and this one cuts was never on the map.
+      if (!addEdges.delete(edge.id)) removeEdges.set(edge.id, edge);
+    }
+    for (const node of step.addNodes) addNodes.set(node.id, node);
+    for (const edge of step.addEdges) addEdges.set(edge.id, edge);
+  }
+  return { addNodes: [...addNodes.values()], removeNodes: [], addEdges: [...addEdges.values()], removeEdges: [...removeEdges.values()] };
 }
 
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, z: a.z - b.z });
@@ -1670,19 +1942,19 @@ function planLegs(
 ): RoadPlan {
   const type = roadType(typeId) as RoadType;
   const ends = [start, end];
-  if (snapPoint(world, corner).kind === 'side') {
-    // The corner lands on the side of a road: that is a junction, so the legs run straight to it
-    // (no rounding at the corner) and each leg cuts the road there (step C-2.3). Both legs cut at
-    // the same point; combinePlans merges the junction into one node.
-    const cornerSnap = snapAtPoint(world, corner, tileCentre(corner));
-    const startSnap = snapPoint(world, start);
-    const endSnap = snapPoint(world, end);
-    const plans: RoadPlan[] = [
-      planBetween(world, type, startSnap, cornerSnap, ends, options, betweenDesign(line, startSnap, cornerSnap, side)),
-      planBetween(world, type, cornerSnap, endSnap, ends, options, betweenDesign(line, cornerSnap, endSnap, side)),
+  const snapTile = (tile: TileCoord) => (at: TerrainWorld, skip: ReadonlySet<string>) => snapAtPoint(at, tile, tileCentre(tile), skip);
+  /** Both legs run straight into the corner, with no rounding. */
+  const squareLegs = (): RoadPlan => {
+    const pieces: DragPiece[] = [
+      { line: { a: tileCentre(start), b: tileCentre(corner), mid: null }, snapEnd: snapTile(corner) },
+      { line: { a: tileCentre(corner), b: tileCentre(end), mid: null }, snapEnd: snapTile(end) },
     ];
-    return withDesign(combinePlans(world, typeId, plans, options, undefined, [legLength(start, corner), legLength(corner, end)]), line, plans, side);
-  }
+    const { plans, change } = planPieces(world, type, ends, snapPoint(world, start), pieces, options, line, side);
+    return withDesign(combinePlans(world, typeId, plans, options, change, undefined, [legLength(start, corner), legLength(corner, end)]), line, plans, side);
+  };
+  // The corner lands on the side of a road: that is a junction, so the legs run straight to it and
+  // cut the road there (step C-2.3).
+  if (snapPoint(world, corner).kind === 'side') return squareLegs();
   const S = tileCentre(start);
   const C = tileCentre(corner);
   const E = tileCentre(end);
@@ -1694,48 +1966,32 @@ function planLegs(
   // 2026-11-16: "why there is a circle at the end"). Those two legs run straight into the corner
   // instead, and the join patch fills the corner square, the way it already does when the corner
   // lands on a road.
-  if (d < type.widthCells * CELL_METERS) {
-    const tightCorner = snapAtPoint(world, corner, tileCentre(corner));
-    const tightStart = snapPoint(world, start);
-    const tightEnd = snapPoint(world, end);
-    const tightPlans: RoadPlan[] = [
-      planBetween(world, type, tightStart, tightCorner, ends, options, betweenDesign(line, tightStart, tightCorner, side)),
-      planBetween(world, type, tightCorner, tightEnd, ends, options, betweenDesign(line, tightCorner, tightEnd, side)),
-    ];
-    return withDesign(
-      combinePlans(world, typeId, tightPlans, options, undefined, [legLength(start, corner), legLength(corner, end)]),
-      line,
-      tightPlans,
-      side,
-    );
-  }
+  if (d < type.widthCells * CELL_METERS) return squareLegs();
   const u1 = unit(sub(S, C));
   const u2 = unit(sub(E, C));
   const t1: Pt = { x: C.x + u1.x * d, z: C.z + u1.z * d };
   const t2: Pt = { x: C.x + u2.x * d, z: C.z + u2.z * d };
   const toTile = (point: Pt): TileCoord => ({ x: Math.floor(point.x / CELL_METERS), z: Math.floor(point.z / CELL_METERS) });
-  const startSnap = snapPoint(world, start);
-  const endSnap = snapPoint(world, end);
   const stub1 = leg1 - d >= 1;
   const stub2 = leg2 - d >= 1;
-  const arcStart = stub1 ? snapAtPoint(world, toTile(t1), t1) : startSnap;
-  const arcEnd = stub2 ? snapAtPoint(world, toTile(t2), t2) : endSnap;
   // The middle of the corner arc: the point on the circle nearest the corner.
   const bend = { x: u1.x + u2.x, z: u1.z + u2.z };
   const k = d - d / Math.SQRT2;
   const mid: Pt = { x: C.x + bend.x * k, z: C.z + bend.z * k };
-  const plans: RoadPlan[] = [];
-  if (stub1) plans.push(planBetween(world, type, startSnap, arcStart, ends, options, betweenDesign(line, startSnap, arcStart, side)));
-  plans.push(planBetween(world, type, arcStart, arcEnd, ends, options, { mid, rounded: true, ...betweenDesign(line, arcStart, arcEnd, side) }));
-  if (stub2) plans.push(planBetween(world, type, arcEnd, endSnap, ends, options, betweenDesign(line, arcEnd, endSnap, side)));
-    return withDesign(combinePlans(world, typeId, plans, options, { turnDegrees: 90, radius: d }, [leg1, leg2]), line, plans, side);
+  const snapBend = (point: Pt) => (at: TerrainWorld, skip: ReadonlySet<string>) => snapAtPoint(at, toTile(point), point, skip);
+  const pieces: DragPiece[] = [];
+  if (stub1) pieces.push({ line: { a: S, b: t1, mid: null }, snapEnd: snapBend(t1) });
+  pieces.push({ line: { a: stub1 ? t1 : S, b: stub2 ? t2 : E, mid }, rounded: true, snapEnd: stub2 ? snapBend(t2) : snapTile(end) });
+  if (stub2) pieces.push({ line: { a: t2, b: E, mid: null }, snapEnd: snapTile(end) });
+  const { plans, change } = planPieces(world, type, ends, snapPoint(world, start), pieces, options, line, side);
+  return withDesign(combinePlans(world, typeId, plans, options, change, { turnDegrees: 90, radius: d }, [leg1, leg2]), line, plans, side);
 }
 
 /**
  * Rules for a pencil road: the trail the pointer left, smoothed and fitted into a chain of short
  * straights and three-point arcs. Each fitted stretch is planned with the same rules as a straight
  * road or an arc (`planBetween`), then the stretches are joined into one road: one price, one undo
- * step. A trail that runs into itself is refused as `msg.roads.invalidShape`.
+ * step. A trail that crosses itself makes a junction there, and one that comes back to its start closes.
  */
 export function planPencil(
   world: TerrainWorld,
@@ -1754,7 +2010,7 @@ export function planPencil(
   if (trail.some((tile) => !world.inBounds(tile.x, tile.z))) {
     return refuse(typeId, trail.filter((tile) => world.inBounds(tile.x, tile.z)), 'msg.place.outOfBounds');
   }
-  const fit = fitPencilTrail(trail.map(tileCentre), ROAD_PENCIL, roadsData.minLengthMeters);
+  const fit = fitPencilTrail(trail.map(tileCentre), ROAD_PENCIL, roadsData.minLengthMeters, type.minRadiusMeters);
   if (fit.pieces.length === 0) return refuse(typeId, ends, 'msg.roads.tooShort', undefined, { lengthMeters: 0 });
 
   const free = (point: Pt): RoadSnap => ({ kind: 'free', x: point.x, z: point.z, reachEdges: [] });
@@ -1763,30 +2019,33 @@ export function planPencil(
   // A joint cuts the road it crosses only when it really lies on the road line (within half a cell):
   // a trail running beside a road stays free instead of picking up a junction at every joint.
   const jointReach = roadsData.cellMeters / 2;
-  const jointSnap = (point: Pt): RoadSnap => {
+  const jointSnap = (world: TerrainWorld, point: Pt, skip: ReadonlySet<string>): RoadSnap => {
     const tile = { x: Math.floor(point.x / roadsData.cellMeters), z: Math.floor(point.z / roadsData.cellMeters) };
     for (const id of world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z))) {
       const edge = world.roads.edges.get(id);
       const from = edge && world.roads.nodes.get(edge.from);
       const to = edge && world.roads.nodes.get(edge.to);
-      if (!edge || !from || !to || edge.curve) continue;
+      if (!edge || !from || !to || skip.has(id) || edge.structure) continue;
       for (const node of [from, to]) {
         if (node && Math.hypot(node.x - point.x, node.z - point.z) <= jointReach) return nodeSnap(world, node);
       }
-      const hit = distanceToSegment(point.x, point.z, from.x, from.z, to.x, to.z);
+      const hit = nearestOnLine(edgeLine(edge, from, to), point);
       if (hit.distance <= jointReach) return { kind: 'side', x: hit.x, z: hit.z, edgeId: edge.id, reachEdges: [edge.id] };
     }
     return free(point);
   };
-  const plans: RoadPlan[] = fit.pieces.map((piece, index) => {
-    // The two ends of the trail join whatever road is under them; a joint that lies on a road cuts
-    // it and makes a junction there (step C-2.3), and the pieces that meet share the junction node.
-    const from = index === 0 ? snapAtPoint(world, firstTile, piece.from) : jointSnap(piece.from);
-    const to = index === fit.pieces.length - 1 ? snapAtPoint(world, lastTile, piece.to) : jointSnap(piece.to);
-    const plan = planBetween(world, type, from, to, ends, options, {
-      ...(piece.mid ? { mid: piece.mid } : {}),
-      ...betweenDesign(line, from, to, side),
-    });
+  // The two ends of the trail join whatever road is under them; a joint that lies on a road cuts it and
+  // makes a junction there (step C-2.3).
+  const last = fit.pieces.length - 1;
+  const offGround = (point: Pt): boolean =>
+    line !== null && Math.abs(line.heightAt(point) - world.heightAt(point.x / CELL_METERS, point.z / CELL_METERS)) >= VIADUCT_RULES.minHeightMeters;
+  const pieces: DragPiece[] = fit.pieces.map((piece, index) => ({
+    line: { a: piece.from, b: piece.to, mid: piece.mid },
+    // A joint held above the ground, or dug under it, has no road to snap to: it is over or under it.
+    snapEnd: (at, skip) => (index === last ? snapAtPoint(at, lastTile, piece.to, skip) : offGround(piece.to) ? free(piece.to) : jointSnap(at, piece.to, skip)),
+  }));
+  const planned = planPieces(world, type, ends, snapAtPoint(world, firstTile, fit.pieces[0].from), pieces, options, line, side);
+  const plans = planned.plans.map((plan) => {
     // A bend too tight is the fault of that stretch, so only its cells turn red.
     const inTheBend = plan.reasonKey === 'msg.roads.tooSharp' || plan.reasonKey === 'msg.roads.invalidShape';
     return !plan.allowed && inTheBend && !plan.badTiles ? { ...plan, badTiles: plan.tiles } : plan;
@@ -1800,19 +2059,8 @@ export function planPencil(
   const estimate = wholeCoins(rawPrice(world, type, fittedLength, 0, [], options.mode));
   const cost = plans.reduce((sum, plan) => sum + plan.cost, 0) || estimate;
 
-  const crossing = firstTrailCrossing(fit.pieces);
-  if (crossing) {
-    const point = { x: Math.floor(crossing.x / CELL_METERS), z: Math.floor(crossing.z / CELL_METERS) };
-    return refuse(typeId, tiles, 'msg.roads.invalidShape', undefined, {
-      lengthMeters,
-      cost,
-      badTiles: world.inBounds(point.x, point.z) ? [point] : undefined,
-      curve,
-    });
-  }
-
   // A trail that bends tighter than this road can turn is refused, and the tight bend is the red cell.
-  const bend = trailTightestBend(trail.map(tileCentre), ROAD_PENCIL);
+  const bend = trailTightestBend(trail.map(tileCentre), ROAD_PENCIL, type.minRadiusMeters);
   if (bend.at && bend.radius < type.minRadiusMeters) {
     const point = { x: Math.floor(bend.at.x / CELL_METERS), z: Math.floor(bend.at.z / CELL_METERS) };
     return refuse(typeId, tiles, 'msg.roads.tooSharp', { radius: Math.ceil(type.minRadiusMeters) }, {
@@ -1822,7 +2070,7 @@ export function planPencil(
       curve: { turnDegrees: curve?.turnDegrees ?? 0, radius: bend.radius },
     });
   }
-  return withDesign(combinePlans(world, typeId, plans, options, curve, []), line, plans, side);
+  return withDesign(combinePlans(world, typeId, plans, options, planned.change, curve, []), line, plans, side);
 }
 
 /** How many tiles of a drawn trail say which way its end is heading. */
@@ -1831,7 +2079,7 @@ const HEADING_TILES = 3;
 /**
  * The road cell just past a drag's end, when that end sits on empty ground right beside a road and the
  * drag heads square at it. The two bands touch on screen, so the player means a junction. Only a
- * straight road crossed at more than 45 degrees counts: a parallel street next door stays its own road.
+ * road crossed at more than 45 degrees counts: a parallel street next door stays its own road.
  */
 function besideRoad(world: TerrainWorld, tile: TileCoord, dx: number, dz: number): TileCoord | null {
   if (!world.inBounds(tile.x, tile.z) || world.roads.edgesAtCell(world.cellIndex(tile.x, tile.z)).length > 0) return null;
@@ -1841,9 +2089,10 @@ function besideRoad(world: TerrainWorld, tile: TileCoord, dx: number, dz: number
     const edge = world.roads.edges.get(id);
     const from = edge && world.roads.nodes.get(edge.from);
     const to = edge && world.roads.nodes.get(edge.to);
-    if (!edge || !from || !to || edge.curve || edge.structure) return false;
-    const length = Math.hypot(to.x - from.x, to.z - from.z) || 1;
-    return Math.abs(((to.x - from.x) * dx + (to.z - from.z) * dz) / length) < Math.SQRT1_2;
+    if (!edge || !from || !to || edge.structure) return false;
+    const other = edgeLine(edge, from, to);
+    const along = directionAlong(other, nearestOnLine(other, tileCentre(next)).t);
+    return Math.abs(along.x * dx + along.z * dz) < Math.SQRT1_2;
   });
   return crosses ? next : null;
 }
@@ -1894,7 +2143,143 @@ export function planRoadShape(
       if (joined.allowed) return joined;
     }
   }
-  return planDrawnShape(world, typeId, startTile, endTile, options);
+  const drawnPlan = planDrawnShape(world, typeId, startTile, endTile, options);
+  if (drawnPlan.allowed || !MERGE_REASONS.has(drawnPlan.reasonKey ?? '')) return drawnPlan;
+  return planMerged(world, typeId, startTile, endTile, options) ?? drawnPlan;
+}
+
+/** The refusals a bent route can solve: too flat, too close, or running over a road beside the crossing. */
+const MERGE_REASONS = new Set(['msg.roads.angleTooTight', 'msg.roads.junctionTooClose', 'msg.roads.crossingLater']);
+
+/** The drag as the player drew it, before any road pulls on it. */
+function drawnLines(type: RoadType, startTile: TileCoord, endTile: TileCoord, options: RoadShapeOptions): RoadLine[] {
+  const start = tileCentre(startTile);
+  const end = tileCentre(options.snapAngle && options.shape !== 'arc' ? snapAngleTile(startTile, endTile) : endTile);
+  if (options.shape === 'curve') {
+    const trail = options.trail && options.trail.length > 1 ? options.trail : [startTile, endTile];
+    const fit = fitPencilTrail(trail.map(tileCentre), ROAD_PENCIL, roadsData.minLengthMeters, type.minRadiusMeters);
+    return fit.pieces.map((piece) => ({ a: piece.from, b: piece.to, mid: piece.mid }));
+  }
+  if (options.shape === 'arc' && options.arcMid) return [{ a: start, b: end, mid: tileCentre(options.arcMid) }];
+  const corner = options.shape === 'straight' && !options.snapAngle ? cornerTile(startTile, endTile) : null;
+  if (!corner) return [{ a: start, b: end, mid: null }];
+  return [
+    { a: start, b: tileCentre(corner), mid: null },
+    { a: tileCentre(corner), b: end, mid: null },
+  ];
+}
+
+/**
+ * A drag refused for a crossing that is too close to a junction or too flat, bent so that it goes through
+ * one shared junction instead (owner decision 2026-12-27, `roadMerge.ts`). Every rule still applies to the
+ * bent road; null when no bend passes them, and the drag then keeps its own refusal.
+ */
+function planMerged(world: TerrainWorld, typeId: string, startTile: TileCoord, endTile: TileCoord, options: RoadPlanOptions & RoadShapeOptions): RoadPlan | null {
+  const type = roadType(typeId);
+  if (!type) return null;
+  const lastTile = options.snapAngle && options.shape !== 'arc' ? snapAngleTile(startTile, endTile) : endTile;
+  const lines = drawnLines(type, startTile, endTile, options);
+  if (lines.length === 0 || !world.inBounds(lastTile.x, lastTile.z)) return null;
+  // An arc picked nearly in line, with its middle beyond its end, runs round a circle bigger than the map.
+  if (lines.some((line) => lineLength(line) > world.size * CELL_METERS * 4)) return null;
+  const targetOf = (snap: RoadSnap): MergeTarget | null => (snap.kind === 'free' ? null : { at: { x: snap.x, z: snap.z }, nodeId: snap.nodeId ?? null });
+  const firstSnap = snapPoint(world, startTile);
+  const cells = lines.flatMap((line) => shapeCells(world.size, line.a, line.b, line.mid, 1).cells);
+  const routes = mergeRoutes(world, {
+    lines,
+    // The roads one step further on count too: the junction a crossing belongs to is an end of the road it cuts.
+    edges: withNeighbours(world, edgesNear(world, cells)),
+    start: targetOf(firstSnap),
+    end: targetOf(snapPoint(world, lastTile)),
+    widthMeters: type.widthCells * CELL_METERS,
+    widthOf: (edge) => (roadType(edge.typeId)?.widthCells ?? 1) * CELL_METERS,
+    minRadiusMeters: type.minRadiusMeters,
+  });
+  const design = designLine(world, tileCentre(startTile), tileCentre(lastTile), options);
+  const side = options.side ?? 'auto';
+  for (const route of routes) {
+    const last = route.pieces.length - 1;
+    const pieces: DragPiece[] = route.pieces.map(({ line, target }, index) => ({
+      line,
+      snapEnd: (at, skip) => {
+        if (target) return snapToTarget(at, target);
+        return index === last ? snapAtPoint(at, lastTile, line.b, skip) : { kind: 'free', x: line.b.x, z: line.b.z, reachEdges: [] };
+      },
+    }));
+    const from = route.start ? snapToTarget(world, route.start) : firstSnap;
+    const { plans, change, result } = planPieces(world, type, [startTile, lastTile], from, pieces, options, design, side);
+    const plan = withDesign(combinePlans(world, typeId, plans, options, change, undefined, []), design, plans, side);
+    // A road the city cannot pay for yet is still the road it would get.
+    const works = (plan.allowed && !plan.noop) || plan.reasonKey === 'msg.money.notEnough' || plan.reasonKey === 'msg.money.inTheRed';
+    if (works && keepsLimits(world, result, type, plans.flatMap((one) => one.newEdgeIds ?? []))) return { ...plan, merged: true };
+  }
+  return null;
+}
+
+/**
+ * The approved limits, measured on the roads a bent drag would leave behind: junction spacing, the angle
+ * between arms and the bend radius. Each stretch was checked as it was planned; this looks at the whole.
+ */
+function keepsLimits(before: TerrainWorld, after: TerrainWorld, type: RoadType, newEdgeIds: string[]): boolean {
+  const net = after.roads;
+  const added = newEdgeIds.map((id) => net.edges.get(id)).filter((edge): edge is RoadEdge => edge !== undefined);
+  for (const edge of added) {
+    const [a, b] = [net.nodes.get(edge.from), net.nodes.get(edge.to)];
+    const arc = a && b && edge.curve ? arcThrough(a, { x: edge.curve.cx, z: edge.curve.cz }, b) : null;
+    if (arc && arc.radius < type.minRadiusMeters - 0.01) return false;
+  }
+  const touched = nodesOf(after, added);
+  const near = nodesOf(after, edgesNear(after, touched.flatMap((node) => cellsAround(after, node, JUNCTION_RULES.minSpacingMeters))));
+  for (const node of touched) {
+    if (!isJunctionNode(after, node.id)) continue;
+    const wasJunction = before.roads.nodes.has(node.id) && isJunctionNode(before, node.id);
+    for (const other of near) {
+      if (other.id === node.id || !isJunctionNode(after, other.id)) continue;
+      if (Math.hypot(other.x - node.x, other.z - node.z) >= JUNCTION_RULES.minSpacingMeters) continue;
+      if (!wasJunction || !before.roads.nodes.has(other.id) || !isJunctionNode(before, other.id)) return false;
+    }
+    const arms = net.edgesAtNode(node.id).map((edge) => ({ edge, direction: armDirection(after, node, edge, true) }));
+    for (const one of arms) {
+      if (!added.includes(one.edge)) continue;
+      for (const two of arms) {
+        if (one !== two && one.direction && two.direction && angleBetween(one.direction, two.direction) < JUNCTION_RULES.minArmAngleDeg) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Every map cell within `reach` metres of a point (as a square). */
+function cellsAround(world: TerrainWorld, point: Pt, reach: number): TileCoord[] {
+  const centre = cellAt(world, point);
+  const span = Math.ceil(reach / CELL_METERS);
+  const cells: TileCoord[] = [];
+  for (let z = centre.z - span; z <= centre.z + span; z += 1) for (let x = centre.x - span; x <= centre.x + span; x += 1) if (world.inBounds(x, z)) cells.push({ x, z });
+  return cells;
+}
+
+/** These roads and every road that shares an end with one of them. */
+function withNeighbours(world: TerrainWorld, edges: RoadEdge[]): RoadEdge[] {
+  const all = new Map(edges.map((edge) => [edge.id, edge]));
+  for (const node of nodesOf(world, edges)) for (const edge of world.roads.edgesAtNode(node.id)) all.set(edge.id, edge);
+  return [...all.values()];
+}
+
+/** The road point a bent route goes through: the one that is there, or the side of the road under it. */
+function snapToTarget(world: TerrainWorld, target: MergeTarget): RoadSnap {
+  const node = target.nodeId ? world.roads.nodes.get(target.nodeId) : undefined;
+  if (node) return nodeSnap(world, node);
+  const cell = cellAt(world, target.at);
+  for (const edge of edgesNear(world, [cell])) {
+    const from = world.roads.nodes.get(edge.from);
+    const to = world.roads.nodes.get(edge.to);
+    if (!from || !to || edge.structure) continue;
+    for (const end of [from, to]) if (Math.hypot(end.x - target.at.x, end.z - target.at.z) < 0.5) return nodeSnap(world, end);
+    if (nearestOnLine(edgeLine(edge, from, to), target.at).distance < 0.5) {
+      return { kind: 'side', x: target.at.x, z: target.at.z, edgeId: edge.id, reachEdges: [edge.id] };
+    }
+  }
+  return { kind: 'free', x: target.at.x, z: target.at.z, reachEdges: [] };
 }
 
 function planDrawnShape(

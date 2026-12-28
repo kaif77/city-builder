@@ -795,7 +795,7 @@
     "toolNotReady": "This tool arrives in a later update.",
     "roads": {
       "tooShort": "That road is too short.",
-      "crossingLater": "A road is in the way. Roads this shape can't cross another road yet — try a straight crossing.",
+      "crossingLater": "A road runs too close beside this one. Cross it more squarely, or leave a tile between them.",
       "tooSteep": "Too steep for this road. Try a gentler route, a viaduct or a tunnel.",
       "tooSharp": "That bend is too tight for this road. It needs a turn at least {radius} m wide.",
       "invalidShape": "That curve folds back on itself. Pull the ends apart or flatten the bend.",

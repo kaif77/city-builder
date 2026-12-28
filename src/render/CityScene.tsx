@@ -15,6 +15,7 @@ import { weatherEffectsOf, weatherOf, type WeatherId } from '../engine/weather';
 import { emptyMotion } from './buildingModels';
 import { CityMotion, type FootprintBox } from './cityMotion';
 import { CrowdMesh } from './crowdMesh';
+import { SignalMesh } from './signalMesh';
 import { ReachRing, type ReachCell } from './reachRing';
 import { buildRoadMesh } from './roadMesh';
 import { buildZoneMesh } from './zoneMesh';
@@ -1233,6 +1234,7 @@ export function CityScene(props: Props) {
     // mesh, plus shared instanced wheels and lights: 1,000 vehicles still cost a handful of draws.
     // The simulation is real seconds, not game minutes: a jam looks jammed at any speed.
     const vehicleSim = createVehicleSim();
+    const signals = new SignalMesh(scene, shadows);
     const maxVehicles = Math.max(1, VEHICLE_RULES.nearCap);
     const vehicleBodyMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 });
     const vehicleGlassMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.4 });
@@ -1338,6 +1340,9 @@ export function CityScene(props: Props) {
         // The trim's own tints are the paint: the instance colour only leaves them alone.
         vehicleColor.setHex(0xffffff);
         entry.trim?.setColorAt(index, vehicleColor);
+        // Brake lights: the red of the tail lamps is turned up (the lamps in front hardly change).
+        vehicleColor.setRGB(pose.braking ? 2.6 : 0.7, 1, 1);
+        entry.lights.setColorAt(index, vehicleColor);
         // Four wheels, round whatever the body size.
         const radius = (0.18 * pose.height + 0.05) * grow;
         vehicleScale.set(0.3 * grow, radius, radius);
@@ -1363,6 +1368,8 @@ export function CityScene(props: Props) {
       vehicleWheels.count = wheels;
       vehicleWheels.instanceMatrix.needsUpdate = true;
       if (poses.length > 0) needsDraw = true;
+      const placed = signals.update(world, vehicleSim.time, (x, z, out) => out.set(x - half, groundAtScene(x - half, z - half) + 0.1, z - half));
+      if (placed) needsDraw = true;
     };
 
     const rebuildChunk = (index: number) => {
@@ -2468,6 +2475,8 @@ export function CityScene(props: Props) {
       rig,
       /** How many cars and buses are on screen (browser tests, and the developer panel one day). */
       vehicles: () => vehicleTotals(vehicleSim),
+      cars: () => vehicleSim.vehicles.map((car) => ({ id: car.id, x: car.x, z: car.z, speed: car.speed, lane: car.lane, node: car.link.to.id, edge: car.link.edgeId, crossing: car.crossing?.node.id ?? null })),
+      signals: () => signals.states(vehicleSim.time),
       /** Which junction sits on a cell (browser tests of the control card). */
       junctionAt: (cx: number, cz: number) => {
         const nodeId = junctionAtCell(world, world.cellIndex(cx, cz));
@@ -2772,6 +2781,7 @@ export function CityScene(props: Props) {
       cones.dispose();
       rounds.dispose();
       vehicleAllMeshes.forEach((mesh) => mesh.dispose());
+      signals.dispose();
       vehicleGeos.forEach((geo) => geo.dispose());
       [vehicleBodyMat, vehicleGlassMat, vehicleDetailMat, vehicleLightMat].forEach((mat) => mat.dispose());
       hatch.dispose();

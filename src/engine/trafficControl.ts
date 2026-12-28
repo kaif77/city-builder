@@ -182,7 +182,6 @@ export function controlCommand(
   options: ControlOptions = {},
 ): Command {
   const before = controlsOf(world).map((row) => ({ ...row }));
-  const beforeVersion = world.trafficControlVersion ?? 0;
   const mode = options.mode ?? world.meta.mode;
   const previous = before.find((row) => row.nodeId === nodeId && row.edgeId === edgeId) ?? null;
   const base = next ? controlCost(next) : previous ? controlCost(previous.control) : 0;
@@ -208,7 +207,8 @@ export function controlCommand(
     undo: () => {
       world.trafficControls = before.map((row) => ({ ...row }));
       pay(-1);
-      world.trafficControlVersion = beforeVersion + 1;
+      // A new number, never the one the city had with the control: caches would keep the old picture.
+      widget(world);
     },
   };
 }

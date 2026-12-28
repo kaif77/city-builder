@@ -113,5 +113,6 @@ replaced or altered by this phase. Building thumbnails under `public/thumbs/` st
 phase baked from those models.
 | Landmark cards wired to their models (2026-11-20): Founders' Monument, Clock Dome Courthouse, Rail Depot, Marquee Theater (Hometown Stadium was already mapped) | `src/data/cardModels.json`, `src/render/landmarkMesh.ts`, thumbs `public/thumbs/{monument,courthouse,depot,theater}.png` | Models approved 2026-11-14 (already listed above); thumbnails baked from them by `scripts/gen-thumbs.mjs` | Ours (4BEX) | No new art; the old box shapes stay in `landmarkMesh.ts` only as a fallback. |
 | Walker character (four looks) | `src/render/exploreMesh.ts`, `src/data/explore.json` | Ours (4BEX) | Boxes and spheres built in code, coloured from our own hex values. No model or texture files. |
+| Traffic lights (post, head, three lamps) | `src/render/signalMesh.ts` | Ours (4BEX) | Plain cylinders and a box, instanced. |
 | Player car (six cars) | `src/render/exploreMesh.ts` | Ours (4BEX) | The same drawn vehicle bodies the traffic uses (`vehicleMesh.ts`) with a colour choice. |
 | Footsteps and engine sounds | `src/audio/effects.ts` | Ours (4BEX) | Short oscillator tones built at play time; no sample files. |

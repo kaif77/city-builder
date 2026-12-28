@@ -29,10 +29,13 @@ Where roads meet, the game builds a correct junction automatically: kerbs, cross
 
 ## 3. Validation
 
+> **OWNER DECISION 2026-12-27:** a crossing that breaks one of the first two rows is first bent into **one shared junction**
+> (roads.md §17). It is refused only when no bend passes all the rules.
+
 | Blocked case | Message key → English |
 | --- | --- |
-| Arms meet at < 20° | `msg.roads.angleTooTight` → "Roads meet at too narrow an angle." |
-| Junction < 16 m from another | `msg.roads.junctionTooClose` → "Too close to another junction." |
+| Arms meet at < 20°, and no bend can fix it | `msg.roads.angleTooTight` → "Roads meet at too narrow an angle." |
+| Junction < 16 m from another, and no bend can fix it | `msg.roads.junctionTooClose` → "Too close to another junction." |
 | More than 6 arms | `msg.junctions.tooManyArms` → "Too many roads meet here (6 max)." |
 | Roundabout does not fit (buildings or steep ground) | `msg.junctions.roundaboutNoRoom` → "No room for a {size} roundabout here." |
 | Roundabout on a highway | `msg.junctions.roundaboutHighway` → "Highways can't have roundabouts." |
@@ -59,6 +62,10 @@ Roundabout button on the road toolbar, then click a junction; size chosen in the
 
 ## 6. Feedback
 Hover highlights the junction; ghost roundabout shows the footprint; signals show red/green; traffic layer shows queues.
+
+> **Built 2026-12-28:** lights stand at the kerb of each signalled arm and change on the 30 s cycle (green, 2.5 s amber,
+> 1.5 s all red, PROPOSED); red is on top, green at the bottom, so shape and colour both tell. Cars stop, queue and take
+> turns (`src/engine/laneNet.ts`, `vehicles.ts`). Stop and give-way signs are obeyed but **not drawn yet**.
 
 ## 7. Effects on other systems
 Traffic capacity and delays ([traffic](traffic.md)); pedestrians cross at crosswalks; noise slightly higher at signals.

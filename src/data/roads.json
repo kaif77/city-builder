@@ -13,11 +13,19 @@
     "typeId": "street"
   },
   "gradeSampleMeters": 8,
+  "merge": {
+    "_note": "How a drag bends into one junction when a crossing is too close or too flat (owner decision 2026-12-27; the numbers are PROPOSED). anglesDeg: the angles it tries to turn in at. clearWidths: how far from the road it keeps until it turns in, in road widths. absorbMeters: a second crossing this near the shared junction joins it too. roundMeters: how gently the bend is rounded.",
+    "anglesDeg": [30, 45],
+    "clearWidths": [1.5, 1, 2.5],
+    "absorbMeters": 40,
+    "roundMeters": 24
+  },
   "pencil": {
     "pointSpacingMeters": 8,
-    "smoothPasses": 2,
+    "smoothPasses": 6,
     "toleranceMeters": 2,
     "maxPieceMeters": 96,
+    "roundMeters": 24,
     "maxTrailPoints": 512
   },
   "slopeCost": [

@@ -1,5 +1,32 @@
 # Progress
 
+**2026-12-28 — Cars stop, queue, use every lane and obey changing lights (Claude Opus 5.6).**
+New: `src/engine/laneNet.ts`, `junctionArms.ts`, `laneLook.ts`, `src/render/signalMesh.ts`; `vehicles.ts` rewritten for driving.
+Tests: `src/engine/driving.test.ts`, `tests/e2e/traffic-lights.spec.ts`. Choices: `docs/DECISIONS.md` (2026-12-28).
+**Verified on the finished code:** lint, `tsc -b`, build, all unit and speed tests. Full browser run, four at a time: 219 passed,
+18 skipped, 16 failed. Run one at a time, 15 of the 16 pass; they need a free computer (`--workers=1`). One fails every
+time and did before this work: "people walk the pavements near the camera" (`improvement-plan.spec.ts:127`).
+1,000 cars cost about 0.35 ms a frame, and frame time with few cars is unchanged.
+**Known limits:** stop and give-way signs are obeyed but not drawn; people do not use the crossings yet; cars leaving a
+roundabout can brush for a moment; bodies of long trucks stay rigid in tight turns.
+
+**2026-12-28 — Studied traffic, people and mixed roads in cityrt.com (Claude Opus 5.6). No game code changed.**
+Comparison and five ideas, best first: `docs/reviews/traffic-life-vs-reference.md`. Nothing from it is approved to build yet.
+
+**2026-12-27 — Unusual roads work: bends cross, lines weave, loops and rings close (Claude Opus 5.6).**
+Both games were played on one map each and compared in `docs/reviews/roads-unusual-vs-reference.md`; choices in
+`docs/DECISIONS.md`. Tests: `src/engine/roadUnusual.test.ts`, `tests/e2e/roads-unusual.spec.ts`.
+**Verified on the finished code:** lint, `tsc -b` and the build clean; all unit and speed tests. Full browser run with three at
+a time on a busy computer: 219 passed, 18 skipped, 15 failed. Run again one at a time, 13 of the 15 pass, though "wrong-zone" and the
+P-3.6 hunt are unsteady (wrong-zone fails now and then on the committed version too). Two fail every time, **also without these
+changes**: "people walk the pavements near the camera" (`improvement-plan.spec.ts:127`) and "Fill zones a whole closed block"
+(`phase3.spec.ts:277`).
+**Then: close and flat crossings merge into one junction** (owner decision, same day): `src/engine/roadMerge.ts`, tests
+`roadMerge.test.ts` (with a random check over 120 maps) and a second case in `roads-unusual.spec.ts`. The random check also
+found and fixed a freeze: a pencil line past two loose road ends 2 to 4 m apart never finished planning.
+**Known limits:** two circles that only just touch are refused at some sizes; a highway needs more room than most flat
+crossings leave; hairpins and a 7th arm are refused by rule.
+
 **2026-12-27 — All 34 points of the improvement plan are built (Claude Opus 5.6). Committed locally, not pushed.**
 One-tile road extension, homes demand that listens to unemployment, the "Now open" card, people on pavements, the reach
 glow and a shorter Services panel. Choices: `docs/DECISIONS.md` (2026-12-27).

@@ -52,7 +52,7 @@ export function roundaboutAt(world: TerrainWorld, nodeId: string): RoadJunction 
 
 /** A node is a junction when three or more roads meet there, or a roundabout stands on it. */
 export function isJunctionNode(world: TerrainWorld, nodeId: string): boolean {
-  return world.roads.edgesAtNode(nodeId).length >= 3 || world.roads.junctions.has(nodeId);
+  return world.roads.armCount(nodeId) >= 3 || world.roads.junctions.has(nodeId);
 }
 
 /** All junction nodes (3+ arms or a roundabout record) on the map. */

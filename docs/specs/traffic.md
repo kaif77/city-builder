@@ -24,6 +24,8 @@ Traffic jams layer; vehicle click shows route (optional).
 ## 6. Feedback
 Queues, brake lights, horns (subtle), advisor commute lines.
 
+> **Built 2026-12-28:** real queues with gaps, every lane used, brake lights. Horns are not built.
+
 ## 7. Effects on other systems
 Commute → approval, service response times, garbage pickup, noise pollution.
 

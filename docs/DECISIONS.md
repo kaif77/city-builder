@@ -1,5 +1,45 @@
 # Decisions
 
+## 2026-12-28 — Cars drive in lanes, queue and obey lights
+
+Owner request: "Cars stop, queue and use every lane, with changing lights; money rules stay the same."
+
+- **Visible cars drive on a lane network** (`engine/laneNet.ts`) built from the road graph, not from tile to tile. Before,
+  a car on a two-tile road could be on either row, so on the wrong side. Rules, commute, money and approval still use
+  `traffic.ts`, tile by tile, and are unchanged. Nothing new is saved.
+- **Stop lines come from the painted crosswalk** (`engine/junctionArms.ts`, shared by the road art and the cars).
+- **Right of way:** a light; else a stop or give-way sign; else the higher road (`junctions.json` rank); then straight on
+  before left. A car that has waited 8 seconds is let out, so nobody waits for ever.
+- **Lights:** the approved fixed 30 s cycle, half each way, now with 2.5 s amber and 1.5 s all red (**PROPOSED**). Only
+  junctions where the player placed a signal have lights. A junction starts its cycle at its own moment.
+- **One-way roads run the way they were drawn.** Cars obey it; the traffic counts still ignore the direction, as before.
+- **Fewer cars at most:** one per 20 m of lane (**PROPOSED**), because cars that no longer overlap need room. The cap of
+  1,000 stays. On a jammed road cars go at least 40 % of its speed (was 15 %); the queue now shows the jam.
+- **Bug fixed on the way:** undoing a traffic sign could leave the traffic counts as if it were still there.
+- All driving numbers are in `traffic.json` `vehicles.driving` and are **PROPOSED**.
+
+## 2026-12-27 — Unusual roads, to the reference's level
+
+The owner asked for roads that behave like the reference on unusual paths. Compared in
+`docs/reviews/roads-unusual-vs-reference.md`.
+
+- **Any road can cross or join any other**, bends included (`engine/roadCross.ts`). A bend that is cut becomes two arcs of
+  the same circle, so the old road does not move. This replaces "an arc that only crosses a road is refused".
+- **One drag is planned stretch by stretch on a scratch copy of the roads**, then folded into one change: one price, one
+  undo. That is what allows weaving over a road twice, loops and closed rings. **Conflict with the spec:** `roads.md` §15
+  refused lines that cross themselves; the owner's request wins and the spec is updated.
+- **A pencil corner tighter than the road can turn is rounded**, moving the line at most 24 m (`roads.json`
+  `pencil.roundMeters`, **PROPOSED**). A bend that would need more is still refused.
+- **Pencil lines are smoothed 6 times instead of 2** (`pencil.smoothPasses`, **PROPOSED**), and rings all the way round.
+- **A viaduct or tunnel never joins a road it only passes** over or under, and may run along above one with 5 m of room.
+- **Close and very flat crossings merge into one junction (owner decision: "Merge both. Close and very flat crossings
+  become one junction; hairpins and 6 arms stay").** A drag refused for a crossing under 16 m from a junction, or flatter
+  than 20 degrees, is bent so that it goes through one shared junction (`engine/roadMerge.ts`). The bent road must pass
+  every normal rule, so the 20 degrees, 16 m, 6 arms and smallest turn still hold on what is built. The old refusal stays
+  where no bend fits: no junction to share (two streets side by side), no room, a building in the way, or a 7th arm. The
+  numbers (`roads.json` `merge`: turn-in angles, distances) are **PROPOSED**.
+- **Unchanged:** 6 arms at most, and each road's smallest turn.
+
 ## 2026-12-27 — The last six points of the improvement plan
 
 - **Homes demand counts only jobs the city cannot fill itself** (open jobs minus people out of work), and unemployment

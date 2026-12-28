@@ -220,6 +220,8 @@ export interface PencilConstants {
   toleranceMeters: number;
   /** Longest fitted stretch, so one drag never makes a very long arc. */
   maxPieceMeters: number;
+  /** How far a tight corner may be pulled in to give the road room to turn (metres). */
+  roundMeters: number;
 }
 
 /** Drop trail points closer than `spacing` to the one kept before them; the two ends always stay. */
@@ -236,7 +238,13 @@ export function decimateTrail(points: Pt[], spacing: number = CELL_METERS): Pt[]
   return kept;
 }
 
-/** Round the staircase off a trail: a binomial average over the inner points, ends fixed. */
+/** The fewest points a trail needs before coming back to its start makes it a ring. */
+const RING_POINTS = 8;
+
+/**
+ * Round the staircase off a trail: a binomial average over the inner points, ends fixed. A trail that
+ * comes back to exactly where it began is a ring: its two ends move together, so it closes without a kink.
+ */
 export function smoothTrail(points: Pt[], passes: number): Pt[] {
   let current = points.map((point) => ({ x: point.x, z: point.z }));
   for (let pass = 0; pass < passes; pass += 1) {
@@ -248,9 +256,62 @@ export function smoothTrail(points: Pt[], passes: number): Pt[] {
         z: (current[i - 1].z + 2 * current[i].z + current[i + 1].z) / 4,
       };
     }
+    const last = current.length - 1;
+    if (last >= RING_POINTS && Math.hypot(current[0].x - current[last].x, current[0].z - current[last].z) < 1e-6) {
+      const joint = {
+        x: (current[last - 1].x + 2 * current[0].x + current[1].x) / 4,
+        z: (current[last - 1].z + 2 * current[0].z + current[1].z) / 4,
+      };
+      next[0] = joint;
+      next[last] = { ...joint };
+    }
     current = next;
   }
   return current;
+}
+
+/** Smoothing passes a tight corner may take before it is left as it is. */
+const ROUND_PASSES = 60;
+/** Corners are eased a little past the rule, so the arcs fitted to them later still pass it. */
+const ROUND_MARGIN = 1.15;
+
+/**
+ * Ease only the corners tighter than `minRadius`, so a sharp flick of the pointer gives a road that
+ * can be driven instead of a refusal. The ends never move, and no point moves further than
+ * `reach`: a trail that would need more (a hairpin on the spot) stays tight and is refused.
+ */
+export function roundTrail(points: Pt[], minRadius: number, reach: number): Pt[] {
+  if (minRadius <= 0) return points;
+  let current = points;
+  for (let pass = 0; pass < ROUND_PASSES; pass += 1) {
+    const next = [...current];
+    let tight = false;
+    for (let i = 1; i < current.length - 1; i += 1) {
+      const arc = arcThrough(current[i - 1], current[i], current[i + 1]);
+      const back = (current[i + 1].x - current[i].x) * (current[i].x - current[i - 1].x) + (current[i + 1].z - current[i].z) * (current[i].z - current[i - 1].z);
+      if ((!arc || arc.radius >= minRadius * ROUND_MARGIN) && back >= 0) continue;
+      const moved = {
+        x: (current[i - 1].x + 2 * current[i].x + current[i + 1].x) / 4,
+        z: (current[i - 1].z + 2 * current[i].z + current[i + 1].z) / 4,
+      };
+      if (Math.hypot(moved.x - points[i].x, moved.z - points[i].z) > reach) continue;
+      next[i] = moved;
+      tight = true;
+    }
+    if (!tight) break;
+    current = next;
+  }
+  return current;
+}
+
+/** A trail read from its lower end, thinned, smoothed and with its tight corners eased. */
+function readTrail(points: Pt[], constants: PencilConstants, minRadius: number): { trail: Pt[]; reversed: boolean } {
+  const first = points[0];
+  const last = points[points.length - 1];
+  const reversed = last.x < first.x || (last.x === first.x && last.z < first.z);
+  const ordered = reversed ? [...points].reverse() : points;
+  const smooth = smoothTrail(decimateTrail(ordered, constants.pointSpacingMeters), constants.smoothPasses);
+  return { trail: roundTrail(smooth, minRadius, constants.roundMeters), reversed };
 }
 
 /** Distance from a point to the nearest part of a polyline. */
@@ -265,8 +326,9 @@ function distanceToPath(point: Pt, path: Pt[]): number {
  * smoothed trail. This is the radius rule's measure of "how tight is this trail", independent of
  * how the trail is later cut into pieces.
  */
-export function trailTightestBend(points: Pt[], constants: PencilConstants): { radius: number; at: Pt | null } {
-  const trail = smoothTrail(decimateTrail(points, constants.pointSpacingMeters), constants.smoothPasses);
+export function trailTightestBend(points: Pt[], constants: PencilConstants, minRadius = 0): { radius: number; at: Pt | null } {
+  if (points.length < 3) return { radius: Infinity, at: null };
+  const { trail } = readTrail(points, constants, minRadius);
   let radius = Infinity;
   let at: Pt | null = null;
   for (let i = 1; i < trail.length - 1; i += 1) {
@@ -307,13 +369,10 @@ export function pieceLength(piece: TrailPiece): number {
  * too far is split). A last stretch shorter than `minPieceMeters` is absorbed by the one before it.
  * The trail is always read from its lower end, so a drag drawn the other way gives the same road.
  */
-export function fitPencilTrail(points: Pt[], constants: PencilConstants, minPieceMeters = 0): PencilFit {
+export function fitPencilTrail(points: Pt[], constants: PencilConstants, minPieceMeters = 0, needRadius = 0): PencilFit {
   const empty: PencilFit = { pieces: [], turnDegrees: 0, minRadius: Infinity };
   if (points.length < 2) return empty;
-  const last = points[points.length - 1];
-  const reversed = last.x < points[0].x || (last.x === points[0].x && last.z < points[0].z);
-  const ordered = reversed ? [...points].reverse() : points;
-  const trail = smoothTrail(decimateTrail(ordered, constants.pointSpacingMeters), constants.smoothPasses);
+  const { trail, reversed } = readTrail(points, constants, needRadius);
   if (trail.length < 2) return empty;
   // An anchor every couple of trail points: the road follows the trail without a piece per step.
   const anchorSpacing = Math.max(constants.pointSpacingMeters, Math.min(constants.maxPieceMeters, constants.pointSpacingMeters * 2));
@@ -348,47 +407,6 @@ export function fitPencilTrail(points: Pt[], constants: PencilConstants, minPiec
   }
   const final = reversed ? pieces.reverse().map((piece) => ({ from: piece.to, to: piece.from, mid: piece.mid })) : pieces;
   return { pieces: final, turnDegrees, minRadius };
-}
-
-/** Where two straight stretches meet, if they do (a shared end point alone is not a meeting). */
-function segmentsCross(a1: Pt, a2: Pt, b1: Pt, b2: Pt): Pt | null {
-  const r = { x: a2.x - a1.x, z: a2.z - a1.z };
-  const s = { x: b2.x - b1.x, z: b2.z - b1.z };
-  const denom = r.x * s.z - r.z * s.x;
-  const q = { x: b1.x - a1.x, z: b1.z - a1.z };
-  if (Math.abs(denom) < 1e-9) {
-    // Parallel: only a problem when the two stretches lie on top of each other.
-    if (Math.abs(q.x * r.z - q.z * r.x) > 1e-6) return null;
-    const rr = r.x * r.x + r.z * r.z;
-    if (rr < 1e-12) return null;
-    const t0 = (q.x * r.x + q.z * r.z) / rr;
-    const t1 = t0 + (s.x * r.x + s.z * r.z) / rr;
-    const low = Math.max(0, Math.min(t0, t1));
-    const high = Math.min(1, Math.max(t0, t1));
-    if (high - low < 1e-6) return null;
-    const t = (low + high) / 2;
-    return { x: a1.x + r.x * t, z: a1.z + r.z * t };
-  }
-  const t = (q.x * s.z - q.z * s.x) / denom;
-  const u = (q.x * r.z - q.z * r.x) / denom;
-  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
-  return { x: a1.x + r.x * t, z: a1.z + r.z * t };
-}
-
-/** The first place a fitted trail runs into itself, or null. Neighbouring pieces share one end, so they are skipped. */
-export function firstTrailCrossing(pieces: TrailPiece[]): Pt | null {
-  const paths = pieces.map((piece) => (piece.mid ? centrePath(piece.from, piece.to, piece.mid, 2) : [piece.from, piece.to]));
-  for (let i = 0; i < paths.length; i += 1) {
-    for (let j = i + 2; j < paths.length; j += 1) {
-      for (let a = 1; a < paths[i].length; a += 1) {
-        for (let b = 1; b < paths[j].length; b += 1) {
-          const hit = segmentsCross(paths[i][a - 1], paths[i][a], paths[j][b - 1], paths[j][b]);
-          if (hit) return hit;
-        }
-      }
-    }
-  }
-  return null;
 }
 
 /** Unit direction of an edge at its first or last end, pointing away from the edge (for joins). */

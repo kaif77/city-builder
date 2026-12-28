@@ -762,16 +762,17 @@ test.describe('Phase 2 step 2.2.3 (Freebuff): pencil Curve', () => {
     await centerOn(page, box.x + 3, box.z + 3, 300, 0.34);
     await page.keyboard.press('t');
     await setShape(page, 'curve');
-    const a = await cellPoint(page, box.x + 1, box.z + 2);
-    const b = await cellPoint(page, box.x + 2, box.z + 2);
-    const c = await cellPoint(page, box.x + 3, box.z + 2);
-    const d = await cellPoint(page, box.x + 3, box.z + 3);
+    // There and back again one tile apart: no rounding can give a street room to turn there.
+    const a = await cellPoint(page, box.x, box.z + 2);
+    const b = await cellPoint(page, box.x + 5, box.z + 2);
+    const c = await cellPoint(page, box.x + 5, box.z + 3);
+    const d = await cellPoint(page, box.x, box.z + 3);
     await page.mouse.move(a.x - 2, a.y - 2);
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
-    await page.mouse.move(b.x, b.y, { steps: 3 });
-    await page.mouse.move(c.x, c.y, { steps: 3 });
-    await page.mouse.move(d.x, d.y, { steps: 3 });
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await page.mouse.move(c.x, c.y, { steps: 10 });
+    await page.mouse.move(d.x, d.y, { steps: 10 });
     const label = page.getByTestId('preview-label');
     await expect(label).toHaveAttribute('data-allowed', 'false');
     await expect(label).toHaveAttribute('data-reason', 'msg.roads.tooSharp');
@@ -1285,28 +1286,31 @@ test.describe('Phase 2 piece C-2.3 (Freebuff): junctions and roundabouts', () =>
     expect(errors).toEqual([]);
   });
 
-  test('a junction too close to another junction is refused with a toast', async ({ page }) => {
+  test('a road too close to a junction joins that junction instead', async ({ page }) => {
     const errors = collectErrors(page);
     const row = await ready(page);
     await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 8, row.z));
     await drag(page, await cellPoint(page, row.x + 4, row.z), await cellPoint(page, row.x + 4, row.z + 4));
     expect((await junctions(page)).length).toBe(1);
-    // One cell over is within the 16 m spacing: refused, nothing built.
-    await drag(page, await cellPoint(page, row.x + 5, row.z), await cellPoint(page, row.x + 5, row.z + 4));
-    await expect(page.getByTestId('toast')).toBeVisible();
+    // One cell over is within the 16 m spacing and shares the first.
+    await page.getByTestId('road-shape-free').click();
+    await drag(page, await cellPoint(page, row.x + 5, row.z), await cellPoint(page, row.x + 9, row.z + 4));
     expect((await junctions(page)).length).toBe(1);
+    expect(await roadCount(page)).toBeGreaterThan(3);
+    await page.getByTestId('undo').click();
     expect(await roadCount(page)).toBe(3);
     expect(errors).toEqual([]);
   });
 
-  test('a shallow-angle crossing is refused with a toast, and the row stays whole', async ({ page }) => {
+  test('a shallow-angle road turns in and joins the row at one junction', async ({ page }) => {
     const errors = collectErrors(page);
     const row = await ready(page);
     await drag(page, await cellPoint(page, row.x, row.z), await cellPoint(page, row.x + 10, row.z));
     // Free shape draws one line at any angle: this one meets the row at well under 20°.
     await page.getByTestId('road-shape-free').click();
     await drag(page, await cellPoint(page, row.x + 1, row.z - 2), await cellPoint(page, row.x + 9, row.z));
-    await expect(page.getByTestId('toast')).toBeVisible();
+    expect((await junctions(page)).length).toBe(1);
+    await page.getByTestId('undo').click();
     expect((await junctions(page)).length).toBe(0);
     expect(await roadCount(page)).toBe(1);
     expect(errors).toEqual([]);

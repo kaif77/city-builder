@@ -1,5 +1,6 @@
+import { junctionArms } from '../engine/junctionArms';
 import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
-import { edgePath, endDirection, pathLength } from '../engine/roadCurve';
+import { edgePath, endDirection } from '../engine/roadCurve';
 import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRunAlong } from '../engine/structures';
 import { roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
@@ -1281,98 +1282,18 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const n = parseInt(paint.color.slice(1), 16);
     return [toLinear(((n >> 16) & 255) / 255), toLinear(((n >> 8) & 255) / 255), toLinear((n & 255) / 255)] as const;
   })();
-  /** Distance from a point to a road's drawn centre line, in map metres. */
-  const distanceToRoad = (x: number, z: number, path: Array<{ x: number; z: number }>) => {
-    let best = Infinity;
-    for (let i = 1; i < path.length; i += 1) {
-      const a = path[i - 1];
-      const b = path[i];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const lengthSq = dx * dx + dz * dz;
-      const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq));
-      best = Math.min(best, Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)));
-    }
-    return best;
-  };
-
   for (const node of world.roads.nodes.values()) {
     const record = world.roads.junctions.get(node.id);
     // A roundabout keeps its arms' crosswalks (junctions.md: "every arm except highways"); the
     // plain crosswalk loop is skipped only for a junction record of another kind (none today).
     if (record && record.kind !== 'roundabout') continue;
-    // A zebra never sits on a roundabout's ring: its band must start past the circle (C-2.6b).
-    const ringRadius = record ? (roundaboutSize(record.size)?.radiusMeters ?? 0) : 0;
-    const edges = world.roads.edgesAtNode(node.id);
-    if (edges.length < 3) continue;
-    // Every arm as it is DRAWN: the tangent it leaves the node on (a curved arm must not be read as
-    // a chord), its band's half width, and the half-cell side shift edgePath gives a two-cell road.
-    const arms = [];
-    for (const edge of edges) {
-      const from = world.roads.nodes.get(edge.from);
-      const to = world.roads.nodes.get(edge.to);
-      const type = roadType(edge.typeId);
-      if (!from || !to || !type) continue;
-      const other = edge.from === node.id ? to : from;
-      const mid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
-      const dir = endDirection(from, to, mid, edge.from === node.id);
-      const normalX = -dir.z;
-      const normalZ = dir.x;
-      // Same order and same normal as edgePath: a two-cell band sits half a cell to the LEFT of the
-      // path's low → high direction.
-      const lowIsNode = !(other.x < node.x || (other.x === node.x && other.z < node.z));
-      const shift = (((type.widthCells - 1) * m) / 2) * (lowIsNode ? 1 : -1);
-      const path = edgePath(from, to, mid, type.widthCells, STEP);
-      arms.push({
-        edge,
-        halfWidth: (type.widthCells * m) / 2,
-        dirX: dir.x,
-        dirZ: dir.z,
-        normalX,
-        normalZ,
-        shiftX: normalX * shift,
-        shiftZ: normalZ * shift,
-        length: pathLength(path),
-        path,
-      });
-    }
-
+    const arms = junctionArms(world, node.id);
     for (const arm of arms) {
       const { edge } = arm;
       if (edge.typeId === 'highway') continue;
       const halfWidth = arm.halfWidth;
-      const others = arms.filter((item) => item.edge.id !== edge.id);
-      // A zebra is one straight band across the arm, so every bar shares its start. The start is the
-      // nearest place where the WHOLE band is off the asphalt of every other arm. "Half the widest
-      // road" is not that place: a two-cell road is drawn half a cell to one side of the node line,
-      // so on a wide crossing its asphalt reaches further on one side than the other (owner report
-      // 2026-11-16: stripes laid inside the junction where two wide roads crossed).
-      const samples: number[] = [];
-      const acrossCount = Math.max(2, Math.ceil((halfWidth * 2) / 2));
-      for (let i = 0; i <= acrossCount; i += 1) samples.push(-halfWidth + (halfWidth * 2 * i) / acrossCount);
-      const bandClearAt = (start: number) => {
-        for (const depth of [start, start + paint.depthMeters]) {
-          for (const offset of samples) {
-            const x = node.x + arm.shiftX + arm.dirX * depth + arm.normalX * offset;
-            const z = node.z + arm.shiftZ + arm.dirZ * depth + arm.normalZ * offset;
-            if (ringRadius > 0 && Math.hypot(x - node.x, z - node.z) <= ringRadius + 0.5) return false;
-            if (others.some((otherArm) => distanceToRoad(x, z, otherArm.path) <= otherArm.halfWidth + 0.05)) return false;
-          }
-        }
-        return true;
-      };
-      let clear = -1;
-      const reach = Math.min(arm.length, 60);
-      for (let start = 0; start <= reach; start += 0.1) {
-        if (bandClearAt(start)) {
-          clear = start;
-          break;
-        }
-      }
-      if (clear < 0) continue;
-      const bandStart = clear + paint.startMeters;
-      const bandEnd = bandStart + paint.depthMeters;
-      if (bandEnd > arm.length - 0.5) continue;
+      if (!arm.band) continue;
+      const { start: bandStart, end: bandEnd } = arm.band;
       const centreX = node.x + arm.shiftX;
       const centreZ = node.z + arm.shiftZ;
       const length = arm.length;

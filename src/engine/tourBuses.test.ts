@@ -89,7 +89,7 @@ describe('tour buses (tourism.md §6)', () => {
     expect(tourBuses(sim)).toHaveLength(2);
     // They share the loop, spaced apart, so the two pictures are not on top of each other.
     const [a, b] = tourBuses(sim);
-    expect(a.path).not.toEqual(b.path);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(20);
   });
 
   it('never more than the data allows, however many landmarks the city has', () => {
@@ -154,8 +154,8 @@ describe('tour buses (tourism.md §6)', () => {
     stepVehicles(sim, world, 0.1, { cap: 8 });
     const bus = tourBuses(sim)[0];
     const id = bus.id;
-    const pathLength = bus.path.length;
-    const startAt = bus.leg + bus.progress;
+    const circle = bus.loop!.length;
+    const startAt = bus.driven;
     for (let frame = 0; frame < 400; frame += 1) {
       stepVehicles(sim, world, 0.1, { cap: 8 });
       expect(bus.arrived).toBe(false);
@@ -164,9 +164,9 @@ describe('tour buses (tourism.md §6)', () => {
     const still = tourBuses(sim);
     expect(still).toHaveLength(1);
     expect(still[0].id).toBe(id);
-    expect(still[0].path).toHaveLength(pathLength);
-    expect(still[0].leg + still[0].progress).not.toBe(startAt);
-    expect(touches(still[0].path, record, world)).toBe(true);
+    expect(still[0].loop).toHaveLength(circle);
+    expect(still[0].driven).toBeGreaterThan(startAt + 100);
+    expect(touches(still[0].loop!.flatMap((link) => link.cells), record, world)).toBe(true);
   });
 
   it('building a landmark brings a bus to a city that is already running', () => {
