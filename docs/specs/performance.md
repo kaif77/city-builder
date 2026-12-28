@@ -6,6 +6,7 @@ Status: approved · Phase: all (budgets), 16 (final pass) · Owner sign-off: ☑
 The game must stay smooth as cities grow, on laptops and phones.
 
 ## 2. Core functionality
+- **Approved 2026-12-28, not measured or built yet:** smooth play up to 50,000 residents (25,000 on phones). Targets: `docs/DECISIONS.md`, "Smooth up to 50,000 residents".
 - Targets: 60 FPS on a mid laptop with a 384×384 map and 3,000 buildings; 30 FPS on a mid phone on Low.
 - Engine tick ≤ 4 ms (128 map) / ≤ 8 ms (384) in the worker; main thread render ≤ 12 ms.
 - Techniques: instancing, LOD (3 levels), chunked terrain, frustum culling, worker simulation, pooled vehicles, lazy-loaded styles, compressed assets (Draco/meshopt, KTX2).

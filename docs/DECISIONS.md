@@ -1,5 +1,41 @@
 # Decisions
 
+## 2026-12-28 — Smooth up to 50,000 residents (targets approved, NOT measured or built)
+
+Owner request: the game must stay fast up to 50,000 residents. The present bar is 3,000 buildings and says nothing about residents.
+The play-test city reached 31,183 with no slowdown noted, but its speed was not measured. No code changed yet.
+
+**Approved by the owner**
+
+- **50,000 is a promise, not a limit.** A city may grow past it; smooth play is only promised up to there.
+- **Phones are promised 25,000.**
+- **Measure right after the service-building click bug**, before the new designs, so there are numbers to compare with.
+
+**The targets**
+
+| What | Target |
+|---|---|
+| Cities to test | 10,000, 25,000 and 50,000 residents |
+| Kinds | one mostly high-rise, one mixed with about 5,000 buildings |
+| Normal laptop | 60 frames a second |
+| Phone, simpler graphics | 30 frames a second, up to 25,000 |
+| The midnight pause | under 0.1 seconds |
+| Opening a saved city | under 5 seconds |
+
+**The order of work:** measure; fix the repeated searches; spread the midnight work over several moments if it is still slow; add an
+automatic test, which every later design has to pass (wear, fire, animations and messages all add work).
+
+**A likely cause, read from the code and not measured:** the daily sums look a building up with `world.buildings.find` once for every
+home (`education.ts`, `population.ts`), and `sickInBuilding` in `health.ts` searches the health list the same way. Twice the buildings
+can then be about four times the work.
+
+**For the builder to settle first**
+
+- `perf-budgets.json` allows a day's work 300 ms on a 256 map and 450 ms on 384, with 3,000 buildings. 0.1 seconds is much stricter:
+  say how it is reached (less work, or split up) before changing those numbers.
+- Which map the 5,000-building city stands on, and which computer and phone count as "normal".
+- The results of a day must not change when its work is split up or made faster. Compare a city day by day, before and after.
+
 ## 2026-12-28 — Animations that tell you something (design approved, NOT built)
 
 Owner request: improve the animations, and keep the numbers easy to change. The game already has walkers, cars, chimney smoke, sway,

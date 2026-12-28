@@ -48,6 +48,7 @@ These designs in DECISIONS.md are marked as approved by me, but they are new fea
 - Parts 2 and 4 of "Choices that make the player think".
 - "Each building gets its own idea, cemetery first": the 20 cemetery spaces and their warning, then power and school, then the rest one at a time.
 - "Animations that tell you something".
+- All speed fixes and the automatic speed test from "Smooth up to 50,000 residents". Only the measuring is in this job.
 - Any other design in DECISIONS.md marked "design approved, NOT built" that this prompt does not name. I may keep adding designs while you work; they all wait for the next job.
 
 STEP 2: FIX, IN THIS ORDER
@@ -55,6 +56,7 @@ Finish and test one group before starting the next. The numbers are the finding 
 
 Group 1, trust: the game must not mislead me or spend my money by accident.
 - FIRST: a plain click on any building opens its card. Reproduce it, then open the existing inspector for service buildings, with only one card open at a time. Check landmarks, bus stops and decorations too: anything without a card gets a simple one with its name and what it does. Test each service type, a home, a utility, empty ground, going from one card to another, no card while a build tool is in hand, and phone width: 132
+- SECOND: measure the speed, and change nothing to improve it. Follow the targets in DECISIONS.md, "Smooth up to 50,000 residents": the same test cities, frames a second, midnight pause and time to open a saved city. Write the numbers, the computer used and what was not measured (such as a real phone) in docs/reviews/speed-baseline.md. Say which targets are missed and what takes the time. Do not change perf-budgets.json.
 - Closing any panel puts its tool away, for every tool: 84, 90
 - One honest count of people in every service and layer: 37, 89, 91, 110, 118
 - Headlines are current, name the real cause, use good grammar and the city's name: 15, 16, 23, 42, 46, 64, 88, 95, 104, 116, 122
@@ -115,6 +117,6 @@ If you cannot fix something after three honest tries, write down what you tried,
 If the session gets too long, stop at the end of a group and write a "continue" prompt in docs/prompts/NEXT_SESSION_PROMPT.md, after copying the old one to docs/prompts/old/.
 
 FINISH
-1. Start a new Green Valley city in Classic mode and play it normally to at least 5,000 residents, without the developer panel. Check that the fixes work together and note anything new.
+1. Start a new Green Valley city in Classic mode and play it normally to at least 5,000 residents, without the developer panel. Check that the fixes work together and note anything new. Then measure the speed again the same way, and put both sets of numbers side by side in docs/reviews/speed-baseline.md. If a repair made the game clearly slower, tell me.
 2. Update docs/reviews/play-test-20k-checklist.md so every step matches the real buttons and wording and my Step 1 answers. Remove nothing; mark steps for unfixed findings "not fixed yet".
 3. Report what was fixed, what was not and why, the test results, and the suggested commits. Then give me the checklist.
