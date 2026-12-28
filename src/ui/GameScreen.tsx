@@ -104,7 +104,7 @@ import {
   type PhotoFilterId,
 } from '../render/photoFilter';
 import { TutorialCard } from './TutorialCard';
-import { ApprovalPanel } from './ApprovalPanel';
+import { ApprovalPanel, type ShownPlace } from './ApprovalPanel';
 import { StatDelta } from './StatDelta';
 import {
   TUTORIAL_STEPS,
@@ -168,7 +168,10 @@ import {
 import { seedProgression } from '../engine/progression';
 import { DisasterPanel } from './DisasterPanel';
 import { DeveloperPanel } from './DeveloperPanel';
-import { advanceHealthDays, healthReport } from '../engine/health';
+import { approvalTips, trackTips, type SeenTips, type TipAction } from '../engine/approvalTips';
+import { homeMood, unhappiestHome } from '../engine/homeMood';
+import { smokeReport } from '../engine/smoke';
+import { advanceHealthDays, healthNotes, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
 import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
 import { PARK_AREA_TOOL, parkAreaCommand, planParkArea } from '../engine/parks';
@@ -763,6 +766,8 @@ export function GameScreen({
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
   /** The Approval number's own card: each reason in points. */
   const [approvalOpen, setApprovalOpen] = useState(false);
+  /** The approval tips this player has seen, so a finished one can say what it really gained. */
+  const tipsSeenRef = useRef<SeenTips>(new Map());
   const [tutorialFlash, setTutorialFlash] = useState(false);
   const [tutorialPulse, setTutorialPulse] = useState<{ selector: string; at: number } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -5583,14 +5588,18 @@ export function GameScreen({
     return info.skipped > 0 ? `${text} · ${t('zone.skipped', { count: info.skipped })}` : text;
   };
   // A plant or a clinic with no street beside it builds but never opens, so the pill says so first.
-  const warned = preview?.result.allowed && preview.result.warningKey ? ` · ${t(preview.result.warningKey)}` : '';
+  const smokeSeen = preview?.result.allowed ? preview.result.area?.smoke : null;
+  const smokes = smokeSeen
+    ? ` · ${t(smokeSeen.homes === 0 ? 'smoke.hover.none' : smokeSeen.heavy > 0 ? 'smoke.hover.heavy' : 'smoke.hover.some', smokeSeen)}`
+    : '';
+  const warned = (preview?.result.allowed && preview.result.warningKey ? ` · ${t(preview.result.warningKey)}` : '') + smokes;
   const previewText = preview
     ? noteShown
       ? String(pillNote)
       : preview.result.move
       ? moveLabel(preview.result)
       : preview.result.place
-      ? placeLabel(preview.result)
+      ? placeLabel(preview.result) + smokes
       : preview.result.inspect
       ? t('service.inspectPill', { name: t(preview.result.inspect.nameKey) })
       : preview.result.disaster
@@ -5655,7 +5664,7 @@ export function GameScreen({
           cost: formatMoney(preview.result.landmark.price),
         })
       : preview.result.zone
-      ? zoneLabel(preview.result)
+      ? zoneLabel(preview.result) + smokes
       : preview.result.road
       ? roadLabel(preview.result)
       : preview.result.removal
@@ -5702,15 +5711,43 @@ export function GameScreen({
     const spot = group.spots.find((entry) => entry.id === id);
     if (!spot) return;
     budgetShownRef.current.set(group.key, spot.id);
+    showPlace({ x: spot.x, z: spot.z, tiles: spot.cells });
+  };
+  /** Fly to a place and light up its tiles, with the open card left beside it. */
+  const showPlace = (spot: ShownPlace) => {
     // The panel stands in the middle of a wide screen, so the place goes to its left; a phone has no room for both,
     // and there it goes to the lower half, clear of the tall top bar and the guide.
     const wide = window.innerWidth > 900;
-    if (!wide) setOpenPanel(null);
+    if (!wide) {
+      setOpenPanel(null);
+      setApprovalOpen(false);
+    }
     const pixels = window.innerWidth / 4 + 78;
     setFlyTarget({ x: spot.x, z: spot.z, side: wide ? (pixels * 0.83) / window.innerHeight : 0, lift: wide ? 0 : -0.17 });
     setFocusSignal((value) => value + 1);
     const meters = (cell: TileCoord) => Math.hypot(cell.x - spot.x, cell.z - spot.z) * world.cellMeters;
-    setReachFlash({ cells: spot.cells.map((cell) => ({ ...cell, meters: meters(cell) })) });
+    setReachFlash({ cells: (spot.tiles ?? [{ x: spot.x, z: spot.z }]).map((cell) => ({ ...cell, meters: meters(cell) })) });
+  };
+  /** The tips on show and the finished ones; only the open Approval card asks. */
+  const approvalView = () => {
+    const tips = approvalTips(world, clock.day);
+    return { tips, done: trackTips(world, tipsSeenRef.current, tips.tips, clock.day) };
+  };
+  /** A tip opens the right tool or tab, and never builds anything itself. */
+  const openTipTool = (action: TipAction) => {
+    setApprovalOpen(false);
+    if (action.kind === 'service') {
+      chooseCategory('services');
+      setServiceTab(action.tab);
+      setOpenPanel('services');
+    } else if (action.kind === 'utility') {
+      chooseCategory('utilities');
+      setUtilityCategory(action.category);
+      setOpenPanel('utilities');
+    } else {
+      chooseCategory(action.panel);
+      setOpenPanel(action.panel);
+    }
   };
   /** Fly from one building that lacks a utility to the next, with its card open. */
   const showNextLacking = (kind: UtilityCategoryId) => {
@@ -6370,7 +6407,22 @@ export function GameScreen({
       />
 
       {approvalOpen && !openPanel && !supplyView && !inspection && !infoCard ? (
-        <ApprovalPanel report={approval} onClose={() => setApprovalOpen(false)} />
+        <ApprovalPanel
+          report={approval}
+          {...approvalView()}
+          smoke={smokeReport(world)}
+          unemployed={populationReport(world).unemployed}
+          formatMoney={formatMoney}
+          onShow={showPlace}
+          onOpen={openTipTool}
+          onUnhappiest={() => {
+            const home = unhappiestHome(world);
+            if (!home) return;
+            openMapCard({ x: home.x0, z: home.z0 });
+            showPlace({ x: home.x0, z: home.z0, tiles: home.cells });
+          }}
+          onClose={() => setApprovalOpen(false)}
+        />
       ) : null}
 
       <nav className="bottom-bar" aria-label={t('common.more')}>
@@ -6419,6 +6471,8 @@ export function GameScreen({
           formatMoney={formatMoney}
           sandbox={world.treasury === null}
           onClose={() => setSupplyView(null)}
+          mood={viewedBuilding && supplyCard.kind === 'building' ? homeMood(world, viewedBuilding) : null}
+          onShowSmoke={(source) => showPlace({ x: Math.floor(source.x), z: Math.floor(source.z), tiles: source.tiles })}
           onBuild={(kind) => {
             setSupplyView(null);
             setUtilityCategory(kind);
@@ -6574,6 +6628,8 @@ export function GameScreen({
           view={layerViewOpen}
           labelsShown={showDistrictLabels}
           onToggleLabels={() => setShowDistrictLabels((value) => !value)}
+          colorMode={colorMode}
+          notes={layerId === 'health' ? healthNotes(world, clock.day) : []}
           onPick={pickLayer}
           onClose={() => {
             setOpenPanel(null);
@@ -6800,6 +6856,7 @@ export function GameScreen({
           report={serviceReport ?? cityCoverage(world)}
           schools={openPanel === 'services' && serviceTab === 'education' && serviceReport ? schoolLines(world, serviceReport) : []}
           records={world.services}
+          notes={openPanel === 'services' && serviceTab === 'health' ? healthNotes(world, clock.day) : []}
           liveLabel={preview?.result.service ? previewText : ''}
           liveAllowed={preview?.result.service ? preview.result.allowed : null}
           inspectArmed={armedTool === SERVICE_INSPECT_TOOL}

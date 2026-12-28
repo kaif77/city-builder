@@ -1,5 +1,4 @@
 import balance from '../data/balance.json';
-import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
 import { crimeOfBuilding, crimePenalty } from './crime';
 import { disasterApprovalHit } from './disasters';
@@ -15,6 +14,7 @@ import { populationReport } from './population';
 import { policyApproval } from './policies';
 import { heritageApprovalPenalty } from './districts';
 import { landmarkApproval } from './landmarks';
+import { pollutionShare } from './smoke';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
@@ -166,11 +166,9 @@ function pollutionShareOf(
   if (!state) return 0;
   const x = (building.x0 + building.x1 + 1) / 2;
   const z = (building.z0 + building.z1 + 1) / 2;
-  const air = sampleGrid(state, world, state.air, x, z) / pollutionData.air.smogThreshold;
-  // A quiet street is not pollution: noise only counts once it passes the annoyance line.
-  const above = APPROVAL.pollution.noiseAbove;
-  const noise = (sampleGrid(state, world, state.noise, x, z) - above) / (APPROVAL.pollution.noiseFull - above);
-  return clamp(Math.max(air, noise), 0, 1);
+  // A quiet street is not pollution: noise only counts once it passes the annoyance line. The same sum
+  // tells the card who is to blame (`smoke.ts`).
+  return pollutionShare(sampleGrid(state, world, state.air, x, z), sampleGrid(state, world, state.noise, x, z));
 }
 
 /** The pollution complaint for one building, in approval points (0 to `approvalAtFull`). */

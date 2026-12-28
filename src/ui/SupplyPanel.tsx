@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { BuildingSupplyInfo, Checklist, PlantInfo } from '../engine/supplyInfo';
 import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
+import type { HomeMood } from '../engine/homeMood';
+import type { SmokeSource } from '../engine/smoke';
 import type { RoadGap } from '../engine/roadGaps';
 import type { UtilityCategoryId } from '../engine/utilities';
 
@@ -22,6 +24,9 @@ interface Props {
   /** Sandbox has no money, so the card leaves tax and upkeep out. */
   sandbox: boolean;
   onClose: () => void;
+  /** How the people of the home on show feel; left out for anything that is not a lived-in home. */
+  mood?: HomeMood | null;
+  onShowSmoke?: (source: SmokeSource) => void;
 }
 
 const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
@@ -32,7 +37,7 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, onShowSmoke }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -182,6 +187,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </li>
             ))}
           </ul>
+          {mood ? <MoodLines mood={mood} onShowSmoke={onShowSmoke} /> : null}
         </>
       ) : null}
 
@@ -225,6 +231,39 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** How the people here feel, line by line: the same points the Approval card averages (play-test 87). */
+function MoodLines({ mood, onShowSmoke }: { mood: HomeMood; onShowSmoke?: (source: SmokeSource) => void }) {
+  const { t } = useTranslation();
+  const { smoke } = mood;
+  // Worst first, so the first line tells.
+  const fine = (mood.lines[0]?.points ?? 0) >= 0;
+  const signed = (points: number) => `${points > 0 ? '+' : '−'}${Math.abs(points)}`;
+  return (
+    <div data-testid="home-mood" data-mood={mood.happiness}>
+      <p className="panel-title">{t('mood.title', { n: mood.happiness })}</p>
+      {fine ? <p className="zone-note">{t('mood.fine')}</p> : null}
+      <ul className="mood-lines">
+        {mood.lines.map((line) => (
+          <li key={line.id} className={line.points < 0 ? 'bad' : undefined} data-testid={`mood-${line.id}`}>
+            <span>{t(`approval.line.${line.id}`)}</span>
+            <strong>{signed(line.points)}</strong>
+          </li>
+        ))}
+      </ul>
+      {smoke ? (
+        <p className="zone-note" data-testid="mood-smoke">
+          {smoke.kind === 'factories' ? t('mood.smokeFactories', { n: smoke.count }) : t('mood.smokeFrom', { name: t(smoke.nameKey) })}{' '}
+          {onShowSmoke ? (
+            <button type="button" data-testid="mood-smoke-show" onClick={() => onShowSmoke(smoke)}>
+              {t('mood.show')}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

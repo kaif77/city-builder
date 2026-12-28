@@ -1,5 +1,6 @@
 import buildingData from '../data/buildings.json';
 import garbageData from '../data/garbage.json';
+import serviceData from '../data/services.json';
 import pollutionData from '../data/pollution.json';
 import trafficData from '../data/traffic.json';
 import powerData from '../data/power.json';
@@ -742,6 +743,11 @@ function reachCells(world: TerrainWorld, record: UtilityRecord, radius: number):
   return out;
 }
 
+/** The tiles inside a plant's circle, for the map. */
+export function reachCellsOf(world: TerrainWorld, record: UtilityRecord, radius: number): TileCoord[] {
+  return reachCells(world, record, radius).map((index) => world.cellFromIndex(index));
+}
+
 /** A building's cells are in a unit's own square neighbourhood, so a plant covers its own site. */
 export function inReach(record: UtilityRecord, building: BuildingRecord, radius: number): boolean {
   const cx = (record.x0 + record.x1 + 1) / 2;
@@ -1257,6 +1263,13 @@ let pollutionCache: { world: TerrainWorld; key: string; state: PollutionState } 
  * change a grid, so a growing city rebuilds this a handful of times a year instead of every day
  * (the four grids cost about 12 ms on a 64-map sample; P-7.1's daily demand pass reads them).
  */
+/** Parks and planted trees, read from the card file because `services.ts` already reads this one. */
+const PARK_CARDS = new Set(serviceData.cards.filter((card) => card.serviceId === 'parks').map((card) => card.id));
+
+function smokeParks(world: TerrainWorld): Array<{ x0: number; z0: number; x1: number; z1: number }> {
+  return world.services.filter((record) => record.daysLeft <= 0 && PARK_CARDS.has(record.cardId));
+}
+
 function pollutionKey(world: TerrainWorld, rain: boolean): string {
   const MOD = 1_000_000_007;
   let industry = 0;
@@ -1273,9 +1286,12 @@ function pollutionKey(world: TerrainWorld, rain: boolean): string {
   for (const tree of world.trees) {
     treeHash = (treeHash * 31 + Math.round(tree.x) * 3 + Math.round(tree.z) * 7) % MOD;
   }
+  const parks = smokeParks(world);
+  const parkHash = parks.reduce((hash, park) => (hash * 31 + park.x0 * 3 + park.z0 * 7 + park.x1) % MOD, parks.length);
   return [
     world.revision,
     world.utilityRevision,
+    parkHash,
     industry,
     industryHash,
     world.roadCells.size,
@@ -1339,7 +1355,7 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
   for (const building of world.buildings) {
     if (building.state !== 'built' || building.typeId !== 'industry') continue;
     const c = centre(building);
-    stamp(air, c.x, c.z, pollutionData.industryAir, pollutionData.air.decayMeters, pollutionData.air.decayMeters * 0.3);
+    stamp(air, c.x, c.z, pollutionData.industryAir, pollutionData.air.decayMeters, pollutionData.air.decayMeters * pollutionData.air.driftShare);
     stamp(ground, c.x, c.z, pollutionData.industryGround, pollutionData.ground.decayMeters);
   }
   for (const record of world.utilities) {
@@ -1347,7 +1363,7 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
     const card = CARD_BY_ID.get(record.cardId);
     if (!card) continue;
     const c = centre(record);
-    if (card.airPollution) stamp(air, c.x, c.z, card.airPollution, pollutionData.air.decayMeters, pollutionData.air.decayMeters * 0.3);
+    if (card.airPollution) stamp(air, c.x, c.z, card.airPollution, pollutionData.air.decayMeters, pollutionData.air.decayMeters * pollutionData.air.driftShare);
     if (card.groundPollution) stamp(ground, c.x, c.z, card.groundPollution, pollutionData.ground.decayMeters);
   }
 
@@ -1363,6 +1379,19 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
       }
     }
   }
+
+  // The same 10 % beside a park or a tree the player put there (pollution.md: "a park beside a smoker"). It
+  // counts once however many stand together, or a row of 18-Coin trees would wipe out a coal plant. Until
+  // the 20k play-test only the trees the map came with counted.
+  const shaded = new Uint8Array(res * res);
+  const reach = pollutionData.air.treeReachMeters / cellMetersAt;
+  for (const park of smokeParks(world)) {
+    const [px, pz] = [((park.x0 + park.x1 + 1) / 2 / size) * res, ((park.z0 + park.z1 + 1) / 2 / size) * res];
+    for (let z = Math.max(0, Math.floor(pz - reach)); z <= Math.min(res - 1, Math.floor(pz + reach)); z += 1) {
+      for (let x = Math.max(0, Math.floor(px - reach)); x <= Math.min(res - 1, Math.floor(px + reach)); x += 1) shaded[z * res + x] = 1;
+    }
+  }
+  for (let index = 0; index < shaded.length; index += 1) if (shaded[index]) air[index] *= absorb;
 
   // Noise: every road cell stamps its own type's noise, then a light blur carries it out 120 m.
   const types = roadTypeByCell(world);

@@ -12,7 +12,8 @@
         "layer.power.legend.2",
         "layer.power.legend.3",
         "layer.power.legend.4"
-      ]
+      ],
+      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
     },
     {
       "id": "water",
@@ -26,7 +27,8 @@
         "layer.water.legend.2",
         "layer.water.legend.3",
         "layer.water.legend.4"
-      ]
+      ],
+      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
     },
     {
       "id": "sewage",
@@ -40,7 +42,8 @@
         "layer.sewage.legend.2",
         "layer.sewage.legend.3",
         "layer.sewage.legend.4"
-      ]
+      ],
+      "legendAt": [0.1, 0.35, 0.5, 0.8, 1]
     },
     {
       "id": "garbage",
@@ -54,7 +57,8 @@
         "layer.garbage.legend.2",
         "layer.garbage.legend.3",
         "layer.garbage.legend.4"
-      ]
+      ],
+      "legendAt": [0.1, 0.3, 0.5, 0.8, 1]
     },
     {
       "id": "air",
@@ -67,7 +71,8 @@
         "layer.air.legend.2",
         "layer.air.legend.3",
         "layer.air.legend.4"
-      ]
+      ],
+      "legendAt": [0.0, 0.15, 0.37, 0.7, 1]
     },
     {
       "id": "dirtyWater",
@@ -80,7 +85,8 @@
         "layer.dirtyWater.legend.2",
         "layer.dirtyWater.legend.3",
         "layer.dirtyWater.legend.4"
-      ]
+      ],
+      "legendAt": [0.0, 0.25, 0.5, 0.75, 1]
     },
     {
       "id": "crime",
@@ -96,7 +102,8 @@
         "layer.crime.legend.2",
         "layer.crime.legend.3",
         "layer.crime.legend.4"
-      ]
+      ],
+      "legendAt": [0.05, 0.25, 0.5, 0.75, 1]
     },
     {
       "id": "fire",
@@ -111,7 +118,8 @@
         "layer.fire.legend.1",
         "layer.fire.legend.2",
         "layer.fire.legend.3"
-      ]
+      ],
+      "legendAt": [0.25, 0.4, 0.6, 1]
     },
     {
       "id": "health",
@@ -126,7 +134,8 @@
         "layer.health.legend.1",
         "layer.health.legend.2",
         "layer.health.legend.3"
-      ]
+      ],
+      "legendAt": [0.05, 0.3, 0.65, 1]
     },
     {
       "id": "parks",
@@ -140,7 +149,8 @@
         "layer.parks.legend.0",
         "layer.parks.legend.1",
         "layer.parks.legend.2"
-      ]
+      ],
+      "legendAt": [0.0, 0.5, 1]
     },
     {
       "id": "education",
@@ -155,7 +165,8 @@
         "layer.education.legend.1",
         "layer.education.legend.2",
         "layer.education.legend.3"
-      ]
+      ],
+      "legendAt": [0.05, 0.35, 0.7, 1]
     },
     {
       "id": "landValue",
@@ -170,7 +181,8 @@
         "layer.landValue.legend.1",
         "layer.landValue.legend.2",
         "layer.landValue.legend.3"
-      ]
+      ],
+      "legendAt": [0.15, 0.45, 0.7, 1]
     },
     {
       "id": "traffic",
@@ -184,7 +196,8 @@
         "layer.traffic.legend.1",
         "layer.traffic.legend.2",
         "layer.traffic.legend.3"
-      ]
+      ],
+      "legendAt": [0.05, 0.4, 0.7, 1]
     }
   ]
 }

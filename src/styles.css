@@ -881,14 +881,10 @@ button.speed.active:focus-visible {
   }
 }
 
-/* On a phone the approval score (100 % until Phase 5) gives its space to Undo/Redo. */
+/* A narrow phone keeps the approval score: it opens the card that says why, and how to raise it. */
 @media (max-width: 480px) {
   .topbar {
     gap: 0.3rem;
-  }
-
-  .topbar [data-testid='approval'] {
-    display: none;
   }
 
   /* The Time tile already shows the hour; a second clock only makes the bar taller. */
@@ -6831,3 +6827,19 @@ html[data-reduced-motion='true'] .weather-layer {
   inset: -1.2rem -1rem 0;
   background: var(--paper);
 }
+
+/* The Air layer's legend, the approval tips and a home's mood (play-test 20k, group 2). */
+.layer-legend li { list-style: none; display: flex; align-items: center; gap: 0.4rem; }
+.legend-swatch { flex: none; width: 0.95rem; height: 0.95rem; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.25); }
+.tip-list, .tip-options, .mood-lines { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.tip-card { padding: 0.6rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.tip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+.tip-head button { flex: none; padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+.tip-options > li { display: flex; flex-direction: column; gap: 0.2rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.tip-do { align-self: stretch; text-align: left; white-space: normal; }
+.tip-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; font-size: 0.8rem; }
+.tip-gain { font-weight: 700; }
+.tip-gain.large, .tip-gain.medium { color: var(--green); }
+.mood-lines { gap: 0.15rem; font-size: 0.85rem; }
+.mood-lines li { display: flex; justify-content: space-between; }
+.mood-lines li.bad { color: var(--red); }

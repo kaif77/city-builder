@@ -22,7 +22,7 @@ import { buildZoneMesh } from './zoneMesh';
 import { buildDistrictMesh } from './districtMesh';
 import { buildLotMesh } from './lotMesh';
 import { buildBuildingMesh, darkBuildings, siteStageSignature } from './buildingMesh';
-import { CityModels, type ModelItem } from './cityModels';
+import { CityModels, drawnHeight, type ModelItem } from './cityModels';
 import { buildFireMesh } from './fireMesh';
 import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
@@ -1242,7 +1242,7 @@ export function CityScene(props: Props) {
       layerKey = key;
       layerMesh.geometry.dispose();
       layerMesh.geometry = wanted
-        ? toGeometry(buildLayerMesh(world, layerView(world, wanted), mode))
+        ? toGeometry(buildLayerMesh(world, layerView(world, wanted), mode, drawnHeight))
         : new THREE.BufferGeometry();
       layerMesh.visible = Boolean(wanted);
       needsDraw = true;
@@ -1608,7 +1608,27 @@ export function CityScene(props: Props) {
     const localGrid = new THREE.LineSegments(gridGeometry, gridMat);
     localGrid.renderOrder = 4;
     localGrid.visible = false;
-    scene.add(previewBase, previewHatch, badBase, badHatch, localGrid);
+    // What the building in hand would reach, and the smoke it would make (play-test 9, 18, 99).
+    const areaMeshes = (['reach', 'smoke'] as const).map((kind) => {
+      const material = new THREE.MeshBasicMaterial({ color: kind === 'reach' ? 0x3d8fd1 : 0xc0662a, transparent: true, opacity: kind === 'reach' ? 0.3 : 0.4, depthWrite: false, depthTest: false });
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.renderOrder = kind === 'reach' ? 3 : 4;
+      mesh.visible = false;
+      return { kind, mesh, material };
+    });
+    let areaShown: unknown = null;
+    const showArea = (area: PreviewResult['area'] | null) => {
+      if (area === areaShown) return;
+      areaShown = area;
+      for (const { kind, mesh } of areaMeshes) {
+        const tiles = area?.areas.find((item) => item.kind === kind)?.tiles ?? [];
+        mesh.visible = tiles.length > 0;
+        if (tiles.length === 0) continue;
+        mesh.geometry.dispose();
+        mesh.geometry = footprintGeometry(tiles);
+      }
+    };
+    scene.add(previewBase, previewHatch, badBase, badHatch, localGrid, ...areaMeshes.map((item) => item.mesh));
     let previewKey = '';
     let gridKey = '';
     const footprintGeometry = (tiles: TileCoord[]) => {
@@ -1668,6 +1688,7 @@ export function CityScene(props: Props) {
       badHatch.visible = partial;
     };
     const hidePreview = () => {
+      showArea(null);
       needsDraw = true;
       previewBase.visible = false;
       previewHatch.visible = false;
@@ -2129,6 +2150,8 @@ export function CityScene(props: Props) {
       const footprint = result.tiles.length ? result.tiles : [tile];
       showFootprint(footprint, result.allowed, Boolean(result.road?.noop), result.badTiles);
       showLocalGrid(isRoadTool(tool) ? footprint : null);
+      // Also over ground that is taken: the player is looking for the right spot, not standing on it.
+      showArea(result.area ?? null);
       p.onPreview(result, pointer.x, pointer.y);
     };
 
@@ -2821,6 +2844,10 @@ export function CityScene(props: Props) {
       skirt.geometry.dispose();
       for (const child of sceneryGroup.children) if (child instanceof THREE.Mesh) child.geometry.dispose();
       sceneryMaterials.forEach((mat) => mat.dispose());
+      areaMeshes.forEach(({ mesh, material }) => {
+        mesh.geometry.dispose();
+        material.dispose();
+      });
       [trunkGeo, coneGeo, roundGeo, previewBase.geometry].forEach((geo) => geo.dispose());
       [groundMaterial, waterMaterial, skirtMaterial, trunkMat, crownMat, rounds.material as THREE.Material, previewBaseMat, previewHatchMat].forEach(
         (mat) => mat.dispose(),

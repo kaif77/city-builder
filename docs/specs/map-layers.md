@@ -6,6 +6,8 @@ Status: approved · Phase: 4 (utilities layers), 6, 7 · Owner sign-off: ☑ 202
 Overlays colour the map to show one topic at a time (power, traffic, smog…) with a headline number and a plain sentence that explains what to do.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** every legend word has its colour. The Air layer also colours homes and draws wind arrows.
 - `layers.json`: `{id, nameKey, metric(), legend[], textKeys, buildShortcut?}`.
 - 19 layers: Building info, Power, Water, Sewage, Traffic jams, Transport, Air pollution, Dirty water, Garbage, Approval, Police, Fire, Health, Education, Parks, District styles, Land value, Elevation, Eras & heritage.
 - **Phase 4 builds six of them** (owner-approved 2026-11-17): **Power, Water, Sewage, Garbage, Air pollution

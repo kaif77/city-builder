@@ -137,3 +137,79 @@ test.describe('group 1: trust', () => {
     await expect(page.getByTestId('speed-2')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('group 2: smoke and approval', () => {
+  /** A coal plant with homes east and west of it, set down in the open. */
+  const smokyVillage = (page: Page) =>
+    page.evaluate(() => {
+      const w = (window as any).__terra.world;
+      // Free, dry, flat ground wide enough for the plant, the homes and a second plant below them.
+      const free = (cx: number, cz: number) => w.inBounds(cx, cz) && !w.isWater(cx, cz) && !w.occupantAt(cx, cz) && !w.roadCells.has(w.cellIndex(cx, cz)) && w.slopePercent(cx, cz) < 12;
+      let { x, z } = w.start;
+      find: for (z = w.start.z - 40; z < w.start.z + 40; z += 1) {
+        for (x = w.start.x - 40; x < w.start.x + 20; x += 1) {
+          let ok = true;
+          for (let cx = x; cx < x + 26 && ok; cx += 1) for (let cz = z; cz < z + 13 && ok; cz += 1) ok = free(cx, cz);
+          if (ok) break find;
+        }
+      }
+      const homes = [];
+      for (let i = 0; i < 6; i += 1) {
+        const at = { x: x + 14 + i * 2, z };
+        homes.push({ id: `h9${i}`, typeId: 'homes', densityId: 'low', nameKey: 'zone.type.homes', form: 'house', zoneValue: 0, x0: at.x, z0: at.z, x1: at.x, z1: at.z, cells: [at], floors: 1, level: 1, state: 'built', builtDay: 1, daysLeft: 0, moveInLeft: 0, capacity: 5, residents: 5, jobs: 0, placedBy: 'growth', cardId: null, variant: 0, front: 'N', paid: 0, placedDay: 1, noSewageDays: 0 });
+        w.addBuildingCell(at.x, at.z, 'zone.type.homes', `h9${i}`);
+      }
+      w.buildings = [...w.buildings, ...homes];
+      w.population += 30;
+      w.utilities.push({ id: 'u900', cardId: 'coalPlant', categoryId: 'power', nameKey: 'utility.building.coalPlant', x0: x, z0: z, x1: x + 3, z1: z + 2, cells: [{ x, z }], state: 'running', daysLeft: 0, builtDay: 1, paid: 0, stored: 0 });
+      w.touchUtilities();
+      w.touchBuildings();
+      w.touch();
+      return { x, z };
+    });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {
+    test(`the approval card names the smoke, and tips open the tool, at ${size.width} px (40, 83, 86, 87, 130)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page, { mode: 'classic', path: '/?quality=low' });
+      await page.getByTestId('speed-pause').click();
+      await smokyVillage(page);
+      await page.getByTestId('approval').click();
+      await expect(page.getByTestId('approval-line-pollution')).toBeVisible();
+      await expect(page.getByTestId('smoke-source-plant')).toContainText('Homes hit: 6');
+      await page.getByTestId('approval-tab-tips').click();
+      const tip = page.locator('[data-tip="u:u900"]');
+      await expect(tip).toContainText('Large gain');
+      const box = await tip.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+      await tip.locator('[data-option="windInstead"] button').click();
+      await expect(page.locator('[data-panel="utilities"]')).toBeVisible();
+      await page.getByTestId('panel-close').first().click();
+      await page.getByTestId('approval').click();
+      await page.getByTestId('approval-unhappiest').click();
+      await expect(page.getByTestId('home-mood')).toContainText('Smoke and noise');
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('a plant shows how many homes its smoke will hit, and the Air layer has a colour for each word (20, 28, 99)', async ({ page }) => {
+    await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await page.getByTestId('speed-pause').click();
+    const at = await smokyVillage(page);
+    await page.keyboard.press('l');
+    await page.getByTestId('utility-card-coalPlant').click();
+    await centerOn(page, at.x + 4, at.z + 8, 160, 0.3);
+    const point = await cellPoint(page, at.x + 4, at.z + 8);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.getByTestId('preview-label')).toContainText('Smoke: homes hit 6');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('i');
+    await page.getByTestId('layer-air').click();
+    await expect(page.getByTestId('layer-headline')).toContainText('All homes: 6');
+    const colours = await page.locator('.legend-swatch').evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
+    expect(new Set(colours).size).toBe(5);
+  });
+});

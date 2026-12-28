@@ -6,6 +6,8 @@ Status: approved 2026-11-19 (owner: all recommended) · Phase: 15A · Owner sign
 Teach a first-time player to build a living city without reading a manual: short steps that advance when the player does the thing.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** step 4 suggests a wind turbine near homes, and a coal or gas plant far away on the east side.
 - 10 steps (approved 2026-11-19): look around → lay a street → paint homes → give power → bring water and sewage → speed up time → open the budget → place a school → check approval → choose a style pen.
 - Each step: title, one-line instruction with hotkey, "Show me" button that highlights the button **and opens its panel**, auto-advance on the action.
 - Card collapsible; "I know this, hide it" skips; restart from Settings.

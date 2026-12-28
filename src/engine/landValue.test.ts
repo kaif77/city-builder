@@ -1,3 +1,4 @@
+import { airOf } from './smoke';
 import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
@@ -177,6 +178,7 @@ describe('land value — what raises it (land-value.md §2, §17)', () => {
     powerFor(without, 9);
     const withoutValue = valueOf(without, bare);
     const withoutFarValue = valueOf(without, bareFar);
+    const smokeBefore = airOf(without, bare);
 
     const world = streetWorld();
     const covered = home(world, 'h1', 10, 100);
@@ -184,7 +186,11 @@ describe('land value — what raises it (land-value.md §2, §17)', () => {
     placeService(world, 'park', 9); // +5 land value, 500 m walking reach
     const grid = computeLandValue(world, 1);
 
-    expect(grid.byBuilding[covered.id]).toBeCloseTo(withoutValue + 5, 5);
+    // The street's coal plant smokes over this home, and a park takes a tenth of that away (pollution.md):
+    // the cleaner air counts on top of the card's own 5, at the approved -0.3 a point.
+    const cleaner = smokeBefore - airOf(world, covered);
+    expect(cleaner).toBeCloseTo(smokeBefore * 0.1, 4);
+    expect(grid.byBuilding[covered.id]).toBeCloseTo(withoutValue + 5 + cleaner * 0.3, 1);
     // §17: a home the park does not cover does not rise.
     expect(grid.byBuilding[outside.id]).toBeCloseTo(withoutFarValue, 5);
   });

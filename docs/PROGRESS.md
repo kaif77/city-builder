@@ -4,7 +4,8 @@
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.
 Choices: top of `docs/DECISIONS.md`. Speed before the work: `docs/reviews/speed-baseline.md`.
 - **Group 1, trust: done.** Lint, `tsc -b`, unit tests, browser sets phase5, phase8, phase15a, playtest-20k pass.
-- Groups 2 to 7, the fair play-test and the checklist: not done yet.
+- **Group 2, smoke and approval: done.** New `smoke.ts`, `approvalTips.ts`, `homeMood.ts`, `placeArea.ts`. Also found and fixed: planted parks and trees did not clean the air.
+- Groups 3 to 7, the fair play-test and the checklist: not done yet.
 
 **2026-12-28 — Zones grow the catalogue's own buildings (Claude Opus 5.6).**
 New: `zoneModels.json`, `zoneModels.ts`, `cityModels.ts`, `plotParts.ts`, 11 models in `src/models/american/infill*.ts`. Removed: `homeShapes.ts`, `workShapes.ts`.

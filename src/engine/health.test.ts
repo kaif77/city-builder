@@ -7,6 +7,7 @@ import {
   applySavedHealth,
   healthContext,
   healthPenalty,
+  healthDetail,
   healthReport,
   healthToSave,
   sickInBuilding,
@@ -171,8 +172,8 @@ describe('health', () => {
   it('makes dirty water an epidemic — three times the sickness', () => {
     const world = streetWorld();
     const record = home(world, 'h1', 5, 10, 40);
-    const cleanContext = { air: fakePollution(8, false), uncollected: new Set<string>(), day: 2 };
-    const dirtyContext = { air: fakePollution(8, true), uncollected: new Set<string>(), day: 2 };
+    const cleanContext = { air: fakePollution(8, false), uncollected: new Set<string>(), covered: new Set<string>(), day: 2 };
+    const dirtyContext = { air: fakePollution(8, true), uncollected: new Set<string>(), covered: new Set<string>(), day: 2 };
     const clean = sickShareOf(world, record, cleanContext);
     const dirty = sickShareOf(world, record, dirtyContext);
     expect(dirty).toBeGreaterThan(clean * 2.5);
@@ -190,6 +191,71 @@ describe('health', () => {
     expect(events.left).toHaveLength(1);
     expect(record.residents).toBe(before - Math.round(before * 0.1));
     expect(world.population).toBe(record.residents);
+  });
+
+  describe('a clinic lowers illness (owner, 2026-12-28, play-test 124)', () => {
+    const treated = (extra: Partial<ReturnType<typeof healthContext>>, day = 2) => {
+      const world = streetWorld();
+      const record = home(world, 'h1', 5, 10, 40);
+      const context = { air: fakePollution(8, false), uncollected: new Set<string>(), day, ...extra };
+      return [new Set<string>(), new Set(['h1'])].map((covered) => sickShareOf(world, record, { ...context, covered }));
+    };
+
+    it.each([
+      ['nothing but the base', {}, 2],
+      ['smoke', { air: fakePollution(8, false, 12) }, 2],
+      ['rubbish', { uncollected: new Set(['h1']) }, 2],
+      ['age', {}, 365 * 20],
+    ])('halves it: %s', (_name, extra, day) => {
+      const [without, withClinic] = treated(extra, day);
+      expect(withClinic).toBeCloseTo(without / 2, 10);
+    });
+
+    it('halves before the 25 % limit, so dirty water still fills the clinic', () => {
+      const [without, withClinic] = treated({ air: fakePollution(8, true, 60), uncollected: new Set(['h1']) });
+      expect(without).toBe(0.25);
+      // (1 + 12 + 8 + 6) % x 3, halved, is still past the limit.
+      expect(withClinic).toBe(0.25);
+    });
+
+    it('makes covered people well twice as fast, and lets them fall ill as slowly as before', () => {
+      const sickAfter = (cover: boolean, sick: number) => {
+        const world = streetWorld();
+        home(world, 'h1', 5, 10, 40);
+        if (cover) clinic(world);
+        world.health = [{ buildingId: 'h1', sick, uncoveredDays: 0 }];
+        advanceHealthDays(world, 1, { day: 2 });
+        return sickInBuilding(world, 'h1');
+      };
+      expect(20 - sickAfter(false, 20)).toBeCloseTo(2, 5);
+      expect(20 - sickAfter(true, 20)).toBeCloseTo(4, 5);
+    });
+
+    it('treats nobody without power or when it is switched off, and says how many it does treat', () => {
+      const world = streetWorld();
+      home(world, 'h1', 5, 10, 40);
+      const record = clinic(world);
+      world.health = [{ buildingId: 'h1', sick: 6, uncoveredDays: 0 }];
+      expect(healthDetail(world, 2)).toMatchObject({ sick: 6, treated: 6, cause: 'garbage' });
+      record.switchedOff = true;
+      world.touchServices();
+      expect(healthDetail(world, 2).treated).toBe(0);
+      record.switchedOff = false;
+      world.utilities = world.utilities.filter((item) => item.categoryId !== 'power');
+      world.touchUtilities();
+      world.touchServices();
+      expect(healthDetail(world, 2).treated).toBe(0);
+    });
+
+    it('adds up small homes instead of rounding each one away', () => {
+      const world = streetWorld('classic', 60);
+      for (let index = 0; index < 40; index += 1) home(world, `h${index}`, 5 + index, 10, 5);
+      for (let day = 2; day < 30; day += 1) advanceHealthDays(world, 1, { day });
+      // Seven in a hundred (nobody collects the rubbish) of 200 people. Rounding each home of 5 gave none.
+      expect(healthReport(world).sick).toBe(14);
+      // A third of a person ill is no reason to move away.
+      expect(world.population).toBe(200);
+    });
   });
 
   it('keeps the people when a clinic covers the street', () => {

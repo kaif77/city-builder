@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createI18n } from '../i18n';
 import { ACHIEVEMENT_IDS } from '../engine/achievements';
 import { APPROVAL } from '../engine/approval';
+import type { ApprovalTip } from '../engine/approvalTips';
 import { ApprovalPanel } from './ApprovalPanel';
 import { GATES } from '../engine/progression';
 import { BadgePopup } from './BadgePopup';
@@ -59,11 +60,52 @@ describe('the figure beside a HUD number (E1)', () => {
 describe('the approval card (C4)', () => {
   it('lists each reason in points, worst first, with what to do about it', () => {
     const reasons = { taxes: 4, funding: 0, pollution: -14, sewage: -3, crime: 0, health: 0, deathcare: 0, landValue: 0, commute: 0, disaster: 0 };
-    render(<ApprovalPanel report={{ approval: APPROVAL.base - 13, reasons, gripes: [], people: 10 }} onClose={() => undefined} />);
+    const opened: unknown[] = [];
+    const tip: ApprovalTip = {
+      id: 'taxes', reason: 'taxes', title: { key: 'tip.title.taxes', vars: { rate: 20 } }, place: { x: 3, z: 4 }, points: 6, size: 'large',
+      options: [
+        { id: 'taxStep', points: 6, size: 'large', cost: { kind: 'coins', once: 0, daily: 120 }, action: { kind: 'panel', panel: 'budget' } },
+        { id: 'solarInstead', points: 1, size: 'small', cost: { kind: 'varies' }, action: { kind: 'utility', category: 'power' }, unlockAt: 1000 },
+      ],
+    };
+    render(
+      <ApprovalPanel
+        report={{ approval: APPROVAL.base - 13, reasons, gripes: [], people: 10 }}
+        tips={{ tips: Array.from({ length: 7 }, (_, index) => ({ ...tip, id: `t${index}` })), next: null }}
+        done={[{ tip: { ...tip, id: 'old' }, gained: 6 }, { tip: { ...tip, id: 'older' }, gained: 0 }]}
+        smoke={{ points: -14, smokePoints: -14, noisePoints: 0, bands: [0, 0, 0, 1, 0], homes: 1, overloaded: 0, sources: [{ id: 'u:1', kind: 'plant', nameKey: 'tip.show', count: 1, x: 5.5, z: 6.5, tiles: [], homes: 3, points: 2 }] }}
+        unemployed={12}
+        formatMoney={(value) => `$${value}`}
+        onShow={(place) => opened.push(place)}
+        onOpen={(action) => opened.push(action)}
+        onUnhappiest={() => opened.push('home')}
+        onClose={() => undefined}
+      />,
+    );
     const rows = [...screen.getByTestId('approval-lines').querySelectorAll('[data-points]')].map((row) => row.getAttribute('data-points'));
     expect(rows).toEqual(['-14', '-3', '4']);
     expect(screen.getByTestId('approval-line-pollution').textContent).toContain('downwind');
     expect(screen.queryByTestId('approval-line-other')).toBeNull();
+    // Out of work is said, with the fact that it costs no approval (play-test 31), and the smoke has a source.
+    expect(screen.getByTestId('approval-jobs').textContent).toContain('12');
+    fireEvent.click(screen.getByTestId('smoke-show'));
+    fireEvent.click(screen.getByTestId('approval-unhappiest'));
+    expect(opened).toEqual([{ x: 5, z: 6, tiles: [] }, 'home']);
+
+    // The tips: five first, then all; a locked one cannot be pressed; a finished one says its real gain.
+    fireEvent.click(screen.getByTestId('approval-tab-tips'));
+    expect(screen.getAllByTestId('tip')).toHaveLength(5);
+    expect(screen.getByTestId('tips-done').textContent).toContain('Done: +6');
+    expect(screen.getByTestId('tips-done').textContent).toContain('next days');
+    const [lower, solar] = screen.getAllByTestId('tip-option');
+    expect(lower.textContent).toContain('Large gain');
+    expect(lower.textContent).toContain('$120 a day');
+    expect(solar.textContent).toContain('Opens at 1,000 residents');
+    expect(solar.querySelector('button')!.disabled).toBe(true);
+    fireEvent.click(lower.querySelector('button')!);
+    expect(opened[2]).toEqual({ kind: 'panel', panel: 'budget' });
+    fireEvent.click(screen.getByTestId('tips-all'));
+    expect(screen.getAllByTestId('tip')).toHaveLength(7);
   });
 });
 

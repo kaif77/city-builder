@@ -54,6 +54,7 @@ import {
   surfaceStrokeCells,
   type SurfaceTool,
 } from './surfaces';
+import { placeArea, type PlaceArea } from './placeArea';
 import { LANDMARK_TOOL, planLandmark } from './landmarks';
 import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopAtCell } from './transit';
 import {
@@ -182,6 +183,8 @@ export interface RoadPreviewInfo {
 }
 
 export interface PreviewResult {
+  /** What it would serve and smoke over, drawn on the map while hovering. */
+  area?: PlaceArea | null;
   tool: string;
   tiles: TileCoord[];
   allowed: boolean;
@@ -334,11 +337,18 @@ export interface PreviewResult {
   };
 }
 
+/** The hover preview of any tool, with the area a new building would reach (`placeArea.ts`). */
+export function previewForTool(...args: Parameters<typeof resultForTool>): PreviewResult {
+  const result = resultForTool(...args);
+  const area = placeArea(args[2], result);
+  return area ? { ...result, area } : result;
+}
+
 /**
  * Pure placement-preview rule. Every tool asks this before a click, so the
  * tile-snapped footprint is green when allowed and red (with a reason) when not.
  */
-export function previewForTool(
+function resultForTool(
   tool: string,
   tile: TileCoord | null,
   world: TerrainWorld,

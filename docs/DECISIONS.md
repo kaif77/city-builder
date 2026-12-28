@@ -17,6 +17,16 @@ and detail to the builder. The answers themselves are approved. The table lists 
 | 1 | A fall in approval names a cause only if one line lost at least 1 point that day. | The game must not guess. | `balance.json`: `approval.causeFallPoints` |
 | 1 | Free transit, Smoke detectors and Pet-friendly parks are switched on with the numbers of the approved policies spec. Free transit replaces the fare rule while it is on. | The systems they waited for exist. | `policies.json` |
 | 1 | The key P pauses. The menu opens from its button or Esc. | The list of keys already said so. | `keymap` |
+| 2 | Smoke is explained by source: each plant by name, factories in one 16-tile square together, loud roads and car fumes apart. The Approval card shows the 3 worst, with Show. | One list of 60 factories helps nobody. | `pollution.json`: `sourceBlockTiles` |
+| 2 | The Air layer has one fixed scale. Half of it is where people are fully annoyed. Light haze starts at 10 %, noticeable at 50 %, heavy at 100 %, worst at 200 % of that line. | It used to compare with the worst spot of the map, so a faint haze looked like heavy smog. | `pollution.json`: `air.bands` |
+| 2 | Smoke goes the moment its source goes; the game now says so, and that an unzoned factory works 7 more days and rain halves smoke. The rule itself did not change. | Findings 83, 108 and 114 came from not knowing this. | text `approval.smoke.clearing` |
+| 2 | A park or tree the player plants takes 10 % off nearby smoke, once per spot however many there are. | The approved pollution spec says so, but only trees that came with the map counted. Once, or a row of 18-Coin trees would erase a coal plant. | `pollution.json`: `treeAbsorbPercent`, `treeReachMeters` |
+| 2 | Illness keeps parts of a person per building and rounds only the totals. Only a building with at least half a person ill can lose people after 7 days without a clinic. | Rounding each small home gave 0 ill people in a street of 200, and halving would have rounded most illness away. | `health.ts` |
+| 2 | Out of work people are named in the Approval card, with the fact that they do not lower approval. | No approved rule links jobs to approval (finding 31). | text `approval.noJobs` |
+| 2 | A tip gain is small under 2 points, medium from 2, large from 5; under 0.3 there is no tip. A tip offers up to 3 ways, each with its good and bad side. | Taken from the size of real approval lines (up to 15). | `approvalTips.json` |
+| 2 | A finished tip stays for 3 game days and shows how much its own approval line really rose. Two finished tips on one line share it by size. This memory is not saved with the city. | Several things can change on one day, and crime and illness fall slowly. | `approvalTips.json`: `keepDays` |
+| 2 | Tips on a long drive use estimates: a wider road takes 15 % off, a bus line 10 %, jobs near homes 25 %. | Only the size word is shown, and the game cannot know the exact result. | `approvalTips.json`: `driveCut` |
+| 2 | The approval score is shown on phones too. | It was hidden there, so nobody on a phone could open the card. | `styles.css` |
 
 
 ## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
@@ -354,7 +364,7 @@ decision open; the relaxed setting; and the 50-year city test.
 **For the builder to settle first:** where small, medium and large begin; and the 3 days, which are about 6 real minutes at 1x but
 only 90 seconds at 4x, so an open decision must be hard to miss. Parts 2 and 4 need their own full specs before they are built.
 
-## 2026-12-28 — Health cover lowers illness (design approved, NOT built)
+## 2026-12-28 — Health cover lowers illness (built 2026-12-28, unreviewed)
 
 Owner decision, after play-test finding 124: hospitals never made anyone better. It replaces the Phase 6 decision "Treatment is
 coverage, not a cure". The approved spec already says clinics keep people healthy (`health.md` §1) and that treated people recover.
@@ -384,7 +394,7 @@ save and load, and the 50-year city test.
 
 **For the builder to settle first:** ill people are rounded per building, so half of a small number in a small home may not show.
 
-## 2026-12-28 — A "Raise your approval" list (design approved, NOT built)
+## 2026-12-28 — A "Raise your approval" list (built 2026-12-28, unreviewed)
 
 Owner request: put every recommendation for raising approval in one list, so players know what they can do. Today the Approval card
 has one fixed line per reason (`en.json`, `approval.fix`), whatever the city's real cause. No code changed yet.

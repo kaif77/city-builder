@@ -7,7 +7,7 @@ Clinics and hospitals keep people healthy. Without them sickness spreads, people
 
 ## 2. Core functionality
 
-**Changed 2026-12-28 (play-test 20k, owner's answers):** only residents fall ill; workplaces have no ill people of their own.
+**Changed 2026-12-28 (play-test 20k, owner's answers):** only residents fall ill; workplaces have no ill people of their own. cover by a clinic, medical centre or hospital halves the ill share before the 25 % limit, and covered people get well at 10 % a day instead of 5 %. The Health tab and layer show how many are ill, how many are treated and the main cause.
 - Sickness rate per building from pollution, dirty water, age and garbage (`balance.json → health.*`).
 - Coverage by road time; capacity in patients/day; ambulances respond to calls.
 - **Approved 2026-12-28, not built yet:** health cover halves the ill share and doubles recovery speed. Rules: `docs/DECISIONS.md`, "Health cover lowers illness".

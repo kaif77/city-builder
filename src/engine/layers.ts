@@ -1,4 +1,6 @@
 import layersData from '../data/layers.json';
+import pollutionData from '../data/pollution.json';
+import type { BuildingRecord } from './buildings';
 import { crimeReport } from './crime';
 import { educatedAdults, educationCoverage } from './education';
 import { fireReport } from './fire';
@@ -7,6 +9,7 @@ import { ensureLandValue } from './landValue';
 import { parkReport, parksCoverage } from './parks';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
+import { airOf } from './smoke';
 import { pollutionGrids, ROAD_NONE, ROAD_SHORT, solveUtilities } from './utilities';
 import { trafficAdviceKey, trafficLayerValue, trafficReport } from './traffic';
 
@@ -40,6 +43,8 @@ export interface LayerDef {
   sentenceKey: string;
   ramp: 'problem' | 'intensity' | 'value';
   legend: string[];
+  /** Where on the colour ramp each legend word sits, 0 to 1. */
+  legendAt: number[];
   buildCategory?: string;
   /** The panel tab the build button opens (the crime layer opens Services on police). */
   buildTab?: string;
@@ -68,6 +73,10 @@ export interface LayerView {
   max: number;
   /** Cells to pin as the worst spots. */
   pins: Array<{ x: number; z: number }>;
+  /** Buildings to colour as well as the ground, so a tall one never hides the layer (play-test 99). */
+  tall?: Array<{ building: BuildingRecord; value: number }>;
+  /** Which way the wind blows, for layers it matters to: arrows are drawn on the ground. */
+  wind?: { x: number; z: number };
   /** An extra line of advice (the traffic layer's own), as an i18n key. */
   adviceKey?: string;
 }
@@ -395,19 +404,39 @@ export function layerView(world: TerrainWorld, id: LayerId): LayerView {
   }
 
   const pollution = pollutionGrids(world);
-  const source = id === 'air' ? pollution.air : pollution.water;
+  if (id === 'air') {
+    // One fixed scale for every city (play-test 28): half is where the full approval charge begins. It used
+    // to be a share of the worst spot, so a faint haze looked exactly like heavy smog.
+    const shade = (air: number) => Math.min(1, air / (pollutionData.air.smogThreshold * pollutionData.air.bands[3]));
+    for (let i = 0; i < grid.length; i += 1) grid[i] = shade(pollution.air[i]);
+    const homes = built.filter((building) => building.typeId === 'homes');
+    const tall = homes.map((building) => ({ building, value: shade(airOf(world, building, pollution)) }));
+    const from = (band: number) => pollutionData.air.bands[band] / pollutionData.air.bands[3];
+    if (pollution.worstAir) pins.push({ x: pollution.worstAir.x, z: pollution.worstAir.z });
+    return {
+      id,
+      def,
+      n: tall.filter((item) => item.value >= from(2)).length,
+      total: homes.length,
+      extra: { light: tall.filter((item) => item.value >= from(0) && item.value < from(2)).length },
+      grid,
+      res,
+      max: 1,
+      pins,
+      tall: tall.filter((item) => item.value >= from(0)),
+      wind: { x: pollutionData.air.windX, z: pollutionData.air.windZ },
+    };
+  }
+  const source = pollution.water;
   let max = 0;
   for (let i = 0; i < source.length; i += 1) max = Math.max(max, source[i]);
   const scale = max > 0 ? 1 / max : 0;
   for (let i = 0; i < source.length; i += 1) grid[i] = source[i] * scale;
-  if (id === 'air' && pollution.worstAir) {
-    pins.push({ x: pollution.worstAir.x, z: pollution.worstAir.z });
-  }
   return {
     id,
     def,
-    n: id === 'air' ? pollution.homesInSmog : pollution.dirtyWaterMetres,
-    total: id === 'air' ? built.filter((building) => building.typeId === 'homes').length : 0,
+    n: pollution.dirtyWaterMetres,
+    total: 0,
     extra: { metres: pollution.dirtyWaterMetres },
     grid,
     res,

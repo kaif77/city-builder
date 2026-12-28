@@ -1,4 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import type { Sentence } from '../engine/lotReason';
+import { layerCss } from '../render/layerMesh';
+import type { ColorMode } from '../render/colorBlind';
+import { say } from './sentence';
 import { LAYERS, type LayerId, type LayerView } from '../engine/layers';
 
 interface Props {
@@ -10,6 +14,9 @@ interface Props {
   onPick: (id: LayerId) => void;
   onClose: () => void;
   onBuild?: () => void;
+  colorMode?: ColorMode;
+  /** What the engine has to say about this layer today, under the headline. */
+  notes?: Sentence[];
 }
 
 /**
@@ -17,7 +24,7 @@ interface Props {
  * open layer's card underneath — a headline number, a legend in words and one sentence that says
  * what to do about it. Phase 4 owns the six utility layers; the rest arrive with their phases.
  */
-export function LayersPanel({ open, view, labelsShown, onToggleLabels, onPick, onClose, onBuild }: Props) {
+export function LayersPanel({ open, view, labelsShown, onToggleLabels, onPick, onClose, onBuild, colorMode = 'normal', notes = [] }: Props) {
   const { t } = useTranslation();
   return (
     <section className="tool-panel layers-panel" data-testid="tool-panel" data-panel="layers">
@@ -75,19 +82,28 @@ export function LayersPanel({ open, view, labelsShown, onToggleLabels, onPick, o
               graduates: view.extra.graduates ?? 0,
               busy: view.extra.busy ?? 0,
               parking: view.extra.parking ?? 0,
+              light: view.extra.light ?? 0,
             })}
           </p>
           <p className="zone-note" data-testid="layer-sentence">
             {t(view.def.sentenceKey)}
           </p>
+          {notes.map((line) => (
+            <p className="zone-note" key={line.key} data-testid="layer-note">
+              {say(t, line)}
+            </p>
+          ))}
           {view.adviceKey ? (
             <p className="zone-note" data-testid="layer-advice">
               {t(view.adviceKey)}
             </p>
           ) : null}
           <ul className="layer-legend" data-testid="layer-legend">
-            {view.def.legend.map((key) => (
-              <li key={key}>{t(key)}</li>
+            {view.def.legend.map((key, index) => (
+              <li key={key}>
+                <span className="legend-swatch" aria-hidden="true" style={{ background: layerCss(view.def.ramp, view.def.legendAt[index], colorMode) }} />
+                {t(key)}
+              </li>
             ))}
           </ul>
           {view.def.buildCategory && onBuild ? (

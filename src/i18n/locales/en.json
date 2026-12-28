@@ -349,7 +349,25 @@
       "disaster": "This passes in a few days."
     },
     "panelTitle": "Why people feel this way",
-    "panelHint": "Average points for each reason, worst first."
+    "panelHint": "The feelings of the people who live here, in points, worst first. Shops, offices and factories do not vote.",
+    "noJobs": "People out of work: {n}. This does not change approval today; it makes fewer newcomers want a home.",
+    "unhappiest": "Show the unhappiest home",
+    "smoke": {
+      "title": "Where the smoke and noise come from",
+      "plant": "{name}. Homes hit: {homes}",
+      "factories": "Factories close together: {n}. Homes hit: {homes}",
+      "roads": "Loud roads. Homes hit: {homes}",
+      "traffic": "Car fumes. Homes hit: {homes}",
+      "points": "−{points}",
+      "little": "changes little alone",
+      "show": "Show",
+      "overloaded": "Homes in heavy smoke from several places at once: {n}. They only feel better when most of those places are gone.",
+      "clearing": "Smoke stops the moment its source is gone. A factory you unzone keeps working until it closes, 7 days later. Rain halves the smoke while it falls."
+    },
+    "tab": {
+      "why": "Why",
+      "tips": "Raise it"
+    }
   },
   "speed": {
     "pause": "Pause",
@@ -470,7 +488,7 @@
       },
       "power": {
         "title": "Give them power",
-        "text": "Open Utilities (L), pick a power plant and place it near the homes. Nothing in the city runs without power."
+        "text": "Open Utilities (L) and pick a wind turbine: it makes no smoke, so it can stand near homes. A coal or gas plant makes more power but smokes: put it far from homes, on their east side, because the wind blows east. The brown area shows where its smoke will go."
       },
       "water": {
         "title": "Bring water and sewage",
@@ -850,8 +868,7 @@
     "power": {
       "needsRiver": "Hydro plants need a river or a dam site.",
       "lineTooLong": "Add a pylon: lines can't span that far.",
-      "lineExists": "A line already runs here.",
-      "nearHomes": "Smoke will reach the homes nearby."
+      "lineExists": "A line already runs here."
     },
     "water": {
       "needsWater": "This building draws from a river or lake, so one side has to touch the water.",
@@ -1842,8 +1859,8 @@
     },
     "air": {
       "name": "Air pollution",
-      "sentence": "Industry and coal or gas plants make smog that drifts east with the wind.",
-      "headline": "{n} of {total} homes are in smog",
+      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind always blows to the east: the arrows on the ground show which way the smoke goes.",
+      "headline": "Homes in heavy smoke: {n}. In light haze: {light}. All homes: {total}",
       "legend": {
         "0": "Clean air",
         "1": "Light haze",
@@ -3385,6 +3402,195 @@
       "waiting": "Waiting its turn. {type} demand is {percent}%; the higher it is, the sooner builders start.",
       "ruin": "There is rubble here. Clear the ruin first.",
       "banned": "This district bans high-rise buildings, so nothing tall is built here."
+    }
+  },
+  "smoke": {
+    "source": {
+      "factories": "Factories",
+      "roads": "Road noise",
+      "traffic": "Car fumes"
+    },
+    "hover": {
+      "none": "Smoke: no homes hit",
+      "some": "Smoke: homes hit {homes}",
+      "heavy": "Smoke: homes hit {homes}, badly {heavy}"
+    }
+  },
+  "tip": {
+    "heading": "Raise your approval",
+    "hint": "Biggest gain first. A button shows the place or opens the tool; you build.",
+    "seeAll": "See all ({n})",
+    "seeFewer": "Show fewer",
+    "show": "Show place",
+    "nothing": "Nothing is upsetting people today. To lift approval further:",
+    "perfect": "Nothing is upsetting people today, and there is nothing left to improve.",
+    "done": "Done: +{n}",
+    "doneSoon": "Done. The gain shows over the next days.",
+    "gain": {
+      "small": "Small gain",
+      "medium": "Medium gain",
+      "large": "Large gain"
+    },
+    "cost": {
+      "free": "Free",
+      "varies": "Cost varies",
+      "once": "{once}, then {daily} a day",
+      "daily": "{daily} a day"
+    },
+    "locked": "Opens at {n} residents",
+    "title": {
+      "taxes": "The homes tax is {rate} %",
+      "funding": "{service}: funding is cut",
+      "smoke": {
+        "plant": "{name} smokes over homes. Homes hit: {homes}",
+        "factories": "Factories ({n}) smoke over homes. Homes hit: {homes}",
+        "roads": "Loud roads run past homes. Homes hit: {homes}",
+        "traffic": "Car fumes hang over homes. Homes hit: {homes}",
+        "many": "Homes get smoke from many places at once. Homes hit: {homes}"
+      },
+      "sewage": "Sewage goes nowhere. Buildings without it: {n}",
+      "sewageGap": "A break in a road cuts off sewage. Buildings cut off: {n}",
+      "crime": "No police reach these streets",
+      "crimeCovered": "Crime is high even with police nearby",
+      "health": {
+        "smoke": "Smoke makes people ill. Ill: {n}",
+        "dirtyWater": "Dirty water makes people ill. Ill: {n}",
+        "garbage": "Rubbish makes people ill. Ill: {n}",
+        "age": "Old buildings make people ill. Ill: {n}",
+        "base": "Ill people have no clinic nearby. Ill: {n}"
+      },
+      "deathcare": {
+        "none": "There is no cemetery. Homes waiting: {n}",
+        "full": "The cemetery is full. Homes waiting: {n}",
+        "far": "No cemetery reaches these homes. Homes waiting: {n}"
+      },
+      "landValue": "These homes have no park nearby",
+      "commuteJam": "This road is jammed. The average drive to work is {n} min",
+      "commuteFar": "Work is far away. The average drive is {n} min",
+      "disaster": "A disaster upset everyone. Days left: {n}",
+      "education": "More people could finish school"
+    },
+    "do": {
+      "taxStep": "Lower the homes tax a little",
+      "taxDefault": "Bring the homes tax back to normal",
+      "fund": "Pay for it in full again",
+      "moveFactories": "Zone new industry east of the homes, then unzone this place",
+      "trees": "Put a park or trees between the smoke and the homes",
+      "quietRoad": "Swap the loud road for a smaller one",
+      "moveHomes": "Zone new homes further away, then unzone these",
+      "busLine": "Run a bus line",
+      "windInstead": "Build wind turbines, then remove this plant",
+      "solarInstead": "Build solar farms, then remove this plant",
+      "landfillInstead": "Use a landfill, then remove this one",
+      "outfall": "Build a sewage outfall at a river",
+      "smallTreatment": "Build a small treatment plant",
+      "joinRoad": "Join the road again",
+      "policePost": "Build a police post here",
+      "policeStation": "Build a police station here",
+      "parkCrime": "Add a small park",
+      "clearSmoke": "Move the smoke away from homes",
+      "cleanWater": "Treat the sewage instead of tipping it in the river",
+      "collectRubbish": "Build a landfill that reaches these homes",
+      "clinic": "Build a clinic here",
+      "medicalCentre": "Build a medical centre here",
+      "cemetery": "Build a cemetery nearby",
+      "crematorium": "Build a crematorium nearby",
+      "pocketPark": "Build a pocket park here",
+      "park": "Build a park here",
+      "townSquare": "Build a town square here",
+      "widen": "Widen this road",
+      "jobsNear": "Zone shops and offices close to homes",
+      "waitDisaster": "Clear the rubble and wait",
+      "primarySchool": "Build a primary school",
+      "highSchool": "Build a high school"
+    },
+    "good": {
+      "taxStep": "Works at once.",
+      "taxDefault": "Works at once, and more people want to move in.",
+      "fund": "Works at once.",
+      "moveFactories": "The smoke is gone for good.",
+      "trees": "Quick and cheap, and nobody has to move.",
+      "quietRoad": "Quiet for every home beside it.",
+      "moveHomes": "The work and the road stay where they are.",
+      "busLine": "Fewer cars, and no homes go.",
+      "windInstead": "No smoke at all.",
+      "solarInstead": "No smoke, and more power than a turbine.",
+      "landfillInstead": "No smoke.",
+      "outfall": "Cheap and quick.",
+      "smallTreatment": "Keeps the water clean.",
+      "joinRoad": "The plant you have reaches everyone again.",
+      "policePost": "Cheap to build.",
+      "policeStation": "Reaches twice as far.",
+      "parkCrime": "Less crime and nicer streets.",
+      "clearSmoke": "Fewer people fall ill, and the air is clean.",
+      "cleanWater": "Stops the illness where it starts.",
+      "collectRubbish": "Stops the illness where it starts.",
+      "clinic": "Half as many people fall ill, and they get well twice as fast.",
+      "medicalCentre": "Treats as well as a clinic and reaches further.",
+      "cemetery": "Cheap to run.",
+      "crematorium": "Never fills up.",
+      "pocketPark": "Cheap and small.",
+      "park": "Lifts more homes.",
+      "townSquare": "The biggest lift, for many homes.",
+      "widen": "Quick, and the whole city drives through faster.",
+      "jobsNear": "Fixes the cause: people drive less.",
+      "waitDisaster": "The mood comes back by itself.",
+      "primarySchool": "Children start learning.",
+      "highSchool": "Its graduates also fill office jobs."
+    },
+    "bad": {
+      "taxStep": "You earn a bit less every day.",
+      "taxDefault": "You earn much less every day.",
+      "fund": "Costs more every day.",
+      "moveFactories": "Slow: the old factories take 7 days to close, and their jobs go.",
+      "trees": "Only takes away a tenth of the smoke, however many you plant.",
+      "quietRoad": "A smaller road carries fewer cars.",
+      "moveHomes": "The people here lose their homes first.",
+      "busLine": "Costs money every day.",
+      "windInstead": "You need many: one makes little power.",
+      "solarInstead": "Takes a lot of land.",
+      "landfillInstead": "Fills up, and nobody likes to live beside it.",
+      "outfall": "It dirties the water downstream.",
+      "smallTreatment": "Costs more to run.",
+      "joinRoad": "You pay for the missing piece of road.",
+      "policePost": "Reaches only the streets close by.",
+      "policeStation": "Costs more every day.",
+      "parkCrime": "Helps only the homes close by.",
+      "clearSmoke": "Slow: jobs or homes have to move.",
+      "cleanWater": "The old outfall has to go too.",
+      "collectRubbish": "Nobody likes to live beside it.",
+      "clinic": "Reaches only the streets close by.",
+      "medicalCentre": "Costs more every day.",
+      "cemetery": "It fills up, and lowers land value beside it.",
+      "crematorium": "Costs more, and serves fewer people a day.",
+      "pocketPark": "A small lift for few homes.",
+      "park": "Needs more land.",
+      "townSquare": "Dear, and needs a large plot.",
+      "widen": "Dear, and homes beside it may have to go.",
+      "jobsNear": "Slow, and it needs land.",
+      "waitDisaster": "Ruins stay until you clear them.",
+      "primarySchool": "It takes years before they finish school.",
+      "highSchool": "Pupils must finish primary school first."
+    }
+  },
+  "mood": {
+    "title": "How people here feel: {n} of 100",
+    "fine": "Nothing upsets the people here.",
+    "smokeFrom": "Most of the smoke comes from: {name}",
+    "smokeFactories": "Most of the smoke comes from factories nearby: {n}",
+    "show": "Show where"
+  },
+  "health": {
+    "detail": {
+      "ill": "Ill today: {n}. Being treated: {treated}",
+      "cause": {
+        "smoke": "Main cause: smoke. Move plants and factories away from homes.",
+        "dirtyWater": "Main cause: dirty water. Move the outfall, or treat the sewage.",
+        "garbage": "Main cause: rubbish nobody collects.",
+        "age": "Main cause: old buildings. A clinic halves it.",
+        "base": "No special cause: some people are always ill. A clinic halves it."
+      },
+      "none": "Nobody is ill today."
     }
   }
 }

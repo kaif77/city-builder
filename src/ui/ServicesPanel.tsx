@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { usePanelFold } from './panelFold';
 import { useTranslation } from 'react-i18next';
+import type { Sentence } from '../engine/lotReason';
+import { say } from './sentence';
 import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
 import {
@@ -30,6 +32,8 @@ interface Props {
   report: ServicesReport;
   /** Each kind of school on its own; shown on the Education tab instead of one shared number. */
   schools: SchoolLine[];
+  /** What the engine has to say about this service today: who is ill, treated and why. */
+  notes?: Sentence[];
   /** Every placed service building, so the switch and its state can be shown per building. */
   records: ServiceRecord[];
   liveLabel: string;
@@ -90,6 +94,7 @@ export function ServicesPanel({
   money,
   report,
   schools,
+  notes = [],
   records,
   liveLabel,
   liveAllowed,
@@ -242,6 +247,11 @@ export function ServicesPanel({
         ) : null}
       </div>
 
+      {notes.map((line) => (
+        <p className="zone-note" key={line.key} data-testid="service-note">
+          {say(t, line)}
+        </p>
+      ))}
       {serviceId === 'education' ? (
         <ul className="service-schools" data-testid="service-schools">
           {schools.map((line) => (
