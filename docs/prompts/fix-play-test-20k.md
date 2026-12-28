@@ -37,7 +37,7 @@ Ask me these in one numbered list, plus any other question you have. Then wait. 
 15. Homes on better land pay more tax: DECISIONS.md has a design marked as approved by me. Show me a short summary, settle its one open detail with me (what a building card promises before it is placed), and ask me to confirm that you should build it in this job. Recommended: yes, together with question 3, so taxes are balanced once. (127)
 16. Level 5 homes can only be reached beside water. Recommended: let a very well served area without water reach level 4, and keep level 5 special. Suggest the numbers. (129)
 17. Approval tips: DECISIONS.md has a design marked as approved by me, "A "Raise your approval" list". Show me a short summary, settle its open details with me (how the gain is worked out and measured), and ask me to confirm. Recommended: yes, last in group 2, after question 12 is built. (130)
-18. I want players to think, not only click. If DECISIONS.md has an approved design for this by now, show me a summary and ask me to confirm. If not, ask me about the details. Recommended: make existing choices cost something (loans, taxes, where industry goes, growing too fast) before adding anything new, and let approval tips offer two or three ways with their downsides. (131)
+18. Choices that make players think: DECISIONS.md has a design marked as approved by me, "Choices that make the player think". It also changes question 17: tips show the gain as small, medium or large. Show me a short summary, settle its open details with me (where small, medium and large begin, and how an open decision stays hard to miss at 4x), and ask me to confirm. Recommended: build parts 1 (tips with choices) and 3 (problems seen coming) in this job. Leave parts 2 (city decisions) and 4 (districts) for later, because the design says each needs its own full spec first. (131)
 
 STEP 2: FIX, IN THIS ORDER
 Finish and test one group before starting the next. The numbers are the finding numbers.
@@ -80,7 +80,7 @@ Group 4, less clicking and steadier panels.
 Group 5, balance and rules: only what I answered in Step 1.
 - Questions 1 and 12 are built in group 2, questions 5 and 6 in group 1, and questions 10 and 11 in group 3. The rest is built here.
 - 55, 62, 66, 70, 72, 81, 92, 115, 119, 129
-- Choices that make players think, only as I answered in question 18: 131
+- Tips with choices and problems seen coming, only if I confirm question 18; follow the DECISIONS entry and the tests for those two parts: 131
 - Homes on better land pay more tax, only if I confirm question 15; follow the DECISIONS entry and its test list: 127
 
 Group 6, looks.

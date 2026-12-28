@@ -79,8 +79,10 @@ Do this with Roads, Zones, Utilities, Services and Bulldoze.
 
 - [ ] Health, Police, Education, Parks and Deathcare all use the same number of people, and it makes sense next to the population. (37, 89, 91, 110, 118)
 - [ ] Approval explains who is counted. (86)
-- [ ] The Approval card has a "Raise your approval" list. Each tip names the place, the cost and what you would gain, and opens the right tool without building anything. (130)
-- [ ] Do the first thing on the list. After a few days approval rises by about what it said. (130)
+- [ ] The Approval card has a "Raise your approval" list. Each tip names the place, the cost and a small, medium or large gain, and opens the right tool without building anything. (130, 131)
+- [ ] A tip offers two or three ways to fix the problem where the game has them, each with a good and a bad side. (131)
+- [ ] The game warns you some days before a problem, such as a road filling up. If you act early, it does not happen. (131)
+- [ ] Do the first thing on the list. After a few days approval rises, and the size fits what the tip said. (130)
 - [ ] Click a home. You see how its people feel and why. (87)
 - [ ] Build a hospital near ill homes. Over a few days the number of ill people and the Illness cost go down. (124)
 - [ ] The Health layer names the main cause of illness. (124)
