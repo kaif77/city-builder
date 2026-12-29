@@ -114,10 +114,10 @@ export function planLandmark(
   if (tiles.some((cell) => world.slopePercent(cell.x, cell.z) > LANDMARK_RULES.maxSlopePercent)) {
     return { ...plan, reasonKey: 'msg.place.tooSteep' };
   }
-  const blocked = tiles.some(
+  const blocked = tiles.find(
     (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
   );
-  if (blocked) return { ...plan, reasonKey: 'msg.place.blocked' };
+  if (blocked) return { ...plan, reasonKey: 'msg.place.blocked', reasonVars: { name: world.occupantAt(blocked.x, blocked.z)?.nameKey ?? 'map.blocker.road' } };
   if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
   }

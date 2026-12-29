@@ -13,9 +13,11 @@ import { say } from './sentence';
 interface Props {
   posts: FeedPost[];
   onOpen: () => void;
+  /** Once a year the line hangs upside down. A warning never does, and the words stay the same for screen readers. */
+  upsideDown?: boolean;
 }
 
-export function Ticker({ posts, onOpen }: Props) {
+export function Ticker({ posts, onOpen, upsideDown }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const newest = posts[0]?.id;
@@ -40,7 +42,7 @@ export function Ticker({ posts, onOpen }: Props) {
   return (
     <button type="button" className="city-ticker" data-testid="ticker" onClick={onOpen} title={t('feed.ticker')}>
       <span className="ticker-label">{t('feed.ticker')}</span>
-      <span className="ticker-text" data-testid="ticker-text">
+      <span className={upsideDown && (current?.severity ?? 0) < 2 ? 'ticker-text upside-down' : 'ticker-text'} data-testid="ticker-text">
         {current ? say(t, { key: current.textKey, vars: current.vars, names: current.names }) : t('feed.tickerEmpty')}
       </span>
     </button>

@@ -92,6 +92,17 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 10 | Can the goat's prize be undone? | No, like a quest's prize | It is a gift, not a purchase | `animals.ts` |
 | 10 | On "Quiet" | No hints, and no news about the goat | The plan asks for it | `GameScreen.tsx` |
 | 10 | Sinhala and Tamil texts are left out of the finished build | Yes. The files stay; they come back when those languages are offered | They cannot be chosen yet and cost every player 4 KB | `src/i18n/index.ts` |
+| 11 | How often is a joke told? | At most one a day, with 4 to 7 days between two; the one told least comes first | "Keep them rare" | `surprises.json`, `gapFrom`, `gapTo` |
+| 11 | What is the statue? | A free yard piece beside a road near the middle of the city: its card moves it, the bulldozer takes it away, both with undo. No land value | Moving, undo and saves work as for everything else | `surprises.ts`, `decor.json` |
+| 11 | Pigeon and cone together? | The cone is on the hat, the pigeon on the cone | The plan asked to decide | `src/fun/surprises.ts` |
+| 11 | When does the duck come? | From the second bench on, 40 % for each bench, at most every 120 days. The bench always comes too. "Send it back" on its card, or keep it | Rare, free, and never a fault | `surprises.json`, `duck` |
+| 11 | Which house moves? | Only a small house you placed yourself, to the free other side of its own street, at most every 60 days. It is an ordinary step: Undo puts it back. Not while a Redo is waiting | A grown house belongs to its zone, which must not change | `surprises.ts`, `houseMove` |
+| 11 | The rival and the door: "every year" | The first time soon after 1,000 and 500 residents, then every 365 days. Flat land has no door | A game year is long | `surprises.json` |
+| 11 | Upside-down day | 1 April. Only the headline line; warnings stay the right way up | They must stay readable | `surprises.json`, `upsideDown` |
+| 11 | When does the big one happen? | When Gary, the cone and the pigeon were each told 3 times, the rival ran once, and there is a roundabout and the statue. For 2 days | It needs the other jokes to have been seen | `surprises.json`, `big` |
+| 11 | A city without a roundabout or without the statue? | The big one waits, and nothing is said about it | Never explain the joke | `surprises.ts`, `bigReady` |
+| 11 | On "Quiet" | No jokes in the news; what stands on the map stays | As for the goat | `GameScreen.tsx` |
+| 11 | The map helper carries only what it uses; shader texts without their explanations | Yes, 6 KB smaller | The 0.80 MB limit stays | `vite.config.ts` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 

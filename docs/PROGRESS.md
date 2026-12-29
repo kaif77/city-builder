@@ -38,6 +38,9 @@
   plant repair now knows that builder teams do it.
 - **Part 10, the city cat and the runaway goat: built.** An orange cat naps somewhere new every 5 minutes, gets a name and fills an album of 12 places (City, Album). With a petting farm Biscuit
   escapes every 10 to 15 days; three clicks catch him for 200. Switch: Settings, Game. Spec: `cat-and-goat.md`. Tests: `animals.test.ts` (19), browser at 1440 and 375 px.
+- **Part 11, surprises and running jokes: built.** The mayor's statue at 2,000 residents, whose look shows the approval; Gary on the roundabout; the wrong delivery; the pothole, the
+  cone, the pigeon king, the rival, the house that moved, the door in the hill, the tiny city and the upside-down day; and once in a city, all of them together. Switch: Settings, Game.
+  Spec: `surprises.md`. Tests: `surprises.test.ts`, browser at 1440 and 375 px. Also repaired: yard pieces and landmarks said "Blocked by {name}" instead of the name.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

@@ -55,5 +55,9 @@
     { "id": "phoneBox", "tabId": "utility", "nameKey": "decor.item.phoneBox", "price": 110, "height": 2.6, "color": "#b5543f" },
     { "id": "noticeBoard", "tabId": "utility", "nameKey": "decor.item.noticeBoard", "price": 80, "height": 1.8, "color": "#8a6a45" },
     { "id": "flagPole", "tabId": "utility", "nameKey": "decor.item.flagPole", "price": 130, "height": 6.0, "color": "#c8d0d8" }
+  ],
+  "gifts": [
+    { "id": "mayorStatue", "tabId": "gift", "nameKey": "surprises.statue.name", "price": 0, "height": 3.8, "color": "#b98a4a" },
+    { "id": "rubberDuck", "tabId": "gift", "nameKey": "surprises.duckName", "price": 0, "height": 4.4, "color": "#f7cf3a" }
   ]
 }

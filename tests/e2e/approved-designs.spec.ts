@@ -637,3 +637,127 @@ test.describe('the city cat and the goat', () => {
     });
   }
 });
+
+test.describe('surprises and running jokes', () => {
+  test.setTimeout(180_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`the statue arrives, moves and comes back; a duck is sent home; the jokes (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      const wide = size.width > 700;
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.getByTestId(wide ? 'tutorial-hide' : 'tutorial-collapse').click();
+      await page.waitForFunction(() => (window as any).__terra.fun() !== null);
+      const world = (code: string) => page.evaluate(`(() => { const w = window.__terra.world; return ${code}; })()`) as Promise<any>;
+      await page.evaluate(() => { const w = (window as any).__terra.world; w.population = 2500; w.animals.on = false; });
+      // Midnight brings the statue.
+      await page.keyboard.press('Control+Shift+D');
+      await page.getByTestId('dev-skip-day').click();
+      await page.keyboard.press('Control+Shift+D');
+      await expect(page.getByTestId('dev-skip-day')).toHaveCount(0);
+      const statue = () => world(`w.decor.find((item) => item.cardId === 'mayorStatue') ?? null`);
+      await expect.poll(statue).not.toBeNull();
+      const first = await statue();
+      await expect(page.getByText(/they put up a statue of you/).first()).toBeVisible({ timeout: 45_000 });
+      await shot(page, `statue-news-${size.width}`);
+      const open = async (x: number, z: number, zoom = 110) => {
+        for (let back = 0; back < 12; back += 1) {
+          await centerOn(page, x - back / 2, z - back / 2, zoom, 0);
+          const point = await cellPoint(page, x, z);
+          if (point.y > size.height * (wide ? 0.4 : 0.48)) return point;
+        }
+        throw new Error('covered');
+      };
+      const point = await open(first.x, first.z);
+      await page.mouse.click(point.x, point.y);
+      await expect(page.getByTestId('info-card')).toHaveAttribute('data-kind', 'statue');
+      await expect(page.getByTestId('info-card-text')).toContainText('A thank-you from the people');
+      await shot(page, `statue-card-${size.width}`);
+      // Move it: red on a house, green on free ground, one click, one undo.
+      await page.getByTestId('info-action').click();
+      const home = await world(`(() => { const b = w.buildings.reduce((a, c) => Math.abs(c.x0 - ${first.x}) < Math.abs(a.x0 - ${first.x}) ? c : a); return { x: b.x0, z: b.z0 }; })()`);
+      const free = await page.evaluate((spot) => {
+        const w = (window as any).__terra.world;
+        for (let r = 2; r < 12; r += 1) for (let dx = -r; dx <= r; dx += 1) for (const dz of [r, -r]) {
+          const [x, z] = [spot.x + dx, spot.z + dz];
+          if (!w.occupantAt(x, z) && !w.isWater(x, z) && !w.roadCells.has(w.cellIndex(x, z)) && w.slopePercent(x, z) < 10) return { x, z };
+        }
+        return null;
+      }, first);
+      await open(home.x, home.z, 160);
+      await hoverCell(page, home.x, home.z);
+      await shot(page, `statue-red-${size.width}`);
+      await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'false');
+      const target = await open(free!.x, free!.z, 160);
+      await hoverCell(page, free!.x, free!.z);
+      await expect(page.getByTestId('preview-label')).toHaveAttribute('data-allowed', 'true');
+      await page.mouse.click(target.x, target.y);
+      await expect.poll(async () => { const s = await statue(); return { x: s.x, z: s.z }; }).toEqual(free);
+      expect(await world('w.treasury')).toBeGreaterThan(0);
+      await page.keyboard.press('ControlOrMeta+z');
+      expect(await statue()).toEqual(first);
+      // A giant duck beside the bench, and its way home.
+      const duckAt = free!;
+      await page.evaluate(({ x, z }) => { const w = (window as any).__terra.world; w.decor = [...w.decor, { id: 'd900', cardId: 'rubberDuck', x, z }]; w.touchDecor(); }, duckAt);
+      const duck = await open(duckAt.x, duckAt.z);
+      await page.waitForTimeout(500);
+      await shot(page, `duck-${size.width}`);
+      await page.mouse.click(duck.x, duck.y);
+      await expect(page.getByTestId('info-card')).toHaveAttribute('data-kind', 'duck');
+      await page.getByTestId('info-action').click();
+      expect(await world(`w.decor.some((item) => item.cardId === 'rubberDuck')`)).toBe(false);
+      await expect(page.getByTestId('toast')).toContainText('It looked back once');
+      if (wide) {
+        // A real roundabout for Gary, drawn and built by hand.
+        const road = async (a: [number, number], b: [number, number]) => {
+          const s = await cellPoint(page, at.x + a[0], at.z + a[1]);
+          const e = await cellPoint(page, at.x + b[0], at.z + b[1]);
+          await page.mouse.move(s.x, s.y);
+          await page.mouse.down();
+          await page.mouse.move((s.x + e.x) / 2, (s.y + e.y) / 2, { steps: 4 });
+          await page.mouse.move(e.x, e.y, { steps: 4 });
+          await page.mouse.up();
+        };
+        await centerOn(page, at.x + 7, at.z + 12);
+        await page.keyboard.press('t');
+        await page.getByTestId('road-card-street').click();
+        await road([1, 12], [13, 12]);
+        await road([7, 8], [7, 16]);
+        await page.getByTestId('road-card-roundabout').click();
+        const cross = await cellPoint(page, at.x + 7, at.z + 12);
+        await page.mouse.click(cross.x, cross.y);
+        await page.getByTestId('roundabout-confirm').click();
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        if (await page.getByTestId('pause-menu').isVisible()) await page.keyboard.press('Escape');
+        const node = await world('[...w.roads.junctions.keys()][0]');
+        await page.evaluate(({ id, spot }) => {
+          const w = (window as any).__terra.world;
+          const day = (window as any).__terra.fun().look() && 1;
+          w.surprises.gary = { node: id, since: day - 40 };
+          w.surprises.told.cone = 3;
+          w.surprises.told.pigeon = 3;
+          w.surprises.pothole = { x: spot.x + 3, z: spot.z + 12, open: true };
+        }, { id: node, spot: at });
+        await centerOn(page, at.x + 7, at.z + 12, 90, 0);
+        const seen = () => page.evaluate(() => (window as any).__terra.fun().look().surprises) as Promise<string[]>;
+        await expect.poll(seen).toContain('gary');
+        await page.waitForTimeout(600);
+        await shot(page, 'gary-1440');
+        await open(first.x, first.z, 50);
+        await page.waitForTimeout(600);
+        await shot(page, 'statue-jokes-1440');
+        await page.evaluate(() => { const t = (window as any).__terra; t.world.surprises.big = 1; });
+        await centerOn(page, at.x + 9, at.z + 14, 60, 0);
+        await expect.poll(seen).toContain('big');
+        await page.waitForTimeout(600);
+        await shot(page, 'big-1440');
+        // The switch in Settings sends all of it away.
+        await page.evaluate(() => { (window as any).__terra.world.surprises.on = false; });
+        await expect.poll(seen).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+});

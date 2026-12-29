@@ -72,8 +72,5 @@ export function actNow(id: string, seconds: number, done: number, calm: boolean)
   return work;
 }
 
-/** Fires and disasters are no time for jokes. */
-export const isCalm = (world: TerrainWorld): boolean => !world.fires.some((fire) => !fire.out) && (world.disasters?.active.length ?? 0) === 0;
-
 /** One of `count` lines, a different one each turn. */
 export const pick = (seed: number, count: number): number => 1 + (Math.floor(hash01(seed) * 997) % count);

@@ -25,10 +25,25 @@ function dropDataNotes(): Plugin {
   };
 }
 
+/** The 3D library's shader texts are indented and explained for reading. The graphics card does not mind, so players need not download it. */
+function trimShaders(): Plugin {
+  return {
+    name: 'trim-shaders',
+    apply: 'build',
+    transform: (code, id) => (/\/three\/build\/three\.\w+\.js$/.test(id) ? { code: code.replace(/(?:\\n(?:\\t|\\r| |\/\/[^\\"`]*(?=\\n))*)+/g, '\\n'), map: null } : null),
+  };
+}
+
 export default defineConfig({
-  plugins: [dropDataNotes(), react()],
+  plugins: [dropDataNotes(), trimShaders(), react()],
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    modulePreload: { polyfill: false },
+    rollupOptions: { treeshake: { propertyReadSideEffects: false, tryCatchDeoptimization: false, unknownGlobalSideEffects: false } },
+  },
+  // The map worker is built apart from the rest. It only makes land, so it leaves out every list it does not use.
+  worker: { plugins: () => [dropDataNotes()], rollupOptions: { treeshake: { moduleSideEffects: (id) => id.includes('mapWorker') } } },
   // The offline update flow compares this id with the id baked into the service worker.
   define: { __BUILD_ID__: JSON.stringify(buildId) },
   test: {

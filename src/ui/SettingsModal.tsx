@@ -49,6 +49,9 @@ interface Props {
   /** The city cat and the goat (cat-and-goat.md). */
   animals?: boolean;
   onAnimals?: (on: boolean) => void;
+  /** Surprises and running jokes (surprises.md). */
+  surprises?: boolean;
+  onSurprises?: (on: boolean) => void;
   tourismEnabled?: boolean;
   onTourismEnabled?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
@@ -106,6 +109,8 @@ export function SettingsModal({
   onWeatherEffects,
   animals,
   onAnimals,
+  surprises,
+  onSurprises,
   tourismEnabled,
   onTourismEnabled,
   onRestartTutorial,
@@ -348,6 +353,15 @@ export function SettingsModal({
                 {t('animals.settings')}
               </label>
               <p className="settings-hint">{t('animals.settingsHint')}</p>
+            </>
+          ) : null}
+          {onSurprises ? (
+            <>
+              <label className="settings-toggle">
+                <input type="checkbox" checked={surprises !== false} data-testid="settings-surprises" onChange={(event) => onSurprises(event.target.checked)} />
+                {t('surprises.settings')}
+              </label>
+              <p className="settings-hint">{t('surprises.settingsHint')}</p>
             </>
           ) : null}
         </section>

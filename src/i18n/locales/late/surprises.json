@@ -1,0 +1,113 @@
+{
+  "surprises": {
+    "settings": "Surprises and running jokes",
+    "settingsHint": "Odd things that happen now and then. They never cost you anything.",
+    "moved": "Moved statue",
+    "houseMoved": "The house that moved",
+    "move": "Move it",
+    "sendBack": "Send it back",
+    "sentBack": "The duck is on its way home. It looked back once.",
+    "statue": {
+      "name": "Statue of the mayor",
+      "new": "{n} people live here now, so they put up a statue of you. Nobody asked who you are. It has a hat.",
+      "pigeon": "A pigeon has moved in on your statue's head. People are a little fed up, and below {line} % approval fewer of them move here.",
+      "polishedText": "A thank-you from the people. Freshly polished, with flowers at its feet.",
+      "dustyText": "A thank-you from the people. A little dusty lately.",
+      "pigeonText": "A pigeon sits on its head. Below {line} % approval the city grows more slowly; a happier city chases it away.",
+      "away": "The bulldozer takes it away for free."
+    },
+    "duckName": "Giant rubber duck",
+    "duckText": "You ordered a bench. The bench came. So did this. The driver had already left.",
+    "duck": "One park bench delivered. Also, one giant rubber duck. It is on your bill as \"bench, yellow\", for nothing.",
+    "gary": {
+      "first": "A man called Gary has driven onto the roundabout. He says he'll be off in a minute.",
+      "day": {
+        "1": "Day {day}. Gary waves.",
+        "2": "Day {day}. Somebody threw Gary a sandwich. He caught it on the next lap.",
+        "3": "Day {day}. Gary has indicated left. Everyone held their breath.",
+        "4": "Day {day}. Gary says he can smell soup.",
+        "5": "Day {day}. Gary has named all the lamp posts.",
+        "6": "Day {day}. Gary's mother came to look. She waved too."
+      },
+      "after": {
+        "1": "Day {day}. Gary is back on the roundabout. The other way round this time.",
+        "2": "Day {day}. Gary says it all looks new from this side.",
+        "3": "Day {day}. Gary waves with the other hand.",
+        "4": "Day {day}. Gary no longer talks about soup.",
+        "5": "Day {day}. The lamp posts missed him.",
+        "6": "Day {day}. Gary is thinking about a second roundabout."
+      },
+      "moved": "Gary's roundabout is gone. He found another one.",
+      "parked": "Gary's roundabout is gone. He has parked, and waits.",
+      "back": "There is a roundabout again! Gary did not even close his door.",
+      "poke": {
+        "1": "Day {day}. I'm nearly out!",
+        "2": "Which exit was it again?",
+        "3": "Can't stop! Really, I can't!",
+        "4": "Lovely lamp posts here."
+      }
+    },
+    "pothole": {
+      "new": "There's a pothole in our street. It looks comfortable.",
+      "fixed": {
+        "1": "The builders filled the pothole. Everyone clapped.",
+        "2": "The pothole is fixed again. A smaller crowd clapped.",
+        "3": "The pothole is fixed. One person clapped, slowly."
+      },
+      "back": {
+        "1": "The pothole is back.",
+        "2": "The pothole is back. It brought a puddle.",
+        "3": "The pothole is back. We have given it a name: Dennis."
+      },
+      "poke": {
+        "1": "Blub.",
+        "2": "I live here now.",
+        "3": "See you after the repair."
+      }
+    },
+    "cone": {
+      "1": "Somebody put a traffic cone on the mayor's statue.",
+      "2": "The cone is gone from the statue. There is a bigger one now.",
+      "3": "The statue's cone has grown again. Nobody saw anything.",
+      "4": "The cone on the statue can be seen from the next town.",
+      "5": "The cone now has its own postcode."
+    },
+    "pigeon": {
+      "1": "The pigeon by the statue has stolen a sandwich.",
+      "2": "The same pigeon has stolen a hat. It suits him.",
+      "3": "The pigeon has a whole picnic table now. We call him the king."
+    },
+    "rival": {
+      "1": "Mr. Pemberton wants to be mayor: \"Free soup. Hot OR cold.\" He got {votes} votes.",
+      "2": "Mr. Pemberton is back: \"A bridge for every household.\" He got {votes} votes. One was his mother's.",
+      "3": "Mr. Pemberton promises shorter Mondays. He got {votes} votes.",
+      "4": "Mr. Pemberton promises to be taller. He got {votes} votes.",
+      "5": "Mr. Pemberton promises two moons. He got {votes} votes.",
+      "6": "Mr. Pemberton promises nothing at all, louder. He got {votes} votes, his best year."
+    },
+    "house": "A small house is on the other side of the street this morning. The owner says: \"Better view.\" (Undo puts it back.)",
+    "door": {
+      "1": "The door in the hill opened. A dinosaur asked what year it is, and nodded.",
+      "2": "The door in the hill opened. A pirate asked for the sea.",
+      "3": "The door in the hill opened. Somebody in a gold helmet asked if we were ready. We said no.",
+      "4": "The door in the hill opened. A builder came out: \"Is this the kitchen?\"",
+      "5": "The door in the hill opened. Somebody in pink took in the milk.",
+      "poke": {
+        "1": "It's locked. From inside, somebody says: \"Occupied!\"",
+        "2": "You knock. Something knocks back.",
+        "3": "There is no key. There is a doormat."
+      }
+    },
+    "tiny": "Shh. It's you, looking at a tiny city, looking at a tiny city.",
+    "big": {
+      "1": "GARY HAS LEFT THE ROUNDABOUT!",
+      "2": "Gary has arrived in Mr. Pemberton's soup stand. The soup was hot AND cold.",
+      "3": "The pigeon king is wearing the traffic cone. Everybody is fine. Nobody can explain it."
+    },
+    "soup": {
+      "1": "Vote for me! Mind the soup.",
+      "2": "I found the exit!",
+      "3": "Best day since the duck."
+    }
+  }
+}

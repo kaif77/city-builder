@@ -45,7 +45,11 @@ export const DECOR_RULES = decorData.rules as DecorRules;
 export const DECOR_TABS = decorData.tabs as DecorTab[];
 export const DECOR_CARDS = decorData.items as DecorCard[];
 
-const CARD_BY_ID = new Map(DECOR_CARDS.map((card) => [card.id, card]));
+/** Things people give to the city (surprises.md): never in the Yard panel, one of each, worth no land value. */
+export const GIFT_CARDS = decorData.gifts as DecorCard[];
+export const isGift = (cardId: string): boolean => GIFT_CARDS.some((card) => card.id === cardId);
+
+const CARD_BY_ID = new Map([...DECOR_CARDS, ...GIFT_CARDS].map((card) => [card.id, card]));
 
 export function decorCard(id: string | null | undefined): DecorCard | undefined {
   return id ? CARD_BY_ID.get(id) : undefined;
@@ -74,7 +78,7 @@ export interface DecorPlan {
 }
 
 /** Why a decor item cannot go here, or null. */
-function decorRefusal(world: TerrainWorld, x: number, z: number): string | null {
+export function decorRefusal(world: TerrainWorld, x: number, z: number): string | null {
   if (world.decor.length >= DECOR_RULES.maxItems) return 'msg.decor.limit';
   if (!world.inBounds(x, z)) return 'msg.place.outside';
   if (world.isWater(x, z)) return 'msg.place.water';
@@ -100,7 +104,7 @@ export function planDecorPlacement(
   const price = free ? 0 : card.price;
   const plan: DecorPlan = { card, x, z, price, allowed: false, reasonKey: null };
   const refusal = decorRefusal(world, x, z);
-  if (refusal) return { ...plan, reasonKey: refusal };
+  if (refusal) return { ...plan, reasonKey: refusal, ...(refusal === 'msg.place.blocked' ? { reasonVars: { name: world.occupantAt(x, z)?.nameKey ?? 'map.blocker.road' } } : {}) };
   if (!free && options.money !== null && options.money < price) {
     return { ...plan, reasonKey: 'msg.money.notEnough', reasonVars: { cost: price } };
   }
@@ -111,25 +115,28 @@ export function planDecorPlacement(
 export function decorCommand(world: TerrainWorld, plan: DecorPlan): Command | null {
   if (!plan.allowed) return null;
   const item: DecorItem = { id: `d${world.nextDecorId}`, cardId: plan.card.id, x: plan.x, z: plan.z };
+  // There is one statue: putting it down somewhere else moves it.
+  const old = isGift(plan.card.id) ? world.decor.find((entry) => entry.cardId === plan.card.id) : undefined;
+  const touched = [{ x: item.x, z: item.z }, ...(old ? [{ x: old.x, z: old.z }] : [])];
   world.nextDecorId += 1;
   const pay = (sign: 1 | -1) => {
     if (world.treasury === null || plan.price === 0) return;
     world.treasury = Math.round((world.treasury - sign * plan.price) * 100) / 100;
   };
   return {
-    labelKey: 'cmd.decor',
+    labelKey: old ? 'surprises.moved' : 'cmd.decor',
     moneyDelta: -plan.price,
     canUndo: () => ({ ok: true }),
     canRedo: () => redoCheck(world, [{ x: item.x, z: item.z }], plan.price),
     do: () => {
-      world.decor = [...world.decor, item];
-      world.markCellsDirty([{ x: item.x, z: item.z }]);
+      world.decor = [...world.decor.filter((entry) => entry !== old), item];
+      world.markCellsDirty(touched);
       world.touchDecor();
       pay(1);
     },
     undo: () => {
-      world.decor = world.decor.filter((entry) => entry.id !== item.id);
-      world.markCellsDirty([{ x: item.x, z: item.z }]);
+      world.decor = [...world.decor.filter((entry) => entry.id !== item.id), ...(old ? [old] : [])];
+      world.markCellsDirty(touched);
       world.touchDecor();
       pay(-1);
     },
@@ -168,6 +175,7 @@ export function decorLandValueField(world: TerrainWorld): Float32Array {
   const radius = Math.max(0, Math.round(DECOR_RULES.radiusMeters / CELL_METERS));
   const value = DECOR_RULES.landValuePerItem;
   for (const item of world.decor) {
+    if (isGift(item.cardId)) continue;
     for (let dz = -radius; dz <= radius; dz += 1) {
       const z = item.z + dz;
       if (z < 0 || z >= size) continue;

@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import data from '../data/fun.json';
 import type { TerrainWorld } from '../engine/world';
 import { Animals, type AnimalNews } from './animals';
-import { isCalm } from './crew';
+import { isCalm } from '../engine/calm';
 import type { Act } from './crew';
 import { Crews } from './crews';
 import { Life, type TripKind } from './life';
 import { Stage } from './stage';
+import { Surprises } from './surprises';
 
 /**
  * The fun layer: small figures that change nothing in the city. It is loaded after the game has started, so
@@ -75,6 +76,7 @@ export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene
     return !hit || mount.contains(hit);
   };
   const animals = new Animals(world, host, topAt, open);
+  const surprises = new Surprises(world, host);
   let last: FunFrame | null = null;
   return {
     /** Returns true when the picture changed. */
@@ -87,6 +89,7 @@ export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene
         crews.update(stage, last);
         life.update(stage, last);
         animals.update(stage, last);
+        surprises.update(stage, last);
       }
       return stage.end(view.camera, view.width, view.height);
     },
@@ -96,7 +99,7 @@ export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene
     float: (text: string, good: boolean, x: number, z: number) => life.float(text, good, x, z),
     dispose: () => stage.dispose(),
     // For browser tests.
-    look: () => ({ shapes: stage.shapes(), crews: crews.list(), life: life.list(), animals: animals.list(), spots: last ? stage.spots(last.camera, last.width, last.height) : [] }),
+    look: () => ({ shapes: stage.shapes(), crews: crews.list(), life: life.list(), animals: animals.list(), surprises: surprises.list(), spots: last ? stage.spots(last.camera, last.width, last.height) : [] }),
     send: (kind: TripKind) => (last ? life.send(kind, last) : false),
     perform: (id: string, act: Act) => crews.perform(id, act, last?.time ?? 0),
   };

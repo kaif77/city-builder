@@ -1056,7 +1056,7 @@ test.describe('Phase 6 — services', () => {
     await unfoldPanel(page);
     await page.getByTestId('service-open-s1').click();
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
-    await expect(page.getByTestId('inspector-plots')).toContainText('plots used');
+    await expect(page.getByTestId('inspector-plots')).toContainText('spaces used');
     await page.getByTestId('inspector-close-park').click();
     await expect(page.getByTestId('inspector-park-state')).toHaveText('Closed as a memorial park');
     await expect(page.getByTestId('inspector-close-park')).toHaveCount(0);

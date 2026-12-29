@@ -1,5 +1,6 @@
 import { projectLines } from './builders';
-import { decorCard } from './decor';
+import { decorCard, isGift } from './decor';
+import { STATUE, STATUE_LINE, statueMood } from './surprises';
 import { landmarkCard } from './landmarks';
 import { stopAtCell } from './transit';
 import { supplyTargetAt } from './supplyInfo';
@@ -7,7 +8,7 @@ import { emptyLotAt, lotReason, type Sentence } from './lotReason';
 import type { TerrainWorld, TileCoord } from './world';
 
 /** The things that have no numbers of their own, so their card only says what they are and do. */
-export type InfoKind = 'landmark' | 'decor' | 'busStop' | 'powerLine' | 'ruin' | 'scenery' | 'lot';
+export type InfoKind = 'landmark' | 'decor' | 'busStop' | 'powerLine' | 'ruin' | 'scenery' | 'lot' | 'statue' | 'duck';
 
 export interface InfoTarget {
   type: 'info';
@@ -49,6 +50,10 @@ export function mapTargetAt(world: TerrainWorld, tile: TileCoord): MapTarget | n
   }
   const decor = world.decor.find((item) => item.x === tile.x && item.z === tile.z);
   const decoration = decorCard(decor?.cardId);
+  if (decor && decoration && isGift(decor.cardId)) {
+    const textKey = decor.cardId === STATUE ? `surprises.statue.${statueMood(world)}Text` : 'surprises.duckText';
+    return { type: 'info', kind: decor.cardId === STATUE ? 'statue' : 'duck', id: decor.id, nameKey: decoration.nameKey, textKey, textVars: { line: STATUE_LINE }, lines: [{ key: textKey, vars: { line: STATUE_LINE } }, ...(decor.cardId === STATUE ? [{ key: 'surprises.statue.away' }] : [])] };
+  }
   if (decor && decoration) {
     return { type: 'info', kind: 'decor', id: decor.id, nameKey: decoration.nameKey, textKey: 'info.decor.text', textVars: {} };
   }

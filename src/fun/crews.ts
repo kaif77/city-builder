@@ -1,9 +1,10 @@
+import { isCalm } from '../engine/calm';
 import * as THREE from 'three';
 import data from '../data/fun.json';
 import { teamNameKey } from '../engine/builders';
 import type { TerrainWorld } from '../engine/world';
 import { hash01, seedOf } from '../render/hash01';
-import { actNow, crewSites, isCalm, pick, wasFinished, type Act, type CrewSite } from './crew';
+import { actNow, crewSites, pick, wasFinished, type Act, type CrewSite } from './crew';
 import { SKINS, drawPerson, type Look, type Pose } from './person';
 import type { FunFrame, FunHost } from './index';
 import type { Stage } from './stage';

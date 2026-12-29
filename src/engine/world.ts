@@ -1,6 +1,7 @@
 import { emptyBuilders, type BuildersState } from './buildersState';
 import type { AnimalsState } from './animals';
 import type { DecisionState } from './decisions';
+import type { SurprisesState } from './surprises';
 import type { WearState } from './wear';
 import type { NeedRecord } from './cityNeeds';
 import balance from '../data/balance.json';
@@ -347,6 +348,8 @@ export class TerrainWorld {
   careDays = 0;
   /** The city cat and the runaway goat (animals.ts), only for fun. Saved. */
   animals: AnimalsState = { on: true, name: null, turn: 0, spot: null, left: 0, hinted: false, album: [], escapeDay: null, rest: 0, goat: null };
+  /** Surprises and running jokes (surprises.ts), only for fun. Saved. */
+  surprises: SurprisesState = { on: true, next: 6, turn: 0, told: { gary: 0, pothole: 0, cone: 0, pigeon: 0, house: 0 }, statue: false, mood: 'polished', gary: null, pothole: null, rival: { times: 0, day: 0 }, door: null, houseDay: 0, duckDay: null, big: null };
   /** The open question, what was decided and how often people ask (decisions.ts). Saved. */
   decisions: DecisionState = { pace: 'normal', next: 5, open: null, effects: [], asked: [], count: 0 };
   /** Automatic repair and the pause between two breakdowns (wear.ts). Saved. */

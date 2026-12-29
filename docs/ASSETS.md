@@ -127,3 +127,4 @@ phase baked from those models.
 | The builders, their trucks, tortoise and outfits, the squeak, all jokes | `src/fun/`, `src/audio/effects.ts` | Ours (4BEX) | Boxes and balls in code; the sound is two tones; the lines are our own writing. |
 | Cranes, sparks, fire engine, ambulance, rubbish truck, hearse, children, people in parks and at shops | `src/fun/life.ts` | Ours (4BEX) | Boxes and balls in code. No outside files. |
 | City cat, Biscuit the goat, the queue of cars, album drawings, purr and bleat | `src/fun/animals.ts`, `src/ui/CatAlbum.tsx`, `src/audio/effects.ts` | Ours (4BEX) | Boxes, balls, own vector shapes and tones. No outside files. |
+| The mayor's statue, the rubber duck, Gary's car, pothole, cones, pigeon, door, tiny city, soup stand, and all their lines | `src/render/decorMesh.ts`, `src/fun/surprises.ts`, `src/i18n/locales/late/surprises.json` | Ours (4BEX) | Boxes and balls in code; the statue shows no real person. No outside files. |

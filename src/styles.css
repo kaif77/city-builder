@@ -7468,3 +7468,8 @@ button.demand-bar[aria-expanded='true'] {
 .cat-blank {
   background: #e6ddc8;
 }
+
+.ticker-text.upside-down {
+  display: inline-block;
+  transform: rotate(180deg);
+}

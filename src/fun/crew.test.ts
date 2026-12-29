@@ -7,7 +7,8 @@ import { flatWorld } from '../test/worlds';
 import { BUILDERS, applySavedBuilders, dressTeam, outfits, starsOf, syncBuilders, workRate } from '../engine/builders';
 import { advanceServiceDays, placeServiceCommand, planServicePlacement } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
-import { actNow, crewSites, isCalm, wasFinished } from './crew';
+import { isCalm } from '../engine/calm';
+import { actNow, crewSites, wasFinished } from './crew';
 import { addLateTexts } from '../i18n/late';
 import { createFun, type FunView } from './index';
 

@@ -1,3 +1,5 @@
+import { STATUE, advanceSurprises, isUpsideDown, wrongDelivery, type SurpriseNews } from '../engine/surprises';
+import { isCalm } from '../engine/calm';
 import { CAT_KINDS, SECRET_PHOTO, catFinds, goatFarm, nameCat } from '../engine/animals';
 import type { AnimalNews } from '../fun/animals';
 import { CatAlbum } from './CatAlbum';
@@ -201,6 +203,7 @@ import {
   DECOR_TOOL,
   decorCard,
   decorCardsInTab,
+  removeDecorCommand,
   decorCommand,
   planDecorPlacement,
 } from '../engine/decor';
@@ -450,7 +453,7 @@ import { newsSentence, queueNews, type CityNews } from '../engine/newsQueue';
 import { latestVoices, sayThanks, secondsBetween, speakUp } from '../engine/residents';
 import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap, type WarningLog } from '../engine/warningLog';
 import { MessageStack, ReadingTime } from './MessageStack';
-import { isSmallScreen, unfoldPanel } from './panelFold';
+import { isSmallScreen, rememberFold, rememberedFold, unfoldPanel } from './panelFold';
 import { busiestRoad, cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
 import { advanceDemand, demandReasons } from '../engine/demandPace';
 import { snapService, snapUtility } from '../engine/placeSnap';
@@ -1226,6 +1229,21 @@ export function GameScreen({
     },
     [world],
   );
+  const afterHistoryRef = useRef<() => void>(() => undefined);
+  /** surprises.md: a joke is news with a place. On Quiet there are none. */
+  const tellSurprise = useCallback(
+    (news: SurpriseNews) => {
+      const { spot, command, ...line } = news;
+      if (command) {
+        busRef.current.execute(command);
+        afterHistoryRef.current();
+      }
+      const place = spot ? { x: Math.floor(spot.x), z: Math.floor(spot.z) } : null;
+      if (feedOf(world).verbosity === 'quiet') smallNews(line, place);
+      else tellNews(line, place ? [{ x0: place.x, z0: place.z }] : []);
+    },
+    [smallNews, tellNews, world],
+  );
   // cat-and-goat.md: the animals live in the fun layer; the news, the prize and the album are written here.
   animalRef.current = (news) => {
     const state = world.animals;
@@ -1776,6 +1794,7 @@ export function GameScreen({
     setRevision((value) => value + 1);
     setStats({ money: world.treasury, population: world.population });
   }, [world]);
+  afterHistoryRef.current = afterHistory;
 
   // --- Disasters (Phase 10) -------------------------------------------------------------------
   /** A bump so the panel's counts and the map redraw after a disaster. */
@@ -2443,12 +2462,14 @@ export function GameScreen({
     if (wear.broken.length > 0) tellNews({ key: 'warn.plantBroken.one', vars: { cost: formatMoney(repairPrice(world, wear.broken[0])) }, names: { name: wear.broken[0].nameKey } }, wear.broken);
     if (wear.repaired.count > 0) smallNews({ key: 'wear.toast.auto', vars: { n: wear.repaired.count, price: formatMoney(wear.repaired.price) } });
     if (wear.noMoney) tellNews({ key: 'wear.toast.autoNoMoney' });
+    // surprises.md: most days nothing, now and then a joke.
+    for (const news of advanceSurprises(world, needsDay, isCalm(world), busRef.current.redoCount === 0)) tellSurprise(news);
     // city-decisions.md: results of earlier answers, a question that ran out, and maybe a new one.
     const asked = advanceDecisions(world, days);
     for (const effect of asked.results) tellNews({ key: `decision.${effect.id}.result.${effect.option}` });
     if (asked.ignored) tellNews({ key: 'decision.ignored', names: { title: `decision.${asked.ignored}.title` } });
     setNeedsTick((value) => value + 1);
-  }, [formatMoney, needsDay, smallNews, tellNews, world]);
+  }, [formatMoney, needsDay, smallNews, tellNews, tellSurprise, world]);
 
   /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
   const advanceDeathcare = useCallback(
@@ -3951,6 +3972,15 @@ export function GameScreen({
       busRef.current.execute(command);
       audio.effect('place');
       markCatalogueSeen(world, `decor:${cardId}`);
+      if (cardId === STATUE) {
+        // Moved: the hand is empty again.
+        decorCardRef.current = null;
+        setDecorCardId(null);
+        setArmedTool(null);
+        setOpenPanel(null);
+      }
+      const extra = cardId === 'bench' && isCalm(world) ? wrongDelivery(world, tile, clockRef.current.day) : null;
+      if (extra) tellSurprise(extra);
       showToast(
         plan.price > 0
           ? t('toast.decorPlaced', { name: t(plan.card.nameKey), cost: formatMoney(plan.price) })
@@ -3958,7 +3988,7 @@ export function GameScreen({
       );
       afterHistory();
     },
-    [afterHistory, formatMoney, reasonText, showToast, t, world],
+    [afterHistory, formatMoney, reasonText, showToast, t, tellSurprise, world],
   );
 
   /** Pick a surface material and colour; the paint tool is already in hand. */
@@ -7018,7 +7048,7 @@ export function GameScreen({
           setCatalogueQuery('');
         }}
       />
-      {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} /> : null}
+      {FEED.ticker ? <Ticker posts={cityTicker} onOpen={openFeed} upsideDown={isUpsideDown(world, clock.day)} /> : null}
 
       {/* Phase 15A step 3: the first-steps guide, in free play only (tutorial.md §9). */}
       {guideStep ? (
@@ -7213,7 +7243,33 @@ export function GameScreen({
                     setInfoTile(null);
                   },
                 }
-              : null
+              : infoCard.kind === 'statue'
+                ? {
+                    label: t('surprises.move'),
+                    onClick: () => {
+                      setInfoTile(null);
+                      // The Yard panel holds the tool, as for every other yard piece.
+                      // It opens folded this once: the map is what matters now.
+                      const was = rememberedFold('yard');
+                      rememberFold('yard', true);
+                      window.setTimeout(() => rememberFold('yard', was), 300);
+                      setOpenPanel('yard');
+                      pickDecorCard(STATUE);
+                    },
+                  }
+                : infoCard.kind === 'duck'
+                  ? {
+                      label: t('surprises.sendBack'),
+                      onClick: () => {
+                        const command = removeDecorCommand(world, infoCard.id);
+                        setInfoTile(null);
+                        if (!command) return;
+                        busRef.current.execute(command);
+                        afterHistory();
+                        showToast(t('surprises.sentBack'));
+                      },
+                    }
+                  : null
           }
         />
       ) : openPanel === 'decision' && world.decisions.open ? (
@@ -8182,6 +8238,11 @@ export function GameScreen({
           onTourismEnabled={(on) => {
             setTourismEnabled(world, on);
             syncTourism();
+          }}
+          surprises={world.surprises.on}
+          onSurprises={(on) => {
+            world.surprises.on = on;
+            setRevision((value) => value + 1);
           }}
           animals={world.animals.on}
           onAnimals={(on) => {
