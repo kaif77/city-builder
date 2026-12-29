@@ -108,6 +108,16 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | Fair play | Keys while the pause menu is open | Only Esc works. Esc also closes the Approval card first | Panels opened behind the menu | `GameScreen.tsx` |
 | Fair play | How often does a resting cat move? | 8 small steps a second | A city where nothing else moves was drawn at full speed for it, which costs battery | `fun.json`, `restSteps` |
 
+## 2026-12-29 — Rebuilding never waits for utilities, has its own builders, and all work is in one list (owner decisions)
+
+- **Owner rule: builders do not care whether power, water or sewage is available.** Homes painted with another density are rebuilt anyway. This replaces the rule of 2026-12-28
+  that rebuilding to a higher density waits while a utility is 85 % full. A finished home without power or water stays empty until it is supplied, as every building does. The home's card says what is nearly full.
+- **Owner approved: rebuilding has builders of its own.** Its sites no longer count against the private builders of the zones. Measured with 511 homes repainted: 89 empty plots started in 4 days, the same
+  as without a repaint; before, none. The pace of 10 % of the painted homes each night stays the only limit on rebuilding.
+- **Owner approved: a message says why rebuilding stopped.** Four reasons are left: homes demand under 20 %, a high-rise ban, growth paused by the player, no road to the new plot.
+- **Owner asked for all work in the Builders panel.** Three parts: Working now, Waiting, Stopped. Alike things share a row, "Show" goes from place to place, "See what to do" opens the right panel.
+  Assumed, owner to confirm: the three headings, one row for each zone type and density, and that a pause made by the player is listed but does not raise a new alarm.
+
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
 The owner answered all 18 questions of `docs/prompts/fix-play-test-20k.md` with "all recommended" and left every open number
@@ -689,7 +699,7 @@ Owner decision, after having to bulldoze homes by hand to get a higher density. 
 
 - A marked home keeps its people, tax and services and shows "waiting to be rebuilt". It does not decline or get abandoned.
 - Before the click, the label gives the homes to rebuild, the people who will move out, and the room before and after.
-- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full.
+- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full. (Changed 2026-12-29 by the owner: utilities never stop it.)
 - A new building that needs a bigger plot waits until the marked neighbours on that plot can go too.
 - Painting the old density back, or undo, frees every home that has not started.
 - Going denser, a home that already holds as many people as the new one would at level 1 is left alone.

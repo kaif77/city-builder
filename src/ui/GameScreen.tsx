@@ -6516,7 +6516,7 @@ export function GameScreen({
     if (places.length > 1) setPlaceStep((steps) => ({ ...steps, [item.id]: step + 1 }));
     if (spot) showPlace(spot);
   };
-  const fixWarning = (item: CityWarning) => {
+  const fixWarning = (item: { fix: CityWarning['fix']; id?: WarningId }) => {
     if (!item.fix) return;
     setArmedTool(null);
     if (item.fix.panel === 'approval') {
@@ -6529,6 +6529,10 @@ export function GameScreen({
       setInfoTile(null);
       setInspectId(null);
       setOpenPanel('decision');
+      return;
+    }
+    if (item.fix.panel === 'demand') {
+      setDemandOpen(item.fix.type ?? 'homes');
       return;
     }
     if (item.fix.panel === 'service') {
@@ -7307,6 +7311,12 @@ export function GameScreen({
         <BuildersPanel
           world={world}
           onShow={(job) => showPlace({ x: Math.floor(job.x), z: Math.floor(job.z), tiles: bulldozeTarget(world, { x: Math.floor(job.x), z: Math.floor(job.z) }, clock.day)?.tiles })}
+          onPlace={(tile) => showPlace({ ...tile, tiles: bulldozeTarget(world, tile, clock.day)?.tiles })}
+          onFix={(fix) => fixWarning({ fix })}
+          onResume={(id) => {
+            pauseProject(world, id, false);
+            setRevision((value) => value + 1);
+          }}
           onUp={(job) => {
             moveUp(world, job.id);
             setRevision((value) => value + 1);

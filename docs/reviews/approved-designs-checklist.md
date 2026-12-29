@@ -3,6 +3,18 @@
 Open the game (`npm run build`, then `npx vite preview --port 5395`, then http://localhost:5395). Use a **new** city, not one you care about. Tick what works; write
 down what you did, what you expected and what happened for the rest. Items marked **(not seen by hand)** were only checked by automatic tests.
 
+## First: zones and the Builders list (2026-12-29)
+
+Save your city and reload the page before you begin. A copy of a city with medium homes is best.
+- [ ] **Repaint.** Paint High over a street of medium homes. After the next midnight the first homes become building sites, a few more each night. People stay in the others until their turn.
+- [ ] **No waiting for utilities.** Do it in a city whose power or water is nearly full. The homes are built all the same. Without power or water the new ones stand empty; add a plant and they fill.
+- [ ] **Empty plots go on.** Paint empty land High at the same time. Building starts there too, in the first day.
+- [ ] **The list.** Open Builders (the helmet). "Working now" shows zone sites and "Rebuild homes as High". "Waiting" shows empty plots and the homes still to come. Click Show a few times: it goes from place to place.
+- [ ] **Stopped, with a reason.** Paint shops where shop demand is 0 %, or zone land far from a road. Each appears under "Stopped" with its reason, and "See what to do" opens what helps.
+- [ ] **The message.** Pause growth in a district (Districts) with homes that wait to be rebuilt. The list and the notifications say that you paused it.
+- [ ] **Without teams.** Press "Build without teams". The list still works. Switch the teams on again.
+- [ ] Buildings you place yourself still wait for a team; Move up and Cancel still work.
+
 ## At the start (new Classic city)
 - [ ] The top bar shows a real date (1 March 1950). A click on it opens a calendar with a 5-day forecast.
 - [ ] Hold a school or clinic over the map: the label counts the people it would serve and their homes light up.

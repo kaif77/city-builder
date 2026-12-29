@@ -3953,7 +3953,8 @@
       "buildersBusy": "See the line",
       "cemeteryFull": "See the choices",
       "cemeteryLow": "See the choices",
-      "schoolFull": "See the choices"
+      "schoolFull": "See the choices",
+      "rebuildStopped": "See what to do"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3994,6 +3995,12 @@
     "schoolFull": {
       "one": "{name} is full, and children are waiting. Allow bigger classes, or build another school.",
       "many": "Full schools with children waiting: {n}, among them {name}. Allow bigger classes, or build another."
+    },
+    "rebuildStopped": {
+      "demand": "Homes waiting to be rebuilt: {n}. The work stopped because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
+      "ban": "Homes waiting to be rebuilt: {n}. The work stopped because their district does not allow high-rise homes.",
+      "paused": "Homes waiting to be rebuilt: {n}. The work stopped because you paused growth in their district.",
+      "road": "Homes waiting to be rebuilt: {n}. The work stopped because no road reaches their new plot."
     }
   },
   "hand": {
@@ -4010,10 +4017,11 @@
     "soon": "Homes of this patch that start each night: up to {n}. Paint the old density back to cancel.",
     "wait": {
       "demand": "It waits because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
-      "supply": "It waits because this is nearly full: {kind}. Add more and the rebuilding goes on.",
       "ban": "It waits because this district does not allow high-rise homes.",
-      "paused": "It waits because you paused growth in this district."
-    }
+      "paused": "It waits because you paused growth in this district.",
+      "road": "It waits because no road reaches its new plot. Build one within four tiles."
+    },
+    "supply": "Nearly full: {kind}. The new homes go up anyway, but they stay empty if there is not enough. Add more in time."
   },
   "messages": {
     "more": "More warnings: {n}",
@@ -4695,7 +4703,6 @@
     "title": "Builders",
     "count": "{free} of {n} teams are free.",
     "days": "{n} days",
-    "waiting": "Waiting for a team: {n}",
     "starts": "A team should come in about {when}.",
     "first": "Goes first. A team should come in about {when}.",
     "up": "Move up",
@@ -4829,7 +4836,21 @@
       "pirate": "Pirate hat",
       "dino": "Dinosaur suit",
       "next": "New outfits for the teams come after {n} finished jobs."
-    }
+    },
+    "replacing": "Homes being rebuilt for another density have builders of their own. Sites now: {n}.",
+    "work": {
+      "working": "Working now: {n}",
+      "waiting": "Waiting: {n}",
+      "stopped": "Stopped: {n}",
+      "zone": "{type}, {density}",
+      "sites": "Days until the first is ready: {days}.",
+      "replacing": "Replacing older homes. Days until the first is ready: {days}.",
+      "plots": "Empty plots. Zone builders start on them as they come free.",
+      "toRebuild": "People stay until their turn comes. Up to {night} start each night.",
+      "paused": "You paused this big project.",
+      "rebuild": "Rebuild homes as {density}"
+    },
+    "waiting": "Waiting for a team: {n}"
   },
   "idea": {
     "cemetery": {

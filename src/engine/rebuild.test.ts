@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
+import en from '../i18n/locales/en.json';
+import { privateBuilders } from './builders';
+import { cityWarnings } from './cityWarnings';
+import { createDistrict } from './districts';
 import { CommandBus } from './commands';
-import { applySavedBuildings, buildingsToSave, startBuilding, buildingWrongZone, type BuildingRecord } from './buildings';
+import { applySavedBuildings, buildingsToSave, growCity, startBuilding, buildingWrongZone, type BuildingRecord } from './buildings';
 import { advanceBuildingLevels } from './levels';
 import { lotsOf } from './lots';
-import { advanceRebuilding, planZoneBrush, rebuildHold, rebuildNote, zoneBrushCommand, REBUILD_RULES } from './rebuild';
+import { advanceRebuilding, planZoneBrush, rebuildNote, stoppedRebuilding, zoneBrushCommand, REBUILD_RULES } from './rebuild';
 import { zoneValue } from './zones';
 import { advanceUtilities, placeUtilityCommand, planUtilityPlacement, solveUtilities } from './utilities';
 import type { TerrainWorld } from './world';
@@ -195,21 +199,103 @@ describe('rezoning lived-in homes rebuilds them in place (125)', () => {
     }
   });
 
-  it('only a denser home waits for power, water and sewage', () => {
-    const world = street();
-    expect(rebuildHold(world, true)).toBeNull();
-    zoneBrushCommand(world, paint(world, MEDIUM))!.do();
+  it('never waits for power, water or sewage (owner rule 2026-12-29); the card only says what is nearly full', () => {
     for (const kind of ['power', 'water', 'sewage'] as const) {
-      const plants = world.utilities.filter((item) => item.categoryId === kind);
-      for (const plant of plants) plant.state = 'waitingRoad';
+      const world = street();
+      zoneBrushCommand(world, paint(world, MEDIUM))!.do();
+      expect(rebuildNote(world, marked(world)[0]).map((line) => line.key)).toEqual(['rebuild.note', 'rebuild.soon']);
+      for (const plant of world.utilities.filter((item) => item.categoryId === kind)) plant.state = 'waitingRoad';
       world.touchUtilities();
       expect(solveUtilities(world)[kind].supply).toBe(0);
-      expect(rebuildHold(world, true)).toMatchObject({ key: 'rebuild.wait.supply', names: { kind: `supply.kind.${kind}` } });
-      expect(rebuildHold(world, false)).toBeNull();
-      expect(advanceRebuilding(world).gone).toHaveLength(0);
-      for (const plant of plants) plant.state = 'running';
-      world.touchUtilities();
+      const lines = rebuildNote(world, marked(world)[0]);
+      expect(lines.map((line) => line.key)).toEqual(['rebuild.note', 'rebuild.soon', 'rebuild.supply']);
+      expect(lines[2].names).toEqual({ kind: `supply.kind.${kind}` });
+      expect(stoppedRebuilding(world)).toBeNull();
+      const { started } = advanceRebuilding(world);
+      expect(started.length).toBeGreaterThan(0);
+      // The site is finished as well, without any supply; only moving in needs it.
+      for (let hour = 0; hour < 72; hour += 1) growCity(world, 1 / 24, { day: 5, mode: 'classic', demand: world.demandNow!, isActive: () => false });
+      expect(started.every((home) => home.state === 'built' && home.residents === 0)).toBe(true);
     }
-    expect(advanceRebuilding(world).gone.length).toBeGreaterThan(0);
+  });
+});
+
+describe('rebuilding has builders of its own (owner rule 2026-12-29)', () => {
+  it('its sites take none from the empty plots, and are counted apart until they are built', () => {
+    const world = street();
+    // Empty plots on the other side of a second street, more than the private builders can take at once.
+    for (let x = 2; x <= 37; x += 1) world.addRoadCell(x, 25);
+    for (let x = 2; x <= 37; x += 1) for (let z = 26; z <= 29; z += 1) world.setZoneValue(x, z, LOW);
+    zoneBrushCommand(world, paint(world, HIGH))!.do();
+    for (const home of marked(world)) home.rebuild!.perDay = 100;
+    const { started } = advanceRebuilding(world);
+    expect(started.length).toBeGreaterThan(0);
+    expect(privateBuilders(world)).toMatchObject({ busy: 0, replacing: started.length });
+    const demand = world.demandNow!;
+    growCity(world, 0.25, { day: 5, mode: 'classic', demand });
+    growCity(world, 0.2, { day: 5, mode: 'classic', demand });
+    const { busy, most, replacing } = privateBuilders(world);
+    expect(replacing).toBe(started.length);
+    expect(busy).toBe(most);
+    expect(world.buildings.filter((home) => home.state === 'constructing' && !home.replaces)).toHaveLength(most);
+    expect(world.buildings.some((home) => home.z0 >= 26)).toBe(true);
+    // Kept in a save, and forgotten when the home is built.
+    const again = flatWorld({ size: 40, mode: 'classic' });
+    again.zones.set(world.zones);
+    applySavedBuildings(again, JSON.parse(JSON.stringify(buildingsToSave(world))));
+    expect(privateBuilders(again).replacing).toBe(started.length);
+    growCity(world, 3, { day: 8, mode: 'classic', demand });
+    expect(started.every((home) => home.state === 'built' && home.replaces === undefined)).toBe(true);
+  });
+});
+
+describe('a message says why the rebuilding stopped', () => {
+  const warned = (world: TerrainWorld) => cityWarnings(world, 5).find((item) => item.id === 'rebuildStopped');
+  const waiting = (value = MEDIUM) => {
+    const world = street();
+    expect(warned(world)).toBeUndefined();
+    zoneBrushCommand(world, paint(world, value))!.do();
+    // Homes that only wait their turn are no problem.
+    expect(warned(world)).toBeUndefined();
+    return world;
+  };
+  const district = (world: TerrainWorld, extra: object) => {
+    expect(createDistrict(world, { name: 'East' }).ok).toBe(true);
+    Object.assign(world.districts[0], extra);
+    for (const home of homesOf(world)) for (const cell of home.cells) world.districtCells[world.cellIndex(cell.x, cell.z)] = world.districts[0].id;
+  };
+  it('few people want to move in: the numbers, the places and the demand card; gone when demand is back', () => {
+    const world = waiting();
+    world.demandNow!.homes = 5;
+    const line = warned(world)!;
+    expect(line).toMatchObject({ key: 'warn.rebuildStopped.demand', level: 'now', vars: { percent: 5, needed: REBUILD_RULES.minHomesDemand, n: marked(world).length }, fix: { panel: 'demand' } });
+    expect(line.spot).not.toBeNull();
+    world.demandNow!.homes = REBUILD_RULES.minHomesDemand;
+    expect(warned(world)).toBeUndefined();
+  });
+  it('growth paused by the player, and a high-rise ban', () => {
+    const paused = waiting();
+    district(paused, { pauseGrowth: true });
+    expect(warned(paused)).toMatchObject({ key: 'warn.rebuildStopped.paused', level: 'soon', fix: { panel: 'districts' } });
+    expect(advanceRebuilding(paused).gone).toHaveLength(0);
+    const tower = waiting(HIGH);
+    district(tower, {});
+    tower.economy.policies.districts[String(tower.districts[0].id)] = ['highRiseBan'];
+    expect(warned(tower)).toMatchObject({ key: 'warn.rebuildStopped.ban', fix: { panel: 'districts' } });
+    expect(advanceRebuilding(tower).gone).toHaveLength(0);
+  });
+  it('no road reaches the new plot', () => {
+    const world = waiting();
+    for (const cell of [...world.roadCells.keys()]) world.removeRoadCell(cell % world.size, Math.floor(cell / world.size));
+    expect(advanceRebuilding(world).gone).toHaveLength(0);
+    expect(warned(world)).toMatchObject({ key: 'warn.rebuildStopped.road', fix: { panel: 'roads' } });
+    expect(rebuildNote(world, marked(world)[0])[1].key).toBe('rebuild.wait.road');
+  });
+  it('has a text for every reason', () => {
+    for (const why of ['demand', 'ban', 'paused', 'road'] as const) {
+      expect(en.warn.rebuildStopped[why]).toContain('{n}');
+      expect(en.rebuild.wait[why]).toBeTruthy();
+    }
+    expect(en.warn.fix.rebuildStopped).toBeTruthy();
   });
 });

@@ -7,8 +7,9 @@ import trafficData from '../data/traffic.json';
 import messages from '../data/messages.json';
 import { growthSentence, NEED_RULES, needStatus, type NeedId } from './cityNeeds';
 import { budgetForecast } from './budget';
-import { buildingWrongZone } from './buildings';
+import { buildingWrongZone, type DemandTypeId } from './buildings';
 import { LEVEL_RULES } from './levels';
+import { stoppedRebuilding } from './rebuild';
 import type { Sentence } from './lotReason';
 import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
@@ -20,7 +21,7 @@ import { powerAhead, rubbishAhead, solveUtilities, type UtilityCategoryId } from
 import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'buildersBusy' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | 'cemeteryFull' | 'cemeteryLow' | 'schoolFull' | NeedWarningId;
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'buildersBusy' | 'rebuildStopped' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | 'cemeteryFull' | 'cemeteryLow' | 'schoolFull' | NeedWarningId;
 /** One warning for each thing people ask for, `needSchool` for `school`. */
 export type NeedWarningId = `need${Capitalize<NeedId>}`;
 
@@ -33,7 +34,7 @@ export interface CityWarning extends Sentence {
   /** Every place it is true for, when there are several: the Show button steps through them. */
   spots?: TileCoord[];
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'service'; id: string } | { panel: 'decision' } | { panel: 'builders' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'service'; id: string } | { panel: 'decision' } | { panel: 'builders' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'districts' } | { panel: 'demand'; type?: DemandTypeId } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -75,6 +76,17 @@ function buildersWarning(world: TerrainWorld): CityWarning | null {
   const n = world.builders.queue.length;
   if (!buildersOn(world) || n < BUILDERS.warnFromWaiting) return null;
   return { id: 'buildersBusy', level: 'soon', key: 'warn.buildersBusy', vars: { n, teams: teamsOf(world).length }, spot: null, fix: { panel: 'builders' } };
+}
+
+/** Homes painted with another density that cannot be rebuilt, and why (zoning.md §21). */
+function rebuildWarning(world: TerrainWorld): CityWarning | null {
+  const stopped = stoppedRebuilding(world);
+  if (!stopped) return null;
+  const { why, line, homes } = stopped;
+  return {
+    id: 'rebuildStopped', level: why === 'paused' ? 'soon' : 'now', key: `warn.rebuildStopped.${why}`, vars: { ...line.vars, n: homes.length },
+    spot: middleOf(homes[0]), spots: placesOf(homes), fix: { panel: why === 'demand' ? 'demand' : why === 'road' ? 'roads' : 'districts' },
+  };
 }
 
 /** Plants that stopped, and plants that soon will (utility-wear.md). */
@@ -308,6 +320,7 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
     moneyWarning(world),
     decisionWarning(world),
     buildersWarning(world),
+    rebuildWarning(world),
     emptyingWarning(world),
     approvalWarning(world),
     powerWarning(world, day),

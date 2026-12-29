@@ -114,6 +114,8 @@ export interface BuildingRecord extends BuiltWith {
    * many homes of that brush stroke may start in a day. Missing on every other building and in older saves.
    */
   rebuild?: { value: number; perDay: number; stroke: number };
+  /** A building site that replaces homes painted with another density: it has builders of its own (builder-teams.md §2). Gone once it is built. */
+  replaces?: true;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
@@ -409,7 +411,7 @@ function startWithBuilders(world: TerrainWorld, days: number, ready: Map<DemandT
   if (ready.size === 0) return started;
   const sites: Partial<Record<DemandTypeId, number>> = {};
   for (const building of world.buildings) {
-    if (building.state === 'constructing' && building.placedBy !== 'player') sites[building.typeId as DemandTypeId] = (sites[building.typeId as DemandTypeId] ?? 0) + 1;
+    if (building.state === 'constructing' && building.placedBy !== 'player' && !building.replaces) sites[building.typeId as DemandTypeId] = (sites[building.typeId as DemandTypeId] ?? 0) + 1;
   }
   const types = [...ready].map(([type, lots]) => {
     const order = new Map(lots.map((lot) => [lot, startOrder(world, lot)]));
@@ -459,6 +461,7 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
         building.byDay = options.day;
       }
       jobDone(world, building.id, building);
+      delete building.replaces;
       building.state = 'built';
       building.builtDay = options.day;
       building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);
@@ -657,6 +660,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       restyleDays: Number.isFinite(Number(item.restyleDays)) ? Number(item.restyleDays) : 0,
     };
     Object.assign(building, savedBuiltWith(item));
+    if (state === 'constructing' && item.replaces === true) building.replaces = true;
     const order = item.rebuild;
     if (order && zoneAtValue(Number(order.value))?.typeId === 'homes') {
       building.rebuild = { value: Number(order.value), perDay: Math.max(1, Math.floor(Number(order.perDay)) || 1), stroke: Math.floor(Number(order.stroke)) || 1 };

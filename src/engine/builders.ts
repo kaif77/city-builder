@@ -295,12 +295,19 @@ export function markUrgent(world: TerrainWorld, id: string): void {
 export interface PrivateBuilders {
   most: number;
   busy: number;
+  /** Sites that replace homes painted with another density. They have builders of their own and take none of the others. */
+  replacing: number;
 }
 /** The builders behind the zones: how many sites they can have at once, and how many they have. */
 export function privateBuilders(world: TerrainWorld): PrivateBuilders {
   let busy = 0;
-  for (const building of world.buildings) if (building.state === 'constructing' && !isOwn(world, building)) busy += 1;
-  return { most: BUILDERS.privateSites + Math.floor(world.population / BUILDERS.privatePerResidents), busy };
+  let replacing = 0;
+  for (const building of world.buildings) {
+    if (building.state !== 'constructing' || isOwn(world, building)) continue;
+    if (building.replaces) replacing += 1;
+    else busy += 1;
+  }
+  return { most: BUILDERS.privateSites + Math.floor(world.population / BUILDERS.privatePerResidents), busy, replacing };
 }
 
 /** Once a night: a milestone brings one more team, for good. Returns how many are new. */

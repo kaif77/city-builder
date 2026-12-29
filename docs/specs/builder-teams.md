@@ -13,7 +13,7 @@ The player decides what is built first, and gets to know the people who build it
 - 5 teams at the start, 1 more at 1,000, 4,000, 10,000 and 25,000 residents (never taken back), 3 more for each builders' yard. 15 at most.
 - A team does one job at a time: a building the player places, a plant, an extension, a repair, a ruin built up again. When it is done the next in line begins.
 - No team: roads, lines, terrain, decorations, bulldozing, and small green places (tree, field, pocket park, park, town square, playground).
-- Zones have private builders: 10 sites at once, 1 more for every 1,000 residents. This is the only limit; the older pace per waiting plot does not count then. Few
+- Zones have private builders: 10 sites at once, 1 more for every 1,000 residents. This is the only limit; the older pace per waiting plot does not count then. Homes being rebuilt for another density have builders of their own and take none of these (owner, 2026-12-29). Few
   jobs or homes wanted, or a low approval, mean fewer of those sites are used.
 - Building times as before: plants 1 day, services 2, the rest 0.5 to 2. An extension takes 1 day, a repair 0.25, 0.5 or 1 (worn, poor, broken; PROPOSED).
 
@@ -29,7 +29,8 @@ The player decides what is built first, and gets to know the people who build it
 - Moving, stretching or undoing a site frees or keeps its team by itself: the list of jobs is read from the city.
 
 ## 5. Controls & UI
-Left bar: Builders (a hard hat), with the number that waits. The panel: who does what and for how long, the line (Move up, Show, Cancel), the free teams, private builders, a button
+Left bar: Builders (a hard hat), with the number that waits for a team. **All work is in one list (owner, 2026-12-29):** Working now, Waiting, Stopped. It holds the teams' jobs, zone sites, homes being rebuilt,
+empty plots, homes still to be rebuilt, and what stands still with its reason and a button to what helps. Alike things share a row; it works with the teams switched off too (`workList.ts`). The panel: who does what and for how long, the line (Move up, Show, Cancel), the free teams, private builders, a button
 to the yard, and the setting. The yard is a card of its own under Services.
 
 ## 6. Feedback

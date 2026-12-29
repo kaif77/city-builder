@@ -7,6 +7,9 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 
 ## 2. Core functionality
 
+**Changed 2026-12-29 (owner):** Homes painted with another homes density are rebuilt whether or not power, water or sewage is available, with builders of their own. They stop only for homes demand under
+20 %, a high-rise ban, growth paused by the player, or a new plot without a road; the card, the Builders panel and a message say which. Tests: `rebuild.test.ts`.
+
 **Changed 2026-12-28 (play-test 20k, owner's answers):** The panel says what empty zoned land will want in power, water and sewage; a locked density shows its lock; a brush over standing buildings says how many stay and that they are left empty after 7 days. A stroke paints every valid tile and says how many it left out. Painting another homes density over lived-in homes marks them; 10 % of a stroke (at least 1) is rebuilt each night, waiting for demand and supply (`zones.json` → `rebuild`).
 - Brushes: rectangle drag, fill (fills an enclosed block), paint (freehand along a road), de-zone.
 - Zone cells must touch a road frontage within depth `zoning.maxDepthCells` = 4 cells (32 m).
@@ -38,7 +41,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 
 ## 4. Edge cases
 - Re-zoning a cell with a building of another type: the building keeps running until it is abandoned or bulldozed; it is marked "wrong zone" and will not upgrade (PROPOSED). **Painting is how the mark is made**, so every brush (rectangle, fill, paint) writes a building's cells; only roads, scenery and water stop a brush.
-- **Approved 2026-12-28, not built yet:** homes painted with another homes density are rebuilt in place, a few a day, and are not abandoned. Rules: `docs/DECISIONS.md`, "Rezoning lived-in homes rebuilds them in place". Until it is built, the 7-day rule applies to them too.
+- **Approved and built 2026-12-28:** homes painted with another homes density are rebuilt in place, a few a day, and are not abandoned. Rules: `docs/DECISIONS.md`, "Rezoning lived-in homes rebuilds them in place".
 - De-zoning a waiting lot: lot removed instantly.
 - De-zoning under a building: building becomes "unzoned" and is abandoned after 7 days (PROPOSED) unless re-zoned.
 - Road removed later: zone remains but lots lose access → waiting with a warning.

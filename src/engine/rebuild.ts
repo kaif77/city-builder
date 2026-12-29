@@ -180,22 +180,32 @@ export function zoneBrushCommand(world: TerrainWorld, plan: BrushPlan): Command 
   };
 }
 
-/** Why the rebuilding stands still in the whole city; null while it may go on. Only a denser home needs more. */
-export function rebuildHold(world: TerrainWorld, denser: boolean): Sentence | null {
+/** Why the rebuilding stands still in the whole city; null while it may go on. Utilities never stop it (owner rule 2026-12-29). */
+function rebuildHold(world: TerrainWorld): Sentence | null {
   const percent = Math.round(demandFor(world, world.meta.mode).homes);
-  if (percent < REBUILD_RULES.minHomesDemand) return { key: 'rebuild.wait.demand', vars: { percent, needed: REBUILD_RULES.minHomesDemand } };
-  if (!denser) return null;
+  return percent < REBUILD_RULES.minHomesDemand ? { key: 'rebuild.wait.demand', vars: { percent, needed: REBUILD_RULES.minHomesDemand } } : null;
+}
+
+/** The first utility that is nearly full. The new homes go up anyway; the player is only told. */
+function nearlyFull(world: TerrainWorld): Sentence | null {
   const report = solveUtilities(world);
-  for (const kind of ['power', 'water', 'sewage'] as const) {
-    const { supply, demand } = report[kind];
-    if (demand > 0 && demand >= (supply * SUPPLY_WARNING.nearFullPercent) / 100) return { key: 'rebuild.wait.supply', names: { kind: `supply.kind.${kind}` } };
-  }
-  return null;
+  const kind = (['power', 'water', 'sewage'] as const).find((id) => report[id].demand > 0 && report[id].demand >= (report[id].supply * SUPPLY_WARNING.nearFullPercent) / 100);
+  return kind ? { key: 'rebuild.supply', names: { kind: `supply.kind.${kind}` } } : null;
 }
 
 /** A district that forbids high-rise keeps its homes until the ban is lifted. */
 const banned = (world: TerrainWorld, home: BuildingRecord): boolean =>
   zoneAtValue(home.rebuild!.value)?.densityId === 'high' && districtPolicyOn(world, home.x0, home.z0, 'highRiseBan');
+
+/** The plot on each tile. */
+function lotAt(world: TerrainWorld): Map<number, ZoneLot> {
+  const lots = new Map<number, ZoneLot>();
+  for (const lot of lotsOf(world)) for (const cell of lot.cells) lots.set(world.cellIndex(cell.x, cell.z), lot);
+  return lots;
+}
+
+/** No road reaches the new plot under this home. */
+const noWay = (home: BuildingRecord, lot: ZoneLot | undefined): boolean => !lot || lot.value !== home.rebuild!.value || !lot.frontage;
 
 /** The plot of the new zone a home stands on, or its own ground when a building that stays is in the way. */
 function plotFor(world: TerrainWorld, home: BuildingRecord, lots: Map<number, ZoneLot>): { lot: ZoneLot; homes: BuildingRecord[] } | 'waits' {
@@ -204,7 +214,7 @@ function plotFor(world: TerrainWorld, home: BuildingRecord, lots: Map<number, Zo
     return { lot: { ...base, x0: home.x0, z0: home.z0, x1: home.x1, z1: home.z1, cells: home.cells }, homes: [home] };
   };
   const lot = lots.get(world.cellIndex(home.x0, home.z0));
-  if (!lot || lot.value !== home.rebuild!.value || !lot.frontage) return 'waits';
+  if (!lot || noWay(home, lot)) return 'waits';
   const homes = new Map<string, BuildingRecord>();
   for (const cell of lot.cells) {
     const occupant = world.occupantAt(cell.x, cell.z);
@@ -229,21 +239,14 @@ export function advanceRebuilding(world: TerrainWorld): { gone: BuildingRecord[]
     if (list) list.push(home);
     else strokes.set(home.rebuild.stroke, [home]);
   }
-  if (strokes.size === 0) return result;
-  const lots = new Map<number, ZoneLot>();
-  for (const lot of lotsOf(world)) for (const cell of lot.cells) lots.set(world.cellIndex(cell.x, cell.z), lot);
-  const holds = new Map<boolean, boolean>();
-  const held = (denser: boolean) => {
-    if (!holds.has(denser)) holds.set(denser, rebuildHold(world, denser) !== null);
-    return holds.get(denser)!;
-  };
+  if (strokes.size === 0 || rebuildHold(world)) return result;
+  const lots = lotAt(world);
   for (const key of [...strokes.keys()].sort((a, b) => a - b)) {
     const homes = strokes.get(key)!;
     let left = homes[0].rebuild!.perDay;
     for (const home of homes) {
       if (left <= 0) break;
       if (!home.rebuild || !world.buildingById(home.id)) continue;
-      if (held(rank(home.rebuild.value) > rank(home.zoneValue))) continue;
       if (banned(world, home) || growthPausedAt(world, home.x0, home.z0)) continue;
       const plot = plotFor(world, home, lots);
       if (plot === 'waits') continue;
@@ -260,23 +263,62 @@ export function advanceRebuilding(world: TerrainWorld): { gone: BuildingRecord[]
       world.buildings = world.buildings.filter((item) => !ids.has(item.id));
       left -= plot.homes.length;
       const site = startBuilding(world, plot.lot);
-      if (site) result.started.push(site);
+      if (!site) continue;
+      site.replaces = true;
+      result.started.push(site);
     }
   }
   if (result.gone.length > 0) world.touchBuildings();
   return result;
 }
 
-/** The line on the card of a marked home: that it waits, and what for. */
+export type RebuildStop = 'demand' | 'ban' | 'paused' | 'road';
+
+/** Why this marked home cannot start tonight, however many builders are free; null when it only waits its turn. */
+function stopOf(world: TerrainWorld, home: BuildingRecord, lots: Map<number, ZoneLot>, hold = rebuildHold(world)): { why: RebuildStop; line: Sentence } | null {
+  if (banned(world, home)) return { why: 'ban', line: { key: 'rebuild.wait.ban' } };
+  if (growthPausedAt(world, home.x0, home.z0)) return { why: 'paused', line: { key: 'rebuild.wait.paused' } };
+  if (noWay(home, lots.get(world.cellIndex(home.x0, home.z0)))) return { why: 'road', line: { key: 'rebuild.wait.road' } };
+  return hold && { why: 'demand', line: hold };
+}
+
+/** Every marked home that stands still, with its reason. A home that only waits its turn is not in it. */
+export function stoppedHomes(world: TerrainWorld): Map<string, { why: RebuildStop; line: Sentence }> {
+  const stops = new Map<string, { why: RebuildStop; line: Sentence }>();
+  const marked = world.buildings.filter((home) => home.rebuild);
+  if (marked.length === 0) return stops;
+  const lots = lotAt(world);
+  const hold = rebuildHold(world);
+  for (const home of marked) {
+    const stop = stopOf(world, home, lots, hold);
+    if (stop) stops.set(home.id, stop);
+  }
+  return stops;
+}
+
+/** The marked homes that stand still, for the reason most of them share. Null while every one only waits its turn. */
+export function stoppedRebuilding(world: TerrainWorld): { why: RebuildStop; line: Sentence; homes: BuildingRecord[] } | null {
+  const groups = new Map<RebuildStop, { why: RebuildStop; line: Sentence; homes: BuildingRecord[] }>();
+  const stops = stoppedHomes(world);
+  if (stops.size === 0) return null;
+  for (const home of world.buildings) {
+    const stop = stops.get(home.id);
+    if (!stop) continue;
+    const group = groups.get(stop.why);
+    if (group) group.homes.push(home);
+    else groups.set(stop.why, { ...stop, homes: [home] });
+  }
+  return [...groups.values()].sort((a, b) => b.homes.length - a.homes.length)[0] ?? null;
+}
+
+/** The lines on the card of a marked home: that it waits, what for, and what the new home will lack. */
 export function rebuildNote(world: TerrainWorld, home: BuildingRecord): Sentence[] {
   if (!home.rebuild) return [];
   const zone = zoneAtValue(home.rebuild.value);
   const lines: Sentence[] = [{ key: 'rebuild.note', names: { density: `zone.density.${zone?.densityId ?? 'low'}` } }];
-  const hold: Sentence | null = banned(world, home)
-    ? { key: 'rebuild.wait.ban' }
-    : growthPausedAt(world, home.x0, home.z0)
-    ? { key: 'rebuild.wait.paused' }
-    : rebuildHold(world, rank(home.rebuild.value) > rank(home.zoneValue));
-  lines.push(hold ?? { key: 'rebuild.soon', vars: { n: home.rebuild.perDay } });
+  const stop = stopOf(world, home, lotAt(world));
+  lines.push(stop?.line ?? { key: 'rebuild.soon', vars: { n: home.rebuild.perDay } });
+  const full = rank(home.rebuild.value) > rank(home.zoneValue) ? nearlyFull(world) : null;
+  if (full) lines.push(full);
   return lines;
 }

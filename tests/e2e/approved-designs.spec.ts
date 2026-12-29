@@ -246,6 +246,45 @@ test.describe('city decisions', () => {
 
 test.describe('builder teams', () => {
   for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`all work stands in one list, and stopped rebuilding says why (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      await homesOnAStreet(page, 12);
+      // The homes are painted high; nobody wants to move in, so the work cannot start.
+      const homes = await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        const old = w.buildings.filter((b: any) => b.typeId === 'homes' && b.state === 'built');
+        const [low1, high] = [16, 18]; // homes, low and high density
+        for (const home of old) {
+          home.placedBy = 'growth';
+          home.zoneValue = low1;
+          home.rebuild = { value: high, perDay: 2, stroke: 1 };
+          for (const cell of home.cells) w.setZoneValue(cell.x, cell.z, high);
+        }
+        const low = () => { w.demandNow = { ...(w.demandNow ?? {}), homes: 3, shops: 0, offices: 0, industry: 0 }; };
+        low();
+        (window as any).__low = setInterval(low, 50);
+        w.touchBuildings();
+        return old.length;
+      });
+      expect(homes).toBeGreaterThan(3);
+      await page.getByTestId('rail-builders').click();
+      const row = page.getByTestId('work-rebuild-high-demand');
+      await expect(row).toContainText(`${homes}`, { timeout: 15_000 });
+      await expect(row).toContainText('few people want to move in');
+      await expect(page.getByTestId('work-stopped')).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await shot(page, `builders-work-${size.width}`);
+      await page.getByTestId('work-fix-rebuild-high-demand').click();
+      await expect(page.locator('.demand-card')).toBeVisible();
+      await shot(page, `builders-work-fix-${size.width}`);
+      // The list of problems says it as well.
+      await page.keyboard.press('Escape');
+      await page.locator('.bell-stat').filter({ hasText: 'Notifications' }).click();
+      await expect(page.locator('[data-testid="needs-you-row"][data-warning="rebuildStopped"]')).toContainText('The work stopped because few people want to move in');
+      expect(errors).toEqual([]);
+    });
     test(`buildings wait in line, move up, are called off and get built (${size.width} px)`, async ({ page }) => {
       const errors = collectErrors(page);
       await page.setViewportSize(size);
