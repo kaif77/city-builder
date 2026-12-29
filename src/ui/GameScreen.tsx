@@ -1,3 +1,6 @@
+import { CAT_KINDS, SECRET_PHOTO, catFinds, goatFarm, nameCat } from '../engine/animals';
+import type { AnimalNews } from '../fun/animals';
+import { CatAlbum } from './CatAlbum';
 import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
 import { advanceStores, canStore, classesCommand, classesPrice, IDEAS, isSchool, landfillFull, landfillParkCommand, landfillParkPrice, storeCommand, storePrice, storeRoom } from '../engine/buildingIdeas';
 import { BuildingIdea } from './BuildingIdea';
@@ -456,7 +459,7 @@ import { advanceRebuilding, planZoneBrush, rebuildNote, zoneBrushCommand } from 
 import { useTopbarHeight } from './useTopbarHeight';
 import { FeedPanel } from './FeedPanel';
 import { AdvisorsPanel } from './AdvisorsPanel';
-import { CityPanel } from './CityPanel';
+import { CityPanel, type CityTab } from './CityPanel';
 import { CalendarPanel } from './CalendarPanel';
 import { QuestsPanel } from './QuestsPanel';
 import { LeftRail, type RailPanel } from './LeftRail';
@@ -618,16 +621,18 @@ export function GameScreen({
   const [fun, setFun] = useState<{ create: typeof import('../fun').createFun; host: import('../fun').FunHost } | null>(null);
   useEffect(() => {
     let here = true;
-    void import('../fun')
-      .then((layer) => {
-        layer.addFunTexts(i18n);
-        if (here) setFun({ create: layer.createFun, host: { t: (key, vars) => i18n.t(key, vars), sound: (name) => audio.effect(name) } });
+    void Promise.all([import('../fun'), import('../i18n/late')])
+      .then(([layer, texts]) => {
+        texts.addLateTexts(i18n);
+        if (here) setFun({ create: layer.createFun, host: { t: (key, vars) => i18n.t(key, vars), sound: (name) => audio.effect(name), animal: (news) => animalRef.current(news) } });
       })
       .catch(() => undefined);
     return () => {
       here = false;
     };
   }, [i18n]);
+  const animalRef = useRef<(news: AnimalNews) => void>(() => undefined);
+  const [cityTab, setCityTab] = useState<CityTab>('graphs');
   const topbarRef = useRef<HTMLElement>(null);
   useTopbarHeight(topbarRef);
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
@@ -1221,6 +1226,33 @@ export function GameScreen({
     },
     [world],
   );
+  // cat-and-goat.md: the animals live in the fun layer; the news, the prize and the album are written here.
+  animalRef.current = (news) => {
+    const state = world.animals;
+    const names: Record<string, string> = state.name ? {} : { cat: 'fun.cat.that' };
+    const cat: Record<string, string> = state.name ? { cat: state.name } : {};
+    if (news.kind === 'hint') {
+      smallNews({ key: `animals.news.hint.${news.spot.kind}`, vars: cat, names }, news.easy ? { x: Math.floor(news.spot.x), z: Math.floor(news.spot.z) } : null);
+    } else if (news.kind === 'escaped' || news.kind === 'home') {
+      const line = { key: `animals.news.${news.kind}` };
+      const place = { x: Math.floor(news.spot.x), z: Math.floor(news.spot.z) };
+      // On Quiet a goat is no reason for a pop-up.
+      if (feedOf(world).verbosity === 'quiet') smallNews(line, place);
+      else tellNews(line, news.kind === 'escaped' ? [{ x0: place.x, z0: place.z }] : []);
+    } else if (news.kind === 'caught') {
+      showToast(t(news.prize > 0 ? 'animals.news.caught' : 'animals.news.caughtFree', { money: formatMoney(news.prize) }));
+      if (news.prize > 0) audio.effect('coins');
+    } else if (news.kind === 'cat' && news.fresh) {
+      const place = t(`animals.kind.${news.place}`);
+      const count = { n: catFinds(state), of: CAT_KINDS.length };
+      if (!state.name) {
+        setCityTab('album');
+        setOpenPanel('city');
+      }
+      showToast(news.place === SECRET_PHOTO ? t('animals.news.both') : news.bell ? t('animals.news.foundAll', { ...count, cat: state.name ?? t('fun.cat.that') }) : t('animals.news.found', { ...count, place }));
+    }
+    setRevision((value) => value + 1);
+  };
   const nextNews = useCallback(() => {
     newsLineRef.current = newsLineRef.current.slice(1);
     setNewsLine(newsLineRef.current);
@@ -6572,6 +6604,7 @@ export function GameScreen({
             : undefined
         }
         reachFlash={reachFlash}
+        photo={photoMode}
         supplyPins={!photoMode}
         transit={mapTransit}
         layerId={layerId}
@@ -7284,6 +7317,9 @@ export function GameScreen({
         <QuestsPanel report={questsReport(world, clock.day)} formatMoney={formatMoney} onClose={() => setOpenPanel(null)} />
       ) : openPanel === 'city' && cityView ? (
         <CityPanel
+          tab={cityTab}
+          onTab={setCityTab}
+          album={<CatAlbum state={world.animals} farm={goatFarm(world) !== undefined} onName={(name) => { nameCat(world, name); setRevision((value) => value + 1); }} />}
           population={cityView.graphs.population}
           money={cityView.graphs.money}
           approval={cityView.graphs.approval}
@@ -8146,6 +8182,11 @@ export function GameScreen({
           onTourismEnabled={(on) => {
             setTourismEnabled(world, on);
             syncTourism();
+          }}
+          animals={world.animals.on}
+          onAnimals={(on) => {
+            world.animals.on = on;
+            setRevision((value) => value + 1);
           }}
           onRestartTutorial={restartTutorialGuide}
           onClose={() => setSettingsOpen(false)}

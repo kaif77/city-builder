@@ -84,7 +84,9 @@ describe('languages', () => {
   });
 
   it('every key used by the UI exists in English', () => {
-    const base = new Set(flattenKeys(en as Record<string, unknown>));
+    // The texts that load after the start count too.
+    const later = readdirSync(join(process.cwd(), 'src/i18n/locales/late')).map((file) => [file, JSON.parse(readFileSync(join(process.cwd(), 'src/i18n/locales/late', file), 'utf8'))] as const);
+    const base = new Set([en, ...later.map(([file, texts]) => (file === 'decisions.json' ? { decision: texts } : texts))].flatMap((texts) => flattenKeys(texts as Record<string, unknown>)));
     const used = new Set<string>();
     for (const file of sourceFiles(join(process.cwd(), 'src'))) {
       if (file.includes('.test.')) continue;

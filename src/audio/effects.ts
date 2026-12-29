@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'poke' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -71,6 +71,13 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'triangle', from: 880, to: 700, at: 0.08, length: 0.08, gain: 0.04 },
     ],
   },
+  // The city cat: three low rumbles. The goat: one long wobble.
+  purr: {
+    tones: [0, 0.16, 0.32].map((at) => ({ type: 'sawtooth', from: 58, to: 46, at, length: 0.13, gain: 0.035 })),
+  },
+  bleat: {
+    tones: [0, 0.08, 0.16, 0.24].map((at) => ({ type: 'sawtooth', from: 430 - at * 200, to: 380 - at * 200, at, length: 0.07, gain: 0.03 })),
+  },
   stepRoad: {
     tones: [{ type: 'square', from: 180, to: 120, at: 0, length: 0.04, gain: 0.025 }],
   },
@@ -107,6 +114,8 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   shutter: 200,
   built: 900,
   poke: 150,
+  purr: 400,
+  bleat: 300,
   stepRoad: 120,
   stepGrass: 120,
   engineLow: 100,

@@ -1,0 +1,57 @@
+{
+  "animals": {
+    "title": "Album",
+    "intro": "The city cat naps somewhere new every few minutes. Find it and click it.",
+    "off": "The animals are switched off in Settings.",
+    "count": "Places found: {n} of {of}",
+    "bell": "All 12 places found. {cat} now wears a golden bell.",
+    "unknown": "Not found yet",
+    "nameAsk": "You found That Cat. What is its real name?",
+    "name": "The cat's name",
+    "save": "That's its name",
+    "named": "{cat}. It suits it.",
+    "renamePlaceholder": "Name",
+    "settings": "City animals",
+    "settingsHint": "A cat to find and a goat that runs away. Only for fun: they never cost you anything.",
+    "kind": {
+      "tree": "Under a tree",
+      "river": "By the water",
+      "bench": "In the park",
+      "roof": "On a roof",
+      "porch": "Under a porch",
+      "busShelter": "On a bus shelter",
+      "fireSteps": "At the fire station",
+      "librarySteps": "On the library steps",
+      "school": "At the school gate",
+      "shopWindow": "At a shop window",
+      "chimney": "By a warm chimney",
+      "warmPlant": "At the power plant",
+      "goat": "Biscuit, caught",
+      "both": "Best friends"
+    },
+    "news": {
+      "found": "New in the album: {place}. {n} of {of} places.",
+      "foundAll": "All {of} places found! A tiny golden bell has arrived for {cat}.",
+      "goatPhoto": "New in the album: {place}.",
+      "both": "Nobody will believe this. Luckily you have a photo.",
+      "escaped": "Biscuit is out. Again.",
+      "home": "Biscuit walked home alone and looks very pleased. The flowers will grow back.",
+      "caught": "Biscuit is caught! The farmer says thank you with {money}.",
+      "caughtFree": "Biscuit is caught! The farmer is very grateful.",
+      "hint": {
+        "tree": "I came for the shade. {cat} was there first, and there was no discussion.",
+        "river": "{cat} has been staring at one fish for ten minutes. The fish is worried.",
+        "bench": "Lovely park. The best spot is taken by {cat}.",
+        "roof": "There's a noise on somebody's roof. It is purring.",
+        "porch": "{cat} is under a porch and has decided to live there now.",
+        "busShelter": "Our bus shelter has a cat on top. It is not waiting for a bus.",
+        "fireSteps": "The fire crew step over {cat} very, very quietly.",
+        "librarySteps": "There's a cat asleep on the library steps. Nobody dares to use the door.",
+        "school": "Whole class late today. {cat} was lying at the gate.",
+        "shopWindow": "{cat} is not for sale. We put up a sign.",
+        "chimney": "Somebody found the warmest chimney in town. Somebody with whiskers.",
+        "warmPlant": "The power plant is warm and hums. {cat} hums back."
+      }
+    }
+  }
+}

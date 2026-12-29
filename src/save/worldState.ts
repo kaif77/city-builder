@@ -1,4 +1,5 @@
 import { applySavedBuilders } from '../engine/builders';
+import { applySavedAnimals } from '../engine/animals';
 import { applySavedDecisions } from '../engine/decisions';
 import { applySavedWear } from '../engine/wear';
 import { applySavedCare } from '../engine/growingCare';
@@ -200,6 +201,7 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
     careDays: world.careDays,
     wear: { ...world.wear },
     decisions: structuredClone(world.decisions),
+    animals: structuredClone(world.animals),
     builders: structuredClone(world.builders),
     preferences: { language: options.language ?? base.preferences.language },
   };
@@ -335,6 +337,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedCare(world, save.careDays);
   applySavedWear(world, save.wear);
   applySavedDecisions(world, save.decisions);
+  applySavedAnimals(world, save.animals);
   world.lowApprovalMonths = Number.isFinite(save.approvalRun) ? Math.max(0, Math.floor(save.approvalRun)) : 0;
   world.population = Number.isFinite(save.meta.residents) ? Math.max(0, save.meta.residents) : world.population;
   applySavedBuilders(world, save.builders);

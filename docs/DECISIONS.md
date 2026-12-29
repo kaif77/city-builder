@@ -84,6 +84,14 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 9 | The texts of all questions load after the start | They moved out of the main language file, which has a 200 KB limit | The limit stays as it is | `src/fun/decisions.en.json` |
 | 9 | Built for current browsers only (es2022) | Yes: Safari 16.4 and newer, Chrome and Edge 94, Firefox 93 | A smaller download, the 0.80 MB limit stays | `vite.config.ts` |
 | 9 | A click on a small worker seen from far away | Goes to the building; the worker answers only when it is big enough on screen | On a phone the workers took the clicks meant for the site | `fun.json`, `clickMeters` |
+| 10 | Which 12 places does the album have? | Tree, water, park, roof, porch, bus shelter, fire station, library steps, school gate, shop window, chimney, power plant | The four from the plan and eight every growing city gets | `animals.json`, `cat.kinds` |
+| 10 | Easy first, harder later: how? | The first 3 finds: nearest to the city's middle, and the hint can show the place. Then hints only in words. After 8 finds a hint for half of the naps | No arrows or timers needed | `animals.json`, `cat` |
+| 10 | Shortest real time between two escapes | 15 minutes | At 4x a goat every 5 minutes would be a nuisance | `animals.json`, `goat.restSeconds` |
+| 10 | How rare is the secret? | 3 % of escapes | "Very rarely" | `animals.json`, `goat.secretChance` |
+| 10 | Where is the album? | A third tab, "Album", in the City panel. The first find opens it to ask for the name | No new button on the full bar | `CatAlbum.tsx` |
+| 10 | Can the goat's prize be undone? | No, like a quest's prize | It is a gift, not a purchase | `animals.ts` |
+| 10 | On "Quiet" | No hints, and no news about the goat | The plan asks for it | `GameScreen.tsx` |
+| 10 | Sinhala and Tamil texts are left out of the finished build | Yes. The files stay; they come back when those languages are offered | They cannot be chosen yet and cost every player 4 KB | `src/i18n/index.ts` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 

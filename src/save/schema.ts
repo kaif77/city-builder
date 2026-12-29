@@ -1,4 +1,5 @@
 import type { BuildersState } from '../engine/buildersState';
+import type { AnimalsState } from '../engine/animals';
 import type { DecisionState } from '../engine/decisions';
 import type { WearState } from '../engine/wear';
 import savesConfig from '../data/saves.json';
@@ -222,6 +223,8 @@ export interface SaveData {
   wear?: WearState;
   /** City decisions (city-decisions.md); missing starts with none. */
   decisions?: DecisionState;
+  /** The city cat and the goat (cat-and-goat.md); missing starts without a name. */
+  animals?: AnimalsState;
   /** Builder teams (builder-teams.md); missing starts them, with every site already begun left to finish. */
   builders?: BuildersState;
   preferences: { language: string };

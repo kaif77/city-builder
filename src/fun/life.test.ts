@@ -19,7 +19,7 @@ const run = (seconds: number, more: Partial<FunView> = {}) => {
   for (let i = 0; i < Math.round(seconds * 10); i += 1) {
     time += 0.1;
     fun.update({
-      dt: 0.1, time, x: 32, z: 20, zoom: 150, minute: 800, day: 5, running: true, low: false, motion: true, on: true, camera, width: 1200, height: 800,
+      dt: 0.1, time, x: 32, z: 20, zoom: 150, minute: 800, day: 5, running: true, low: false, motion: true, on: true, photo: false, camera, width: 1200, height: 800,
       place: (x, z, out) => void out.set(x * 8 - half(), 0, z * 8 - half()), ...more,
     });
   }
@@ -42,7 +42,7 @@ beforeEach(() => {
   camera.lookAt(0, 0, -96);
   camera.updateMatrixWorld();
   time = 0;
-  fun = createFun(world, { t: (key) => key, sound: () => undefined }, new THREE.Scene(), document.createElement('div'), false);
+  fun = createFun(world, { t: (key) => key, sound: () => undefined, animal: () => undefined }, new THREE.Scene(), document.createElement('div'), false);
 });
 
 describe('cranes', () => {
@@ -63,7 +63,7 @@ describe('cranes', () => {
   it('are never more than the limit, and half as many on Low graphics', () => {
     for (let i = 0; i < 25; i += 1) home(`h${i}`, 4 + i * 2, { state: 'constructing', daysLeft: 1, floors: 4 });
     expect(run(1.5).cranes).toBe(RULES.crane.most);
-    fun = createFun(world, { t: (key) => key, sound: () => undefined }, new THREE.Scene(), document.createElement('div'), false);
+    fun = createFun(world, { t: (key) => key, sound: () => undefined, animal: () => undefined }, new THREE.Scene(), document.createElement('div'), false);
     expect(run(1.5, { low: true }).cranes).toBe(RULES.crane.most / 2);
   });
 });

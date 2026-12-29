@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import data from '../data/fun.json';
-import texts from './en.json';
+import texts from '../i18n/locales/late/fun.json';
 import { createI18n } from '../i18n';
 import { flatWorld } from '../test/worlds';
 import { BUILDERS, applySavedBuilders, dressTeam, outfits, starsOf, syncBuilders, workRate } from '../engine/builders';
 import { advanceServiceDays, placeServiceCommand, planServicePlacement } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
 import { actNow, crewSites, isCalm, wasFinished } from './crew';
-import { addFunTexts, createFun, type FunView } from './index';
+import { addLateTexts } from '../i18n/late';
+import { createFun, type FunView } from './index';
 
 let world: TerrainWorld;
 const clinic = (x: number) => {
@@ -83,18 +84,18 @@ describe('outfits', () => {
 
 describe('the fun layer', () => {
   const i18n = createI18n();
-  addFunTexts(i18n);
+  addLateTexts(i18n);
   const camera = new THREE.PerspectiveCamera(50, 1.6, 1, 2000);
   const m = 8;
   const half = () => (world.size * m) / 2;
   const view = (time: number, more: Partial<FunView> = {}): FunView => ({
-    dt: 0.016, time, x: 2, z: 9, zoom: 120, minute: 720, day: 5, running: true, low: false, motion: true, on: true, camera, width: 1200, height: 800,
+    dt: 0.016, time, x: 2, z: 9, zoom: 120, minute: 720, day: 5, running: true, low: false, motion: true, on: true, photo: false, camera, width: 1200, height: 800,
     place: (x, z, out) => void out.set(x * m - half(), 0, z * m - half()), ...more,
   });
   const make = () => {
     const mount = document.createElement('div');
     const sounds: string[] = [];
-    const fun = createFun(world, { t: (key, vars) => i18n.t(key, vars), sound: (name) => sounds.push(name) }, new THREE.Scene(), mount, false);
+    const fun = createFun(world, { t: (key, vars) => i18n.t(key, vars), sound: (name) => sounds.push(name), animal: () => undefined }, new THREE.Scene(), mount, false);
     camera.position.set(2 * m - half() + 40, 60, 9 * m - half() + 60);
     camera.lookAt(2 * m - half(), 0, 9 * m - half());
     camera.updateMatrixWorld();

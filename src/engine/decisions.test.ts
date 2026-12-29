@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import questions from '../fun/decisions.en.json';
+import questions from '../i18n/locales/late/decisions.json';
 import { captureSave } from '../save/worldState';
 import { flatWorld } from '../test/worlds';
 import { approvalReport } from './approval';

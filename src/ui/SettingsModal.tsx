@@ -46,6 +46,9 @@ interface Props {
    * Tourism §3: the module switch. Like the weather's, it belongs to the running city, so the title
    * screen's Settings leaves it out.
    */
+  /** The city cat and the goat (cat-and-goat.md). */
+  animals?: boolean;
+  onAnimals?: (on: boolean) => void;
   tourismEnabled?: boolean;
   onTourismEnabled?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
@@ -101,6 +104,8 @@ export function SettingsModal({
   onSlowForWarnings,
   weatherEffects,
   onWeatherEffects,
+  animals,
+  onAnimals,
   tourismEnabled,
   onTourismEnabled,
   onRestartTutorial,
@@ -334,6 +339,15 @@ export function SettingsModal({
                 {t('settings.tourism')}
               </label>
               <p className="settings-hint">{t('settings.tourismHint')}</p>
+            </>
+          ) : null}
+          {onAnimals ? (
+            <>
+              <label className="settings-toggle">
+                <input type="checkbox" checked={animals !== false} data-testid="settings-animals" onChange={(event) => onAnimals(event.target.checked)} />
+                {t('animals.settings')}
+              </label>
+              <p className="settings-hint">{t('animals.settingsHint')}</p>
             </>
           ) : null}
         </section>

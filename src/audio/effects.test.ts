@@ -6,6 +6,7 @@ const NAMES = Object.keys(EFFECTS) as EffectName[];
 describe('the game sounds (audio.md §2, §12)', () => {
   it('has the six effects the spec names, plus the shutter, a finished building, footsteps and the engine', () => {
     expect(NAMES.sort()).toEqual([
+      'bleat',
       'built',
       'click',
       'coins',
@@ -16,6 +17,7 @@ describe('the game sounds (audio.md §2, §12)', () => {
       'paint',
       'place',
       'poke',
+      'purr',
       'shutter',
       'siren',
       'stepGrass',

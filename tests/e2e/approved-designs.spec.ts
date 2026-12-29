@@ -564,3 +564,76 @@ test.describe('each building its own idea', () => {
     });
   }
 });
+
+test.describe('the city cat and the goat', () => {
+  test.setTimeout(150_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`find it, name it, see the album; catch the goat (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await page.waitForFunction(() => (window as any).__terra.fun() !== null);
+      const animals = () => page.evaluate(() => { const list = (window as any).__terra.fun().look().animals; return { cat: list.cat, goat: list.goat, spot: list.spot, goatSpot: list.goatSpot, state: JSON.parse(JSON.stringify(list.state)) }; }) as Promise<any>;
+      const click = async (what: 'cat' | 'goat') => {
+        await expect.poll(async () => (await animals())[what], { timeout: 15_000 }).toBe(1);
+        await page.waitForTimeout(1200);
+        const spot = await page.evaluate(() => (window as any).__terra.fun().look().spots[0]);
+        await page.mouse.click(spot.x, spot.y);
+      };
+      // The cat on the roof of a house: a click finds it and leaves the house alone.
+      const roof = await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        const home = w.buildings.filter((item: any) => item.x0 >= x && item.z0 >= z - 3).sort((a: any, b: any) => Math.abs(a.x0 - x - 6) - Math.abs(b.x0 - x - 6))[0];
+        w.animals.spot = { kind: 'roof', id: home.id, x: (home.x0 + home.x1 + 1) / 2, z: (home.z0 + home.z1 + 1) / 2 };
+        w.animals.left = 280;
+        return { x: home.x0, z: home.z0 };
+      }, at);
+      const look = async (x: number, z: number) => centerOn(page, x - (size.width < 700 ? 1.5 : 0), z - (size.width < 700 ? 1.5 : 0), size.width < 700 ? 80 : 60, 0);
+      await look(roof.x, roof.z);
+      await expect.poll(async () => (await animals()).cat, { timeout: 15_000 }).toBe(1);
+      await page.waitForTimeout(500);
+      await shot(page, `cat-roof-${size.width}`);
+      await click('cat');
+      await expect(page.getByTestId('cat-album')).toBeVisible();
+      await expect(page.getByTestId('inspector')).toHaveCount(0);
+      await expect(page.getByTestId('cat-count')).toContainText('1 of 12');
+      await page.getByTestId('cat-name').fill('Toast');
+      await page.getByTestId('cat-name-save').click();
+      expect((await animals()).state.name).toBe('Toast');
+      await shot(page, `cat-album-${size.width}`);
+      await page.getByTestId('panel-close').click();
+      // Paused: gone. A tool in hand: not clickable.
+      await page.getByTestId('speed-pause').click();
+      await expect.poll(async () => (await animals()).cat).toBe(0);
+      await page.getByTestId('speed-1').click();
+      // Biscuit escapes from a petting farm.
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        w.services = [...w.services, { id: 's950', cardId: 'pettingFarm', serviceId: 'parks', x0: x + 14, z0: z + 6, x1: x + 17, z1: z + 9, daysLeft: 0, builtDay: 0, paid: 100, switchedOff: false, equipLevel: 0 }];
+        for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) w.addBuildingCell(x + 14 + i, z + 6 + j, 'service.building.pettingFarm', 's950');
+        w.touchServices();
+        w.animals.spot = null;
+        w.animals.left = 999;
+        const cells = [...w.roadCells].map((index: number) => w.cellFromIndex(index)).filter((cell: any) => cell.x === x + 7 && Math.abs(cell.z - z) < 6);
+        w.animals.goat = { kind: 'queue', x: x + 7.5, z: cells[0].z + 0.5, left: 175, clicks: 0, cat: false };
+      }, at);
+      const money = await page.evaluate(() => (window as any).__terra.world.treasury);
+      const goat = (await animals()).state.goat;
+      await look(goat.x, goat.z);
+      await expect.poll(async () => (await animals()).goat, { timeout: 15_000 }).toBe(1);
+      await page.waitForTimeout(500);
+      await shot(page, `goat-queue-${size.width}`);
+      await click('goat');
+      expect((await animals()).state.goat.clicks).toBe(1);
+      await click('goat');
+      await shot(page, `goat-hop-${size.width}`);
+      await click('goat');
+      await expect(page.getByTestId('toast')).toContainText('Biscuit is caught');
+      expect((await animals()).state.album).toEqual(['roof', 'goat']);
+      expect(await page.evaluate(() => (window as any).__terra.world.treasury)).toBeGreaterThanOrEqual(money + 200 - 1);
+      expect(errors).toEqual([]);
+    });
+  }
+});

@@ -18,6 +18,8 @@ interface Target {
   y: number;
   z: number;
   onClick: () => void;
+  /** How far from the point a click still counts, in metres. */
+  reach: number;
 }
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -86,8 +88,8 @@ export class Stage {
   }
 
   /** The last figure put down can be clicked, `height` metres above the ground. */
-  clickable(x: number, y: number, z: number, onClick: () => void): void {
-    this.targets.push({ x, y, z, onClick });
+  clickable(x: number, y: number, z: number, onClick: () => void, reach = data.clickMeters): void {
+    this.targets.push({ x, y, z, onClick, reach });
   }
 
   say(bubble: Bubble): void {
@@ -161,9 +163,9 @@ export class Stage {
     for (const target of this.targets) {
       const spot = this.onScreen(target, camera, width, height);
       // Seen from far a figure is small, and must not take the click meant for the building behind it.
-      const top = this.onScreen({ ...target, y: target.y + data.clickMeters }, camera, width, height);
+      const top = this.onScreen({ ...target, y: target.y + target.reach }, camera, width, height);
       if (!spot || !top) continue;
-      const reach = Math.min(data.clickPixels, Math.abs(spot.y - top.y));
+      const reach = Math.min((data.clickPixels * target.reach) / data.clickMeters, Math.abs(spot.y - top.y));
       const away = Math.hypot(spot.x - x, spot.y - y);
       if (away < near && away <= reach) {
         near = away;
@@ -177,6 +179,9 @@ export class Stage {
   /** Where the figures are on the screen (browser tests). */
   spots(camera: THREE.Camera, width: number, height: number): Array<{ x: number; y: number }> {
     return this.targets.flatMap((target) => this.onScreen(target, camera, width, height) ?? []);
+  }
+  owns(mesh: THREE.Object3D): boolean {
+    return mesh === this.meshes.box || mesh === this.meshes.ball;
   }
   shapes(): number {
     return this.count.box + this.count.ball;

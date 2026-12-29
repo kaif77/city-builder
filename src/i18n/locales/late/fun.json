@@ -116,6 +116,24 @@
           "3": "Somebody take a picture before it notices!"
         }
       }
+    },
+    "cat": {
+      "that": "That Cat",
+      "purr": {
+        "1": "Prrrrrr.",
+        "2": "Mrrp. Five more minutes.",
+        "3": "{cat} allows it. Once.",
+        "4": "Prrr. You may continue.",
+        "5": "Purring at full power."
+      }
+    },
+    "goat": {
+      "hop": {
+        "1": "Meh-eh-eh!",
+        "2": "Too slow!",
+        "3": "Nice try. Nice fingers.",
+        "4": "Ha! Over here!"
+      }
     }
   }
 }

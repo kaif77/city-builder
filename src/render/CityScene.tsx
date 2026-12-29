@@ -169,6 +169,8 @@ interface Props extends SceneHandlers {
   previewSignal?: number;
   /** Fly the camera somewhere (P-6.5: the Show button on a fire alert). */
   focus?: { x: number; z: number; zoom: number; signal: number; lift?: number; side?: number };
+  /** Photo mode is open. */
+  photo?: boolean;
   /** The pins over buildings that lack a utility; off in photo mode. */
   supplyPins?: boolean;
   /** Bus stops and lines on the map; null while the Transport panel is closed. */
@@ -2791,7 +2793,7 @@ export function CityScene(props: Props) {
       const box = renderer.domElement;
       if (fun?.update({
         dt, time: (now - sceneStart) / 1000, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom,
-        minute: propsRef.current.clock.minute, day: propsRef.current.clock.day, running: propsRef.current.clock.speed > 0, low: !shadows, motion: !propsRef.current.reducedMotion, on: !explore, camera, width: box.clientWidth, height: box.clientHeight,
+        minute: propsRef.current.clock.minute, day: propsRef.current.clock.day, running: propsRef.current.clock.speed > 0, low: !shadows, motion: !propsRef.current.reducedMotion, on: !explore, photo: propsRef.current.photo === true, camera, width: box.clientWidth, height: box.clientHeight,
         place: (x, z, out) => {
           const sx = x * world.cellMeters - half;
           const sz = z * world.cellMeters - half;

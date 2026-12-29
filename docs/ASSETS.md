@@ -126,3 +126,4 @@ phase baked from those models.
 | The scaffold and stages of a big project, the plaque | `src/render/landmarkMesh.ts` | Ours (4BEX) | Built in code. The plaque has no letters. |
 | The builders, their trucks, tortoise and outfits, the squeak, all jokes | `src/fun/`, `src/audio/effects.ts` | Ours (4BEX) | Boxes and balls in code; the sound is two tones; the lines are our own writing. |
 | Cranes, sparks, fire engine, ambulance, rubbish truck, hearse, children, people in parks and at shops | `src/fun/life.ts` | Ours (4BEX) | Boxes and balls in code. No outside files. |
+| City cat, Biscuit the goat, the queue of cars, album drawings, purr and bleat | `src/fun/animals.ts`, `src/ui/CatAlbum.tsx`, `src/audio/effects.ts` | Ours (4BEX) | Boxes, balls, own vector shapes and tones. No outside files. |

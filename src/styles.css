@@ -7420,3 +7420,51 @@ button.demand-bar[aria-expanded='true'] {
 .fun-float[hidden] {
   display: none;
 }
+
+/* The city cat's album (cat-and-goat.md). */
+.cat-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+.cat-name label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.cat-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+}
+.cat-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-photos li {
+  padding: 0.3rem 0.3rem 0.4rem;
+  font-size: 0.72rem;
+  text-align: center;
+  background: #fffdf6;
+  border-radius: 0.3rem;
+  box-shadow: 0 1px 3px rgba(60, 45, 20, 0.25);
+}
+.cat-photos svg,
+.cat-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 64 / 52;
+  margin-bottom: 0.2rem;
+  border-radius: 0.15rem;
+}
+.cat-blank {
+  background: #e6ddc8;
+}
