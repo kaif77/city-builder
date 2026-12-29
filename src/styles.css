@@ -7398,3 +7398,25 @@ button.demand-bar[aria-expanded='true'] {
 .fun-bubble[hidden] {
   display: none;
 }
+
+/* Money that floats up where it was spent or earned. */
+.fun-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper);
+}
+.fun-float.cost {
+  color: #8a2f22;
+}
+.fun-float.good {
+  color: #1f6b3a;
+}
+.fun-float[hidden] {
+  display: none;
+}

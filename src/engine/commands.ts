@@ -29,6 +29,8 @@ export class CommandBus {
   private undoStack: Command[] = [];
   private redoStack: Command[] = [];
   private recorded: Command[] = [];
+  /** Told about every new step, not about undo and redo (the money that floats up on the map). */
+  onNew: ((command: Command) => void) | null = null;
 
   constructor(private readonly maxSteps: number = MAX_UNDO_STEPS) {}
 
@@ -45,6 +47,7 @@ export class CommandBus {
     }
     this.redoStack = [];
     this.recorded.push(command);
+    this.onNew?.(command);
   }
 
   get undoCount(): number {

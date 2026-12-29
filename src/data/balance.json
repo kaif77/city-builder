@@ -23,7 +23,9 @@
   },
   "performance": {
     "_note": "From this many residents the work of midnight is spread over several screen updates, so the picture never stands still for long. The day itself comes out the same.",
-    "spreadNightFrom": 2000
+    "spreadNightFrom": 2000,
+    "_rebuildEveryMs": "In a city above spreadNightFrom people, buildings that finish by themselves are drawn at most this often (milliseconds). What the player builds shows at once.",
+    "rebuildEveryMs": 2000
   },
   "undo": {
     "maxSteps": 100,

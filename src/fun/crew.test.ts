@@ -88,7 +88,7 @@ describe('the fun layer', () => {
   const m = 8;
   const half = () => (world.size * m) / 2;
   const view = (time: number, more: Partial<FunView> = {}): FunView => ({
-    dt: 0.016, time, x: 2, z: 9, zoom: 120, minute: 720, motion: true, on: true, camera, width: 1200, height: 800,
+    dt: 0.016, time, x: 2, z: 9, zoom: 120, minute: 720, day: 5, running: true, low: false, motion: true, on: true, camera, width: 1200, height: 800,
     place: (x, z, out) => void out.set(x * m - half(), 0, z * m - half()), ...more,
   });
   const make = () => {
@@ -172,7 +172,7 @@ describe('the fun layer', () => {
     fun.update(view(2));
     expect(Object.values(texts.fun.crew.done.earlyBirds)).toContain(said()[0]);
     expect(fun.look().shapes).toBeGreaterThan(0);
-    fun.update(view(20));
+    for (const later of [20, 25, 30]) fun.update(view(later, { dt: 5 }));
     expect(fun.look().shapes).toBe(0);
   });
 

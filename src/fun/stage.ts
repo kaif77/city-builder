@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import data from '../data/fun.json';
+import motion from '../data/motion.json';
 
 /**
  * A little stage for small figures: every shape is a box or a ball drawn with two instanced meshes, laid out
@@ -34,6 +35,8 @@ export class Stage {
   private readonly signs: HTMLDivElement[] = [];
   private targets: Target[] = [];
   private bubbles: Bubble[] = [];
+  private floats: Array<Bubble & { good: boolean; t: number }> = [];
+  private readonly numbers: HTMLDivElement[] = [];
   private had = false;
 
   constructor(
@@ -57,6 +60,7 @@ export class Stage {
     this.count.box = this.count.ball = 0;
     this.targets = [];
     this.bubbles = [];
+    this.floats = [];
   }
 
   /** Everything put down next stands here, turned to `yaw` (0 looks along +z). `lean` tips it forwards. */
@@ -90,6 +94,11 @@ export class Stage {
     if (this.bubbles.length < data.bubble.most) this.bubbles.push(bubble);
   }
 
+  /** A number that floats up from a place and fades: `t` runs from 0 to 1. */
+  float(item: Bubble & { good: boolean }, t: number): void {
+    this.floats.push({ ...item, t });
+  }
+
   /** Hand the shapes to the graphics card and place the bubbles. True when there is, or was, something to draw. */
   end(camera: THREE.Camera, width: number, height: number): boolean {
     const total = this.count.box + this.count.ball;
@@ -116,6 +125,23 @@ export class Stage {
       if (sign.textContent !== bubble.text) sign.textContent = bubble.text;
       const half = Math.min(120, width / 2 - 8);
       sign.style.transform = `translate(${Math.round(Math.min(width - half - 8, Math.max(half + 8, spot.x)))}px, ${Math.round(spot.y)}px) translate(-50%, -100%)`;
+    }
+    for (let i = 0; i < Math.max(this.numbers.length, this.floats.length); i += 1) {
+      const item = this.floats[i];
+      if (!this.numbers[i]) {
+        this.numbers[i] = document.createElement('div');
+        // The top bar says the same to a screen reader.
+        this.numbers[i].setAttribute('aria-hidden', 'true');
+        this.mount.appendChild(this.numbers[i]);
+      }
+      const sign = this.numbers[i];
+      const spot = item ? this.onScreen(item, camera, width, height) : null;
+      sign.hidden = !spot;
+      if (!spot || !item) continue;
+      sign.className = `fun-float ${item.good ? 'good' : 'cost'}`;
+      if (sign.textContent !== item.text) sign.textContent = item.text;
+      sign.style.opacity = String(Math.min(1, 3 * (1 - item.t)));
+      sign.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y - motion.life.float.risePixels * item.t)}px) translate(-50%, -100%)`;
     }
     const drew = total > 0 || this.had;
     this.had = total > 0;
@@ -159,6 +185,6 @@ export class Stage {
       mesh.dispose();
     }
     this.material.dispose();
-    for (const sign of this.signs) sign.remove();
+    for (const sign of [...this.signs, ...this.numbers]) sign.remove();
   }
 }

@@ -279,7 +279,8 @@
     "menu": "Menu",
     "menuHint": "Save, load, settings or go to the main menu (Esc)",
     "save": "Save",
-    "saveHint": "Save this city now"
+    "saveHint": "Save this city now",
+    "floatApproval": "+{n} approval"
   },
   "demand": {
     "title": "What the city wants",

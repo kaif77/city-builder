@@ -68,6 +68,11 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 7 | How often do things happen? | See `fun.json`: a tea break about once in 4 minutes at a site, an oops once in 6. | "Rare enough to stay funny." | `fun.json → crew` |
 | 7 | Which finished jobs unlock outfits? | 5, 15 and 40, all teams together. | The first after a few minutes, the last in a small town. | `builders.json → outfits` |
 | 7 | Also on Low graphics? | Yes. | Everything together is two drawing steps. | `CityScene.tsx` |
+| 8 | Do the show vehicles join the real traffic? | No. They drive real roads but do not queue, and nothing depends on them | The design says they must not change a rule | `src/fun/life.ts` |
+| 8 | How big must a site be for a crane? | 4 tiles or 3 floors | A crane over every small house would fill the map | `motion.json`, `life.crane` |
+| 8 | How long do animations last? | Building effects under 1 second; floating money 1.5 seconds so it can be read | "Short and calm" | `motion.json`, `life` |
+| 8 | What happens to lights without power? | Kept as it was: dark windows, no flicker | Fast flashing can harm people | `nightLights.ts` |
+| 8 | How often does a big city redraw buildings that finish by themselves? | At most every 2 seconds above 2,000 people; what you build shows at once | It cost a tenth of the frames since builders finish sites all day | `balance.json`, `performance.rebuildEveryMs` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
@@ -228,7 +233,7 @@ can then be about four times the work.
 - Which map the 5,000-building city stands on, and which computer and phone count as "normal".
 - The results of a day must not change when its work is split up or made faster. Compare a city day by day, before and after.
 
-## 2026-12-28 — Animations that tell you something (design approved, NOT built)
+## 2026-12-28 — Animations that tell you something (design approved, built 2026-12-29 as part 8)
 
 Owner request: improve the animations, and keep the numbers easy to change. The game already has walkers, cars, chimney smoke, sway,
 demolition dust and turning wind turbines. No code changed yet.

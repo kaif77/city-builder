@@ -213,6 +213,7 @@ import {
   landmarkBuilt,
   landmarkCommand,
   planLandmark,
+  landmarkCard,
 } from '../engine/landmarks';
 import {
   markCatalogueSeen,
@@ -656,6 +657,7 @@ export function GameScreen({
   const exploreInputRef = useRef(emptyInput());
   const exploreCommandRef = useRef<ExploreCommand | null>(null);
   const pickCellRef = useRef<(() => TileCoord | null) | null>(null);
+  const floatRef = useRef<((text: string, good: boolean, x: number, z: number) => void) | null>(null);
   const exploreNoteTimer = useRef<number | undefined>(undefined);
   const lastExploreCount = useRef(0);
   /** H hides the whole interface (photo-mode.md §2); it stays until H or Esc. */
@@ -2069,6 +2071,8 @@ export function GameScreen({
       for (const record of projects.finished) {
         tellNews({ key: 'builders.toast.project', names: { name: `landmark.${record.cardId}.name` } }, [record]);
         audio.effect('place');
+        const points = landmarkCard(record.cardId)?.approval;
+        if (points) floatRef.current?.(t('hud.floatApproval', { n: points }), true, record.x0, record.z0);
       }
       if (projects.finished.length > 0) afterHistory();
       // Levels, decline and the abandoned state (P-7.3): the same clock, the same supply check.
@@ -6105,6 +6109,17 @@ export function GameScreen({
         }}
       />
     ) : null;
+  // Money floats up where it was spent or earned; a button in a panel has no place on the map.
+  useEffect(() => {
+    const bus = busRef.current;
+    bus.onNew = (command) => {
+      const cell = command.moneyDelta ? pickCellRef.current?.() : null;
+      if (cell && command.moneyDelta) floatRef.current?.(`${command.moneyDelta > 0 ? '+' : '−'}${formatMoney(Math.abs(command.moneyDelta))}`, command.moneyDelta > 0, cell.x, cell.z);
+    };
+    return () => {
+      bus.onNew = null;
+    };
+  }, [formatMoney]);
   /** Call off something that still waits for a team: all of the money comes back, and it can be undone. */
   const cancelJob = (job: Job) => {
     const record = world.serviceById(job.id) ?? world.utilities.find((item) => item.id === job.id);
@@ -6444,6 +6459,7 @@ export function GameScreen({
         onExploreSound={(name) => audio.effect(name)}
         fun={fun}
         pickCellRef={pickCellRef}
+        floatRef={floatRef}
         elevation={elevation}
         homeSignal={homeSignal}
         demoSignal={demoSignal}

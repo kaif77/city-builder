@@ -195,6 +195,8 @@ interface Props extends SceneHandlers {
   onExploreSound?: (name: 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh') => void;
   /** The fun layer, once it has been loaded. */
   fun?: { create: typeof createFun; host: FunHost } | null;
+  /** A number to float up over a tile (life-animations.md): money spent or earned there. */
+  floatRef?: { current: ((text: string, good: boolean, x: number, z: number) => void) | null };
   /** The tile under the pointer, or null when it is off the map or over a panel (F3 over a street). */
   pickCellRef?: { current: (() => TileCoord | null) | null };
 }
@@ -979,6 +981,14 @@ export function CityScene(props: Props) {
       return true;
     };
     let firstDraw = true;
+    // In a big city some site is always finishing. Those wait for one another; what the player does shows at once.
+    let builtAt = -Infinity;
+    let touchedAt = -Infinity;
+    const noteTouch = () => {
+      touchedAt = performance.now();
+    };
+    window.addEventListener('pointerup', noteTouch, true);
+    window.addEventListener('keydown', noteTouch, true);
     const syncBuildings = () => {
       // A site fills in step by step as days pass, which does not bump the revision.
       const signature = siteStageSignature(world.buildings);
@@ -991,7 +1001,9 @@ export function CityScene(props: Props) {
         darkKey = [...dark].join();
       }
       if (buildingVersion === world.buildingRevision && signature === siteSignature && darkKey === darkDrawn) return;
+      if (world.population >= balance.performance.spreadNightFrom && at - builtAt < balance.performance.rebuildEveryMs && at - touchedAt > 1000) return;
       if (!mayRebuild()) return;
+      builtAt = at;
       buildingVersion = world.buildingRevision;
       siteSignature = signature;
       darkDrawn = darkKey;
@@ -2742,6 +2754,7 @@ export function CityScene(props: Props) {
         pointer.inside && !overUi(pointer.x, pointer.y) ? tileAt(pointer.x, pointer.y) : null;
     }
     if (propsRef.current.explore) setExplore(propsRef.current.explore);
+    if (propsRef.current.floatRef) propsRef.current.floatRef.current = (text, good, x, z) => fun?.float(text, good, x, z);
     if (propsRef.current.captureRef) {
       propsRef.current.captureRef.current = () => {
         renderer.render(scene, camera);
@@ -2778,7 +2791,7 @@ export function CityScene(props: Props) {
       const box = renderer.domElement;
       if (fun?.update({
         dt, time: (now - sceneStart) / 1000, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom,
-        minute: propsRef.current.clock.minute, motion: !propsRef.current.reducedMotion, on: !explore, camera, width: box.clientWidth, height: box.clientHeight,
+        minute: propsRef.current.clock.minute, day: propsRef.current.clock.day, running: propsRef.current.clock.speed > 0, low: !shadows, motion: !propsRef.current.reducedMotion, on: !explore, camera, width: box.clientWidth, height: box.clientHeight,
         place: (x, z, out) => {
           const sx = x * world.cellMeters - half;
           const sz = z * world.cellMeters - half;
@@ -3001,6 +3014,8 @@ export function CityScene(props: Props) {
       cityMotion.dispose();
       cityModels.dispose();
       crowd.dispose();
+      window.removeEventListener('pointerup', noteTouch, true);
+      window.removeEventListener('keydown', noteTouch, true);
       fun?.dispose();
       reachRing.dispose();
       pinLayer.dispose();

@@ -15,7 +15,9 @@
 - **Part 4, more care, wear, city decisions, neighbourhoods: built.** Bigger buildings bring more fire risk and rubbish, said days before; plants go Good, Worn, Poor, Broken
   and can be repaired or replaced; a ruin's Rebuild puts the same building back; 13 questions with good and bad sides; painted districts want something. Specs:
   `growing-care.md`, `utility-wear.md`, `city-decisions.md`. Verified: lint, `tsc -b`, all 3,034 unit tests (before one last rename, its own tests after it), build,
-  browser cases at 1440 and 375 px. Still running when this was written: the full browser suite, the speed measurement and the fair play to 5,000 residents.
+  browser cases at 1440 and 375 px. Full browser suite on this build: 256 passed, 24 failed. 20 of those
+  came from a top bar that had grown to two lines (repaired in part 6); two pass alone; `phase3:530` passes only sometimes, also on the build from before this job; `improvement-plan:129` is an old one.
+  The fair play to 5,000 residents is not done yet.
 - **Part 5, builder teams, the base: built.** 5 to 15 teams, a line of 10, a ring over each site, private builders for zones, the Builders' Yard (new model), a panel in the
   left bar, a choice on the new-city screen. Spec: `docs/specs/builder-teams.md`. Tests: `builders.test.ts` (25), browser at 1440 and 375 px. Zones grow more slowly now, by design.
   Also fixed: undoing a bulldozed building said "cmd.bulldoze". Lint, `tsc -b`, build and all unit tests pass; the timing tests go over their limit only while the browser suite
@@ -26,6 +28,10 @@
   of it; they pass again, and a new test keeps the bar on one line in a rich city too.
 - **Part 7, builder teams, the pure fun: built.** Workers and trucks at the sites, poking, tea breaks, oops moments, 8 crews with their own jokes, outfits. Spec §23.
   Tests: `src/fun/crew.test.ts` (15), browser at 1440 and 375 px.
+- **Part 8, animations that tell you something: built.** Cranes, sparks for a new level, fire engine, ambulance, rubbish truck, school children, a small procession, people in parks
+  and at shops, money that floats up. Spec: `docs/specs/life-animations.md`. Tests: `life.test.ts`, browser at 1440 and 375 px.
+  **Speed:** measuring showed the city of 50,000 had slipped from 60 to 48 frames a second since part 1, midnight to 150 ms. Repaired: 57 to 59 frames, midnight 50 to 100 ms.
+  The six timing tests pass when nothing else runs.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

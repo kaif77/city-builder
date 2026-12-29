@@ -58,7 +58,7 @@ Applies to placed buildings; grown buildings are validated by [zoning](zoning.md
 Category buttons (Housing `Y`, Shops `U`, Offices `O`, Industry `J`); card panel with filters (Stretchable / Ready-made / Auto); placement bar: shape presets (rectangle, L, U, ring, T), floors −/+, variant ◀ ▶, front rotate, Grid/Free toggle. Inspector on click: Manage tab (stats, badges, upgrade, switch off for services, bulldoze, Show/Orbit/Walk) and Building tab (Stretch, One more, Move).
 
 ## 6. Feedback
-**Approved 2026-12-28, not built yet:** buildings react when they go up, level up or lose power. Rules: `docs/DECISIONS.md`, "Animations that tell you something".
+**Built 2026-12-29 (`life-animations.md`):** buildings react when they go up, level up or lose power. Rules: `docs/DECISIONS.md`, "Animations that tell you something".
 
 Ghost with footprint; scaffold and crane during construction; pop-bounce on completion with a dust puff and a ribbon post in the feed; green up-arrow pin when an upgrade is available; warning icons (no power ⚡, no water 💧, no sewage) above buildings; smoke for abandoned.
 

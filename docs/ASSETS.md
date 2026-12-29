@@ -125,3 +125,4 @@ phase baked from those models.
 | Builders' Yard model, its picture, the hourglass and hard hat signs, the waiting plot | `src/models/american/buildersYard.ts`, `public/thumbs/buildersYard.png`, `src/render/utilityIcons.ts`, `src/render/utilityMesh.ts` | Ours (4BEX) | Built in code. No text, logos or outside files. |
 | The scaffold and stages of a big project, the plaque | `src/render/landmarkMesh.ts` | Ours (4BEX) | Built in code. The plaque has no letters. |
 | The builders, their trucks, tortoise and outfits, the squeak, all jokes | `src/fun/`, `src/audio/effects.ts` | Ours (4BEX) | Boxes and balls in code; the sound is two tones; the lines are our own writing. |
+| Cranes, sparks, fire engine, ambulance, rubbish truck, hearse, children, people in parks and at shops | `src/fun/life.ts` | Ours (4BEX) | Boxes and balls in code. No outside files. |

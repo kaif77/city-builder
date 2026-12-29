@@ -6,6 +6,7 @@ import { isCalm } from './crew';
 import type { Act } from './crew';
 import { Crews } from './crews';
 import texts from './en.json';
+import { Life, type TripKind } from './life';
 import { Stage } from './stage';
 
 /**
@@ -26,6 +27,11 @@ export interface FunView {
   z: number;
   zoom: number;
   minute: number;
+  day: number;
+  /** False while the game is paused. */
+  running: boolean;
+  /** Low graphics: fewer at once. */
+  low: boolean;
   /** False with Reduced motion: everybody stands still, and only answers a click. */
   motion: boolean;
   /** False while walking or driving. */
@@ -51,6 +57,7 @@ export function addFunTexts(i18n: I18n): void {
 export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene, mount: HTMLElement, shadows: boolean) {
   const stage = new Stage(scene, mount, shadows);
   const crews = new Crews(world, host);
+  const life = new Life(world);
   let last: FunFrame | null = null;
   return {
     /** Returns true when the picture changed. */
@@ -59,14 +66,18 @@ export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene
       if (view.on && view.zoom <= data.maxZoom) {
         last = { ...view, calm: isCalm(world), size: 1 + (data.farScale - 1) * Math.min(1, view.zoom / data.maxZoom) };
         crews.update(stage, last);
+        life.update(stage, last);
       }
       return stage.end(view.camera, view.width, view.height);
     },
     /** A click at this point of the screen: true when it hit one of the figures. */
     click: (x: number, y: number, camera: THREE.Camera, width: number, height: number) => stage.click(x, y, camera, width, height),
+    /** Money or approval changed at this tile. */
+    float: (text: string, good: boolean, x: number, z: number) => life.float(text, good, x, z),
     dispose: () => stage.dispose(),
     // For browser tests.
-    look: () => ({ shapes: stage.shapes(), crews: crews.list(), spots: last ? stage.spots(last.camera, last.width, last.height) : [] }),
+    look: () => ({ shapes: stage.shapes(), crews: crews.list(), life: life.list(), spots: last ? stage.spots(last.camera, last.width, last.height) : [] }),
+    send: (kind: TripKind) => (last ? life.send(kind, last) : false),
     perform: (id: string, act: Act) => crews.perform(id, act, last?.time ?? 0),
   };
 }

@@ -1259,7 +1259,6 @@ export function serviceSupplyCheck(
 /** Everything the city's coverage is worked out from. Two equal looks give the same answer. */
 interface CoverageLook {
   streets: string;
-  supply: unknown;
   rest: string;
   records: readonly object[];
   numbers: Float64Array;
@@ -1270,7 +1269,9 @@ const coverageKept = new WeakMap<TerrainWorld, { look: CoverageLook; report: Ser
 function coverageLook(world: TerrainWorld): CoverageLook {
   const { buildings, education, services } = world;
   const records: object[] = [...buildings, ...education, ...services];
-  const numbers = new Float64Array(buildings.length * 2 + education.length * 4 + services.length * 4);
+  const numbers = new Float64Array(buildings.length * 2 + education.length * 4 + services.length * 5);
+  // Only whether each service has power and water counts: a plant's load changes all the time.
+  const supply = serviceSupplyCheck(world);
   let at = 0;
   for (const building of buildings) {
     // Below zero: not standing, or nobody in it, so no service has to look after it.
@@ -1288,11 +1289,11 @@ function coverageLook(world: TerrainWorld): CoverageLook {
     numbers[at + 1] = record.switchedOff ? 1 : 0;
     numbers[at + 2] = record.equipLevel;
     numbers[at + 3] = SERVICES.findIndex((def) => def.id === record.serviceId);
-    at += 4;
+    numbers[at + 4] = ['ok', 'noPower', 'noWater'].indexOf(supply(record));
+    at += 5;
   }
   return {
     streets: streetsKey(world),
-    supply: solveUtilities(world),
     rest: `${JSON.stringify(world.economy.funding)}|${cityPolicyPercent(world, 'petFriendlyParks', 'parkCapacity')}`,
     records,
     numbers,
@@ -1300,7 +1301,7 @@ function coverageLook(world: TerrainWorld): CoverageLook {
 }
 
 function sameLook(a: CoverageLook, b: CoverageLook): boolean {
-  if (a.streets !== b.streets || a.supply !== b.supply || a.rest !== b.rest) return false;
+  if (a.streets !== b.streets || a.rest !== b.rest) return false;
   if (a.records.length !== b.records.length || a.numbers.length !== b.numbers.length) return false;
   for (let i = 0; i < a.records.length; i += 1) if (a.records[i] !== b.records[i]) return false;
   for (let i = 0; i < a.numbers.length; i += 1) if (a.numbers[i] !== b.numbers[i]) return false;

@@ -180,11 +180,19 @@ function stationRoads(world: TerrainWorld, coverage: ServicesReport): Map<number
     const info = coverage.byBuilding[station.id];
     if (!info || info.serviceId !== 'fire') continue;
     if (info.state !== 'operating' || info.reachMeters <= 0) continue;
-    const map = roadDistances(world, roadBesideCells(world, station), info.reachMeters + CELL_METERS * 2);
-    if (map) maps.push(map);
+    const key = `${world.roads.version}|${world.trafficControlVersion ?? 0}|${station.x0},${station.z0},${station.x1},${station.z1}|${info.reachMeters}`;
+    let map = roadsKept.get(station);
+    if (map?.key !== key) {
+      map = { key, roads: roadDistances(world, roadBesideCells(world, station), info.reachMeters + CELL_METERS * 2) };
+      roadsKept.set(station, map);
+    }
+    if (map.roads) maps.push(map.roads);
   }
   return maps;
 }
+
+/** The drive from one station changes only with the streets, and a burning city asks every minute. */
+const roadsKept = new WeakMap<object, { key: string; roads: Map<number, number> | null }>();
 
 /** The shortest road distance to this building's door, in metres; null when no engine can get there. */
 function roadMetresTo(

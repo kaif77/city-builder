@@ -438,3 +438,53 @@ test.describe('builder teams, the fun', () => {
     });
   }
 });
+
+test.describe('animations that tell you something', () => {
+  test.setTimeout(90_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`cranes, services on the road, people and money on the map (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        w.treasury = 500_000;
+        const add = (id: string, cardId: string, serviceId: string, x0: number, z0: number, wide: number, daysLeft: number) => {
+          w.services = [...w.services, { id, cardId, serviceId, x0, z0, x1: x0 + wide - 1, z1: z0 + 1, daysLeft, builtDay: 0, paid: 100, switchedOff: false, equipLevel: 0 }];
+          for (let dx = 0; dx < wide; dx += 1) for (let dz = 0; dz < 2; dz += 1) w.addBuildingCell(x0 + dx, z0 + dz, `service.building.${cardId}`, id);
+        };
+        // The street runs along z + 2 (homesOnAStreet), so these stand on its other side.
+        const road = [...w.roadCells].map((index: number) => w.cellFromIndex(index)).filter((cell: any) => cell.x >= x && cell.x <= x + 12 && Math.abs(cell.z - z) < 6);
+        const side = road[0].z + 1;
+        add('s900', 'fireStation', 'fire', x, side, 3, 0);
+        add('s901', 'clinic', 'health', x + 4, side, 2, 0);
+        add('s902', 'clinic', 'health', x + 8, side, 2, 1.7);
+        add('s903', 'park', 'parks', x + 4, side + 3, 2, 0);
+        w.health = w.buildings.map((home: any) => ({ buildingId: home.id, sick: 2, uncovered: 0 }));
+        w.touchServices();
+      }, at);
+      if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await centerOn(page, at.x + 6, at.z + 3, 120, 0);
+      const life = () => page.evaluate(() => (window as any).__terra.fun().look().life) as Promise<any>;
+      await expect.poll(async () => (await life()).cranes, { timeout: 20_000 }).toBe(1);
+      await expect.poll(async () => (await life()).people, { timeout: 20_000 }).toBeGreaterThan(0);
+      const sent = await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        const home = w.buildings[w.buildings.length - 1];
+        w.fires = [{ buildingId: home.id, day: 1, minute: 480, burned: 0, sinceRoll: 0, arrived: null, out: false }];
+        w.fireRevision += 1;
+        return (window as any).__terra.fun().send('ambulance');
+      });
+      expect(sent).toBe(true);
+      await expect.poll(async () => (await life()).trips.map((trip: any) => trip.kind), { timeout: 15_000 }).toContain('fire');
+      await shot(page, `life-drive-${size.width}`);
+      await expect.poll(async () => (await life()).trips.find((trip: any) => trip.kind === 'fire')?.phase, { timeout: 20_000 }).toBe('stop');
+      await shot(page, `life-fire-${size.width}`);
+      await page.evaluate(({ x, z }) => (window as any).__terra.fun().float('−◉ 800', false, x + 6, z + 3), at);
+      await expect(page.locator('.fun-float:not([hidden])')).toHaveCount(1);
+      await expect(page.locator('.fun-float:not([hidden])')).toHaveCount(0, { timeout: 10_000 });
+      expect(errors).toEqual([]);
+    });
+  }
+});
