@@ -1,10 +1,9 @@
 # Building signs and bubbles
 
-Status: draft · Phase: after the approved designs (owner request, 2026-12-29) · Owner sign-off: ☐ · Related: [city-info-feed](city-info-feed.md),
+Status: approved 2026-12-29, **built 2026-12-29 (unreviewed)** · Phase: after the approved designs (owner request, 2026-12-29) · Owner sign-off: ☑ 2026-12-29 · Related: [city-info-feed](city-info-feed.md),
 [hud-toolbar](hud-toolbar.md), [buildings](buildings.md), [builder-teams](builder-teams.md), [growing-care](growing-care.md), [utility-wear](utility-wear.md), [accessibility](accessibility.md)
 
-The owner asked for notifications on top of the building they are about and chose "Sign first, then words" on 2026-12-29. Nothing here is built yet.
-New numbers go in a new file, `src/data/signs.json`. **PROPOSED** marks a number the owner has not approved.
+The owner asked for notifications on top of the building they are about and chose "Sign first, then words" on 2026-12-29. New numbers are in `src/data/signs.json`. The owner approved every number marked **PROPOSED** on 2026-12-29.
 
 ## 1. Purpose
 News about a building shows on that building. A small sign stays over the roof while the problem lasts, and a short bubble says what is wrong and offers the fix.
@@ -33,7 +32,7 @@ The player no longer has to match a message at the side of the screen with a hou
 **What counts as new:** a kind of problem that starts at a building where its sign was not showing in the last game day (**PROPOSED**, `open.againDays` 1).
 When a group only grows from 6 to 7 homes, the number changes and no bubble opens.
 
-**This changes approved rules (needs the owner's yes):**
+**This changes approved rules (owner said yes, 2026-12-29):**
 - "Serious warnings stay until closed or fixed" (2026-12-28). For a building, the **sign** now stays and the words close after their reading time. City-wide warnings keep the old rule.
 - "Small news goes straight to the list" (2026-12-28). A new level and a finished landmark stage also get the green bubble of rule 10.
 
@@ -165,7 +164,7 @@ Each line needs an automatic test. Those marked (B) are also played in the brows
 - Speed: 50,000 residents with no power stays within the limits.
 
 ## 18. Documentation & sign-off
-Status **draft**, written 2026-12-29. Owner sign-off: ☐. Way of showing chosen by the owner on 2026-12-29: sign first, then words.
+Status **approved** 2026-12-29. Owner sign-off ☑ 2026-12-29: "Approve all four". Way of showing chosen by the owner on 2026-12-29: sign first, then words.
 When built: update `city-info-feed.md` §2, `hud-toolbar.md` and `docs/DECISIONS.md`.
 
 ## 19. Variants
@@ -236,7 +235,7 @@ People, money and vehicles are never touched.
 - New kinds of problems. This only changes where the present ones are shown, and adds words to signs that have none.
 
 ## Open questions
-Each has a recommended answer, which the text above already follows.
+**All closed 2026-12-29:** the owner approved all four recommendations.
 
 1. **May the words of a serious building problem close by themselves after 6 to 10 seconds, while the sign stays?** Recommended: yes. Otherwise three bubbles would always cover the town. It changes the rule of 2026-12-28.
 2. **No bubbles while a tool is in hand?** Recommended: yes, signs and arrows only. The other choice is to let fire alone through.

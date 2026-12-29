@@ -446,12 +446,14 @@ import { dateText, endSentence, say } from './sentence';
 import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
 import { WarningNotice } from './WarningNotice';
+import signData from '../data/signs.json';
+import { drawnHeight } from '../render/cityModels';
 import { DemandCard } from './DemandCard';
 import { HandStrip } from './HandStrip';
 import messages from '../data/messages.json';
 import { newsSentence, queueNews, type CityNews } from '../engine/newsQueue';
 import { latestVoices, sayThanks, secondsBetween, speakUp } from '../engine/residents';
-import { emptyWarningLog, popupSeconds, stepWarningLog, warningsOnMap, type WarningLog } from '../engine/warningLog';
+import { emptyWarningLog, popupSeconds, stepWarningLog, standsOnMap, warningsOnMap, type WarningLog } from '../engine/warningLog';
 import { MessageStack, ReadingTime } from './MessageStack';
 import { isSmallScreen, rememberFold, rememberedFold, unfoldPanel } from './panelFold';
 import { busiestRoad, cityWarnings, type CityWarning, type WarningId } from '../engine/cityWarnings';
@@ -634,6 +636,30 @@ export function GameScreen({
       here = false;
     };
   }, [i18n]);
+  // The words over the signs come late too. Until they are here nothing about a building is said twice; if they never come, the side says it.
+  type Signs = typeof import('../signs') & { layer: import('../signs').SignLayer };
+  const [signs, setSigns] = useState<Signs | 'none' | null>(null);
+  const signsRef = useRef<Signs | null>(null);
+  signsRef.current = signs === 'none' ? null : signs;
+  useEffect(() => {
+    let here = true;
+    void Promise.all([import('../signs'), import('../i18n/late')])
+      .then(([part, texts]) => {
+        texts.addLateTexts(i18n);
+        const layer = new part.SignLayer(world, {
+          warnings: () => warningsRef.current,
+          clock: () => ({ day: clockRef.current.day, hour: clockRef.current.day * 24 + Math.floor(clockRef.current.minute / 60) }),
+          text: (pin) => part.signWords(i18n.t, world, pin, warningsRef.current).text,
+          sound: () => audio.effect('notice'),
+        });
+        if (here) setSigns({ ...part, layer });
+      })
+      .catch(() => here && setSigns('none'));
+    return () => {
+      here = false;
+    };
+  }, [i18n, world]);
+  const warningsRef = useRef<readonly CityWarning[]>([]);
   const animalRef = useRef<(news: AnimalNews) => void>(() => undefined);
   const [cityTab, setCityTab] = useState<CityTab>('graphs');
   const topbarRef = useRef<HTMLElement>(null);
@@ -1233,6 +1259,27 @@ export function GameScreen({
     },
     [world],
   );
+  /** News about buildings that have a sign: the words are there, and the list keeps them. Without the signs it is a pop-up. */
+  const tellPlaced = useCallback(
+    (news: Sentence & { many?: string }, places: readonly { x0: number; z0: number }[] = []) => {
+      if (!signsRef.current) {
+        tellNews(news, places);
+        return;
+      }
+      const spots = places.map((item) => ({ x: item.x0, z: item.z0 }));
+      listNews(world, { ...newsSentence({ ...news, spots, count: 1 }), focus: spots[0] ?? null }, newsStamp(), true);
+      setFeedTick((value) => value + 1);
+    },
+    [tellNews, world],
+  );
+  /** Good news about one of these buildings, over its roof when it is in sight. Returns the one that got it. */
+  const cheer = useCallback(
+    <T extends { x0: number; z0: number; x1: number; z1: number }>(items: readonly T[], text: (item: T) => string, height: (item: T) => number): T | null => {
+      const news = items.map((item) => ({ item, x0: item.x0, z0: item.z0, x1: item.x1, z1: item.z1, height: height(item), text: text(item) }));
+      return signsRef.current?.layer.cheer(news, { tool: armedRef.current !== null, quiet: feedOf(world).verbosity === 'quiet' })?.item ?? null;
+    },
+    [world],
+  );
   const afterHistoryRef = useRef<() => void>(() => undefined);
   /** surprises.md: a joke is news with a place. On Quiet there are none. */
   const tellSurprise = useCallback(
@@ -1656,6 +1703,7 @@ export function GameScreen({
   const showFeedPost = useCallback((post: FeedPost) => {
     if (!post.focus) return;
     setFlyTarget(post.focus);
+    signsRef.current?.layer.show(post.focus);
     setFocusSignal((value) => value + 1);
   }, []);
   const changeFeedVerbosity = useCallback(
@@ -2126,8 +2174,11 @@ export function GameScreen({
       // Big projects (builder-teams.md §22) go up in stages the player is told about.
       const projects = advanceProjects(world, days);
       for (const record of projects.stages) smallNews({ key: 'builders.toast.stage', names: { name: `landmark.${record.cardId}.name` } }, { x: record.x0, z: record.z0 });
+      const projectNews = (key: string) => (record: { cardId: string }) => t(key, { name: t(`landmark.${record.cardId}.name`) });
+      if (projects.stages.length > 0) cheer(projects.stages, projectNews('builders.toast.stage'), () => signData.good.projectMeters);
+      if (projects.finished.length > 0) cheer(projects.finished, projectNews('builders.toast.project'), () => signData.good.projectMeters);
       for (const record of projects.finished) {
-        tellNews({ key: 'builders.toast.project', names: { name: `landmark.${record.cardId}.name` } }, [record]);
+        tellPlaced({ key: 'builders.toast.project', names: { name: `landmark.${record.cardId}.name` } }, [record]);
         audio.effect('place');
         const points = landmarkCard(record.cardId)?.approval;
         if (points) floatRef.current?.(t('hud.floatApproval', { n: points }), true, record.x0, record.z0);
@@ -2144,14 +2195,16 @@ export function GameScreen({
       if (levels.upgraded.length > 0) {
         // Said once for each level the city reaches, not for every house.
         const up = levelNews(world, levels.upgraded);
-        if (up) smallNews({ key: 'toast.levelUp', vars: { level: up.level }, names: { name: up.nameKey } }, { x: up.x0, z: up.z0 });
+        const seen = cheer(levels.upgraded, (item) => t('toast.levelUp', { name: t(item.nameKey), level: item.level }), (item) => drawnHeight(item) + 1);
+        const told = up ?? seen;
+        if (told) smallNews({ key: 'toast.levelUp', vars: { level: told.level }, names: { name: told.nameKey } }, { x: told.x0, z: told.z0 });
         afterHistory();
       }
       if (levels.declining.length > 0) {
-        tellNews({ key: 'toast.declining', many: 'toast.decliningMany', names: { name: levels.declining[0].nameKey } }, levels.declining);
+        tellPlaced({ key: 'toast.declining', many: 'toast.decliningMany', names: { name: levels.declining[0].nameKey } }, levels.declining);
       }
       if (levels.abandoned.length > 0) {
-        tellNews({ key: 'toast.abandoned', many: 'toast.abandonedMany', names: { name: levels.abandoned[0].nameKey } }, levels.abandoned);
+        tellPlaced({ key: 'toast.abandoned', many: 'toast.abandonedMany', names: { name: levels.abandoned[0].nameKey } }, levels.abandoned);
         afterHistory();
       }
       // Service buildings (P-6.2) count their construction days down with the same clock.
@@ -2242,13 +2295,13 @@ export function GameScreen({
       // Sewage is the delayed one: 14 days without it empties the homes, never the building.
       const utility = advanceUtilityDays(world, days);
       if (utility.emptied.length > 0) {
-        tellNews({ key: 'toast.sewageEmpty', vars: { n: utility.emptied.length } });
+        tellPlaced({ key: 'toast.sewageEmpty', vars: { n: utility.emptied.length } });
         afterHistory();
       }
       if (utility.completed.length > 0) afterHistory();
       // A plant with no street beside it never runs: say so when it finishes, not silently.
       if (utility.waitingRoad.length > 0) {
-        tellNews({ key: 'toast.utilityNoRoad', many: 'toast.utilityNoRoadMany', names: { name: utility.waitingRoad[0].nameKey } }, utility.waitingRoad);
+        tellPlaced({ key: 'toast.utilityNoRoad', many: 'toast.utilityNoRoadMany', names: { name: utility.waitingRoad[0].nameKey } }, utility.waitingRoad);
       }
       if (events.completed.length > 0) {
         // audio.md §2: a finished building makes its own short sound.
@@ -2266,11 +2319,11 @@ export function GameScreen({
       if (events.completed.length > 0) {
         const report = solveUtilities(world);
         const waiting = events.completed.find((building) => report.byBuilding[building.id]?.inactive);
-        if (waiting) tellNews({ key: 'toast.utilityWaiting' }, [waiting]);
+        if (waiting) tellPlaced({ key: 'toast.utilityWaiting' }, [waiting]);
       }
       return events;
     },
-    [afterHistory, alertText, bumpDisaster, bumpFeed, postDisaster, smallNews, tellNews, t, world],
+    [afterHistory, alertText, bumpDisaster, bumpFeed, cheer, postDisaster, smallNews, tellPlaced, t, world],
   );
 
   useEffect(() => {
@@ -2405,7 +2458,8 @@ export function GameScreen({
     (days: number, day: number) => {
       const events = advanceHealthDays(world, days, { day });
       if (events.left.length > 0) {
-        tellNews({ key: 'toast.healthLeft', many: 'toast.healthLeftMany', names: { name: events.left[0].nameKey } }, events.left);
+        signsRef.current?.noteLeft(world, events.left, day);
+        tellPlaced({ key: 'toast.healthLeft', many: 'toast.healthLeftMany', names: { name: events.left[0].nameKey } }, events.left);
         afterHistory();
       }
       // Said once, then not again for a while: the same line every day is noise.
@@ -2415,7 +2469,7 @@ export function GameScreen({
       }
       return events;
     },
-    [afterHistory, tellNews, world],
+    [afterHistory, tellNews, tellPlaced, world],
   );
 
   // Illness moves once a day (health.md §2): the sick count grows towards its target and the
@@ -2463,7 +2517,7 @@ export function GameScreen({
     advanceCare(world, days);
     // utility-wear.md: plants age, and with automatic repair on, the city mends them for a little more.
     const wear = advanceWear(world, days);
-    if (wear.broken.length > 0) tellNews({ key: 'warn.plantBroken.one', vars: { cost: formatMoney(repairPrice(world, wear.broken[0])) }, names: { name: wear.broken[0].nameKey } }, wear.broken);
+    if (wear.broken.length > 0) tellPlaced({ key: 'warn.plantBroken.one', vars: { cost: formatMoney(repairPrice(world, wear.broken[0])) }, names: { name: wear.broken[0].nameKey } }, wear.broken);
     if (wear.repaired.count > 0) smallNews({ key: 'wear.toast.auto', vars: { n: wear.repaired.count, price: formatMoney(wear.repaired.price) } });
     if (wear.noMoney) tellNews({ key: 'wear.toast.autoNoMoney' });
     // surprises.md: most days nothing, now and then a joke.
@@ -2473,19 +2527,19 @@ export function GameScreen({
     for (const effect of asked.results) tellNews({ key: `decision.${effect.id}.result.${effect.option}` });
     if (asked.ignored) tellNews({ key: 'decision.ignored', names: { title: `decision.${asked.ignored}.title` } });
     setNeedsTick((value) => value + 1);
-  }, [formatMoney, needsDay, smallNews, tellNews, tellSurprise, world]);
+  }, [formatMoney, needsDay, smallNews, tellNews, tellPlaced, tellSurprise, world]);
 
   /** One day of deathcare, shared by the clock and the test hook so the alert is always the same. */
   const advanceDeathcare = useCallback(
     (days: number) => {
       const events = advanceDeathcareDays(world, days, { day: clockRef.current.day });
       if (events.uncollected.length > 0) {
-        tellNews({ key: 'toast.deathcareUncollected', many: 'toast.deathcareUncollectedMany', names: { name: events.uncollected[0].nameKey } }, events.uncollected);
+        tellPlaced({ key: 'toast.deathcareUncollected', many: 'toast.deathcareUncollectedMany', names: { name: events.uncollected[0].nameKey } }, events.uncollected);
         afterHistory();
       }
       return events;
     },
-    [afterHistory, tellNews, world],
+    [afterHistory, tellPlaced, world],
   );
 
   // Stages and unlocks (progression.md §2, §4 and §10): the list only ever grows, and reaching the
@@ -6463,7 +6517,8 @@ export function GameScreen({
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions stand for the world's changes
   }, [world, demandHour, world.utilityRevision, world.roads.version, world.services.length, world.needs, world.decisions]);
-  const onMap = warningsOnMap(warnings, warningsClosed, demandHour, isSmallScreen() ? messages.warningsShownPhone : messages.warningsShown);
+  warningsRef.current = warnings;
+  const onMap = warningsOnMap(signs === 'none' ? warnings : warnings.filter((item) => !standsOnMap(item)), warningsClosed, demandHour, isSmallScreen() ? messages.warningsShownPhone : messages.warningsShown);
   const [warningLog, setWarningLog] = useState(emptyWarningLog);
   const slowRef = useRef(slowForWarnings);
   slowRef.current = slowForWarnings;
@@ -6514,7 +6569,9 @@ export function GameScreen({
     const step = placeStep[item.id] ?? 0;
     const spot = places.length > 1 ? places[step % places.length] : item.spot;
     if (places.length > 1) setPlaceStep((steps) => ({ ...steps, [item.id]: step + 1 }));
-    if (spot) showPlace(spot);
+    if (!spot) return;
+    showPlace(spot);
+    if (signsRef.current) signsRef.current.layer.show(spot, signsRef.current.SIGN_OF[item.id]);
   };
   const fixWarning = (item: { fix: CityWarning['fix']; id?: WarningId }) => {
     if (!item.fix) return;
@@ -6652,6 +6709,7 @@ export function GameScreen({
         reachFlash={reachFlash}
         photo={photoMode}
         supplyPins={!photoMode}
+        signs={signs === 'none' ? null : (signs?.layer ?? null)}
         transit={mapTransit}
         layerId={layerId}
         colorMode={colorMode}
@@ -6668,6 +6726,17 @@ export function GameScreen({
         previewSignal={previewSignal}
         onBrushWheel={stepBrush}
       />
+
+      {signs && signs !== 'none' && !photoMode && !exploreSession ? (
+        <signs.SignBubbles
+          layer={signs.layer}
+          world={world}
+          warnings={warnings}
+          state={{ tool: armedTool !== null, quiet: feedVerbosity === 'quiet', phone: window.innerWidth <= 700, running: clock.speed > 0 && !paused }}
+          onFix={(fix) => (fix?.panel === 'card' ? handleTileClick(fix.tile) : fixWarning({ fix }))}
+          onFly={(pin) => showPlace({ x: Math.floor(pin.x), z: Math.floor(pin.z) })}
+        />
+      ) : null}
 
       {/* Walk and drive mode (walk-mode.md §5, drive-mode.md §5): the card, the speedometer and the touch controls. */}
       {exploreSession ? (

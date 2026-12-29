@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, closeToast, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, signKinds, startCity } from './helpers';
 
 type Hook = {
   world: {
@@ -213,22 +213,11 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a plant with no street shows the waiting note and the feed message, and both clear with a road', async ({ page }) => {
+  test('a plant with no street shows the waiting note and a sign, and both clear with a road', async ({ page }) => {
     const errors = collectErrors(page);
     // No starting road, so the plant has nowhere to connect yet.
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
-    await page.evaluate(() => {
-      const holder = window as unknown as { __toastLog?: string[] };
-      holder.__toastLog = [];
-      const record = () => {
-        const element = document.querySelector('[data-testid="toast"]');
-        const text = element?.textContent?.trim();
-        if (text && holder.__toastLog && !holder.__toastLog.includes(text)) holder.__toastLog.push(text);
-      };
-      setInterval(record, 60);
-    });
-
     await page.keyboard.press('l');
     await page.getByTestId('utility-tab-water').click();
     const spot = await freeSpot(page, 2);
@@ -242,8 +231,9 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     await page.waitForTimeout(300);
     await expect(page.getByTestId('utility-waiting-road')).toBeVisible();
     await expect(page.getByTestId('utility-waiting-road')).toContainText('no road beside them');
-    const said = () => page.evaluate(() => ((window as unknown as { __toastLog?: string[] }).__toastLog ?? []).some((text) => text.includes('needs a road beside it to run')));
-    await expect.poll(async () => (await said()) || (await closeToast(page), false), { timeout: 15_000 }).toBe(true);
+    // The tower says so itself, with a sign over it (building-signs.md); City talk keeps the news.
+    const signs = () => signKinds(page);
+    await expect.poll(signs, { timeout: 15_000 }).toEqual(['break']);
 
     // A street within one tile: the note and the message both go, and the tower runs.
     // The row directly above the tower: one tile from its footprint, which is all the rule needs.
@@ -267,6 +257,7 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     await expect(page.getByTestId('utility-waiting-road')).toHaveCount(0);
     const state = await page.evaluate(() => (window as unknown as { __terra: Hook }).__terra.world.utilities[0].state);
     expect(state).toBe('running');
+    await expect.poll(signs).toEqual([]);
     expect(errors).toEqual([]);
   });
 

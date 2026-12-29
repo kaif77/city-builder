@@ -132,3 +132,16 @@ export async function closeToast(page: Page) {
   const close = page.getByTestId('toast-close');
   if (await close.isVisible()) await close.click({ timeout: 2000 }).catch(() => {});
 }
+
+/** The kinds of the signs that stand over buildings, plants and roads now (building-signs.md). */
+export async function signKinds(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __terra: { supplyPins: () => Array<{ kind: string }> } }).__terra.supplyPins().map((pin) => pin.kind));
+}
+
+/** Put away the words that stand over buildings, as a player does who wants to click what is behind them. */
+export async function closeWords(page: Page) {
+  for (let i = 0; i < 12 && (await page.getByTestId('sign-close').count()) > 0; i += 1) {
+    await page.getByTestId('sign-close').first().click({ timeout: 1000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}

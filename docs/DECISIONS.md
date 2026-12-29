@@ -108,11 +108,23 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | Fair play | Keys while the pause menu is open | Only Esc works. Esc also closes the Approval card first | Panels opened behind the menu | `GameScreen.tsx` |
 | Fair play | How often does a resting cat move? | 8 small steps a second | A city where nothing else moves was drawn at full speed for it, which costs battery | `fun.json`, `restSteps` |
 
-## 2026-12-29 — Notifications stand on their building: sign first, then words (NOT built, spec waits for sign-off)
+## 2026-12-29 — Notifications stand on their building: sign first, then words (spec approved 2026-12-29)
 
 Owner request: "Notifications should show top of the relevant building." The owner chose, out of three ways, a small sign that stays over the building
 and a short bubble that says what is wrong. Not chosen: the full message box over the roof (hides the town) and signs without words. City-wide news stays
-at the side. Spec: `docs/specs/building-signs.md`, a draft with four open questions. One of them changes the rule "serious warnings stay until closed or fixed".
+at the side. Spec: `docs/specs/building-signs.md`, approved with all four recommendations. For a building, the sign now stays and the words close by themselves: this
+replaces "serious warnings stay until closed or fixed" there. A new level and a finished landmark stage also get a short green bubble.
+
+Choices made while building it. **Assumed, owner to confirm:**
+- News of the day about one building (went downhill, stands empty, a plant broke, people left) goes to City talk instead of a pop-up, because the building's sign says it. If the sign part cannot be loaded, the old side messages come back.
+- "People left because they were ill" is an event, not a state. Its sign stays until somebody treats that home, and is gone after the city is loaded again.
+- Clicking an arrow only flies there; the words open on arrival if they were not read yet.
+- An arrow points to the nearest place out of view of each serious kind, also when another place of that kind is in view.
+- Words that a tool cuts off do not come back; the sign can be read again with the mouse or a finger.
+- When there is no room above a sign the words stand under it, over the building, until they close.
+
+Technical: the crash-report library is left out of the build while `release.json` has no key for it (`vite.config.ts`). It never ran without a key. This saved 24 KB and pays for the signs:
+0.78 of the approved 0.80 MB. **When the owner adds a key it comes back and the build is about 7 KB over the limit**, so 7 KB must be saved then, or the owner raises the limit. `playwright.config.ts` got the option `E2E_GPU=1` from the branch `living-map`.
 
 ## 2026-12-29 — Rebuilding never waits for utilities, has its own builders, and all work is in one list (owner decisions)
 

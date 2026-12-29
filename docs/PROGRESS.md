@@ -1,5 +1,12 @@
 # Progress
 
+**2026-12-29 — Signs and bubbles on buildings: BUILT, unreviewed (Claude Opus 5.6). Not pushed.** Owner's request: notifications on top of the building they are about.
+A sign stays over the roof while something is wrong; short words open once and close by themselves; arrows point out of view; the side keeps only news about the whole city.
+Spec: `docs/specs/building-signs.md`. Choices to confirm: `docs/DECISIONS.md`. Problems found and repaired, and doubts: `docs/reviews/building-signs-for-claude-review.md`.
+Browser, all 321 cases on the graphics chip: 294 passed, 18 skipped, 9 failed. Eight were tests of the old side messages, or timing; they are repaired and pass. The ninth is a known bug below. The full run was not repeated after that.
+Not done: the fair play-test to 5,000 residents.
+**Known bug (older than this change):** `approved-designs`, "crews can be poked" at 375 px finds no worker in the middle of the screen; it fails the same way on commit `dd7c3a1`.
+
 **2026-12-29 — Zones repainted to a higher density: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Owner's report: "my buildings are not building".
 Rebuilding no longer waits for utilities, has builders of its own, says why it stops, and the Builders panel lists all work (Working now, Waiting, Stopped). Choices: top of `docs/DECISIONS.md`.
 **Progress for zones (same day, second change):** filling rings over zone sites, hourglasses over homes that wait, bars in the Builders panel.

@@ -35,6 +35,9 @@ export function stepWarningLog(log: WarningLog, warnings: readonly CityWarning[]
   };
 }
 
+/** A warning about a building or a spot of road stands there (building-signs.md §2); what people ask for is about the whole city. */
+export const standsOnMap = (warning: CityWarning): boolean => warning.spot !== null && !warning.id.startsWith('need');
+
 /** The warnings to show on the map: not the ones the player closed a short while ago. */
 export function warningsOnMap(warnings: readonly CityWarning[], closedUntil: Partial<Record<WarningId, number>>, hour: number, most: number): { shown: CityWarning[]; more: number } {
   const due = warnings.filter((item) => hour >= (closedUntil[item.id] ?? 0));

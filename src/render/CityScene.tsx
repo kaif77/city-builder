@@ -16,6 +16,7 @@ import { emptyMotion } from './buildingModels';
 import { CityMotion, type FootprintBox } from './cityMotion';
 import { CrowdMesh } from './crowdMesh';
 import type { Fun, FunHost, createFun } from '../fun';
+import type { SignLayer } from '../signs';
 import { SignalMesh } from './signalMesh';
 import { ReachRing, type ReachCell } from './reachRing';
 import { buildRoadMesh } from './roadMesh';
@@ -173,6 +174,8 @@ interface Props extends SceneHandlers {
   photo?: boolean;
   /** The pins over buildings that lack a utility; off in photo mode. */
   supplyPins?: boolean;
+  /** The words over the signs, once that part has been loaded (building-signs.md). */
+  signs?: SignLayer | null;
   /** Bus stops and lines on the map; null while the Transport panel is closed. */
   transit?: TransitView | null;
   /** A service was just built: the cells it reaches light up once (a new object each time). */
@@ -1259,6 +1262,9 @@ export function CityScene(props: Props) {
     let pinSize = 0;
     let pinsCheckedAt = 0;
     let siteKey = '';
+    let signLayer: SignLayer | null = null;
+    let signMark: unknown[] = [];
+    let stopped: ReturnType<SignLayer['stopped']> = null;
     const syncPins = (now: number) => {
       const shown = !explore && propsRef.current.supplyPins !== false;
       if (pinLayer.group.visible !== shown) needsDraw = true;
@@ -1266,20 +1272,33 @@ export function CityScene(props: Props) {
       siteLayer.group.visible = shown;
       const cell = pinCell(rig.zoom);
       // The supply solve is cached, but a moving-in crowd renews it: a few looks a second are plenty.
+      const signs = propsRef.current.signs ?? null;
+      signs?.setShown(shown);
       if (!shown || (cell === pinSize && now - pinsCheckedAt < 300)) return;
       pinsCheckedAt = now;
-      const sites = sitePins(world, cell);
+      // The later signs follow the city's warnings, which are looked at once an hour.
+      const mark = signs?.mark() ?? [];
+      const fresh = signs !== signLayer || mark.some((item, index) => item !== signMark[index]);
+      signLayer = signs;
+      signMark = mark;
+      if (fresh) stopped = signs?.stopped() ?? null;
+      const sites = sitePins(world, cell, stopped);
       const sitesNow = sitePinsKey(sites);
-      if (sitesNow !== siteKey) {
+      const sitesMoved = sitesNow !== siteKey;
+      if (sitesMoved) {
         siteKey = sitesNow;
         siteLayer.set(sites, world);
         needsDraw = true;
       }
       const report = solveUtilities(world);
-      if (report === pinReport && cell === pinSize) return;
+      if (report === pinReport && cell === pinSize && !fresh) {
+        if (sitesMoved) signs?.sync([...pinLayer.pins, ...sites]);
+        return;
+      }
       pinReport = report;
       pinSize = cell;
-      pinLayer.set(supplyPins(world, report, cell), world);
+      pinLayer.set(supplyPins(world, report, cell, signs?.more()), world);
+      signs?.sync([...pinLayer.pins, ...sites]);
       needsDraw = true;
     };
     const layerMaterial = new THREE.MeshBasicMaterial({
@@ -2295,6 +2314,14 @@ export function CityScene(props: Props) {
       };
     };
 
+    /** The sign under a point of the page: a problem before building work. */
+    const signAt = (x: number, y: number) => {
+      const box = renderer.domElement.getBoundingClientRect();
+      const at = [x - box.left, y - box.top, camera, box.width, box.height] as const;
+      return pinLayer.hit(...at) ?? siteLayer.hit(...at);
+    };
+    let touched = false;
+
     const onPointerMove = (event: PointerEvent) => {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
@@ -2311,6 +2338,7 @@ export function CityScene(props: Props) {
         return;
       }
       readMods(event);
+      if (event.pointerType !== 'touch') propsRef.current.signs?.hover(dragging === 'none' && !propsRef.current.armedTool ? signAt(event.clientX, event.clientY) : null);
       // A second button pressed while a road drag is held cancels it (the browser sends no pointerdown for it).
       if (
         dragging === 'stroke' &&
@@ -2360,6 +2388,7 @@ export function CityScene(props: Props) {
 
     let downAt = { x: 0, y: 0 };
     const onPointerDown = (event: PointerEvent) => {
+      touched = event.pointerType === 'touch';
       downAt = { x: event.clientX, y: event.clientY };
       last = { x: event.clientX, y: event.clientY };
       if (explore) {
@@ -2453,6 +2482,7 @@ export function CityScene(props: Props) {
 
     const onPointerLeave = () => {
       pointer.inside = false;
+      propsRef.current.signs?.hover(null);
       if (dragging === 'none') refreshPreview();
     };
 
@@ -2467,6 +2497,8 @@ export function CityScene(props: Props) {
         const box = renderer.domElement.getBoundingClientRect();
         const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
         const site = pin ? null : siteLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        // A finger has no hover, so its first tap reads the sign and the second one acts.
+        if (touched && (pin ?? site) && propsRef.current.signs?.tap((pin ?? site)!, box.width <= 700)) return;
         if (site && fliesCloser(site)) {
           goTo(site.x, site.z, Math.max(120, rig.zoom / 2));
           return;
@@ -2721,6 +2753,7 @@ export function CityScene(props: Props) {
       }),
       /** The district name sprites: how many stand in the scene, and whether they are shown. */
       supplyPins: () => pinLayer.pins,
+      signs: () => propsRef.current.signs,
       sitePins: () => siteLayer.pins,
       districtLabels: () => ({ count: labelGroup.children.length, visible: labelGroup.visible }),
       ground: (x: number, z: number) => groundAtScene(x, z),
@@ -2945,6 +2978,14 @@ export function CityScene(props: Props) {
       }
       if (moved || Math.abs(groundAtScene(rig.targetX, rig.targetZ) - rig.targetY) > 0.05) applyRig();
       if (cityModels.update(camera, riseActive(buildingRise) ? growing : null)) needsDraw = true;
+      const { signs } = propsRef.current;
+      if (signs) {
+        const width = mount.clientWidth;
+        const height = mount.clientHeight;
+        camera.updateMatrixWorld();
+        const mark = `${width}:${height}:${camera.position.x}:${camera.position.y}:${camera.position.z}:${camera.quaternion.x}:${camera.quaternion.y}:${camera.quaternion.z}`;
+        signs.frame({ camera, width, height, yaw: rig.yaw, x: (rig.targetX + half) / m, z: (rig.targetZ + half) / m, mark });
+      }
       // Low quality redraws only when something changed (plus a slow tick for
       // the water), so weak devices stay responsive.
       if (shadows || (needsDraw && now - lastDraw >= 32) || now - lastDraw >= 250) {

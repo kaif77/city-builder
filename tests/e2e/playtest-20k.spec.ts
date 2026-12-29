@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeWords, collectErrors, startCity } from './helpers';
 
 /** What the 20,000-resident play-test found (docs/reviews/play-test-20k-2026-12-28.md), group by group. */
 
@@ -197,6 +197,8 @@ test.describe('group 2: smoke and approval', () => {
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-panel="approval"]')).toHaveCount(0);
       await expect(page.getByTestId('pause-menu')).toHaveCount(0);
+      // Words over a smoky home would take this Esc first.
+      await closeWords(page);
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('pause-menu')).toBeVisible();
       await page.keyboard.press('c');
@@ -290,18 +292,26 @@ test.describe('group 3: warnings before it hurts', () => {
       // A new city waits for its first building; the plant above was put in behind the screen's back, so run a moment.
       await page.getByTestId('speed-1').click();
       await page.getByTestId('speed-pause').click();
-      await expect(page.getByTestId('city-warning')).toContainText('no road touches it');
-      await expect.poll(() => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.plantId).length)).toBe(1);
-      await page.getByTestId('city-warning-show').click();
+      // It says so on the plant itself (building-signs.md), and nothing about it stands at the side.
+      const idle = () => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.plantId).map((pin: any) => pin.kind));
+      await expect.poll(idle).toEqual(['break']);
+      await expect(page.getByTestId('city-warning')).toHaveCount(0);
+      await page.getByTestId('rail-feed').click();
+      await page.locator('[data-testid="needs-you-row"][data-warning="plantNoRoad"]').getByTestId('needs-you-show').click();
+      await expect(page.locator('[data-testid="sign-bubble"][data-sign="break"]')).toContainText('no road touches it');
+      // On a phone the panel has already made way for the map.
+      if (size.width > 700) await page.getByTestId('panel-close').first().click();
       await page.getByTestId('supply-meter-power').click();
       await expect(page.getByTestId('supply-idle-power')).toContainText('Wind turbine');
       await page.getByTestId('supply-idle-show-power').click();
       await expect(page.getByTestId('supply-plant-state')).toContainText('Waiting for a road');
       await page.getByTestId('panel-close').first().click();
-      // A street right beside it, drawn while the clock stands still.
+      // A street right beside it, drawn while the clock stands still. Let the camera land first.
+      await page.waitForTimeout(1500);
       await drawStreet(page, { x: at.x - 3, z: at.z - 1 }, { x: at.x + 3, z: at.z - 1 });
       await expect.poll(() => page.evaluate(() => (window as any).__terra.world.utilities.find((item: any) => item.id === 'u900').state)).toBe('running');
-      await expect(page.getByTestId('city-warning')).toHaveCount(0);
+      await expect.poll(idle).toEqual([]);
+      await expect(page.locator('[data-testid="sign-bubble"]')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }
@@ -726,18 +736,13 @@ test.describe('group 7: messages and City talk', () => {
       const colours = await page.evaluate(() => ['rail-badge-problems', 'rail-badge-feed'].map((id) => getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!).backgroundColor));
       expect(colours[0]).not.toBe(colours[1]);
 
-      // One message for six homes, and Show goes to the next one each time.
-      const warning = page.locator('[data-testid="city-warning"][data-warning="noPower"]');
-      await expect(warning).toHaveCount(1);
-      await expect(warning).toContainText('6');
-      if (size.width > 700) {
-        await expect(warning.getByTestId('city-warning-show')).toHaveText('Show 1 of 6');
-        await warning.getByTestId('city-warning-show').click();
-        await expect(warning.getByTestId('city-warning-show')).toHaveText('Show 2 of 6');
-      }
+      // The six homes say it with signs over their roofs, not at the side (building-signs.md).
+      await expect.poll(() => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.kind === 'power').reduce((sum: number, pin: any) => sum + pin.count, 0))).toBe(6);
+      await expect(page.locator('[data-testid="city-warning"][data-warning="noPower"]')).toHaveCount(0);
 
       // Somebody speaks within the Chatty pace.
       await page.getByTestId('rail-feed').click();
+      await expect(page.locator('[data-testid="needs-you-row"][data-warning="noPower"]')).toContainText('6');
       const voice = page.getByTestId('voice').first();
       await expect(voice).toBeVisible({ timeout: 25_000 });
       await expect(voice.getByTestId('resident-face')).toBeVisible();

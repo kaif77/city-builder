@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BuildingSupplyInfo, Checklist, ChecklistRow, PlantInfo } from '../engine/supplyInfo';
-import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
+import { supplyNumber } from '../engine/supplyInfo';
 import type { HomeMood } from '../engine/homeMood';
 import type { SmokeSource } from '../engine/smoke';
 import type { RoadGap } from '../engine/roadGaps';
 import type { UtilityCategoryId, UtilityRecord } from '../engine/utilities';
 import type { Sentence } from '../engine/lotReason';
 import { say } from './sentence';
+import { reasonOf } from './supplyReason';
 
 export type SupplyView =
   | { kind: 'checklist' }
@@ -328,17 +329,6 @@ function MoodLines({ mood, onShowSmoke }: { mood: HomeMood; onShowSmoke?: (sourc
       ) : null}
     </div>
   );
-}
-
-/** Why this building goes without, in one plain sentence: the reason the solve gives, not a guess. */
-function reasonOf(row: BuildingSupplyRow, t: (key: string, vars?: Record<string, unknown>) => unknown): string {
-  if (row.gap) return String(t(`supply.gap.${row.kind}`, { away: row.gapTiles, n: row.gap.tiles.length }));
-  if (row.reason === 'reach') return String(t('supply.notReached', { n: row.nearestTiles ?? 0 }));
-  if (row.reason === 'full' || row.reason === 'weather') {
-    const amount = t(`supply.amount.${row.kind}`, { used: supplyNumber(row.used), made: supplyNumber(row.made) });
-    return String(t(`supply.reason.${row.reason}`, { amount }));
-  }
-  return String(t(row.reason === 'ok' ? 'supply.connected' : row.reason === 'none' ? 'supply.noSource' : `supply.reason.${row.reason}`));
 }
 
 function firstMissing(info: BuildingSupplyInfo): UtilityCategoryId {

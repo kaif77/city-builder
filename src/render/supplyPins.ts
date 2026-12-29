@@ -1,3 +1,4 @@
+import signs from '../data/signs.json';
 import { CARE } from '../engine/growingCare';
 import { conditionOf } from '../engine/wear';
 import { smokyHomes } from '../engine/smoke';
@@ -18,8 +19,23 @@ import { BREAK_MARK, BUILD_MARK, REPAIR_MARK, SMOKE_MARK, UTILITY_MARK, WAIT_MAR
 /** High enough to clear the roof of any plant. */
 const PLANT_TOP_METERS = 14;
 
-export type PinKind = UtilityCategoryId | 'break' | 'smoke' | 'worn' | 'poor' | 'broken' | 'wait' | `work-${number}`;
-const RED_PINS: PinKind[] = ['break', 'broken'];
+/** The kinds the late part adds (src/signs/): it brings their drawings with it. */
+export type LateKind = 'fire' | 'ill' | 'rest' | 'emptying' | 'declining' | 'cemeteryFull' | 'roadNearFull' | 'abandoned' | 'schoolFull' | 'cemeteryLow' | 'roadFilling' | 'tallFire';
+export type PinKind = UtilityCategoryId | LateKind | 'break' | 'smoke' | 'worn' | 'poor' | 'broken' | 'wait' | `work-${number}`;
+const RED_PINS: PinKind[] = ['break', 'broken', 'fire'];
+/** A kind's name in signs.json: every step of a work ring is the same kind, and so is a stopped rebuild. */
+export type SignKind = Exclude<PinKind, `work-${number}`> | 'work' | 'rebuildStopped';
+export const SIGN_ORDER = Object.keys(signs.order) as SignKind[];
+export type SignLevel = 'now' | 'soon' | 'hint' | 'work';
+export const signKind = (pin: Pick<SupplyPin, 'kind' | 'stopped'>): SignKind => (pin.stopped ? 'rebuildStopped' : pin.kind.startsWith('work-') ? 'work' : (pin.kind as SignKind));
+export const signLevel = (pin: SupplyPin): SignLevel => (pin.stopped === 'soon' ? 'soon' : (signs.order[signKind(pin)] as SignLevel));
+const worst = (kinds: readonly SignKind[]): SignKind[] => [...kinds].sort((a, b) => SIGN_ORDER.indexOf(a) - SIGN_ORDER.indexOf(b));
+
+/** What the late part knows beyond the utilities: problems by building, and those that stand on a road or a service. */
+export interface MoreSigns {
+  byBuilding: ReadonlyMap<string, LateKind[]>;
+  places: SupplyPin[];
+}
 export interface SupplyPin {
   kind: PinKind;
   /** Tile position, and the height of the tallest roof under the pin in metres. */
@@ -35,6 +51,11 @@ export interface SupplyPin {
   siteId?: string;
   /** Set on the signs of the zone builders: smaller, and joined from further away. */
   zone?: true;
+  /** Set on homes whose rebuilding stands still: serious, or only paused by the player. */
+  stopped?: 'now' | 'soon';
+  /** `kind:place` for each place the sign stands for, and for what those places hide behind it. */
+  keys?: string[];
+  hidden?: string[];
 }
 
 /** The first thing to fix for one building, in the checklist's order. */
@@ -48,30 +69,43 @@ export function pinCell(zoom: number): number {
   return Math.min(64, Math.max(1, 2 ** Math.round(Math.log2(zoom / 130))));
 }
 
-export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: number): SupplyPin[] {
+export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: number, more?: MoreSigns | null): SupplyPin[] {
   const wanted = new Set(report.attention);
   const groups = new Map<string, { pin: SupplyPin; sumX: number; sumZ: number; members: { id: string; x: number; z: number }[] }>();
   // A finished plant or dam with no road stands still, and only a pin says so on the map (play-test 45, 49, 75).
-  const idle: SupplyPin[] = world.utilities.filter((record) => record.state === 'waitingRoad').map((record) => ({
-    kind: 'break', x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id,
-  }));
+  const idle: SupplyPin[] = [];
   for (const record of world.utilities) {
     const condition = record.state === 'constructing' ? 'good' : conditionOf(record);
-    if (condition === 'good') continue;
-    idle.push({ kind: condition, x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id });
+    const [kind, ...rest] = worst([...(record.state === 'waitingRoad' ? ['break' as const] : []), ...(condition === 'good' ? [] : [condition])]);
+    if (!kind) continue;
+    idle.push({
+      kind: kind as PinKind, x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id,
+      keys: [`${kind}:${record.id}`], hidden: rest.map((item) => `${item}:${record.id}`),
+    });
   }
+  if (more) idle.push(...more.places);
   // Homes in thick smoke get a sign too, once the city is big enough for it to matter (growing-care.md).
   const smoky = smokyHomes(world);
-  if (wanted.size === 0 && smoky.size === 0) return idle;
+  if (wanted.size === 0 && smoky.size === 0 && !more?.byBuilding.size) return idle;
   const gaps = supplyGaps(world);
   const breaks = new Map<string, SupplyPin>();
   for (const building of world.buildings) {
-    const kind = (wanted.has(building.id) ? firstLack(report, building.id) : null) ?? (smoky.has(building.id) ? 'smoke' : null);
-    if (!kind) continue;
-    const gap = kind === 'sewage' || kind === 'smoke' ? undefined : gaps[kind].get(building.id);
+    const { id } = building;
+    const late = more?.byBuilding.get(id);
+    const dark = wanted.has(id);
+    if (!late && !dark && !smoky.has(id)) continue;
+    const supply = dark ? report.byBuilding[id] : undefined;
+    const lacks = supply ? CHECKLIST_ORDER.filter((item) => !supply[item]) : [];
+    const all: SignKind[] = [...(late ?? []), ...lacks, ...(smoky.has(id) ? (['smoke'] as const) : [])];
+    if (all.length === 0) continue;
+    const [first, ...rest] = all.length > 1 ? worst(all) : all;
+    const kind = first as PinKind;
+    // The hole in the road keeps its own pin, also when the home shows something worse.
+    const lack = lacks[0];
+    const gap = !lack || lack === 'sewage' ? undefined : gaps[lack].get(id);
     if (gap && !breaks.has(gapKey(gap))) {
       const at = gap.tiles[Math.floor(gap.tiles.length / 2)];
-      breaks.set(gapKey(gap), { kind: 'break', x: at.x + 0.5, z: at.z + 0.5, top: world.cellHeight(at.x, at.z) + 1, count: 1, buildingId: building.id });
+      breaks.set(gapKey(gap), { kind: 'break', x: at.x + 0.5, z: at.z + 0.5, top: world.cellHeight(at.x, at.z) + 1, count: 1, buildingId: id, keys: [`break:${gapKey(gap)}`] });
     }
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;
@@ -79,16 +113,15 @@ export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: num
     // Smoke covers whole streets at once, so its signs join over a far bigger block than a missing pipe's.
     const block = kind === 'smoke' ? Math.max(cell, CARE.smoke.pinTiles) : cell;
     const key = `${kind}:${Math.floor(x / block)}:${Math.floor(z / block)}`;
-    const group = groups.get(key);
-    if (group) {
-      group.pin.count += 1;
-      group.pin.top = Math.max(group.pin.top, top);
-      group.sumX += x;
-      group.sumZ += z;
-      group.members.push({ id: building.id, x, z });
-    } else {
-      groups.set(key, { pin: { kind, x, z, top, count: 1, buildingId: building.id }, sumX: x, sumZ: z, members: [{ id: building.id, x, z }] });
-    }
+    let group = groups.get(key);
+    if (!group) groups.set(key, (group = { pin: { kind, x, z, top, count: 0, buildingId: id, keys: [], hidden: [] }, sumX: 0, sumZ: 0, members: [] }));
+    group.pin.count += 1;
+    group.pin.top = Math.max(group.pin.top, top);
+    group.pin.keys!.push(`${kind}:${id}`);
+    for (const item of rest) group.pin.hidden!.push(`${item}:${id}`);
+    group.sumX += x;
+    group.sumZ += z;
+    group.members.push({ id, x, z });
   }
   const joined = [...groups.values()].map(({ pin, sumX, sumZ, members }) => {
     const x = sumX / pin.count;
@@ -118,8 +151,13 @@ export const pinScale = (pin: SupplyPin): number => (pin.kind === 'worn' ? 0.026
 /** A home that waits to be rebuilt can lack power too: its hourglass stands beside that sign, not on it. In sign widths. */
 export const pinShift = (pin: SupplyPin): number => (pin.zone && pin.kind === 'wait' ? 1 : 0);
 
+/** The drawings of the late kinds; empty until that part has been loaded. */
+export const LATE_MARKS: Partial<Record<PinKind, { path: string; color: string }>> = {};
+
 /** The drawing on a pin, and its colour on the cream ones. */
-function markOf(kind: PinKind): { path: string; color: string } {
+export function markOf(kind: PinKind): { path: string; color: string } {
+  const late = LATE_MARKS[kind];
+  if (late) return late;
   if (kind === 'break') return { path: BREAK_MARK, color: '#ffffff' };
   if (kind === 'smoke') return { path: SMOKE_MARK, color: '#5d5a57' };
   if (kind === 'wait') return { path: WAIT_MARK, color: '#6b5138' };
@@ -128,7 +166,10 @@ function markOf(kind: PinKind): { path: string; color: string } {
   return UTILITY_MARK[kind as UtilityCategoryId];
 }
 
-function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
+/** Red is serious, amber can wait, and work is no alarm. */
+export const EDGE = { now: '#b3261e', soon: '#a8660a', hint: '#8a5a08', work: '#b9ad98' } as const;
+
+function pinTexture(kind: PinKind, label: string, level: SignLevel): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -143,8 +184,7 @@ function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
     ctx.fill();
     ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
-    const site = kind === 'wait' || kind.startsWith('work-');
-    ctx.strokeStyle = RED_PINS.includes(kind) ? '#fff8ea' : site ? '#b9ad98' : kind === 'worn' ? '#8a5a08' : '#b3261e';
+    ctx.strokeStyle = RED_PINS.includes(kind) ? '#fff8ea' : EDGE[level];
     ctx.stroke();
     if (kind.startsWith('work-')) {
       // The ring fills clockwise from the top while the work goes on.
@@ -164,7 +204,7 @@ function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
       ctx.beginPath();
       ctx.roundRect(66, 2, 60, 40, 20);
       // Red is for what goes wrong; a number of building sites is no alarm.
-      ctx.fillStyle = site ? '#2f6f8f' : '#b3261e';
+      ctx.fillStyle = level === 'work' ? '#2f6f8f' : EDGE[level];
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 30px system-ui, -apple-system, Segoe UI, sans-serif';
@@ -184,12 +224,12 @@ export class SupplyPinLayer {
   pins: SupplyPin[] = [];
   private readonly materials = new Map<string, THREE.SpriteMaterial>();
 
-  private material(kind: PinKind, label: string): THREE.SpriteMaterial {
-    const key = `${kind}:${label}`;
+  private material(kind: PinKind, label: string, level: SignLevel): THREE.SpriteMaterial {
+    const key = `${kind}:${label}:${level}`;
     let material = this.materials.get(key);
     if (!material) {
       material = new THREE.SpriteMaterial({
-        map: pinTexture(kind, label),
+        map: pinTexture(kind, label, level),
         transparent: true,
         depthTest: false,
         depthWrite: false,
@@ -211,7 +251,7 @@ export class SupplyPinLayer {
         sprite.scale.set(0.04, 0.04, 1);
         this.group.add(sprite);
       }
-      sprite.material = this.material(pin.kind, pinCountText(pin.count));
+      sprite.material = this.material(pin.kind, pinCountText(pin.count), signLevel(pin));
       sprite.position.set(pin.x * world.cellMeters - half, pin.top, pin.z * world.cellMeters - half);
       // The cause stays on top of the houses it darkens.
       sprite.renderOrder = RED_PINS.includes(pin.kind) ? 20 : 19;

@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E_PORT lets a run avoid a dev server another session already has on 4173.
 const PORT = Number(process.env.E2E_PORT ?? 4173);
+// E2E_GPU=1 draws on this Mac's graphics chip, as a player's browser does: about six times faster than drawing on the processor.
+const GPU = process.env.E2E_GPU ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [];
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -12,9 +14,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: GPU } } },
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,

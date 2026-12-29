@@ -8,7 +8,7 @@ export function ReadingTime({ id, seconds, running, onDone }: { id: string; seco
 }
 
 /** Everything a message must leave alone. */
-const TAKEN = '.tool-panel, .tutorial-card, .time-menu, .left-rail, .hand-strip, .confirm-bar, .disaster-alert, .stage-story, [role="dialog"]';
+export const TAKEN = '.tool-panel, .tutorial-card, .time-menu, .left-rail, .hand-strip, .confirm-bar, .disaster-alert, .stage-story, [role="dialog"]';
 
 interface Props {
   paused: boolean;

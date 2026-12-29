@@ -34,8 +34,21 @@ function trimShaders(): Plugin {
   };
 }
 
+/**
+ * Without a key in release.json the crash service never starts, so its library is not packed at all. With a key it
+ * comes back by itself, and then the size check counts its 24 KB again.
+ */
+function dropIdleCrashService(): Plugin {
+  const release = JSON.parse(readFileSync(new URL('./src/data/release.json', import.meta.url), 'utf8')) as { crash: { dsn?: string } };
+  return {
+    name: 'drop-idle-crash-service',
+    apply: 'build',
+    load: (id) => (/\/release\/sentryParts\.ts$/.test(id) && !release.crash.dsn?.trim() ? 'export const init = () => undefined;\nexport const captureMessage = () => undefined;' : null),
+  };
+}
+
 export default defineConfig({
-  plugins: [dropDataNotes(), trimShaders(), react()],
+  plugins: [dropDataNotes(), dropIdleCrashService(), trimShaders(), react()],
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
   build: {
     target: 'es2022',

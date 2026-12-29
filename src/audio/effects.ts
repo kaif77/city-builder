@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'notice' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -63,6 +63,13 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'sine', from: 587, to: 659, at: 0.12, length: 0.2, gain: 0.045 },
     ],
   },
+  // Something serious is new on a building (building-signs.md §6): two soft falling notes.
+  notice: {
+    tones: [
+      { type: 'sine', from: 660, at: 0, length: 0.14, gain: 0.05 },
+      { type: 'sine', from: 494, at: 0.13, length: 0.22, gain: 0.045 },
+    ],
+  },
   // Walk mode's footsteps, one tick per stride and a softer one on grass (walk-mode.md §6, "per surface").
   // A small figure is clicked: a short, silly squeak.
   poke: {
@@ -113,6 +120,7 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   error: 250,
   shutter: 200,
   built: 900,
+  notice: 5000,
   poke: 150,
   purr: 400,
   bleat: 300,

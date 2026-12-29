@@ -4,7 +4,7 @@ import { EFFECTS, EFFECT_THROTTLE_MS, type EffectName } from './effects';
 const NAMES = Object.keys(EFFECTS) as EffectName[];
 
 describe('the game sounds (audio.md §2, §12)', () => {
-  it('has the six effects the spec names, plus the shutter, a finished building, footsteps and the engine', () => {
+  it('has the six effects the spec names, plus the shutter, a finished building, a new serious sign, footsteps and the engine', () => {
     expect(NAMES.sort()).toEqual([
       'bleat',
       'built',
@@ -14,6 +14,7 @@ describe('the game sounds (audio.md §2, §12)', () => {
       'engineLow',
       'engineMid',
       'error',
+      'notice',
       'paint',
       'place',
       'poke',

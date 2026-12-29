@@ -1,0 +1,16 @@
+{
+  "_note": "Signs and bubbles on buildings (docs/specs/building-signs.md, approved 2026-12-29). Seconds are real seconds. How long the words stay is in messages.json (popupSeconds, popupLongSeconds).",
+  "_order": "Worst first: the first one that is true is the sign of a building. now = serious, soon = can wait, hint and work never open by themselves.",
+  "order": {
+    "fire": "now", "broken": "now", "break": "now", "power": "now", "water": "now", "sewage": "now", "ill": "now", "rest": "now", "emptying": "now",
+    "declining": "now", "cemeteryFull": "now", "rebuildStopped": "now", "roadNearFull": "now", "abandoned": "soon", "garbage": "soon", "poor": "soon",
+    "schoolFull": "soon", "cemeteryLow": "soon", "roadFilling": "soon", "smoke": "soon", "tallFire": "soon", "worn": "hint", "wait": "work", "work": "work"
+  },
+  "open": { "most": 3, "mostPhone": 1, "againDays": 1 },
+  "arrows": { "most": 3, "mostPhone": 1, "size": 44 },
+  "good": { "seconds": 4, "gapSeconds": 20, "projectMeters": 24 },
+  "hover": { "openSeconds": 0.2, "closeSeconds": 0.4 },
+  "sound": { "gapSeconds": 5 },
+  "showWaitSeconds": 4,
+  "bubble": { "width": 270, "height": 104 }
+}

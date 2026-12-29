@@ -1,0 +1,21 @@
+{
+  "sign": {
+    "unknown": "The cause is not known yet. Open the building to see more.",
+    "more": { "one": "And 1 more problem here.", "many": "And {n} more problems here." },
+    "arrow": "Out of view: {text}",
+    "power": { "one": "No power here, so this building is switched off.", "many": "{n} buildings have no power. They are switched off until they get it." },
+    "water": { "one": "No water here, so this building is switched off.", "many": "{n} buildings have no water. They are switched off until they get it." },
+    "sewage": { "one": "No drain here. After 14 days without one, homes empty.", "many": "{n} buildings have no drain. After 14 days without one, homes empty." },
+    "garbage": { "one": "Nobody picks up the rubbish here, and that makes people ill.", "many": "Nobody picks up the rubbish at {n} buildings, and that makes people ill." },
+    "fire": { "one": "This building is on fire. Engines are on their way by road.", "far": "This building is on fire, and no fire engine can reach it by road.", "many": "{n} buildings are on fire here." },
+    "gap": "The road is broken here, so what buildings need cannot pass. Draw road over the hole.",
+    "worn": "{name} is a little worn. A repair now costs {cost}.",
+    "emptying": "This ground is now zoned for something else. The building is left empty after {days} days.",
+    "abandonedWhy": "Its zone was changed, or it went too long without what it needs.",
+    "smoke": { "one": "Thick smoke makes people here ill and unhappy. The building's card names the source.", "many": "{n} homes stand in thick smoke. A home's card names the source." },
+    "tallFire": { "one": "This tall building catches fire more easily, and no fire station is within {km} km.", "many": "{n} tall buildings here have no fire station within {km} km." },
+    "wait": { "team": "It waits for a builder team. Its place in the line: {n}.", "one": "It waits its turn to be rebuilt. The people stay until then.", "many": "{n} homes wait their turn to be rebuilt. The people stay until then." },
+    "work": { "team": "{team} works here. Done: {percent} %.", "helpers": "Helpers from the next town work here. Done: {percent} %.", "zone": "Zone builders work here. Done: {percent} %.", "many": "Zone builders work on {n} buildings here." },
+    "fix": { "ill": "Build a clinic", "rest": "Open deathcare", "card": "Open the card", "work": "Open Builders" }
+  }
+}

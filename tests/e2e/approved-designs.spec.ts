@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeWords, collectErrors, startCity } from './helpers';
 
 /** The designs the owner approved (docs/prompts/build-approved-designs.md), part by part, in the running game. */
 const SHOTS = process.env.SHOTS;
@@ -167,6 +167,7 @@ test.describe('growing care and wear', () => {
       await startCity(page, { path: '/?quality=low' });
       if (view.width < 700) await page.getByTestId('tutorial-collapse').click();
       await page.getByTestId('speed-pause').click();
+      await page.waitForFunction(() => (window as any).__terra.signs?.()?.turns.first === false);
       await homesOnAStreet(page, 10, 220);
       const ids = await page.evaluate(() => {
         const w = (window as any).__terra.world;
@@ -183,9 +184,11 @@ test.describe('growing care and wear', () => {
         return { home: { x: home.x0, z: home.z0 }, money: w.treasury };
       });
       const state = () => page.evaluate(() => { const w = (window as any).__terra.world; const p = w.utilities.find((u: any) => u.id === 'u900'); return { state: p?.state, wear: p?.wear, money: w.treasury, repairing: !!p?.work }; });
-      const warning = page.locator('[data-warning="plantBroken"]');
+      // It is out of view: an arrow leads there, and the plant says what is wrong (building-signs.md).
+      await page.locator('[data-testid="sign-arrow"][data-sign="broken"]').click();
+      const warning = page.locator('[data-testid="sign-bubble"][data-sign="broken"]');
       await expect(warning).toBeVisible();
-      await warning.getByTestId('city-warning-fix').click();
+      await warning.getByTestId('sign-fix').click();
       await expect(page.getByTestId('plant-care')).toContainText('Broken');
       await expect(page.getByTestId('plant-repair')).toContainText('7,500');
       await shot(page, `wear-broken-${view.width}`);
@@ -332,9 +335,8 @@ test.describe('builder teams', () => {
       // A waiting building's card says where it stands in line; the map has a sign over every site.
       await page.getByTestId('builders-show-s906').click();
       await centerOn(page, at.x + 10, at.z + 4);
-      const kinds = await page.evaluate(() => (window as any).__terra.sitePins().map((pin: any) => pin.kind));
-      expect(kinds.filter((kind: string) => kind === 'wait')).toHaveLength(2);
-      expect(kinds.filter((kind: string) => kind.startsWith('work-'))).toHaveLength(5);
+      const kinds = () => page.evaluate(() => (window as any).__terra.sitePins().map((pin: any) => String(pin.kind).split('-')[0]).sort());
+      await expect.poll(kinds).toEqual(['wait', 'wait', 'work', 'work', 'work', 'work', 'work']);
       if (size.width > 900) await page.getByTestId('panel-close').click();
       await shot(page, `builders-map-${size.width}`);
       // On a phone the guide's next step can open over the clinic; fold it away, as a player would.
@@ -407,6 +409,9 @@ test.describe('builder teams, the choices', () => {
       // The building's own card: fast, back to careful, and a second team.
       if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
       const point = await openPoint(page, at.x, at.z + 5);
+      // The words over a dark home may stand in front of the site; × puts them away.
+      await page.waitForTimeout(1000);
+      await closeWords(page);
       await page.mouse.click(point.x, point.y);
       await expect(page.getByTestId('builder-work')).toBeVisible();
       const money = await terra('window.__terra.world.treasury') as number;
@@ -632,6 +637,7 @@ test.describe('the city cat and the goat', () => {
       await page.waitForFunction(() => (window as any).__terra.fun() !== null);
       const animals = () => page.evaluate(() => { const list = (window as any).__terra.fun().look().animals; return { cat: list.cat, goat: list.goat, spot: list.spot, goatSpot: list.goatSpot, state: JSON.parse(JSON.stringify(list.state)) }; }) as Promise<any>;
       const click = async (what: 'cat' | 'goat') => {
+        await closeWords(page);
         await expect.poll(async () => (await animals())[what], { timeout: 15_000 }).toBe(1);
         await page.waitForTimeout(1200);
         const spot = await page.evaluate(() => (window as any).__terra.fun().look().spots[0]);

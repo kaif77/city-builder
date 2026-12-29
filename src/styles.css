@@ -7494,3 +7494,113 @@ button.demand-bar[aria-expanded='true'] {
   display: inline-block;
   transform: rotate(180deg);
 }
+
+/* The words over the signs on the map (building-signs.md). Only their own boxes take a click. */
+.sign-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sign-place {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+}
+.sign-place.quiet {
+  pointer-events: none;
+}
+.sign-place.asked {
+  z-index: 1;
+}
+.sign-bubble {
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 16px));
+  padding: 0.55rem 0.65rem;
+  border: 2px solid #b9ad98;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(24, 34, 42, 0.25);
+  animation: sign-in 0.2s ease-out;
+}
+.sign-bubble.now {
+  border-color: #b3261e;
+}
+.sign-bubble.soon,
+.sign-bubble.hint {
+  border-color: #a8660a;
+}
+.sign-bubble.good {
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  border-color: #2f8f57;
+}
+.sign-bubble p {
+  margin: 0;
+}
+.sign-more {
+  font-weight: 700;
+}
+.sign-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+.sign-actions button {
+  padding: 0.28rem 0.7rem;
+  font-size: 0.8rem;
+}
+.sign-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid #b3261e;
+  border-radius: 50%;
+  background: #fff8ea;
+}
+.sign-arrow.filled {
+  background: #b3261e;
+}
+.sign-tip {
+  position: absolute;
+  inset: -3px;
+}
+.sign-tip::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  border: 7px solid transparent;
+  border-left-color: #b3261e;
+  transform: translate(-1px, -50%);
+}
+.sign-count {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  padding: 0 0.3rem;
+  border-radius: 9px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .sign-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@keyframes sign-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
