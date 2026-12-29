@@ -108,6 +108,12 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | Fair play | Keys while the pause menu is open | Only Esc works. Esc also closes the Approval card first | Panels opened behind the menu | `GameScreen.tsx` |
 | Fair play | How often does a resting cat move? | 8 small steps a second | A city where nothing else moves was drawn at full speed for it, which costs battery | `fun.json`, `restSteps` |
 
+## 2026-12-29 — Notifications stand on their building: sign first, then words (NOT built, spec waits for sign-off)
+
+Owner request: "Notifications should show top of the relevant building." The owner chose, out of three ways, a small sign that stays over the building
+and a short bubble that says what is wrong. Not chosen: the full message box over the roof (hides the town) and signs without words. City-wide news stays
+at the side. Spec: `docs/specs/building-signs.md`, a draft with four open questions. One of them changes the rule "serious warnings stay until closed or fixed".
+
 ## 2026-12-29 — Rebuilding never waits for utilities, has its own builders, and all work is in one list (owner decisions)
 
 - **Owner rule: builders do not care whether power, water or sewage is available.** Homes painted with another density are rebuilt anyway. This replaces the rule of 2026-12-28
