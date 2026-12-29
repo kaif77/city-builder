@@ -866,6 +866,10 @@ export function GameScreen({
   useEffect(() => {
     if (!approvalOpen) setApprovalStart('why');
   }, [approvalOpen]);
+  // The City panel opens on its graphs too; only a new cat photo asks for the album.
+  useEffect(() => {
+    if (openPanel !== 'city') setCityTab('graphs');
+  }, [openPanel]);
   /** The approval tips this player has seen, so a finished one can say what it really gained. */
   const tipsSeenRef = useRef<SeenTips>(new Map());
   const [tutorialFlash, setTutorialFlash] = useState(false);
@@ -5257,6 +5261,8 @@ export function GameScreen({
         return;
       }
       if (drivePicker) return;
+      // The pause menu covers the city: only Esc works, so no panel opens behind it (fair play, 2026-12-29).
+      if (paused && actionForEvent(event) !== 'system.cancel') return;
       // A building card's own keys (P-3.5 step 3): [ ] floors, Tab look, R front. Handled before
       // the hotkey table because Tab is unbound and [ ] / R belong to other tools otherwise.
       if (armedTool === PLACE_TOOL) {
@@ -5451,6 +5457,11 @@ export function GameScreen({
           setHideUi(false);
           return;
         }
+        // The Approval card stands where a panel would: Esc closes it before the pause menu comes.
+        if (approvalOpen && !armedTool && !openPanel && !paused) {
+          setApprovalOpen(false);
+          return;
+        }
         const next = resolveEscape({ armedTool, openPanel, paused });
         setArmedTool(next.armedTool);
         setOpenPanel(next.openPanel);
@@ -5525,6 +5536,7 @@ export function GameScreen({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    approvalOpen,
     armedTool,
     openPanel,
     catalogueOpen,

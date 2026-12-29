@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureSave } from '../save/worldState';
-import { supplyPins } from '../render/supplyPins';
+import { fliesCloser, supplyPins } from '../render/supplyPins';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import { cityWarnings } from './cityWarnings';
@@ -152,6 +152,30 @@ describe('the game says why', () => {
     expect(supplyPins(world, { ...solveUtilities(world), attention: [] }, 1).some((pin) => pin.kind === 'smoke')).toBe(true);
     world.population = 999;
     expect(smokyHomes(world).size).toBe(0);
+  });
+
+  it('smoky homes of one neighbourhood share one sign with their number, so the town stays in view', () => {
+    const world = town();
+    for (let i = 0; i < 3; i += 1) plant(world, 'coalPlant', 'power', 11 + i, 13);
+    world.touchUtilities();
+    const signs = (cell: number) => supplyPins(world, { ...solveUtilities(world), attention: [] }, cell).filter((pin) => pin.kind === 'smoke');
+    const smoky = smokyHomes(world);
+    expect(smoky.size).toBeGreaterThan(1);
+    for (const cell of [1, 8, 64]) {
+      expect(signs(cell)).toHaveLength(1);
+      expect(signs(cell)[0].count).toBe(smoky.size);
+      // A click opens the smoky home nearest the sign (it cannot fly closer: the sign never comes apart).
+      expect(fliesCloser(signs(cell)[0])).toBe(false);
+      const { x, z, buildingId } = signs(cell)[0];
+      const gaps = world.buildings.filter((item) => smoky.has(item.id)).map((item) => ({ id: item.id, away: Math.hypot(item.x0 + 0.5 - x, item.z0 + 0.5 - z) }));
+      expect(gaps.find((item) => item.id === buildingId)!.away).toBe(Math.min(...gaps.map((item) => item.away)));
+    }
+    // A home far down the street is another neighbourhood, with a sign of its own.
+    world.buildings.push(home('far', 100));
+    for (let i = 0; i < 3; i += 1) plant(world, 'coalPlant', 'power', 99 + i, 13);
+    world.touchBuildings();
+    world.touchUtilities();
+    expect(signs(1).map((pin) => pin.count).sort()).toEqual([1, smoky.size]);
   });
 
   it('the Police panel says what unemployment adds, without adding it twice', () => {

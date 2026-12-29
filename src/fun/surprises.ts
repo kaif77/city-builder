@@ -7,7 +7,7 @@ import { drawnHeight } from '../render/cityModels';
 import { pick } from './crew';
 import type { FunFrame, FunHost } from './index';
 import { SKINS, drawPerson, type Hat, type Pose } from './person';
-import type { Stage } from './stage';
+import { resting, type Stage } from './stage';
 
 const ORANGE = 0xf0762c;
 const WHITE = 0xfaf6ee;
@@ -90,7 +90,7 @@ export class Surprises {
 
   /** One pigeon, with whatever it stole last: a sandwich, a hat, a picnic table. */
   private pigeon(stage: Stage, frame: FunFrame, at: THREE.Vector3, x: number, y: number, z: number, loot: number, cone = false): void {
-    const nod = frame.motion ? Math.max(0, Math.sin(frame.time * 3)) * 0.06 : 0;
+    const nod = frame.motion ? Math.max(0, Math.sin(resting(frame.time) * 3)) * 0.06 : 0;
     stage.at(at.x + x, at.y + y, at.z + z, 0.3, 1.2);
     stage.put('ball', 0, 0.3, 0, 0.34, 0.34, 0.56, GREY);
     stage.put('box', 0, 0.3, -0.34, 0.2, 0.05, 0.26, 0x6b7482, 0.3);
@@ -221,7 +221,7 @@ export class Surprises {
     for (let i = 0; i < 6; i += 1) stage.put('box', -0.75 + i * 0.45, 2.55 + i * 0.05, 0, 0.45, 0.12, 1.6, i % 2 ? WHITE : 0xc23b3b, 0, 0.12);
     stage.put('ball', 0.4, 1.35, 0, 0.9, 0.7, 0.9, 0x596775);
     for (let i = 0; i < 9; i += 1) stage.put('ball', Math.cos(i * 2.1) * (1 + (i % 3) * 0.7), 0.05, 0.6 + Math.sin(i * 2.1) * (0.9 + (i % 3) * 0.5), 0.9 - (i % 3) * 0.2, 0.08, 0.7, SOUP);
-    const drip = frame.motion ? Math.abs(Math.sin(frame.time * 1.6)) : 0.5;
+    const drip = frame.motion ? Math.abs(Math.sin(resting(frame.time) * 1.6)) : 0.5;
     for (const x of [0.1, 0.7]) stage.put('ball', x, 1.6 + drip * 0.5, 0.3, 0.2, 0.2, 0.2, SOUP);
     this.pigeon(stage, frame, at, 0.6 * size, 2.75 * size, 0, 0, true);
     // Mr. Pemberton, Gary, and everybody who came to look.

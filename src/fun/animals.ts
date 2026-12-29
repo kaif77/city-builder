@@ -5,7 +5,7 @@ import type { TerrainWorld } from '../engine/world';
 import { hash01 } from '../render/hash01';
 import { pick } from './crew';
 import type { FunFrame, FunHost, FunView } from './index';
-import type { Stage } from './stage';
+import { resting, type Stage } from './stage';
 
 /** What the game is told, so it can write the news, pay the prize and open the album (cat-and-goat.md). */
 export type AnimalNews =
@@ -139,10 +139,11 @@ export class Animals {
   }
 
   private drawCat(stage: Stage, frame: FunFrame, at: { x: number; y: number; z: number }, grown: number, kind: string, click: boolean): void {
-    const { motion, time } = frame;
+    const { motion } = frame;
     const size = frame.size * grown * 1.5;
-    const since = time - this.stretchFrom;
+    const since = frame.time - this.stretchFrom;
     const stretching = since < CAT.stretchSeconds;
+    const time = stretching ? frame.time : resting(frame.time);
     const breath = motion ? Math.sin(time * 1.8) * 0.02 : 0;
     const river = kind === 'river';
     const cellX = Math.floor(this.cat.spot?.x ?? 0) + 0.5;
@@ -215,7 +216,7 @@ export class Animals {
     const yaw = u < 1 ? Math.atan2(stand.x - from.x, stand.z - from.z) : run ? (run === 'x' ? Math.PI / 2 : 0) : 0.9;
     stage.at(at.x, at.y, at.z, yaw, size);
     const step = u < 1 ? 0.8 : 0;
-    const chew = motion ? Math.sin(time * 5) * 0.03 : 0;
+    const chew = motion ? Math.sin(resting(time) * 5) * 0.03 : 0;
     stage.put('ball', 0, 0.78, 0, 0.56, 0.56, 1.05, 0xf1ebdf);
     stage.put('ball', 0.12, 0.9, -0.2, 0.36, 0.36, 0.4, 0x9b7a5a);
     for (const [x, z, way] of [[-0.17, 0.3, 1], [0.17, 0.3, 1], [-0.17, -0.3, -1], [0.17, -0.3, -1]]) stage.put('box', x, 0.62, z, 0.11, 0.62, 0.11, 0xd9d0c0, -step * way, 0, true);

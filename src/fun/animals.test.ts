@@ -201,11 +201,14 @@ describe('what is drawn', () => {
     const news: AnimalNews[] = [];
     let time = 0;
     const fun = createFun(world, { t: (key) => key, sound: () => undefined, animal: (item) => news.push(item) }, new THREE.Scene(), document.createElement('div'), false);
-    const run = (seconds: number, more: Partial<FunView> = {}) => {
-      for (let i = 0; i < Math.round(seconds * 10); i += 1) {
-        time += 0.1;
-        fun.update({ dt: 0.1, time, x: 30, z: 30, zoom: 80, minute: 800, day: 5, running: true, low: false, motion: true, on: true, photo: false, camera, width: 1200, height: 800, place: (x, z, out) => void out.set(x * 8 - half(), 0, z * 8 - half()), ...more });
+    /** Runs the clock and says how often the picture had to be drawn again. */
+    const run = (seconds: number, more: Partial<FunView> = {}, rate = 10): number => {
+      let draws = 0;
+      for (let i = 0; i < Math.round(seconds * rate); i += 1) {
+        time += 1 / rate;
+        draws += +fun.update({ dt: 1 / rate, time, x: 30, z: 30, zoom: 80, minute: 800, day: 5, running: true, low: false, motion: true, on: true, photo: false, camera, width: 1200, height: 800, place: (x, z, out) => void out.set(x * 8 - half(), 0, z * 8 - half()), ...more });
       }
+      return draws;
     };
     camera.position.set(30 * 8 - half() + 40, 50, 30 * 8 - half() + 40);
     camera.lookAt(30 * 8 - half(), 0, 30 * 8 - half());
@@ -226,6 +229,19 @@ describe('what is drawn', () => {
     expect(fun.look().animals.cat).toBe(1);
     expect(fun.look().spots, 'a photo is no moment to click').toEqual([]);
     expect(world.animals.left).toBe(left);
+  });
+  it('never keeps a quiet city drawing: a resting cat asks for a few pictures a second, a still one for none', () => {
+    const { fun, run } = make();
+    run(2);
+    expect(fun.look().animals.cat).toBe(1);
+    const resting = run(4, {}, 60);
+    expect(resting).toBeGreaterThan(0);
+    expect(resting).toBeLessThanOrEqual(4 * 8 + 1);
+    run(1, { motion: false }, 60);
+    expect(run(4, { motion: false }, 60)).toBe(0);
+    // Going away is one last picture, and then rest.
+    run(2, { running: false }, 60);
+    expect(run(4, { running: false }, 60)).toBe(0);
   });
   it('answers a click with a photo', () => {
     const { fun, run, news } = make();

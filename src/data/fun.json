@@ -3,6 +3,7 @@
   "maxZoom": 330,
   "farScale": 1.9,
   "maxShapes": 1400,
+  "restSteps": 8,
   "bubble": { "seconds": 4.5, "gapSeconds": 25, "most": 2 },
   "clickPixels": 16,
   "clickMeters": 2,

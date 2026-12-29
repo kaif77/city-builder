@@ -27,7 +27,7 @@ import { CityModels, drawnHeight, type ModelItem } from './cityModels';
 import { buildFireMesh } from './fireMesh';
 import { buildUtilityMesh, utilitySiteSignature } from './utilityMesh';
 import { TransitLayer, type TransitView } from './transitLayer';
-import { SupplyPinLayer, pinCell, supplyPins } from './supplyPins';
+import { SupplyPinLayer, fliesCloser, pinCell, supplyPins } from './supplyPins';
 import { sitePins, sitePinsKey } from './sitePins';
 import { buildServiceMesh } from './serviceMesh';
 import { buildDecorMesh } from './decorMesh';
@@ -2463,7 +2463,7 @@ export function CityScene(props: Props) {
       // was dragged to pan the map.
       if (!tool) {
         if (dragging !== 'none' || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
-        // A pin is a button: one building opens its card, a joined pin flies closer.
+        // A pin is a button: one building opens its card, a joined pin flies closer (a smoke pin opens its nearest home).
         const box = renderer.domElement.getBoundingClientRect();
         const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
         const site = pin ? null : siteLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
@@ -2471,7 +2471,7 @@ export function CityScene(props: Props) {
           propsRef.current.onTileClick({ x: Math.floor(site.x), z: Math.floor(site.z) }, readMods(event));
           return;
         }
-        if (pin && pin.count > 1) {
+        if (pin && fliesCloser(pin)) {
           goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
           return;
         }

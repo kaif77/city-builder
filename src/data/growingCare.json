@@ -18,7 +18,8 @@
     "warnFromShare": 0.9
   },
   "smoke": {
-    "_note": "APPROVED: a home in smoke gets a sign on the map. PROPOSED: from air band 3 (the full charge), so the sign means something.",
-    "pinFromBand": 3
+    "_note": "APPROVED: a home in smoke gets a sign on the map. PROPOSED: from air band 3 (the full charge), so the sign means something. ASSUMED: smoky homes share one sign per pinTiles by pinTiles block, because one per home hid the whole town in the fair play.",
+    "pinFromBand": 3,
+    "pinTiles": 24
   }
 }

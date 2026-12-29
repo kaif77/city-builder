@@ -1,3 +1,4 @@
+import { CARE } from '../engine/growingCare';
 import { conditionOf } from '../engine/wear';
 import { smokyHomes } from '../engine/smoke';
 import * as THREE from 'three';
@@ -47,7 +48,7 @@ export function pinCell(zoom: number): number {
 
 export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: number): SupplyPin[] {
   const wanted = new Set(report.attention);
-  const groups = new Map<string, { pin: SupplyPin; sumX: number; sumZ: number }>();
+  const groups = new Map<string, { pin: SupplyPin; sumX: number; sumZ: number; members: { id: string; x: number; z: number }[] }>();
   // A finished plant or dam with no road stands still, and only a pin says so on the map (play-test 45, 49, 75).
   const idle: SupplyPin[] = world.utilities.filter((record) => record.state === 'waitingRoad').map((record) => ({
     kind: 'break', x: (record.x0 + record.x1 + 1) / 2, z: (record.z0 + record.z1 + 1) / 2, top: world.cellHeight(record.x0, record.z0) + PLANT_TOP_METERS, count: 1, buildingId: '', plantId: record.id,
@@ -73,19 +74,32 @@ export function supplyPins(world: TerrainWorld, report: UtilityReport, cell: num
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;
     const top = world.cellHeight(building.x0, building.z0) + drawnHeight(building) + 3;
-    const key = `${kind}:${Math.floor(x / cell)}:${Math.floor(z / cell)}`;
+    // Smoke covers whole streets at once, so its signs join over a far bigger block than a missing pipe's.
+    const block = kind === 'smoke' ? Math.max(cell, CARE.smoke.pinTiles) : cell;
+    const key = `${kind}:${Math.floor(x / block)}:${Math.floor(z / block)}`;
     const group = groups.get(key);
     if (group) {
       group.pin.count += 1;
       group.pin.top = Math.max(group.pin.top, top);
       group.sumX += x;
       group.sumZ += z;
+      group.members.push({ id: building.id, x, z });
     } else {
-      groups.set(key, { pin: { kind, x, z, top, count: 1, buildingId: building.id }, sumX: x, sumZ: z });
+      groups.set(key, { pin: { kind, x, z, top, count: 1, buildingId: building.id }, sumX: x, sumZ: z, members: [{ id: building.id, x, z }] });
     }
   }
-  return [...[...groups.values()].map(({ pin, sumX, sumZ }) => ({ ...pin, x: sumX / pin.count, z: sumZ / pin.count })), ...breaks.values(), ...idle];
+  const joined = [...groups.values()].map(({ pin, sumX, sumZ, members }) => {
+    const x = sumX / pin.count;
+    const z = sumZ / pin.count;
+    const away = (home: { x: number; z: number }) => Math.hypot(home.x - x, home.z - z);
+    // A click opens the building nearest the pin, so the card and the pin are about the same place.
+    return { ...pin, x, z, buildingId: members.reduce((best, home) => (away(home) < away(best) ? home : best)).id };
+  });
+  return [...joined, ...breaks.values(), ...idle];
 }
+
+/** A joined pin flies closer, where it comes apart. A smoke pin never does, so it opens a home's card, which names the cause. */
+export const fliesCloser = (pin: SupplyPin): boolean => pin.count > 1 && pin.kind !== 'smoke';
 
 /** The number on a joined pin. Few different texts, so few textures are ever made. */
 export function pinCountText(count: number): string {

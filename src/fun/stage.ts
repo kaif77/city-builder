@@ -24,6 +24,9 @@ interface Target {
 
 const X = new THREE.Vector3(1, 0, 0);
 
+/** Seconds for a figure that only breathes: they go in small steps, so a quiet city is not drawn again every frame. */
+export const resting = (time: number): number => Math.floor(time * data.restSteps) / data.restSteps;
+
 export class Stage {
   private readonly meshes: Record<Shape, THREE.InstancedMesh>;
   private readonly material = new THREE.MeshStandardMaterial({ roughness: 0.85 });
@@ -39,7 +42,9 @@ export class Stage {
   private bubbles: Bubble[] = [];
   private floats: Array<Bubble & { good: boolean; t: number }> = [];
   private readonly numbers: HTMLDivElement[] = [];
-  private had = false;
+  /** A sum of everything put down, to see whether anything moved. */
+  private mark = 0;
+  private drawn = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -60,6 +65,7 @@ export class Stage {
 
   begin(): void {
     this.count.box = this.count.ball = 0;
+    this.mark = 0;
     this.targets = [];
     this.bubbles = [];
     this.floats = [];
@@ -85,6 +91,8 @@ export class Stage {
     mesh.setMatrixAt(at, this.local);
     mesh.setColorAt(at, this.color.setHex(color));
     this.count[shape] = at + 1;
+    for (const value of this.local.elements) this.mark = (Math.imul(this.mark, 31) + Math.round(value * 1000)) | 0;
+    this.mark = (Math.imul(this.mark, 31) + color + 1) | 0;
   }
 
   /** The last figure put down can be clicked, `height` metres above the ground. */
@@ -101,13 +109,14 @@ export class Stage {
     this.floats.push({ ...item, t });
   }
 
-  /** Hand the shapes to the graphics card and place the bubbles. True when there is, or was, something to draw. */
+  /** Hand the shapes to the graphics card and place the bubbles. True when a shape moved, came or went. */
   end(camera: THREE.Camera, width: number, height: number): boolean {
-    const total = this.count.box + this.count.ball;
+    const changed = this.mark !== this.drawn;
+    this.drawn = this.mark;
     for (const shape of ['box', 'ball'] as const) {
       const mesh = this.meshes[shape];
       mesh.count = this.count[shape];
-      if (mesh.count === 0) continue;
+      if (mesh.count === 0 || !changed) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -145,9 +154,7 @@ export class Stage {
       sign.style.opacity = String(Math.min(1, 3 * (1 - item.t)));
       sign.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y - motion.life.float.risePixels * item.t)}px) translate(-50%, -100%)`;
     }
-    const drew = total > 0 || this.had;
-    this.had = total > 0;
-    return drew;
+    return changed;
   }
 
   private onScreen(at: { x: number; y: number; z: number }, camera: THREE.Camera, width: number, height: number): { x: number; y: number } | null {

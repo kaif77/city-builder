@@ -190,6 +190,19 @@ test.describe('group 2: smoke and approval', () => {
       await page.getByTestId('approval').click();
       await page.getByTestId('approval-unhappiest').click();
       await expect(page.getByTestId('home-mood')).toContainText('Smoke and noise');
+      // Esc closes the card before the pause menu comes, and no panel opens behind that menu (fair play, 2026-12-29).
+      await page.getByTestId('panel-close').first().click();
+      if (!(await page.locator('[data-panel="approval"]').isVisible())) await page.getByTestId('approval').click();
+      await expect(page.locator('[data-panel="approval"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-panel="approval"]')).toHaveCount(0);
+      await expect(page.getByTestId('pause-menu')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('pause-menu')).toBeVisible();
+      await page.keyboard.press('c');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('pause-menu')).toHaveCount(0);
+      await expect(page.getByTestId('tool-panel')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }
