@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BUILDERS, NAME_MOST, buildersOn, canSendSecond, notBegun, starsOf, teamsOn, daysToStart, jobsOf, privateBuilders, teamCount, teamNameKey, teamsOf, type Job } from '../engine/builders';
+import { BUILDERS, NAME_MOST, buildersOn, canSendSecond, notBegun, starsOf, teamsOn, daysToStart, jobsOf, outfits, privateBuilders, teamCount, teamNameKey, teamsOf, type Job } from '../engine/builders';
+import type { Outfit } from '../engine/buildersState';
 import type { TerrainWorld } from '../engine/world';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
   onSecond: (job: Job, send: boolean) => void;
   /** False when another team already has that name. */
   onRename: (id: number, name: string) => boolean;
+  onDress: (id: number, outfit: Outfit | null) => void;
   onCareful: (careful: boolean) => void;
   onSwitch: (on: boolean) => void;
   onYard: () => void;
@@ -18,9 +20,10 @@ interface Props {
 }
 
 /** The builders: what every team does, what waits for one, and how the city gets more of them (builder-teams.md §5). */
-export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRename, onCareful, onSwitch, onYard, onClose }: Props) {
+export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRename, onDress, onCareful, onSwitch, onYard, onClose }: Props) {
   const { t } = useTranslation();
   const [idle, setIdle] = useState(false);
+  const wardrobe = outfits(world);
   const [naming, setNaming] = useState<{ id: number; name: string; taken?: boolean } | null>(null);
   const on = buildersOn(world);
   const jobs = jobsOf(world);
@@ -122,6 +125,19 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRenam
                         ) : null}
                       </strong>
                     )}
+                    {idle && wardrobe.open.length > 0 ? (
+                      <label className="supply-why">
+                        {t('builders.outfit.label')}{' '}
+                        <select data-testid={`team-outfit-${team.id}`} value={team.outfit ?? ''} onChange={(event) => onDress(team.id, (event.target.value || null) as Outfit | null)}>
+                          <option value="">{t('builders.outfit.none')}</option>
+                          {wardrobe.open.map((outfit) => (
+                            <option key={outfit} value={outfit}>
+                              {t(`builders.outfit.${outfit}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                     {team.gold ? <span className="supply-why" data-testid={`team-gold-${team.id}`}>{t('builders.gold')}</span> : null}
                     <span className="supply-why">
                       {job ? t(`builders.does.${job.kind}`, { name: t(job.nameKey), left: days(job.left) }) : t('builders.idle')}
@@ -155,6 +171,7 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRenam
               {t('builders.more', { max: BUILDERS.maxTeams })}
             </p>
           ) : null}
+          {wardrobe.next ? <p className="zone-note" data-testid="builders-outfits">{t('builders.outfit.next', { n: wardrobe.next })}</p> : null}
         </>
       )}
       {on ? (
@@ -163,9 +180,9 @@ export function BuildersPanel({ world, onShow, onUp, onCancel, onSecond, onRenam
         </label>
       ) : null}
       <div className="panel-actions">
-        {on && free.length > 0 ? (
+        {on ? (
           <button type="button" data-testid="builders-idle" aria-expanded={idle} onClick={() => setIdle((value) => !value)}>
-            {t(idle ? 'builders.hideIdle' : 'builders.showIdle', { n: free.length })}
+            {t(idle ? 'builders.hideIdle' : 'builders.showIdle')}
           </button>
         ) : null}
         {on && yards < BUILDERS.yard.most ? (

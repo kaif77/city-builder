@@ -7,7 +7,7 @@
  */
 import data from '../data/builders.json';
 import { constructionDaysForSize, type BuildingRecord } from './buildings';
-import { emptyBuilders, type BuildersState, type BuilderTeam, type BuildSpeed, type BuiltWith } from './buildersState';
+import { emptyBuilders, type BuildersState, type BuilderTeam, type BuildSpeed, type BuiltWith, type Outfit } from './buildersState';
 import { dateOf } from './calendar';
 import type { Command } from './commands';
 import { stageFor, stageIndex } from './progression';
@@ -81,6 +81,19 @@ export function jobsOf(world: TerrainWorld): Job[] {
 
 /** One star for every ten jobs and one for each big project, three at most. */
 export const starsOf = (team: Pick<BuilderTeam, 'built' | 'bonus'>): number => Math.min(BUILDERS.stars.most, Math.floor(team.built / BUILDERS.stars.every) + team.bonus);
+/** Outfits the city's finished jobs have unlocked, and what the next one asks for. */
+export function outfits(world: TerrainWorld): { open: Outfit[]; next: number | null } {
+  const jobs = world.builders.teams.reduce((sum, team) => sum + team.built, 0);
+  const all = BUILDERS.outfits as Array<{ id: Outfit; jobs: number }>;
+  return { open: all.filter((item) => jobs >= item.jobs).map((item) => item.id), next: all.find((item) => jobs < item.jobs)?.jobs ?? null };
+}
+/** Dress a team. False for what is not unlocked yet. */
+export function dressTeam(world: TerrainWorld, id: number, outfit: Outfit | null): boolean {
+  const team = world.builders.teams.find((item) => item.id === id);
+  if (!team || (outfit && !outfits(world).open.includes(outfit))) return false;
+  team.outfit = outfit;
+  return true;
+}
 export const teamsOn = (world: TerrainWorld, id: string): BuilderTeam[] => world.builders.teams.filter((team) => team.job === id);
 
 /**
@@ -143,7 +156,7 @@ export function syncBuilders(world: TerrainWorld): void {
   }
   const jobs = new Map(jobsOf(world).map((job) => [job.id, job]));
   const count = teamCount(world);
-  for (let id = state.teams.length; id < count; id += 1) state.teams.push({ id, name: null, built: 0, bonus: 0, gold: false, job: null });
+  for (let id = state.teams.length; id < count; id += 1) state.teams.push({ id, name: null, built: 0, bonus: 0, gold: false, outfit: null, job: null });
   const known = new Set<string>();
   for (const team of state.teams) {
     if (team.job && !jobs.has(team.job)) team.job = null;
@@ -548,6 +561,7 @@ export function applySavedBuilders(world: TerrainWorld, raw: unknown): void {
       built: Math.max(0, Math.floor(Number(team?.built)) || 0),
       bonus: Math.min(BUILDERS.stars.most, Math.max(0, Math.floor(Number(team?.bonus)) || 0)),
       gold: team?.gold === true,
+      outfit: BUILDERS.outfits.some((item) => item.id === team?.outfit) ? team!.outfit : null,
       job,
     });
   }

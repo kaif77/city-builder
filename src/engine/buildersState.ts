@@ -1,4 +1,5 @@
 /** What is saved about the builder teams. Kept apart from the rules so the world can hold it without a circle of imports. */
+export type Outfit = 'pink' | 'pirate' | 'dino';
 export interface BuilderTeam {
   /** 0 for the first team. Its personality is its place in the list of eight. */
   id: number;
@@ -10,6 +11,8 @@ export interface BuilderTeam {
   bonus: number;
   /** It finished a big project with three stars already: only for looks. */
   gold: boolean;
+  /** What its workers wear; null for the plain helmet. Only for looks. */
+  outfit: Outfit | null;
   /** The job it is on: the id of a building, a service, a plant or a landmark. */
   job: string | null;
 }

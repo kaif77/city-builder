@@ -385,3 +385,56 @@ test.describe('builder teams, the choices', () => {
     });
   }
 });
+
+test.describe('builder teams, the fun', () => {
+  test.setTimeout(90_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`crews can be poked, take tea and put things right (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        w.treasury = 500_000;
+        w.builders.milestones = 3;
+        for (let i = 0; i < 8; i += 1) {
+          const [x0, z0] = [x + (i % 4) * 4, z + 4 + Math.floor(i / 4) * 5];
+          const id = `s${900 + i}`;
+          w.services = [...w.services, { id, cardId: 'clinic', serviceId: 'health', x0, z0, x1: x0 + 1, z1: z0 + 1, daysLeft: 1.6, builtDay: 0, paid: 12000, switchedOff: false, equipLevel: 0 }];
+          for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) w.addBuildingCell(x0 + dx, z0 + dz, 'service.building.clinic', id);
+        }
+        w.touchServices();
+      }, at);
+      if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await centerOn(page, at.x + 7, at.z + 7, 95, 0);
+      const fun = (code: string) => page.evaluate(`window.__terra.fun().${code}`) as Promise<any>;
+      await expect.poll(async () => (await fun('look()')).crews.length, { timeout: 20_000 }).toBeGreaterThan(3);
+      const crews = (await fun('look()')).crews as Array<{ id: string; personality: string }>;
+      await shot(page, `crew-work-${size.width}`);
+      // Click a worker: a line appears, and the building's card stays closed.
+      const box = (await page.getByTestId('city-canvas').boundingBox())!;
+      const spots = (await fun('look()')).spots as Array<{ x: number; y: number }>;
+      const inside = spots.filter((spot) => spot.y > size.height * 0.4 && spot.y < size.height * 0.75 && spot.x > 60 && spot.x < size.width * 0.7);
+      expect(inside.length).toBeGreaterThan(0);
+      await page.mouse.click(box.x + inside[0].x, box.y + inside[0].y);
+      await expect(page.locator('.fun-bubble:not([hidden])').first()).toBeVisible();
+      await expect(page.getByTestId('tool-panel')).toHaveCount(0);
+      for (const act of ['tea', 'oops', 'quirk']) {
+        for (const crew of crews) await fun(`perform('${crew.id}', '${act}')`);
+        await shot(page, `crew-${act}-${size.width}`);
+      }
+      // Outfits come with finished jobs, in the panel.
+      await page.evaluate(() => ((window as any).__terra.world.builders.teams[0].built = 40));
+      await page.getByTestId('rail-builders').click();
+      await page.getByTestId('builders-idle').click();
+      await page.getByTestId('team-outfit-0').selectOption('dino');
+      await page.getByTestId('team-outfit-1').selectOption('pirate');
+      await page.getByTestId('team-outfit-2').selectOption('pink');
+      await shot(page, `crew-outfits-panel-${size.width}`);
+      await page.getByTestId('panel-close').click();
+      await shot(page, `crew-outfits-${size.width}`);
+      expect(errors).toEqual([]);
+    });
+  }
+});

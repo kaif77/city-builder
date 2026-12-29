@@ -1,6 +1,6 @@
 # Builder teams
 
-Status: approved by the owner's prompt of 2026-12-29, numbers marked PROPOSED to confirm · Steps 1 and 2 built 2026-12-29, unreviewed · Related: [services](services.md),
+Status: approved by the owner's prompt of 2026-12-29, numbers marked PROPOSED to confirm · Steps 1 to 3 built 2026-12-29, unreviewed · Related: [services](services.md),
 [buildings](buildings.md), [utility-wear](utility-wear.md), [game-modes](game-modes.md)
 
 Design: `docs/plans/builder-teams.md` (owner, 2026-12-28). Numbers: `src/data/builders.json`. Code: `src/engine/builders.ts`, `buildersState.ts`,
@@ -98,3 +98,18 @@ Code: `builders.ts`, `BuilderWork.tsx`, `BuildersPanel.tsx`, `landmarkMesh.ts`. 
 - **When it is done:** a star for each team, a plaque beside it and the names on its card. A team that had 3 stars already gets the gold helmet, which changes nothing else.
 - In Sandbox, and without teams, a landmark stands at once. Landmarks in older cities simply stand.
 - Saved: `speed`, `by`, `byDay` on a building; `left`, `paused` on a landmark; `bonus`, `gold` on a team; `careful`, `day` on the builders.
+
+## 23. Step 3: the pure fun
+Code: `src/fun/` (loaded after the game has started), numbers `src/data/fun.json`, texts `src/fun/en.json`. Tests: `src/fun/crew.test.ts`, `approved-designs.spec.ts`.
+- **Only for show.** The layer reads the teams and never changes them: the counter runs on through a tea break. Only an outfit is saved.
+- **Who is shown:** three workers and a truck at the six sites nearest to the middle of the screen, close to the camera only. The truck drives up, stands at the kerb and leaves.
+- **Poke:** click a worker and they wave, drop the hammer or cheer, and say something. The building's card stays closed. With a tool in hand a click builds, as always.
+- **Turns of half a minute** (PROPOSED): 12 % a tea break, 8 % an oops, 25 % the crew's own joke, the rest work. A crew says at most one thing every 25 seconds by itself.
+- **Tea break:** sandwiches on a beam. Click them and they jump up and work on.
+- **Oops:** a door hung too high, or a sign upside down. Somebody scratches their head and puts it right within 12 seconds. It never starts after 70 % of the work, so it is right in time.
+- **Eight crews:** songs, a tortoise that walks around the site, a measuring rod, Hal's jokes, pyjamas and head torches at night, a scarf on the scaffold and biscuits, bows, a plan
+  held upside down. Each has 3 jokes and 3 closing lines of its own.
+- **Outfits:** pink helmet, pirate hat, dinosaur suit, after 5, 15 and 40 finished jobs of all teams (PROPOSED). Chosen in the Builders panel under "Show all teams". A team with the gold
+  helmet wears a gold star on the chest instead.
+- **Quiet times:** during a fire or disaster everybody only works. With Reduced motion they stand still and only answer a click. No figures while walking or driving.
+- Sound: one short squeak on a click, on the effects volume.

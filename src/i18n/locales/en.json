@@ -4795,8 +4795,8 @@
     "up": "Move up",
     "cancel": "Cancel",
     "idle": "Free",
-    "showIdle": "Show the {n} free teams",
-    "hideIdle": "Hide the free teams",
+    "showIdle": "Show all teams",
+    "hideIdle": "Show only teams at work",
     "does": {
       "build": "Building: {name}, {left} left",
       "upgrade": "Extending: {name}, {left} left",
@@ -4915,6 +4915,14 @@
       "pause": "Pause the work",
       "resume": "Go on with the work",
       "plaque": "A small plaque beside it carries the names of its builders."
+    },
+    "outfit": {
+      "label": "Outfit",
+      "none": "Plain helmet",
+      "pink": "Pink helmet",
+      "pirate": "Pirate hat",
+      "dino": "Dinosaur suit",
+      "next": "New outfits for the teams come after {n} finished jobs."
     }
   }
 }

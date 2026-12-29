@@ -15,6 +15,7 @@ import { weatherEffectsOf, weatherOf, type WeatherId } from '../engine/weather';
 import { emptyMotion } from './buildingModels';
 import { CityMotion, type FootprintBox } from './cityMotion';
 import { CrowdMesh } from './crowdMesh';
+import type { Fun, FunHost, createFun } from '../fun';
 import { SignalMesh } from './signalMesh';
 import { ReachRing, type ReachCell } from './reachRing';
 import { buildRoadMesh } from './roadMesh';
@@ -192,6 +193,8 @@ interface Props extends SceneHandlers {
   onExploreStatus?: (status: ExploreStatus) => void;
   /** Footsteps and the engine (walk-mode.md §6, drive-mode.md §6): the sound to play, by name. */
   onExploreSound?: (name: 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh') => void;
+  /** The fun layer, once it has been loaded. */
+  fun?: { create: typeof createFun; host: FunHost } | null;
   /** The tile under the pointer, or null when it is off the map or over a panel (F3 over a street). */
   pickCellRef?: { current: (() => TileCoord | null) | null };
 }
@@ -636,6 +639,7 @@ export function CityScene(props: Props) {
     // Smoke, turning parts, and the crumble of a demolished building. Low graphics leaves them out.
     const cityMotion = new CityMotion(scene, shadows);
     const crowd = new CrowdMesh(scene, shadows);
+    let fun: Fun | null = null;
     const reachRing = new ReachRing(scene);
     const motionSink = () => (shadows ? emptyMotion() : undefined);
     /** 0 at night to 1 in full day, so smoke is lit like everything else. */
@@ -2457,6 +2461,8 @@ export function CityScene(props: Props) {
           goTo(pin.x, pin.z, Math.max(120, rig.zoom / 2));
           return;
         }
+        // One of the small figures: it answers, and the building behind it stays closed.
+        if (!pin && fun?.click(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height)) return;
         const pinned = pin ? (pin.plantId ? world.utilities.find((record) => record.id === pin.plantId) : world.buildingById(pin.buildingId)) : null;
         const tile = pinned ? pinned.cells[0] : tileAt(event.clientX, event.clientY);
         if (tile) propsRef.current.onTileClick(tile, readMods(event));
@@ -2638,6 +2644,8 @@ export function CityScene(props: Props) {
       },
       /** What is moving besides the traffic (browser tests of the animations). */
       motion: () => ({ ...cityMotion.counts(), people: crowd.count(), reach: reachRing.visible(), sway: swayAmount.value, trees: trunks.count }),
+      /** The small figures (browser tests of the fun layer). */
+      fun: () => fun,
       /** How the grown buildings are drawn: how many, at how many triangles (tests and measurements). */
       models: () => cityModels.stats(),
       camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
@@ -2765,6 +2773,18 @@ export function CityScene(props: Props) {
         },
       });
       if (people) needsDraw = true;
+      const wanted = propsRef.current.fun;
+      if (!fun && wanted) fun = wanted.create(world, wanted.host, scene, mount, shadows);
+      const box = renderer.domElement;
+      if (fun?.update({
+        dt, time: (now - sceneStart) / 1000, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom,
+        minute: propsRef.current.clock.minute, motion: !propsRef.current.reducedMotion, on: !explore, camera, width: box.clientWidth, height: box.clientHeight,
+        place: (x, z, out) => {
+          const sx = x * world.cellMeters - half;
+          const sz = z * world.cellMeters - half;
+          out.set(sx, groundAtScene(sx, sz) + 0.12, sz);
+        },
+      })) needsDraw = true;
       const flash = propsRef.current.reachFlash ?? null;
       if (flash !== reachShown) {
         reachShown = flash;
@@ -2981,6 +3001,7 @@ export function CityScene(props: Props) {
       cityMotion.dispose();
       cityModels.dispose();
       crowd.dispose();
+      fun?.dispose();
       reachRing.dispose();
       pinLayer.dispose();
       siteLayer.dispose();

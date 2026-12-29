@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'poke' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -64,6 +64,13 @@ export const EFFECTS: Record<EffectName, Effect> = {
     ],
   },
   // Walk mode's footsteps, one tick per stride and a softer one on grass (walk-mode.md §6, "per surface").
+  // A small figure is clicked: a short, silly squeak.
+  poke: {
+    tones: [
+      { type: 'triangle', from: 520, to: 880, at: 0, length: 0.07, gain: 0.05 },
+      { type: 'triangle', from: 880, to: 700, at: 0.08, length: 0.08, gain: 0.04 },
+    ],
+  },
   stepRoad: {
     tones: [{ type: 'square', from: 180, to: 120, at: 0, length: 0.04, gain: 0.025 }],
   },
@@ -99,6 +106,7 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   error: 250,
   shutter: 200,
   built: 900,
+  poke: 150,
   stepRoad: 120,
   stepGrass: 120,
   engineLow: 100,

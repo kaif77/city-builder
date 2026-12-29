@@ -25,6 +25,8 @@
   "leastTime": 0.3333333333,
   "careful": { "landValue": 1, "radiusTiles": 3, "most": 3, "wear": 0.75 },
   "_careful": "PROPOSED: +1 within 3 tiles, at most +3 on any spot however many careful buildings stand there.",
+  "outfits": [{ "id": "pink", "jobs": 5 }, { "id": "pirate", "jobs": 15 }, { "id": "dino", "jobs": 40 }],
+  "_outfits": "PROPOSED: unlocked by the jobs all teams together have finished. Only for looks.",
   "project": { "teams": 3, "days": 10, "stages": 4, "cityTeams": 8 },
   "teams": ["earlyBirds", "slowSteady", "perfectionists", "halsCrew", "nightOwls", "grandmas", "dramaClub", "newKids"]
 }

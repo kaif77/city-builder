@@ -7377,3 +7377,24 @@ button.demand-bar[aria-expanded='true'] {
 .tip-side.bad {
   color: #a8371f;
 }
+
+/* What a small figure on the map says. */
+.fun-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  max-width: min(240px, calc(100vw - 16px));
+  width: max-content;
+  padding: 0.35rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+}
+.fun-bubble[hidden] {
+  display: none;
+}

@@ -1,6 +1,6 @@
 import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
 import { DecisionCard } from './DecisionCard';
-import { BUILDERS, buildersOn, advanceBuilders, advanceProjects, pauseProject, renameTeam, secondTeam, speedCommand, teamNameKey, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
+import { BUILDERS, dressTeam, buildersOn, advanceBuilders, advanceProjects, pauseProject, renameTeam, secondTeam, speedCommand, teamNameKey, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
 import { BuildersPanel } from './BuildersPanel';
 import { BuilderWork } from './BuilderWork';
 import { advanceWear, conditionOf, daysToNext, needRepair, repairAllPrice, repairCommand, repairPrice, replaceCommand, replaceOptions, workloadOf, type ReplaceOption } from '../engine/wear';
@@ -610,6 +610,20 @@ export function GameScreen({
   testPlay = false,
 }: Props) {
   const { t, i18n } = useTranslation();
+  // The small figures that only make people smile come after the game itself has started.
+  const [fun, setFun] = useState<{ create: typeof import('../fun').createFun; host: import('../fun').FunHost } | null>(null);
+  useEffect(() => {
+    let here = true;
+    void import('../fun')
+      .then((layer) => {
+        layer.addFunTexts(i18n);
+        if (here) setFun({ create: layer.createFun, host: { t: (key, vars) => i18n.t(key, vars), sound: (name) => audio.effect(name) } });
+      })
+      .catch(() => undefined);
+    return () => {
+      here = false;
+    };
+  }, [i18n]);
   const topbarRef = useRef<HTMLElement>(null);
   useTopbarHeight(topbarRef);
   const busRef = useRef<CommandBus>(new CommandBus(MAX_UNDO_STEPS));
@@ -6428,6 +6442,7 @@ export function GameScreen({
         exploreCommand={exploreCommandRef}
         onExploreStatus={handleExploreStatus}
         onExploreSound={(name) => audio.effect(name)}
+        fun={fun}
         pickCellRef={pickCellRef}
         elevation={elevation}
         homeSignal={homeSignal}
@@ -7081,6 +7096,9 @@ export function GameScreen({
             const done = renameTeam(world, id, name, others);
             if (done) setRevision((value) => value + 1);
             return done;
+          }}
+          onDress={(id, outfit) => {
+            if (dressTeam(world, id, outfit)) setRevision((value) => value + 1);
           }}
           onCareful={(careful) => {
             world.builders.careful = careful;

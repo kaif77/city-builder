@@ -24,6 +24,8 @@
   gold helmet. Spec §22. Tests: `buildersChoices.test.ts` (21), browser at 1440 and 375 px.
   **Fixed, my own fault from part 2:** on a 1280-pixel laptop the longer date made the top bar two lines high and the headlines covered the map's top edge. 20 browser tests failed because
   of it; they pass again, and a new test keeps the bar on one line in a rich city too.
+- **Part 7, builder teams, the pure fun: built.** Workers and trucks at the sites, poking, tea breaks, oops moments, 8 crews with their own jokes, outfits. Spec §23.
+  Tests: `src/fun/crew.test.ts` (15), browser at 1440 and 375 px.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

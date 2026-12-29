@@ -64,6 +64,10 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 6 | What does an unfinished landmark bring? | Nothing: no approval, land value, visitors or tour bus. | It is a building site. | `landmarks.ts → standing` |
 | 6 | Do all five landmarks count as big projects? | Yes, the small monument too. | The plan says "a landmark". It now needs 8 teams, so about 10,000 residents, or 1,000 with a yard. | `builders.json → project` |
 | 6 | "Day 1" in the top bar | Hidden between 901 and 1360 pixels width; it is in the date's tooltip. | With the date from part 2 the bar took two lines on a small laptop and covered the map's top edge. | `styles.css`, "The date and the calendar" |
+| 7 | Where do the figures and jokes live? | In their own part of the program (`src/fun/`), loaded after the start, with their own text file. | The first download stays small, and the cat, the goat and the surprises can use the same figures and speech bubbles. | `src/fun/` |
+| 7 | How often do things happen? | See `fun.json`: a tea break about once in 4 minutes at a site, an oops once in 6. | "Rare enough to stay funny." | `fun.json → crew` |
+| 7 | Which finished jobs unlock outfits? | 5, 15 and 40, all teams together. | The first after a few minutes, the last in a small town. | `builders.json → outfits` |
+| 7 | Also on Low graphics? | Yes. | Everything together is two drawing steps. | `CityScene.tsx` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 

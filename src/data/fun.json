@@ -1,0 +1,25 @@
+{
+  "_note": "Pure fun, only for show (docs/specs/builder-teams.md §23). Nothing here changes a rule, a price or a speed. Times are real seconds.",
+  "maxZoom": 330,
+  "farScale": 1.9,
+  "maxShapes": 1400,
+  "bubble": { "seconds": 4.5, "gapSeconds": 25, "most": 2 },
+  "clickPixels": 16,
+  "crew": {
+    "sites": 6,
+    "radiusCells": 45,
+    "workers": 3,
+    "lookEverySeconds": 0.5,
+    "slotSeconds": 30,
+    "actFrom": 4,
+    "actTo": 18,
+    "teaChance": 0.12,
+    "oopsChance": 0.08,
+    "quirkChance": 0.25,
+    "oopsUntilDone": 0.7,
+    "truckSeconds": 3,
+    "partySeconds": 6,
+    "jumpSeconds": 5,
+    "reactSeconds": 3
+  }
+}
