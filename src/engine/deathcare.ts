@@ -1,3 +1,5 @@
+import { ideaCommand } from './buildingIdeas';
+import type { Command } from './commands';
 import { findByBuilding, findById } from './lookup';
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
@@ -15,7 +17,7 @@ import { CELL_METERS, type TerrainWorld } from './world';
  *
  * People pass away at a yearly rate spread over the days. A body waits at the home it came from
  * until a cemetery or crematorium covering that home collects it: a cemetery spends one of its
- * 3,000 plots, a crematorium uses its daily 40. A cemetery that fills up stops accepting, and a
+ * spaces (20 at first, one more every 5 days), a crematorium uses its daily 40. A cemetery that fills up stops accepting, and a
  * player can close one so it becomes a quiet memorial park. Three days with a body nobody collects
  * costs the building 15 happiness, read as an approval complaint and never stored.
  *
@@ -146,14 +148,61 @@ function activeCemeteries(world: TerrainWorld): ServiceRecord[] {
 export function cemeteryFull(record: ServiceRecord): boolean {
   const card = serviceCard(record.cardId);
   if (!card || card.id !== 'cemetery') return false;
-  return (record.plotsUsed ?? 0) >= card.capacity;
+  return (record.plotsUsed ?? 0) >= (record.spaces ?? card.capacity);
 }
 
 /** Plots used and offered by one cemetery. */
 export function cemeteryPlots(record: ServiceRecord): { used: number; capacity: number } {
   const card = serviceCard(record.cardId);
-  const capacity = card && card.id === 'cemetery' ? card.capacity : 0;
+  const capacity = card && card.id === 'cemetery' ? (record.spaces ?? card.capacity) : 0;
   return { used: clamp(record.plotsUsed ?? 0, 0, capacity), capacity };
+}
+
+/** The standing cemeteries gain a space every few days. */
+function openSpaces(world: TerrainWorld, days: number): void {
+  for (const record of activeCemeteries(world)) {
+    if (record.daysLeft > 0) continue;
+    record.spaceDays = (record.spaceDays ?? 0) + days;
+    const more = Math.floor(record.spaceDays / DEATHCARE.spaceEveryDays + 1e-9);
+    if (more <= 0) continue;
+    record.spaceDays -= more * DEATHCARE.spaceEveryDays;
+    record.spaces = (record.spaces ?? serviceCard(record.cardId)!.capacity) + more;
+  }
+}
+
+export interface CemeteryOutlook {
+  /** Cemeteries that stand and still take people. */
+  yards: ServiceRecord[];
+  free: number;
+  /** Days until all are full at today's pace; null when the new spaces keep up or a crematorium helps. */
+  daysLeft: number | null;
+  /** A crematorium works, so nobody has to wait. */
+  relieved: boolean;
+}
+
+/** How long the cemeteries last (building-ideas.md). */
+export function cemeteryOutlook(world: TerrainWorld): CemeteryOutlook {
+  const yards = activeCemeteries(world).filter((record) => record.daysLeft <= 0);
+  const free = yards.reduce((sum, record) => sum + Math.max(0, cemeteryPlots(record).capacity - (record.plotsUsed ?? 0)), 0);
+  const relieved = world.services.some((record) => record.cardId === 'crematorium' && record.daysLeft <= 0 && !record.switchedOff);
+  const net = (world.population * DEATHCARE.deathsPerYear) / 365 - yards.length / DEATHCARE.spaceEveryDays;
+  return { yards, free, daysLeft: relieved || net <= 1e-9 ? null : Math.ceil(free / net), relieved };
+}
+
+/** Days until this cemetery's next space. */
+export const nextSpaceIn = (record: ServiceRecord): number => Math.max(1, Math.ceil(DEATHCARE.spaceEveryDays - (record.spaceDays ?? 0)));
+
+export const canExtendCemetery = (world: TerrainWorld, record: ServiceRecord): boolean =>
+  record.cardId === 'cemetery' && !record.closedAsPark && record.daysLeft <= 0 && (world.treasury === null || (record.extended ?? 0) < DEATHCARE.extendTimes);
+/** More ground for one cemetery. It can be undone until somebody lies there. */
+export function extendCemeteryCommand(world: TerrainWorld, record: ServiceRecord): Command | null {
+  if (!canExtendCemetery(world, record)) return null;
+  const add = (times: 1 | -1) => {
+    record.spaces = (record.spaces ?? serviceCard(record.cardId)!.capacity) + times * DEATHCARE.extendSpaces;
+    record.extended = (record.extended ?? 0) + times;
+    world.touchServices();
+  };
+  return ideaCommand(world, 'cmd.extendCemetery', world.treasury === null ? 0 : DEATHCARE.extendCost, () => add(1), () => add(-1), () => cemeteryPlots(record).capacity - (record.plotsUsed ?? 0) >= DEATHCARE.extendSpaces);
 }
 
 /**
@@ -180,6 +229,7 @@ export function advanceDeathcareDays(
 ): DeathcareEvents {
   const events: DeathcareEvents = { died: 0, collected: 0, uncollected: [] };
   if (!Number.isFinite(days) || days <= 0) return events;
+  openSpaces(world, days);
 
   const homes = world.buildings.filter(
     (building) => building.state === 'built' && building.typeId === 'homes' && building.residents > 0,

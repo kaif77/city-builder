@@ -1,3 +1,6 @@
+import ideas from '../data/buildingIdeas.json';
+import { applySavedStore } from './buildingIdeas';
+import { decisionFactor, decisionKey } from './decisionEffects';
 import { oldSaveWear, wearOutput } from './wear';
 import { levelRubbish, plannedRubbish, rubbishCareRuns } from './growingCare';
 import buildingData from '../data/buildings.json';
@@ -105,6 +108,8 @@ export interface UtilityRecord extends BuiltWith {
   stored: number;
   /** Days of wear since it was new or repaired (wear.ts); a missing one is new. */
   wear?: number;
+  /** A power store beside the plant (buildingIdeas.ts): MWh in it, and what it gives this hour. */
+  store?: { charge: number; giving: number };
   /** A repair the builders are working on (builders.ts). */
   work?: Work;
 }
@@ -715,6 +720,7 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
   const share = fundingShare(world.economy?.funding, 'utilities');
   // Seasons & weather (§2): the sun and the wind scale a plant's output. A clear day is × 1.
   const weather = weatherEffectsOf(weatherOf(world));
+  const drought = categoryId === 'water' ? decisionFactor(world, 'waterMade') : 1;
   const out: SourceEntry[] = [];
   for (const record of world.utilities) {
     if (record.categoryId !== categoryId) continue;
@@ -723,7 +729,7 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
     if (!card) continue;
     // Every other plant is unaffected, so an old city reads exactly as it did.
     const natural = card.look === 'turbine' ? weather.wind : card.look === 'solar' ? weather.solar : 1;
-    out.push({ record, card, output: card.output * share * natural * wearOutput(record) });
+    out.push({ record, card, output: card.output * share * natural * drought * wearOutput(record) + (record.store?.giving ?? 0) });
   }
   return out;
 }
@@ -747,6 +753,11 @@ function powerUnderSky(world: TerrainWorld, sky: { wind: number; solar: number }
     if (!card) return sum;
     return sum + card.output * wearOutput(record) * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
   }, 0);
+}
+
+/** What the power stores can give for a whole day with what is in them now. */
+function storeHelp(world: TerrainWorld): number {
+  return world.utilities.reduce((sum, { store, state, cardId }) => (store && state === 'running' ? sum + Math.min(store.charge / 24, (CARD_BY_ID.get(cardId)?.output ?? 0) * ideas.powerStore.giveShare) : sum), 0);
 }
 
 export interface PowerForecast {
@@ -773,7 +784,7 @@ export function powerUnderWeather(world: TerrainWorld, next: WeatherState): Powe
   const sky = weatherEffectsOf(next);
   const today = weatherEffectsOf(weatherOf(world));
   const needNow = solveUtilities(world).power.demand;
-  return { weather: next.state, needNow, need: (needNow / today.heating) * sky.heating, made: powerUnderSky(world, sky), colder: sky.heating > today.heating };
+  return { weather: next.state, needNow, need: (needNow / today.heating) * sky.heating, made: powerUnderSky(world, sky) + storeHelp(world), colder: sky.heating > today.heating };
 }
 
 /** Isolation among conductor cells: roads always conduct; power lines conduct only for power. */
@@ -1016,7 +1027,8 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
   let supply = 0;
   for (const value of supplyByRoot.values()) supply += value;
   // §19: snow adds a heating load, so every power consumer asks for 10 % more while it lies.
-  const heating = categoryId === 'power' ? weatherEffectsOf(weatherOf(world)).heating : 1;
+  // People who save water in a dry summer ask for less.
+  const heating = categoryId === 'power' ? weatherEffectsOf(weatherOf(world)).heating : decisionFactor(world, 'waterUse');
   let demand = 0;
   for (const entry of entries) demand += demandPowerOrWater(entry.building, categoryId) * heating;
 
@@ -1224,7 +1236,7 @@ export function solveUtilities(world: TerrainWorld): UtilityReport {
   // The weather is part of the key: solar and wind output and the snow heating load change with it,
   // and nothing else in this key moves when the sky does.
   const sky = weatherOf(world);
-  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}:${sky.state}:${sky.season}:${sky.cosmetic ? 'look' : 'effect'}`;
+  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}:${sky.state}:${sky.season}:${sky.cosmetic ? 'look' : 'effect'}:${decisionKey(world)}`;
   if (cache && cache.world === world && cache.key === key) return cache.report;
 
   const power = solveKind(world, 'power');
@@ -1701,6 +1713,7 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
       stored: Number.isFinite(Number(item.stored)) ? Number(item.stored) : 0,
     };
     record.wear = Number.isFinite(Number(item.wear ?? NaN)) ? Math.max(0, Number(item.wear)) : oldSaveWear(record.id);
+    applySavedStore(item.store, record);
     Object.assign(record, savedBuiltWith(item));
     const work = savedWork(item.work);
     if (work && state !== 'constructing') record.work = work;

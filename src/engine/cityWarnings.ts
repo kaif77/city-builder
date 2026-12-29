@@ -12,13 +12,15 @@ import { LEVEL_RULES } from './levels';
 import type { Sentence } from './lotReason';
 import { roadType } from './roads';
 import { carTypeAt } from './roadWalk';
-import type { ServiceId } from './services';
+import { serviceCard, type ServiceId } from './services';
+import { fullSchools } from './buildingIdeas';
+import { cemeteryOutlook, DEATHCARE, nextSpaceIn } from './deathcare';
 import { trafficReport } from './traffic';
 import { powerAhead, rubbishAhead, solveUtilities, type UtilityCategoryId } from './utilities';
 import { FORECAST, weatherEffectsOf, weatherOf } from './weather';
 import type { TerrainWorld, TileCoord } from './world';
 
-export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'buildersBusy' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | NeedWarningId;
+export type WarningId = 'noPower' | 'noWater' | 'noSewage' | 'fire' | 'moneyLow' | 'approvalDrop' | 'emptying' | 'plantNoRoad' | 'coldTomorrow' | 'roadNearFull' | 'roadFilling' | 'slowGrowth' | 'decision' | 'buildersBusy' | 'plantBroken' | 'plantPoor' | 'tallFire' | 'rubbishFull' | 'cemeteryFull' | 'cemeteryLow' | 'schoolFull' | NeedWarningId;
 /** One warning for each thing people ask for, `needSchool` for `school`. */
 export type NeedWarningId = `need${Capitalize<NeedId>}`;
 
@@ -31,7 +33,7 @@ export interface CityWarning extends Sentence {
   /** Every place it is true for, when there are several: the Show button steps through them. */
   spots?: TileCoord[];
   /** The panel where it is fixed. */
-  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'decision' } | { panel: 'builders' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
+  fix: { panel: 'utilities'; tab: UtilityCategoryId } | { panel: 'services'; tab: ServiceId } | { panel: 'transport' } | { panel: 'plant'; id: string } | { panel: 'service'; id: string } | { panel: 'decision' } | { panel: 'builders' } | { panel: 'roads' } | { panel: 'layers'; layer: 'traffic' } | { panel: 'budget' } | { panel: 'zones' } | { panel: 'approval' } | null;
 }
 
 const ROAD = trafficData.warning;
@@ -266,6 +268,22 @@ function careWarnings(world: TerrainWorld): CityWarning[] {
   return list;
 }
 
+/** What a building's own idea has to say in time (building-ideas.md). */
+function ideaWarnings(world: TerrainWorld): CityWarning[] {
+  const list: CityWarning[] = [];
+  const { yards, free, daysLeft, relieved } = cemeteryOutlook(world);
+  if (yards.length > 0 && !relieved && free <= DEATHCARE.warnAt) {
+    const place = { spot: middleOf(yards[0]), spots: placesOf(yards), fix: { panel: 'service' as const, id: yards[0].id } };
+    if (free === 0) list.push({ id: 'cemeteryFull', level: 'now', key: 'warn.cemeteryFull', vars: { days: Math.min(...yards.map(nextSpaceIn)) }, ...place });
+    else list.push({ id: 'cemeteryLow', level: 'soon', key: daysLeft === null ? 'warn.cemeteryLow.keeps' : 'warn.cemeteryLow.days', vars: { free, n: daysLeft ?? 0 }, ...place });
+  }
+  const schools = fullSchools(world);
+  if (schools.length > 0) {
+    list.push({ id: 'schoolFull', level: 'soon', key: schools.length === 1 ? 'warn.schoolFull.one' : 'warn.schoolFull.many', vars: { n: schools.length }, names: { name: serviceCard(schools[0].cardId)!.nameKey }, spot: middleOf(schools[0]), spots: placesOf(schools), fix: { panel: 'service', id: schools[0].id } });
+  }
+  return list;
+}
+
 /** People move in slower than they could, and why. */
 function growthWarning(world: TerrainWorld): CityWarning | null {
   const line = growthSentence(world);
@@ -279,12 +297,14 @@ function growthWarning(world: TerrainWorld): CityWarning | null {
 export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySet<WarningId> = new Set()): CityWarning[] {
   if (world.meta.mode === 'sandbox' && world.buildings.length === 0) return [];
   const busyRoad = roadWarning(world, shown.has('roadNearFull'));
+  const ideas = ideaWarnings(world);
   return [
     fireWarning(world),
     // The cause before what follows from it: a broken plant first, then the dark buildings.
     ...wearWarnings(world).filter((item) => item.level === 'now'),
     ...missingWarnings(world),
     plantWarning(world),
+    ...ideas.filter((item) => item.level === 'now'),
     moneyWarning(world),
     decisionWarning(world),
     buildersWarning(world),
@@ -293,6 +313,7 @@ export function cityWarnings(world: TerrainWorld, day: number, shown: ReadonlySe
     powerWarning(world, day),
     busyRoad ?? roadForecast(world),
     ...wearWarnings(world).filter((item) => item.level === 'soon'),
+    ...ideas.filter((item) => item.level === 'soon'),
     ...careWarnings(world),
     growthWarning(world),
     ...needWarnings(world),

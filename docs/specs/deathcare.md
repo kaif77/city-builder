@@ -8,6 +8,8 @@ Cemeteries and crematoria respectfully handle residents who pass away. Without t
 ## 2. Core functionality
 
 **Changed 2026-12-28 (play-test 20k, owner's answers):** a cemetery covers 10,000 people; its 3,000 plots are how many it can bury.
+
+**Changed 2026-12-29 (owner's design of 2026-12-28, "Each building gets its own idea"):** the 3,000 plots are replaced. A cemetery starts with 20 spaces and gains one every 5 days. Rules: `building-ideas.md`.
 - **Approved 2026-12-28, not built yet:** a cemetery has 20 spaces and gains one every 5 days, with a warning when space runs short. Rules: `docs/DECISIONS.md`, "Each building gets its own idea, cemetery first".
 - **Approved 2026-12-28, not built yet:** a cemetery serves about 10,000 people, and residents ask for one from 2,000 residents. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
 - Deaths per year from seniors (`population.deathRate`).
@@ -70,7 +72,7 @@ Status approved 2026-11-17 (owner, as written). Owner sign-off ☑ 2026-11-17.
 
 | Building | Capacity | Cost | Upkeep | Unlock |
 | --- | --- | --- | --- | --- |
-| Cemetery | 3,000 plots | 6,000 | 40 | 1,000 res |
+| Cemetery | 20 spaces, one more every 5 days | 6,000 | 40 | 1,000 res |
 | Crematorium | 40/day | 15,000 | 120 | 4,000 res |
 
 ## 20. Lifecycle

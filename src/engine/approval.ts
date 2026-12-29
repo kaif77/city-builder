@@ -1,3 +1,4 @@
+import { decisionKey, joyFor } from './decisionEffects';
 import { decisionApproval } from './decisions';
 import { neighbourhoodMood } from './neighbourhoods';
 import balance from '../data/balance.json';
@@ -256,7 +257,7 @@ function buildingHappinessWithGrid(
   // What people have asked for and still go without. Never on top of the line that already says the same.
   reasons.needs = needsPenalty(world, reasons);
   // What the player decided, and what this neighbourhood wants (city-decisions.md): both can be a plus.
-  reasons.decisions = decisionApproval(world);
+  reasons.decisions = decisionApproval(world) + joyFor(world, building);
   reasons.district = neighbourhoodMood(world, building);
   // Good ground is worth real points, and a long drive to work costs them (P-7.5).
   reasons.landValue = landValueLift(world, building);
@@ -349,6 +350,7 @@ function cacheKey(world: TerrainWorld): string {
     world.wreckedCells.size,
     needsKey(world),
     decisionApproval(world),
+    decisionKey(world),
     world.serviceRevision,
   ].join(':');
 }

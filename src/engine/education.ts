@@ -1,3 +1,4 @@
+import ideas from '../data/buildingIdeas.json';
 import { findByBuilding, findById } from './lookup';
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
@@ -259,6 +260,9 @@ export function advanceEducationDays(
 
   const coverage = educationCoverage(world);
   const speed = EDUCATION.library.speed;
+  const crowded = new Set(world.services.filter((item) => item.bigClasses).map((item) => item.id));
+  /** Bigger classes learn more slowly, unless a school with small ones has a place too. */
+  const pace = (level: number, home: string) => (crowded.size > 0 && (coverage.reports[level]?.coveredBy[home] ?? []).every((id) => crowded.has(id)) ? ideas.biggerClasses.speed : 1);
 
   for (const record of world.education) {
     const building = findById(world.buildings, record.buildingId);
@@ -270,7 +274,7 @@ export function advanceEducationDays(
         continue;
       }
       // A pupil with no place at its own level does not move: it waits for a school (§4).
-      if (coverage.served[level].has(record.buildingId)) record.progress[level] += days * fast;
+      if (coverage.served[level].has(record.buildingId)) record.progress[level] += days * fast * pace(level, record.buildingId);
       const term = termDaysOf(level, world.meta.mode);
       if (record.progress[level] + 1e-9 < term) continue;
       const count = record.at[level];

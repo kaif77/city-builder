@@ -302,7 +302,7 @@
       "d": 4,
       "cost": 6000,
       "upkeep": 40,
-      "capacity": 3000,
+      "capacity": 20,
       "covers": 10000,
       "capacityUnit": "plots",
       "reachMeters": 2000,

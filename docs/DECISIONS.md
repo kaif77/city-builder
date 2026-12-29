@@ -73,6 +73,17 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 8 | How long do animations last? | Building effects under 1 second; floating money 1.5 seconds so it can be read | "Short and calm" | `motion.json`, `life` |
 | 8 | What happens to lights without power? | Kept as it was: dark windows, no flicker | Fast flashing can harm people | `nightLights.ts` |
 | 8 | How often does a big city redraw buildings that finish by themselves? | At most every 2 seconds above 2,000 people; what you build shows at once | It cost a tenth of the frames since builders finish sites all day | `balance.json`, `performance.rebuildEveryMs` |
+| 9 | What do the cemetery's choices cost? | More ground: 2,500 for 15 spaces, at most 3 times. Another cemetery and a crematorium as before | Cheaper than a new one, but not for ever | `balance.json`, `deathcare` |
+| 9 | What happens to a cemetery from an older save that holds more than 20? | It gets 20 free spaces on top of what it holds | It must not complain the moment the city loads | `balance.json`, `deathcare.oldSaveSpare` |
+| 9 | Does a crematorium stop the warning? | Yes. It takes over when the cemeteries are full | Then nobody has to wait | `cityWarnings.ts` |
+| 9 | Power for snowy days: a building or an add-on? | An add-on on any power plant: 30 % of its price, gives up to 40 % of its output for about 48 hours, fills with spare power | The power tab already has its 5 buildings | `buildingIdeas.json`, `powerStore` |
+| 9 | Bigger classes: how much? | 30 % more places, every school year a third longer, 10 % of the school's price once, back for free | Cheap but slower, as designed | `buildingIdeas.json`, `biggerClasses` |
+| 9 | How do the other ideas appear? | As six new questions in "People ask you to decide", so never all at once, and only in their season or when it applies. No answer changes nothing but the usual small no | The design asks for "now and then, never all at once" | `decisions.json` |
+| 9 | Safety visits: which district? | The streets around the building most likely to burn, whether or not you painted a district | Many cities have no painted districts | `decisions.ts`, `placeFor` |
+| 9 | What does a full landfill become? | A town square on the same ground for 40 % of its price | Same size, 3 by 3 | `buildingIdeas.json`, `landfillPark` |
+| 9 | The texts of all questions load after the start | They moved out of the main language file, which has a 200 KB limit | The limit stays as it is | `src/fun/decisions.en.json` |
+| 9 | Built for current browsers only (es2022) | Yes: Safari 16.4 and newer, Chrome and Edge 94, Firefox 93 | A smaller download, the 0.80 MB limit stays | `vite.config.ts` |
+| 9 | A click on a small worker seen from far away | Goes to the building; the worker answers only when it is big enough on screen | On a phone the workers took the clicks meant for the site | `fun.json`, `clickMeters` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
@@ -267,7 +278,7 @@ graphics and Reduced motion; loading a city must not replay them all; and the fr
 - Vehicles in group 2 are for show. They must not change when a fire is reached or how full a service is.
 - Check what `docs/specs/buildings.md` §6 already asks for and what of it is built, before adding anything.
 
-## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, NOT built)
+## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, built 2026-12-29 as part 9)
 
 Owner idea: a cemetery has limited space, new space comes with time, and the player is told when it runs short. The owner asked for one
 idea of its own for every kind of building. No code changed yet.

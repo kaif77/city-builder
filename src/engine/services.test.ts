@@ -136,7 +136,7 @@ describe('the service table matches the approved specs (P-6.1)', () => {
       ['volunteerFireHouse', 20000, 1000, 5000, 50, 0],
       ['fireStation', 80000, 2000, 10000, 120, 1000],
       ['fireHQ', 160000, 3000, 25000, 260, 6000],
-      ['cemetery', 3000, 2000, 6000, 40, 1000],
+      ['cemetery', 20, 2000, 6000, 40, 1000],
       ['crematorium', 40, 3000, 15000, 120, 4000],
       ['pocketPark', 1200, 300, 800, 4, 0],
       ['park', 4800, 500, 3000, 12, 0],
@@ -383,7 +383,7 @@ describe('one honest count of people (play-test 20k: 37, 51, 89, 91, 110, 118)',
 
   it('counts the people a cemetery and a crematorium look after, not their plots or cremations a day', () => {
     expect(capacityOf(serviceCard('cemetery')!)).toBe(10000);
-    expect(serviceCard('cemetery')!.capacity).toBe(3000);
+    expect(serviceCard('cemetery')!.capacity).toBe(20);
     expect(capacityOf(serviceCard('crematorium')!)).toBe(30000);
     expect(serviceCard('crematorium')!.capacity).toBe(40);
   });

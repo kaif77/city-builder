@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import en from '../i18n/locales/en.json';
+import questions from '../fun/decisions.en.json';
 import { captureSave } from '../save/worldState';
 import { flatWorld } from '../test/worlds';
 import { approvalReport } from './approval';
@@ -163,7 +163,7 @@ describe('the answer', () => {
   });
 
   it('every question, answer and result has words', () => {
-    const words = en.decision as unknown as Record<string, Record<string, unknown>>;
+    const words = questions as unknown as Record<string, Record<string, unknown>>;
     for (const def of DECISIONS) {
       expect(words[def.id].title && words[def.id].ask).toBeTruthy();
       for (const option of def.options) {

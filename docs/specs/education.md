@@ -88,3 +88,6 @@ Teachers as citizens.
 
 ## Open questions
 1. ~~Term lengths?~~ Settled 2026-11-18 (owner): school 30 game days, university 60.
+
+
+**Changed 2026-12-29 (owner's design of 2026-12-28):** a full school can have bigger classes: more places, longer school years. Rules: `building-ideas.md`.

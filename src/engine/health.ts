@@ -1,3 +1,4 @@
+import { decisionFactor } from './decisionEffects';
 import { findByBuilding } from './lookup';
 import balance from '../data/balance.json';
 import pollutionData from '../data/pollution.json';
@@ -105,6 +106,7 @@ export function sickShareOf(world: TerrainWorld, building: BuildingRecord, conte
   let share = causes.base + causes.smoke + causes.dirtyWater + causes.age + causes.garbage;
   if (world.meta.mode === 'tough') share *= HEALTH.modes.tough;
   if (context.covered.has(building.id)) share *= HEALTH.treatedShare;
+  share *= decisionFactor(world, 'ill');
   return clamp(share, 0, HEALTH.maxShare);
 }
 

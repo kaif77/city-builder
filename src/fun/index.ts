@@ -5,6 +5,7 @@ import type { TerrainWorld } from '../engine/world';
 import { isCalm } from './crew';
 import type { Act } from './crew';
 import { Crews } from './crews';
+import questions from './decisions.en.json';
 import texts from './en.json';
 import { Life, type TripKind } from './life';
 import { Stage } from './stage';
@@ -51,7 +52,7 @@ export interface FunFrame extends FunView {
 export type Fun = ReturnType<typeof createFun>;
 
 export function addFunTexts(i18n: I18n): void {
-  if (!i18n.exists('fun.crew.poke.1')) i18n.addResourceBundle('en', 'translation', texts, true, false);
+  if (!i18n.exists('fun.crew.poke.1')) i18n.addResourceBundle('en', 'translation', { ...texts, decision: questions }, true, false);
 }
 
 export function createFun(world: TerrainWorld, host: FunHost, scene: THREE.Scene, mount: HTMLElement, shadows: boolean) {

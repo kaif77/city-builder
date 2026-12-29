@@ -256,7 +256,7 @@ describe('what is coming', () => {
     expect(comingUp(world, 1)[0]).toMatchObject({ day: 93, date: { dayOfMonth: 1, month: 6 }, line: { key: 'calendar.coming.season.summer' } });
     world.economy.loans = [{ id: 'l1', sizeId: 'small', principal: 1000, interestPct: 5, termDays: 20, daysLeft: 12, remaining: 630, interestPaid: 0, takenDay: 1 } as never];
     world.population = 20_000;
-    world.services = [{ id: 's1', cardId: 'cemetery', x0: 1, z0: 1, x1: 2, z1: 2, daysLeft: 0, plotsUsed: 2980 } as never];
+    world.services = [{ id: 's1', cardId: 'cemetery', x0: 1, z0: 1, x1: 2, z1: 2, daysLeft: 0, plotsUsed: 10 } as never];
     const rows = comingUp(world, 1);
     expect(rows.map((row) => row.id)).toContain('loan-l1');
     expect(rows.find((row) => row.id === 'loan-l1')!.day).toBe(13);

@@ -13,6 +13,7 @@
  *
  * Stops and lines are saved with the city (version 20). Nothing here writes to the render or the UI.
  */
+import { decisionFactor, decisionKey } from './decisionEffects';
 import { redoCheck } from './redoCheck';
 import transitData from '../data/transit.json';
 import type { Command } from './commands';
@@ -426,7 +427,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
 
   const people = populationReport(world);
   const runs = headway > 0 ? Math.max(1, Math.round((60 * 24) / (headway * 2))) : 0;
-  const capacity = line.vehicles * BUS_RULES.capacity * Math.min(runs, BUS_RULES.tripsPerVehiclePerDay);
+  const capacity = line.vehicles * BUS_RULES.capacity * Math.min(runs, BUS_RULES.tripsPerVehiclePerDay) * decisionFactor(world, 'seats');
   const catchment = catchmentOf(world, lineStops(world, line));
   // A city with no jobs yet still fills a bus from its residents; once there are jobs the workers
   // are the market, so a bedroom suburb does not out-buy a city with work in it.
@@ -440,7 +441,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
   const running = status === 'active';
   // Free transit (policies.md §19): nobody pays, more people ride, and the fare slider waits meanwhile.
   const free = world.economy.policies.city.includes('freeTransit');
-  const pull = free ? 1 + cityPolicyPercent(world, 'freeTransit', 'transitRidership') / 100 : fareFactor;
+  const pull = decisionFactor(world, 'riders') * (free ? 1 + cityPolicyPercent(world, 'freeTransit', 'transitRidership') / 100 : fareFactor);
   const riders = running ? Math.round(Math.min(demand * pull, capacity)) : 0;
   const cost = line.vehicles * BUS_RULES.vehicleCostPerDay + line.stops.length * BUS_RULES.stopUpkeep;
   const fares = free ? 0 : riders * line.fare;
@@ -471,7 +472,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
 export function transitReport(world: TerrainWorld): TransitReport {
   const state = world.transit;
   if (!state || state.lines.length === 0) return EMPTY;
-  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}|${world.economy.policies.city.includes('freeTransit')}`;
+  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}|${world.economy.policies.city.includes('freeTransit')}|${decisionKey(world)}`;
   if (cached && cached.world === world && cached.key === key) return cached.report;
 
   const people = populationReport(world);

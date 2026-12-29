@@ -157,11 +157,15 @@ export class Stage {
   /** The figure under this point of the screen, nearest first. */
   click(x: number, y: number, camera: THREE.Camera, width: number, height: number): boolean {
     let best: Target | null = null;
-    let near = data.clickPixels;
+    let near = Infinity;
     for (const target of this.targets) {
       const spot = this.onScreen(target, camera, width, height);
-      const away = spot ? Math.hypot(spot.x - x, spot.y - y) : Infinity;
-      if (away < near) {
+      // Seen from far a figure is small, and must not take the click meant for the building behind it.
+      const top = this.onScreen({ ...target, y: target.y + data.clickMeters }, camera, width, height);
+      if (!spot || !top) continue;
+      const reach = Math.min(data.clickPixels, Math.abs(spot.y - top.y));
+      const away = Math.hypot(spot.x - x, spot.y - y);
+      if (away < near && away <= reach) {
         near = away;
         best = target;
       }

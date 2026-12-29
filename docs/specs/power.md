@@ -167,3 +167,6 @@ ground finishes normally, then reads **waiting for a road** and serves nothing u
 never removed, and it starts working by itself the moment the street is there. The game says so twice: a feed
 note when a plant finishes with no road, and a line in the Utilities panel counting how many plants are waiting.
 Owner decision 2026-11-17 (DECISIONS 2026-11-17 build choices, row 5).
+
+
+**Changed 2026-12-29 (owner's design of 2026-12-28):** spare power can be stored, which version 1 left out. A power store is an add-on for one plant. Rules: `building-ideas.md`.

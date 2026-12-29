@@ -1,4 +1,6 @@
 import { advanceDecisions, answerDecision, setDecisionPace } from '../engine/decisions';
+import { advanceStores, canStore, classesCommand, classesPrice, IDEAS, isSchool, landfillFull, landfillParkCommand, landfillParkPrice, storeCommand, storePrice, storeRoom } from '../engine/buildingIdeas';
+import { BuildingIdea } from './BuildingIdea';
 import { DecisionCard } from './DecisionCard';
 import { BUILDERS, dressTeam, buildersOn, advanceBuilders, advanceProjects, pauseProject, renameTeam, secondTeam, speedCommand, teamNameKey, cancelWorkCommand, moveUp, notBegun, setBuilders, siteNote, syncBuilders, teamsOf, type Job } from '../engine/builders';
 import { BuildersPanel } from './BuildersPanel';
@@ -12,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
-import { CommandBus, MAX_UNDO_STEPS } from '../engine/commands';
+import { CommandBus, MAX_UNDO_STEPS, type Command } from '../engine/commands';
 import {
   MINUTES_PER_DAY,
   advanceClock,
@@ -189,7 +191,7 @@ import { smokeReport } from '../engine/smoke';
 import { serviceReasons, type ServiceFix } from '../engine/whoServed';
 import { advanceHealthDays, healthNotes, healthReport } from '../engine/health';
 import { advanceEducationDays, educationCoverage, educationReport, enrolPupils } from '../engine/education';
-import { advanceDeathcareDays, buryAt, closeCemetery, deathcareReport } from '../engine/deathcare';
+import { advanceDeathcareDays, buryAt, canExtendCemetery, cemeteryOutlook, cemeteryPlots, closeCemetery, DEATHCARE, deathcareReport, extendCemeteryCommand, nextSpaceIn } from '../engine/deathcare';
 import { PARK_AREA_TOOL, parkAreaCommand, planParkArea } from '../engine/parks';
 import {
   DECOR_TABS,
@@ -272,6 +274,7 @@ import {
   serviceCard,
   switchService,
   type ServiceId,
+  type ServiceRecord,
 } from '../engine/services';
 import { approvalOf, approvalReport, biggestFall, type ApprovalReasonId } from '../engine/approval';
 import { feedFacts } from '../engine/feedFacts';
@@ -2683,6 +2686,7 @@ export function GameScreen({
     if (hours <= 0 && world.demandNow) return;
     demandHourRef.current = demandHour;
     advanceDemand(world, world.meta.mode, hours);
+    if (advanceStores(world, hours)) setRevision((value) => value + 1);
   }, [demandHour, world]);
 
   // People pass away on the same clock (deathcare.md §2), and a cemetery collects them by road.
@@ -6087,6 +6091,101 @@ export function GameScreen({
       tellNews({ key: 'wear.toast.offer' });
     }
   };
+  /** A choice about one building that may cost money once. */
+  const runIdea = (command: Command | null, price: number, done: string) => {
+    if (!command) {
+      showToast(reasonText('msg.money.notEnough', { cost: price }));
+      return;
+    }
+    busRef.current.execute(command);
+    setBudgetTick((value) => value + 1);
+    afterHistory();
+    showToast(t(`idea.done.${done}`));
+  };
+  const armCard = (tab: ServiceId, cardId: string) => {
+    setInspectId(null);
+    setServiceTab(tab);
+    unfoldPanel('services');
+    if (openPanel !== 'services') chooseCategory('services');
+    setOpenPanel('services');
+    pickServiceCard(cardId);
+  };
+  /** What a service building's card says about its own idea (building-ideas.md). */
+  const serviceIdea = (record: ServiceRecord | undefined) => {
+    if (!record || record.daysLeft > 0) return null;
+    const paid = world.treasury !== null;
+    if (record.cardId === 'cemetery' && !record.closedAsPark) {
+      const { used, capacity } = cemeteryPlots(record);
+      const outlook = cemeteryOutlook(world);
+      const price = paid ? DEATHCARE.extendCost : 0;
+      const may = canExtendCemetery(world, record);
+      return (
+        <BuildingIdea
+          title={t('idea.cemetery.title')}
+          lines={[
+            { key: used >= capacity ? 'idea.cemetery.full' : 'idea.cemetery.free', vars: { free: capacity - used, all: capacity, days: nextSpaceIn(record) } },
+            outlook.relieved ? { key: 'idea.cemetery.relieved' } : outlook.free === 0 ? null : outlook.daysLeft === null ? { key: 'idea.cemetery.keeps' } : { key: 'idea.cemetery.last', vars: { n: outlook.daysLeft } },
+            may ? null : { key: 'idea.cemetery.extended', vars: { n: record.extended ?? 0 } },
+          ]}
+          actions={[
+            ...(may ? [{ id: 'extend', label: t(paid ? 'idea.cemetery.extend' : 'idea.cemetery.extendFree', { n: DEATHCARE.extendSpaces, price: formatMoney(price) }), onClick: () => runIdea(extendCemeteryCommand(world, record), price, 'extend') }] : []),
+            { id: 'another', label: t('idea.cemetery.another'), onClick: () => armCard('deathcare', 'cemetery') },
+            { id: 'crematorium', label: t('idea.cemetery.crematorium'), onClick: () => armCard('deathcare', 'crematorium') },
+          ]}
+        />
+      );
+    }
+    if (isSchool(record)) {
+      const price = classesPrice(world, record);
+      const vars = { n: Math.round((inspection?.load ?? 0) * 100), places: Math.round(IDEAS.biggerClasses.places * 100), slower: Math.round((1 / IDEAS.biggerClasses.speed - 1) * 100) };
+      return (
+        <BuildingIdea
+          title={t('idea.school.title')}
+          lines={[{ key: record.bigClasses ? 'idea.school.big' : 'idea.school.small', vars }]}
+          actions={[
+            record.bigClasses
+              ? { id: 'classes', label: t('idea.school.makeSmall'), onClick: () => runIdea(classesCommand(world, record), 0, 'small') }
+              : { id: 'classes', label: t(paid ? 'idea.school.makeBig' : 'idea.school.makeBigFree', { price: formatMoney(price) }), onClick: () => runIdea(classesCommand(world, record), price, 'big') },
+            { id: 'another', label: t('idea.school.another'), onClick: () => armCard('education', record.cardId) },
+          ]}
+        />
+      );
+    }
+    return null;
+  };
+  /** The same for a plant: a power store, or a park on a full landfill. */
+  const plantIdea = (record: UtilityRecord) => {
+    const paid = world.treasury !== null;
+    if (canStore(record)) {
+      const price = storePrice(world, record);
+      const give = Math.round((storeRoom(record) / IDEAS.powerStore.hoursFull) * 10) / 10;
+      const { store } = record;
+      return (
+        <BuildingIdea
+          title={t('idea.store.title')}
+          lines={[
+            store ? { key: 'idea.store.full', vars: { percent: Math.round((store.charge / storeRoom(record)) * 100), give } } : { key: 'idea.store.none', vars: { give, hours: IDEAS.powerStore.hoursFull } },
+            store && store.giving > 0 ? { key: 'idea.store.giving', vars: { n: Math.round(store.giving * 10) / 10, hours: Math.max(1, Math.round(store.charge / store.giving)) } } : null,
+          ]}
+          actions={store ? [] : [{ id: 'store', label: t(paid ? 'idea.store.build' : 'idea.store.buildFree', { price: formatMoney(price) }), onClick: () => runIdea(storeCommand(world, record), price, 'store') }]}
+        />
+      );
+    }
+    if (landfillFull(record)) {
+      const price = landfillParkPrice(world);
+      return (
+        <BuildingIdea
+          title={t('idea.landfill.title')}
+          lines={[{ key: 'idea.landfill.full' }]}
+          actions={[{ id: 'park', label: t(paid ? 'idea.landfill.make' : 'idea.landfill.makeFree', { price: formatMoney(price) }), onClick: () => {
+            runIdea(landfillParkCommand(world, record, clock.day), price, 'park');
+            setSupplyView(null);
+          } }]}
+        />
+      );
+    }
+    return null;
+  };
   /** The choices about one site, and the names of those who built it. */
   const builderWork = (id: string | undefined) =>
     id ? (
@@ -6356,6 +6455,10 @@ export function GameScreen({
       setInfoTile(null);
       setInspectId(null);
       setOpenPanel('decision');
+      return;
+    }
+    if (item.fix.panel === 'service') {
+      if (world.serviceById(item.fix.id)) openInspector(item.fix.id);
       return;
     }
     if (item.fix.panel === 'plant') {
@@ -7007,6 +7110,7 @@ export function GameScreen({
           notes={viewedBuilding && supplyCard.kind === 'building' ? viewedBuilding.state === 'constructing' ? [siteNote(world, viewedBuilding.id, true)].filter((line) => line !== null) : fireNotes(world, viewedBuilding, besideStreets(world, nearFireStreets(world), viewedBuilding)) : []}
           plantCare={
             viewedPlant && viewedPlant.state !== 'constructing' ? (
+              <>
               <PlantCare
                 condition={conditionOf(viewedPlant)}
                 daysLeft={daysToNext(world, viewedPlant)}
@@ -7026,6 +7130,8 @@ export function GameScreen({
                 }}
                 onReplace={(option) => replacePlant(viewedPlant, option)}
               />
+              {plantIdea(viewedPlant)}
+              </>
             ) : null
           }
           onShowPlant={showPlant}
@@ -7052,7 +7158,7 @@ export function GameScreen({
           landBand={inspectionLandBand}
           sandbox={world.meta.mode === 'sandbox'}
           formatMoney={formatMoney}
-          extra={builderWork(inspection.id)}
+          extra={<>{serviceIdea(world.serviceById(inspection.id))}{builderWork(inspection.id)}</>}
           onEquip={equipInspected}
           onSwitch={() => switchPlacedService(inspection.id)}
           reasons={inspectedReasons}
@@ -7088,6 +7194,7 @@ export function GameScreen({
             showToast(t('decision.thanks'));
             setRevision((value) => value + 1);
           }}
+          onShow={(place) => showPlace({ x: Math.floor(place.x), z: Math.floor(place.z) })}
           onPace={(pace) => {
             setDecisionPace(world, pace);
             if (pace === 'off') setOpenPanel(null);

@@ -1,3 +1,4 @@
+import { fireFactor } from './decisionEffects';
 import { CARE, levelFireRisk } from './growingCare';
 import balance from '../data/balance.json';
 import disasterData from '../data/disasters.json';
@@ -128,6 +129,7 @@ export function fireRiskOf(world: TerrainWorld, building: BuildingRecord, near =
   risk *= levelFireRisk(world, building);
   if (near) risk *= CARE.fire.nearRisk;
   risk *= 1 + policyFireRisk(world) / 100;
+  risk *= fireFactor(world, building);
   if (world.meta.mode === 'tough') risk *= FIRE.modes.tough;
   return Math.max(0, risk);
 }

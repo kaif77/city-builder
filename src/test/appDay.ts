@@ -7,6 +7,7 @@ import { advanceBuildingLevels } from '../engine/levels';
 import { advanceChronicle, chronicleYear } from '../engine/chronicle';
 import { advanceCrimeDays } from '../engine/crime';
 import { advanceDeathcareDays } from '../engine/deathcare';
+import { advanceStores } from '../engine/buildingIdeas';
 import { advanceDemand } from '../engine/demandPace';
 import { advanceDisasterDays } from '../engine/disasters';
 import { advanceDistrictDays } from '../engine/districts';
@@ -75,7 +76,10 @@ export function appDay(world: TerrainWorld, day: number): Record<string, number>
     return state ? state.power && state.water : true;
   };
   // The bars walk with the clock, hour by hour in the game; a whole day here.
-  time('demand', () => advanceDemand(world, world.meta.mode, 24));
+  time('demand', () => {
+    advanceDemand(world, world.meta.mode, 24);
+    advanceStores(world, 24);
+  });
   time('growth', () => growCity(world, 1, { day, mode: world.meta.mode, isActive: active }));
   time('projects', () => advanceProjects(world, 1));
   time('levels', () => advanceBuildingLevels(world, 1, { day, active }));

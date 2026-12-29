@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import data from '../data/motion.json';
+import { eventParks } from '../engine/decisionEffects';
 import { waitsForTeam } from '../engine/builders';
 import { roadPath } from '../engine/roadWalk';
 import { roadBesideCells } from '../engine/services';
@@ -178,8 +179,9 @@ export class Life {
       people -= here;
     };
     if (minute >= RULES.people.parkFrom && minute < RULES.people.parkTo) {
+      const events = new Set(eventParks(world));
       const parks = world.services.filter((item) => item.serviceId === 'parks' && working(item) && !(RULES.people.empty as string[]).includes(item.cardId));
-      for (const park of close(parks, 12)) add(park, 'park', 2 + Math.min(6, (park.x1 - park.x0 + 1) * (park.z1 - park.z0 + 1) * 0.5));
+      for (const park of close(parks, 12)) add(park, 'park', events.has(park.id) ? 16 : 2 + Math.min(6, (park.x1 - park.x0 + 1) * (park.z1 - park.z0 + 1) * 0.5));
     }
     if (minute >= RULES.people.shopFrom && minute < RULES.people.shopTo) {
       for (const shop of close(world.buildings.filter((item) => item.typeId === 'shops' && item.state === 'built'), 16)) add(shop, 'shop', 1 + Math.floor(hash01(seedOf(shop.id)) * 3));

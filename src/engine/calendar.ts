@@ -1,5 +1,5 @@
 import balance from '../data/balance.json';
-import { deathcareReport, deathsFor } from './deathcare';
+import { cemeteryOutlook } from './deathcare';
 import { loansReport } from './loans';
 import type { Sentence } from './lotReason';
 import { scenarioReport } from './scenarios';
@@ -78,15 +78,9 @@ export function comingUp(world: TerrainWorld, day: number): ComingRow[] {
     add(`loan-${loan.id}`, day + loan.daysLeft, { key: 'calendar.coming.loan', vars: { daily: Math.round(loan.daily) }, names: { loan: loan.nameKey } });
   }
 
-  const deaths = deathsFor(world.population, balance.time.daysPerYear, 0).died / balance.time.daysPerYear;
-  const yards = deathcareReport(world).cemeteries.filter((item) => !item.closed);
-  // With a crematorium the plots last longer by an amount the game cannot know, so no date is given.
-  const cremates = world.services.some((record) => record.cardId === 'crematorium');
-  if (yards.length > 0 && deaths > 0 && !cremates) {
-    const free = yards.reduce((sum, item) => sum + Math.max(0, item.capacity - item.used), 0);
-    const days = Math.floor(free / deaths);
-    if (free > 0 && days <= balance.time.daysPerYear) add('cemetery', day + Math.max(1, days), { key: 'calendar.coming.cemetery', vars: { free } }, true);
-  }
+  // No date where the new spaces keep up, or where a crematorium takes over.
+  const { free, daysLeft } = cemeteryOutlook(world);
+  if (free > 0 && daysLeft !== null && daysLeft <= balance.time.daysPerYear) add('cemetery', day + daysLeft, { key: 'calendar.coming.cemetery', vars: { free } }, true);
 
   const story = world.scenario ? scenarioReport(world) : null;
   if (story && !story.finished && story.hoursLeft !== null && story.hoursLeft > 0) {

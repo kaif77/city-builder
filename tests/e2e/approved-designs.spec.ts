@@ -161,7 +161,7 @@ test.describe('city needs and the pace of growth', () => {
 test.describe('growing care and wear', () => {
   for (const view of [{ width: 1440, height: 900 }, { width: 375, height: 760 }]) {
     test(`a broken plant is said, repaired and undone; tall homes and smoke are explained (${view.width} px)`, async ({ page }) => {
-      test.setTimeout(80_000);
+      test.setTimeout(120_000);
       const errors = collectErrors(page);
       await page.setViewportSize(view);
       await startCity(page, { path: '/?quality=low' });
@@ -182,7 +182,7 @@ test.describe('growing care and wear', () => {
         w.touchUtilities(); w.touchBuildings();
         return { home: { x: home.x0, z: home.z0 }, money: w.treasury };
       });
-      const state = () => page.evaluate(() => { const w = (window as any).__terra.world; const p = w.utilities.find((u: any) => u.id === 'u900'); return { state: p?.state, wear: p?.wear, money: w.treasury }; });
+      const state = () => page.evaluate(() => { const w = (window as any).__terra.world; const p = w.utilities.find((u: any) => u.id === 'u900'); return { state: p?.state, wear: p?.wear, money: w.treasury, repairing: !!p?.work }; });
       const warning = page.locator('[data-warning="plantBroken"]');
       await expect(warning).toBeVisible();
       await warning.getByTestId('city-warning-fix').click();
@@ -190,13 +190,18 @@ test.describe('growing care and wear', () => {
       await expect(page.getByTestId('plant-repair')).toContainText('7,500');
       await shot(page, `wear-broken-${view.width}`);
       await page.getByTestId('plant-repair').click();
-      expect(await state()).toEqual({ state: 'running', wear: 0, money: ids.money - 7500 });
-      await expect(page.getByTestId('plant-care')).toContainText('Condition: good');
+      // A builder team repairs it (part 5): paid at once, done when the team is.
+      expect(await state()).toEqual({ state: 'broken', wear: 120, money: ids.money - 7500, repairing: true });
       await page.getByTestId('plant-auto').click();
       await expect(page.getByTestId('plant-auto')).toContainText('on');
       await page.keyboard.press('ControlOrMeta+z');
-      expect(await state()).toEqual({ state: 'broken', wear: 120, money: ids.money });
+      expect(await state()).toEqual({ state: 'broken', wear: 120, money: ids.money, repairing: false });
       await shot(page, `wear-undone-${view.width}`);
+      await page.getByTestId('plant-repair').click();
+      await page.getByTestId('speed-4').click();
+      await expect.poll(async () => (await state()).state, { timeout: 45_000 }).not.toBe('broken');
+      expect((await state()).wear).toBeLessThan(2);
+      await expect(page.getByTestId('plant-care')).toContainText('Condition: good');
       expect(errors).toEqual([]);
     });
   }
@@ -371,8 +376,11 @@ test.describe('builder teams, the choices', () => {
       }, at);
       await expect.poll(() => terra(`window.__terra.world.builders.teams.filter((team) => team.job === 'l900').length`)).toBe(3);
       const stage = await openPoint(page, at.x + 6, at.z + 6);
-      await page.mouse.click(stage.x, stage.y);
-      await expect(page.getByTestId('info-card-text')).toContainText('stage 3 of 4');
+      // A worker who happens to stand on that spot takes the first click, as designed (part 7).
+      await expect(async () => {
+        await page.mouse.click(stage.x, stage.y);
+        await expect(page.getByTestId('info-card-text')).toContainText('stage 3 of 4', { timeout: 1500 });
+      }).toPass({ timeout: 15_000 });
       await shot(page, `project-${size.width}`);
       await page.getByTestId('project-pause').click();
       await expect(page.getByTestId('info-card-text')).toContainText('Paused at stage 3 of 4');
@@ -484,6 +492,74 @@ test.describe('animations that tell you something', () => {
       await page.evaluate(({ x, z }) => (window as any).__terra.fun().float('−◉ 800', false, x + 6, z + 3), at);
       await expect(page.locator('.fun-float:not([hidden])')).toHaveCount(1);
       await expect(page.locator('.fun-float:not([hidden])')).toHaveCount(0, { timeout: 10_000 });
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('each building its own idea', () => {
+  test.setTimeout(120_000);
+  for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    test(`a full cemetery, bigger classes, a power store and a question about a park (${size.width} px)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize(size);
+      await startCity(page);
+      const at = await homesOnAStreet(page);
+      await page.evaluate(({ x, z }) => {
+        const w = (window as any).__terra.world;
+        w.treasury = 500_000;
+        w.population = 1500;
+        const road = [...w.roadCells].map((index: number) => w.cellFromIndex(index)).filter((cell: any) => cell.x >= x && cell.x <= x + 12 && Math.abs(cell.z - z) < 6);
+        const side = road[0].z + 1;
+        const add = (id: string, cardId: string, serviceId: string, x0: number, z0: number, wide: number, deep: number, more = {}) => {
+          w.services = [...w.services, { id, cardId, serviceId, x0, z0, x1: x0 + wide - 1, z1: z0 + deep - 1, daysLeft: 0, builtDay: 0, paid: 100, switchedOff: false, equipLevel: 0, ...more }];
+          for (let dx = 0; dx < wide; dx += 1) for (let dz = 0; dz < deep; dz += 1) w.addBuildingCell(x0 + dx, z0 + dz, `service.building.${cardId}`, id);
+        };
+        add('s900', 'cemetery', 'deathcare', x, side, 4, 4, { plotsUsed: 20 });
+        add('s901', 'primarySchool', 'education', x + 5, side, 3, 2);
+        add('s902', 'park', 'parks', x + 9, side, 2, 2);
+        w.touchServices();
+        w.touchUtilities();
+      }, at);
+      if (size.width < 700) await page.getByTestId('tutorial-collapse').click();
+      await centerOn(page, at.x + 6, at.z + 3, 140, 0);
+      const spaces = () => page.evaluate(() => { const yard = (window as any).__terra.world.services.find((item: any) => item.id === 's900'); return yard.spaces ?? 20; }) as Promise<number>;
+      // The full cemetery is in Needs you now, and its button opens the card with the choices.
+      const answer = async (id: string) => {
+        await page.getByTestId('rail-feed').click();
+        const row = page.locator(`[data-testid="needs-you-row"][data-warning="${id}"]`);
+        await expect(row).toBeVisible({ timeout: 20_000 });
+        await row.getByTestId('needs-you-fix').click();
+      };
+      await answer('cemeteryFull');
+      const idea = page.getByTestId('building-idea');
+      await expect(idea).toContainText('There is no free space');
+      for (const id of ['extend', 'another', 'crematorium']) await expect(page.getByTestId(`idea-${id}`)).toBeVisible();
+      await expect(page.getByTestId('inspector-close-park')).toBeVisible();
+      await idea.scrollIntoViewIfNeeded();
+      await shot(page, `idea-cemetery-${size.width}`);
+      const before = await spaces();
+      await page.getByTestId('idea-extend').click();
+      expect(await spaces()).toBe(before + 15);
+      await expect(idea).toContainText('Free spaces: 1');
+      await page.getByTestId('undo').click();
+      expect(await spaces()).toBe(before);
+      await page.getByTestId('idea-crematorium').click();
+      await expect(page.locator('[data-testid="tool-panel"][data-panel="services"]')).toBeVisible();
+      await page.getByTestId('panel-close').first().click();
+      // The question about the park names the place and says what each answer does.
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        w.decisions = { ...w.decisions, open: { id: 'parkEvent', who: 'resident_june', left: 3, scale: 1, place: { id: 's902', x: w.services[2].x0 + 1, z: w.services[2].z0 + 1, nameKey: 'service.building.park' } } };
+        w.touchUtilities();
+      });
+      await answer('decision');
+      const card = page.locator('[data-decision="parkEvent"]');
+      await expect(card).toContainText('The neighbours are happier for 2 days (+8)');
+      await expect(card).toContainText('10 % more cars on those days');
+      await shot(page, `idea-question-${size.width}`);
+      await page.getByTestId('decision-music').click();
+      await expect(card).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   }

@@ -17,6 +17,7 @@
  * Flows are never saved: the report is rebuilt from the roads, the buildings and the bus lines, at most
  * once an hour (or whenever the city changes shape).
  */
+import { decisionFactor, decisionKey } from './decisionEffects';
 import { CELL_METERS, type TerrainWorld } from './world';
 import balance from '../data/balance.json';
 import trafficConfig from '../data/traffic.json';
@@ -134,6 +135,7 @@ function cacheKey(world: TerrainWorld): string {
     // The sky is part of the solve: rain, snow, fog and storms take road capacity away (§19), and
     // nothing else in this key moves when the weather does.
     sky.state,
+    decisionKey(world),
     sky.cosmetic ? 'look' : 'effect',
     world.economy.policies.city.includes('freeTransit'),
   ].join('|');
@@ -155,7 +157,8 @@ function solve(world: TerrainWorld): TrafficReport {
   // The cap is data (`traffic.json → shareCap`), because the Car-free badge's target must stay
   // inside it (achievements.md §19).
   const busShare = Math.min(trafficConfig.shareCap, bus.share);
-  const tough = world.meta.mode === 'tough' ? TRAFFIC_RULES.trips.toughTripFactor : 1;
+  // A concert in the park brings cars that day.
+  const tough = (world.meta.mode === 'tough' ? TRAFFIC_RULES.trips.toughTripFactor : 1) * decisionFactor(world, 'traffic');
   // Free transit takes some cars off the streets on top of the people it puts on the bus (policies.md §19).
   const freeTransit = 1 + cityPolicyPercent(world, 'freeTransit', 'traffic') / 100;
 

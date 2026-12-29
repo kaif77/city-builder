@@ -1,3 +1,4 @@
+import { decisionFactor } from './decisionEffects';
 import type { Sentence } from './lotReason';
 import crimeData from '../data/crime.json';
 import { cityCoverage } from './services';
@@ -117,6 +118,8 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
 
   // Where each cell's crime wants to settle today. Only places with people push a cell up.
   const target = new Float32Array(res * res);
+  // What the police watch these days (city-decisions.md).
+  const focus: Record<string, number> = { homes: decisionFactor(world, 'crimeHomes'), shops: decisionFactor(world, 'crimeShops'), industry: decisionFactor(world, 'crimeIndustry') };
   for (const building of world.buildings) {
     if (building.state === 'abandoned') {
       // P-7.3: an abandoned building is its own source of crime (the weight has been waiting in
@@ -147,7 +150,7 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
     ) {
       points *= 1 - CRIME.watch.cut / 100;
     }
-    points = clamp(points * tough, 0, 100);
+    points = clamp(points * tough * (focus[building.typeId] ?? 1), 0, 100);
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;
     const index = cellOf(world, x, z);

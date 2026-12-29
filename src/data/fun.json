@@ -5,6 +5,7 @@
   "maxShapes": 1400,
   "bubble": { "seconds": 4.5, "gapSeconds": 25, "most": 2 },
   "clickPixels": 16,
+  "clickMeters": 2,
   "crew": {
     "sites": 6,
     "radiusCells": 45,

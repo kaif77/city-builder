@@ -1,5 +1,10 @@
+import { optionEffects, type DecisionPlace, type OptionEffect } from './decisionEffects';
+import { fireRiskOf } from './fire';
+import { transitReport } from './transit';
+import { weatherOf } from './weather';
 import data from '../data/decisions.json';
 import { RESIDENTS } from './residents';
+import { serviceCard } from './services';
 import type { TerrainWorld } from './world';
 
 /**
@@ -14,10 +19,14 @@ export interface DecisionOption {
   approval?: number;
   perDay?: number;
   days: number;
+  /** What it changes in the city (decisionEffects.ts). */
+  does?: OptionEffect[];
 }
 export interface DecisionDef {
   id: string;
   when?: string;
+  /** Which place it is about: the street with the most fire risk, or a park. */
+  place?: 'fireRisk' | 'park';
   options: DecisionOption[];
 }
 export const DECISIONS = data.decisions as DecisionDef[];
@@ -34,12 +43,13 @@ export interface DecisionEffect {
   left: number;
   approval: number;
   perDay: number;
+  place?: DecisionPlace;
 }
 export interface DecisionState {
   pace: DecisionPace;
   /** Days until the next question. */
   next: number;
-  open: { id: string; who: string; left: number; scale: number } | null;
+  open: { id: string; who: string; left: number; scale: number; place?: DecisionPlace } | null;
   effects: DecisionEffect[];
   /** The latest questions, so that none comes back too soon. */
   asked: string[];
@@ -58,9 +68,32 @@ function holds(world: TerrainWorld, when: string | undefined): boolean {
   if (!when) return true;
   if (when === 'industry' || when === 'shops') return world.buildings.some((item) => item.state === 'built' && item.typeId === when);
   if (when === 'garbage') return world.utilities.some((item) => item.categoryId === 'garbage' && item.state === 'running');
+  const { season } = weatherOf(world);
+  if (when === 'busFull') return transitReport(world).lines.some((line) => line.load >= data.busFullFrom);
+  if (when === 'drySummer') return season === 'summer' && world.utilities.some((item) => item.state === 'running' && ['waterIntake', 'waterworks'].includes(item.cardId));
+  if (when === 'flu') return season === 'winter' && holds(world, 'health');
   if (when === 'bus') return (world.transit?.lines ?? []).length > 0;
   const service = when === 'park' ? 'parks' : when === 'school' ? 'education' : when;
   return world.services.some((item) => item.serviceId === service && item.daysLeft === 0);
+}
+
+/** The place a question is about, chosen when it is asked. */
+function placeFor(world: TerrainWorld, kind: DecisionDef['place']): DecisionPlace | undefined {
+  const at = (item: { id: string; x0: number; z0: number; x1: number; z1: number }, nameKey: string): DecisionPlace => ({ id: item.id, x: (item.x0 + item.x1 + 1) / 2, z: (item.z0 + item.z1 + 1) / 2, nameKey });
+  if (kind === 'park') {
+    const parks = world.services.filter((item) => item.serviceId === 'parks' && item.daysLeft === 0 && (serviceCard(item.cardId)?.w ?? 1) > 1 && serviceCard(item.cardId)?.capacity);
+    const park = parks[pick(world, 4, Math.max(1, parks.length))];
+    return park && at(park, serviceCard(park.cardId)!.nameKey);
+  }
+  if (kind === 'fireRisk') {
+    let worst: { risk: number; item: (typeof world.buildings)[number] } | null = null;
+    for (const item of world.buildings) {
+      const risk = item.state === 'built' ? fireRiskOf(world, item, false) : 0;
+      if (risk > (worst?.risk ?? 0)) worst = { risk, item };
+    }
+    return worst ? at(worst.item, worst.item.nameKey) : undefined;
+  }
+  return undefined;
 }
 
 /** Money grows with the city, and is fixed when the question is asked: the price on the card is the price paid. */
@@ -112,14 +145,14 @@ export function advanceDecisions(world: TerrainWorld, days = 1): DecisionEvents 
     if (!asks(world)) continue;
     state.next -= 1;
     if (state.next > 0 || busy(world)) continue;
-    const possible = DECISIONS.filter((def) => holds(world, def.when));
+    const possible = DECISIONS.filter((def) => holds(world, def.when) && (!def.place || placeFor(world, def.place)));
     // A small town has few questions, so the oldest one may come back.
     while (possible.every((def) => state.asked.includes(def.id))) state.asked = state.asked.slice(1);
     const fresh = possible.filter((def) => !state.asked.includes(def.id));
     const def = fresh[pick(world, 1, fresh.length)];
     const who = RESIDENTS[pick(world, 2, RESIDENTS.length)].id;
     const scale = Math.min(data.mostScale, Math.max(data.leastScale, world.population / 1000));
-    state.open = { id: def.id, who, left: data.openDays, scale: Math.round(scale * 100) / 100 };
+    state.open = { id: def.id, who, left: data.openDays, scale: Math.round(scale * 100) / 100, ...(def.place ? { place: placeFor(world, def.place) } : {}) };
     state.asked = [...state.asked, def.id].slice(-data.forgetAfter);
     state.count += 1;
     events.asked = def.id;
@@ -136,7 +169,7 @@ export function answerDecision(world: TerrainWorld, optionId: string): boolean {
   const money = decisionMoney(option.now ?? 0, open.scale);
   if (world.treasury !== null && money < 0 && world.treasury + money < 0) return false;
   if (world.treasury !== null) world.treasury = Math.round((world.treasury + money) * 100) / 100;
-  const effect: DecisionEffect = { id: open.id, option: option.id, wait: option.after, left: option.days, approval: option.approval ?? 0, perDay: decisionMoney(option.perDay ?? 0, open.scale) };
+  const effect: DecisionEffect = { id: open.id, option: option.id, wait: option.after, left: option.days, approval: option.approval ?? 0, perDay: decisionMoney(option.perDay ?? 0, open.scale), ...(open.place && optionEffects(open.id, option.id).length > 0 ? { place: open.place } : {}) };
   world.decisions = { ...world.decisions, open: null, effects: [...world.decisions.effects, effect] };
   world.decisions.next = nextIn(world);
   return true;
@@ -155,6 +188,9 @@ export function decisionApproval(world: TerrainWorld): number {
   return Math.min(data.mostApproval, Math.max(-data.mostApproval, sum));
 }
 
+const savedPlace = (raw: DecisionPlace | undefined): { place?: DecisionPlace } =>
+  raw && Number.isFinite(raw.x) && Number.isFinite(raw.z) ? { place: { id: String(raw.id), x: raw.x, z: raw.z, nameKey: String(raw.nameKey) } } : {};
+
 export function applySavedDecisions(world: TerrainWorld, raw: unknown): void {
   const fresh = newDecisions();
   const item = (raw && typeof raw === 'object' ? raw : {}) as Partial<DecisionState>;
@@ -163,10 +199,10 @@ export function applySavedDecisions(world: TerrainWorld, raw: unknown): void {
   world.decisions = {
     pace: item.pace === 'relaxed' || item.pace === 'off' ? item.pace : 'normal',
     next: number(item.next, fresh.next, 0, 30),
-    open: open && decisionDef(String(open.id)) ? { id: open.id, who: RESIDENTS.some((person) => person.id === open.who) ? open.who : RESIDENTS[0].id, left: number(open.left, data.openDays, 1, data.openDays), scale: number(open.scale, 1, data.leastScale, data.mostScale) } : null,
+    open: open && decisionDef(String(open.id)) ? { id: open.id, who: RESIDENTS.some((person) => person.id === open.who) ? open.who : RESIDENTS[0].id, left: number(open.left, data.openDays, 1, data.openDays), scale: number(open.scale, 1, data.leastScale, data.mostScale), ...savedPlace(open.place) } : null,
     effects: (Array.isArray(item.effects) ? item.effects : [])
       .filter((effect) => effect && decisionDef(String(effect.id)))
-      .map((effect) => ({ id: effect.id, option: String(effect.option), wait: number(effect.wait, 0, 0, 10), left: number(effect.left, 1, 1, 30), approval: number(effect.approval, 0, -4, 4), perDay: number(effect.perDay, 0, -10_000, 10_000) })),
+      .map((effect) => ({ id: effect.id, option: String(effect.option), wait: number(effect.wait, 0, 0, 10), left: number(effect.left, 1, 1, 30), approval: number(effect.approval, 0, -4, 4), perDay: number(effect.perDay, 0, -10_000, 10_000), ...savedPlace(effect.place) })),
     asked: (Array.isArray(item.asked) ? item.asked : []).filter((id) => decisionDef(String(id))).slice(-data.forgetAfter),
     count: number(item.count, 0, 0, 1_000_000),
   };

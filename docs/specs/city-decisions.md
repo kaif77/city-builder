@@ -75,3 +75,6 @@ Waiting → asked → answered or run out → waiting for the result → working
 
 ## 21. Combinations & conversions
 Results add up within the limit of 4.
+
+
+**Changed 2026-12-29 (owner's design of 2026-12-28):** an answer can also change something in the city for some days (illness, crime, fire risk, traffic, buses, water), and a question can be about one place on the map. Six questions use this. Rules: `building-ideas.md`.

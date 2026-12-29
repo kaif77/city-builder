@@ -32,6 +32,10 @@
   and at shops, money that floats up. Spec: `docs/specs/life-animations.md`. Tests: `life.test.ts`, browser at 1440 and 375 px.
   **Speed:** measuring showed the city of 50,000 had slipped from 60 to 48 frames a second since part 1, midnight to 150 ms. Repaired: 57 to 59 frames, midnight 50 to 100 ms.
   The six timing tests pass when nothing else runs.
+- **Part 9, each building its own idea: built.** A cemetery has 20 spaces and gains one every 5 days, warns at 5 and stays in "Needs you now" when full, with four choices; a power store
+  for snowy days; bigger classes; a full landfill becomes a park; questions about flu, police, safety visits, park events, full buses and dry summers. Spec: `building-ideas.md`.
+  Tests: `buildingIdeas.test.ts` (25), browser at 1440 and 375 px. Also repaired: workers seen from far away took clicks meant for the building; the browser test of
+  plant repair now knows that builder teams do it.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

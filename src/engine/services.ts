@@ -1,3 +1,4 @@
+import ideas from '../data/buildingIdeas.json';
 import servicesData from '../data/services.json';
 import balance from '../data/balance.json';
 import { fundingShare, type FundingLevels } from './funding';
@@ -116,6 +117,12 @@ export interface ServiceRecord extends BuiltWith {
   plotsUsed?: number;
   /** A cemetery the player turned into a memorial park: it stops collecting (`deathcare.md` §4). */
   closedAsPark?: boolean;
+  /** Spaces a cemetery has, days since it gained the last one, and how often it was extended (deathcare.ts). */
+  spaces?: number;
+  spaceDays?: number;
+  extended?: number;
+  /** A school with bigger classes: more places, longer terms (buildingIdeas.ts). */
+  bigClasses?: boolean;
   /** An extension the builders are working on (builders.ts). */
   work?: Work;
 }
@@ -536,7 +543,7 @@ export function serviceCoverage(
     const reach = reachAfterParking(baseReach, parking.short > 0);
     const full = blocked === 'ok' ? capacityOf(card, { equipLevel: record.equipLevel, funding }) : 0;
     // Pet-friendly parks fit more people (policies.md §19).
-    const capacity = record.serviceId === 'parks' ? Math.round(full * (1 + parkPolicy / 100)) : full;
+    const capacity = record.serviceId === 'parks' ? Math.round(full * (1 + parkPolicy / 100)) : record.bigClasses ? Math.round(full * (1 + ideas.biggerClasses.places)) : full;
     const coverage: BuildingCoverage = {
       id: record.id,
       cardId: card.id,
@@ -952,7 +959,7 @@ export function inspectService(
     daysLeft: record.daysLeft,
     plots:
       card.id === 'cemetery'
-        ? { used: Math.max(0, Math.round(record.plotsUsed ?? 0)), capacity: card.capacity }
+        ? { used: Math.max(0, Math.round(record.plotsUsed ?? 0)), capacity: record.spaces ?? card.capacity }
         : null,
     closedPark: record.closedAsPark === true,
   };
@@ -1287,7 +1294,7 @@ function coverageLook(world: TerrainWorld): CoverageLook {
   for (const record of services) {
     numbers[at] = record.daysLeft > 0 ? 1 : 0;
     numbers[at + 1] = record.switchedOff ? 1 : 0;
-    numbers[at + 2] = record.equipLevel;
+    numbers[at + 2] = record.equipLevel + (record.bigClasses ? 100 : 0);
     numbers[at + 3] = SERVICES.findIndex((def) => def.id === record.serviceId);
     numbers[at + 4] = ['ok', 'noPower', 'noWater'].indexOf(supply(record));
     at += 5;
@@ -1370,6 +1377,14 @@ export function applySavedServices(world: TerrainWorld, saved: unknown): void {
     const plots = Number(item.plotsUsed);
     if (Number.isFinite(plots) && plots > 0) record.plotsUsed = Math.round(plots);
     if (item.closedAsPark === true) record.closedAsPark = true;
+    if (item.bigClasses === true) record.bigClasses = true;
+    if (card.id === 'cemetery') {
+      const known = Number(item.spaces);
+      // A cemetery from before the spaces were limited must not be full the moment the city loads.
+      record.spaces = known > 0 ? Math.round(known) : record.plotsUsed ? record.plotsUsed + balance.deathcare.oldSaveSpare : card.capacity;
+      record.spaceDays = Math.max(0, Number(item.spaceDays) || 0);
+      record.extended = Math.max(0, Math.round(Number(item.extended) || 0));
+    }
     Object.assign(record, savedBuiltWith(item));
     const work = savedWork(item.work);
     if (work && record.daysLeft === 0) record.work = work;

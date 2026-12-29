@@ -1502,7 +1502,11 @@
     "replace": "New plant",
     "cancelWork": "Work called off",
     "bulldoze": "Bulldoze",
-    "buildSpeed": "Building speed"
+    "buildSpeed": "Building speed",
+    "powerStore": "Power store",
+    "classes": "Class size",
+    "landfillPark": "Park on the old landfill",
+    "extendCemetery": "More ground for the cemetery"
   },
   "road": {
     "help": "How road tools work",
@@ -2475,7 +2479,7 @@
       "engines": "Fire engines: {n}",
       "landValue": "Land value bonus: {n}",
       "landBand": "Land value {value} · {band}",
-      "plots": "{used} of {capacity} plots used",
+      "plots": "{used} of {capacity} spaces used",
       "memorialPark": "Closed as a memorial park",
       "badge": {
         "overloaded": "Overloaded",
@@ -3870,7 +3874,7 @@
         "winter": "Winter begins. Snow comes a few times, so keep some power spare."
       },
       "loan": "Last payment of the {loan}, {daily} a day until then.",
-      "cemetery": "The cemeteries are full: {free} plots are left now.",
+      "cemetery": "The cemeteries are full. Free spaces now: {free}.",
       "scenario": "Last day for \"{name}\"."
     },
     "month": {
@@ -3946,7 +3950,10 @@
       "plantBroken": "Repair",
       "plantPoor": "Repair",
       "decision": "Decide",
-      "buildersBusy": "See the line"
+      "buildersBusy": "See the line",
+      "cemeteryFull": "See the choices",
+      "cemeteryLow": "See the choices",
+      "schoolFull": "See the choices"
     },
     "noPower": "Buildings without power: {n}. They are switched off until they get it.",
     "noWater": "Buildings without water: {n}. They are switched off until they get it.",
@@ -3978,7 +3985,16 @@
       "open": "{who} asks for a decision: {title}. {n} days left.",
       "last": "{who} still waits for a decision: {title}. Today is the last day."
     },
-    "buildersBusy": "{n} buildings wait for your {teams} builder teams."
+    "buildersBusy": "{n} buildings wait for your {teams} builder teams.",
+    "cemeteryFull": "The cemeteries are full. The next space opens in {days} days. Extend one, build another, or add a crematorium.",
+    "cemeteryLow": {
+      "days": "Free spaces in the cemeteries: {free}. At today’s pace they are full in about {n} days.",
+      "keeps": "Free spaces in the cemeteries: {free}."
+    },
+    "schoolFull": {
+      "one": "{name} is full, and children are waiting. Allow bigger classes, or build another school.",
+      "many": "Full schools with children waiting: {n}, among them {name}. Allow bigger classes, or build another."
+    }
   },
   "hand": {
     "hint": "Touch the map to use the tool.",
@@ -4035,7 +4051,10 @@
       "plantBroken": "Every plant works again",
       "plantPoor": "No plant is in poor condition",
       "decision": "The question is answered",
-      "buildersBusy": "The builders have caught up."
+      "buildersBusy": "The builders have caught up.",
+      "cemeteryFull": "The cemeteries have space again",
+      "cemeteryLow": "The cemeteries have enough space",
+      "schoolFull": "The schools have places again"
     },
     "showNext": "Show {at} of {n}"
   },
@@ -4629,160 +4648,46 @@
     "nothing": "Changes nothing you would notice",
     "thanks": "Decided. You will hear how it went.",
     "ignored": "{title}: nobody got an answer, and people noticed.",
-    "streetFair": {
-      "title": "A street fair",
-      "ask": "would like a street fair with music and long tables. Somebody has to pay for the stage.",
-      "pay": "The city pays for the stage",
-      "alone": "They may, but on their own",
-      "no": "Not this year",
-      "result": {
-        "pay": "The street fair was a success. People still hum the songs.",
-        "alone": "The street fair was small, and the cake ran out first.",
-        "no": "There was no street fair. The tables stayed in the cellar."
-      }
-    },
-    "nightShift": {
-      "title": "Factories by night",
-      "ask": "runs a factory and wants to work through the night. The neighbours like their sleep.",
-      "allNight": "Work all night",
-      "untilTen": "Until ten in the evening",
-      "no": "Nights are for sleeping",
-      "result": {
-        "allNight": "The factories hum all night. Money comes in, sleep goes out.",
-        "untilTen": "The factories stop at ten. Both sides grumble a little.",
-        "no": "The nights stay quiet, and the factories count what they miss."
-      }
-    },
-    "oldOak": {
-      "title": "The old oak",
-      "ask": "says the old oak drops branches on the path. Others learned to climb in it.",
-      "cut": "Cut it down",
-      "prune": "Have it cared for",
-      "keep": "Leave it alone",
-      "result": {
-        "cut": "The oak is gone, and the square looks far too big.",
-        "prune": "The oak got a careful trim. It looks ten years younger.",
-        "keep": "The oak dropped a branch again. Nobody was under it."
-      }
-    },
-    "lateShops": {
-      "title": "Shops in the evening",
-      "ask": "owns a shop and wants to stay open until late. The staff would like to see their families.",
-      "yes": "Open late every day",
-      "saturday": "Only on Saturdays",
-      "no": "Close at six",
-      "result": {
-        "yes": "The shops are open late. The tills ring, the staff yawn.",
-        "saturday": "Saturday evening shopping has become a small outing.",
-        "no": "The shops close at six, and the streets are quiet by seven."
-      }
-    },
-    "filmCrew": {
-      "title": "A film crew",
-      "ask": "brings a film crew that wants to close a street. They pay, but nobody gets to their door.",
-      "wholeStreet": "They may have the whole street",
-      "sunday": "Only on a Sunday",
-      "no": "No filming here",
-      "result": {
-        "wholeStreet": "The film crew left. So did the parking places, for a week.",
-        "sunday": "The film crew was done by Sunday evening. Three people are in the background.",
-        "no": "The film was made somewhere else. It has our weather, though."
-      }
-    },
-    "schoolBooks": {
-      "title": "New school books",
-      "ask": "teaches, and says the school books still call the radio a new thing.",
-      "all": "New books for everybody",
-      "half": "New books for half of them",
-      "no": "The old ones will do",
-      "result": {
-        "all": "The new books arrived. They smell wonderful.",
-        "half": "Two pupils share one new book. They argue about who turns the page.",
-        "no": "The old books stay. The radio is still new in them."
-      }
-    },
-    "warmCoats": {
-      "title": "Warm coats",
-      "ask": "drives a rubbish truck. The mornings are cold and the coats are thin.",
-      "coats": "Buy good coats",
-      "tea": "Hot tea at the depot",
-      "no": "There is no money for coats",
-      "result": {
-        "coats": "The drivers have warm coats, and they wave now.",
-        "tea": "There is hot tea at the depot. It helps until about nine.",
-        "no": "The drivers are cold, and they tell everybody."
-      }
-    },
-    "cityRun": {
-      "title": "The city run",
-      "ask": "wants a run through the middle of town. The shops there would sell less that day.",
-      "center": "Straight through the middle",
-      "outside": "Around the edge of town",
-      "no": "No run",
-      "result": {
-        "center": "The run went through the middle. The last runner got the loudest cheer.",
-        "outside": "The run went around the town. Two runners asked a farmer for the way.",
-        "no": "There was no run. A few people ran anyway, for the bus."
-      }
-    },
-    "wallPainting": {
-      "title": "A painted wall",
-      "ask": "and some friends want to paint a grey wall. Nobody knows what it will look like.",
-      "free": "Paint what you like",
-      "vote": "Let the neighbours vote",
-      "no": "Walls stay grey",
-      "result": {
-        "free": "The wall shows a very large pigeon. Opinions differ.",
-        "vote": "The neighbours chose a field of flowers. It took four evenings.",
-        "no": "The wall stayed grey. Someone wrote \"grey\" on it."
-      }
-    },
-    "homeDoctor": {
-      "title": "The doctor at the door",
-      "ask": "knows old people who cannot get to the doctor. The doctor could come to them.",
-      "daily": "Every day",
-      "weekly": "Once a week",
-      "no": "The clinic is open",
-      "result": {
-        "daily": "The doctor visits every day and has gained weight from all the cake.",
-        "weekly": "The doctor comes on Wednesdays. People save up their coughs.",
-        "no": "The old people still wait for a lift to the clinic."
-      }
-    },
-    "cornerSale": {
-      "title": "An empty corner",
-      "ask": "would buy the empty corner where the children play football.",
-      "sell": "Sell it",
-      "rent": "Rent it out",
-      "no": "It stays a football field",
-      "result": {
-        "sell": "The corner has a fence now, and the ball is on the wrong side.",
-        "rent": "The corner is rented on weekdays. Football is on Sundays.",
-        "no": "The corner is still a football field. The score is 41 to 39."
-      }
-    },
-    "duckCrossing": {
-      "title": "Ducks on the road",
-      "ask": "watched a duck and seven ducklings cross the main road. Everybody braked, just.",
-      "sign": "Put up a sign",
-      "guard": "Somebody helps them across",
-      "no": "Ducks have wings",
-      "result": {
-        "sign": "The duck sign is up. The ducks cross somewhere else.",
-        "guard": "A helper with a small flag walks the ducks over. People come to watch.",
-        "no": "The ducks still cross when they like, and drivers still brake."
-      }
-    },
-    "busMusic": {
-      "title": "Music on the bus",
-      "ask": "plays the accordion and would like to play on the bus. Every day.",
-      "yes": "Let there be music",
-      "quietBus": "One bus with, one without",
-      "no": "Buses are for riding",
-      "result": {
-        "yes": "There is music on the bus. Some people get off a stop later to hear the end.",
-        "quietBus": "There is a music bus and a quiet bus. Both are full.",
-        "no": "The bus is quiet. The accordion is in the park now."
+    "show": "Show the place",
+    "does": {
+      "ill": {
+        "good": "{percent} % fewer people fall ill for {days} days"
+      },
+      "crimeHomes": {
+        "good": "{percent} % less crime at homes for {days} days",
+        "bad": "{percent} % more crime at homes"
+      },
+      "crimeShops": {
+        "good": "{percent} % less crime at shops for {days} days",
+        "bad": "{percent} % more crime at shops"
+      },
+      "crimeIndustry": {
+        "good": "{percent} % less crime at factories for {days} days",
+        "bad": "{percent} % more crime at factories"
+      },
+      "fireHere": {
+        "good": "{percent} % fewer fires around this spot for {days} days"
+      },
+      "fireAll": {
+        "good": "{percent} % fewer fires in the whole city for {days} days"
+      },
+      "joyHere": {
+        "good": "The neighbours are happier for {days} days (+{points})"
+      },
+      "traffic": {
+        "bad": "{percent} % more cars on those days"
+      },
+      "seats": {
+        "good": "{percent} % more room on every bus for {days} days"
+      },
+      "riders": {
+        "bad": "{percent} % fewer passengers"
+      },
+      "waterUse": {
+        "good": "The city needs {percent} % less water for {days} days"
+      },
+      "waterMade": {
+        "good": "{percent} % more water for {days} days"
       }
     }
   },
@@ -4924,6 +4829,51 @@
       "pirate": "Pirate hat",
       "dino": "Dinosaur suit",
       "next": "New outfits for the teams come after {n} finished jobs."
+    }
+  },
+  "idea": {
+    "cemetery": {
+      "title": "Space",
+      "free": "Free spaces: {free} of {all}. The next one opens in {days} days.",
+      "full": "There is no free space. The next one opens in {days} days.",
+      "last": "At today’s pace the cemeteries are full in about {n} days.",
+      "keeps": "New spaces open as fast as they are needed.",
+      "relieved": "The crematorium takes over when the cemeteries are full.",
+      "extend": "More ground: {n} spaces · {price}",
+      "extendFree": "More ground: {n} spaces",
+      "extended": "It has been extended {n} times. There is no more ground here.",
+      "another": "Another cemetery",
+      "crematorium": "A crematorium"
+    },
+    "school": {
+      "title": "Classes",
+      "small": "{n} % of the places are taken. Bigger classes give {places} % more places, and every school year takes {slower} % longer.",
+      "big": "Bigger classes: {places} % more places, and every school year takes {slower} % longer.",
+      "makeBig": "Bigger classes · {price}",
+      "makeBigFree": "Bigger classes",
+      "makeSmall": "Back to small classes",
+      "another": "Another school"
+    },
+    "store": {
+      "title": "Power store",
+      "none": "A power store keeps what is left over and gives up to {give} MW when the city is short, for about {hours} hours.",
+      "full": "{percent} % full. It gives up to {give} MW when the city is short.",
+      "giving": "It is giving {n} MW now. At this pace it is empty in about {hours} hours.",
+      "build": "Build a power store · {price}",
+      "buildFree": "Build a power store"
+    },
+    "landfill": {
+      "title": "Afterwards",
+      "full": "This landfill is full. It can become a park, and the rubbish then needs another place.",
+      "make": "Turn it into a park · {price}",
+      "makeFree": "Turn it into a park"
+    },
+    "done": {
+      "extend": "The cemetery has more ground.",
+      "big": "The classes are bigger now.",
+      "small": "The classes are small again.",
+      "store": "The power store is ready. It fills whenever there is power to spare.",
+      "park": "The old landfill becomes a park."
     }
   }
 }

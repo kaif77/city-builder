@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { decisionDef, decisionMoney, type DecisionOption, type DecisionPace, type DecisionState } from '../engine/decisions';
+import { isGoodEffect, type DecisionPlace } from '../engine/decisionEffects';
 import { resident } from '../engine/residents';
 import { ResidentFace } from './ResidentFace';
 
@@ -9,11 +10,12 @@ interface Props {
   formatMoney: (value: number) => string;
   onAnswer: (optionId: string) => void;
   onPace: (pace: DecisionPace) => void;
+  onShow: (place: DecisionPlace) => void;
   onClose: () => void;
 }
 
 /** One question, who asks it, and every answer with its good and bad side before the click (city-decisions.md). */
-export function DecisionCard({ state, money, formatMoney, onAnswer, onPace, onClose }: Props) {
+export function DecisionCard({ state, money, formatMoney, onAnswer, onPace, onShow, onClose }: Props) {
   const { t } = useTranslation();
   const { open } = state;
   const def = open ? decisionDef(open.id) : undefined;
@@ -26,6 +28,11 @@ export function DecisionCard({ state, money, formatMoney, onAnswer, onPace, onCl
     if (now !== 0) list.push({ good: now > 0, text: t(now > 0 ? 'decision.gain' : 'decision.cost', { money: formatMoney(Math.abs(now)) }) });
     if (daily !== 0) list.push({ good: daily > 0, text: t(daily > 0 ? 'decision.gainDaily' : 'decision.costDaily', { money: formatMoney(Math.abs(daily)), days: option.days }) });
     if (option.approval) list.push({ good: option.approval > 0, text: t('decision.approval', { points: option.approval > 0 ? `+${option.approval}` : `−${-option.approval}`, after: option.after, days: option.days }) });
+    for (const effect of option.does ?? []) {
+      const { kind, value } = effect;
+      const good = isGoodEffect(effect);
+      list.push({ good, text: t(`decision.does.${kind}.${good ? 'good' : 'bad'}`, { percent: Math.round(Math.abs(1 - value) * 100), points: value, days: option.days }) });
+    }
     return list.length > 0 ? list : [{ good: true, text: t('decision.nothing') }];
   };
   return (
@@ -39,9 +46,14 @@ export function DecisionCard({ state, money, formatMoney, onAnswer, onPace, onCl
       <div className="decision-asker">
         <ResidentFace look={who.face} />
         <p>
-          <strong>{who.name}</strong> {t(`decision.${def.id}.ask`)}
+          <strong>{who.name}</strong> {t(`decision.${def.id}.ask`, { place: open.place ? t(open.place.nameKey) : '' })}
         </p>
       </div>
+      {open.place ? (
+        <button type="button" data-testid="decision-show" onClick={() => onShow(open.place!)}>
+          {t('decision.show')}
+        </button>
+      ) : null}
       <p className="zone-note" data-testid="decision-left">{t(open.left === 1 ? 'decision.lastDay' : 'decision.left', { n: open.left })}</p>
       <ul className="supply-list">
         {def.options.map((option) => {

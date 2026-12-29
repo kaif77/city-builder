@@ -10,7 +10,34 @@
   "mostScale": 10,
   "roundTo": 50,
   "_decisions": "who: a resident. when: what the city must have. now: money at once. after: days until the result; then approval points and money a day, both for `days` days.",
+  "_does": "What an answer changes besides money and approval, while it works. ill: people falling ill. crime…: crime at homes, shops, industry. fireHere, joyHere: only within placeTiles of the place in the question. fireAll: fires everywhere. traffic: cars. seats, riders: the buses. waterUse, waterMade: water. joyHere is approval points, everything else is a factor.",
+  "placeTiles": 14,
+  "busFullFrom": 0.8,
   "decisions": [
+    { "id": "winterFlu", "when": "flu", "options": [
+      { "id": "staff", "now": -500, "after": 1, "approval": 1, "days": 10, "does": [{ "kind": "ill", "value": 0.6 }] },
+      { "id": "volunteers", "now": -150, "after": 2, "days": 8, "does": [{ "kind": "ill", "value": 0.8 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 5 } ] },
+    { "id": "policeFocus", "when": "police", "options": [
+      { "id": "homes", "after": 1, "days": 12, "does": [{ "kind": "crimeHomes", "value": 0.6 }, { "kind": "crimeShops", "value": 1.2 }] },
+      { "id": "shops", "after": 1, "days": 12, "does": [{ "kind": "crimeShops", "value": 0.6 }, { "kind": "crimeIndustry", "value": 1.2 }] },
+      { "id": "factories", "after": 1, "days": 12, "does": [{ "kind": "crimeIndustry", "value": 0.6 }, { "kind": "crimeHomes", "value": 1.2 }] } ] },
+    { "id": "safetyVisits", "when": "fire", "place": "fireRisk", "options": [
+      { "id": "visit", "now": -400, "after": 1, "days": 30, "does": [{ "kind": "fireHere", "value": 0.4 }] },
+      { "id": "leaflets", "now": -150, "after": 1, "days": 20, "does": [{ "kind": "fireAll", "value": 0.85 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 3 } ] },
+    { "id": "parkEvent", "when": "park", "place": "park", "options": [
+      { "id": "music", "now": -350, "after": 2, "days": 2, "does": [{ "kind": "joyHere", "value": 8 }, { "kind": "traffic", "value": 1.1 }] },
+      { "id": "picnic", "now": -100, "after": 2, "days": 2, "does": [{ "kind": "joyHere", "value": 4 }] },
+      { "id": "no", "after": 1, "days": 1 } ] },
+    { "id": "fullBuses", "when": "busFull", "options": [
+      { "id": "more", "after": 1, "approval": 1, "perDay": -60, "days": 14, "does": [{ "kind": "seats", "value": 1.3 }] },
+      { "id": "fare", "after": 1, "approval": -1, "perDay": 80, "days": 14, "does": [{ "kind": "riders", "value": 0.85 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 4 } ] },
+    { "id": "dryRiver", "when": "drySummer", "options": [
+      { "id": "save", "after": 1, "approval": -1, "days": 12, "does": [{ "kind": "waterUse", "value": 0.85 }] },
+      { "id": "wells", "now": -900, "after": 2, "days": 30, "does": [{ "kind": "waterMade", "value": 1.15 }] },
+      { "id": "no", "after": 1, "days": 1 } ] },
     { "id": "streetFair", "options": [
       { "id": "pay", "now": -600, "after": 2, "approval": 3, "days": 8 },
       { "id": "alone", "after": 2, "approval": 1, "days": 5 },
