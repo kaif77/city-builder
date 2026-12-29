@@ -10,7 +10,7 @@
   "pigeon": { "loot": 3 },
   "rival": { "residents": 1000, "everyDays": 365, "lines": 6 },
   "door": { "residents": 500, "firstAfterDays": 12, "everyDays": 365, "openDays": 1, "minSlope": 18, "visitors": 5 },
-  "house": { "everyDays": 60, "maxTiles": 4 },
+  "house": { "_note": "Only a home people live in, in a town of this size: in a new city the only house moving looks like a fault.", "residents": 500, "everyDays": 60, "maxTiles": 4 },
   "duck": { "fromBenches": 2, "chance": 0.4, "everyDays": 120 },
   "tiny": { "residents": 800, "maxZoom": 90, "buildings": 40 },
   "upsideDown": { "month": 4, "dayOfMonth": 1 },

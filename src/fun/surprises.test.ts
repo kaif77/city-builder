@@ -204,13 +204,28 @@ describe('the house that moved', () => {
     expect(home).toMatchObject(before);
     expect(world.occupantAt(10, 10)?.id).toBe(home.id);
   });
+  it('never moves the first houses of a new city, nor a home nobody lives in', () => {
+    const { home } = street();
+    expect(live(1, 60).filter((line) => line.key === 'surprises.house')).toEqual([]);
+    world.population = 499;
+    expect(live(61, 60).filter((line) => line.key === 'surprises.house')).toEqual([]);
+    world.population = 500;
+    home.residents = 0;
+    expect(live(121, 60).filter((line) => line.key === 'surprises.house')).toEqual([]);
+    expect(home).toMatchObject({ x0: 10, z0: 10 });
+    home.residents = 4;
+    expect(live(181, 30).filter((line) => line.key === 'surprises.house')).toHaveLength(1);
+  });
   it('stays where it is when the other side is taken, and while a Redo is waiting', () => {
     street();
     world.addBuildingCell(11, 8, 'x', 'other');
     expect(houseMove(world)).toBeNull();
     street();
+    world.population = 500;
+    // The pothole was told before, so the house is next in line.
+    world.surprises.told.pothole = 1;
     world.surprises.next = 1;
-    expect(advanceSurprises(world, 3, true, false)).toEqual([]);
+    expect(advanceSurprises(world, 3, true, false).filter((line) => line.key === 'surprises.house')).toEqual([]);
     world.surprises.next = 1;
     expect(advanceSurprises(world, 4, true, true)[0].key).toBe('surprises.house');
   });

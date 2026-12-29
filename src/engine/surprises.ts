@@ -133,7 +133,7 @@ function hillside(world: TerrainWorld): { x: number; z: number } | null {
 
 /** A small house the player placed goes to the other side of its street, if every ordinary rule allows it. */
 export function houseMove(world: TerrainWorld): { command: Command; spot: { x: number; z: number } } | null {
-  const homes = world.buildings.filter((item) => item.typeId === 'homes' && item.state === 'built' && item.placedBy === 'player' && item.cardId && placedCard(item.cardId) && item.cells.length <= data.house.maxTiles);
+  const homes = world.buildings.filter((item) => item.typeId === 'homes' && item.state === 'built' && item.placedBy === 'player' && item.residents > 0 && item.cardId && placedCard(item.cardId) && item.cells.length <= data.house.maxTiles);
   const from = Math.floor(roll(world, 5) * homes.length);
   for (let i = 0; i < Math.min(homes.length, 40); i += 1) {
     const home = homes[(from + i) % homes.length];
@@ -166,7 +166,7 @@ function ready(world: TerrainWorld, joke: JokeId, day: number, canMove: boolean)
   const state = world.surprises;
   if (joke === 'gary') return state.gary ? state.gary.node !== null : findRoundabout(world) !== null;
   if (joke === 'pothole') return world.population >= data.pothole.residents;
-  if (joke === 'house') return canMove && day >= state.houseDay;
+  if (joke === 'house') return canMove && world.population >= data.house.residents && day >= state.houseDay;
   return statueOf(world) !== undefined;
 }
 
