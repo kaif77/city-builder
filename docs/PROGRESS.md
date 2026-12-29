@@ -2,7 +2,11 @@
 
 **2026-12-29 — Zones repainted to a higher density: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Owner's report: "my buildings are not building".
 Rebuilding no longer waits for utilities, has builders of its own, says why it stops, and the Builders panel lists all work (Working now, Waiting, Stopped). Choices: top of `docs/DECISIONS.md`.
+**Progress for zones (same day, second change):** filling rings over zone sites, hourglasses over homes that wait, bars in the Builders panel.
 Tests: `rebuild.test.ts`, `BuildersPanel.test.tsx`, `approved-designs.spec.ts` ("all work stands in one list") at 1440 and 375 px. By hand: `docs/reviews/approved-designs-checklist.md`, first part.
+Verified: lint, `tsc -b`, build (0.80 of 0.80 MB, 3 KB left), 3,208 unit tests: the timing tests go over their limit now and then on this busy Mac, on the version before this change too; all passed in the last run before the commit.
+Browser, approved-designs, supply and phase3: 49 passed, 4 skipped, 6 failed. Four of those pass alone, one needed the guide folded away on a phone (test repaired), and `phase3:530` is the old unsteady one,
+which fails the same way without this change. The full browser run was not repeated.
 
 **2026-12-29 — Building the approved designs: BUILT, all 11 parts, unreviewed (Claude Opus 5.6). Not pushed.** Branch `build-approved-designs`, from
 `fix-play-test-20k` (also unreviewed). Work order: `docs/prompts/build-approved-designs.md`. Choices to confirm: top of `docs/DECISIONS.md`.

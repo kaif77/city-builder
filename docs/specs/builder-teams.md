@@ -30,11 +30,12 @@ The player decides what is built first, and gets to know the people who build it
 
 ## 5. Controls & UI
 Left bar: Builders (a hard hat), with the number that waits for a team. **All work is in one list (owner, 2026-12-29):** Working now, Waiting, Stopped. It holds the teams' jobs, zone sites, homes being rebuilt,
-empty plots, homes still to be rebuilt, and what stands still with its reason and a button to what helps. Alike things share a row; it works with the teams switched off too (`workList.ts`). The panel: who does what and for how long, the line (Move up, Show, Cancel), the free teams, private builders, a button
+empty plots, homes still to be rebuilt, and what stands still with its reason and a button to what helps. Alike things share a row; it works with the teams switched off too (`workList.ts`). A bar shows how far each team and row is; a repaint says how many homes have begun. The panel: who does what and for how long, the line (Move up, Show, Cancel), the free teams, private builders, a button
 to the yard, and the setting. The yard is a card of its own under Services.
 
 ## 6. Feedback
-Before the click: "All teams are busy. It will wait in line." On the map: an hourglass, a fence and a sign over what waits; a hard hat in a ring that fills over what is being built.
+Before the click: "All teams are busy. It will wait in line." On the map: an hourglass, a fence and a sign over what waits; a hard hat in a ring that fills over what is being built. The zone builders' sites have the same ring and homes that wait to be rebuilt a small hourglass (owner, 2026-12-29);
+from further away those of one block share a sign with their number (PROPOSED: 8 and 16 tiles, always above 150).
 The building's card says who works there, or its place in line. "Needs you" from 5 waiting (PROPOSED).
 
 ## 7. Effects on other systems

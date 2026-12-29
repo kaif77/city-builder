@@ -14,6 +14,8 @@
   "privatePerResidents": 1000,
   "privateFillDays": 0.5,
   "_privateFillDays": "Free sites fill over half a day, so homes still appear a few at a time (owner request 2026-12-28).",
+  "zoneSigns": { "ringTiles": 8, "waitingTiles": 16, "mostSingle": 150 },
+  "_zoneSigns": "PROPOSED. Zone sites and homes waiting to be rebuilt have a sign each from close by; from further away those in one block of so many tiles share one with their number. With more than mostSingle in the city they are always joined.",
   "upgradeDays": 1,
   "repairDays": { "worn": 0.25, "poor": 0.5, "broken": 1 },
   "_repairDays": "PROPOSED. How long a team works on a plant. It goes on as before until the work is done.",

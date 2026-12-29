@@ -4824,6 +4824,27 @@ button.speed.active:focus-visible {
   font-size: 0.8rem;
   color: var(--ink-soft);
 }
+/* How far the work of one row is. */
+.work-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+.work-bar {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 16rem;
+  height: 0.45rem;
+}
+.work-bar > span {
+  background: var(--green);
+}
+.work-percent {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
 .supply-next {
   align-self: flex-start;
   font-size: 0.68rem;

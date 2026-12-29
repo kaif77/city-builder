@@ -111,9 +111,10 @@ export interface BuildingRecord extends BuiltWith {
   restyleDays?: number;
   /**
    * A home painted with another homes density (2026-12-28): it waits to be rebuilt as `value`. `perDay` is how
-   * many homes of that brush stroke may start in a day. Missing on every other building and in older saves.
+   * many homes of that brush stroke may start in a day, `begun` how many of them already gave way. Missing on every
+   * other building and in older saves.
    */
-  rebuild?: { value: number; perDay: number; stroke: number };
+  rebuild?: { value: number; perDay: number; stroke: number; begun?: number };
   /** A building site that replaces homes painted with another density: it has builders of its own (builder-teams.md §2). Gone once it is built. */
   replaces?: true;
 }
@@ -160,6 +161,10 @@ export function constructionDaysForSize(cells: number, floors: number): number {
   const clamped = Math.min(BUILDING_RULES.maxDays, Math.max(BUILDING_RULES.minDays, raw));
   return Math.round(clamped * 100) / 100;
 }
+
+/** How far a building site is, from 0 to 1. */
+export const siteProgress = (site: Pick<BuildingRecord, 'daysLeft' | 'cells' | 'floors'>): number =>
+  Math.min(1, Math.max(0, 1 - site.daysLeft / Math.max(0.01, constructionDaysForSize(site.cells.length, site.floors))));
 
 /**
  * The four demand bars (`population-demand.md` §2). The formula lives in `population.ts`; this
@@ -664,6 +669,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
     const order = item.rebuild;
     if (order && zoneAtValue(Number(order.value))?.typeId === 'homes') {
       building.rebuild = { value: Number(order.value), perDay: Math.max(1, Math.floor(Number(order.perDay)) || 1), stroke: Math.floor(Number(order.stroke)) || 1 };
+      if (Number(order.begun) > 0) building.rebuild.begun = Math.floor(Number(order.begun));
     }
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);

@@ -10,6 +10,9 @@ import { workList, type WorkRow } from '../engine/workList';
 import type { TerrainWorld } from '../engine/world';
 import { zoneValue } from '../engine/zones';
 import { createI18n } from '../i18n';
+import { sitePins } from '../render/sitePins';
+import { SupplyPinLayer, type SupplyPin } from '../render/supplyPins';
+import * as THREE from 'three';
 import { flatWorld } from '../test/worlds';
 import { BuildersPanel } from './BuildersPanel';
 
@@ -53,7 +56,7 @@ describe('what the list holds', () => {
     const plots = lotsOf(world).length;
     for (let i = 0; i < 4; i += 1) growCity(world, 0.1, { day: 5, mode: 'classic', demand: world.demandNow! });
     const list = workList(world);
-    expect(row(list.working, 'zone-homes-low')).toMatchObject({ n: privateBuilders(world).busy, line: { key: 'builders.work.sites' } });
+    expect(row(list.working, 'zone-homes-low')).toMatchObject({ n: privateBuilders(world).busy, line: { key: 'builders.work.zoneSites' } });
     expect(sum(list.working) + sum(list.waiting)).toBe(plots);
     expect(list.waiting[0]).toMatchObject({ line: { key: 'builders.work.plots' }, fix: null });
     expect(list.waiting[0].places).toHaveLength(list.waiting[0].n);
@@ -61,8 +64,11 @@ describe('what the list holds', () => {
   it('homes to rebuild wait with their pace, then work in a row of their own', () => {
     const homes = marked();
     const waiting = row(workList(world).waiting, 'rebuild-high')!;
-    expect(waiting).toMatchObject({ n: homes, line: { vars: { n: homes, night: Math.ceil(homes / 10) } } });
+    expect(waiting).toMatchObject({ n: homes, progress: 0, line: { vars: { begun: 0, all: homes, nights: Math.ceil(homes / Math.ceil(homes / 10)) } } });
     const { gone, started } = advanceRebuilding(world);
+    const next = row(workList(world).waiting, 'rebuild-high')!;
+    expect(next.line.vars).toMatchObject({ begun: gone.length, all: homes });
+    expect(next.progress).toBeCloseTo(gone.length / homes);
     expect(row(workList(world).working, 'rebuild-homes-high')!.n).toBe(started.length);
     expect(row(workList(world).waiting, 'rebuild-high')!.n).toBe(homes - gone.length);
   });
@@ -104,7 +110,80 @@ describe('what the list holds', () => {
   });
 });
 
+describe('the signs on the map', () => {
+  const zones = (cell: number) => sitePins(world, cell).filter((pin) => pin.zone);
+  it('a ring over every zone site that fills, one each from close by and joined from further away', () => {
+    paint(LOW, 4, 26, 57, 29);
+    for (let i = 0; i < 4; i += 1) growCity(world, 0.1, { day: 5, mode: 'classic', demand: world.demandNow! });
+    const sites = world.buildings.filter((item) => item.state === 'constructing');
+    expect(sites.length).toBeGreaterThan(5);
+    expect(zones(1).map((pin) => pin.count)).toEqual(sites.map(() => 1));
+    for (const site of sites) site.daysLeft = 0.001;
+    expect(zones(1).every((pin) => pin.kind === 'work-7')).toBe(true);
+    const far = zones(8);
+    expect(far.length).toBeLessThan(sites.length);
+    expect(far.reduce((total, pin) => total + pin.count, 0)).toBe(sites.length);
+    expect(sites.map((site) => site.id)).toContain(far[0].buildingId);
+    for (const site of sites) site.state = 'built';
+    expect(zones(1)).toEqual([]);
+  });
+  it('an hourglass over homes that wait to be rebuilt, gone when their turn comes', () => {
+    const homes = marked();
+    expect(zones(1)).toHaveLength(homes);
+    expect(zones(1).every((pin) => pin.kind === 'wait')).toBe(true);
+    // 27 tiles of street: two or three signs, not a forest of them.
+    expect(zones(2).length).toBeLessThanOrEqual(3);
+    const { gone, started } = advanceRebuilding(world);
+    expect(zones(1).filter((pin) => pin.kind === 'wait')).toHaveLength(homes - gone.length);
+    expect(zones(1).filter((pin) => pin.kind !== 'wait')).toHaveLength(started.length);
+  });
+  it('are joined even from close by when a whole city waits', () => {
+    paint(LOW, 2, 11, 57, 22);
+    for (const lot of [...lotsOf(world)]) Object.assign(startBuilding(world, lot)!, { state: 'built', daysLeft: 0 });
+    world.buildings = Array.from({ length: 151 }, (_, i) => ({ ...world.buildings[i % world.buildings.length], id: `w${i}`, rebuild: { value: HIGH, perDay: 1, stroke: 1 } }));
+    expect(zones(1).length).toBeLessThan(20);
+    world.buildings = world.buildings.slice(0, 150);
+    expect(zones(1)).toHaveLength(150);
+  });
+  it('a click finds the hourglass beside the sign of a missing pipe, and the sign itself', () => {
+    const at = { x: 30, z: 30, top: 0, count: 1, buildingId: 'b1' };
+    const camera = new THREE.PerspectiveCamera(50, 1, 1, 1000);
+    camera.position.set(0, 200, 200);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const hits = (pin: SupplyPin) => {
+      const layer = new SupplyPinLayer();
+      layer.set([pin], world);
+      return Array.from({ length: 200 }, (_, x) => x + 400).filter((x) => layer.hit(x, 480, camera, 1000, 1000));
+    };
+    const power = hits({ ...at, kind: 'power' });
+    const waits = hits({ ...at, kind: 'wait', zone: true });
+    expect(power.length).toBeGreaterThan(10);
+    expect(waits.length).toBeGreaterThan(10);
+    expect(waits[Math.floor(waits.length / 2)]).toBeGreaterThan(power[power.length - 1]);
+  });
+  it('stay with the teams switched off, and take nothing from the signs of the teams', () => {
+    clinics(7);
+    marked();
+    expect(sitePins(world, 8).filter((pin) => !pin.zone).map((pin) => pin.count)).toEqual(Array(7).fill(1));
+    world.builders.on = false;
+    expect(sitePins(world, 8).some((pin) => pin.zone)).toBe(true);
+    expect(sitePins(world, 8).some((pin) => !pin.zone)).toBe(false);
+  });
+});
+
 describe('the panel', () => {
+  it('shows a bar for each team and for the zones', () => {
+    clinics(1);
+    paint(LOW, 4, 26, 57, 29);
+    growCity(world, 0.1, { day: 5, mode: 'classic', demand: world.demandNow! });
+    for (const site of world.buildings) site.daysLeft /= 2;
+    show();
+    const bars = screen.getAllByRole('progressbar');
+    expect(bars.map((bar) => bar.getAttribute('aria-label'))).toEqual(['Clinic', 'Homes, Low']);
+    expect(Number(bars[1].getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(50);
+    expect(screen.getByTestId('work-zone-homes-low').textContent).toContain('Zone builders are at work');
+  });
   const show = () => {
     const calls = { onPlace: vi.fn(), onFix: vi.fn(), onResume: vi.fn() };
     const none = () => undefined;

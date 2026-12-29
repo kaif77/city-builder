@@ -244,6 +244,7 @@ export function advanceRebuilding(world: TerrainWorld): { gone: BuildingRecord[]
   for (const key of [...strokes.keys()].sort((a, b) => a - b)) {
     const homes = strokes.get(key)!;
     let left = homes[0].rebuild!.perDay;
+    const goneBefore = result.gone.length;
     for (const home of homes) {
       if (left <= 0) break;
       if (!home.rebuild || !world.buildingById(home.id)) continue;
@@ -267,6 +268,9 @@ export function advanceRebuilding(world: TerrainWorld): { gone: BuildingRecord[]
       site.replaces = true;
       result.started.push(site);
     }
+    // The homes still waiting remember how many of their stroke have begun, for the progress in the Builders panel.
+    const begun = result.gone.length - goneBefore;
+    if (begun > 0) for (const home of homes) if (home.rebuild) home.rebuild = { ...home.rebuild, begun: (home.rebuild.begun ?? 0) + begun };
   }
   if (result.gone.length > 0) world.touchBuildings();
   return result;

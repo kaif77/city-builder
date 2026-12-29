@@ -1,9 +1,10 @@
 import { jobsOf, needsTeam, teamsOf, waitsForTeam, type Job } from './builders';
-import { lotHasBuilding, type DemandTypeId } from './buildings';
+import { lotHasBuilding, siteProgress, type DemandTypeId } from './buildings';
 import type { CityWarning } from './cityWarnings';
 import { lotReason, type Sentence } from './lotReason';
 import { lotsOf } from './lots';
 import { stoppedHomes, type RebuildStop } from './rebuild';
+import { SERVICE_RULES } from './services';
 import type { TerrainWorld, TileCoord } from './world';
 import { zoneAtValue } from './zones';
 
@@ -18,6 +19,8 @@ export interface WorkRow {
   n: number;
   places: TileCoord[];
   fix: CityWarning['fix'];
+  /** How much is done, from 0 to 1, where the game knows it. */
+  progress?: number;
   /** A big project the player paused: the button goes on with it. */
   resume?: string;
 }
@@ -55,20 +58,22 @@ export function workList(world: TerrainWorld): WorkList {
     return row;
   };
   /** The row says when its first site is ready. */
-  const ready = (row: WorkRow, days: number) => {
+  const ready = (row: WorkRow, days: number, done: number) => {
+    // The average of its sites.
+    row.progress = ((row.progress ?? 0) * (row.n - 1) + done) / row.n;
     row.line.vars = { n: row.n, days: Math.min(Number(row.line.vars?.days ?? Infinity), Math.max(1, Math.ceil(days))) };
   };
 
   // What is built without a team: helpers, small parks, and everything while the teams are off.
   const withTeam = new Set(teamsOf(world).map((team) => team.job));
-  const plain = (job: Pick<Job, 'nameKey' | 'left'>, place: TileCoord) =>
-    ready(add('working', `plain-${job.nameKey}`, place, () => ({ title: { key: job.nameKey }, line: { key: 'builders.work.sites' }, fix: null })), job.left);
+  const plain = (job: Pick<Job, 'nameKey' | 'left' | 'done'>, place: TileCoord) =>
+    ready(add('working', `plain-${job.nameKey}`, place, () => ({ title: { key: job.nameKey }, line: { key: 'builders.work.sites' }, fix: null })), job.left, job.done);
   const own = new Set<string>();
   for (const job of jobsOf(world)) {
     own.add(job.id);
     if (!withTeam.has(job.id) && !waitsForTeam(world, job.id)) plain(job, { x: Math.floor(job.x), z: Math.floor(job.z) });
   }
-  for (const record of world.services) if (record.daysLeft > 0 && !needsTeam(record.cardId)) plain({ nameKey: `service.building.${record.cardId}`, left: record.daysLeft }, middle(record));
+  for (const record of world.services) if (record.daysLeft > 0 && !needsTeam(record.cardId)) plain({ nameKey: `service.building.${record.cardId}`, left: record.daysLeft, done: 1 - record.daysLeft / SERVICE_RULES.constructionDays }, middle(record));
 
   let marked = 0;
   for (const building of world.buildings) {
@@ -76,8 +81,8 @@ export function workList(world: TerrainWorld): WorkList {
     if (building.state !== 'constructing' || own.has(building.id)) continue;
     const kind = building.replaces ? 'rebuild' : 'zone';
     ready(add('working', `${kind}-${building.typeId}-${building.densityId}`, middle(building), () => ({
-      title: building.replaces ? rebuildTitle(building.densityId) : zoneTitle(building.typeId, building.densityId), line: { key: building.replaces ? 'builders.work.replacing' : 'builders.work.sites' }, fix: null,
-    })), building.daysLeft);
+      title: building.replaces ? rebuildTitle(building.densityId) : zoneTitle(building.typeId, building.densityId), line: { key: building.replaces ? 'builders.work.replacing' : 'builders.work.zoneSites' }, fix: null,
+    })), building.daysLeft, siteProgress(building));
   }
 
   for (const lot of lotsOf(world)) {
@@ -92,7 +97,7 @@ export function workList(world: TerrainWorld): WorkList {
 
   if (marked > 0) {
     const stops = stoppedHomes(world);
-    const strokes = new Map<string, Map<number, number>>();
+    const strokes = new Map<string, Map<number, { perDay: number; begun: number; left: number }>>();
     for (const home of world.buildings) {
       if (!home.rebuild) continue;
       const density = zoneAtValue(home.rebuild.value)?.densityId ?? 'low';
@@ -103,9 +108,14 @@ export function workList(world: TerrainWorld): WorkList {
         continue;
       }
       const row = add('waiting', `rebuild-${density}`, middle(home), () => ({ title, line: { key: 'builders.work.toRebuild' }, fix: null }));
-      const pace = strokes.get(density) ?? new Map<number, number>();
-      strokes.set(density, pace.set(home.rebuild.stroke, home.rebuild.perDay));
-      row.line.vars = { n: row.n, night: Math.min(row.n, [...pace.values()].reduce((sum, perDay) => sum + perDay, 0)) };
+      const paces = strokes.get(density) ?? new Map<number, { perDay: number; begun: number; left: number }>();
+      const pace = paces.get(home.rebuild.stroke) ?? { perDay: home.rebuild.perDay, begun: home.rebuild.begun ?? 0, left: 0 };
+      pace.left += 1;
+      strokes.set(density, paces.set(home.rebuild.stroke, pace));
+      const all = [...paces.values()];
+      const begun = all.reduce((sum, item) => sum + item.begun, 0);
+      row.progress = begun / (begun + row.n);
+      row.line.vars = { begun, all: begun + row.n, nights: Math.max(...all.map((item) => Math.ceil(item.left / item.perDay))) };
     }
   }
   for (const record of world.landmarks) {

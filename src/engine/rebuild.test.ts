@@ -249,6 +249,27 @@ describe('rebuilding has builders of its own (owner rule 2026-12-29)', () => {
   });
 });
 
+describe('the progress of a repaint', () => {
+  it('counts the homes that gave way, for each stroke, and keeps it in a save', () => {
+    const world = street();
+    zoneBrushCommand(world, paint(world, MEDIUM))!.do();
+    const all = marked(world).length;
+    let gone = 0;
+    for (let night = 0; night < 3; night += 1) gone += advanceRebuilding(world).gone.length;
+    expect(gone).toBeGreaterThan(0);
+    expect(marked(world).every((home) => home.rebuild!.begun === gone)).toBe(true);
+    expect(marked(world).length + gone).toBe(all);
+    const again = flatWorld({ size: 40, mode: 'classic' });
+    again.zones.set(world.zones);
+    applySavedBuildings(again, JSON.parse(JSON.stringify(buildingsToSave(world))));
+    expect(marked(again)[0].rebuild!.begun).toBe(gone);
+    // Nothing starts while it is stopped, so the number stays.
+    world.demandNow!.homes = 0;
+    advanceRebuilding(world);
+    expect(marked(world)[0].rebuild!.begun).toBe(gone);
+  });
+});
+
 describe('a message says why the rebuilding stopped', () => {
   const warned = (world: TerrainWorld) => cityWarnings(world, 5).find((item) => item.id === 'rebuildStopped');
   const waiting = (value = MEDIUM) => {

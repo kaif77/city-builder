@@ -269,10 +269,23 @@ test.describe('builder teams', () => {
         return old.length;
       });
       expect(homes).toBeGreaterThan(3);
+      // Every waiting home is under a sign, and a building site gets a ring.
+      const zonePins = () => page.evaluate(() => (window as any).__terra.sitePins().filter((pin: any) => pin.zone).map((pin: any) => [pin.kind, pin.count]));
+      await expect.poll(async () => (await zonePins()).filter(([kind]: [string]) => kind === 'wait').reduce((sum: number, [, n]: [string, number]) => sum + n, 0)).toBe(homes);
+      await page.evaluate(() => {
+        const w = (window as any).__terra.world;
+        const site = w.buildings.find((b: any) => b.rebuild);
+        delete site.rebuild;
+        Object.assign(site, { state: 'constructing', replaces: true, daysLeft: 0.3, densityId: 'high', residents: 0 });
+        w.touchBuildings();
+      });
+      await expect.poll(async () => (await zonePins()).filter(([kind]: [string]) => kind.startsWith('work-')).length).toBe(1);
+      await shot(page, `zone-signs-${size.width}`);
       await page.getByTestId('rail-builders').click();
       const row = page.getByTestId('work-rebuild-high-demand');
-      await expect(row).toContainText(`${homes}`, { timeout: 15_000 });
+      await expect(row).toContainText(`${homes - 1}`, { timeout: 15_000 });
       await expect(row).toContainText('few people want to move in');
+      await expect(page.getByTestId('work-rebuild-homes-high').getByRole('progressbar')).toBeVisible();
       await expect(page.getByTestId('work-stopped')).toBeVisible();
       await row.scrollIntoViewIfNeeded();
       await shot(page, `builders-work-${size.width}`);
@@ -324,6 +337,9 @@ test.describe('builder teams', () => {
       expect(kinds.filter((kind: string) => kind.startsWith('work-'))).toHaveLength(5);
       if (size.width > 900) await page.getByTestId('panel-close').click();
       await shot(page, `builders-map-${size.width}`);
+      // On a phone the guide's next step can open over the clinic; fold it away, as a player would.
+      const guide = page.getByRole('button', { name: 'Collapse the guide' });
+      if (await guide.isVisible()) await guide.click();
       const point = await cellPoint(page, at.x + 18, at.z + 5);
       await page.mouse.click(point.x, point.y);
       await expect(page.getByText(/Waits for a team, number 1 in line/)).toBeVisible();

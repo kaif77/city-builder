@@ -10,6 +10,9 @@ Save your city and reload the page before you begin. A copy of a city with mediu
 - [ ] **No waiting for utilities.** Do it in a city whose power or water is nearly full. The homes are built all the same. Without power or water the new ones stand empty; add a plant and they fill.
 - [ ] **Empty plots go on.** Paint empty land High at the same time. Building starts there too, in the first day.
 - [ ] **The list.** Open Builders (the helmet). "Working now" shows zone sites and "Rebuild homes as High". "Waiting" shows empty plots and the homes still to come. Click Show a few times: it goes from place to place.
+- [ ] **Rings on the map.** Zoom in on a zone where building goes on: a hard hat in a ring over each site. Let time run: the ring fills, and it goes when the building is finished.
+- [ ] **Hourglasses.** Homes that wait to be rebuilt have a small hourglass. Zoom out: signs join and show a number in blue. Click a joined sign: the view flies closer.
+- [ ] **Bars.** In Builders each row at work has a bar. After a midnight, "Rebuild homes as High" says how many have begun, for example "Begun: 12 of 120".
 - [ ] **Stopped, with a reason.** Paint shops where shop demand is 0 %, or zone land far from a road. Each appears under "Stopped" with its reason, and "See what to do" opens what helps.
 - [ ] **The message.** Pause growth in a district (Districts) with homes that wait to be rebuilt. The list and the notifications say that you paused it.
 - [ ] **Without teams.** Press "Build without teams". The list still works. Switch the teams on again.

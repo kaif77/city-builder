@@ -1268,7 +1268,7 @@ export function CityScene(props: Props) {
       // The supply solve is cached, but a moving-in crowd renews it: a few looks a second are plenty.
       if (!shown || (cell === pinSize && now - pinsCheckedAt < 300)) return;
       pinsCheckedAt = now;
-      const sites = sitePins(world);
+      const sites = sitePins(world, cell);
       const sitesNow = sitePinsKey(sites);
       if (sitesNow !== siteKey) {
         siteKey = sitesNow;
@@ -2467,6 +2467,10 @@ export function CityScene(props: Props) {
         const box = renderer.domElement.getBoundingClientRect();
         const pin = pinLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
         const site = pin ? null : siteLayer.hit(event.clientX - box.left, event.clientY - box.top, camera, box.width, box.height);
+        if (site && fliesCloser(site)) {
+          goTo(site.x, site.z, Math.max(120, rig.zoom / 2));
+          return;
+        }
         if (site) {
           propsRef.current.onTileClick({ x: Math.floor(site.x), z: Math.floor(site.z) }, readMods(event));
           return;

@@ -33,6 +33,8 @@ export interface SupplyPin {
   plantId?: string;
   /** Set when the pin stands over a site of the builder teams (sitePins.ts). */
   siteId?: string;
+  /** Set on the signs of the zone builders: smaller, and joined from further away. */
+  zone?: true;
 }
 
 /** The first thing to fix for one building, in the checklist's order. */
@@ -111,6 +113,11 @@ export function pinCountText(count: number): string {
 
 const SIZE = 128;
 
+/** A sign's size on the screen: a hint is small, a missing pipe is big. */
+export const pinScale = (pin: SupplyPin): number => (pin.kind === 'worn' ? 0.026 : pin.zone && pin.kind === 'wait' ? 0.03 : pin.siteId || pin.zone ? 0.034 : 0.04);
+/** A home that waits to be rebuilt can lack power too: its hourglass stands beside that sign, not on it. In sign widths. */
+export const pinShift = (pin: SupplyPin): number => (pin.zone && pin.kind === 'wait' ? 1 : 0);
+
 /** The drawing on a pin, and its colour on the cream ones. */
 function markOf(kind: PinKind): { path: string; color: string } {
   if (kind === 'break') return { path: BREAK_MARK, color: '#ffffff' };
@@ -156,7 +163,8 @@ function pinTexture(kind: PinKind, label: string): THREE.CanvasTexture {
     if (label) {
       ctx.beginPath();
       ctx.roundRect(66, 2, 60, 40, 20);
-      ctx.fillStyle = '#b3261e';
+      // Red is for what goes wrong; a number of building sites is no alarm.
+      ctx.fillStyle = site ? '#2f6f8f' : '#b3261e';
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 30px system-ui, -apple-system, Segoe UI, sans-serif';
@@ -208,7 +216,8 @@ export class SupplyPinLayer {
       // The cause stays on top of the houses it darkens.
       sprite.renderOrder = RED_PINS.includes(pin.kind) ? 20 : 19;
       // Worn is only a hint, so its sign is small.
-      sprite.scale.setScalar(pin.kind === 'worn' ? 0.026 : pin.siteId ? 0.034 : 0.04);
+      sprite.scale.setScalar(pinScale(pin));
+      sprite.center.set(0.5 - pinShift(pin), 0);
       sprite.visible = true;
     });
     for (let i = pins.length; i < this.group.children.length; i += 1) this.group.children[i].visible = false;
@@ -217,12 +226,12 @@ export class SupplyPinLayer {
   /** The pin drawn at a point of the canvas, nearest the camera first. */
   hit(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number): SupplyPin | null {
     if (!this.group.visible) return null;
-    const size = (0.04 * height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     let best: { pin: SupplyPin; depth: number } | null = null;
     for (let i = 0; i < this.pins.length; i += 1) {
       const at = this.group.children[i].position.clone().project(camera);
       if (at.z > 1) continue;
-      const x = ((at.x + 1) / 2) * width;
+      const size = ((this.pins[i].zone ? pinScale(this.pins[i]) : 0.04) * height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const x = ((at.x + 1) / 2) * width + pinShift(this.pins[i]) * size;
       const y = ((1 - at.y) / 2) * height - size * 0.57;
       if (Math.hypot(px - x, py - y) <= size * 0.42 && (!best || at.z < best.depth)) best = { pin: this.pins[i], depth: at.z };
     }

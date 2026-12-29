@@ -118,6 +118,11 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 - **Owner asked for all work in the Builders panel.** Three parts: Working now, Waiting, Stopped. Alike things share a row, "Show" goes from place to place, "See what to do" opens the right panel.
   Assumed, owner to confirm: the three headings, one row for each zone type and density, and that a pause made by the player is listed but does not raise a new alarm.
 
+- **Owner approved: progress for zones; zone builders stay separate from the teams, so zones keep their speed.** Zone sites have the same filling ring as the teams' sites, homes that wait to be rebuilt an
+  hourglass, and the Builders panel a bar for each team and row, with "Begun: 40 of 120" for a repaint. "Private builders" are called "Zone builders" now.
+  Assumed, owner to confirm (`builders.json`, `zoneSigns`): one sign each from close by; from further away one for each 8 by 8 tiles (sites) or 16 by 16 tiles (waiting homes), with a number; always joined above 150.
+  The signs stay when the teams are switched off.
+
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
 The owner answered all 18 questions of `docs/prompts/fix-play-test-20k.md` with "all recommended" and left every open number

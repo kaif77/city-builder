@@ -25,6 +25,19 @@ interface Props {
   onClose: () => void;
 }
 
+/** How far something is, as a bar with its number. */
+function WorkBar({ done, name }: { done: number; name: string }) {
+  const percent = Math.round(Math.min(1, Math.max(0, done)) * 100);
+  return (
+    <span className="work-progress">
+      <span className="stage-bar work-bar" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span style={{ width: `${percent}%` }} />
+      </span>
+      <span className="work-percent">{percent} %</span>
+    </span>
+  );
+}
+
 /** The builders: what every team does, what waits for one, and how the city gets more of them (builder-teams.md §5). */
 export function BuildersPanel({ world, onShow, onPlace, onFix, onResume, onUp, onCancel, onSecond, onRename, onDress, onCareful, onSwitch, onYard, onClose }: Props) {
   const { t } = useTranslation();
@@ -52,6 +65,7 @@ export function BuildersPanel({ world, onShow, onPlace, onFix, onResume, onUp, o
               {say(t, row.title)} · {row.n}
             </strong>
             <span className="supply-why">{say(t, row.line)}</span>
+            {row.progress === undefined ? null : <WorkBar done={row.progress} name={say(t, row.title)} />}
           </span>
           <span className="supply-actions">
             <button
@@ -162,6 +176,7 @@ export function BuildersPanel({ world, onShow, onPlace, onFix, onResume, onUp, o
                     <span className="supply-why">
                       {job ? t(`builders.does.${job.kind}`, { name: t(job.nameKey), left: days(job.left) }) : t('builders.idle')}
                     </span>
+                    {job ? <WorkBar done={job.done} name={t(job.nameKey)} /> : null}
                   </span>
                   <span className="supply-actions">
                     {naming?.id === team.id ? null : (
