@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-29 — Living Map: the new frame around the city
+
+The owner chose design 6, "Living Map. Build it as drawn, without Toy Town's colours or grades". Rules: `docs/specs/hud-toolbar.md` section 22. Unreviewed.
+
+| Question | What was chosen | Why |
+|---|---|---|
+| The drawing has labels with street names ("happiest street") | "Happiest block" | Streets have no names in the game, and a made-up one would be a guess |
+| What is a "good spot for homes"? | Empty, dry land without a zone, at most 3 tiles from a road, the nearest to where people live; only when homes are wanted 40% or more | It can be measured, so it is never a guess |
+| A warning on the map and in the message column at once? | Only one of the two. No room for a label: it goes back to the column | Said twice is noise; not said at all is worse |
+| Seven groups, but services and supplies had tabs of their own | Their tabs stand beside "All" in the same row | One row of tabs in every group |
+| The loan rating has a letter (A, B, ...) | Kept | It was there before and is the owner's approved rule; "no grades" was said of the Toy Town design |
+| Where do labels get their numbers? | Places are looked for once a day and after a change; the numbers are those of this moment | A label must never say something else than the ring |
+| Reached the next stage, but the city moves up at midnight | The People ring stays at 100% until then | "0% to Town" at 1,014 people was wrong |
+| "Utilities" or "Supplies"? | "Supplies" on the wheel, the panel and in the guide | One name for one thing |
+| The guide card and an open panel on a small laptop | From 901 to 1500 pixels wide the panel ends below the guide | The Close button must stay in reach |
+| Where does the "Fire!" card stand when a panel is open? | Under the guide, on the right | It covered the Close button of the panel |
+| Texts of the old bars | 27 texts that nothing uses were removed; all others stay | They made the download bigger |
+| Browser tests may use the graphics chip | `E2E_GPU=1`; without it nothing changes | About six times faster, and three groups can run side by side |
+| The drawing uses the font Outfit | Not in the game yet: a similar font of the player's computer is used | It has to be downloaded, which needs the owner's yes |
+| The new screens made the download 20 KB too large (limit 0.80 MB) | The limit stays. The 3D library's parts for headsets and for effects no model uses, the error reporter's own debug texts, and texts and styles of the old bars are left out (`scripts/trimThree.ts`) | The game draws the same. A new version of the library that looks different stops the build, and a test stops a model from using a part that is left out |
+
 ## 2026-12-29 — Building the approved designs: choices made while the owner was away
 
 The owner asked for every part of `docs/prompts/build-approved-designs.md` without stopping, approved the specs written for it and lifted the

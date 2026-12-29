@@ -1,5 +1,13 @@
 # Progress
 
+**2026-12-29 — Living Map, the new frame around the city: BUILT, unreviewed (Claude Opus 5.6). Not pushed.** Branch `living-map`, from `0ca6324` of `build-approved-designs`.
+The owner's choice of six designs. Four rings, the story behind the numbers, the tool wheel, labels on the map, cards for every group, for the whole game and for the phone.
+Rules: `docs/specs/hud-toolbar.md` section 22. Choices: top of `docs/DECISIONS.md`. Fair play to 5,375 residents and 12 findings, all fixed: `docs/reviews/play-test-living-map-2026-12-29.md`.
+- **Verified:** lint, `tsc -b`, build (12 bytes under the 0.80 MB limit), all 3,258 unit tests with the 6 speed tests, on the final code. Full browser run: 306 passed, 4 failed. Two were the
+  timing of the test and pass when repeated, one looked for a reworded notice, and one found a real fault (L12, fixed). After that last fix, 10 of the 36 browser files were repeated: 108 passed, none failed.
+- **Known, open:** `improvement-plan.spec.ts` "people walk the pavements near the camera" (old) comes and goes; it passed in the last full run. The font of the drawing (Outfit) is not in the game: it needs the owner's yes to download.
+- **Next:** the owner looks at it, a review by another model, then joining `living-map` with `build-approved-designs`, which has newer builder-team work of its own.
+
 **2026-12-29 — Zones repainted to a higher density: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Owner's report: "my buildings are not building".
 Rebuilding no longer waits for utilities, has builders of its own, says why it stops, and the Builders panel lists all work (Working now, Waiting, Stopped). Choices: top of `docs/DECISIONS.md`.
 Tests: `rebuild.test.ts`, `BuildersPanel.test.tsx`, `approved-designs.spec.ts` ("all work stands in one list") at 1440 and 375 px. By hand: `docs/reviews/approved-designs-checklist.md`, first part.
