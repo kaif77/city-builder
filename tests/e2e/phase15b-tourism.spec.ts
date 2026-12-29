@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openPeople } from './helpers';
 
 /**
  * Phase 15B — tourism (`tourism.md` §3, §5, §6, §9, §12).
@@ -70,7 +70,7 @@ async function landmarkCount(page: Page): Promise<number> {
 
 /** Open the Townsfolk panel and its Tourism tab. */
 async function openTourism(page: Page) {
-  await page.locator('.population-stat').click();
+  await openPeople(page);
   await expect(page.getByTestId('tool-panel')).toBeVisible();
   await page.getByTestId('townsfolk-tab-tourism').click();
   await expect(page.getByTestId('tourism-tab')).toBeVisible();
@@ -116,6 +116,7 @@ test.describe('Phase 15B — tourism', () => {
     // Let the hotel finish: a handful of skipped days is enough for a small site.
     await page.keyboard.press('Control+Shift+D');
     for (let day = 0; day < 6; day += 1) await page.getByTestId('dev-skip-day').click();
+    await page.getByTestId('dev-close').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
 
@@ -150,7 +151,7 @@ test.describe('Phase 15B — tourism', () => {
     await page.getByTestId('settings-close').click();
     await page.getByTestId('pause-menu').getByRole('button', { name: 'Continue' }).click();
 
-    await page.locator('.population-stat').click();
+    await openPeople(page);
     await page.getByTestId('townsfolk-tab-tourism').click();
     await expect(page.getByTestId('tourism-off')).toBeVisible();
     await expect(page.getByTestId('tourism-visitors')).toContainText('0');

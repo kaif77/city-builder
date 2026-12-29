@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, setSpeed } from './helpers';
 
 /**
  * P-3.6 bug hunt: one long, realistic session rather than a rule check. Draw a street, zone it,
@@ -124,7 +124,7 @@ test('P-3.6 hunt: a street, homes, growth, a placed house, a bulldoze and undo',
   await page.screenshot({ path: 'docs/reviews/img/p36-placed.png' });
 
   // The clock still works after all that, and nothing is stuck.
-  await page.getByTestId('speed-1').click();
+  await setSpeed(page, 1);
   await page.waitForTimeout(1200);
   await page.getByTestId('speed-pause').click();
   const after = await world(page);
@@ -171,14 +171,14 @@ test('P-3.6 hunt: a phone can zone, grow and place', async ({ page }) => {
       viewport: window.innerWidth,
       toast: rect('[data-testid="toast"]'),
       undo: rect('[data-testid="undo"]'),
-      redo: rect('[data-testid="redo"]'),
-      home: rect('[data-testid="camera-home"]'),
+      pause: rect('[data-testid="speed-pause"]'),
+      menu: rect('[data-testid="more-button"]'),
     };
   });
   expect(bar.scrolls).toBeLessThanOrEqual(1);
   // The toast must not lie over the bar's buttons (it did before this fix).
   if (bar.toast) expect(bar.toast.top).toBeGreaterThanOrEqual(bar.height - 1);
-  for (const control of [bar.undo, bar.redo, bar.home]) {
+  for (const control of [bar.undo, bar.pause, bar.menu]) {
     expect(control).not.toBeNull();
     expect(control!.left).toBeGreaterThanOrEqual(0);
     expect(control!.right).toBeLessThanOrEqual(bar.viewport);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, menuItem, openBudget, openApproval } from './helpers';
 
 /** The browser side of `docs/plans/GAME_IMPROVEMENT_PLAN.md` (2026-12-27). */
 
@@ -8,9 +8,9 @@ test('Save, main menu and Continue make one loop, and nothing asks to save twice
   await startCity(page);
   const name = await page.getByTestId('city-name').textContent();
   await page.getByTestId('speed-pause').click();
-  await page.getByTestId('save-button').click();
+  await menuItem(page, 'save-button');
   await expect(page.locator('.toast')).toContainText('Saved');
-  await page.getByTestId('menu-button').click();
+  await menuItem(page, 'menu-button');
   await expect(page.getByTestId('pause-menu')).toBeVisible();
   await page.getByTestId('pause-main-menu').click();
   await expect(page.getByTestId('title-screen')).toBeVisible();
@@ -21,21 +21,23 @@ test('Save, main menu and Continue make one loop, and nothing asks to save twice
 });
 
 for (const width of [1012, 1280, 1440, 1720, 375]) {
-  test(`every tool, the Menu button and the top bar fit at ${width} px`, async ({ page }) => {
+  test(`every tool group, the menu button and the top bar fit at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await startCity(page);
-    await expect(page.getByTestId('menu-button')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('more-button')).toBeInViewport({ ratio: 1 });
     const over = await page.locator('.topbar').evaluate((bar) => bar.scrollWidth - bar.clientWidth);
     expect(over).toBeLessThanOrEqual(1);
-    for (const tool of await page.locator('.bottom-bar .category').all()) await expect(tool).toBeInViewport({ ratio: 1 });
+    if (width === 375) await page.getByTestId('wheel-toggle').click();
+    await expect(page.locator('.wheel-button')).toHaveCount(7);
+    for (const tool of await page.locator('.wheel-button').all()) await expect(tool).toBeInViewport({ ratio: 1 });
   });
 }
 
 test('Approval opens its reasons, and another panel puts the card away', async ({ page }) => {
   await startCity(page);
-  await page.getByTestId('approval').click();
+  await openApproval(page);
   await expect(page.locator('[data-panel="approval"]')).toContainText('Nobody lives here yet');
-  await page.getByTestId('money').click();
+  await openBudget(page);
   await expect(page.locator('[data-panel="approval"]')).toHaveCount(0);
 });
 
@@ -58,7 +60,7 @@ test('the spot just built on stays quiet until the pointer moves, then a taken s
   });
   if (!spot) throw new Error('no free spot');
   await centerOn(page, spot.x, spot.z, 230, 0.36);
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   await page.getByTestId('place-card-cottage').click();
   const at = await cellPoint(page, spot.x, spot.z);
   await page.mouse.move(at.x, at.y);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, foldGuide } from './helpers';
 
 // Cars at a junction with lights, in the running game (owner request 2026-12-28): two roads drawn with the mouse,
 // lights placed with the junction card, then the cars are watched for a full cycle.
@@ -58,6 +58,7 @@ test('cars stop at a red light, queue, and go on green', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = collectErrors(page);
   await startCity(page, { mode: 'sandbox' });
+  await foldGuide(page);
   const span = 30;
   const box = await flatBox(page, span);
   if (!box) throw new Error('no flat box');
@@ -74,7 +75,7 @@ test('cars stop at a red light, queue, and go on green', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   // Lights on all four arms, through the junction card.
-  await page.locator('[data-category="transport"]').click();
+  await openTool(page, 'transport');
   await page.getByTestId('transport-tab-controls').click();
   await page.getByTestId('transport-place-control').click();
   await centerOn(page, mid.x, mid.z, 320, 0.3);

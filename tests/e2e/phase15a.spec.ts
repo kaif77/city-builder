@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, menuItem } from './helpers';
 
 /**
  * Phase 15A step 1 — Settings (graphics-settings.md §2, accessibility.md §2).
@@ -156,7 +156,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await page.getByTestId('tutorial-hide').click();
     await page.getByTestId('tutorial-hide-confirm').click();
     await expect(card).toBeHidden();
-    await page.getByTestId('menu-button').click();
+    await menuItem(page, 'menu-button');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByTestId('settings-restart-tutorial').click();
     await page.getByTestId('settings-close').click();

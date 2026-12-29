@@ -124,7 +124,7 @@ describe('when a panel leaves room for only some messages (34, 44)', () => {
       return panel;
     });
     render(<MessageStack paused={false}>{() => ['a', 'b', 'c'].map((id) => <div key={id} data-testid={id} />)}</MessageStack>);
-    expect(screen.getByTestId('message-stack').style.left).toBe('8px');
+    expect(screen.getByTestId('message-stack').style.left).toBe('20px');
     expect(screen.getByTestId('b').className).toBe('waits');
     panels.forEach((panel) => panel.remove());
     height.mockRestore();

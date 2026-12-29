@@ -1,0 +1,42 @@
+{
+  "_note": "Living Map (hud-toolbar.md, owner's choice 2026-12-29): the tool wheel, the rings, the story panel and the labels on the map. Sizes are in CSS pixels at 100 % interface size.",
+  "phoneMaxWidth": 900,
+  "wheel": {
+    "button": 82,
+    "inner": { "radius": 128, "groups": ["roads", "supplies", "bulldoze"] },
+    "outer": { "radius": 222, "groups": ["build", "services", "green", "views"] }
+  },
+  "groups": {
+    "roads": { "icon": "roads", "tabs": ["roads", "transport"], "all": false },
+    "build": { "icon": "housing", "tabs": ["zones", "housing", "shops", "offices", "industry"], "all": true },
+    "supplies": { "icon": "utilities", "tabs": ["utilities"], "all": true },
+    "services": { "icon": "services", "tabs": ["services"], "all": true },
+    "green": { "icon": "parks", "tabs": ["parks", "landmarks", "yard", "surfaces", "terrain"], "all": true },
+    "bulldoze": { "icon": "bulldoze", "tabs": ["bulldoze"], "all": false },
+    "views": { "icon": "layers", "tabs": ["layers", "districts", "disasters"], "all": false }
+  },
+  "story": {
+    "moneyDays": 7,
+    "peopleDays": 30,
+    "growthDays": 7,
+    "daysAheadMost": 60,
+    "unemployedShare": 0.1,
+    "reasonsShown": 7,
+    "moodGoodFrom": 65,
+    "moodBadUnder": 40
+  },
+  "labels": {
+    "facts": 3,
+    "factsPhone": 1,
+    "edgePixels": 12,
+    "gapPixels": 8,
+    "farthestZoom": 700,
+    "goodSpotDemand": 40,
+    "goodSpotBlockTiles": 8,
+    "goodSpotLeastTiles": 24,
+    "goodSpotRoadTiles": 3,
+    "streetLeastHomes": 4,
+    "streetBlockTiles": 10,
+    "streetLeastMood": 60
+  }
+}

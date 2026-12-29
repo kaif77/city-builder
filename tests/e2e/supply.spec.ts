@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, openChecklist, openStory, openBudget } from './helpers';
 
 /** The utilities card: the HUD counter's checklist, a building's supply, and the road-wise layer. */
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -33,7 +33,7 @@ test('the No-utility counter opens an ordered checklist, a building says what it
   const row = await freeRow(page);
   if (!row) throw new Error('no free row');
   await centerOn(page, row.x + 7, row.z + 1, 150, 0.3);
-  await page.locator('[data-category="roads"]').click();
+  await openTool(page, 'roads');
   await page.getByTestId('road-card-street').click();
   const a = await cellPoint(page, row.x, row.z);
   const b = await cellPoint(page, row.x + 13, row.z);
@@ -42,7 +42,7 @@ test('the No-utility counter opens an ordered checklist, a building says what it
   await page.mouse.move(b.x, b.y, { steps: 10 });
   await page.mouse.up();
   await page.keyboard.press('Escape');
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   await page.getByTestId('place-card-cottage').click();
   const spot = await cellPoint(page, row.x + 6, row.z - 3);
   await page.mouse.move(spot.x, spot.y);
@@ -55,7 +55,7 @@ test('the No-utility counter opens an ordered checklist, a building says what it
   await expect.poll(() => page.evaluate(() => (window as any).__terra.world.buildings.filter((x: any) => x.state === 'built').length)).toBeGreaterThan(0);
 
   // R1: the counter is a button; the checklist is in order, power first and marked "next".
-  await page.getByTestId('utility-counter').click();
+  await openChecklist(page);
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'supply');
   const kinds = await page.locator('[data-testid^="supply-row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   expect(kinds).toEqual(['supply-row-power', 'supply-row-water', 'supply-row-sewage', 'supply-row-garbage']);
@@ -89,7 +89,7 @@ test('the power layer tints the roads a plant feeds', async ({ page }) => {
   const row = await freeRow(page);
   if (!row) throw new Error('no free row');
   await centerOn(page, row.x + 7, row.z + 1, 150, 0.3);
-  await page.locator('[data-category="roads"]').click();
+  await openTool(page, 'roads');
   await page.getByTestId('road-card-street').click();
   const a = await cellPoint(page, row.x, row.z);
   const b = await cellPoint(page, row.x + 13, row.z);
@@ -98,7 +98,7 @@ test('the power layer tints the roads a plant feeds', async ({ page }) => {
   await page.mouse.move(b.x, b.y, { steps: 10 });
   await page.mouse.up();
   await page.keyboard.press('Escape');
-  await page.locator('[data-category="utilities"]').click();
+  await openTool(page, 'utilities');
   await page.getByTestId('utility-card-windTurbine').click();
   const spot = await cellPoint(page, row.x + 6, row.z - 4);
   await page.mouse.move(spot.x, spot.y);
@@ -119,8 +119,7 @@ test('the power layer tints the roads a plant feeds', async ({ page }) => {
     return w.utilities.map((u: any) => u.state);
   });
   expect(JSON.stringify(statuses)).toContain('running');
-  await page.locator('[data-category="more"]').click();
-  await page.getByRole('button', { name: 'Layers' }).click();
+  await openTool(page, 'layers');
   await page.getByTestId('layer-power').click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/supply-road-layer.png' });
@@ -148,7 +147,7 @@ test('a new home by the plant waits, the old ones stay lit, and pins, meters and
     await page.waitForTimeout(250);
     await page.mouse.click(at.x, at.y);
   };
-  await page.locator('[data-category="utilities"]').click();
+  await openTool(page, 'utilities');
   // The card says what the plant costs a day and how many houses it carries.
   await expect(page.getByTestId('utility-upkeep-windTurbine')).toContainText('25');
   await expect(page.getByTestId('utility-serves-windTurbine')).toContainText('33');
@@ -156,7 +155,7 @@ test('a new home by the plant waits, the old ones stay lit, and pins, meters and
   await click(4, 1);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   await expect(page.getByTestId('place-earns-cottage')).toContainText('a day when full');
   await page.getByTestId('place-card-cottage').click();
   await click(14, 1);
@@ -177,6 +176,7 @@ test('a new home by the plant waits, the old ones stay lit, and pins, meters and
     w.buildings[0].capacity = 196;
     w.touchBuildings();
   });
+  await openStory(page, 'supplies');
   await expect(page.getByTestId('supply-meter-power')).toHaveAttribute('data-state', 'near');
   await expect(page.getByTestId('supply-notice')).toContainText('nearly full');
   // It must not swallow map clicks: only its buttons take the pointer.
@@ -186,21 +186,23 @@ test('a new home by the plant waits, the old ones stay lit, and pins, meters and
   await page.keyboard.press('Escape');
 
   // Before the click, the next home says it will have to wait. It is built anyway, right by the plant.
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   await page.getByTestId('place-card-cottage').click();
   await click(8, 1);
   await expect.poll(async () => (await built()).length).toBe(2);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await skip(5);
+  await openStory(page, 'supplies');
   await expect(page.getByTestId('supply-meter-power')).toHaveAttribute('data-state', 'short');
+  await page.getByTestId('panel-close').click();
   const waiting = (await built())[1][0];
   const pins = () => page.evaluate(() => (window as any).__terra.supplyPins().map((p: any) => [p.kind, p.count, p.buildingId]));
   await expect.poll(pins).toContainEqual(['power', 1, waiting]);
   expect((await pins()).filter((pin: any) => pin[0] === 'power' && pin[2] === old)).toEqual([]);
 
   // Show next flies there and says why.
-  await page.getByTestId('supply-meter-power').click();
+  await openChecklist(page);
   await page.getByTestId('supply-next-power').click();
   await expect(page.getByTestId('supply-brow-power')).toContainText('Connected, but full');
   await expect(page.getByTestId('supply-people')).toContainText('of 6');
@@ -212,7 +214,7 @@ test('a new home by the plant waits, the old ones stay lit, and pins, meters and
   await page.keyboard.press('Escape');
 
   // With a housing card still in hand, a plain click on a finished home opens its card.
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   await page.getByTestId('place-card-cottage').click();
   await centerOn(page, row.x + 8, row.z + 1, 150, 0.3);
   await click(14, 1);
@@ -224,6 +226,7 @@ test('the four meters fit a phone and open the checklist', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 375, height: 812 });
   await startCity(page, { mode: 'classic' });
+  await openStory(page, 'supplies');
   for (const kind of ['power', 'water', 'sewage', 'garbage']) {
     const box = await page.getByTestId(`supply-meter-${kind}`).boundingBox();
     if (!box) throw new Error(`no ${kind} meter`);
@@ -231,7 +234,7 @@ test('the four meters fit a phone and open the checklist', async ({ page }) => {
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   }
   await page.screenshot({ path: 'docs/reviews/img/supply-meters-375.png' });
-  await page.getByTestId('supply-meter-water').click();
+  await openChecklist(page);
   await expect(page.getByTestId('supply-list')).toBeVisible();
 });
 
@@ -245,7 +248,7 @@ test('a broken road is plain to see, and the power card names it and flies to it
   await centerOn(page, row.x + 9, row.z + 1, 260, 0.18);
   const at = (dx: number, dz = 0) => cellPoint(page, row.x + dx, row.z + dz);
   const drawRoad = async (from: number, to: number) => {
-    await page.locator('[data-category="roads"]').click();
+    await openTool(page, 'roads');
     await page.getByTestId('road-card-street').click();
     const [a, b] = [await at(from), await at(to)];
     await page.mouse.move(a.x, a.y);
@@ -257,7 +260,7 @@ test('a broken road is plain to see, and the power card names it and flies to it
     await page.keyboard.press('Escape');
   };
   const place = async (category: string, card: string, dx: number) => {
-    await page.locator(`[data-category="${category}"]`).click();
+    await openTool(page, category);
     await page.getByTestId(card).click();
     const spot = await at(dx, 1);
     await page.mouse.move(spot.x, spot.y);
@@ -290,7 +293,7 @@ test('a broken road is plain to see, and the power card names it and flies to it
   await expect.poll(breaks).toEqual([[row.x + 11.5, row.z + 0.5]]);
 
   // The checklist blames the road, not the plant, and both cards fly to the hole.
-  await page.getByTestId('supply-meter-power').click();
+  await openChecklist(page);
   await expect(page.getByTestId('supply-row-power')).toContainText('The road is broken and cuts off 1 building.');
   await page.getByTestId('supply-next-power').click();
   await expect(page.getByTestId('supply-brow-power')).toContainText('The road is broken');
@@ -341,11 +344,11 @@ for (const width of [1440, 375]) {
       }
       w.touchUtilities();
     }, row);
-    const openBudget = async () => {
-      await page.getByTestId('money').click();
+    const openLines = async () => {
+      await openBudget(page);
       await page.getByTestId('overview-out-utilities-open').click();
     };
-    await openBudget();
+    await openLines();
     await expect(page.getByTestId('overview-out-utilities-count')).toHaveText('2 plants');
     const list = page.getByTestId('overview-out-utilities-list');
     await expect(list).toContainText('Wind turbine × 2');
@@ -356,7 +359,7 @@ for (const width of [1440, 375]) {
     expect(inside).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `docs/reviews/img/budget-lists-${width}.png` });
     for (const dx of [1, 8]) {
-      if (!(await list.isVisible())) await openBudget();
+      if (!(await list.isVisible())) await openLines();
       await list.getByRole('button').first().click();
       await page.waitForTimeout(1800);
       const at = await cellPoint(page, row.x + dx, row.z + 1);

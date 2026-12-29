@@ -141,7 +141,6 @@
     "save": "Save",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "more": "More",
     "show": "Show"
   },
   "language": {
@@ -153,7 +152,7 @@
   "bar": {
     "roads": "Roads",
     "transport": "Transport",
-    "utilities": "Utilities",
+    "utilities": "Supplies",
     "zones": "Zones",
     "housing": "Housing",
     "shops": "Shops",
@@ -166,7 +165,6 @@
     "surfaces": "Surfaces",
     "terrain": "Terrain",
     "bulldoze": "Bulldoze",
-    "more": "More",
     "districts": "Districts",
     "layers": "Layers"
   },
@@ -248,38 +246,87 @@
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
     "bulldozeIdle": "The bulldozer is put away.",
     "armBulldoze": "Pick up the bulldozer",
-    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over buildings or roads, or press Esc to cancel.",
-    "moreTitle": "Other views",
-    "openDistricts": "Districts",
-    "openLayers": "Layers"
+    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over buildings or roads, or press Esc to cancel."
+  },
+  "living": {
+    "rings": {
+      "label": "City numbers",
+      "people": "{n} people",
+      "peopleNext": "{n}% to {stage}",
+      "saved": "{amount} saved",
+      "debt": "{amount} in debt",
+      "noLimit": "No limit",
+      "sandbox": "Sandbox",
+      "spent": "{n}% of income spent",
+      "noIncome": "No income yet",
+      "happy": "{n}% happy",
+      "nobody": "No mood yet",
+      "nobodyLine": "Nobody lives here",
+      "content": "Nothing hurts it",
+      "hurts": "{what} hurts most",
+      "supplies": "{n} of 4 fine",
+      "full": "{name} {n}% full",
+      "without": "{name}: {n} without",
+      "noSupply": "None built yet",
+      "short": { "people": "People", "money": "Money", "mood": "Mood" }
+    },
+    "hurt": {
+      "taxes": "Tax",
+      "funding": "Low funding",
+      "pollution": "Smoke",
+      "sewage": "Sewage",
+      "crime": "Crime",
+      "health": "Illness",
+      "deathcare": "No burials",
+      "landValue": "Plain land",
+      "commute": "The drive",
+      "disaster": "Disaster",
+      "needs": "Missing places",
+      "decisions": "Your choice",
+      "district": "An area wish"
+    },
+    "supply": { "power": "Power", "water": "Water", "sewage": "Sewage", "garbage": "Rubbish" },
+    "speed": {
+      "now": "Speed {n}x. Press to change it",
+      "resume": "Go on at speed {n}x"
+    },
+    "wheel": {
+      "toggleOpen": "Hide the tools",
+      "toggleShut": "Show the tools",
+      "label": "Tools",
+      "roads": "Roads",
+      "build": "Build",
+      "supplies": "Supplies",
+      "services": "Services",
+      "green": "Green",
+      "bulldoze": "Bulldoze",
+      "views": "Map views"
+    },
+    "tabs": { "all": "All", "open": ": {name}", "housing": "Homes", "layers": "Layers", "districts": "Districts", "disasters": "Disasters" },
+    "more": {
+      "open": "Menu",
+      "game": "Game menu",
+      "save": "Save",
+      "centre": "Go to the centre",
+      "walk": "Walk",
+      "drive": "Drive",
+      "labels": "Labels on the map"
+    }
   },
   "hud": {
-    "cityName": "Terra Nova",
-    "population": "Population",
     "stageNext": "Next: {stage} at {n} people",
     "stageTop": "The largest stage there is",
-    "money": "Treasury",
     "fps": "FPS",
     "approval": "Approval",
     "undo": "Undo",
     "redo": "Redo",
     "day": "Day {day}",
     "year": "Year {year}",
-    "mode": "Mode",
-    "style": "Style",
     "sandboxMoney": "∞",
     "approvalValue": "{value}%",
     "approvalEmpty": "—",
     "approvalNothing": "Nobody lives here yet",
     "approvalDetail": "Approval is the average mood of everyone in the city.",
-    "home": "Centre",
-    "homeHint": "Fly back to the town centre (Home key)",
-    "play": "Play",
-    "utilities": "No utility",
-    "menu": "Menu",
-    "menuHint": "Save, load, settings or go to the main menu (Esc)",
-    "save": "Save",
-    "saveHint": "Save this city now",
     "floatApproval": "+{n} approval"
   },
   "demand": {
@@ -338,7 +385,6 @@
   },
   "townsfolk": {
     "title": "Townsfolk",
-    "openHint": "Who lives here, who works, and what the city needs next",
     "population": "People",
     "employed": "Employed",
     "outOfWork": "Out of work",
@@ -564,11 +610,11 @@
       },
       "power": {
         "title": "Give them power",
-        "text": "Open Utilities (L) and pick a wind turbine: it makes no smoke, so it can stand near homes. A coal or gas plant makes more power but smokes: put it far from homes, on their east side, because the wind blows east. The brown area shows where its smoke will go."
+        "text": "Open Supplies (L) and pick a wind turbine: it makes no smoke, so it can stand near homes. A coal or gas plant makes more power but smokes: put it far from homes, on their east side, because the wind blows east. The brown area shows where its smoke will go."
       },
       "water": {
         "title": "Bring water and sewage",
-        "text": "Still in Utilities, place a water tower and a sewage outfall. Homes need both before anyone can live in them."
+        "text": "Still in Supplies, place a water tower and a sewage outfall. Homes need both before anyone can live in them."
       },
       "speed": {
         "title": "Let the days pass",
@@ -576,7 +622,7 @@
       },
       "budget": {
         "title": "Open the budget",
-        "text": "Press M, or click the money in the top bar, to see what the city earns, what it spends and what it is worth."
+        "text": "Press M, or click the money ring at the top and open the budget, to see what the city earns, what it spends and what it is worth."
       },
       "school": {
         "title": "Place a school",
@@ -584,7 +630,7 @@
       },
       "approval": {
         "title": "Check approval",
-        "text": "Open the advisors in the left column. They say how the city feels and which number is behind it."
+        "text": "Open the menu at the top right, then Advisors. They say how the city feels and which number is behind it."
       },
       "style": {
         "title": "Choose a style pen",
@@ -601,7 +647,7 @@
       "tools": {
         "roads": "Roads",
         "transport": "Transport",
-        "utilities": "Utilities",
+        "utilities": "Supplies",
         "zones": "Zones",
         "housing": "Homes",
         "shops": "Shops",
@@ -1407,7 +1453,7 @@
     "utilityPlaced": "{name} placed",
     "powerLine": "Power line: {n} pylons",
     "sewageEmpty": "Homes emptied: no sewage for {n} of them",
-    "utilityWaiting": "A new building is waiting for its utility. Click “No utility” at the top for the checklist.",
+    "utilityWaiting": "A new building is waiting for power, water or a drain. The Supplies ring at the top shows what is missing.",
     "utilityNoRoad": "{name} needs a road beside it to run",
     "balance": "Yesterday's balance: {amount}",
     "loanTaken": "The bank lent you {amount}.",
@@ -1491,7 +1537,6 @@
     "move": "Move",
     "utility": "Utility",
     "powerLine": "Power line",
-    "budget": "Budget",
     "service": "Service building",
     "serviceEquip": "Service extension",
     "decor": "Yard piece",
@@ -1808,7 +1853,7 @@
       "incinerator": "Incinerator"
     },
     "unitPower": "{n} MW",
-    "unitWater": "{n} K m3/day",
+    "unitWater": "{n} K m³/day",
     "unitGarbage": "{n} t/day",
     "size": "{w} x {d}",
     "reach": "Reach {n} tiles",
@@ -1817,12 +1862,12 @@
     "lineHowTo": "Drag from one end of the line to the other.",
     "howTo": "Click a spot to build it. Green means allowed.",
     "pick": "Pick a utility to build.",
-    "note": "Buildings are never blocked for a missing utility. They finish and wait, and the counter in the top bar shows how many.",
+    "note": "Buildings are never blocked for a missing utility. They finish and wait, and the Supplies ring at the top shows how many.",
     "pill": "{name} {w} x {d} · {cost}",
     "linePill": "Power line · {n} pylons · {cost}",
     "waitingRoad": "Plants with no road beside them, so they cannot run yet: {n}",
     "serves": "Enough for about {n} houses",
-    "upkeep": "{cost} a day",
+    "upkeep": "Upkeep {cost} a day",
     "helpRoads": "Power, water and sewage run under your streets. Every building on a street joined to a running plant is reached, however far away it is. A plant needs a street beside it.",
     "helpReach": "Reach is a circle measured from the middle of the plant. Power and water jump to every street and building inside it, even with no street between them. Rubbish trucks only work inside their circle, and only along joined streets.",
     "helpLines": "A power line joins streets that do not touch, for example across a river. A substation makes no power: it passes on the power of the streets inside its circle.",
@@ -1870,7 +1915,6 @@
     },
     "cityUse": "{kind} in the whole city: {used} asked for, {made} made.",
     "reach": "Reaches {n} tiles around it. {buildings} finished buildings stand inside.",
-    "hud": "Power {power} · Water {water} · Sewage {sewage} · Garbage {garbage}. Click for the checklist.",
     "short": {
       "power": "Your plants are full. Add {n} MW more.",
       "water": "Your water sources are full. Add {n} thousand m³ a day more.",
@@ -2525,7 +2569,6 @@
   },
   "feed": {
     "title": "City talk",
-    "openHint": "What people say and what needs you (F)",
     "empty": "Nothing new just yet. Go and build something.",
     "history": "Earlier posts",
     "historyEmpty": "No earlier posts.",
@@ -2572,7 +2615,7 @@
     },
     "post": {
       "welcome": "Welcome to {name}. Start with a street — nothing reaches a door without one.",
-      "tipRoad": "Pick Roads in the bottom bar, then drag along the ground. The price shows before you let go.",
+      "tipRoad": "Pick Roads on the tool wheel, then drag along the ground. The price shows before you let go.",
       "tipZone": "Zoned land waits for a street. Paint a few homes beside a road and people will come.",
       "step": {
         "look": "That is the whole trick to looking around: drag to turn, scroll to zoom. Take your time.",
@@ -2849,17 +2892,16 @@
     },
     "unit": {
       "power": "MW",
-      "water": "K m3",
-      "sewage": "K m3",
+      "water": "K m³",
+      "sewage": "K m³",
       "garbage": "t"
     },
     "unitLong": {
       "power": "MW a day",
-      "water": "thousand m3 a day",
-      "sewage": "thousand m3 a day",
+      "water": "thousand m³ a day",
+      "sewage": "thousand m³ a day",
       "garbage": "tonnes a day"
     },
-    "openHint": "The towns next door (R)",
     "resource": {
       "power": "power",
       "water": "water",
@@ -3438,10 +3480,6 @@
     "results_other": "{count} cards"
   },
   "explore": {
-    "walkButton": "Walk",
-    "driveButton": "Drive",
-    "walkTitle": "Walk the streets (F3)",
-    "driveTitle": "Drive a car (F4)",
     "walking": "Walking",
     "driving": "Driving",
     "exit": "Leave",

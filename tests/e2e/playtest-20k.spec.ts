@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, setSpeed, menuItem, openRail, openBudget, openApproval, openChecklist, openStory } from './helpers';
 
 /** What the 20,000-resident play-test found (docs/reviews/play-test-20k-2026-12-28.md), group by group. */
 
@@ -96,7 +96,7 @@ test.describe('group 1: trust', () => {
       await clickCell(page, at.empty);
       await expect(page.getByTestId('info-card')).toHaveCount(0);
       // With a build tool in hand a click builds or refuses; it never opens a card.
-      await page.locator('[data-category="bulldoze"]').click();
+      await openTool(page, 'bulldoze');
       await centerOn(page, at.health.x, at.health.z, 120, lift);
       await clickCell(page, at.health);
       await expect(page.getByTestId('inspector-name')).toHaveCount(0);
@@ -110,7 +110,7 @@ test.describe('group 1: trust', () => {
     const at = await rowOfEverything(page);
     if (!at) throw new Error('no free row');
     const count = () => page.evaluate(() => (window as any).__terra.world.services.length);
-    await page.locator('[data-category="bulldoze"]').click();
+    await openTool(page, 'bulldoze');
     await page.getByTestId('panel-close').click();
     await centerOn(page, at.health.x, at.health.z, 120, 0.3);
     const before = await count();
@@ -118,7 +118,7 @@ test.describe('group 1: trust', () => {
     expect(await count()).toBe(before);
     await expect(page.getByTestId('bulldoze-confirm-bar')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await page.locator('[data-category="parks"]').click();
+    await openTool(page, 'parks');
     await page.getByTestId('service-card-pocketPark').click();
     // Another panel opens over it: the park must not stay in hand.
     await page.keyboard.press('m');
@@ -129,12 +129,12 @@ test.describe('group 1: trust', () => {
 
   test('the Pause key stops the clock and leaves the map in the player\'s hands (19)', async ({ page }) => {
     await startCity(page, { mode: 'classic', path: '/?quality=low' });
-    await page.getByTestId('speed-2').click();
+    await setSpeed(page, 2);
     await page.keyboard.press('p');
     await expect(page.getByTestId('pause-menu')).toHaveCount(0);
     await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('p');
-    await expect(page.getByTestId('speed-2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('speed-pill')).toHaveAttribute('data-speed', '2');
   });
 });
 
@@ -175,7 +175,7 @@ test.describe('group 2: smoke and approval', () => {
       await startCity(page, { mode: 'classic', path: '/?quality=low' });
       await page.getByTestId('speed-pause').click();
       await smokyVillage(page);
-      await page.getByTestId('approval').click();
+      await openApproval(page);
       await expect(page.getByTestId('approval-line-pollution')).toBeVisible();
       await expect(page.getByTestId('smoke-source-plant')).toContainText('Homes hit: 6');
       await page.getByTestId('approval-tab-tips').click();
@@ -187,12 +187,12 @@ test.describe('group 2: smoke and approval', () => {
       await tip.locator('[data-option="windInstead"] button').click();
       await expect(page.locator('[data-panel="utilities"]')).toBeVisible();
       await page.getByTestId('panel-close').first().click();
-      await page.getByTestId('approval').click();
+      await openApproval(page);
       await page.getByTestId('approval-unhappiest').click();
       await expect(page.getByTestId('home-mood')).toContainText('Smoke and noise');
       // Esc closes the card before the pause menu comes, and no panel opens behind that menu (fair play, 2026-12-29).
       await page.getByTestId('panel-close').first().click();
-      if (!(await page.locator('[data-panel="approval"]').isVisible())) await page.getByTestId('approval').click();
+      if (!(await page.locator('[data-panel="approval"]').isVisible())) await openApproval(page);
       await expect(page.locator('[data-panel="approval"]')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-panel="approval"]')).toHaveCount(0);
@@ -288,12 +288,12 @@ test.describe('group 3: warnings before it hurts', () => {
       await startCity(page, { mode: 'classic', path: '/?quality=low' });
       const at = await idleTurbine(page);
       // A new city waits for its first building; the plant above was put in behind the screen's back, so run a moment.
-      await page.getByTestId('speed-1').click();
+      await setSpeed(page, 1);
       await page.getByTestId('speed-pause').click();
       await expect(page.getByTestId('city-warning')).toContainText('no road touches it');
       await expect.poll(() => page.evaluate(() => (window as any).__terra.supplyPins().filter((pin: any) => pin.plantId).length)).toBe(1);
       await page.getByTestId('city-warning-show').click();
-      await page.getByTestId('supply-meter-power').click();
+      await openChecklist(page);
       await expect(page.getByTestId('supply-idle-power')).toContainText('Wind turbine');
       await page.getByTestId('supply-idle-show-power').click();
       await expect(page.getByTestId('supply-plant-state')).toContainText('Waiting for a road');
@@ -308,6 +308,7 @@ test.describe('group 3: warnings before it hurts', () => {
 
   test('a demand bar opens its reasons, and a locked density says so on the button (26, 65, 111)', async ({ page }) => {
     await startCity(page, { mode: 'classic', path: '/?quality=low' });
+    await openStory(page, 'people');
     await page.getByTestId('demand-homes').click();
     await expect(page.getByTestId('demand-card')).toContainText('No open jobs');
     await page.getByTestId('demand-industry').click();
@@ -379,7 +380,7 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
 
     const at = await idleTurbine(page);
     await drawStreet(page, { x: at.x - 4, z: at.z - 3 }, { x: at.x + 4, z: at.z - 3 });
-    await expect(page.getByTestId('speed-1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('speed-pill')).toHaveAttribute('data-speed', '1');
     expect(errors).toEqual([]);
   });
 
@@ -388,7 +389,7 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     await startCity(page, { mode: 'sandbox', path: '/?quality=low' });
     for (const [key, prefix, panel] of [['l', 'utility-tab-', 'utilities'], ['c', 'service-tab-', 'services'], ['z', 'zone-card-', 'zones'], ['i', 'layer-', 'layers']]) {
       await page.keyboard.press(key);
-      const tabs = page.locator(`.tool-panel[data-panel="${panel}"] button:not(.primary)[data-testid^="${prefix}"]`);
+      const tabs = page.locator(`.tool-panel[data-panel="${panel}"] button:not(.primary)[data-testid^="${prefix}"]:not([data-testid$="-all"])`);
       const tops = new Set<number>();
       for (let i = 0; i < (await tabs.count()); i += 1) {
         await tabs.nth(i).click();
@@ -509,7 +510,7 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
     const rig = () => page.evaluate(() => ({ ...(window as any).__terra.rig }));
     const start = await rig();
     await page.evaluate(() => { const g = (window as any).__terra; g.center(g.world.start.x + 20, g.world.start.z + 10, 700, 0); });
-    await page.getByRole('button', { name: 'Centre', exact: true }).click();
+    await menuItem(page, 'camera-home');
     await expect.poll(async () => Math.round((await rig()).targetX)).toBe(Math.round(start.targetX));
     expect((await rig()).zoom).toBeCloseTo(700, 0);
   });
@@ -517,7 +518,7 @@ test.describe('group 4: fewer clicks, steady panels, messages', () => {
 
 test('the budget offers Sandbox on its overview only, and its tabs stay where they are (13)', async ({ page }) => {
   await startCity(page, { mode: 'classic', path: '/?quality=low' });
-  await page.getByTestId('money').click();
+  await openBudget(page);
   const tops = new Set<number>();
   for (const tab of ['overview', 'taxes', 'funding', 'policies']) {
     await page.getByTestId(`budget-tab-${tab}`).click();
@@ -581,7 +582,7 @@ test.describe('group 5: money and growth', () => {
       const errors = collectErrors(page);
       await page.setViewportSize(size);
       await startCity(page, { mode: 'classic', path: '/?quality=low' });
-      await page.getByTestId('money').click();
+      await openBudget(page);
       await page.getByTestId('budget-tab-overview').click();
       await expect(page.getByTestId('loan-basis-bond')).toContainText('20 days of your income');
       await expect(page.getByTestId('loan-locked-bond')).not.toBeEmpty();
@@ -594,8 +595,7 @@ test.describe('group 5: money and growth', () => {
       const box = await page.getByTestId('tax-row-shops').boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
       await page.getByTestId('panel-close').first().click();
-      await page.locator('button[data-category="more"]').click();
-      await page.getByTestId('panel-open-districts').click();
+      await openTool(page, 'districts');
       await page.getByTestId('district-new-name').fill('Old Town');
       await page.getByTestId('district-new-save').click();
       const pause = page.getByTestId('district-pause-growth');
@@ -720,11 +720,19 @@ test.describe('group 7: messages and City talk', () => {
         w.touchBuildings();
         w.touchUtilities();
       });
-      await page.getByTestId('speed-1').click();
-      await expect(page.getByTestId('rail-badge-problems')).toBeVisible();
+      await setSpeed(page, 1);
+      // On a phone the icons, with their numbers, are in the menu.
+      const menu = async () => { if (size.width <= 900) await page.getByTestId('more-button').click(); };
+      const problems = page.locator('[data-testid="rail-badge-problems"]:visible');
+      await menu();
+      await expect(problems).toHaveCount(1);
       // The two numbers do not look alike.
-      const colours = await page.evaluate(() => ['rail-badge-problems', 'rail-badge-feed'].map((id) => getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!).backgroundColor));
+      const colours = await page.evaluate(() => ['rail-badge-problems', 'rail-badge-feed'].map((id) => getComputedStyle([...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)].find((item) => item.offsetWidth > 0)!).backgroundColor));
       expect(colours[0]).not.toBe(colours[1]);
+      await menu();
+      // On the map a warning stands over its place; with the labels off it is in the column, as here.
+      await menuItem(page, 'labels-switch');
+      await page.keyboard.press('Escape');
 
       // One message for six homes, and Show goes to the next one each time.
       const warning = page.locator('[data-testid="city-warning"][data-warning="noPower"]');
@@ -737,13 +745,15 @@ test.describe('group 7: messages and City talk', () => {
       }
 
       // Somebody speaks within the Chatty pace.
-      await page.getByTestId('rail-feed').click();
+      await openRail(page, 'rail-feed');
       const voice = page.getByTestId('voice').first();
       await expect(voice).toBeVisible({ timeout: 25_000 });
       await expect(voice.getByTestId('resident-face')).toBeVisible();
       await expect(voice.getByTestId('voice-same')).toContainText('60 people');
+      await menu();
       await expect(page.getByTestId('rail-badge-feed')).toHaveCount(0);
-      await expect(page.getByTestId('rail-badge-problems')).toBeVisible();
+      await expect(problems).toHaveCount(1);
+      await menu();
       const spills = await page.evaluate(() => {
         const panel = document.querySelector('[data-testid="tool-panel"]')!;
         return panel.scrollWidth - panel.clientWidth;
@@ -764,10 +774,13 @@ test.describe('group 7: messages and City talk', () => {
   }
 });
 
-test('from Parks, the other service tabs open too, and the bar follows', async ({ page }) => {
+test('from Parks under Green, the Services group opens its own tabs, and the wheel follows', async ({ page }) => {
   await startCity(page, { mode: 'classic', path: '/?quality=low' });
   await page.keyboard.press('k');
-  await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('button[data-group="green"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('service-card-park')).toBeVisible();
+  await openTool(page, 'services');
+  await expect(page.locator('button[data-group="services"]')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('service-tab-health').click();
   await expect(page.getByTestId('service-tab-health')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'false');
@@ -779,7 +792,7 @@ test('messages take their usual place again when the window goes from desktop to
   await startCity(page, { mode: 'classic', path: '/?quality=low' });
   const stack = page.getByTestId('message-stack');
   const place = async () => {
-    await page.getByTestId('save-button').click();
+    await menuItem(page, 'save-button');
     await expect(stack.locator(':scope > *').first()).toBeVisible();
     await page.waitForTimeout(700); // the pile looks for its place four times a second
     const box = (await stack.boundingBox())!;

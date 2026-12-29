@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { centerOn, collectErrors, startCity, openTool } from './helpers';
 
 /**
  * Phase 13 — city styles and districts (`docs/specs/city-styles.md` §5, §17;
@@ -39,11 +39,9 @@ test.describe('Phase 13 — districts and styles', () => {
     await expect(page.getByTestId('district-card')).toBeVisible();
 
     await test.step('paint on the map', async () => {
-      // Paint one square on the map: the district owns tiles afterwards. The card covers the middle
-      // of the map, so paint a cell in the clear strip beside it.
+      // The panel stands on the left and the guide at the top right: paint in the clear ground between them and the wheel.
       await centerOn(page, 25, 25, 320, 0.45);
-      const spot = await cellPoint(page, 45, 25);
-      await page.mouse.click(spot.x, spot.y);
+      await page.mouse.click(740, 420);
       await expect(page.getByTestId('district-card')).toContainText(/[1-9]\d* tiles/);
     });
 
@@ -82,8 +80,7 @@ test.describe('Phase 13 — phone width', () => {
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox' });
     // On a phone the panel is reached from the More tab, which is how a thumb finds it.
-    await page.locator('button[data-category="more"]').click();
-    await page.getByTestId('panel-open-districts').click();
+    await openTool(page, 'districts');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'districts');
 
     const panel = page.getByTestId('tool-panel');

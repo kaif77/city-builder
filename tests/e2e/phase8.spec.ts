@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { collectErrors, startCity, setSpeed, openRail } from './helpers';
 
 /**
  * Phase 8 — the city feed, the five advisors, the ticker, the bell, the quests shell, the three
@@ -10,9 +10,9 @@ import { collectErrors, startCity } from './helpers';
  * population and approval graphs, and the phone width keeps the building bar clear.
  */
 
-/** Open a panel from the left rail by its test id. */
-async function openRail(page: Page, id: 'feed' | 'advisors' | 'quests' | 'city') {
-  await page.getByTestId(`rail-${id}`).click();
+/** Open a panel from the icon column or the menu, and see that it is there. */
+async function openInfo(page: Page, id: 'feed' | 'advisors' | 'quests' | 'city') {
+  await openRail(page, `rail-${id}`);
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', id);
 }
 
@@ -29,9 +29,9 @@ test.describe('Phase 8 — the city feed', () => {
     // Phase 9 turned the region on; the rail still shows it beside the feed.
     await expect(page.getByTestId('rail-region')).toBeEnabled();
     // Two unread tips, and the bell says so.
-    await expect(page.getByTestId('feed-bell-count')).toHaveText('2');
+    await expect(page.getByTestId('rail-badge-feed')).toHaveText('2');
 
-    await openRail(page, 'feed');
+    await openInfo(page, 'feed');
     await expect(page.getByTestId('feed-post')).toHaveCount(2);
     await expect(page.getByTestId('feed-cards')).toContainText('Welcome to');
     await expect(page.getByTestId('feed-cards')).toContainText('Start with a street');
@@ -43,7 +43,6 @@ test.describe('Phase 8 — the city feed', () => {
     await expect(first.getByTestId('feed-likes')).toContainText('likes');
     await expect(first.getByTestId('feed-reposts')).toContainText(/\d+ reposts?/);
     // Opening the feed cleared the badge.
-    await expect(page.getByTestId('feed-bell-count')).toHaveText('—');
     await expect(page.getByTestId('rail-badge-feed')).toHaveCount(0);
 
     // The three verbosity choices are there, and Quiet is remembered by the panel.
@@ -74,7 +73,7 @@ test.describe('Phase 8 — the city feed', () => {
     await startCity(page, { mode: 'classic', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
 
-    await openRail(page, 'advisors');
+    await openInfo(page, 'advisors');
     for (const id of ['money', 'safety', 'health', 'transport', 'utilities']) {
       await expect(page.getByTestId(`advisor-${id}`)).toBeVisible();
       await expect(page.getByTestId(`advisor-mood-${id}`)).not.toBeEmpty();
@@ -86,7 +85,7 @@ test.describe('Phase 8 — the city feed', () => {
     await page.getByTestId('panel-close').click();
 
     // Phase 12 finished the engine (P-12.7): the season's own quest runs, with its goal and clock.
-    await openRail(page, 'quests');
+    await openInfo(page, 'quests');
     const quest = page.getByTestId('quest-springHomes');
     await expect(quest).toBeVisible();
     await expect(quest).toHaveAttribute('data-status', 'active');
@@ -103,7 +102,7 @@ test.describe('Phase 8 — the city feed', () => {
     await page.getByTestId('speed-pause').click();
 
     // Before a day closes, the graphs say they are waiting rather than drawing an empty box.
-    await openRail(page, 'city');
+    await openInfo(page, 'city');
     await expect(page.getByTestId('graph-population-waiting')).toBeVisible();
     await expect(page.getByTestId('graph-approval-waiting')).toContainText('first day you play');
     await page.getByTestId('city-tab-chronicle').click();
@@ -111,10 +110,10 @@ test.describe('Phase 8 — the city feed', () => {
     await page.getByTestId('panel-close').click();
 
     // Four times speed closes one day in about thirty seconds.
-    await page.getByTestId('speed-4').click();
+    await setSpeed(page, 4);
     await expect(page.getByTestId('day')).toContainText('Day 2', { timeout: 120_000 });
 
-    await openRail(page, 'city');
+    await openInfo(page, 'city');
     await expect(page.getByTestId('graph-population')).toBeVisible();
     await expect(page.getByTestId('graph-money')).toBeVisible();
     // This city has no residents yet, so there is no mood to draw: the line says so instead of
@@ -124,11 +123,11 @@ test.describe('Phase 8 — the city feed', () => {
 
     // The feed has City Hall's balance post and the chronicle's own first entry.
     await page.getByTestId('panel-close').click();
-    await openRail(page, 'feed');
+    await openInfo(page, 'feed');
     await expect(page.getByTestId('feed-history')).toContainText('◉');
     await page.getByTestId('panel-close').click();
 
-    await openRail(page, 'city');
+    await openInfo(page, 'city');
     await page.getByTestId('city-tab-chronicle').click();
     await expect(page.getByTestId('chronicle-log')).toContainText('City founded as');
     expect(errors).toEqual([]);
@@ -141,18 +140,13 @@ test.describe('Phase 8 — the city feed', () => {
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
 
-    await expect(page.getByTestId('left-rail')).toBeVisible();
+    // The icon column has no room here: its buttons are in the menu, and the wheel stays below them.
+    await expect(page.getByTestId('left-rail')).toHaveCount(0);
     await expect(page.getByTestId('ticker')).toBeVisible();
-    await expect(page.locator('.bottom-bar')).toBeVisible();
-    // The rail sits above the building bar, not over it.
-    const rail = await page.getByTestId('left-rail').boundingBox();
-    const bar = await page.locator('.bottom-bar').boundingBox();
-    expect(rail).not.toBeNull();
-    expect(bar).not.toBeNull();
-    if (rail && bar) expect(rail.y + rail.height).toBeLessThanOrEqual(bar.y + 1);
+    await expect(page.getByTestId('wheel-toggle')).toBeVisible();
 
     // The panels still open and close on a phone.
-    await page.getByTestId('rail-feed').click();
+    await openRail(page, 'rail-feed');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'feed');
     await page.getByTestId('panel-close').click();
     expect(errors).toEqual([]);

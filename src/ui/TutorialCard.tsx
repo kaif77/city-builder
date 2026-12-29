@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PERSONAS } from '../engine/feed';
 import { TUTORIAL_GUIDE, type TutorialStep } from '../engine/tutorial';
@@ -30,10 +30,23 @@ export function TutorialCard({ step, index, total, done, collapsed, justAdvanced
   const { t } = useTranslation();
   /** Hiding takes all ten steps away, so it asks once and says where they come back from (play-test 4). */
   const [asking, setAsking] = useState(false);
+  /** On a small laptop an open panel ends below this card: over it, the card hid the panel's Close button. */
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = document.documentElement.style;
+    if (!card.current || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => root.setProperty('--guide-h', `${(card.current?.offsetHeight ?? 0) + 30}px`));
+    watch.observe(card.current);
+    return () => {
+      watch.disconnect();
+      root.removeProperty('--guide-h');
+    };
+  }, []);
   const guide = PERSONAS.find((persona) => persona.id === TUTORIAL_GUIDE);
 
   return (
     <aside
+      ref={card}
       className={`tutorial-card${collapsed ? ' collapsed' : ''}${justAdvanced ? ' just-advanced' : ''}`}
       data-testid="tutorial-card"
       data-step={step.id}

@@ -129,8 +129,7 @@ export function nextStage(id: string): StageDef | null {
 }
 
 /** How far the city is towards its next stage, 0–1 (1 at the top of the ladder). */
-export function stageProgress(population: number, mode: ModeId): number {
-  const current = stageFor(population, mode);
+export function stageProgress(population: number, mode: ModeId, current: StageDef = stageFor(population, mode)): number {
   const next = nextStage(current.id);
   if (!next) return 1;
   const from = stageThreshold(current, mode);
@@ -244,7 +243,8 @@ export function stageReport(world: TerrainWorld): {
     next,
     threshold: stageThreshold(stage, world.meta.mode),
     nextThreshold: next ? stageThreshold(next, world.meta.mode) : null,
-    progress: stageProgress(world.population, world.meta.mode),
+    // From the stage the city holds: it moves up at midnight, and until then the way there is full, not empty.
+    progress: stageProgress(world.population, world.meta.mode, stage),
   };
 }
 

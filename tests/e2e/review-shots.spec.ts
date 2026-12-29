@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cellPoint, centerOn, openTerrain, startCity } from './helpers';
+import { cellPoint, centerOn, openTerrain, startCity, openTool, openBudget } from './helpers';
 
 /**
  * Screenshots of OUR game for docs/reviews/ (reference comparison). Skipped in
@@ -257,7 +257,7 @@ test('the Road, Terrain and Zone panel headers', async ({ page }) => {
   await startCity(page, { mode: 'classic', path: '/?quality=high' });
   await page.getByTestId('speed-pause').click();
   for (const panel of ['roads', 'terrain', 'zones']) {
-    await page.locator(`[data-category="${panel}"]`).click();
+    await openTool(page, panel);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/ui-${panel}-panel-1440.png` });
   }
@@ -267,7 +267,7 @@ test('P-5.2 the Budget panel taxes tab', async ({ page }) => {
   test.setTimeout(180_000);
   await startCity(page, { mode: 'classic', path: '/?quality=high' });
   await page.getByTestId('speed-pause').click();
-  await page.getByTestId('money').click();
+  await openBudget(page);
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
   await page.getByTestId('tax-slider-homes').fill('20');
   await page.waitForTimeout(400);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { collectErrors, startCity, openBudget } from './helpers';
 
 /**
  * Phase 12 — scenarios (`docs/specs/game-modes.md` §5, §6, §19, §20).
@@ -69,7 +69,7 @@ test.describe('Phase 12 — scenarios', () => {
     await expect(page.getByTestId('money-value')).toContainText('45,000');
 
     // The rule itself (the bank's refusal) is a unit case; here the screen must say the rule is on.
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
     // Every loan card says the rule's own sentence: the bank is closed in this challenge.
     await expect(page.getByTestId('tool-panel')).toContainText("This scenario doesn't allow that.");

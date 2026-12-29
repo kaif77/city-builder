@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n';
 import type { BuildingSupplyInfo, BuildingSupplyRow, Checklist, UtilityMeter } from '../engine/supplyInfo';
 import { PlacePanel } from './PlacePanel';
-import { SupplyMeters } from './SupplyMeters';
 import { SupplyNotice } from './SupplyNotice';
 import { SupplyPanel } from './SupplyPanel';
 import { UtilityPanel } from './UtilityPanel';
@@ -19,24 +18,7 @@ const nothing = () => undefined;
 const money = (value: number) => `◉ ${Math.round(value)}`;
 const meter = (over: Partial<UtilityMeter>): UtilityMeter => ({ kind: 'power', used: 3.6, made: 4, percent: 90, missing: 0, worst: over.made ?? 4, weather: false, state: 'near', ...over });
 
-describe('the four meters', () => {
-  it('says the figures in words, not only in colour, and opens the checklist', () => {
-    const onOpen = vi.fn();
-    render(
-      <SupplyMeters
-        active={false}
-        onOpen={onOpen}
-        meters={[meter({}), meter({ kind: 'water', state: 'short', missing: 3, used: 14, made: 12, percent: 117 }), meter({ kind: 'garbage', state: 'ok', used: 9, made: 90, percent: 10 })]}
-      />,
-    );
-    expect(screen.getByTestId('supply-meter-power').getAttribute('aria-label')).toBe('Power is nearly full: 3.6 of 4 in use');
-    expect(screen.getByTestId('supply-meter-water').getAttribute('aria-label')).toBe('Water is short: 14 asked for, 12 made. Buildings without it: 3');
-    expect(screen.getByTestId('supply-meter-water').textContent).toContain('!');
-    expect(screen.getByTestId('supply-meter-garbage').textContent).not.toContain('!');
-    fireEvent.click(screen.getByTestId('supply-meter-water'));
-    expect(onOpen).toHaveBeenCalledOnce();
-  });
-
+describe('the supply message', () => {
   it('warns early with a button to the right cards, and says "full" when it is', () => {
     const onBuild = vi.fn();
     const { rerender } = render(<SupplyNotice meter={meter({})} onBuild={onBuild} onClose={nothing} />);
@@ -138,7 +120,7 @@ describe('cards that help decide', () => {
       categoryId="housing" pickedCardId="cottage" floors={2} variant={0} front={null} onFloors={nothing} onVariant={nothing}
       onVariantPick={nothing} onRotateFront={nothing} moving={false} onMove={nothing} armed={false} mode={mode} residents={0}
       money={mode === 'sandbox' ? null : 5_000} liveLabel="" liveAllowed={null} formatMoney={money}
-      earnings={mode === 'sandbox' ? undefined : (_type, people) => people * 2} onPickCategory={nothing} onPickCard={nothing} onClose={nothing}
+      earnings={mode === 'sandbox' ? undefined : (_type, people) => people * 2} onPickCard={nothing} onClose={nothing}
     />
   );
   const plants = (mode: 'classic' | 'sandbox') => (
@@ -157,7 +139,7 @@ describe('cards that help decide', () => {
 
   it('a plant says what it costs a day and how many houses it carries', () => {
     const { rerender } = render(plants('classic'));
-    expect(screen.getByTestId('utility-upkeep-windTurbine').textContent).toBe('◉ 25 a day');
+    expect(screen.getByTestId('utility-upkeep-windTurbine').textContent).toBe('Upkeep ◉ 25 a day');
     expect(screen.getByTestId('utility-serves-windTurbine').textContent).toBe('Enough for about 33 houses');
     expect(screen.queryByTestId('utility-serves-substation')).toBeNull();
     rerender(plants('sandbox'));

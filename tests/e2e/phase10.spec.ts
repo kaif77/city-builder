@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, openRail } from './helpers';
 
 /**
  * Phase 10 — disasters (`docs/specs/disasters.md`). Three browser cases: the panel and the Fire
@@ -79,7 +79,7 @@ test.describe('Phase 10 — disasters', () => {
     expect(homes).toHaveLength(1);
 
     // The rail's new button opens the panel with the five disasters.
-    await page.getByTestId('rail-disasters').click();
+    await openTool(page, 'disasters');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'disasters');
     for (const kind of ['fire', 'tornado', 'earthquake', 'meteor', 'flood']) {
       await expect(page.getByTestId(`disaster-card-${kind}`)).toBeVisible();
@@ -100,8 +100,21 @@ test.describe('Phase 10 — disasters', () => {
     await expect(page.getByTestId('disaster-alert-show')).toBeVisible();
     await expect(page.getByTestId('disaster-alert-pause')).toBeVisible();
     // Phase 8's rules: one severity-2 card, through the feed (opened to read it).
-    await page.getByTestId('rail-feed').click();
+    await openRail(page, 'rail-feed');
     await expect(page.getByTestId('feed-post').first()).toContainText('Fire on');
+    // The alert never covers an open panel's Close button, at any laptop width.
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect
+        .poll(async () => {
+          const alert = (await page.getByTestId('disaster-alert').boundingBox())!;
+          const close = (await page.getByTestId('panel-close').boundingBox())!;
+          const apart = alert.x >= close.x + close.width || alert.y >= close.y + close.height || alert.y + alert.height <= close.y;
+          return apart && alert.x + alert.width <= width;
+        })
+        .toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByTestId('panel-close').click();
 
     // Pause puts the game in the pause menu, as the spec's alert says it should.
@@ -119,7 +132,7 @@ test.describe('Phase 10 — disasters', () => {
     const homes = await seedHomes(page, 2);
     expect(homes.length).toBeGreaterThanOrEqual(2);
 
-    await page.getByTestId('rail-disasters').click();
+    await openTool(page, 'disasters');
     await centerOn(page, homes[0].x, homes[0].z, 260, 0.36);
     // Closing a panel puts its tool away (play-test 84); folding it keeps the tool and frees the map.
     await page.getByTestId('disaster-card-earthquake').click();
@@ -152,7 +165,7 @@ test.describe('Phase 10 — disasters', () => {
     await page.getByTestId('speed-pause').click();
 
     // The panel never leaves the screen at 375 px.
-    await page.getByTestId('rail-disasters').click();
+    await openTool(page, 'disasters');
     const panel = page.getByTestId('tool-panel');
     await expect(panel).toHaveAttribute('data-panel', 'disasters');
     const box = await panel.boundingBox();

@@ -185,6 +185,8 @@ interface Props extends SceneHandlers {
   reducedMotion?: boolean;
   /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
+  /** Where a tile stands on the screen, for the labels on the map; `up` is metres above the ground. */
+  projectRef?: { current: ((x: number, z: number, up: number) => { x: number; y: number; seen: boolean; zoom: number }) | null };
   /** Walk or drive mode (walk-mode.md, drive-mode.md): a session to run, or null for the normal view. */
   explore?: ExploreConfig | null;
   /** The touch controls' stick and pedals; the scene adds the keyboard and the mouse look to it. */
@@ -2757,6 +2759,16 @@ export function CityScene(props: Props) {
     }
     if (propsRef.current.explore) setExplore(propsRef.current.explore);
     if (propsRef.current.floatRef) propsRef.current.floatRef.current = (text, good, x, z) => fun?.float(text, good, x, z);
+    if (propsRef.current.projectRef) {
+      const labelPoint = new THREE.Vector3();
+      propsRef.current.projectRef.current = (cx, cz, up) => {
+        const sx = cx * m - half;
+        const sz = cz * m - half;
+        labelPoint.set(sx, groundAtScene(sx, sz) + up, sz).project(camera);
+        const rect = canvas.getBoundingClientRect();
+        return { x: rect.left + ((labelPoint.x + 1) / 2) * rect.width, y: rect.top + ((1 - labelPoint.y) / 2) * rect.height, seen: labelPoint.z < 1, zoom: rig.zoom };
+      };
+    }
     if (propsRef.current.captureRef) {
       propsRef.current.captureRef.current = () => {
         renderer.render(scene, camera);

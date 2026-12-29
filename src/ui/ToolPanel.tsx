@@ -5,10 +5,9 @@ interface Props {
   armed: boolean;
   onArm: () => void;
   onClose: () => void;
-  onOpenPanel: (id: string) => void;
 }
 
-export function ToolPanel({ categoryId, armed, onArm, onClose, onOpenPanel }: Props) {
+export function ToolPanel({ categoryId, armed, onArm, onClose }: Props) {
   const { t } = useTranslation();
   const label = t(`bar.${categoryId}`);
 
@@ -21,19 +20,7 @@ export function ToolPanel({ categoryId, armed, onArm, onClose, onOpenPanel }: Pr
         </button>
       </header>
 
-      {categoryId === 'more' ? (
-        <div className="panel-body">
-          <p className="panel-title">{t('panel.moreTitle')}</p>
-          <div className="panel-actions">
-            <button type="button" data-testid="panel-open-districts" onClick={() => onOpenPanel('districts')}>
-              {t('panel.openDistricts')}
-            </button>
-            <button type="button" onClick={() => onOpenPanel('layers')}>
-              {t('panel.openLayers')}
-            </button>
-          </div>
-        </div>
-      ) : categoryId === 'bulldoze' ? (
+      {categoryId === 'bulldoze' ? (
         <div className="panel-body">
           <p className="panel-title">{t('panel.bulldozeHint')}</p>
           <p className={armed ? 'panel-note armed' : 'panel-note'} data-testid="bulldoze-armed">

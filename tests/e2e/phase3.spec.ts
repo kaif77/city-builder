@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, closeToast, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeToast, collectErrors, startCity, openTool, foldGuide } from './helpers';
 
 type LotInfo = {
   id: string;
@@ -459,6 +459,7 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
+    await foldGuide(page);
     // Paused: growth now starts the moment a lot has road and demand, so these cases about zones and
     // lots drive it by hand (the P-3.4 cases use __terraLots.grow, which is the real day path).
     await page.getByTestId('speed-pause').click();
@@ -488,8 +489,7 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     // A street back beside them: waiting again.
     await page.keyboard.press('Escape');
     await layStreet(page, row, 10);
-    const restored = await lotsNow(page);
-    expect(restored.every((lot) => lot.state === 'waiting')).toBe(true);
+    await expect.poll(async () => (await lotsNow(page)).every((lot) => lot.state === 'waiting')).toBe(true);
   });
 
   test('re-zoning one cell splits the lots there, and one undo puts the grouping back', async ({ page }) => {
@@ -694,7 +694,7 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     const finished = await buildingsNow(page);
     expect(finished.every((building) => building.state === 'built')).toBe(true);
     await expect
-      .poll(async () => (await sawToast(page, 'waiting for its utility')) || (await closeToast(page), false), { timeout: 15_000 })
+      .poll(async () => (await sawToast(page, 'waiting for power, water or a drain')) || (await closeToast(page), false), { timeout: 15_000 })
       .toBe(true);
 
     // Nobody moves into a home with no power or water (Phase 4). Supply it, and a day later they do.
@@ -716,7 +716,7 @@ test.describe('Phase 3 piece P-3.4: grown buildings, construction and population
     }
     await growDays(page, 1);
     expect(await residentsNow()).toBeGreaterThan(0);
-    await expect(page.getByTestId('population')).not.toContainText('0');
+    await expect(page.getByTestId('population-value')).not.toHaveText('0 people');
     expect(errors).toEqual([]);
   });
 
@@ -1143,7 +1143,7 @@ test('P-3.5: the Buildings panel fits a 375 px phone and places from there', asy
   await page.setViewportSize({ width: 375, height: 780 });
   await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
   await page.getByTestId('speed-pause').click();
-  await page.locator('[data-category="industry"]').click();
+  await openTool(page, 'industry');
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'industry');
   await expect(page.getByTestId('place-card-workshop')).toBeVisible();
   // The panel must not push the page sideways on a phone.

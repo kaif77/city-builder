@@ -133,7 +133,7 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
 
     const after = await world(page);
     expect(after.utilities.some((record) => record.cardId === 'windTurbine')).toBe(true);
-    expect(await page.getByTestId('utility-counter').isVisible()).toBe(true);
+    expect(await page.getByTestId('supplies-ring').isVisible()).toBe(true);
     expect(errors).toEqual([]);
   });
 
@@ -157,7 +157,7 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     const built = await world(page);
     expect(built.buildings.length).toBeGreaterThan(0);
     expect(built.population).toBe(0);
-    const counter = Number(await page.getByTestId('utility-counter-value').textContent());
+    const counter = Number(/(\d+) without/.exec((await page.getByTestId('supplies-ring').textContent()) ?? '')?.[1]);
     expect(counter).toBeGreaterThan(0);
 
     // Supply within reach is covered by the engine tests for `isActive`; here the city-side rule
@@ -175,8 +175,8 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
 
     // A drag across open canvas above the wide panel, which is docked along the bottom.
     // (left of the guide's card, which stands at the top right)
-    const a = { x: 640, y: 180 };
-    const b = { x: 790, y: 180 };
+    const a = { x: 560, y: 180 };
+    const b = { x: 710, y: 180 };
     const clear = await page.evaluate(
       ([p1, p2]) =>
         [p1, p2].every((point) => {
@@ -275,7 +275,7 @@ test.describe('Phase 4 — power, water, sewage, garbage and layers', () => {
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });
     await page.setViewportSize({ width: 375, height: 780 });
     await page.waitForTimeout(200);
-    const counter = page.getByTestId('utility-counter');
+    const counter = page.getByTestId('supplies-ring');
     await expect(counter).toBeVisible();
     const box = await counter.boundingBox();
     expect(box).not.toBeNull();

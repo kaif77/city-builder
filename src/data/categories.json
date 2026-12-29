@@ -13,6 +13,5 @@
   { "id": "landmarks", "labelKey": "bar.landmarks", "hotkey": "tools.landmarks" },
   { "id": "surfaces", "labelKey": "bar.surfaces", "hotkey": null },
   { "id": "terrain", "labelKey": "bar.terrain", "hotkey": "tools.terrain" },
-  { "id": "bulldoze", "labelKey": "bar.bulldoze", "hotkey": "tools.bulldoze" },
-  { "id": "more", "labelKey": "bar.more", "hotkey": null }
+  { "id": "bulldoze", "labelKey": "bar.bulldoze", "hotkey": "tools.bulldoze" }
 ]

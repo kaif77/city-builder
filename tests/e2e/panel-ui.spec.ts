@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { collectErrors, startCity, openTool } from './helpers';
 
 const thumbs: Record<string, string> = {
   housing: 'us-clapboard-home',
@@ -23,7 +23,7 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     expect(box?.width).toBeGreaterThan(700);
 
     for (const [category, model] of Object.entries(thumbs)) {
-      if (category !== 'housing') await page.getByTestId(`place-category-${category}`).click();
+      if (category !== 'housing') await openTool(page, category);
       await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', category);
       const card = page.locator('.place-card').first();
       const image = card.locator('img');
@@ -98,7 +98,7 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     const box = await page.getByTestId('tool-panel').boundingBox();
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect(box?.width ?? 999).toBeLessThanOrEqual(375);
-    await expect(page.locator('nav.bottom-bar')).toBeVisible();
+    await expect(page.locator('header.topbar')).toBeVisible();
 
     const overflow = await page.evaluate(() => {
       const strip = document.querySelector('.place-cards') as HTMLElement | null;
@@ -124,7 +124,7 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     const box = await page.getByTestId('tool-panel').boundingBox();
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect(box?.width ?? 999).toBeLessThanOrEqual(375);
-    await expect(page.locator('nav.bottom-bar')).toBeVisible();
+    await expect(page.locator('header.topbar')).toBeVisible();
 
     const overflow = await page.evaluate(() => {
       const strip = document.querySelector('.place-cards') as HTMLElement | null;
@@ -198,7 +198,7 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     const box = await page.getByTestId('tool-panel').boundingBox();
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect(box?.width ?? 999).toBeLessThanOrEqual(375);
-    await expect(page.locator('nav.bottom-bar')).toBeVisible();
+    await expect(page.locator('header.topbar')).toBeVisible();
 
     const overflow = await page.evaluate(() => {
       const strip = document.querySelector('.services-panel .place-cards') as HTMLElement | null;
@@ -219,7 +219,7 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     await page.getByTestId('speed-pause').click();
 
     for (const panel of ['roads', 'terrain', 'zones']) {
-      await page.locator(`[data-category="${panel}"]`).click();
+      await openTool(page, panel);
       const tool = page.getByTestId('tool-panel');
       await expect(tool).toHaveAttribute('data-panel', panel);
       await expect(tool.locator('.place-hotkey')).not.toBeEmpty();
@@ -242,11 +242,11 @@ test.describe('Buildings and Utilities panel look (wide bar, thumbnails and help
     await page.getByTestId('speed-pause').click();
 
     for (const panel of ['roads', 'terrain', 'zones']) {
-      await page.locator(`[data-category="${panel}"]`).click();
+      await openTool(page, panel);
       const box = await page.getByTestId('tool-panel').boundingBox();
       expect(box?.x).toBeGreaterThanOrEqual(0);
       expect(box?.width ?? 999).toBeLessThanOrEqual(375);
-      await expect(page.locator('nav.bottom-bar')).toBeVisible();
+      await expect(page.locator('header.topbar')).toBeVisible();
       await page.getByTestId('panel-close').click();
       await expect(page.getByTestId('tool-panel')).toHaveCount(0);
     }
