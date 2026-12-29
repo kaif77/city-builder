@@ -113,3 +113,16 @@ Same computer, scripts and cities. `node scripts/speed/browser.mjs URL FOLDER hi
 
 All the midnight sums together, mixed 50,000: 1,594 to 2,377 ms before, about 340 ms now. **Every target is met on this computer.** A normal laptop,
 a phone, Safari, Firefox and Edge are still not measured.
+
+## After part 11 (2026-12-29, end of the job)
+
+This Mac was busy (macOS was scanning photos), so the part 8 build and the final build were measured in turns, three times each. Lowest to highest:
+
+| City | Part 8 build: frames, midnight | Final build: frames, midnight |
+|---|---|---|
+| High-rise 50,000 | 44 to 60, 33 to 50 ms | 43 to 54, 33 to 67 ms |
+| Mixed 25,000 | 31 to 52, 50 to 117 ms | 55 to 60, 50 ms |
+| Mixed 50,000 | 30 to 51, 117 to 150 ms | 48 to 50, 133 to 150 ms |
+
+No loss from parts 9 to 11 can be seen. **`--check` failed in this state** for these three cities, for both builds alike: run it once more on a quiet Mac.
+The three smaller cities gave 60 frames and 17 to 33 ms.

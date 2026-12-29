@@ -12,7 +12,7 @@ APPROVED: the statue arrives at 2,000 residents; 60 % and 45 % approval are its 
 - **Gary** drives round a roundabout and the news counts the days. Without his roundabout he finds another or parks.
 - **Wrong delivery.** The bench comes, and a giant rubber duck beside it. Keep it or send it back.
 - **Pothole:** new, fixed, back. **Cone** on the statue, five sizes. **Pigeon:** a sandwich, a hat, a picnic table. **Mr. Pemberton** runs every year and never wins.
-- **The house that moved** to the other side of its street. **The door in the hill** opens one day a year. **The tiny city** stands in one garden near the middle, seen only from close by.
+- **The house that moved** to the other side of its street. From 500 residents (PROPOSED), and only a home people live in. **The door in the hill** opens one day a year. **The tiny city** stands in one garden near the middle, seen only from close by.
 - **Upside-down day** on 1 April. **The big one:** Gary in the soup stand, the pigeon under the cone.
 
 ## 3. Validation

@@ -1,6 +1,6 @@
 # Progress
 
-**2026-12-29 — Building the approved designs: IN PROGRESS, unreviewed (Claude Opus 5.6). Not pushed.** Branch `build-approved-designs`, from
+**2026-12-29 — Building the approved designs: BUILT, all 11 parts, unreviewed (Claude Opus 5.6). Not pushed.** Branch `build-approved-designs`, from
 `fix-play-test-20k` (also unreviewed). Work order: `docs/prompts/build-approved-designs.md`. Choices to confirm: top of `docs/DECISIONS.md`.
 - **Part 1, speed: done.** 60 frames a second in every test city up to 50,000 (was 7 in the largest), midnight pause 17 to 67 ms (was up to 2.3 s).
   New: `streetWalk.ts`, `useNightSteps.ts`, the 50,000-resident speed test. Same city day by day as before. Verified: lint, `tsc -b`, all 2,948 unit tests
@@ -17,7 +17,6 @@
   `growing-care.md`, `utility-wear.md`, `city-decisions.md`. Verified: lint, `tsc -b`, all 3,034 unit tests (before one last rename, its own tests after it), build,
   browser cases at 1440 and 375 px. Full browser suite on this build: 256 passed, 24 failed. 20 of those
   came from a top bar that had grown to two lines (repaired in part 6); two pass alone; `phase3:530` passes only sometimes, also on the build from before this job; `improvement-plan:129` is an old one.
-  The fair play to 5,000 residents is not done yet.
 - **Part 5, builder teams, the base: built.** 5 to 15 teams, a line of 10, a ring over each site, private builders for zones, the Builders' Yard (new model), a panel in the
   left bar, a choice on the new-city screen. Spec: `docs/specs/builder-teams.md`. Tests: `builders.test.ts` (25), browser at 1440 and 375 px. Zones grow more slowly now, by design.
   Also fixed: undoing a bulldozed building said "cmd.bulldoze". Lint, `tsc -b`, build and all unit tests pass; the timing tests go over their limit only while the browser suite
@@ -41,6 +40,15 @@
 - **Part 11, surprises and running jokes: built.** The mayor's statue at 2,000 residents, whose look shows the approval; Gary on the roundabout; the wrong delivery; the pothole, the
   cone, the pigeon king, the rival, the house that moved, the door in the hill, the tiny city and the upside-down day; and once in a city, all of them together. Switch: Settings, Game.
   Spec: `surprises.md`. Tests: `surprises.test.ts`, browser at 1440 and 375 px. Also repaired: yard pieces and landmarks said "Blocked by {name}" instead of the name.
+- **Fair play: done once, at the end** (the work order asked for one after parts 4, 7 and 11). Green Valley, Classic, real clicks only: 5,011 residents on Day 26, 5,157 when saved, approval 51 %.
+  Findings A1 to A6 fixed: `docs/reviews/play-test-approved-designs-2026-12-29.md`.
+- **Found by the last browser run and fixed:** the joke "the house that moved" (part 11) moved the first house of a new, empty city across the street. It now needs 500 residents and a home
+  people live in. Test in `surprises.test.ts`, seen failing before the fix.
+- **Verified:** lint, `tsc -b`, build (0.79 of 0.80 MB), all 3,185 unit tests on the final code. Full browser run, one at a time: 291 passed, 18 skipped, 4 failed. Three were the moved house and
+  pass now; the fourth is the old failure below. After that last fix only the 13 browser tests it touches were repeated, not all.
+- **Speed:** as after part 8, measured in turns on a busy Mac: `docs/reviews/speed-baseline.md`.
+- **Known, open:** `improvement-plan.spec.ts:129` (old), `phase3.spec.ts:530` sometimes (old). Not played by hand: a whole winter, the goat, a ruin's Rebuild, the power store and landfill cards.
+- **Next:** the owner's checklist `docs/reviews/approved-designs-checklist.md`, a review by another model, then `docs/prompts/NEXT_SESSION_PROMPT.md`.
 
 **2026-12-29 — Fixing the 20,000-resident play-test: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Branch `fix-play-test-20k`.
 Work order: `docs/prompts/fix-play-test-20k.md`. State of each finding: the "Fixed?" column in `docs/reviews/play-test-20k-2026-12-28.md`.

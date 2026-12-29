@@ -11,7 +11,8 @@ Bigger buildings bring more care with them, so a grown city is more than a bigge
 ## 2. Core functionality
 - Fire risk by level: ×1 / 1.15 / 1.3 / 1.5 / 1.7. A working fire station within 1 km by road halves it.
 - Rubbish by level: ×1 / 1.05 / 1.1 / 1.15 / 1.2 for each person (PROPOSED). A level already holds half as many people again, so little is added.
-- A home in thick smoke (air band 3 and worse, PROPOSED) has a sign on the map; its card names where the smoke comes from.
+- A home in thick smoke (air band 3 and worse, PROPOSED) has a sign on the map; its card names where the smoke comes from. Smoky homes of one neighbourhood
+  (24 by 24 tiles, PROPOSED) share one sign with their number, and a click opens the nearest of them: one sign per home hid the town in the fair play of 2026-12-29.
 - The Police panel says how much crime unemployment adds today. It is not added again.
 
 ## 3. Validation

@@ -103,6 +103,10 @@ hold on the builder teams, the cat and goat, and the surprises. Everything here 
 | 11 | A city without a roundabout or without the statue? | The big one waits, and nothing is said about it | Never explain the joke | `surprises.ts`, `bigReady` |
 | 11 | On "Quiet" | No jokes in the news; what stands on the map stays | As for the goat | `GameScreen.tsx` |
 | 11 | The map helper carries only what it uses; shader texts without their explanations | Yes, 6 KB smaller | The 0.80 MB limit stays | `vite.config.ts` |
+| Fair play | How many signs for homes in smoke? | One for each neighbourhood of 24 by 24 tiles, with the number of homes. A click opens the nearest of them. Before: one for each small group, about 60 in a town of 1,000 | They hid the town and the more important signs | `growingCare.json`, `smoke.pinTiles` |
+| 11 | From when may a house move? | From 500 residents, and only a home people live in | In a new city the only house moving looked like a fault | `surprises.json`, `house.residents` |
+| Fair play | Keys while the pause menu is open | Only Esc works. Esc also closes the Approval card first | Panels opened behind the menu | `GameScreen.tsx` |
+| Fair play | How often does a resting cat move? | 8 small steps a second | A city where nothing else moves was drawn at full speed for it, which costs battery | `fun.json`, `restSteps` |
 
 ## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
 
