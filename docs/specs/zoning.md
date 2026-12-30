@@ -51,7 +51,7 @@ Zoning tells the city what may grow where: homes, shops, offices or industry. Th
 Zones button or `Z`; cards for each zone type + De-zone; brush mode buttons (rectangle, fill, paint). LMB drag to paint; RMB/Esc to stop. Touch: drag + "Apply". Hint strip: "Homes, shops, factories and offices grow on their own in your pen's style."
 
 ## 6. Feedback
-Coloured cell overlay per type (with pattern for colour-blind mode), lightning/drop icons on waiting lots, feed posts: "The new lots have no power or water", advisor praise for first zone.
+Coloured cell overlay per type (with pattern for colour-blind mode), shown only while the Zones panel is open or a zone brush is held (owner, 2026-12-29), lightning/drop icons on waiting lots, feed posts: "The new lots have no power or water", advisor praise for first zone.
 
 ## 7. Effects on other systems
 Demand ([population-demand](population-demand.md)), building growth ([buildings](buildings.md)), land value, traffic generation, utilities demand.

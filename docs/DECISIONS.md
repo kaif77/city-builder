@@ -1,5 +1,67 @@
 # Decisions
 
+## 2026-12-30 — Better look, step 4: roads (Claude Opus 5.6, unreviewed)
+
+Looks only: no lane, price, rule or save field changed. Numbers in `roads.json` `look`; all of them **owner to confirm**.
+- **Pavements** stand inside the road's own tiles, 14 cm high: 1 m on a street, 1.4 m on Main street and One-way, 1.5 m on an Avenue, 0.8 m beside parking bays, 0.75 m on Wide one-way, none on Motorway, Ramp and Walking street. The width is what the lanes leave free: a test checks that the widest vehicle (2.5 m) never touches one. People walk 0.5 m from the edge (0.75 before), on top of the pavement.
+- **Asphalt is one dark grey** with only a hint of the road type's colour (it was the type's own colour: green, brown, red). The other five surfaces keep their tints and get a pattern.
+- **Patterns are worked out by the graphics card**, no picture files; Low graphics has plain colours.
+- **Paint:** solid line between two directions of two lanes, white side lines on fast roads, stop lines at crossings (not at roundabouts), arrows on one-way streets. None of it on gravel and dirt; zebras stay on every surface (`junctions.md`).
+- **Medians** are grass with kerbs, stop before a crossing and a bend, and are left out where less than 9 m would remain.
+- **Street trees:** every 12 m on both pavements of the Tree-lined street, every 16 m on the Boulevard's median. Not saved, no effect on approval or noise.
+- **Lamps** moved to the back of the pavement (0.2 m from the edge, 0.6 before).
+
+## 2026-12-30 — The guide's first step counts what the player does
+
+"Look around" ticks on a drag of 6 pixels or more, a turn, a camera key, a pinch, a zoom or after Show me. The game moving the camera by itself never ticks it.
+On a low window a panel the player opens lies over the guide card; only the card's own "Hide the guide?" question lies over the panel.
+
+## 2026-12-29 — Better look, step 3: vehicles (Claude Opus 5.6, unreviewed)
+
+Owner's order: "better vehicles". The numbers and colours are ours: **owner to confirm**. They are in `traffic.json` → `vehicles.look`; shapes in `src/render/vehicleMesh.ts`, drawing in `src/render/vehicleFleet.ts`.
+
+| What | Choice | Why |
+|---|---|---|
+| Where the shapes come from | Built in our own code. No downloaded models, although free ones were suggested to the owner first | The credits say every shape is drawn by the game's own code, and only 0.01 MB of the first download is left |
+| Bodies | One for each of the 11 kinds, the city bus, the tour bus and the player's pickup. Before, four shapes were shared by all | A police car, a hearse and a sports car could not be told apart |
+| Sizes | Unchanged, except that the pickup is drawn as a pickup (6.6 m) inside the box of the truck it drives like | Traffic and driving rules read the sizes |
+| Fire engine | Red. The number in the data was a purple by mistake | A look fix |
+| Ambulance | A green first-aid sign, never a red cross | The red cross is an emblem protected by law |
+| Private cars | Twelve quieter paints, picked by the car's number | Real streets are mostly white, grey and dark |
+| Detail | Three levels by distance, sooner on Medium and Low; vehicles outside the picture are not drawn | `traffic.md` asks for 3 levels |
+| Cars in the car parks of shops, offices and industry | The same cars, left out beyond 900 m (600 Medium, 300 Low) | One look |
+| Cars that belong to the building models | The same bodies: car, patrol car, box truck, ambulance. School bus and fire engine models keep their own | One look |
+| Lamps | Headlamps and tail lamps glow at night, brake lamps when braking. Beacons shine but do not flash | Flashing needs the reduced motion rule, so it is left for later |
+| Cost | 1,000 vehicles and 3,000 parked cars: about 1.5 to 3.5 ms a frame, measured by themselves (High, the owner's M4) | A normal laptop has not been measured |
+
+## 2026-12-29 — Better look, step 2: trees, bushes and flowers (Claude Opus 5.6, unreviewed)
+
+Owner's order: "fuller trees with bushes and flowers". The numbers and colours are ours: **owner to confirm**. All in `nature.json`; drawn by `src/render/nature.ts`.
+
+| What | Choice | Why |
+|---|---|---|
+| Where trees stand | Unchanged | Trees count for pollution, noise and industry, and are saved. Only their look is new |
+| Kinds | Pine, broad and slim, a third each. Before, two thirds were pines | Leafy woods, from the `variant` every saved tree already has, so old cities change too |
+| Bushes, flowers, tufts | Worked out from the tile. Not saved, free, in nobody's way; gone under a road, a building or paint, back when the tile is free | A look must not become a rule |
+| Detail | All leaves close by, a simple crown further off, a speck far away; nearer limits on Medium and Low | Up to 16,000 trees on a map |
+| Sorting | Trees are sorted again only after the camera has moved 6 % of its distance or turned a little | Sorting on every frame cost more than drawing |
+| Garden trees, and the trees of simple parks | The same trees as in the woods. The Tree card is one tree now, not a green square with three | One look. Card pictures still show the old shapes |
+| Cost | About 1 to 1.5 ms a frame more with the camera moving over 15,770 trees (384 map, High, the owner's M4, other programs running) | A normal laptop has not been measured |
+
+## 2026-12-29 — Better look, step 1: light and ground (Claude Opus 5.6, unreviewed)
+
+The owner approved the step ("better light, corner shading, calmer grass, zone colours only with the Zones tool"). The numbers are ours: **owner to confirm**.
+
+| What | Choice | Why | Where to change it |
+|---|---|---|---|
+| Contrast | A gentle curve (0.45) and 10 % more colour by day, on every graphics setting; none at night | Black, middle grey and white stay as they were; the night must stay readable (play-test 20k) | `balance.json → light.look` |
+| Corner shading | Our own small effect in `sceneLook.ts`, not the 3D library's | The download had 3 KB left | same |
+| Who gets it | High only; it fades out between 450 and 700 m | It costs time on every frame. The automatic drop to a lower setting still guards slow computers | `quality.ts → cornerShade` |
+| Cost | 13.6 ms a frame against 10.0 before, at 2600 × 1600 on the owner's M4 with a street of 31 buildings | A normal laptop has not been measured | - |
+| Signs over buildings | Drawn after the shade | A wall behind a sign must not dirty it | `createSceneLook` |
+| Farmland and clay | A calmer `ground` colour on the map; lists and swatches keep `color` | The orange patches were louder than the city. Building cost and tree growth are unchanged | `terrain.json → ground` |
+| Zone colours | Only while the Zones panel is open or a zone brush is held. The pegs and marks of waiting plots stay | Over a finished street they hid gardens and pavements | `CityScene.tsx → syncZones` |
+
 ## 2026-12-29 — Building the approved designs: choices made while the owner was away
 
 The owner asked for every part of `docs/prompts/build-approved-designs.md` without stopping, approved the specs written for it and lifted the

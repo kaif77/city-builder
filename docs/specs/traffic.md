@@ -59,6 +59,8 @@ Pathfinding timeout → straight-line estimate for that hour.
 ## 16. Art & assets
 Vehicle models meet the detail bar (curved bodies, wheels, glass, lights); 3 LODs; colours vary.
 
+**Build note (2026-12-29):** built by Claude Opus 5.6, unreviewed: one body for each kind, 3 levels of detail (`vehicleMesh.ts`, `vehicleFleet.ts`, numbers in `traffic.json` → `vehicles.look`).
+
 ## 17. Testing
 - Given a single-lane road above capacity, Then travel time rises per formula and the layer shows jammed.
 - Given a disconnected area, Then trips fail and the post appears.

@@ -79,6 +79,8 @@ today exposes only `low`/`high` (`src/render/quality.ts`, `?quality=` override) 
 
 (The Ultra row was dropped on 2026-11-19; it needs art work the game does not have.)
 
+**Added 2026-12-29 (owner: better look, step 1):** soft shade in corners on High; Low and Medium go without it.
+
 ## 20. Lifecycle
 Not applicable - settings.
 

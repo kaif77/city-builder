@@ -129,6 +129,8 @@ A pencil line that crosses itself makes a junction there, and one that returns t
 ## 16. Art & assets
 Road profiles per type with markings, kerbs, sidewalks, lamps (3 LODs). Surfaces as textures. Licences in `ASSETS.md`.
 
+Build note 2026-12-30 (better look, step 4, unreviewed): pavements, medians, stop lines, one-way arrows and street trees are drawn; surfaces are patterns from our own shader instead of texture files. Numbers: `roads.json` `look`, PROPOSED. Choices: `docs/DECISIONS.md`.
+
 ## 17. Testing
 - Given flat ground, When a street is dragged 80 m, Then a road of 10 tiles is built and money drops by 10 × cost.
 - Per variant (aspect 19), Given a grade above that type's max, When released, Then `msg.roads.tooSteep` shows and nothing is built.
