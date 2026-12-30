@@ -69,6 +69,7 @@ import { buildSurfaceMesh } from './surfaceMesh';
 import { buildLandmarkMesh } from './landmarkMesh';
 import { districtLabels, labelsVisibleAt } from './districtLabels';
 import { buildLayerMesh } from './layerMesh';
+import { SmokeHaze } from './smokeHaze';
 import { emptyGlow, glowStrength, toGlowMesh, type GlowMeshData } from './nightLights';
 import { overlayColors, type ColorMode } from './colorBlind';
 import { cameraAxes } from '../ui/hotkeys';
@@ -181,6 +182,8 @@ interface Props extends SceneHandlers {
   cameraScale?: number;
   /** Accessibility §2: reduced motion steps the camera instead of gliding it. */
   reducedMotion?: boolean;
+  /** Settings → Graphics: the haze over smoky ground in the normal game. The Air pollution view always has it. */
+  smokeHaze?: boolean;
   /** Photo mode's capture (photo-mode.md §12): draw the frame now and hand back the canvas to copy. */
   captureRef?: { current: (() => HTMLCanvasElement | null) | null };
   /** Where a tile stands on the screen, for the labels on the map; `up` is metres above the ground. */
@@ -657,6 +660,7 @@ export function CityScene(props: Props) {
     const riseClock = { value: 0 };
     // Smoke, turning parts, and the crumble of a demolished building. Low graphics leaves them out.
     const cityMotion = new CityMotion(scene, shadows);
+    const smokeHaze = new SmokeHaze(scene, world);
     const crowd = new CrowdMesh(scene, shadows);
     let fun: Fun | null = null;
     const reachRing = new ReachRing(scene);
@@ -2568,6 +2572,7 @@ export function CityScene(props: Props) {
       },
       /** What is moving besides the traffic (browser tests of the animations). */
       motion: () => ({ ...cityMotion.counts(), people: crowd.count(), reach: reachRing.visible(), sway: swayAmount.value, ...nature.counts(), ...fleet.counts(), ...parkedCars.counts() }),
+      haze: () => smokeHaze.state(),
       /** The small figures (browser tests of the fun layer). */
       fun: () => fun,
       /** How the grown buildings are drawn: how many, at how many triangles (tests and measurements). */
@@ -2701,6 +2706,11 @@ export function CityScene(props: Props) {
       swayAmount.value = moving ? motionRules.sway.calm * wind : 0;
       swayTime.value = ((now - sceneStart) / 1000) * motionRules.sway.speed;
       cityMotion.setVisible(moving);
+      const airView = propsRef.current.layerId === 'air';
+      if (smokeHaze.update({
+        time: (now - sceneStart) / 1000, light: daylight, moving, mayRebuild: !propsRef.current.nightBusy,
+        view: explore ? null : airView ? 'layer' : propsRef.current.layerId === null && propsRef.current.smokeHaze !== false ? 'play' : null,
+      })) needsDraw = true;
       const people = crowd.update(world, {
         dt, x: (rig.targetX + half) / world.cellMeters, z: (rig.targetZ + half) / world.cellMeters, zoom: rig.zoom, daylight,
         on: moving && !explore,
@@ -2737,7 +2747,7 @@ export function CityScene(props: Props) {
       if (reachRing.update(now / 1000, !moving)) needsDraw = true;
       if (!moving) return;
       const pixels = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
-      if (cityMotion.update({ time: (now - sceneStart) / 1000, dt, wind, light: daylight, pixels })) needsDraw = true;
+      if (cityMotion.update({ time: (now - sceneStart) / 1000, dt, wind, light: daylight, pixels, trails: airView && !explore })) needsDraw = true;
     };
     const animate = () => {
       const now = performance.now();
@@ -2950,6 +2960,7 @@ export function CityScene(props: Props) {
       gridMat.dispose();
       badBaseMat.dispose();
       cityMotion.dispose();
+      smokeHaze.dispose();
       cityModels.dispose();
       crowd.dispose();
       window.removeEventListener('pointerup', noteTouch, true);

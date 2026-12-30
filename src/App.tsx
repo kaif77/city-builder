@@ -299,6 +299,15 @@ export default function App() {
     [preferences],
   );
 
+  const handleSmokeHaze = useCallback(
+    (smokeHaze: boolean) => {
+      const next = { ...preferences, smokeHaze };
+      setPreferences(next);
+      savePreferences(next);
+    },
+    [preferences],
+  );
+
   const handleRestartTutorial = useCallback(() => {
     saveProfile(restartTutorial(loadProfile()));
   }, []);
@@ -453,6 +462,8 @@ export default function App() {
           onAutoDropFps={handleAutoDropFps}
           slowForWarnings={preferences.slowForWarnings}
           onSlowForWarnings={handleSlowForWarnings}
+          smokeHaze={preferences.smokeHaze}
+          onSmokeHaze={handleSmokeHaze}
           onExitToTitle={backToEditor}
           onOpenAlbum={backToEditor}
           onNewCity={backToEditor}
@@ -484,6 +495,8 @@ export default function App() {
           onAutoDropFps={handleAutoDropFps}
           slowForWarnings={preferences.slowForWarnings}
           onSlowForWarnings={handleSlowForWarnings}
+          smokeHaze={preferences.smokeHaze}
+          onSmokeHaze={handleSmokeHaze}
           onExitToTitle={() => setScreen('title')}
           onOpenAlbum={() => setScreen('album')}
           onNewCity={() => {
@@ -554,6 +567,8 @@ export default function App() {
           onAutoDropFps={handleAutoDropFps}
           slowForWarnings={preferences.slowForWarnings}
           onSlowForWarnings={handleSlowForWarnings}
+          smokeHaze={preferences.smokeHaze}
+          onSmokeHaze={handleSmokeHaze}
           onRestartTutorial={handleRestartTutorial}
           onTour={handleTour}
           onClose={() => setSettingsOpen(false)}

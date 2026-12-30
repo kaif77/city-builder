@@ -23,6 +23,8 @@ export interface Preferences {
   autoDropFps: boolean;
   /** City messages (2026-12-28): a new serious warning drops the game to 1x. Off until the player asks for it. */
   slowForWarnings: boolean;
+  /** The haze over smoky ground in the normal game (pollution.md §6). The Air pollution view always shows it. */
+  smokeHaze: boolean;
 }
 
 export const UI_SCALE_MIN = 85;
@@ -41,6 +43,7 @@ const DEFAULTS: Preferences = {
   showFps: false,
   autoDropFps: true,
   slowForWarnings: false,
+  smokeHaze: true,
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -86,7 +89,7 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
     const showFps = parsed.showFps === true;
     // On unless the player turned it off: an old preference file keeps the approved default.
     const autoDropFps = parsed.autoDropFps !== false;
-    return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps, slowForWarnings: parsed.slowForWarnings === true };
+    return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps, slowForWarnings: parsed.slowForWarnings === true, smokeHaze: parsed.smokeHaze !== false };
   } catch {
     return { ...DEFAULTS, reducedMotion: systemReducedMotion() };
   }

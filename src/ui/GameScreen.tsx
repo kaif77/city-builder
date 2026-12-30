@@ -549,6 +549,9 @@ interface Props {
   onAutoDropFps: (on: boolean) => void;
   slowForWarnings: boolean;
   onSlowForWarnings: (on: boolean) => void;
+  /** The haze over smoky ground in the normal game (pollution.md §6). */
+  smokeHaze: boolean;
+  onSmokeHaze: (on: boolean) => void;
   onExitToTitle: () => void;
   onOpenAlbum: () => void;
   onNewCity: () => void;
@@ -633,6 +636,8 @@ export function GameScreen({
   onAutoDropFps,
   slowForWarnings,
   onSlowForWarnings,
+  smokeHaze,
+  onSmokeHaze,
   onExitToTitle,
   onOpenAlbum,
   onNewCity,
@@ -6918,6 +6923,7 @@ export function GameScreen({
         weather={weather.state}
         cameraScale={photoMode ? photoSpeed : 1}
         reducedMotion={reducedMotion}
+        smokeHaze={smokeHaze}
         captureRef={captureRef}
         projectRef={projectRef}
         explore={exploreSession}
@@ -8462,6 +8468,8 @@ export function GameScreen({
           onAutoDropFps={onAutoDropFps}
           slowForWarnings={slowForWarnings}
           onSlowForWarnings={onSlowForWarnings}
+          smokeHaze={smokeHaze}
+          onSmokeHaze={onSmokeHaze}
           weatherEffects={!weather.cosmetic}
           onWeatherEffects={(on) => {
             setWeatherCosmetic(world, !on);
