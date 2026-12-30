@@ -476,3 +476,41 @@ describe('speed', () => {
     expect(times[60]).toBeLessThan(5);
   }, 60000);
 });
+
+describe('where a wide road narrows into a small one (owner, 2026-12-30)', () => {
+  for (const wide of ['fourLane', 'avenue', 'boulevard']) {
+    for (const small of ['street', 'oneWay1']) {
+      it(`${wide} and ${small}: both lanes merge on the asphalt, nobody touches, everybody gets through`, () => {
+        const world = flatWorld({ size: 64 });
+        road(world, wide, [6, 30], [30, 30]);
+        road(world, small, [30, 30], [54, 30]);
+        people(world);
+        const net = laneNet(world);
+        const out = [...net.links.values()].find((link) => link.typeId === wide && link.to.arms === 2)!;
+        const node = out.to;
+        expect(out.length - out.end).toBeCloseTo(25);
+        const sim = createVehicleSim(7);
+        const merged = new Set<string>();
+        let touching = 0;
+        run(sim, world, 180, () => {
+          touching += overlaps(sim);
+          for (const car of sim.vehicles) {
+            if (car.leaving !== null) continue;
+            if (car.crossing && car.crossing.node === node && car.crossing.from === out) merged.add(`${car.id}/${car.crossing.fromLane}`);
+            // The road narrows from the side away from the small road: its edge there, less half a car.
+            const before = (node.x - car.x) / 24;
+            const share = before >= 1 ? 0 : before <= 0 ? 1 : (1 - before) ** 2 * (1 + 2 * before);
+            const from = 240 - 0.1;
+            const to = 256 - 8 * share + 0.1;
+            expect(car.z - car.width / 2, `${car.x},${car.z}`).toBeGreaterThan(from);
+            expect(car.z + car.width / 2, `${car.x},${car.z}`).toBeLessThan(to);
+          }
+        });
+        expect(touching).toBe(0);
+        const lanes = [...merged].map((key) => key.split('/')[1]);
+        expect(merged.size).toBeGreaterThan(8);
+        expect(new Set(lanes)).toEqual(new Set(['0', '1']));
+      });
+    }
+  }
+});

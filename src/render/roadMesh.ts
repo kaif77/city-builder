@@ -20,6 +20,7 @@ import {
   streetTreeSpots,
 } from './roadLook';
 import { laneOffsets } from '../engine/laneNet';
+import { TAPER_SHIFT, taperMeters, taperShare } from '../engine/roadTaper';
 import { ROAD_FINISH, type RoadFinish, type RoadPoint } from './roadSurface';
 import type { Plant } from './nature';
 
@@ -466,8 +467,20 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         stations2.push({ x: a.x + ((b.x - a.x) * j) / pieces, z: a.z + ((b.z - a.z) * j) / pieces });
       }
     }
+    // A wide road narrows before it runs on as a small one: its middle moves over and its sides come in.
+    const tapers = [taperMeters(world, edge, headNode), taperMeters(world, edge, tailNode)];
+    const gone = stations2.map((point) =>
+      Math.max(...[head, tail].map((end, i) => taperShare(tapers[i], Math.hypot(point.x - end.x, point.z - end.z)))) * TAPER_SHIFT,
+    );
+    /** Unit normal across the road at a station, so a column sits exactly at its offset from the middle. */
+    const acrossAt = stations2.map((_, i) => {
+      const a = stations2[Math.max(0, i - 1)];
+      const b = stations2[Math.min(stations2.length - 1, i + 1)];
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return { x: -(b.z - a.z) / length, z: (b.x - a.x) / length };
+    });
     stations.length = 0;
-    stations.push(...stations2);
+    stations.push(...stations2.map((point, i) => ({ x: point.x - acrossAt[i].x * gone[i], z: point.z - acrossAt[i].z * gone[i] })));
 
     // An arm reports at the circle, not at the point where its centre line crosses it: a two-cell
     // road's band is drawn half a cell to the side, so a straight cut left a step and a corner of
@@ -500,11 +513,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       // miss the water it spans: look across the whole width (F-2.4; this also keeps a boulevard's
       // deck level over the river, which the line-only test did not).
       for (let i = 0; i < stations.length; i += 1) {
-        const before = stations[Math.max(0, i - 1)];
-        const after = stations[Math.min(stations.length - 1, i + 1)];
-        const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
-        const nx = -(after.z - before.z) / length;
-        const nz = (after.x - before.x) / length;
+        const { x: nx, z: nz } = acrossAt[i];
         const wet = [-halfWidth * 0.98, 0, halfWidth * 0.98].some((offset) =>
           world.isWater(Math.floor((stations[i].x + nx * offset) / m), Math.floor((stations[i].z + nz * offset) / m)),
         );
@@ -547,15 +556,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const along: number[] = [];
     for (let i = 0; i < stations.length; i += 1) {
       along.push(i === 0 ? 0 : along[i - 1] + Math.hypot(stations[i].x - stations[i - 1].x, stations[i].z - stations[i - 1].z));
-      const before = stations[Math.max(0, i - 1)];
-      const after = stations[Math.min(stations.length - 1, i + 1)];
-      const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
-      // Unit normal across the road, so a column sits exactly at its offset from the centre line.
-      const nx = -(after.z - before.z) / length;
-      const nz = (after.x - before.x) / length;
+      const { x: nx, z: nz } = acrossAt[i];
       const row: number[] = [];
       for (let j = 0; j <= columns; j += 1) {
-        const offset = -halfWidth + (halfWidth * 2 * j) / columns;
+        const offset = -halfWidth + gone[i] + ((halfWidth - gone[i]) * 2 * j) / columns;
         const clamped = ringClamp(stations[i].x + nx * offset, stations[i].z + nz * offset);
         const px = clamped.x;
         const pz = clamped.z;
@@ -613,12 +617,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // Everything is added to this one merged mesh, so there is no per-frame work and no draw call
     // per lamp. A tunnel mouth is inside the ground, so paint and kerbs are left off there.
     const paintHeight = (i: number, across: number) => {
-      const before = stations[Math.max(0, i - 1)];
-      const after = stations[Math.min(stations.length - 1, i + 1)];
-      const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
-      const nx = -(after.z - before.z) / length;
-      const nz = (after.x - before.x) / length;
-      return stationHeight(i, stations[i].x + nx * across, stations[i].z + nz * across) + LANE_LIFT;
+      return stationHeight(i, stations[i].x + acrossAt[i].x * across, stations[i].z + acrossAt[i].z * across) + LANE_LIFT;
     };
 
     /** Where this road's median really is, for its trees. */
@@ -837,7 +836,12 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       const paintFrom = headInset.all;
       const paintTo = roadLength - tailInset.all;
       const shortMedian = paintTo - paintFrom - headInset.middle - tailInset.middle < MEDIAN_LEAST;
+      /** Is this piece of road, in metres from its start, one that narrows? */
+      const narrows = (from: number, to: number) => from < tapers[0] || to > roadLength - tapers[1];
       for (const line of markingLines(type, halfWidth)) {
+        // Lines along the sides come in with them; of the others only the one in the middle runs on to the end.
+        const hugs = Math.abs(line.offsetMeters) > halfWidth - side - 1 ? Math.sign(line.offsetMeters) : 0;
+        const stays = hugs !== 0 || (line.offsetMeters === 0 && line.kind !== 'median');
         if (!painted && (line.kind === 'dash' || line.kind === 'solid')) continue;
         if (line.kind === 'median' && shortMedian) continue;
         const colour = line.kind === 'edge' ? FAR_EDGE_COLOR : PAINT_COLOR;
@@ -849,17 +853,21 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           const c = stations[i];
           const step = Math.hypot(c.x - a.x, c.z - a.z);
           if (step === 0) continue;
-          const nx = -(c.z - a.z) / step;
-          const nz = (c.x - a.x) / step;
+          // Square to the road as it was before it narrowed, so the side that runs straight on stays straight.
+          const p = stations2[i - 1];
+          const q = stations2[i];
+          const run = Math.hypot(q.x - p.x, q.z - p.z);
+          const nx = -(q.z - p.z) / run;
+          const nz = (q.x - p.x) / run;
           const on = line.kind !== 'dash' || walked % (dash + gap) < dash;
           const start = walked;
           walked += step;
           if (!on) continue;
-          if (start < paintFrom || walked > paintTo) continue;
+          if (start < paintFrom || walked > paintTo || (!stays && narrows(start, walked))) continue;
           if (line.kind !== 'edge' && (start < headInset.middle || walked > roadLength - tailInset.middle)) continue;
           if (line.kind === 'edge') {
-            const over = (p: { x: number; z: number }) => onOtherRoad(p.x + nx * line.offsetMeters, p.z + nz * line.offsetMeters);
-            if (over(a) || over(c)) continue;
+            const over = (p: { x: number; z: number }, offset: number) => onOtherRoad(p.x + nx * offset, p.z + nz * offset);
+            if (over(a, line.offsetMeters - hugs * gone[i - 1]) || over(c, line.offsetMeters - hugs * gone[i])) continue;
           }
           const low = line.offsetMeters - line.widthMeters / 2;
           const high = line.offsetMeters + line.widthMeters / 2;
@@ -897,10 +905,12 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
             }
             continue;
           }
-          const aLow = push(a.x + nx * low, paintHeight(i - 1, low), a.z + nz * low, 0, 1, 0, colour, PAINTED);
-          const aHigh = push(a.x + nx * high, paintHeight(i - 1, high), a.z + nz * high, 0, 1, 0, colour, PAINTED);
-          const cLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, colour, PAINTED);
-          const cHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, colour, PAINTED);
+          const [aLow, aHigh, cLow, cHigh] = [i - 1, i].flatMap((index) =>
+            [low, high].map((offset) => {
+              const across = offset - hugs * gone[index];
+              return push(stations[index].x + nx * across, paintHeight(index, across), stations[index].z + nz * across, 0, 1, 0, colour, PAINTED);
+            }),
+          );
           indices.push(aLow, aHigh, cLow, cLow, aHigh, cHigh);
         }
         medianEnd?.();
@@ -910,7 +920,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       if (type.oneWay && painted) {
         const { spacingMeters, lengthMeters, widthMeters } = ROAD_LOOK.arrow;
         const way = lowIsFrom ? 1 : -1;
-        for (let at = Math.max(paintFrom, 0) + spacingMeters / 4; at + lengthMeters <= paintTo; at += spacingMeters) {
+        for (let at = Math.max(paintFrom, tapers[0]) + spacingMeters / 4; at + lengthMeters <= Math.min(paintTo, roadLength - tapers[1]); at += spacingMeters) {
           for (const lane of lanes) {
             /** A point of the arrow: metres from its tail towards its tip, and across. */
             const point = (ahead: number, wide: number) => {
@@ -947,6 +957,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         walked += step;
         if (walked < spacing) continue;
         walked = 0;
+        if (gone[i] > 0) continue;
         const nx = -(c.z - a.z) / (step || 1);
         const nz = (c.x - a.x) / (step || 1);
         for (const side of [-1, 1]) {
@@ -984,12 +995,19 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // a viaduct already carry their own railing, and the spec asks for lamps on roads, not decks).
     if (!edge.structure) {
       const lamp = ROAD_LOOK.lamp;
-      const spots = lampSpots(stations, {
+      /** Lamps and trees come in with the side they stand on. */
+      const alongSides = <T extends { x: number; z: number; dirX: number; dirZ: number; side: number }>(all: T[]): T[] =>
+        all.map((spot) => {
+          let near = 0;
+          stations.forEach((at, i) => { if (Math.hypot(at.x - spot.x, at.z - spot.z) < Math.hypot(stations[near].x - spot.x, stations[near].z - spot.z)) near = i; });
+          return { ...spot, x: spot.x + spot.dirZ * spot.side * gone[near], z: spot.z - spot.dirX * spot.side * gone[near] };
+        });
+      const spots = alongSides(lampSpots(stations, {
         spacingMeters: lamp.spacingMeters,
         offsetMeters: Math.max(0, halfWidth - lamp.offsetMeters),
         sides: lamp.sides as 'both' | 'left' | 'right',
         staggered: lamp.staggered === true,
-      });
+      }));
       /** The road's drawn height at the station nearest this point, so a lamp stands on its own deck. */
       const deckHeightNear = (x: number, z: number) => {
         let best = 0;
@@ -1007,7 +1025,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       };
       if (trees) {
         const size = ROAD_LOOK.streetTrees.size;
-        for (const spot of streetTreeSpots(type, stations, spots)) {
+        for (const spot of alongSides(streetTreeSpots(type, stations, spots))) {
           if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters + 2)) continue;
           // On a short piece, or in front of a crossing, there is no median to stand on.
           if (type.icon.marks.includes('median') && !medians.some((at) => Math.hypot(at.x - spot.x, at.z - spot.z) < STEP / 2)) continue;
@@ -1057,9 +1075,9 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         if (glow && detail === 'high') {
           const poolX = spot.x + spot.dirZ * spot.side * lamp.armMeters * 2.3;
           const poolZ = spot.z - spot.dirX * spot.side * lamp.armMeters * 2.3;
-          glowPool(glow, poolX - half, baseY + 0.2, poolZ - half, 4, LAMP_GLOW);
           const headX = spot.x - spot.dirZ * spot.side * lamp.armMeters - half;
           const headZ = spot.z + spot.dirX * spot.side * lamp.armMeters - half;
+          glowPool(glow, poolX - half, baseY + 0.2, poolZ - half, 4, LAMP_GLOW);
           const headY = topY - lamp.headThicknessMeters;
           glowCone(glow, headX, headY - 0.05, headZ, baseY + 0.15, 3.4, LAMP_GLOW, 0, 0.14, poolX - half, poolZ - half);
           glowHalo(glow, headX, headY - 0.1, headZ, 1.5, LAMP_GLOW);

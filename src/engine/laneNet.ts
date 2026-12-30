@@ -13,6 +13,7 @@ import junctionsData from '../data/junctions.json';
 import { junctionArms } from './junctionArms';
 import { ROAD_LANE_LOOK } from './laneLook';
 import { edgePath, type Pt } from './roadCurve';
+import { taperMeters } from './roadTaper';
 import { roadType } from './roads';
 import { NEIGHBOURS, NO_CARS, TRAFFIC_RULES, speedKph } from './roadWalk';
 import { controlsOf, type ControlType } from './trafficControl';
@@ -231,7 +232,12 @@ function finishNode(world: TerrainWorld, node: NetNode): void {
   const lit = node.inward.find((link) => link.control === 'signal');
   const axis = lit ? headingAt(lit, true) : null;
   for (const link of node.inward) {
-    const inset = insetOf(node, link, arms.find((arm) => arm.edge.id === link.edgeId)?.band?.end ?? null);
+    // Where a wide road narrows into a small one, its lanes merge over the whole of the narrowing.
+    const tapers = [link, ...node.inward].map((item) => {
+      const edge = world.roads.edges.get(item.edgeId);
+      return edge ? taperMeters(world, edge, node.id) : 0;
+    });
+    const inset = tapers.some(Boolean) ? tapers[0] + 1 : insetOf(node, link, arms.find((arm) => arm.edge.id === link.edgeId)?.band?.end ?? null);
     link.end = link.length - inset;
     if (link.twin) link.twin.start = inset;
     link.minor = link.control === 'stop' || link.control === 'giveWay' || (node.arms > 2 && !lit && rankOf(link.typeId) > best);
