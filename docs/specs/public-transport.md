@@ -6,6 +6,8 @@ Status: approved (2026-11-19, as written) · Phase: 11 · Owner sign-off: ☑ 20
 Transit moves many people with less traffic. Players draw lines, place stops and balance ridership against cost.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** With the Transport panel open, stops have signs and lines are drawn on the roads; stops of a new line carry their number. A stop snaps to a road 1 tile away.
 - Lines: ordered stops; vehicles per line; frequency from vehicle count.
 - **Bus:** stops on roads, uses normal traffic (bus lanes help).
 - **Tram:** tracks on roads or own path, stops; needs power.

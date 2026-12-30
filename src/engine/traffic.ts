@@ -17,9 +17,11 @@
  * Flows are never saved: the report is rebuilt from the roads, the buildings and the bus lines, at most
  * once an hour (or whenever the city changes shape).
  */
+import { decisionFactor, decisionKey } from './decisionEffects';
 import { CELL_METERS, type TerrainWorld } from './world';
 import balance from '../data/balance.json';
 import trafficConfig from '../data/traffic.json';
+import { cityPolicyPercent } from './policies';
 import { populationReport } from './population';
 
 /** The approved demand numbers, read straight from the data so this module never depends on load order. */
@@ -101,6 +103,17 @@ export interface TrafficReport {
 
 const cache = new WeakMap<TerrainWorld, { key: string; report: TrafficReport }>();
 
+/**
+ * The city's average drive to work, jams included: the one number approval, the Traffic layer, Townsfolk, the
+ * advisors and the headlines all show (play-test 42: a headline said 45 minutes and the layer 26.8).
+ */
+export function cityCommuteMinutes(world: TerrainWorld): number {
+  const crowd = populationReport(world);
+  if (crowd.employed <= 0) return 0;
+  const report = trafficReport(world);
+  return report.roadCells > 0 ? report.commuteMinutes : crowd.commuteMinutes;
+}
+
 export function resetTrafficCache(): void {
   // A WeakMap cannot be cleared, so tests ask for a fresh solve by changing the world's key instead;
   // this exists so a caller can force the next read to rebuild (the world object stays the same).
@@ -122,7 +135,9 @@ function cacheKey(world: TerrainWorld): string {
     // The sky is part of the solve: rain, snow, fog and storms take road capacity away (§19), and
     // nothing else in this key moves when the weather does.
     sky.state,
+    decisionKey(world),
     sky.cosmetic ? 'look' : 'effect',
+    world.economy.policies.city.includes('freeTransit'),
   ].join('|');
 }
 
@@ -142,7 +157,10 @@ function solve(world: TerrainWorld): TrafficReport {
   // The cap is data (`traffic.json → shareCap`), because the Car-free badge's target must stay
   // inside it (achievements.md §19).
   const busShare = Math.min(trafficConfig.shareCap, bus.share);
-  const tough = world.meta.mode === 'tough' ? TRAFFIC_RULES.trips.toughTripFactor : 1;
+  // A concert in the park brings cars that day.
+  const tough = (world.meta.mode === 'tough' ? TRAFFIC_RULES.trips.toughTripFactor : 1) * decisionFactor(world, 'traffic');
+  // Free transit takes some cars off the streets on top of the people it puts on the bus (policies.md §19).
+  const freeTransit = 1 + cityPolicyPercent(world, 'freeTransit', 'traffic') / 100;
 
   // Every drivable cell, with its capacity after the junction controls.
   const cells: number[] = [];
@@ -246,7 +264,7 @@ function solve(world: TerrainWorld): TrafficReport {
       continue;
     }
 
-    const drivers = employed * (1 - busShare) * tough;
+    const drivers = employed * (1 - busShare) * tough * freeTransit;
     trips += drivers;
     carCommuters += employed;
     for (const cell of path) flows.set(cell, (flows.get(cell) ?? 0) + drivers);

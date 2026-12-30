@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { cityCoverage } from '../engine/services';
+import { cityCoverage, schoolLines } from '../engine/services';
 import { flatWorld } from '../test/worlds';
 import { createI18n } from '../i18n';
 import { ServicesPanel } from './ServicesPanel';
@@ -47,6 +47,7 @@ function panelProps(world: ReturnType<typeof worldWithPark>) {
     residents: 0,
     money: 50_000,
     report: cityCoverage(world),
+    schools: schoolLines(world, cityCoverage(world)),
     records: world.services,
     liveLabel: '',
     liveAllowed: null,
@@ -93,6 +94,16 @@ describe('the Services panel (P-6.2)', () => {
     expect(screen.getByTestId('service-state-s1').textContent).toBe('No power');
     fireEvent.click(screen.getByTestId('service-switch-s1'));
     expect(onSwitch).toHaveBeenCalledWith('s1');
+  });
+
+  it('says how many are still being built, so "0 working" is not a riddle (play-test 20k, fair play)', () => {
+    const world = worldWithPark();
+    const { rerender } = render(<ServicesPanel {...panelProps(world)} />);
+    expect(screen.getByTestId('service-summary').textContent).not.toContain('being built');
+    world.services[0].daysLeft = 2;
+    rerender(<ServicesPanel {...panelProps(world)} />);
+    expect(screen.getByTestId('service-summary').textContent).toContain('0 working');
+    expect(screen.getByTestId('service-summary').textContent).toContain('1 still being built');
   });
 
   it('keeps the list of buildings shut until asked, and says on the button when one is not working', () => {

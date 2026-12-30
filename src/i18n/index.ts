@@ -22,10 +22,13 @@ export const LANGUAGE_LABEL_KEYS: Record<Language, string> = {
 
 type LocaleModule = { default: Record<string, unknown> };
 
-const lazyLoaders: Record<Exclude<Language, 'en'>, () => Promise<LocaleModule>> = {
-  si: () => import('./locales/si.json'),
-  ta: () => import('./locales/ta.json'),
-};
+/** Not part of the finished build while only English is offered: put them back together with ENABLED_LANGUAGES. */
+const lazyLoaders: Partial<Record<Language, () => Promise<LocaleModule>>> = import.meta.env.PROD
+  ? {}
+  : {
+      si: () => import('./locales/si.json'),
+      ta: () => import('./locales/ta.json'),
+    };
 
 export function isLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
@@ -64,7 +67,9 @@ export function createI18n(): I18nInstance {
 export async function loadLanguage(instance: I18nInstance, language: Language): Promise<void> {
   if (language === 'en') return;
   if (instance.hasResourceBundle(language, 'translation')) return;
-  const module = await lazyLoaders[language]();
+  const load = lazyLoaders[language];
+  if (!load) return;
+  const module = await load();
   instance.addResourceBundle(language, 'translation', module.default, true, true);
 }
 

@@ -59,6 +59,11 @@ describe('Zones panel (P-3.1)', () => {
     expect(screen.getByTestId('zone-card-offices').getAttribute('data-locked')).toBe('false');
   });
 
+  it('high density in hand does not lock a type whose low density is open', () => {
+    render(<ZonePanel {...baseProps} picked={{ typeId: 'homes', densityId: 'high' }} residents={4080} />);
+    expect(screen.getByTestId('zone-card-offices').getAttribute('data-locked')).toBe('false');
+  });
+
   it('offers the three brushes, marks the active one and reports a change (P-3.2)', () => {
     const onPickBrush = vi.fn();
     render(<ZonePanel {...baseProps} onPickBrush={onPickBrush} />);

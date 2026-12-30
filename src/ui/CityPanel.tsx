@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GraphPoint } from '../engine/graphs';
 import type { ChronicleEntry, ChronicleReport } from '../engine/chronicle';
@@ -6,13 +6,17 @@ import type { ChronicleEntry, ChronicleReport } from '../engine/chronicle';
 /**
  * The City panel (`city-info-feed.md` §2, §5 and §12) — Phase 8.
  *
- * Two tabs and nothing else: **Graphs**, the three long-term lines (population, money, approval),
- * and **Chronicle**, the city's eras, its old-timers and the history log. Every number comes from
+ * Three tabs: **Graphs**, the three long-term lines (population, money, approval),
+ * and **Chronicle**, the city's eras, its old-timers and the history log; **Album**, the photos of the cat and the goat. Every number comes from
  * `budget.economy.history[]` or from the buildings' own `builtDay`, so nothing here is a second
  * record that can drift from the simulation.
  */
 
 interface Props {
+  tab: CityTab;
+  onTab: (tab: CityTab) => void;
+  /** The photos of the city's animals (cat-and-goat.md). */
+  album: ReactNode;
   population: GraphPoint[];
   money: GraphPoint[];
   approval: GraphPoint[];
@@ -22,7 +26,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = 'graphs' | 'chronicle';
+export type CityTab = 'graphs' | 'chronicle' | 'album';
 
 /** One line, drawn in our own colours. A day with no value is left out, never drawn as a zero. */
 function LineChart({
@@ -76,9 +80,8 @@ function chronicleVars(entry: ChronicleEntry, t: (key: string) => string): Vars 
   return vars;
 }
 
-export function CityPanel({ population, money, approval, chronicle, formatMoney, formatNumber, onClose }: Props) {
+export function CityPanel({ tab, onTab: setTab, album, population, money, approval, chronicle, formatMoney, formatNumber, onClose }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('graphs');
 
   return (
     <section className="tool-panel city-panel" data-testid="tool-panel" data-panel="city">
@@ -110,9 +113,12 @@ export function CityPanel({ population, money, approval, chronicle, formatMoney,
         >
           {t('city.tab.chronicle')}
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'album'} className={tab === 'album' ? 'budget-tab active' : 'budget-tab'} data-testid="city-tab-album" onClick={() => setTab('album')}>
+          {t('animals.title')}
+        </button>
       </div>
 
-      {tab === 'graphs' ? (
+      {tab === 'album' ? album : tab === 'graphs' ? (
         <>
           <h3 className="loan-heading">{t('city.graph.population')}</h3>
           {population.length > 0 ? (

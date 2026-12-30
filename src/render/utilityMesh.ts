@@ -1,6 +1,8 @@
+import { waitsForTeam } from '../engine/builders';
 import { UTILITY_RULES } from '../engine/utilities';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { appendCardModel } from './cardModel';
+import { plantBase } from './plantBase';
 import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { SITE_STAGES, stageOf } from './buildingMesh';
@@ -13,7 +15,9 @@ import { SITE_STAGES, stageOf } from './buildingMesh';
 
 export type Rgb = [number, number, number];
 
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+function toLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
 
 export function rgbOf(hex: string): Rgb {
   const value = parseInt(hex.slice(1), 16);
@@ -30,6 +34,9 @@ const CATEGORY_RGB: Record<string, Rgb> = {
 
 const ROOF_RGB = rgbOf('#6f665a');
 const PYLON_RGB = rgbOf('#8d8f93');
+const PLINTH_RGB = rgbOf('#a9a69c');
+/** Ground this even under a plant needs no concrete foot. */
+const LEVEL_ENOUGH = 0.15;
 
 export interface Buffers {
   positions: number[];
@@ -88,6 +95,25 @@ export function box(
  * A building site for a service or a plant: a dark base, four corner posts, two rings, and walls
  * that climb inside as the days pass. `stage` is 0 to SITE_STAGES - 1 (see `stageOf`).
  */
+/** A plot that waits for a team: bare ground, a low fence round it and a sign (builder-teams.md §6). */
+export function drawWaiting(buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number }, ground: number) {
+  const x0 = record.x0 + 0.08;
+  const z0 = record.z0 + 0.08;
+  const x1 = record.x1 + 0.92;
+  const z1 = record.z1 + 0.92;
+  const thin = 0.12 / CELL_METERS;
+  box(buffers, half, x0, z0, x1, z1, ground, ground + 0.12, SITE_DARK);
+  for (const y of [0.55, 1.05]) {
+    for (const z of [z0, z1 - thin]) box(buffers, half, x0, z, x1, z + thin, ground + y, ground + y + 0.2, SITE_LIGHT);
+    for (const x of [x0, x1 - thin]) box(buffers, half, x, z0, x + thin, z1, ground + y, ground + y + 0.2, SITE_LIGHT);
+  }
+  for (const [x, z] of [[x0, z0], [x1 - thin * 2, z0], [x0, z1 - thin * 2], [x1 - thin * 2, z1 - thin * 2]]) box(buffers, half, x, z, x + thin * 2, z + thin * 2, ground, ground + 1.5, SITE_DARK);
+  const mid = (x0 + x1) / 2;
+  const at = (z0 + z1) / 2;
+  box(buffers, half, mid - thin, at, mid + thin, at + thin, ground, ground + 2.4, SITE_DARK);
+  box(buffers, half, mid - 1.1 / CELL_METERS, at + thin, mid + 1.1 / CELL_METERS, at + thin * 2, ground + 1.4, ground + 2.7, SITE_LIGHT);
+}
+
 export function drawSite(
   buffers: Buffers,
   half: number,
@@ -137,7 +163,7 @@ export function toMesh(buffers: Buffers): MeshData {
 }
 
 /** One plant's own simple shape, chosen from the card's `look`. */
-function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number; cardId: string; daysLeft?: number; state?: string }) {
+function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: { x0: number; z0: number; x1: number; z1: number; id?: string; cardId: string; daysLeft?: number; state?: string }) {
   const card = record.cardId;
   const rgb = CATEGORY_RGB[
     card.startsWith('wind') || card === 'solarFarm' || card === 'coalPlant' || card === 'gasPlant' || card === 'hydroDam' || card === 'substation'
@@ -148,8 +174,11 @@ function drawPlant(world: TerrainWorld, buffers: Buffers, half: number, record: 
           ? 'sewage'
           : 'garbage'
   ] ?? CATEGORY_RGB.power;
-  const ground = world.cellHeight(record.x0, record.z0);
+  const { base: ground, low } = plantBase(world, record);
+  // On a slope or in the river it stands on a concrete foot that reaches the lowest ground.
+  if (ground - low > LEVEL_ENOUGH) box(buffers, half, record.x0 + 0.05, record.z0 + 0.05, record.x1 + 0.95, record.z1 + 0.95, low - 0.3, ground + 0.02, PLINTH_RGB);
   if (record.state === 'constructing' && (record.daysLeft ?? 0) > 0) {
+    if (record.id && waitsForTeam(world, record.id)) return drawWaiting(buffers, half, record, ground);
     drawSite(buffers, half, record, ground, stageOf(record.daysLeft ?? 0, UTILITY_RULES.constructionDays), 5, rgb);
     return;
   }

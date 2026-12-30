@@ -1,10 +1,12 @@
+import type { Plant } from './nature';
 import { SERVICE_RULES, serviceCard, serviceDef, type ServiceRecord } from '../engine/services';
 import type { TerrainWorld } from '../engine/world';
 import type { MotionSink } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 import { appendCardModel } from './cardModel';
 import { stageOf } from './buildingMesh';
-import { box, drawSite, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
+import { waitsForTeam } from '../engine/builders';
+import { box, drawSite, drawWaiting, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
 /**
  * Phase 6 art: the service buildings — schools, clinics, police and fire stations, cemeteries and
@@ -33,11 +35,12 @@ function serviceRgb(record: ServiceRecord): Rgb {
   return def ? rgbOf(def.colour) : ROOF;
 }
 
-function drawService(world: TerrainWorld, buffers: Buffers, half: number, record: ServiceRecord) {
+function drawService(world: TerrainWorld, buffers: Buffers, half: number, record: ServiceRecord, plants?: Plant[]) {
   const card = serviceCard(record.cardId);
   if (!card) return;
   const ground = world.cellHeight(record.x0, record.z0);
   if (record.daysLeft > 0) {
+    if (waitsForTeam(world, record.id)) return drawWaiting(buffers, half, record, ground);
     // Under construction: a scaffold with walls climbing inside; parks and cemeteries are flat, so low.
     const flat = record.serviceId === 'parks' || record.serviceId === 'deathcare';
     drawSite(buffers, half, record, ground, stageOf(record.daysLeft, SERVICE_RULES.constructionDays), flat ? 1.5 : 5, serviceRgb(record));
@@ -57,10 +60,18 @@ function drawService(world: TerrainWorld, buffers: Buffers, half: number, record
   const d = z1 - z0;
 
   if (record.serviceId === 'parks') {
-    // A green pad with a path across it and two trees: reads as open ground from any angle.
+    // The scene draws the trees with the woods; the small pictures on the cards keep the simple ones.
+    const plant = (cx: number, cz: number, size: number, salt: number) =>
+      plants?.push({ kind: salt % 2 ? 'broad' : 'slim', x: cx * world.cellMeters - half, y: ground, z: cz * world.cellMeters - half, size, seed: record.z0 * world.size + record.x0 + salt });
+    if (plants && record.cardId === 'tree') {
+      plant(midX, midZ, 1.1, 1);
+      return;
+    }
+    // A green pad with a path across it and three trees: reads as open ground from any angle.
     box(buffers, half, x0, z0, x1, z1, ground, ground + 0.25, GRASS);
     box(buffers, half, x0, midZ - 0.35, x1, midZ + 0.35, ground + 0.25, ground + 0.32, PATH);
     const tree = (cx: number, cz: number, size: number) => {
+      if (plants) return void plant(cx, cz, size * 0.75, Math.round(size * 10));
       box(buffers, half, cx - 0.1, cz - 0.1, cx + 0.1, cz + 0.1, ground, ground + size * 0.9, TRUNK);
       box(buffers, half, cx - size * 0.6, cz - size * 0.6, cx + size * 0.6, cz + size * 0.6, ground + size * 0.8, ground + size * 1.8, LEAF);
     };
@@ -170,11 +181,11 @@ function drawService(world: TerrainWorld, buffers: Buffers, half: number, record
 }
 
 /** Every service building: one merged, vertex-coloured buffer. */
-export function buildServiceMesh(world: TerrainWorld, motion?: MotionSink): MeshData {
+export function buildServiceMesh(world: TerrainWorld, motion?: MotionSink, plants?: Plant[]): MeshData {
   const buffers = emptyBuffers();
   buffers.motion = motion;
   const half = (world.size * world.cellMeters) / 2;
-  for (const record of world.services) drawService(world, buffers, half, record);
+  for (const record of world.services) drawService(world, buffers, half, record, plants);
   return toMesh(buffers);
 }
 

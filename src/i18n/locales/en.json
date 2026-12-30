@@ -208,7 +208,37 @@
     "managerLocked": "Unlocks at 6,000 residents.",
     "managerLater": "District policies arrive with their own systems in a later update.",
     "lockedStyle": "Locked",
-    "close": "Close"
+    "close": "Close",
+    "growth": "Growth",
+    "growthPause": "Pause growth",
+    "growthResume": "Let it grow again",
+    "growthPaused": "Growth is paused here",
+    "growthNote": "Pause it when jobs, power or services cannot keep up.",
+    "growthPausedNote": "Growth is paused: no new building starts on empty plots and nothing upgrades. What is already going up is finished, and nobody has to leave.",
+    "kind": {
+      "families": "Mostly families live here.",
+      "workers": "Mostly working people live here.",
+      "richer": "Mostly well-off people live here."
+    },
+    "wish": {
+      "school": {
+        "yes": "A school is close.",
+        "no": "They want a school close by."
+      },
+      "quiet": {
+        "yes": "It is quiet and the air is clean.",
+        "no": "They want quiet and clean air."
+      },
+      "jobs": {
+        "yes": "There is work close by.",
+        "no": "They want work close by."
+      },
+      "park": {
+        "yes": "Parks are close.",
+        "no": "They want parks close by."
+      }
+    },
+    "mood": "Mood here: {points}."
   },
   "panel": {
     "fold": "Fold this panel away",
@@ -218,7 +248,7 @@
     "bulldozeHint": "Point at a building or a road. Green means it can go; red explains why not.",
     "bulldozeIdle": "The bulldozer is put away.",
     "armBulldoze": "Pick up the bulldozer",
-    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over roads, or press Esc to cancel.",
+    "bulldozeArmed": "Bulldoze is armed. Click a building or road tile, drag a box over buildings or roads, or press Esc to cancel.",
     "moreTitle": "Other views",
     "openDistricts": "Districts",
     "openLayers": "Layers"
@@ -249,7 +279,8 @@
     "menu": "Menu",
     "menuHint": "Save, load, settings or go to the main menu (Esc)",
     "save": "Save",
-    "saveHint": "Save this city now"
+    "saveHint": "Save this city now",
+    "floatApproval": "+{n} approval"
   },
   "demand": {
     "title": "What the city wants",
@@ -262,13 +293,47 @@
     "hint": {
       "homes": "People want somewhere to live: zone or build houses.",
       "shops": "There are not enough shops for the people who live here.",
-      "offices": "Educated workers want office jobs. Offices wait for a high school.",
+      "offices": "Workers with a high-school diploma want office jobs.",
       "industry": "People without work want industry jobs."
     },
     "trend": {
       "up": "rising",
       "down": "falling",
       "flat": "steady"
+    },
+    "why": {
+      "title": "{type}: why this bar?",
+      "click": "Click to see why.",
+      "rising": "The city wants {now} % now, and it is climbing towards {goal} %.",
+      "falling": "The city wants {now} % now, and it is sinking towards {goal} %.",
+      "steady": "The city wants {now} %. The bar is steady now.",
+      "homes": {
+        "jobs": "Jobs waiting for new people: {n}",
+        "unemployed": "People here without work: {n}",
+        "noJobs": "No open jobs that would bring new people in.",
+        "smoke": "Smoke over the homes: {n} % of the worst it can be",
+        "fix": "To raise it, build workplaces that the people here cannot fill alone."
+      },
+      "shops": {
+        "nobody": "Nobody lives here yet, so there is nobody to shop.",
+        "none": "There are no shops yet.",
+        "busy": "Residents for every shop job: {n}. The shops are busy.",
+        "many": "Residents for every shop job: {n}. There are plenty of shops for now.",
+        "fix": "To raise it, bring in more residents."
+      },
+      "industry": {
+        "trade": "Factories also sell to other towns, so some are always wanted.",
+        "workers": "People without a diploma looking for work: {n}",
+        "noWorkers": "Nobody without a diploma is looking for work.",
+        "fix": "It rises when more people without a diploma look for work."
+      },
+      "offices": {
+        "noSchool": "No high school reaches the homes yet, so few people can do office work.",
+        "graduates": "People with a diploma looking for work: {n}",
+        "noGraduates": "Nobody with a diploma is looking for work.",
+        "fix": "To raise it, build high schools and a university."
+      },
+      "tax": "The {rate} % tax takes {points} points off this bar."
     }
   },
   "townsfolk": {
@@ -303,8 +368,8 @@
     "buildNext": "What to build next",
     "buildNone": "Nothing pressing",
     "commuteNote": "A job more than {minutes} minutes down the road is too far to take, so that person stays out of work.",
-    "ageNote": "Children are the pupils in each home. Seniors are a share of the people for now.",
-    "wealthNote": "Wealth follows the land value of a home's street, which arrives with the Land value layer.",
+    "ageNote": "Children are the pupils in each home. Seniors are a fixed share of all residents.",
+    "wealthNote": "Wealth follows the land value of the street a home stands on. Open the Land value layer to see it.",
     "chronicle": "City chronicle",
     "chronicleEmpty": "Nothing has happened yet. The first line arrives with your first streets.",
     "tabPeople": "Townsfolk",
@@ -334,7 +399,10 @@
       "landValue": "Pleasant surroundings",
       "commute": "Drive to work",
       "disaster": "Disaster",
-      "other": "Policies, schools and landmarks"
+      "other": "Policies, schools and landmarks",
+      "needs": "Things the city is missing",
+      "decisions": "What you decided",
+      "district": "What the neighbourhoods want"
     },
     "fix": {
       "taxes": "Lower a tax rate in the Budget.",
@@ -346,10 +414,34 @@
       "deathcare": "Build a cemetery.",
       "landValue": "Add parks, trees and yard items.",
       "commute": "Put jobs closer to homes, or add a bus line.",
-      "disaster": "This passes in a few days."
+      "disaster": "This passes in a few days.",
+      "needs": "Look at the City needs list.",
+      "decisions": "It passes by itself in a few days.",
+      "district": "Open Districts and look at what each one wants."
     },
     "panelTitle": "Why people feel this way",
-    "panelHint": "Average points for each reason, worst first."
+    "panelHint": "The feelings of the people who live here, in points, worst first. Shops, offices and factories do not vote.",
+    "noJobs": "People out of work: {n}. This does not change approval today; it makes fewer newcomers want a home.",
+    "unhappiest": "Show the unhappiest home",
+    "smoke": {
+      "title": "Where the smoke and noise come from",
+      "plant": "{name}. Homes hit: {homes}",
+      "factories": "Factories close together: {n}. Homes hit: {homes}",
+      "roads": "Loud roads. Homes hit: {homes}",
+      "traffic": "Car fumes. Homes hit: {homes}",
+      "points": "−{points}",
+      "little": "changes little alone",
+      "show": "Show",
+      "overloaded": "Homes in heavy smoke from several places at once: {n}. They only feel better when most of those places are gone.",
+      "clearing": "Smoke stops the moment its source is gone. A factory you unzone keeps working until it closes, 7 days later. Rain halves the smoke while it falls."
+    },
+    "tab": {
+      "why": "Why",
+      "tips": "Raise it"
+    },
+    "needs": "People go without things they need",
+    "decisions": "Some of what you decided",
+    "district": "A neighbourhood misses what it wants"
   },
   "speed": {
     "pause": "Pause",
@@ -418,7 +510,8 @@
     "tourism": "Tourism module",
     "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
     "weatherEffects": "Weather affects the city",
-    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look."
+    "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look.",
+    "slowWarnings": "Slow to 1x when a serious warning comes up"
   },
   "weather": {
     "seasonLabel": "Season",
@@ -440,7 +533,8 @@
       "summer": "Summer",
       "autumn": "Autumn",
       "winter": "Winter"
-    }
+    },
+    "snowAhead": "Snow in 2 days. Your buildings will need about {more} MW more, and you have {spare} MW spare."
   },
   "audio": {
     "muted": "Sound off",
@@ -449,16 +543,16 @@
   "tutorial": {
     "title": "First steps",
     "stepOf": "Step {n} of {total}",
-    "doneCount": "{done} of {total} done",
+    "doneCount": "{done} of {total} done, in any order",
     "show": "Show me",
-    "hide": "I know this, hide it",
+    "hide": "Hide the guide",
     "collapse": "Collapse the guide",
     "expand": "Open the guide",
     "complete": "All ten steps done. The city is yours.",
     "steps": {
       "look": {
         "title": "Look around",
-        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Nothing you do here can go wrong yet."
+        "text": "Drag on the ground to move around, drag with the right button to turn the city, and scroll to zoom. Show me does all three. Time waits until you build something."
       },
       "street": {
         "title": "Lay a street",
@@ -470,7 +564,7 @@
       },
       "power": {
         "title": "Give them power",
-        "text": "Open Utilities (L), pick a power plant and place it near the homes. Nothing in the city runs without power."
+        "text": "Open Utilities (L) and pick a wind turbine: it makes no smoke, so it can stand near homes. A coal or gas plant makes more power but smokes: put it far from homes, on their east side, because the wind blows east. The brown area shows where its smoke will go."
       },
       "water": {
         "title": "Bring water and sewage",
@@ -496,7 +590,11 @@
         "title": "Choose a style pen",
         "text": "Press X for districts and pick a style pen. Every building in that district will follow the pen you choose."
       }
-    }
+    },
+    "skip": "Skip this step",
+    "hideAsk": "This hides all the steps. You can bring them back in Settings, under Tutorial.",
+    "hideYes": "Hide all steps",
+    "hideNo": "Keep the guide"
   },
   "keys": {
     "actions": {
@@ -702,11 +800,19 @@
       "confirmTarget": "Remove {name}?",
       "powerLine": "Power line",
       "boxTiles": "{count} road tiles",
-      "confirmTitle": "Remove roads",
+      "confirmTitle": "Remove",
       "confirm": "Remove {count} road tiles?",
       "confirmRefund": "{amount} comes back",
       "confirmButton": "Remove",
-      "roundabout": "Roundabout"
+      "roundabout": "Roundabout",
+      "confirmRoad": "This is a road, not a building. Remove this piece?",
+      "confirmBox": "Remove everything marked? Buildings: {n}.",
+      "boxPeople": "People who lose their home: {n}.",
+      "boxKept": "Protected, so they stay: {n}.",
+      "withRoads": "Remove the roads too, in tiles: {n}",
+      "boxItems": "Buildings to remove: {n}",
+      "roadsStay": "Roads stay",
+      "allKept": "Everything here is protected."
     },
     "undo": {
       "nothing": "Nothing to undo",
@@ -718,7 +824,9 @@
       "rating": "The bank won't lend at this credit rating.",
       "short": "You're {amount} short. Payments come out on their own.",
       "sandbox": "No loans in Sandbox.",
-      "unknown": "That loan is not here any more."
+      "unknown": "That loan is not here any more.",
+      "oneBond": "You already have a City bond. Pay it off first.",
+      "noIncome": "The bond is worked out from your income. Close a day with money coming in first."
     },
     "policies": {
       "cityOnly": "That policy belongs to a district, not the whole city.",
@@ -805,7 +913,10 @@
       "angleTooTight": "Two roads here would meet at too sharp an angle. Try a wider angle.",
       "junctionTooClose": "That's too close to another junction. Leave at least {n} m between them.",
       "spanTooLong": "That stretch of water is too wide to bridge here. Find a narrower crossing or a bigger road.",
-      "notLinked": "Not linked to the city yet"
+      "notLinked": "Not linked to the city yet",
+      "looseTouch": "This end touches a road but does not join it. Drag one tile further to join.",
+      "looseGap": "This end stops {n} tiles short of a road. Drag further to join.",
+      "endsInWater": "It ends over the water. Carry on to the other bank to finish the bridge."
     },
     "structures": {
       "clearance": "There's not enough room under this road for the road it crosses.",
@@ -851,15 +962,15 @@
       "needsRiver": "Hydro plants need a river or a dam site.",
       "lineTooLong": "Add a pylon: lines can't span that far.",
       "lineExists": "A line already runs here.",
-      "nearHomes": "Smoke will reach the homes nearby."
+      "damBank": "A dam must reach the bank: keep at least one of its tiles on dry land."
     },
     "water": {
-      "needsWater": "Water intakes must touch a river or lake.",
+      "needsWater": "This building draws from a river or lake, so one side has to touch the water.",
       "noGroundwater": "No groundwater under rock.",
       "dirtySource": "This water is dirty: people may get sick."
     },
     "sewage": {
-      "needsWater": "Outfalls must drain into a river or lake."
+      "needsWater": "This building drains into a river or lake, so one side has to touch the water."
     },
     "garbage": {
       "landfillSite": "Landfills need flat dry ground."
@@ -941,6 +1052,14 @@
     },
     "utility": {
       "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
+    },
+    "utilities": {},
+    "builders": {
+      "full": "{n} buildings already wait for a team. Wait until one starts, or call one off.",
+      "waits": "All teams are busy. It will wait in line.",
+      "yards": "A city can have {n} builders' yards.",
+      "extending": "Builders are extending this building.",
+      "project": "A big project needs a city with {need} builder teams. You have {n}. More come as the city grows, and with a builders' yard."
     }
   },
   "demo": {
@@ -1071,7 +1190,10 @@
     "dailyToday": "Seed date: {date}",
     "dailyStreak": "Streak: {streak} days",
     "dailyBest": "today's best {score}",
-    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak."
+    "dailyReplay": "The last six days can be replayed for a better local score; only a finished run on the day itself keeps the streak.",
+    "buildersOn": "With teams",
+    "buildersOff": "Without teams",
+    "buildersHint": "With teams, what you place waits until one of your builder teams is free. You start with 5."
   },
   "map": {
     "greenValley": {
@@ -1255,6 +1377,8 @@
     "roadBuilt": "Road built",
     "tutorialRestart": "The guide is back at the first step.",
     "roadBuiltCost": "Road built · {cost}",
+    "roadBuiltNote": "{built}. {note}",
+    "letGoOverPanel": "Nothing done: you let go over a panel. End the drag on the map.",
     "roundaboutBuilt": "Roundabout built · {cost}",
     "roundaboutRemoved": "Roundabout removed · {cost} back",
     "roadRemoved": "Road removed · {cost} back",
@@ -1308,10 +1432,10 @@
     "fireSpread": "The fire spread to {n} more buildings",
     "fireOut": "The fire in {name} is out",
     "fireRuin": "{name} burned down",
-    "healthLeft": "People are leaving {name}: nobody has treated them for a week",
-    "healthQueue": "Long lines at the doctor's",
+    "healthLeft": "People are leaving {name}: they were ill for a week and no clinic had room for them",
+    "healthQueue": "Long lines at the doctor's: the clinics are full. Another clinic, or less smoke, shortens them.",
     "deathcareUncollected": "{name}: somebody has waited three days to be laid to rest",
-    "educationGraduated": "Pupils are graduating: {n} people in the city have finished university",
+    "educationGraduated": "Pupils are graduating. People here who finished university: {n}",
     "educationWaiting": "Some pupils have no school at their level",
     "parksFilled": "{count} parks built for {cost}",
     "parksFilledFree": "{count} parks built",
@@ -1322,7 +1446,15 @@
     "landmarkBuilt": "{name} built · {cost}",
     "landmarkBuiltFree": "{name} built",
     "managerHired": "A manager now runs {name}.",
-    "managerReturned": "The manager has gone. {name} runs itself again."
+    "managerReturned": "The manager has gone. {name} runs itself again.",
+    "boxRemoved": "Buildings removed: {n}",
+    "boxRemovedRefund": "Buildings removed: {n} · {cost} back",
+    "roadNotBuilt": "Road not built. {reason}",
+    "decliningMany": "{n} buildings are going downhill — they need power, water, sewage or their own zone back",
+    "abandonedMany": "{n} buildings were abandoned and stand empty",
+    "healthLeftMany": "People are leaving {n} buildings: they were ill for a week and no clinic had room for them",
+    "deathcareUncollectedMany": "In {n} buildings somebody has waited three days to be laid to rest",
+    "utilityNoRoadMany": "{n} plants need a road beside them to run"
   },
   "junction": {
     "popover": {
@@ -1365,7 +1497,16 @@
     "decor": "Yard piece",
     "decorRemove": "Yard piece removed",
     "surface": "Surface painted",
-    "landmark": "Landmark"
+    "landmark": "Landmark",
+    "repair": "Repair",
+    "replace": "New plant",
+    "cancelWork": "Work called off",
+    "bulldoze": "Bulldoze",
+    "buildSpeed": "Building speed",
+    "powerStore": "Power store",
+    "classes": "Class size",
+    "landfillPark": "Park on the old landfill",
+    "extendCemetery": "More ground for the cemetery"
   },
   "road": {
     "help": "How road tools work",
@@ -1536,7 +1677,7 @@
     "liveDezone": "Clear zone: {count} tiles",
     "skipped": "{count} skipped",
     "locked": "Unlocks at {n} residents",
-    "utilitiesLater": "Lots wait for a road. Power and water come in a later update.",
+    "utilitiesLater": "A lot needs a street before anything is built on it. The finished building opens once power and water reach it. Homes also need sewage pipes and rubbish trucks to stay healthy.",
     "heading": "Zone types",
     "already": "Already zoned",
     "brush": {
@@ -1552,7 +1693,28 @@
       "waiting": "Waiting lots: {lots}",
       "blocked": "no road: {blocked}",
       "built": "with a building: {built}"
-    }
+    },
+    "offices": {
+      "days": "First high-school pupils in about {n} days. Office demand grows then.",
+      "needSchool": "More demand needs high-school pupils. Build next: {school}.",
+      "outOfReach": "Pupils are waiting for a place at a {school} they can reach.",
+      "noPupils": "More demand needs people first, then schools.",
+      "short": {
+        "days": "More in about {n} days",
+        "needSchool": "Needs: {school}",
+        "outOfReach": "{school}: no places",
+        "noPupils": "Needs people"
+      }
+    },
+    "needs": {
+      "lead": "Empty zoned land will want, once full:",
+      "power": "Power {need} MW ({spare} spare)",
+      "water": "Water {need} thousand m³ ({spare} spare)",
+      "sewage": "Sewage {need} thousand m³ ({spare} spare)"
+    },
+    "stayRezone": "Buildings standing on it: {n}. They are left empty after {days} days, or bulldoze them now",
+    "stayDezone": "Buildings standing on it: {n}. They lose their zone and are left empty after {days} days",
+    "leftOut": "Left out, too far from a road or not flat dry land: {n}"
   },
   "place": {
     "pick": "Pick a card, then drag on the map to draw its footprint.",
@@ -1595,7 +1757,8 @@
     "moveLive": "Move {name} · {size} · {price}",
     "moveFeeNote": "includes a {amount} move fee",
     "modelNote": "At this card's own size and {floors} floors it shows its finished model; other sizes and floors keep the simple shape.",
-    "earns": "earns about {amount} a day when full"
+    "earns": "earns about {amount} a day when full",
+    "earnsHome": "earns about {amount} a day when full, more on good land"
   },
   "building": {
     "name": {
@@ -1618,7 +1781,7 @@
   },
   "utility": {
     "category": "Utility kind",
-    "help": "How utilities work",
+    "help": "How utilities reach a building",
     "tab": {
       "power": "Power",
       "water": "Water",
@@ -1654,12 +1817,17 @@
     "lineHowTo": "Drag from one end of the line to the other.",
     "howTo": "Click a spot to build it. Green means allowed.",
     "pick": "Pick a utility to build.",
-    "note": "Buildings are never blocked for a missing utility: they finish and wait, and one counter in the top bar counts them.",
+    "note": "Buildings are never blocked for a missing utility. They finish and wait, and the counter in the top bar shows how many.",
     "pill": "{name} {w} x {d} · {cost}",
     "linePill": "Power line · {n} pylons · {cost}",
-    "waitingRoad": "{n} of your plants have no road beside them, so they cannot run yet",
+    "waitingRoad": "Plants with no road beside them, so they cannot run yet: {n}",
     "serves": "Enough for about {n} houses",
-    "upkeep": "{cost} a day"
+    "upkeep": "{cost} a day",
+    "helpRoads": "Power, water and sewage run under your streets. Every building on a street joined to a running plant is reached, however far away it is. A plant needs a street beside it.",
+    "helpReach": "Reach is a circle measured from the middle of the plant. Power and water jump to every street and building inside it, even with no street between them. Rubbish trucks only work inside their circle, and only along joined streets.",
+    "helpLines": "A power line joins streets that do not touch, for example across a river. A substation makes no power: it passes on the power of the streets inside its circle.",
+    "helpShare": "A plant that is too small serves the oldest buildings first. Build a second one on the same streets and they share the load.",
+    "spotsHint": "The green tiles along the bank are allowed."
   },
   "supply": {
     "title": "Utilities checklist",
@@ -1690,7 +1858,9 @@
     "state": {
       "constructing": "Under construction",
       "waitingRoad": "Waiting for a road",
-      "running": "Running"
+      "running": "Running",
+      "ready": "Under construction, ready in about {n} days",
+      "broken": "Broken down"
     },
     "unit": {
       "power": "Rated {n} MW",
@@ -1721,7 +1891,10 @@
       "time": "Things are going well here. It will upgrade by itself in a few days.",
       "land": "It upgrades when land value here reaches {needed}. Now it is {now}. Parks, police, clinics and schools nearby help.",
       "highway": "Its last upgrade needs a highway within 1 km.",
-      "needs": "It cannot upgrade until it has power, water, sewage and its own zone."
+      "needs": "It cannot upgrade until it has power, water, sewage and its own zone.",
+      "holds": "Room now: {now}. At the next level: {next}.",
+      "holdsTop": "Room now: {now}, the most this kind can hold.",
+      "paused": "You paused growth in this district, so it stays at this level."
     },
     "broken": "The road is broken and cuts off {n} buildings.",
     "gap": {
@@ -1757,7 +1930,8 @@
       "full": "Connected, but full: {amount}. Older buildings are served first.",
       "building": "A plant is going up. It will start when it is finished.",
       "noRoad": "Your plant has no road beside it, so it cannot run.",
-      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this."
+      "weather": "The weather has cut power today: {amount}. One more plant would cover days like this.",
+      "broken": "Your plant has broken down. Repair it."
     },
     "facts": {
       "residents": "Residents",
@@ -1769,7 +1943,19 @@
     "building": {
       "constructing": "Still being built.",
       "abandoned": "Everyone has left this building."
-    }
+    },
+    "idle": "{name}: finished, but no road touches it, so it stands still. Plants like this: {n}",
+    "idleShow": "Show the plant",
+    "covered": "Enough is already being built. No need to buy more.",
+    "coming": {
+      "power": "Being built: {n} MW more, ready in about {days} days",
+      "water": "Being built: {n} thousand m³ a day more, ready in about {days} days",
+      "sewage": "Being built: room for {n} thousand m³ a day more, ready in about {days} days",
+      "garbage": "Being built: room for {n} tonnes a day more, ready in about {days} days"
+    },
+    "snowNow": "Snow makes every building ask for {percent} % more power.",
+    "snowTomorrow": "Snow tomorrow: about {need} MW will be needed. You make {made} MW.",
+    "goodArea": "Good area: +{n} % tax. People pay more to live here, and approval does not change."
   },
   "layer": {
     "list": "Map layers",
@@ -1781,9 +1967,7 @@
       "headline": "{n} of {total} buildings have no power",
       "legend": {
         "0": "Has power",
-        "1": "Has power",
-        "2": "Short of power",
-        "3": "Losing power",
+        "2": "Not enough power",
         "4": "No power"
       }
     },
@@ -1793,9 +1977,7 @@
       "headline": "{n} of {total} buildings have no water",
       "legend": {
         "0": "Has water",
-        "1": "Has water",
-        "2": "Short of water",
-        "3": "Losing water",
+        "2": "Not enough water",
         "4": "No water"
       }
     },
@@ -1804,11 +1986,9 @@
       "sentence": "Sewage never blocks a building, but homes empty after 14 days without it.",
       "headline": "{n} of {total} buildings have no sewage",
       "legend": {
-        "0": "Sewage works",
-        "1": "Sewage works",
-        "2": "Near capacity",
-        "3": "Over capacity",
-        "4": "No sewage"
+        "0": "Has a drain",
+        "2": "Drains nearly full",
+        "4": "No drain"
       }
     },
     "garbage": {
@@ -1816,17 +1996,15 @@
       "sentence": "A home is collected when it is inside a facility circle and a road reaches it.",
       "headline": "{n} of {total} homes are not collected",
       "legend": {
-        "0": "Collected",
         "1": "Collected",
-        "2": "Partly collected",
-        "3": "Bags piling up",
-        "4": "Buried in garbage"
+        "2": "Landfill or plant",
+        "4": "Not collected"
       }
     },
     "air": {
       "name": "Air pollution",
-      "sentence": "Industry and coal or gas plants make smog that drifts east with the wind.",
-      "headline": "{n} of {total} homes are in smog",
+      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind always blows to the east: the arrows on the ground show which way the smoke goes.",
+      "headline": "Homes in heavy smoke: {n}. In light haze: {light}. All homes: {total}",
       "legend": {
         "0": "Clean air",
         "1": "Light haze",
@@ -1979,7 +2157,7 @@
     "approval": "Approval {value}",
     "sandbox": "Free in Sandbox",
     "angry": "Residents are getting angry about these rates.",
-    "hint": "Higher rate: more money, slower growth. Above {n}% residents get angry.",
+    "hint": "Homes tax changes approval with every step, and above {n}% residents get angry. Shops, offices and industry do not vote, but above {free}% fewer of them want to open.",
     "approvalHint": "What this rate does to how much people like you",
     "funding": {
       "tab": "Funding",
@@ -2041,8 +2219,10 @@
         "abandoned": "abandoned, pays nothing",
         "building": "still being built",
         "waitingRoad": "no street beside it, not running",
-        "off": "switched off"
-      }
+        "off": "switched off",
+        "broken": "broken down, not running"
+      },
+      "goodAreas": "Homes in good areas add {amount} of this."
     },
     "failure": {
       "title": "The treasury is in the red",
@@ -2076,7 +2256,8 @@
         "medium": "Medium loan",
         "large": "Large loan",
         "bond": "City bond"
-      }
+      },
+      "basis": "{days} days of your income, now {income} a day. At most {most}."
     },
     "policies": {
       "tab": "Policies",
@@ -2099,54 +2280,61 @@
       "fair": "Fair",
       "poor": "Poor",
       "bad": "Bad"
-    }
+    },
+    "demandHint": "What this rate does to how many businesses want to open here",
+    "demandCost": "Demand −{n}",
+    "demandFree": "Demand 0"
   },
   "policy": {
     "freeTransit": {
       "name": "Free transit",
-      "desc": "Buses run at no fare. More people ride, fewer drive, and the city pays what the tickets used to bring in."
+      "desc": "Buses run at no fare. More people ride, fewer drive, and the city pays what the tickets used to bring in.",
+      "effect": "{transitRidership} % more people ride and {traffic} % fewer cars drive. The catch: every bus line earns nothing in fares."
     },
     "recycling": {
       "name": "Recycling programme",
-      "desc": "Sorted bins on every street. Less rubbish to collect, and a little more goodwill."
+      "desc": "Sorted bins on every street. Less rubbish to collect, and a little more goodwill.",
+      "effect": "{garbagePercent} % less rubbish to collect, and {approval} point more approval."
     },
     "highRiseBan": {
       "name": "High-rise ban",
-      "desc": "No tower may rise here. The skyline stays low and the ground under it is worth more."
+      "desc": "No tower may rise here. The skyline stays low and the ground under it is worth more.",
+      "effect": "Land value rises {landValue} points. The catch: no high-density building can go up here."
     },
     "smokeDetectors": {
       "name": "Smoke detectors",
-      "desc": "A detector in every home, paid for by the city. Fewer fires start, and fewer spread."
+      "desc": "A detector in every home, paid for by the city. Fewer fires start, and fewer spread.",
+      "effect": "{fireRisk} % fewer fires start."
     },
     "neighbourhoodWatch": {
       "name": "Neighbourhood watch",
-      "desc": "Neighbours keep an eye on the street after dark."
+      "desc": "Neighbours keep an eye on the street after dark.",
+      "effect": "Crime here falls {crime} %."
     },
     "petFriendlyParks": {
       "name": "Pet-friendly parks",
-      "desc": "Fenced runs and water bowls in every park, so more people fit in them."
+      "desc": "Fenced runs and water bowls in every park, so more people fit in them.",
+      "effect": "Every park has room for {parkCapacity} % more people."
     },
     "nightShopHours": {
       "name": "Late shop hours",
-      "desc": "Shops stay open late. More takings for them, more noise for everyone else."
+      "desc": "Shops stay open late. More takings for them, more noise for everyone else.",
+      "effect": "Shops here earn {shopIncome} % more. The catch: {noise} % more noise."
     },
     "cleanupDay": {
       "name": "Cleanup Day",
-      "desc": "One paid day of sweeping, painting and tidying. Everyone notices."
+      "desc": "One paid day of sweeping, painting and tidying. Everyone notices.",
+      "effect": "{approval} points more approval until midnight. Then it needs {cooldown} days before you can use it again."
     },
     "foundersDay": {
       "name": "Founders' Day",
-      "desc": "A parade, fireworks and free cake on the main square."
+      "desc": "A parade, fireworks and free cake on the main square.",
+      "effect": "{approval} points more approval until midnight. Then it needs {cooldown} days before you can use it again."
     },
     "taxHoliday": {
       "name": "Tax Holiday",
-      "desc": "No city tax for one day. Cheaper for everyone, and the treasury feels it."
-    },
-    "later": {
-      "transit": "Waiting for the transit and traffic update.",
-      "services": "Waiting for the emergency services update.",
-      "crime": "Waiting for the safety update.",
-      "districts": "Works district by district, which arrives with districts."
+      "desc": "Lower tax for one day. Cheaper for everyone, and the treasury feels it.",
+      "effect": "Every tax falls {taxPoints} points and approval rises {approval} until midnight. The catch: you collect that much less tonight. Then it needs {cooldown} days."
     }
   },
   "service": {
@@ -2177,7 +2365,8 @@
       "pettingFarm": "Petting farm",
       "seasonalMarket": "Seasonal market",
       "tree": "Tree",
-      "field": "Field"
+      "field": "Field",
+      "buildersYard": "Builders' yard"
     },
     "tabs": "Service",
     "pick": "Pick a building for this service.",
@@ -2190,6 +2379,7 @@
     "served": "Covers {served} of {capacity}",
     "none": "No building of this service yet. Nothing is covered.",
     "summary": "{buildings} built, {operating} working · covers {served} people · {uncovered} not covered",
+    "rising": "{n} still being built",
     "switchOff": "Switch off",
     "switchOn": "Switch on",
     "closePark": "Close as a memorial park",
@@ -2198,6 +2388,56 @@
     "fillAreaHint": "Drag over at least 2×2 cells: the game fills the area with parks.",
     "help": "How services work",
     "note": "A service building needs a street beside it, power and water to work. When it is full, the people farthest away lose their place first. You can switch a building off to save its upkeep, and its coverage goes with it.",
+    "why": {
+      "gain": {
+        "people": "Would cover {gain} people who have none now",
+        "pupils": "Would cover {gain} pupils who have no school place now"
+      },
+      "room": {
+        "people": "Room for {gain} of {without} people without cover here",
+        "pupils": "Room for {gain} of {without} pupils without a place here"
+      },
+      "none": {
+        "people": "Nobody lives in the city yet.",
+        "pupils": "No pupils at this level yet. They come up from the school below."
+      },
+      "already": {
+        "people": "Everybody in reach is covered already. Try another part of the city.",
+        "pupils": "Every pupil in reach has a place already. Try another part of the city."
+      },
+      "nobodyNear": {
+        "people": "No homes in reach. Place it nearer to homes.",
+        "pupils": "No homes with these pupils in reach. Place it nearer to them."
+      },
+      "noRoom": {
+        "people": "Too small for the nearest building: {without} people in reach have no cover.",
+        "pupils": "Too small for the nearest building: {without} pupils in reach have no place."
+      },
+      "full": {
+        "people": "Full: {without} people in reach miss out, the farthest first. Build another one near them.",
+        "pupils": "Full: {without} pupils in reach miss out, the farthest first. Build another one near them."
+      },
+      "tooFar": "Homes are near, but the way by street is too long. A more direct street would help.",
+      "notJoined": "Homes are near, but no street leads to them. Join the streets.",
+      "waitsPower": "No power here yet, so it waits",
+      "waitsWater": "No water here yet, so it waits",
+      "building": "Still being built: ready in {days} days.",
+      "buildingSoon": "Still being built: ready within a day.",
+      "off": "Switched off, so it covers nobody.",
+      "noRoad": "No road touches it, so nobody can get there.",
+      "noPower": "No power reaches this street, so it is closed.",
+      "noWater": "No water reaches this street, so it is closed.",
+      "noFunding": "Its funding is 0%, so it has no places.",
+      "lowFunding": "Funding is {percent}%, which takes places away.",
+      "parking": "Too few parking spaces make its reach shorter.",
+      "teams": "Brings {n} more builder teams."
+    },
+    "fix": {
+      "road": "Draw a road",
+      "power": "Add power",
+      "water": "Add water",
+      "funding": "Open funding"
+    },
     "state": {
       "constructing": "Still being built",
       "off": "Switched off",
@@ -2239,13 +2479,21 @@
       "engines": "Fire engines: {n}",
       "landValue": "Land value bonus: {n}",
       "landBand": "Land value {value} · {band}",
-      "plots": "{used} of {capacity} plots used",
+      "plots": "{used} of {capacity} spaces used",
       "memorialPark": "Closed as a memorial park",
       "badge": {
         "overloaded": "Overloaded",
         "full": "Fully equipped"
       }
-    }
+    },
+    "school": {
+      "some": "{served} of {need} pupils have a place",
+      "none": "none built, {need} pupils wait",
+      "noPupils": "no pupils at this level yet",
+      "library": "lends books to {served} people; terms there are 10% shorter. It is not a school.",
+      "noLibrary": "none built. It makes school terms shorter, but it is not a school."
+    },
+    "builders": "Builders"
   },
   "stageExample": {
     "hamlet": "Streets, houses, a wind turbine and a water tower are enough to start.",
@@ -2276,8 +2524,8 @@
     "log": "The days worth remembering"
   },
   "feed": {
-    "title": "City feed",
-    "openHint": "What the city is saying (F)",
+    "title": "City talk",
+    "openHint": "What people say and what needs you (F)",
     "empty": "Nothing new just yet. Go and build something.",
     "history": "Earlier posts",
     "historyEmpty": "No earlier posts.",
@@ -2286,11 +2534,11 @@
     "repeats": "×{n}",
     "unread": "{n} unread",
     "bell": "Notifications",
-    "bellHint": "Open the city feed",
+    "bellHint": "Open City talk",
     "ticker": "City headlines",
     "tickerEmpty": "The city is quiet.",
     "verbosity": "How much the city says",
-    "verbosityHint": "Quiet only shows warnings. Chatty shows the small talk too.",
+    "verbosityHint": "Quiet: only warnings, and now and then a complaint. Chatty: more small talk.",
     "verbosityLevel": {
       "chatty": "Chatty",
       "normal": "To the point",
@@ -2298,14 +2546,17 @@
     },
     "rail": {
       "label": "City information",
-      "feed": "Feed",
+      "feed": "City talk",
       "advisors": "Advisors",
       "quests": "Quests",
       "city": "City",
       "region": "Region",
       "soon": "Arrives in a later phase",
-      "worried": "{n} advisors are worried",
-      "disasters": "Disasters"
+      "worried": "Advisors worried: {n}",
+      "disasters": "Disasters",
+      "problems": "Problems now: {n}",
+      "unread": "Unread news: {n}",
+      "builders": "Builders"
     },
     "role": {
       "guide": "Guide",
@@ -2337,22 +2588,25 @@
       },
       "firstRoad": "Our first street is down — {n} tiles of it. The city can grow along that now.",
       "firstZone": "Zoned land on the map: {n} tiles. Give it a road and the builders will do the rest.",
-      "noPower": "{n} places have no power. Nothing there can open until a plant reaches it.",
-      "noWater": "{n} places have no water. Homes will not fill without it.",
-      "noSewage": "{n} places have no sewage. Fourteen days without it and the homes empty out.",
-      "garbage": "The landfill is taking on more than it can collect. {n} places are piling up rubbish.",
+      "noPower": "Places without power: {n}. Nothing opens there until a plant reaches it.",
+      "noWater": "Places without water: {n}. Homes will not fill without it.",
+      "noSewage": "Places without sewage: {n}. After fourteen days the homes there empty out.",
+      "garbage": "The landfill cannot collect everything. Places with rubbish piling up: {n}.",
       "ribbonCutting": "The ribbon is cut: {name} is open and serving the city today.",
-      "dailyProfit": "The books closed {amount} to the good. That is one more day of building.",
-      "dailyLoss": "The day closed {amount} short. Worth a look at the tax sliders and the upkeep.",
-      "stageChange": "Terra Nova is a {stage} now. Word is getting out.",
+      "dailyProfit": "Day {day} closed with {amount} more in the treasury.",
+      "dailyLoanLoss": "Day {day} closed {amount} short: loan payments took {loan}, more than the day brought in.",
+      "dailyLoss": "Day {day} closed {amount} short. Look at the tax sliders and the upkeep.",
+      "stageChange": "{city} is a {stage} now. Word is getting out.",
       "arrival": "{n} new people moved in today. Somebody is doing something right.",
-      "approvalDrop": "Mood in the city fell {n} points today. People are grumbling about the basics.",
-      "unemployment": "{n} people are looking for work. Shops, offices or industry would take them.",
-      "commute": "The drive to work averages {n} minutes. That is a long way from home.",
-      "schooling": "Only half the pupils have a school to go to. A school would change that.",
+      "approvalDrop": "Mood in the city fell {n} points today. No single reason stands out.",
+      "unemployment": "People looking for work: {n}. The workplaces most wanted now: {place}.",
+      "commute": "The drive to work takes {n} minutes on average, jams included. Open the Traffic layer to see where.",
+      "schooling": "{n} of {total} pupils have no school place. Most of them need this: {school}.",
       "fireStarted": "Fire at {name}! Engines are on their way — tap Show to fly there.",
       "fireOut": "The fire at {name} is out. The crew is packing up.",
-      "ruin": "{name} is a ruin. Nobody was hurt, but the building is gone.",
+      "fireNoEngine": "Fire at {name}, and no fire engine can reach it! A fire station joined to it by road is what this street needs.",
+      "ruin": "{name} burned down. Nobody was hurt, but the building is gone.",
+      "ruinNoEngine": "{name} burned down because no fire engine could reach it. Nobody was hurt. A fire station joined by road would stop the next one.",
       "noRoadLot": "{name} is finished but has no street beside it, so nothing can reach it.",
       "sandboxMoney": "Sandbox city: no taxes, no upkeep, no bills. Build what you like.",
       "dealRequest": "{town} would like to talk about a deal.",
@@ -2362,14 +2616,17 @@
       "disasterTornado": "A tornado has cut through the city. Keep clear of the ruins.",
       "disasterEarthquake": "An earthquake has shaken the city. Streets are broken and fires have started.",
       "disasterMeteor": "A meteor has landed. The crater will take work to clear.",
-      "disasterFlood": "The water is up. {n} buildings are closed for three days.",
+      "disasterFlood": "The water is up. Buildings closed for three days: {n}.",
       "disasterRecovered": "The last ruin is cleared. The city is whole again.",
       "busLine": "New bus line open. If it runs where people live, they will leave the car at home.",
-      "jam": "{n} streets are busy tonight. A wider road or a bus line would give people a way round.",
+      "jam": "Busy streets tonight: {n}. A wider road or a bus line gives people a way round.",
       "disconnected": "Some homes have no street at all. Their people cannot reach a job until one is built.",
       "scenarioStage": "Stage cleared in {stage}. The council has more to ask of you.",
       "scenarioCleared": "A campaign is finished, {stars} of 3 stars. The city will remember it.",
-      "achievement": "{badge} earned."
+      "achievement": "Badge earned: {badge}. {what}",
+      "approvalDropCause": "Mood in the city fell {n} points today, most of all because of this: {cause}.",
+      "homesReady": "New homes finished today: {n}. The latest is {name}.",
+      "jobsReady": "New workplaces finished today: {n}. The latest is {name}."
     }
   },
   "advisor": {
@@ -2391,7 +2648,8 @@
     "money": {
       "calm": "The books balance and the treasury is holding. Keep it that way.",
       "worried": "We are spending more than we take in. One of the sliders has to move.",
-      "angry": "The treasury is empty. Nothing new gets built until that changes."
+      "angry": "The treasury is empty. Nothing new gets built until that changes.",
+      "starting": "Every new city spends before it earns. Homes with people in them bring the first taxes, so start with a street and some home zones."
     },
     "safety": {
       "calm": "The streets are quiet. The police have the room they need.",
@@ -2682,7 +2940,7 @@
     "repairValue": "{n} tiles · {price}",
     "repairEmpty": "No wrecked streets",
     "rebuild": "Rebuild one ruin",
-    "rebuildHint": "Click a ruin on the map to clear it.",
+    "rebuildHint": "Click a ruin on the map to put the same building back",
     "restore": "Restore the city",
     "restoreHint": "Sandbox only: put the city back within one game hour.",
     "restoreClosed": "The hour for putting the city back has passed.",
@@ -2707,7 +2965,7 @@
     },
     "toastClear": "{n} ruins cleared · {price}",
     "toastRepair": "{n} street tiles repaired · {price}",
-    "toastRebuild": "{name} cleared · {price}",
+    "toastRebuild": "{name} is going up again · {price}",
     "toastRestore": "The city is back as it was.",
     "restoreNoSnapshot": "No disaster to put back yet."
   },
@@ -3321,6 +3579,1323 @@
       "yours": "Your cities are yours. The game, its pictures, its sounds and its words are not: please do not sell them or pass them off as your own.",
       "changes": "The game may change. Saves are updated so an older city still opens after an update.",
       "noAccount": "There are no accounts, so a city that is deleted can never be brought back by us."
+    }
+  },
+  "info": {
+    "busStop": {
+      "name": "Bus stop",
+      "served": "Buses stop here. {n} lines call at it.",
+      "unused": "No line calls here yet. Open Transport and add this stop to a line."
+    },
+    "decor": {
+      "text": "A decoration. It makes the land around it a little more valuable."
+    },
+    "powerLine": {
+      "name": "Power line",
+      "text": "Carries power across land that has no road."
+    },
+    "ruin": {
+      "name": "Ruin",
+      "text": "This building was destroyed. Rebuild puts the same one back.",
+      "rebuild": "Rebuild · {price}"
+    },
+    "scenery": {
+      "text": "Part of the landscape. It was here before the city."
+    },
+    "lot": {
+      "name": {
+        "homes": "Empty homes plot",
+        "shops": "Empty shops plot",
+        "offices": "Empty offices plot",
+        "industry": "Empty industry plot"
+      },
+      "noRoad": "No road reaches this plot. Build one within four tiles.",
+      "noDemand": "Nobody wants to build here now: {type} demand is 0%.",
+      "waiting": "Waiting its turn. {type} demand is {percent}%; the higher it is, the sooner builders start.",
+      "ruin": "There is rubble here. Clear the ruin first.",
+      "banned": "This district bans high-rise buildings, so nothing tall is built here.",
+      "taxed": "The {rate} % tax also keeps builders away. Lower it in the Budget.",
+      "paused": "You paused growth in this district. Open Districts to let it grow again."
+    }
+  },
+  "smoke": {
+    "source": {
+      "factories": "Factories",
+      "roads": "Road noise",
+      "traffic": "Car fumes"
+    },
+    "hover": {
+      "none": "Smoke: no homes hit",
+      "some": "Smoke: homes hit {homes}",
+      "heavy": "Smoke: homes hit {homes}, badly {heavy}"
+    }
+  },
+  "tip": {
+    "heading": "Raise your approval",
+    "hint": "Biggest gain first. A button shows the place or opens the tool; you build.",
+    "seeAll": "See all ({n})",
+    "seeFewer": "Show fewer",
+    "show": "Show place",
+    "nothing": "Nothing is upsetting people today. To lift approval further:",
+    "perfect": "Nothing is upsetting people today, and there is nothing left to improve.",
+    "done": "Done: +{n}",
+    "doneSoon": "Done. The gain shows over the next days.",
+    "gain": {
+      "small": "Small gain",
+      "medium": "Medium gain",
+      "large": "Large gain"
+    },
+    "cost": {
+      "free": "Free",
+      "varies": "Cost varies",
+      "once": "{once}, then {daily} a day",
+      "daily": "{daily} a day"
+    },
+    "locked": "Opens at {n} residents",
+    "title": {
+      "taxes": "The homes tax is {rate} %",
+      "funding": "{service}: funding is cut",
+      "smoke": {
+        "plant": "{name} smokes over homes. Homes hit: {homes}",
+        "factories": "Factories ({n}) smoke over homes. Homes hit: {homes}",
+        "roads": "Loud roads run past homes. Homes hit: {homes}",
+        "traffic": "Car fumes hang over homes. Homes hit: {homes}",
+        "many": "Homes get smoke from many places at once. Homes hit: {homes}"
+      },
+      "sewage": "Sewage goes nowhere. Buildings without it: {n}",
+      "sewageGap": "A break in a road cuts off sewage. Buildings cut off: {n}",
+      "crime": "No police reach these streets",
+      "crimeCovered": "Crime is high even with police nearby",
+      "health": {
+        "smoke": "Smoke makes people ill. Ill: {n}",
+        "dirtyWater": "Dirty water makes people ill. Ill: {n}",
+        "garbage": "Rubbish makes people ill. Ill: {n}",
+        "age": "Old buildings make people ill. Ill: {n}",
+        "base": "Ill people have no clinic nearby. Ill: {n}"
+      },
+      "deathcare": {
+        "none": "There is no cemetery. Homes waiting: {n}",
+        "full": "The cemetery is full. Homes waiting: {n}",
+        "far": "No cemetery reaches these homes. Homes waiting: {n}"
+      },
+      "landValue": "These homes have no park nearby",
+      "commuteJam": "This road is jammed. The average drive to work is {n} min",
+      "commuteFar": "Work is far away. The average drive is {n} min",
+      "disaster": "A disaster upset everyone. Days left: {n}",
+      "education": "More people could finish school",
+      "needs": "{why}"
+    },
+    "do": {
+      "taxStep": "Lower the homes tax a little",
+      "taxDefault": "Bring the homes tax back to normal",
+      "fund": "Pay for it in full again",
+      "moveFactories": "Zone new industry east of the homes, then unzone this place",
+      "trees": "Put a park or trees between the smoke and the homes",
+      "quietRoad": "Swap the loud road for a smaller one",
+      "moveHomes": "Zone new homes further away, then unzone these",
+      "busLine": "Run a bus line",
+      "windInstead": "Build wind turbines, then remove this plant",
+      "solarInstead": "Build solar farms, then remove this plant",
+      "landfillInstead": "Use a landfill, then remove this one",
+      "outfall": "Build a sewage outfall at a river",
+      "smallTreatment": "Build a small treatment plant",
+      "joinRoad": "Join the road again",
+      "policePost": "Build a police post here",
+      "policeStation": "Build a police station here",
+      "parkCrime": "Add a small park",
+      "clearSmoke": "Move the smoke away from homes",
+      "cleanWater": "Treat the sewage instead of tipping it in the river",
+      "collectRubbish": "Build a landfill that reaches these homes",
+      "clinic": "Build a clinic here",
+      "medicalCentre": "Build a medical centre here",
+      "cemetery": "Build a cemetery nearby",
+      "crematorium": "Build a crematorium nearby",
+      "pocketPark": "Build a pocket park here",
+      "park": "Build a park here",
+      "townSquare": "Build a town square here",
+      "widen": "Widen this road",
+      "jobsNear": "Zone shops and offices close to homes",
+      "waitDisaster": "Clear the rubble and wait",
+      "primarySchool": "Build a primary school",
+      "highSchool": "Build a high school",
+      "taxLow": "Go below the normal homes tax",
+      "fundEnough": "Pay just enough to stop the complaints",
+      "ownOutfall": "Build an outfall on this side of the break",
+      "jobsCrime": "Zone work for the people without a job",
+      "recycleRubbish": "Build a recycling centre",
+      "taxRelief": "Lower the homes tax until people feel better",
+      "volunteerFireHouse": "Build a fire house",
+      "fireStation": "Build a fire station"
+    },
+    "good": {
+      "taxStep": "Works at once: every percent counts.",
+      "taxDefault": "Works at once, and more people want to move in.",
+      "fund": "Works at once.",
+      "moveFactories": "The smoke is gone for good.",
+      "trees": "Quick and cheap, and nobody has to move.",
+      "quietRoad": "Quiet for every home beside it.",
+      "moveHomes": "The work and the road stay where they are.",
+      "busLine": "Fewer cars, and no homes go.",
+      "windInstead": "No smoke at all.",
+      "solarInstead": "No smoke, and more power than a turbine.",
+      "landfillInstead": "No smoke.",
+      "outfall": "Cheap and quick.",
+      "smallTreatment": "Keeps the water clean.",
+      "joinRoad": "The plant you have reaches everyone again.",
+      "policePost": "Cheap to build.",
+      "policeStation": "Reaches twice as far.",
+      "parkCrime": "Less crime and nicer streets.",
+      "clearSmoke": "Fewer people fall ill, and the air is clean.",
+      "cleanWater": "Stops the illness where it starts.",
+      "collectRubbish": "Stops the illness where it starts.",
+      "clinic": "Half as many people fall ill, and they get well twice as fast.",
+      "medicalCentre": "Treats as well as a clinic and reaches further.",
+      "cemetery": "Cheap to run.",
+      "crematorium": "Never fills up.",
+      "pocketPark": "Cheap and small.",
+      "park": "Lifts more homes.",
+      "townSquare": "The biggest lift, for many homes.",
+      "widen": "Quick, and the whole city drives through faster.",
+      "jobsNear": "Fixes the cause: people drive less.",
+      "waitDisaster": "The mood comes back by itself.",
+      "primarySchool": "Children start learning.",
+      "highSchool": "Its graduates also fill office jobs.",
+      "taxLow": "A bigger lift: people feel every percent.",
+      "fundEnough": "Cheaper than paying in full.",
+      "ownOutfall": "No road to mend.",
+      "jobsCrime": "Less crime everywhere, and more tax.",
+      "recycleRubbish": "Takes away the rubbish without a dump.",
+      "taxRelief": "Works at once.",
+      "volunteerFireHouse": "Cheap, and it comes quickly to homes nearby.",
+      "fireStation": "It reaches far and has more trucks."
+    },
+    "bad": {
+      "taxStep": "You earn less every day.",
+      "taxDefault": "You earn much less every day.",
+      "fund": "Costs more every day.",
+      "moveFactories": "Slow: the old factories take 7 days to close, and their jobs go.",
+      "trees": "Only takes away a tenth of the smoke, however many you plant.",
+      "quietRoad": "A smaller road carries fewer cars.",
+      "moveHomes": "The people here lose their homes first.",
+      "busLine": "Costs money every day.",
+      "windInstead": "You need many: one makes little power.",
+      "solarInstead": "Takes a lot of land.",
+      "landfillInstead": "Fills up, and nobody likes to live beside it.",
+      "outfall": "It dirties the water downstream.",
+      "smallTreatment": "Costs more to run.",
+      "joinRoad": "You pay for the missing piece of road.",
+      "policePost": "Reaches only the streets close by.",
+      "policeStation": "Costs more every day.",
+      "parkCrime": "Helps only the homes close by.",
+      "clearSmoke": "Slow: jobs or homes have to move.",
+      "cleanWater": "The old outfall has to go too.",
+      "collectRubbish": "Nobody likes to live beside it.",
+      "clinic": "Reaches only the streets close by.",
+      "medicalCentre": "Costs more every day.",
+      "cemetery": "It fills up, and lowers land value beside it.",
+      "crematorium": "Costs more, and serves fewer people a day.",
+      "pocketPark": "A small lift for few homes.",
+      "park": "Needs more land.",
+      "townSquare": "Dear, and needs a large plot.",
+      "widen": "Dear, and homes beside it may have to go.",
+      "jobsNear": "Slow, and it needs land.",
+      "waitDisaster": "Ruins stay until you clear them.",
+      "primarySchool": "It takes years before they finish school.",
+      "highSchool": "Pupils must finish primary school first.",
+      "taxLow": "You earn much less every day.",
+      "fundEnough": "The service still reaches fewer people.",
+      "ownOutfall": "It dirties the water, and you pay for it every day.",
+      "jobsCrime": "Slow, and factories bring smoke.",
+      "recycleRubbish": "Takes less rubbish than a landfill.",
+      "taxRelief": "You earn less every day.",
+      "volunteerFireHouse": "It has few trucks.",
+      "fireStation": "It costs more every day."
+    }
+  },
+  "mood": {
+    "title": "How people here feel: {n} of 100",
+    "fine": "Nothing upsets the people here.",
+    "smokeFrom": "Most of the smoke comes from: {name}",
+    "smokeFactories": "Most of the smoke comes from factories nearby: {n}",
+    "show": "Show where"
+  },
+  "health": {
+    "detail": {
+      "ill": "Ill today: {n}. Being treated: {treated}",
+      "cause": {
+        "smoke": "Main cause: smoke. Move plants and factories away from homes.",
+        "dirtyWater": "Main cause: dirty water. Move the outfall, or treat the sewage.",
+        "garbage": "Main cause: rubbish nobody collects.",
+        "age": "Main cause: old buildings. A clinic halves it.",
+        "base": "No special cause: some people are always ill. A clinic halves it."
+      },
+      "none": "Nobody is ill today."
+    }
+  },
+  "calendar": {
+    "date": "{day} {month}",
+    "dateYear": "{date} {year}",
+    "open": "{date}, {season}, day {day} of your city. Open the calendar and the forecast.",
+    "today": "{date} {year}, {season}",
+    "season": {
+      "spring": "spring",
+      "summer": "summer",
+      "autumn": "autumn",
+      "winter": "winter"
+    },
+    "dayOfCity": "Day {day} of your city",
+    "now": "today: {weather}",
+    "year": "The months and seasons of the year",
+    "forecast": "The next 5 days",
+    "tomorrow": "Tomorrow",
+    "inDays": "In {n} days",
+    "sure": "{weather}.",
+    "likely": "{weather}, likely.",
+    "fixed": "The weather stays as you set it. Switch on \"Changes on its own\" in the Time menu to get a forecast.",
+    "exact": "{date}:",
+    "about": "About {date}:",
+    "means": {
+      "clear": "A good day for solar farms.",
+      "cloudy": "Solar farms make half.",
+      "rain": "It clears half the smoke. Roads are a little slower.",
+      "snow": "Roads are slower, and buildings need more power.",
+      "fog": "Wind turbines make less, and fewer visitors come.",
+      "storm": "Wind turbines make more, solar farms almost nothing.",
+      "cold": "Buildings need about {more} MW more, and you have {spare} MW spare. Roads are slower.",
+      "short": "Not enough power: {need} MW needed, {made} MW made. Build a plant before then.",
+      "lookOnly": "Only a look: weather effects are off."
+    },
+    "coming": {
+      "title": "What is coming",
+      "season": {
+        "spring": "Spring begins. Rain often clears the smoke.",
+        "summer": "Summer begins. More sun for solar farms, and more visitors.",
+        "autumn": "Autumn begins. Expect storms and fog.",
+        "winter": "Winter begins. Snow comes a few times, so keep some power spare."
+      },
+      "loan": "Last payment of the {loan}, {daily} a day until then.",
+      "cemetery": "The cemeteries are full. Free spaces now: {free}.",
+      "scenario": "Last day for \"{name}\"."
+    },
+    "month": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "short": {
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sep",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
+    }
+  },
+  "warn": {
+    "plantNoRoad": {
+      "one": "{name} is finished but no road touches it, so it cannot run.",
+      "many": "Finished plants that no road touches, so they cannot run: {n}. The first is {name}."
+    },
+    "powerTomorrow": {
+      "cold": "{weather} tomorrow. Power use will go from {now} to about {need} MW, and you make {made} MW. Add {add} MW more today or some buildings go dark.",
+      "dark": "{weather} tomorrow. Your plants will make only {made} MW, and {need} MW is needed. Add {add} MW more today or some buildings go dark."
+    },
+    "powerAhead": {
+      "cold": "{weather} in {days} days. Power use will go from {now} to about {need} MW, and you make {made} MW. Add {add} MW more before then or some buildings go dark.",
+      "dark": "{weather} in {days} days. Your plants will make only {made} MW, and {need} MW is needed. Add {add} MW more before then or some buildings go dark."
+    },
+    "road": {
+      "near": "{road} is nearly full: {cars} of {room} cars an hour at its busiest spot. Past that, drives to work get much longer.",
+      "full": "{road} is full: {cars} cars an hour on a road for {room}. Drives to work are getting longer.",
+      "soon": "This {road} will be full in about {days} days if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes.",
+      "tomorrow": "This {road} will be full in about a day if traffic keeps growing like this. It is at {percent} % now. Ease it while it is cheap: a second road, a bus line, or shops near homes."
+    },
+    "fix": {
+      "plantNoRoad": "Draw a road",
+      "coldTomorrow": "Add power",
+      "roadNearFull": "Traffic layer",
+      "noPower": "Add power",
+      "noWater": "Add water",
+      "noSewage": "Add treatment",
+      "moneyLow": "Open the budget",
+      "approvalDrop": "See why",
+      "emptying": "Open zones",
+      "roadFilling": "Traffic layer",
+      "needSchool": "Build one",
+      "needClinic": "Build one",
+      "needPolice": "Build one",
+      "needFire": "Build one",
+      "needCemetery": "Build one",
+      "needPark": "Build one",
+      "needHighSchool": "Build one",
+      "needBus": "Plan a line",
+      "slowGrowth": "Raise your approval",
+      "tallFire": "Add a fire station",
+      "rubbishFull": "Add a landfill",
+      "plantBroken": "Repair",
+      "plantPoor": "Repair",
+      "decision": "Decide",
+      "buildersBusy": "See the line",
+      "cemeteryFull": "See the choices",
+      "cemeteryLow": "See the choices",
+      "schoolFull": "See the choices",
+      "rebuildStopped": "See what to do"
+    },
+    "noPower": "Buildings without power: {n}. They are switched off until they get it.",
+    "noWater": "Buildings without water: {n}. They are switched off until they get it.",
+    "noSewage": "Buildings without a drain: {n}. After 14 days homes empty.",
+    "fire": "Buildings on fire: {n}. Engines from a fire station reached by road put it out.",
+    "money": {
+      "empty": "The city has no money left and loses about {loss} a day.",
+      "low": "Money runs out in about {days} days: the city loses about {loss} a day."
+    },
+    "approvalDrop": "Approval fell from {before} to {after} in one day.",
+    "emptying": "Buildings on ground zoned for something else: {n}. They are left empty after {days} days.",
+    "tallFire": {
+      "soon": "Tall buildings catch fire more easily in {days} days. Buildings of level {level} and up with no fire station within {km} km: {n}.",
+      "now": "Tall buildings catch fire more easily. Buildings of level {level} and up with no fire station within {km} km: {n}."
+    },
+    "rubbishFull": {
+      "soon": "Bigger buildings will make more rubbish in {days} days: {made} t a day. Your trucks can take {capacity} t.",
+      "now": "The city makes {made} t of rubbish a day. Your trucks can take {capacity} t."
+    },
+    "plantBroken": {
+      "one": "{name} has broken down and stopped. Repair costs {cost}.",
+      "many": "Plants that broke down: {n}, among them {name}. Repairing them costs {cost}."
+    },
+    "plantPoor": {
+      "one": "{name} is in poor condition and makes {percent} % less. Repair costs {cost}, and more once it breaks.",
+      "many": "Plants in poor condition: {n}, among them {name}. They make {percent} % less. Repairing them costs {cost}."
+    },
+    "decision": {
+      "open": "{who} asks for a decision: {title}. {n} days left.",
+      "last": "{who} still waits for a decision: {title}. Today is the last day."
+    },
+    "buildersBusy": "{n} buildings wait for your {teams} builder teams.",
+    "cemeteryFull": "The cemeteries are full. The next space opens in {days} days. Extend one, build another, or add a crematorium.",
+    "cemeteryLow": {
+      "days": "Free spaces in the cemeteries: {free}. At today’s pace they are full in about {n} days.",
+      "keeps": "Free spaces in the cemeteries: {free}."
+    },
+    "schoolFull": {
+      "one": "{name} is full, and children are waiting. Allow bigger classes, or build another school.",
+      "many": "Full schools with children waiting: {n}, among them {name}. Allow bigger classes, or build another."
+    },
+    "rebuildStopped": {
+      "demand": "Homes waiting to be rebuilt: {n}. The work stopped because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
+      "ban": "Homes waiting to be rebuilt: {n}. The work stopped because their district does not allow high-rise homes.",
+      "paused": "Homes waiting to be rebuilt: {n}. The work stopped because you paused growth in their district.",
+      "road": "Homes waiting to be rebuilt: {n}. The work stopped because no road reaches their new plot."
+    }
+  },
+  "hand": {
+    "hint": "Touch the map to use the tool.",
+    "options": "Options",
+    "done": "Done"
+  },
+  "rebuild": {
+    "toast": "To be rebuilt, a few each night: {n} homes",
+    "label": "Rebuilds {homes} homes · {people} people move out · room for {before} now, about {after} after",
+    "less": "There will be less room",
+    "kept": "Already hold as many and stay: {n}",
+    "note": "Waiting to be rebuilt as {density} density homes. The people here stay until its turn comes, then they leave the city.",
+    "soon": "Homes of this patch that start each night: up to {n}. Paint the old density back to cancel.",
+    "wait": {
+      "demand": "It waits because few people want to move in: homes demand is {percent} %, and it needs {needed} %.",
+      "ban": "It waits because this district does not allow high-rise homes.",
+      "paused": "It waits because you paused growth in this district.",
+      "road": "It waits because no road reaches its new plot. Build one within four tiles."
+    },
+    "supply": "Nearly full: {kind}. The new homes go up anyway, but they stay empty if there is not enough. Add more in time."
+  },
+  "messages": {
+    "more": "More warnings: {n}",
+    "needsYou": "Needs you now",
+    "needsYouEmpty": "Nothing is wrong right now.",
+    "news": "News",
+    "fixedToday": "Fixed today",
+    "since": "For {time}",
+    "resolved": "Resolved {time} ago",
+    "hours": "{n} hours",
+    "days": "{n} days",
+    "fixed": {
+      "noPower": "Every building has power again",
+      "noWater": "Every building has water again",
+      "noSewage": "Every building has a drain again",
+      "fire": "The fire is out",
+      "moneyLow": "The city can pay its bills again",
+      "approvalDrop": "Approval has stopped falling",
+      "emptying": "No building stands on the wrong zone",
+      "plantNoRoad": "Every finished plant has its road",
+      "coldTomorrow": "There is enough power for tomorrow",
+      "roadNearFull": "Your busiest road has room again",
+      "roadFilling": "Your busiest road has stopped filling up",
+      "needSchool": "The children have a school",
+      "needClinic": "People can see a doctor",
+      "needPolice": "There are police in town",
+      "needFire": "A fire crew is ready",
+      "needCemetery": "The town has a cemetery",
+      "needPark": "The town has a park",
+      "needHighSchool": "Young people have a high school",
+      "needBus": "A bus line is running",
+      "slowGrowth": "People move in at the normal speed again",
+      "tallFire": "Tall buildings have a fire station near",
+      "rubbishFull": "The trucks can take all the rubbish",
+      "plantBroken": "Every plant works again",
+      "plantPoor": "No plant is in poor condition",
+      "decision": "The question is answered",
+      "buildersBusy": "The builders have caught up.",
+      "cemeteryFull": "The cemeteries have space again",
+      "cemeteryLow": "The cemeteries have enough space",
+      "schoolFull": "The schools have places again"
+    },
+    "showNext": "Show {at} of {n}"
+  },
+  "voices": {
+    "heading": "People are saying",
+    "empty": "Nobody has said anything yet. People start to talk once they live here.",
+    "lives": "Lives near: {place}",
+    "side": {
+      "north": "Lives on the north side",
+      "south": "Lives on the south side",
+      "east": "Lives on the east side",
+      "west": "Lives on the west side",
+      "middle": "Lives in the middle of town"
+    },
+    "same": "{n} people feel the same",
+    "raise": "Raise your approval",
+    "mood": {
+      "happy": "Happy",
+      "sad": "Unhappy",
+      "thanks": "Thankful"
+    },
+    "say": {
+      "noPower": {
+        "warm": {
+          "0": "We're telling stories by candlelight. Lovely for one evening, less so for two.",
+          "1": "The fridge has gone quiet. Neighbours, come and help us eat the ice cream!"
+        },
+        "dry": {
+          "0": "Tried the light switch again. It remains a decoration.",
+          "1": "My alarm clock and I have both stopped working."
+        },
+        "blunt": {
+          "0": "No power at home. Somebody plug this street in.",
+          "1": "The lights are off. Fix that first, please."
+        }
+      },
+      "noWater": {
+        "warm": {
+          "0": "Carrying buckets keeps us fit, but I do miss my tap.",
+          "1": "If anyone has water to spare, our tomatoes would be so grateful."
+        },
+        "dry": {
+          "0": "Turned on the shower. It thought about it.",
+          "1": "The kettle is ready. It is waiting for the city."
+        },
+        "blunt": {
+          "0": "Dry taps. We need water here.",
+          "1": "No water, no washing. You can smell the problem."
+        }
+      },
+      "sewage": {
+        "warm": {
+          "0": "We are keeping the windows shut and our spirits up. A drain would help!",
+          "1": "The children call it Swamp Street now. I wish it were a joke."
+        },
+        "dry": {
+          "0": "Our drain has retired without notice.",
+          "1": "The bathroom has become a room for thinking only."
+        },
+        "blunt": {
+          "0": "Waste is not draining. We will not stay in this.",
+          "1": "Get us a working drain or we are moving out."
+        }
+      },
+      "smoke": {
+        "warm": {
+          "0": "I hung out white sheets and took in grey ones. Could we have some trees?",
+          "1": "My little one asked if clouds always smell like this."
+        },
+        "dry": {
+          "0": "The view is excellent, on the days there is one.",
+          "1": "I no longer salt my dinner. The air does that."
+        },
+        "blunt": {
+          "0": "Too much smoke and noise here. Move it away from our homes.",
+          "1": "I cough, the windows rattle. Do something."
+        }
+      },
+      "crime": {
+        "warm": {
+          "0": "We walk home in pairs now. A patrol passing by would calm everyone.",
+          "1": "My bicycle is gone again. If you borrowed it, just bring it back, dear."
+        },
+        "dry": {
+          "0": "New lock on the door. The old one went with the last door.",
+          "1": "The only regular visitor on this street is a burglar."
+        },
+        "blunt": {
+          "0": "Break-ins again. Where are the police?",
+          "1": "I do not feel safe here at night. Send a patrol."
+        }
+      },
+      "health": {
+        "warm": {
+          "0": "Half our stairwell has a cough. I made soup, but soup is not a doctor.",
+          "1": "Get well soon to everyone at number nine, and number ten, and eleven."
+        },
+        "dry": {
+          "0": "The waiting room now has its own waiting room.",
+          "1": "I would see a doctor, if there were one to see."
+        },
+        "blunt": {
+          "0": "People are ill and there is no room at the clinic.",
+          "1": "We need more doctors. Today, not next year."
+        }
+      },
+      "deathcare": {
+        "warm": {
+          "0": "We said our goodbyes days ago. Please let our neighbour rest.",
+          "1": "It is a sad week here, and nobody has come yet."
+        },
+        "dry": {
+          "0": "Even the last journey has a queue in this town.",
+          "1": "Three days of waiting is no way to leave."
+        },
+        "blunt": {
+          "0": "Nobody has come to collect the dead. That is not right.",
+          "1": "Send someone to our street. We have waited long enough."
+        }
+      },
+      "commute": {
+        "warm": {
+          "0": "I sing on the way to work. I am on my second album by now.",
+          "1": "I left before breakfast and I'm nearly there. Save me a seat!"
+        },
+        "dry": {
+          "0": "My car and I spend more time together than most couples.",
+          "1": "I have named every traffic light on my way to work."
+        },
+        "blunt": {
+          "0": "The drive to work takes far too long.",
+          "1": "Work is close. The road makes it far. Fix the road."
+        }
+      },
+      "taxes": {
+        "warm": {
+          "0": "I love this town, but my purse is getting very light.",
+          "1": "We skipped the weekend trip. The tax letter came first."
+        },
+        "dry": {
+          "0": "Opened my pay letter. The city had opened it first.",
+          "1": "I am renting my own wages, it seems."
+        },
+        "blunt": {
+          "0": "Taxes are too high. Bring them down.",
+          "1": "I work for the city now, and I do not even work there."
+        }
+      },
+      "funding": {
+        "warm": {
+          "0": "Our nurses and teachers do wonders with so little. Give them more!",
+          "1": "The fire crew held a cake sale. I bought two, but still."
+        },
+        "dry": {
+          "0": "The service desk now opens for lunch. Only for lunch.",
+          "1": "I called for help. They will call back when they can afford it."
+        },
+        "blunt": {
+          "0": "Stop cutting the services. We need them.",
+          "1": "You saved money on the wrong things."
+        }
+      },
+      "jobless": {
+        "warm": {
+          "0": "I'd be glad of any work. I bake, I fix, I turn up on time!",
+          "1": "Another day of letters to employers. Cross your fingers for me."
+        },
+        "dry": {
+          "0": "I am between jobs. The gap is wide.",
+          "1": "My calendar is wonderfully free. My wallet agrees."
+        },
+        "blunt": {
+          "0": "I want to work and there are no jobs. Build some.",
+          "1": "No work here. How are we meant to stay?"
+        }
+      },
+      "disaster": {
+        "warm": {
+          "0": "We are sweeping up together. This street has a big heart.",
+          "1": "The roof has a new window. We are all right, that is what counts."
+        },
+        "dry": {
+          "0": "Redecorated by nature. I would not have chosen this.",
+          "1": "Found my garden chair. It is in someone else's garden."
+        },
+        "blunt": {
+          "0": "Clear the ruins and help us rebuild.",
+          "1": "We lost a lot. We need the city now."
+        }
+      },
+      "newHome": {
+        "warm": {
+          "0": "The boxes are still full, but the neighbours brought pie. We are home!",
+          "1": "First night in the new place. I can hear nothing but crickets."
+        },
+        "dry": {
+          "0": "Moved in. The sofa did not fit. The view does.",
+          "1": "New door, new key, same old lamp."
+        },
+        "blunt": {
+          "0": "Moved in. Good house. No complaints yet.",
+          "1": "New home, solid walls. I am happy with it."
+        }
+      },
+      "goodLand": {
+        "warm": {
+          "0": "I took the long way round, just to look at our street.",
+          "1": "Friends came to visit and asked if there is a house free. There is not!"
+        },
+        "dry": {
+          "0": "My street has become smart. I had to buy better shoes.",
+          "1": "The neighbours polish their letterbox now. So do I."
+        },
+        "blunt": {
+          "0": "Nice area. Keep it like this.",
+          "1": "This is the best street I have lived in."
+        }
+      },
+      "shortCommute": {
+        "warm": {
+          "0": "Home for lunch and back again. I can even water the roses.",
+          "1": "Ten minutes and I'm at my desk. My coffee is still hot!"
+        },
+        "dry": {
+          "0": "I arrived at work before my excuse was ready.",
+          "1": "The drive is so short that I never finish a song."
+        },
+        "blunt": {
+          "0": "Quick trip to work. That is how it should be.",
+          "1": "No jams, no waiting. Good roads."
+        }
+      },
+      "lowTax": {
+        "warm": {
+          "0": "There was something left this month, so we all went out for noodles!",
+          "1": "Low taxes, new curtains. Thank you, City Hall."
+        },
+        "dry": {
+          "0": "Checked the tax letter twice. It really was that small.",
+          "1": "My savings jar has started to rattle."
+        },
+        "blunt": {
+          "0": "Fair taxes. Leave them there.",
+          "1": "I keep most of what I earn. Good."
+        }
+      },
+      "park": {
+        "warm": {
+          "0": "Picnic on the grass until the ants won. Same time tomorrow!",
+          "1": "My father has a favourite bench now. He tells everyone about it."
+        },
+        "dry": {
+          "0": "Went to the park to be alone. So did everyone else.",
+          "1": "A duck looked at my sandwich. We reached an agreement."
+        },
+        "blunt": {
+          "0": "Good park. The kids are out all day.",
+          "1": "Trees, grass, a bench. More of that, please."
+        }
+      },
+      "growing": {
+        "warm": {
+          "0": "They built a floor on top and now we can see the sunset!",
+          "1": "Our building got taller, and somehow friendlier too."
+        },
+        "dry": {
+          "0": "The building went up a level. So did the stairs.",
+          "1": "We have a better address without moving. Efficient."
+        },
+        "blunt": {
+          "0": "The street is doing well. You can see it.",
+          "1": "Better building, same neighbours. I will take it."
+        }
+      },
+      "needSchool": {
+        "warm": {
+          "0": "My little one asks every morning when school starts. I have run out of answers.",
+          "1": "So many bright children here, and no classroom for them."
+        },
+        "dry": {
+          "0": "My son is now an expert in sitting on walls. A school might widen that.",
+          "1": "The children teach each other. Today's subject was mud."
+        },
+        "blunt": {
+          "0": "We need a primary school. Soon.",
+          "1": "Children should be in class, not in the street."
+        }
+      },
+      "needClinic": {
+        "warm": {
+          "0": "I held my neighbour's hand all night. A clinic would have done more.",
+          "1": "We look after each other, but none of us is a doctor."
+        },
+        "dry": {
+          "0": "Our medical plan is a hot drink and hope.",
+          "1": "The nearest nurse is a very kind lady with a cupboard."
+        },
+        "blunt": {
+          "0": "Build a clinic. People get ill.",
+          "1": "This town has no doctor. Fix that."
+        }
+      },
+      "needPolice": {
+        "warm": {
+          "0": "I would sleep better if somebody walked our streets at night.",
+          "1": "We are good people here, but a police post would calm us."
+        },
+        "dry": {
+          "0": "Our night watch is one cat, and it sleeps.",
+          "1": "I locked my door twice. Then I locked the lock."
+        },
+        "blunt": {
+          "0": "No police in this town. That is asking for trouble.",
+          "1": "Send police. We are too many to go without."
+        }
+      },
+      "needFire": {
+        "warm": {
+          "0": "I keep thinking about the candles on every table. Please, a fire house.",
+          "1": "It would warm my heart to have a crew nearby. Only my heart."
+        },
+        "dry": {
+          "0": "If my kitchen burns, I am to write a letter, I think.",
+          "1": "Our fire plan is a bucket with a hole."
+        },
+        "blunt": {
+          "0": "No fire crew here. One spark is enough.",
+          "1": "Build a fire house before we need it."
+        }
+      },
+      "needCemetery": {
+        "warm": {
+          "0": "We have lost good friends, and there is no quiet place to visit them.",
+          "1": "I would like somewhere green to remember my mother."
+        },
+        "dry": {
+          "0": "Even the longest stay here has no last address.",
+          "1": "The town plans for everything except the one sure thing."
+        },
+        "blunt": {
+          "0": "A town this size needs a cemetery.",
+          "1": "People die. Give them a place."
+        }
+      },
+      "needPark": {
+        "warm": {
+          "0": "All I want is a bench, a tree and an hour with friends.",
+          "1": "The children asked me what grass is for. We need a park."
+        },
+        "dry": {
+          "0": "I had a picnic at the roundabout. Two stars.",
+          "1": "My dog has seen every lamp post. Twice."
+        },
+        "blunt": {
+          "0": "Nothing but walls here. Build a park.",
+          "1": "We need a green place. Not a big one."
+        }
+      },
+      "needHighSchool": {
+        "warm": {
+          "0": "My daughter finished primary school and cried because it was over. She wants more.",
+          "1": "Our young ones are ready for the next step, and there is no next step."
+        },
+        "dry": {
+          "0": "My nephew has read every book in town. Both of them.",
+          "1": "Teenagers with nothing to do. What could happen?"
+        },
+        "blunt": {
+          "0": "Primary school is not enough. Build a high school.",
+          "1": "No high school, no office jobs. Simple."
+        }
+      },
+      "needBus": {
+        "warm": {
+          "0": "I would visit my sister every day if there were a bus.",
+          "1": "Not everybody can drive. A bus would bring us together."
+        },
+        "dry": {
+          "0": "I know my car better than my family now.",
+          "1": "I walked to the shop. It closed while I was on the way."
+        },
+        "blunt": {
+          "0": "This town is too big to walk. Start a bus line.",
+          "1": "Too many cars. Where is the bus?"
+        }
+      }
+    },
+    "thanks": {
+      "power": {
+        "warm": "The lights are back! We cheered so loudly the dog hid.",
+        "dry": "Power is back. The microwave says it is midnight. I do not mind.",
+        "blunt": "Lights work. Thank you."
+      },
+      "water": {
+        "warm": "Water! I have never been so happy to do the dishes.",
+        "dry": "The tap has resumed its career. Thank you.",
+        "blunt": "Water is running again. Good job."
+      },
+      "sewage": {
+        "warm": "Windows open again! Fresh air, how I missed you.",
+        "dry": "The drain is back from retirement. Much obliged.",
+        "blunt": "Drains work. Thank you. About time."
+      },
+      "fire": {
+        "warm": "The fire is out and everyone is safe. Hugs to the whole crew!",
+        "dry": "The fire is out. My toast was not to blame, for once.",
+        "blunt": "Fire is out. Good work, crew."
+      },
+      "road": {
+        "warm": "The road flows again! I waved at everyone and they all waved back.",
+        "dry": "I drove to work and forgot to be annoyed. Thank you.",
+        "blunt": "The road moves again. Thanks."
+      },
+      "cemetery": {
+        "warm": "There is a quiet place to remember our people now. Thank you.",
+        "dry": "A peaceful corner for everyone, sooner or later. Well done.",
+        "blunt": "The town has a cemetery. It was needed. Thank you."
+      },
+      "school": {
+        "warm": "The school is open! You should see the new backpacks.",
+        "dry": "My son has homework. He is less thankful than I am.",
+        "blunt": "School is open. Good."
+      },
+      "clinic": {
+        "warm": "A real doctor, close by! I feel better already.",
+        "dry": "The clinic is open. My hot drink has been relieved of duty.",
+        "blunt": "We have a clinic. Thank you."
+      },
+      "police": {
+        "warm": "I said good evening to an officer today. How nice that is.",
+        "dry": "Police in town. The cat has retired from the night watch.",
+        "blunt": "Police are here. Right decision."
+      },
+      "park": {
+        "warm": "I sat under a tree for an hour. It was perfect.",
+        "dry": "A park! The roundabout will miss me.",
+        "blunt": "We got our park. Thank you."
+      },
+      "highSchool": {
+        "warm": "She got her first high school timetable and hung it on the wall!",
+        "dry": "The teenagers are in class. The town is suspiciously quiet.",
+        "blunt": "High school is open. Well done."
+      },
+      "bus": {
+        "warm": "I took the bus to my sister. We talked until the last one home!",
+        "dry": "The bus came. I checked my watch out of habit. It was on time.",
+        "blunt": "Buses run. Good job."
+      },
+      "fireHouse": {
+        "warm": "The crew waved from their truck. I waved back with both arms.",
+        "dry": "We have a fire house. I may cook again.",
+        "blunt": "Fire crew is here. Good."
+      }
+    }
+  },
+  "needs": {
+    "tab": "City needs",
+    "hint": "What people ask for as the city grows. You may say no, and live with the lower approval.",
+    "empty": "People ask for nothing yet. From {n} residents they start to have wishes.",
+    "sandbox": "In Sandbox this list is only advice. It costs no approval.",
+    "next": "Next, at {n} residents: {list}.",
+    "name": {
+      "school": "Primary school",
+      "clinic": "Clinic",
+      "police": "Police",
+      "fire": "Fire house",
+      "cemetery": "Cemetery",
+      "park": "Park",
+      "highSchool": "High school",
+      "bus": "Bus line"
+    },
+    "good": {
+      "school": "Children learn, and people with schooling can work in offices one day.",
+      "clinic": "Ill people get well sooner, and fewer fall ill.",
+      "police": "Crime falls where the officers reach.",
+      "fire": "A crew puts fires out before a street is lost.",
+      "cemetery": "Families have a place to go, and nobody waits to be laid to rest.",
+      "park": "Homes around it are worth more, and people like living there.",
+      "highSchool": "Its graduates fill office jobs.",
+      "bus": "Fewer cars on the road, and shorter drives to work."
+    },
+    "state": {
+      "met": "In place. It reaches {percent} % of those who need it.",
+      "metBus": "In place. A bus line is running.",
+      "part": "In place, but it reaches only {percent} % of those who need it. This costs no approval.",
+      "building": "On its way.",
+      "none": "Missing.",
+      "closed": "It stands there, but it is not working.",
+      "far": "It stands there, but it reaches only {percent} % of those who need it."
+    },
+    "days": "Missing for {n} days.",
+    "costs": "It costs {n} approval.",
+    "soon": "It starts to cost approval in {n} days.",
+    "shared": "Crime, illness or waiting families already cost more than this, so it is not counted twice.",
+    "build": "Build one",
+    "more": "Add one more",
+    "line": "Plan a line",
+    "show": "Show",
+    "refuse": "Stop asking",
+    "ask": "Let them ask",
+    "refused": "You asked people to stop asking. It still costs approval.",
+    "light": {
+      "green": "Fine",
+      "amber": "Not for everyone",
+      "red": "Missing"
+    },
+    "warn": {
+      "none": "People keep asking: {name}. {why}",
+      "closed": "{name}: it stands there, but it is not working. {why}",
+      "far": "{name}: it stands there, but it reaches almost nobody. {why}"
+    },
+    "why": {
+      "school": "There is no primary school for the children.",
+      "clinic": "Nobody can see a doctor.",
+      "police": "There are no police in town.",
+      "fire": "No crew would come to a fire.",
+      "cemetery": "Families have nowhere to lay people to rest.",
+      "park": "There is no park to sit in.",
+      "highSchool": "Young people have no high school.",
+      "bus": "The town has grown too big to walk, and no bus runs."
+    }
+  },
+  "growth": {
+    "fast": "People move in {percent} % faster because approval is {approval} %.",
+    "half": "Growth is at half speed because approval is {approval} %. From {good} % it is normal again.",
+    "quarter": "Growth is at a quarter of its speed because approval is {approval} %. From {good} % it is normal again.",
+    "stopped": "Almost nobody moves in because approval is {approval} %. From {good} % growth is normal again."
+  },
+  "care": {
+    "fire": {
+      "level": "Level {level}: it catches fire {percent} % more easily than a small building.",
+      "near": "A fire station is within {km} km by road, and that halves the risk.",
+      "far": "No fire station within {km} km by road. One there would halve the risk."
+    },
+    "crime": "{percent} % of the people have no work. That alone adds {points} points of crime everywhere, so new workplaces help as much as officers."
+  },
+  "wear": {
+    "condition": {
+      "good": "Condition: good",
+      "worn": "Condition: worn",
+      "poor": "Condition: poor",
+      "broken": "Broken"
+    },
+    "word": {
+      "worn": "worn",
+      "poor": "poor",
+      "broken": "broken"
+    },
+    "effect": {
+      "good": "It works fully.",
+      "worn": "It still works fully, and repair is cheap now.",
+      "poor": "It makes {percent} % less.",
+      "broken": "It has stopped. Repair it, or put a better one in its place."
+    },
+    "next": "In about {n} days it will be {condition}.",
+    "use": {
+      "full": "The city uses {percent} % of what is made. Plants this busy wear 1.5 times as fast, and one more would help.",
+      "easy": "The city uses {percent} % of what is made. With this much to spare, plants last longer."
+    },
+    "repair": "Repair · {price}",
+    "repairAll": "Repair all {n} · {price}",
+    "autoOff": "Repair by itself: off (costs {percent} % more)",
+    "autoOn": "Repair by itself: on (costs {percent} % more)",
+    "replaceTitle": "Put a better one here",
+    "replace": "Replace · {price}",
+    "toast": {
+      "repaired": "Repaired: {n}. Paid {price}.",
+      "replaced": "The new plant stands here in about a day. Until then this spot makes nothing.",
+      "offer": "The city can repair plants by itself. Any plant's card has the switch.",
+      "auto": "The city repaired plants: {n}. Paid {price}.",
+      "autoNoMoney": "There is no money for automatic repair."
+    }
+  },
+  "decision": {
+    "pace": "People ask you to decide",
+    "paces": {
+      "normal": "Normal",
+      "relaxed": "Less often",
+      "off": "Never"
+    },
+    "later": "Decide later",
+    "choose": "Choose",
+    "short": "Not enough money",
+    "left": "Decide within {n} days. No answer is a small no.",
+    "lastDay": "Today is the last day to decide. No answer is a small no.",
+    "cost": "Costs {money} now",
+    "gain": "Brings {money} now",
+    "costDaily": "Costs {money} a day for {days} days",
+    "gainDaily": "Brings {money} a day for {days} days",
+    "approval": "Approval {points} from day {after}, for {days} days",
+    "nothing": "Changes nothing you would notice",
+    "thanks": "Decided. You will hear how it went.",
+    "ignored": "{title}: nobody got an answer, and people noticed.",
+    "show": "Show the place",
+    "does": {
+      "ill": {
+        "good": "{percent} % fewer people fall ill for {days} days"
+      },
+      "crimeHomes": {
+        "good": "{percent} % less crime at homes for {days} days",
+        "bad": "{percent} % more crime at homes"
+      },
+      "crimeShops": {
+        "good": "{percent} % less crime at shops for {days} days",
+        "bad": "{percent} % more crime at shops"
+      },
+      "crimeIndustry": {
+        "good": "{percent} % less crime at factories for {days} days",
+        "bad": "{percent} % more crime at factories"
+      },
+      "fireHere": {
+        "good": "{percent} % fewer fires around this spot for {days} days"
+      },
+      "fireAll": {
+        "good": "{percent} % fewer fires in the whole city for {days} days"
+      },
+      "joyHere": {
+        "good": "The neighbours are happier for {days} days (+{points})"
+      },
+      "traffic": {
+        "bad": "{percent} % more cars on those days"
+      },
+      "seats": {
+        "good": "{percent} % more room on every bus for {days} days"
+      },
+      "riders": {
+        "bad": "{percent} % fewer passengers"
+      },
+      "waterUse": {
+        "good": "The city needs {percent} % less water for {days} days"
+      },
+      "waterMade": {
+        "good": "{percent} % more water for {days} days"
+      }
+    }
+  },
+  "builders": {
+    "title": "Builders",
+    "count": "{free} of {n} teams are free.",
+    "days": "{n} days",
+    "starts": "A team should come in about {when}.",
+    "first": "Goes first. A team should come in about {when}.",
+    "up": "Move up",
+    "cancel": "Cancel",
+    "idle": "Free",
+    "showIdle": "Show all teams",
+    "hideIdle": "Show only teams at work",
+    "does": {
+      "build": "Building: {name}, {left} left",
+      "upgrade": "Extending: {name}, {left} left",
+      "repair": "Repairing: {name}, {left} left",
+      "project": "Big project: {name}, {left} of work left"
+    },
+    "private": "Zones have builders of their own: {busy} of {most} sites busy. Every 1,000 residents bring one more site.",
+    "more": "More teams come as the city grows, and with a builders' yard. {max} is the most.",
+    "yard": "Builders' yard: {n} more teams",
+    "yardNote": "Each yard brings {n} more teams as long as a road touches it. A city can have {most}.",
+    "cardTeams": "{n} builder teams",
+    "off": "Everything you place is built at once, side by side. Switch the teams on to plan who builds what.",
+    "sandbox": "In Sandbox everything is built side by side, without teams.",
+    "switchOn": "Use builder teams",
+    "switchOff": "Build without teams",
+    "note": {
+      "waits": "Waits for a team, number {place} in line. Work should start in about {n} days.",
+      "build": "{team} are building this. Ready in about {n} days.",
+      "upgrade": "{team} are extending this. Ready in about {n} days. It works as before until then.",
+      "repair": "{team} are repairing this. Ready in about {n} days.",
+      "plain": "Under construction, ready in about {n} days.",
+      "private": "Zone builders are at work here. Ready in about {n} days.",
+      "build2": "{team} and {team2} are building this together. Ready in about {n} days.",
+      "upgrade2": "{team} and {team2} are extending this together. Ready in about {n} days. It works as before until then.",
+      "repair2": "{team} and {team2} are repairing this together. Ready in about {n} days.",
+      "project3": "{team}, {team2} and {team3} are at work. Ready in about {n} days.",
+      "gathers": "{here} of {n} teams are here. Work starts when all of them have come."
+    },
+    "toast": {
+      "joined": "A new builder team has joined. You have {n} now.",
+      "cancelled": "Called off: {name}. {price} came back.",
+      "stage": "{name}: the next stage is finished.",
+      "project": "{name} is finished. Its builders got a star each and a plaque with their names."
+    },
+    "team": {
+      "earlyBirds": {
+        "1": "The Early Birds",
+        "2": "The Dawn Patrol"
+      },
+      "slowSteady": {
+        "1": "Slow & Steady",
+        "2": "No Rush & Sons"
+      },
+      "perfectionists": {
+        "1": "The Perfectionists",
+        "2": "Measure Twice"
+      },
+      "halsCrew": {
+        "1": "Hal's Crew",
+        "2": "Hal's Cousins"
+      },
+      "nightOwls": {
+        "1": "The Night Owls",
+        "2": "The Late Shift"
+      },
+      "grandmas": {
+        "1": "The Grandmas",
+        "2": "Knit & Build"
+      },
+      "dramaClub": {
+        "1": "The Drama Club",
+        "2": "Act Two"
+      },
+      "newKids": {
+        "1": "The New Kids",
+        "2": "First Day on the Job"
+      }
+    },
+    "day": "a day",
+    "by": {
+      "private": "Built by zone builders, {season} {year}.",
+      "1": "Built by {team}, {season} {year}.",
+      "2": "Built by {team} and {team2}, {season} {year}.",
+      "3": "Built by {team}, {team2} and {team3}, {season} {year}."
+    },
+    "season": {
+      "spring": "spring",
+      "summer": "summer",
+      "autumn": "autumn",
+      "winter": "winter"
+    },
+    "speed": {
+      "title": "How should it be built?",
+      "fast": "Fast",
+      "normal": "Normal",
+      "careful": "Careful",
+      "poor": "Fast costs {price} more than you have to spare.",
+      "note": {
+        "normal": "Fast takes {less}% less time and costs {price} more. Careful takes {more}% longer and makes the ground nearby worth a little more.",
+        "fast": "{less}% less time. {price} extra is paid.",
+        "careful": "{more}% more time. The ground nearby will be worth a little more, and a plant will wear out more slowly."
+      },
+      "was": {
+        "fast": "It went up fast.",
+        "careful": "It was built with care."
+      }
+    },
+    "second": {
+      "send": "Send a second team: {n}% less time",
+      "back": "Call the second team back",
+      "short": "Add a team"
+    },
+    "name": {
+      "label": "Name of the team",
+      "change": "Rename",
+      "save": "Save",
+      "taken": "Another team already has that name."
+    },
+    "stars": "{n} of 3 stars",
+    "gold": "Gold helmet: finished a big project with three stars.",
+    "careful": "Build new buildings with care unless I choose otherwise",
+    "project": {
+      "needs": "A big project: {teams} builder teams for {days} days. Needs a city with {n} teams.",
+      "stage": "Being built: stage {n} of {of}.",
+      "paused": "Paused at stage {n} of {of}. The teams are free for other work.",
+      "pause": "Pause the work",
+      "resume": "Go on with the work",
+      "plaque": "A small plaque beside it carries the names of its builders."
+    },
+    "outfit": {
+      "label": "Outfit",
+      "none": "Plain helmet",
+      "pink": "Pink helmet",
+      "pirate": "Pirate hat",
+      "dino": "Dinosaur suit",
+      "next": "New outfits for the teams come after {n} finished jobs."
+    },
+    "replacing": "Homes being rebuilt for another density have builders of their own. Sites now: {n}.",
+    "work": {
+      "working": "Working now: {n}",
+      "waiting": "Waiting: {n}",
+      "stopped": "Stopped: {n}",
+      "zone": "{type}, {density}",
+      "sites": "Days until the first is ready: {days}.",
+      "replacing": "Zone builders replace older homes. Days until the first is ready: {days}.",
+      "plots": "Empty plots. Zone builders start on them as they come free.",
+      "toRebuild": "Begun: {begun} of {all}. Nights until the last one starts: about {nights}. People stay until their turn.",
+      "paused": "You paused this big project.",
+      "rebuild": "Rebuild homes as {density}",
+      "zoneSites": "Zone builders are at work. Days until the first is ready: {days}."
+    },
+    "waiting": "Waiting for a team: {n}"
+  },
+  "idea": {
+    "cemetery": {
+      "title": "Space",
+      "free": "Free spaces: {free} of {all}. The next one opens in {days} days.",
+      "full": "There is no free space. The next one opens in {days} days.",
+      "last": "At today’s pace the cemeteries are full in about {n} days.",
+      "keeps": "New spaces open as fast as they are needed.",
+      "relieved": "The crematorium takes over when the cemeteries are full.",
+      "extend": "More ground: {n} spaces · {price}",
+      "extendFree": "More ground: {n} spaces",
+      "extended": "It has been extended {n} times. There is no more ground here.",
+      "another": "Another cemetery",
+      "crematorium": "A crematorium"
+    },
+    "school": {
+      "title": "Classes",
+      "small": "{n} % of the places are taken. Bigger classes give {places} % more places, and every school year takes {slower} % longer.",
+      "big": "Bigger classes: {places} % more places, and every school year takes {slower} % longer.",
+      "makeBig": "Bigger classes · {price}",
+      "makeBigFree": "Bigger classes",
+      "makeSmall": "Back to small classes",
+      "another": "Another school"
+    },
+    "store": {
+      "title": "Power store",
+      "none": "A power store keeps what is left over and gives up to {give} MW when the city is short, for about {hours} hours.",
+      "full": "{percent} % full. It gives up to {give} MW when the city is short.",
+      "giving": "It is giving {n} MW now. At this pace it is empty in about {hours} hours.",
+      "build": "Build a power store · {price}",
+      "buildFree": "Build a power store"
+    },
+    "landfill": {
+      "title": "Afterwards",
+      "full": "This landfill is full. It can become a park, and the rubbish then needs another place.",
+      "make": "Turn it into a park · {price}",
+      "makeFree": "Turn it into a park"
+    },
+    "done": {
+      "extend": "The cemetery has more ground.",
+      "big": "The classes are bigger now.",
+      "small": "The classes are small again.",
+      "store": "The power store is ready. It fills whenever there is power to spare.",
+      "park": "The old landfill becomes a park."
     }
   }
 }

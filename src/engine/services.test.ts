@@ -136,7 +136,7 @@ describe('the service table matches the approved specs (P-6.1)', () => {
       ['volunteerFireHouse', 20000, 1000, 5000, 50, 0],
       ['fireStation', 80000, 2000, 10000, 120, 1000],
       ['fireHQ', 160000, 3000, 25000, 260, 6000],
-      ['cemetery', 3000, 2000, 6000, 40, 1000],
+      ['cemetery', 20, 2000, 6000, 40, 1000],
       ['crematorium', 40, 3000, 15000, 120, 4000],
       ['pocketPark', 1200, 300, 800, 4, 0],
       ['park', 4800, 500, 3000, 12, 0],
@@ -161,9 +161,10 @@ describe('the service table matches the approved specs (P-6.1)', () => {
     expect(serviceCard('cemetery')!.maxSlopePercent).toBe(8);
     expect(serviceCard('volunteerFireHouse')!.engines).toBe(3);
     expect(serviceCard('fireHQ')!.engines).toBe(14);
-    // Six services, each with at least one building, each with its funding row where Phase 5 has one.
-    expect(SERVICES).toHaveLength(6);
-    expect(SERVICE_CARDS).toHaveLength(27);
+    expect(serviceCard('buildersYard')).toMatchObject({ capacity: 3, cost: 8000, upkeep: 300, unlockResidents: 1000 });
+    // Six services and the builders, each with at least one building, each with its funding row where Phase 5 has one.
+    expect(SERVICES).toHaveLength(7);
+    expect(SERVICE_CARDS).toHaveLength(28);
     for (const def of SERVICES) expect(serviceCards(def.id).length, def.id).toBeGreaterThan(0);
     expect(serviceDef('education')!.fundingId).toBe('education');
     expect(serviceDef('deathcare')!.fundingId).toBeNull();
@@ -320,9 +321,71 @@ describe('who a service covers (services.md §2 and §17)', () => {
     const report = serviceCoverage(world, records);
     expect(report.byService.parks).toMatchObject({ buildings: 1, operating: 1, served: 200, uncovered: 0 });
     expect(report.byService.police).toMatchObject({ buildings: 1, operating: 1 });
-    expect(report.byService.education).toMatchObject({ buildings: 0, operating: 0, served: 0, uncovered: 200 });
+    // Schools count pupils, and this home has none yet.
+    expect(report.byService.education).toMatchObject({ buildings: 0, operating: 0, served: 0, uncovered: 0 });
+    world.education = [{ buildingId: 'h1', at: [60, 40, 0, 0], progress: [0, 0, 0, 0], graduated: 0 }];
+    expect(serviceCoverage(world, records).byService.education).toMatchObject({ served: 0, uncovered: 100 });
     expect(report.coveredBy.h1.sort()).toEqual(['p1', 'q1']);
     expect(Object.keys(report.uncoveredPeople).sort()).toEqual(['deathcare', 'education', 'fire', 'health', 'parks', 'police']);
+  });
+});
+
+describe('one honest count of people (play-test 20k: 37, 51, 89, 91, 110, 118)', () => {
+  function work(world: TerrainWorld, id: string, x: number, jobs: number): BuildingRecord {
+    const record = home(world, id, x, 10, 0);
+    record.typeId = 'industry';
+    record.jobs = jobs;
+    return record;
+  }
+
+  it('counts who lives here, once: covered plus not covered is the population, for every service', () => {
+    const world = streetWorld();
+    for (let index = 0; index < 6; index += 1) home(world, `h${index}`, 5 + index, 10, 300);
+    work(world, 'w1', 20, 5000);
+    // Two of a kind side by side, and never enough room for everybody at the clinics.
+    const records = [
+      serviceRecord('c1', 'clinic', 3, 7), serviceRecord('c2', 'clinic', 6, 7),
+      serviceRecord('q1', 'policePost', 9, 7), serviceRecord('q2', 'policePost', 11, 7),
+      serviceRecord('p1', 'pocketPark', 13, 8), serviceRecord('d1', 'cemetery', 15, 5), serviceRecord('f1', 'fireStation', 20, 6),
+    ];
+    const report = serviceCoverage(world, records);
+    expect(report.people).toBe(1800);
+    for (const id of ['health', 'police', 'fire', 'deathcare', 'parks']) {
+      const summary = report.byService[id];
+      expect(summary.served + summary.uncovered, id).toBe(1800);
+      const each = Object.values(report.byBuilding).filter((item) => item.serviceId === id);
+      expect(each.reduce((sum, item) => sum + item.served, 0), id).toBe(summary.served);
+    }
+    // The factory is still looked after; it just takes nobody's place.
+    expect(report.coveredBy.w1).toContain('q1');
+  });
+
+  it('makes a second clinic beside a full one take the people the first has no room for', () => {
+    const world = streetWorld();
+    for (let index = 0; index < 4; index += 1) home(world, `h${index}`, 5 + index, 10, 290);
+    const one = serviceCoverage(world, [serviceRecord('c1', 'clinic', 3, 7)]);
+    expect(one.byService.health).toMatchObject({ served: 580, uncovered: 580 });
+    const two = serviceCoverage(world, [serviceRecord('c1', 'clinic', 3, 7), serviceRecord('c2', 'clinic', 3, 10)]);
+    expect(two.byService.health).toMatchObject({ served: 1160, uncovered: 0 });
+  });
+
+  it('keeps each kind of school apart, and a library is no school', () => {
+    const world = streetWorld();
+    home(world, 'h1', 6, 10, 200);
+    world.education = [{ buildingId: 'h1', at: [60, 40, 0, 0], progress: [0, 0, 0, 0], graduated: 0 }];
+    const library = serviceCoverage(world, [serviceRecord('l1', 'library', 3, 7)]);
+    expect(library.byService.education).toMatchObject({ served: 0, uncovered: 100, capacity: 0 });
+    expect(library.byBuilding.l1.served).toBe(200);
+    const kindergarten = serviceCoverage(world, [serviceRecord('l1', 'library', 3, 7), serviceRecord('k1', 'kindergarten', 5, 7)]);
+    expect(kindergarten.byService.education).toMatchObject({ served: 60, uncovered: 40 });
+    expect(kindergarten.byBuilding.k1.served).toBe(60);
+  });
+
+  it('counts the people a cemetery and a crematorium look after, not their plots or cremations a day', () => {
+    expect(capacityOf(serviceCard('cemetery')!)).toBe(10000);
+    expect(serviceCard('cemetery')!.capacity).toBe(20);
+    expect(capacityOf(serviceCard('crematorium')!)).toBe(30000);
+    expect(serviceCard('crematorium')!.capacity).toBe(40);
   });
 });
 
@@ -589,6 +652,8 @@ describe('equip extensions a player buys, and the inspector (P-6.3)', () => {
 
   it('buys extensions one at a time: the numbers rise, the money leaves, and one undo takes both back', () => {
     const world = builtPark();
+    // Without teams an extension stands at once; with teams it is tested in builders.test.ts.
+    world.builders.on = false;
     const record = world.services[0];
     const before = world.treasury!;
     const reachBefore = cityCoverage(world).byBuilding[record.id].reachMeters;

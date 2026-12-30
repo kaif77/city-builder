@@ -12,6 +12,8 @@ export interface GraphicsPlan {
   shadowMapSize: number;
   /** `buildRoadMesh` detail: low drops kerb walls, bay ticks and the detailed lamps (F-2.5). */
   roadDetail: 'low' | 'high';
+  /** Soft shade where surfaces meet (`sceneLook.ts`): three more passes over the picture. */
+  cornerShade: boolean;
 }
 
 /**
@@ -19,9 +21,9 @@ export interface GraphicsPlan {
  * settings panels and the renderer read the same table (graphics-settings.md §19).
  */
 export const GRAPHICS_PLANS: Record<QualityPreset, GraphicsPlan> = {
-  low: { shadows: false, pixelRatioCap: 1, shadowMapSize: 1024, roadDetail: 'low' },
-  medium: { shadows: true, pixelRatioCap: 1.25, shadowMapSize: 1024, roadDetail: 'high' },
-  high: { shadows: true, pixelRatioCap: 2, shadowMapSize: 2048, roadDetail: 'high' },
+  low: { shadows: false, pixelRatioCap: 1, shadowMapSize: 1024, roadDetail: 'low', cornerShade: false },
+  medium: { shadows: true, pixelRatioCap: 1.25, shadowMapSize: 1024, roadDetail: 'high', cornerShade: false },
+  high: { shadows: true, pixelRatioCap: 2, shadowMapSize: 2048, roadDetail: 'high', cornerShade: true },
 };
 
 const SOFTWARE = /swiftshader|llvmpipe|software|softpipe|basic render/i;

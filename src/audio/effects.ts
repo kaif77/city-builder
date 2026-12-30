@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'notice' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -63,7 +63,28 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'sine', from: 587, to: 659, at: 0.12, length: 0.2, gain: 0.045 },
     ],
   },
+  // Something serious is new on a building (building-signs.md §6): two soft falling notes.
+  notice: {
+    tones: [
+      { type: 'sine', from: 660, at: 0, length: 0.14, gain: 0.05 },
+      { type: 'sine', from: 494, at: 0.13, length: 0.22, gain: 0.045 },
+    ],
+  },
   // Walk mode's footsteps, one tick per stride and a softer one on grass (walk-mode.md §6, "per surface").
+  // A small figure is clicked: a short, silly squeak.
+  poke: {
+    tones: [
+      { type: 'triangle', from: 520, to: 880, at: 0, length: 0.07, gain: 0.05 },
+      { type: 'triangle', from: 880, to: 700, at: 0.08, length: 0.08, gain: 0.04 },
+    ],
+  },
+  // The city cat: three low rumbles. The goat: one long wobble.
+  purr: {
+    tones: [0, 0.16, 0.32].map((at) => ({ type: 'sawtooth', from: 58, to: 46, at, length: 0.13, gain: 0.035 })),
+  },
+  bleat: {
+    tones: [0, 0.08, 0.16, 0.24].map((at) => ({ type: 'sawtooth', from: 430 - at * 200, to: 380 - at * 200, at, length: 0.07, gain: 0.03 })),
+  },
   stepRoad: {
     tones: [{ type: 'square', from: 180, to: 120, at: 0, length: 0.04, gain: 0.025 }],
   },
@@ -99,6 +120,10 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   error: 250,
   shutter: 200,
   built: 900,
+  notice: 5000,
+  poke: 150,
+  purr: 400,
+  bleat: 300,
   stepRoad: 120,
   stepGrass: 120,
   engineLow: 100,

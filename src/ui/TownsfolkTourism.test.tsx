@@ -64,7 +64,7 @@ describe('the Tourism tab', () => {
     const { report: peopleReport, demand } = people();
     render(
       <TownsfolkPanel
-        report={peopleReport}
+        report={peopleReport} commuteMinutes={peopleReport.commuteMinutes}
         demand={demand}
         tourism={report()}
         formatMoney={(value) => `◉${value}`}
@@ -90,7 +90,7 @@ describe('the Tourism tab', () => {
     const { report: peopleReport, demand } = people();
     render(
       <TownsfolkPanel
-        report={peopleReport}
+        report={peopleReport} commuteMinutes={peopleReport.commuteMinutes}
         demand={demand}
         tourism={report({ enabled: false, history: [] })}
         onClose={vi.fn()}
@@ -105,7 +105,7 @@ describe('the Tourism tab', () => {
     const { report: peopleReport, demand } = people();
     render(
       <TownsfolkPanel
-        report={peopleReport}
+        report={peopleReport} commuteMinutes={peopleReport.commuteMinutes}
         demand={demand}
         tourism={report({
           access: { road: 0, highway: 0, factor: 0 },
@@ -134,7 +134,7 @@ describe('the Tourism tab', () => {
   it('says a Sandbox city charges nothing instead of quoting a cap of zero', () => {
     const { report: peopleReport, demand } = people();
     render(
-      <TownsfolkPanel report={peopleReport} demand={demand} tourism={report({ sandbox: true, cap: 0 })} onClose={vi.fn()} />,
+      <TownsfolkPanel report={peopleReport} commuteMinutes={peopleReport.commuteMinutes} demand={demand} tourism={report({ sandbox: true, cap: 0 })} onClose={vi.fn()} />,
     );
     fireEvent.click(screen.getByTestId('townsfolk-tab-tourism'));
     expect(screen.getByTestId('tourism-sandbox')).toBeTruthy();
@@ -145,7 +145,7 @@ describe('the Tourism tab', () => {
     const { report: peopleReport, demand } = people();
     render(
       <TownsfolkPanel
-        report={peopleReport}
+        report={peopleReport} commuteMinutes={peopleReport.commuteMinutes}
         demand={demand}
         tourism={report({ disasterDaysLeft: 5 })}
         onClose={vi.fn()}

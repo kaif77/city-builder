@@ -83,6 +83,12 @@ export function sanitizeTutorial(raw: unknown): TutorialState {
   return { signals: sanitizeSignals(item.signals), hidden: item.hidden === true };
 }
 
+/** "Skip this step": the step counts as done, and only this step (play-test 4). */
+export function skipStep(state: TutorialState, step: TutorialStep): TutorialState {
+  const signals = new Set<TutorialSignal>([...state.signals, ...step.signals]);
+  return { ...state, signals: TUTORIAL_SIGNALS.filter((signal) => signals.has(signal)) };
+}
+
 export function stepDone(step: TutorialStep, signals: ReadonlySet<string>): boolean {
   return step.signals.every((signal) => signals.has(signal));
 }

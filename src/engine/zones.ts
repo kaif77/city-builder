@@ -78,6 +78,21 @@ export function zoneUnlock(typeId: string, densityId: string): number {
   return zoneType(typeId)?.unlocks[densityId] ?? 0;
 }
 
+/** Residents needed before this type may be painted at all: its easiest density decides. */
+export function zoneTypeUnlock(typeId: string): number {
+  return Math.min(...ZONE_DENSITIES.map((density) => zoneUnlock(typeId, density.id)));
+}
+
+/**
+ * The density to use when the player picks a type: the one in hand when it is open for that type,
+ * else the densest one that is. So "high" in hand never makes an open type look locked.
+ */
+export function openDensity(typeId: string, wantedId: string, residents: number): string {
+  if (residents >= zoneUnlock(typeId, wantedId)) return wantedId;
+  const open = ZONE_DENSITIES.filter((density) => residents >= zoneUnlock(typeId, density.id));
+  return open[open.length - 1]?.id ?? wantedId;
+}
+
 /**
  * How far a cell is from the nearest road frontage, in cells, counting a road tile as 0.
  * A square (Chebyshev) measure, so a block is zoned as deep as it is wide: 4 rows behind
@@ -138,6 +153,10 @@ export interface ZonePlan {
   skipped: number;
   /** Cells that already carry exactly this type and density (nothing to write). */
   already: number;
+  /** Tiles left out because they are too far from a road, too steep or wet. */
+  leftOut?: number;
+  /** Buildings under the brush that keep standing on ground whose zone this stroke changes. */
+  standing: number;
   cost: number;
   allowed: boolean;
   reasonKey: string | null;
@@ -205,6 +224,18 @@ export function enclosedBlock(world: TerrainWorld, start: TileCoord): TileCoord[
   return block;
 }
 
+/** Grown buildings on these cells whose own zone is not `value`: a brush never takes them down itself. */
+function standingOn(world: TerrainWorld, cells: TileCoord[], value: number): number {
+  const seen = new Set<string>();
+  for (const cell of cells) {
+    const occupant = world.occupantAt(cell.x, cell.z);
+    if (occupant?.kind !== 'building' || seen.has(occupant.id)) continue;
+    const building = world.buildingById(occupant.id);
+    if (building && building.placedBy !== 'player' && building.zoneValue !== value) seen.add(occupant.id);
+  }
+  return seen.size;
+}
+
 /**
  * The rule for one zone (or de-zone) stroke over an explicit list of cells: a rectangle, a
  * freehand trail or a whole block. The reason is read from the cell under the pointer, so a red
@@ -227,6 +258,7 @@ export function planZoneCells(
     cells: [],
     skipped: 0,
     already: 0,
+    standing: 0,
     cost: 0,
     allowed: false,
     reasonKey: null,
@@ -237,7 +269,7 @@ export function planZoneCells(
   if (tool === 'dezone') {
     const cells = tiles.filter((cell) => world.zoneValueAt(cell.x, cell.z) !== 0);
     if (cells.length === 0) return { ...base, tiles, reasonKey: 'msg.zoning.nothing' };
-    return { ...base, tiles, cells, allowed: true };
+    return { ...base, tiles, cells, standing: standingOn(world, cells, 0), allowed: true };
   }
 
   const picked = zoneAtValue(value);
@@ -248,13 +280,6 @@ export function planZoneCells(
     return { ...base, tiles, reasonKey: 'msg.lock.population', reasonVars: { n: unlock } };
   }
 
-  // The pointer cell decides the colour of the square: water, a slope or a missing frontage
-  // there refuses the whole stroke with one clear reason.
-  let reasonKey: string | null = null;
-  if (world.isWater(pointer.x, pointer.z)) reasonKey = 'msg.zoning.water';
-  else if (world.slopePercent(pointer.x, pointer.z) > ZONE_RULES.maxSlopePercent) reasonKey = 'msg.zoning.tooSteep';
-  else if (!hasFrontage(world, pointer.x, pointer.z)) reasonKey = 'msg.zoning.noRoad';
-
   const paintable = (cell: TileCoord) =>
     !world.isWater(cell.x, cell.z) &&
     world.slopePercent(cell.x, cell.z) <= ZONE_RULES.maxSlopePercent &&
@@ -262,15 +287,24 @@ export function planZoneCells(
     hasFrontage(world, cell.x, cell.z) &&
     world.zoneValueAt(cell.x, cell.z) !== value;
 
-  const cells = reasonKey ? [] : tiles.filter(paintable);
+  // Whatever can be painted is painted (play-test findings 24 and 58): one corner too far from a road no
+  // longer refuses the whole box. Only when nothing at all fits does the tile under the pointer say why.
+  const cells = tiles.filter(paintable);
   const skipped = tiles.filter((cell) => zoneOccupied(world, cell.x, cell.z)).length;
   const already = tiles.filter((cell) => world.zoneValueAt(cell.x, cell.z) === value).length;
   // Painting the same zone over itself changes nothing, so the square stays green and the
   // label says so rather than calling a legal spot "nothing to zone" (found while playing).
-  const alreadyZoned = !reasonKey && cells.length === 0 && already === tiles.length;
-  if (!reasonKey && cells.length === 0 && !alreadyZoned) reasonKey = 'msg.zoning.nothing';
+  let reasonKey: string | null = null;
+  const alreadyZoned = cells.length === 0 && already === tiles.length;
+  if (cells.length === 0 && !alreadyZoned) {
+    if (world.isWater(pointer.x, pointer.z)) reasonKey = 'msg.zoning.water';
+    else if (world.slopePercent(pointer.x, pointer.z) > ZONE_RULES.maxSlopePercent) reasonKey = 'msg.zoning.tooSteep';
+    else if (!hasFrontage(world, pointer.x, pointer.z)) reasonKey = 'msg.zoning.noRoad';
+    else reasonKey = 'msg.zoning.nothing';
+  }
+  const leftOut = tiles.length - cells.length - skipped - already;
   const cost = Math.round(cells.length * ZONE_RULES.costPerCell);
-  return { ...base, tiles, cells, skipped, already, cost, allowed: !reasonKey, reasonKey };
+  return { ...base, tiles, cells, skipped, already, leftOut, standing: standingOn(world, cells, value), cost, allowed: !reasonKey, reasonKey };
 }
 
 /** Rectangle brush: the cells between where the drag began and the pointer. */
@@ -303,6 +337,7 @@ export function planZoneTrail(
       cells: [],
       skipped: 0,
       already: 0,
+      standing: 0,
       cost: 0,
       allowed: false,
       reasonKey: 'msg.place.offMap',
@@ -330,6 +365,7 @@ export function planZoneFill(
     cells: [],
     skipped: 0,
     already: 0,
+    standing: 0,
     cost: 0,
     allowed: false,
     reasonKey,

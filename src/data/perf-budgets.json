@@ -44,6 +44,15 @@
     "tourRouteMs": 2,
     "roadMeshMs": 3000
   },
+  "bigCity": {
+    "_note": "Smooth up to 50,000 residents (owner, 2026-12-28). nightMs is all the sums of one midnight together, pieceMs the longest single piece: the game shows a picture between two pieces. The game itself is about twice as fast as the test runner these two are measured in. The rest is what the browser must reach (scripts/speed/browser.mjs --check).",
+    "residents": 50000,
+    "nightMs": 700,
+    "pieceMs": 200,
+    "fps": 55,
+    "midnightPauseMs": 100,
+    "openSeconds": 5
+  },
   "memory": {
     "watchSeconds": 30,
     "heapLimitMb": 900

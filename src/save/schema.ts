@@ -1,3 +1,8 @@
+import type { BuildersState } from '../engine/buildersState';
+import type { AnimalsState } from '../engine/animals';
+import type { SurprisesState } from '../engine/surprises';
+import type { DecisionState } from '../engine/decisions';
+import type { WearState } from '../engine/wear';
 import savesConfig from '../data/saves.json';
 import { createClock, type ClockState } from '../engine/clock';
 import type { SavedRoadNetwork } from '../engine/roadGraph';
@@ -10,6 +15,8 @@ import type { SavedDeathcare } from '../engine/deathcare';
 import { defaultCredit } from '../engine/loans';
 import type { ChronicleState } from '../engine/chronicle';
 import type { FeedState } from '../engine/feed';
+import type { Demand } from '../engine/buildings';
+import type { NeedRecord } from '../engine/cityNeeds';
 import type { WeatherState } from '../engine/weather';
 import type { TourismState } from '../engine/tourism';
 import { seedProgression, type ProgressionState } from '../engine/progression';
@@ -46,6 +53,8 @@ export interface SaveMeta {
   difficulty?: DifficultyId;
   /** The year the city starts in (Phase 14; absent before it). */
   startYear?: number;
+  /** Days of the calendar before Day 1 (seasons-weather §22; absent in cities that began on 1 January). */
+  calendarOffset?: number;
 }
 
 /**
@@ -205,6 +214,22 @@ export interface SaveData {
   tourism: TourismState | null;
   /** The run of low-approval months the failure ladder has counted (game-modes.md §19). */
   approvalRun: number;
+  /** The demand bars as they stood; null or missing starts them from the formula (play-test 20k). */
+  demandNow?: Demand | null;
+  /** What people have been missing and for how long (city-needs.md); missing starts every need at its first step. */
+  needs?: NeedRecord[];
+  /** Days counted by growing-care.md; missing starts the count today. */
+  careDays?: number;
+  /** Automatic repair (utility-wear.md); missing means off. Each plant keeps its own `wear`. */
+  wear?: WearState;
+  /** City decisions (city-decisions.md); missing starts with none. */
+  decisions?: DecisionState;
+  /** The city cat and the goat (cat-and-goat.md); missing starts without a name. */
+  animals?: AnimalsState;
+  /** Running jokes (surprises.md); missing starts them. */
+  surprises?: SurprisesState;
+  /** Builder teams (builder-teams.md); missing starts them, with every site already begun left to finish. */
+  builders?: BuildersState;
   preferences: { language: string };
 }
 

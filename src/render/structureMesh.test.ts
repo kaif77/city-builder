@@ -46,6 +46,33 @@ describe('bridge art (C-2.4)', () => {
     expect(overWater.some((v) => v.y > deck + STRUCTURE_ART.railingHeightMeters - 0.1)).toBe(true);
   });
 
+  it('has a whole railing on both sides, seen from the road and from outside', () => {
+    const world = flatWorld({ size: 32 });
+    build(world, planRoadShape(world, 'street', { x: 2, z: 10 }, { x: 20, z: 10 }, level(5.4)));
+    const mesh = buildRoadMesh(world);
+    const all = vertices(mesh, world);
+    const deck = Math.max(...all.filter((v) => Math.abs(v.x - 100) < 4 && Math.abs(v.z - 84) < 1).map((v) => v.y));
+    /** Which ways a wall at this spot of a street's edge can be seen from. */
+    const facings = (x: number, y: number, z: number) => {
+      const seen = new Set<number>();
+      for (let t = 0; t < mesh.indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => all[mesh.indices[t + k]]);
+        if ([a, b, c].some((v) => Math.abs(v.z - z) > 0.01)) continue;
+        const area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if (Math.abs(area) < 1e-9) continue;
+        const u = ((x - a.x) * (c.y - a.y) - (y - a.y) * (c.x - a.x)) / area;
+        const v = ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / area;
+        if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) seen.add(Math.sign(area));
+      }
+      return seen.size;
+    };
+    for (const z of [80, 88]) {
+      for (let x = 60; x < 120; x += 1.3) {
+        for (const part of [0.3, 0.7]) expect(facings(x, deck + STRUCTURE_ART.railingHeightMeters * part, z), `${x} ${z}`).toBe(2);
+      }
+    }
+  });
+
   it('stands piers under a bridge deck, down at the river bed', () => {
     // A boulevard may span 96 m, so nine water cells (72 m) are a bridge rather than a refusal.
     const world = flatWorld({ size: 48, water: Array.from({ length: 9 }, (_, i) => ({ x: 8 + i, z: 12 })) });

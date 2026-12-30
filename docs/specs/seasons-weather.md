@@ -6,7 +6,9 @@ Status: approved 2026-11-19 (owner: all recommended) · Phase: 15B · Owner sign
 Seasons and weather change how the city looks and slightly how it works: solar and wind output, demand, pollution and tourism.
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not built yet:** a real date, a 5-day forecast with a warning, a calendar, snow spells, and a start on 1 March. Rules: `docs/DECISIONS.md`, "Seasons you can plan for".
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** Snow is said a day before, with the power it will need.
+- **Built 2026-12-29 (unreviewed):** a real date, a 5-day forecast with a warning, a calendar, snow spells, and a start on 1 March. Rules: §22.
 - Seasons by month on the game calendar (approved); weather states clear, cloudy, rain, snow, fog, storm; random with a weather table per map climate (cold / temperate / tropical, from a small table; custom maps temperate); option "changes on its own".
 - Effects (`weather.json`): solar × (clear 1.0, cloudy 0.5, rain 0.3, snow 0.2); wind × (calm 0.6 … storm 1.4); rain halves air pollution; snow slows traffic 20 %; fog −10 % tourism.
 - Effects are **on by default** (approved); a settings toggle switches to cosmetic only (visuals without effects).
@@ -102,6 +104,30 @@ Spring → Summer → Autumn → Winter; weather transitions every 6–24 game h
 
 ## 21. Combinations & conversions
 Weather × season gives visual combos (snow only in winter).
+
+## 22. Seasons you can plan for (approved by the owner's prompt of 2026-12-29, numbers to confirm)
+
+Built from the design of 2026-12-28 in `docs/DECISIONS.md`. Where it differs from an older section above, this section wins.
+All numbers are PROPOSED and stand in `src/data/weather.json`.
+
+| Aspect | Rule |
+|---|---|
+| Purpose | The player sees winter coming and can get ready. |
+| Date | Months have their real length, no leap years. A new city's Day 1 is 1 March; the save keeps `meta.calendarOffset` (59). A city without it counts from 1 January, as before. Day numbers, loans, goals and billing months still count from Day 1. |
+| Snow | Never rolled. Each winter has spells of 2 to 4 days: 3 or 4 on a temperate map, 5 or 6 on a cold one, none on a tropical one, at least a day apart, planned from the city's own `spellSeed`. |
+| Forecast | 5 days. Days 1 to 3 always come true unless the player changes the weather by hand. Days 4 and 5 say "likely" and are wrong 15 % and 25 % of the time. Skipped days are worked out one by one, so a shown forecast still comes true. |
+| Warning | If the plants cannot serve one of the 3 certain days, the city warning says which weather, in how many days, and how many MW to add, with a button to Utilities. A "likely" day never warns. Every plant takes 1 day to build, so there is time. With enough power, one message 2 days before snow says how much more is needed and how much is spare. |
+| Seasons | Spring: rain weighs 2×. Summer: clear 1.5×, no fog, solar and visitors +10 %. Autumn: storms 2×, fog 3×. Winter: snow spells, solar −15 %. |
+| Different cities | Every new city gets a random weather seed. The Daily Challenge uses its date's seed, the same for everyone. |
+| Controls | The date in the top bar opens the calendar: today, the 12 months in season colours, 5 days with what each means here, and what is coming (next season, last loan payments, the day the cemeteries fill, a scenario deadline). |
+| Validation, edge cases | Weather held by the player: no forecast, the panel says why. Effects off: "only a look", no warning. A crematorium hides the cemetery date, because its share cannot be known. |
+| Feedback | The season shows as a colour beside the date and in words; each kind of weather has its own drawing and its name. No flashing, no new sound. |
+| Modes | The same in all modes. Sandbox has no money rows, because it has no loans. |
+| Saving | `weather.spellSeed`, `meta.calendarOffset`, both optional; older saves get a plan from their own seed on their next day. |
+| Undo, combinations | Not applicable. Weather × season as in the table. |
+| Performance | Worked out only while the panel is open and once a day; five short sums. |
+| Platforms, accessibility | Fits 375 px; the panel scrolls; everything is text as well as colour. |
+| Tests | `calendar.test.ts`, `weather.test.ts`, `CalendarPanel.test.tsx`, `approved-designs.spec.ts` ("seasons you can plan for"). |
 
 ## Out of scope
 Climate change, floods from rain (see disasters).

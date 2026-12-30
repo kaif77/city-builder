@@ -40,6 +40,8 @@ export interface NewCityConfig {
   mode: ModeId;
   difficulty: DifficultyId;
   startYear: number;
+  /** False when the city starts without builder teams (builder-teams.md §9). */
+  builders?: boolean;
   /** Set when the city starts a campaign or challenge; absent in free play. */
   scenario?: ScenarioChoice;
   /** The Daily Challenge's UTC date, when that is what is being started. */
@@ -332,6 +334,7 @@ export function toNewCityConfig(state: WizardState): NewCityConfig {
     mode: state.mode,
     difficulty: state.difficulty,
     startYear: clampStartYear(state.startYear),
+    ...(state.builders === false ? { builders: false } : {}),
     ...(state.scenario ? { scenario: state.scenario } : {}),
     ...(state.dailyDate ? { dailyDate: state.dailyDate } : {}),
     ...(state.customMap ? { customMap: state.customMap } : {}),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../data/balance.json';
 import { ADVISOR_IDS, ADVISORS, advisorMood, advisorReports, visibleAdvisors, worriedAdvisors } from './advisors';
+import { budgetForecast } from './budget';
 import { persona } from './feed';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
@@ -87,6 +88,16 @@ describe('each advisor’s own number', () => {
     // The treasury below zero is the angry line, whatever the day's net.
     world.treasury = ADVISORS.money.angryTreasuryBelow - 1;
     expect(advisorReports(world).find((entry) => entry.id === 'money')!.mood).toBe('angry');
+  });
+
+  it('money stays calm while nobody lives here yet, whatever the upkeep (play-test 2)', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    world.population = 0;
+    // A plant costs its upkeep from the first night, so the forecast is a loss.
+    world.utilities = [{ id: 'u1', cardId: 'coalPlant', categoryId: 'power', nameKey: '', x0: 8, z0: 8, x1: 9, z1: 9, cells: [{ x: 8, z: 8 }], state: 'running', daysLeft: 0, builtDay: 1, paid: 0, stored: 0 }];
+    expect(budgetForecast(world).net).toBeLessThan(0);
+    const row = advisorReports(world).find((entry) => entry.id === 'money')!;
+    expect([row.mood, row.lineKey]).toEqual(['calm', 'advisor.money.starting']);
   });
 
   it('utilities counts the places missing a utility', () => {

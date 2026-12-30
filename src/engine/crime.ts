@@ -1,3 +1,5 @@
+import { decisionFactor } from './decisionEffects';
+import type { Sentence } from './lotReason';
 import crimeData from '../data/crime.json';
 import { cityCoverage } from './services';
 import type { TerrainWorld } from './world';
@@ -116,6 +118,8 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
 
   // Where each cell's crime wants to settle today. Only places with people push a cell up.
   const target = new Float32Array(res * res);
+  // What the police watch these days (city-decisions.md).
+  const focus: Record<string, number> = { homes: decisionFactor(world, 'crimeHomes'), shops: decisionFactor(world, 'crimeShops'), industry: decisionFactor(world, 'crimeIndustry') };
   for (const building of world.buildings) {
     if (building.state === 'abandoned') {
       // P-7.3: an abandoned building is its own source of crime (the weight has been waiting in
@@ -146,7 +150,7 @@ export function advanceCrimeDays(world: TerrainWorld, days = 1): boolean {
     ) {
       points *= 1 - CRIME.watch.cut / 100;
     }
-    points = clamp(points * tough, 0, 100);
+    points = clamp(points * tough * (focus[building.typeId] ?? 1), 0, 100);
     const x = (building.x0 + building.x1 + 1) / 2;
     const z = (building.z0 + building.z1 + 1) / 2;
     const index = cellOf(world, x, z);
@@ -204,7 +208,7 @@ export function crimeReport(world: TerrainWorld): CrimeReport {
   let homes = 0;
   let homesInHighCrime = 0;
   for (const building of places) {
-    const people = building.residents + building.jobs;
+    const people = building.residents;
     const crime = crimeOfBuilding(world, building.x0, building.x1, building.z0, building.z1);
     if (building.typeId === 'homes') {
       homes += 1;
@@ -281,4 +285,12 @@ export function applySavedCrime(world: TerrainWorld, saved: unknown): void {
     world.crimeGrid[index] = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   }
   world.touchCrime();
+}
+
+/** What the Police panel says about work: it is already one of the three causes, only nobody was told (growing-care.md). */
+export function crimeNotes(world: TerrainWorld): Sentence[] {
+  const { residents, unemployment } = crimeSources(world);
+  const percent = Math.round(unemployment * 100);
+  if (world.meta.mode === 'sandbox' || residents === 0 || percent < 5) return [];
+  return [{ key: 'care.crime', vars: { percent, points: Math.round(unemployment * CRIME.weights.unemployment) } }];
 }

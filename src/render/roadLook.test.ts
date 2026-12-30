@@ -86,17 +86,15 @@ describe('the paint each road type gets comes from its own data', () => {
   it('gives a four-lane road one line per pair of lanes', () => {
     const lines = markingLines(roadType('fourLane')!, 8);
     expect(lines.filter((line) => line.kind === 'edge')).toHaveLength(2);
-    expect(lines.filter((line) => line.kind === 'dash')).toHaveLength(3);
-    // Evenly spread across the whole 16 m band: -4 m, 0 and +4 m.
-    expect(lines.filter((line) => line.kind === 'dash').map((line) => Math.round(line.offsetMeters))).toEqual([-4, 0, 4]);
+    // Evenly spread across the whole 16 m band, and a solid line between the two directions.
+    expect(lines.filter((line) => line.kind === 'dash').map((line) => Math.round(line.offsetMeters))).toEqual([-4, 4]);
+    expect(lines.filter((line) => line.kind === 'solid').map((line) => line.offsetMeters)).toEqual([0]);
   });
 
-  it('draws a median band where the type has a median, and a footpath where it has a sidewalk', () => {
+  it('draws a median where the type has one', () => {
     const boulevard = markingLines(roadType('boulevard')!, 8);
     expect(boulevard.filter((line) => line.kind === 'median')).toHaveLength(1);
     expect(boulevard.find((line) => line.kind === 'median')!.widthMeters).toBe(ROAD_LOOK.markings.medianWidthMeters);
-    const main = markingLines(roadType('mainStreet')!, 4);
-    expect(main.filter((line) => line.kind === 'walk')).toHaveLength(2);
   });
 
   it('gives a walking street no paint, and every road type two edge lines', () => {

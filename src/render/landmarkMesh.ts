@@ -2,7 +2,8 @@ import { landmarkCard, type LandmarkRecord } from '../engine/landmarks';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
 import { appendCardModel } from './cardModel';
-import { box, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
+import { BUILDERS, notBegun, projectStage } from '../engine/builders';
+import { box, drawSite, drawWaiting, emptyBuffers, rgbOf, toMesh, type Buffers, type Rgb } from './utilityMesh';
 
 /**
  * Phase 13B art: the five landmarks. Each card draws its approved American Hometown model
@@ -19,9 +20,39 @@ const GRASS = rgbOf('#5f8a45');
 const NIGHT_GLOW = rgbOf('#e5c05a');
 const METAL = rgbOf('#8d8f93');
 
+/** A big project: its own walls, as high as the work has come, inside a scaffold. */
+function drawProject(world: TerrainWorld, buffers: Buffers, half: number, record: LandmarkRecord, stage: number) {
+  const ground = world.cellHeight(record.x0, record.z0);
+  if (notBegun(world, record.id)) return drawWaiting(buffers, half, record, ground);
+  const whole = emptyBuffers();
+  drawLandmark(world, whole, half, { ...record, left: undefined, by: undefined });
+  let top = ground + 1;
+  for (let at = 1; at < whole.positions.length; at += 3) top = Math.max(top, whole.positions[at]);
+  const share = stage / BUILDERS.project.stages;
+  const cut = ground + (top - ground) * share + 0.25;
+  const from = buffers.positions.length / 3;
+  for (let at = 0; at < whole.positions.length; at += 1) buffers.positions.push(at % 3 === 1 ? Math.min(cut, whole.positions[at]) : whole.positions[at]);
+  for (const value of whole.normals) buffers.normals.push(value);
+  for (const value of whole.colors) buffers.colors.push(value);
+  for (const index of whole.indices) buffers.indices.push(index + from);
+  drawSite(buffers, half, record, ground, 0, Math.min(top - ground, (top - ground) * share + 3), STONE);
+}
+
+/** The plaque with the builders' names stands at the corner of what they built. */
+function drawPlaque(world: TerrainWorld, buffers: Buffers, half: number, record: LandmarkRecord) {
+  const ground = world.cellHeight(record.x1, record.z1);
+  const x = record.x1 + 0.8;
+  const z = record.z1 + 0.86;
+  box(buffers, half, x, z, x + 0.14, z + 0.08, ground, ground + 1.1, STONE);
+  box(buffers, half, x + 0.01, z + 0.08, x + 0.13, z + 0.09, ground + 0.45, ground + 1, NIGHT_GLOW);
+}
+
 function drawLandmark(world: TerrainWorld, buffers: Buffers, half: number, record: LandmarkRecord) {
   const card = landmarkCard(record.cardId);
   if (!card) return;
+  const stage = projectStage(record);
+  if (stage !== null) return drawProject(world, buffers, half, record, stage);
+  if (record.by && record.by.length > 0) drawPlaque(world, buffers, half, record);
   const ground = world.cellHeight(record.x0, record.z0);
   // The approved model, where the card has one, replaces the simple shapes below (kept as fallback).
   if (appendCardModel(buffers, world, half, record.cardId, record, ground)) return;

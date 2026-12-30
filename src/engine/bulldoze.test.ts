@@ -64,6 +64,8 @@ describe('what a bulldozer click removes (bulldoze-undo.md §2, §19)', () => {
 
   it('a landmark asks first, pays half later, and can be built again', () => {
     const world = paidWorld();
+    // Without builder teams a landmark stands at once; as a big project it is tested in buildersChoices.test.ts.
+    world.builders.on = false;
     const card = LANDMARK_CARDS[0];
     const plan = planLandmark(world, card.id, { x: 12, z: 12 }, RICH);
     new CommandBus().execute(landmarkCommand(world, plan!, 1)!);

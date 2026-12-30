@@ -1,3 +1,5 @@
+import { TREE_HEIGHT, type Plant } from './nature';
+import { waitsForTeam } from '../engine/builders';
 import { buildingWrongZone, constructionDaysForSize, type BuildingRecord } from '../engine/buildings';
 import { modelForCard, placedCard } from '../engine/placedBuildings';
 import { styleLook } from '../engine/styles';
@@ -16,6 +18,7 @@ import { dressLevel } from './levelLook';
 import { PLOT_EDGE, type HomeColour, type HomePart, type HomeShape } from './plotParts';
 import type { MeshData } from './terrainMesh';
 import { modelInfo, type ModelItem } from './cityModels';
+import { parkedCar, type ParkedCar } from './vehicleFleet';
 import { modelPaint, plotGrounds, plotOf, type ZonePiece } from './zoneModels';
 import { appendBakedGlow, appendBakedModel, bakedModel, rgbOf, yawFor, type MotionSink } from './buildingModels';
 
@@ -71,6 +74,10 @@ interface Buffers {
   colors: number[];
   indices: number[];
   motion?: MotionSink;
+  /** Garden trees, which the scene draws together with the woods (`nature.ts`). */
+  plants?: Plant[];
+  /** Cars in the car parks, which the scene draws like the ones in the streets (`vehicleFleet.ts`). */
+  cars?: ParkedCar[];
 }
 
 function pushTriangle(buffers: Buffers, a: number[], b: number[], c: number[], rgb: readonly [number, number, number]) {
@@ -322,10 +329,6 @@ const HOME_COLOURS = {
   glass: rgbOf('#5d7f92'),
   steel: rgbOf('#9aa1a6'),
   dark: rgbOf('#5c5d5f'),
-  carRed: rgbOf('#a8433a'),
-  carBlue: rgbOf('#3f6788'),
-  carCream: rgbOf('#ddd2b4'),
-  carGreen: rgbOf('#4f6f56'),
 } as const;
 /** On ground steeper than this across the plot the yard is left out: fences would hang in the air. */
 const YARD_MAX_DROP = 1.2;
@@ -392,6 +395,9 @@ function turned(front: string | null, x: number, z: number): [number, number] {
   return [x, z];
 }
 
+/** From this height on (metres) a round or pointed plant in a garden is a tree and not a shrub. */
+const GARDEN_TREE = 2;
+
 /** Draw a grown building's parts. `low` is the lowest ground under the plot, for the foundation and the yard. */
 function pushHome(
   buffers: Buffers,
@@ -419,13 +425,20 @@ function pushHome(
     const d = sideways ? part.w : part.d;
     const rgb = colours[part.colour];
     const ground = part.yard ? world.surfaceHeightAt(Math.floor((x + at.half) / CELL_METERS), Math.floor((z + at.half) / CELL_METERS)) : at.base;
-    if (part.kind === 'walls') pushWalls(buffers, x, ground + part.y, z, w, part.h, d, rgb);
+    if (part.kind === 'car') {
+      const [dx, dz] = turned(front, 0, 1);
+      buffers.cars?.push(parkedCar(x, ground + part.y, z, Math.atan2(dx, dz)));
+    } else if (part.kind === 'walls') pushWalls(buffers, x, ground + part.y, z, w, part.h, d, rgb);
     else if (part.kind === 'box') {
       // Yard pieces go a little into the ground, so gentle slopes show no gap.
       const sink = part.yard ? 0.3 : 0;
       pushBox(buffers, x, ground + part.y - sink, z, w, part.h + sink, d, rgb);
     } else if (part.kind === 'drum') pushDrum(buffers, x, ground + part.y, z, part.w, part.h, rgb);
-    else pushPlant(buffers, x, ground + part.y, z, part.w, part.h, part.kind === 'cone', rgb);
+    else if (buffers.plants && part.yard && part.h > GARDEN_TREE) {
+      const tall = part.y + part.h;
+      const seed = Math.round(x * 7 + z * 13 + 1e5);
+      buffers.plants.push({ kind: part.kind === 'cone' ? 'pine' : seed % 3 ? 'broad' : 'slim', x, y: ground, z, size: (tall * 1.25) / TREE_HEIGHT, seed });
+    } else pushPlant(buffers, x, ground + part.y, z, part.w, part.h, part.kind === 'cone', rgb);
   }
 }
 
@@ -437,6 +450,8 @@ interface HomeChunk {
   colors: Float32Array;
   indices: Uint32Array;
   facade: Float32Array;
+  plants: Plant[];
+  cars: ParkedCar[];
 }
 const homeChunks = new WeakMap<BuildingRecord, HomeChunk>();
 
@@ -451,7 +466,7 @@ function facadeOf(buffers: Buffers): Float32Array {
 function homeChunk(building: BuildingRecord, key: string, draw: (buffers: Buffers) => void): HomeChunk {
   const kept = homeChunks.get(building);
   if (kept?.key === key) return kept;
-  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], facades: [] };
+  const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], facades: [], plants: [], cars: [] };
   draw(buffers);
   const chunk: HomeChunk = {
     key,
@@ -460,6 +475,8 @@ function homeChunk(building: BuildingRecord, key: string, draw: (buffers: Buffer
     colors: new Float32Array(buffers.colors),
     indices: new Uint32Array(buffers.indices),
     facade: facadeOf(buffers),
+    plants: buffers.plants!,
+    cars: buffers.cars!,
   };
   homeChunks.set(building, chunk);
   return chunk;
@@ -514,6 +531,8 @@ export function buildBuildingMesh(
   motion?: MotionSink,
   dark: ReadonlySet<string> = new Set(),
   models: ModelItem[] = [],
+  plants: Plant[] = [],
+  cars: ParkedCar[] = [],
 ): MeshData {
   const buffers: Buffers = { positions: [], normals: [], colors: [], indices: [], motion, facades: [] };
   const half = (world.size * world.cellMeters) / 2;
@@ -564,6 +583,12 @@ export function buildBuildingMesh(
           })
         : [{ x: cx, z: cz, w: width, h: height, d: depth }];
       const stage = siteStage(building);
+      if (waitsForTeam(world, building.id)) {
+        // Nobody works here yet: bare ground and the four corner posts of a fence.
+        pushBox(buffers, cx, base - 0.3, cz, width + 0.8, 0.5, depth + 0.8, SCAFFOLD_DARK);
+        pushScaffold(buffers, cx, base + 0.2, cz, width + 0.6, 1.4, depth + 0.6);
+        continue;
+      }
       for (const site of sites) {
         pushBox(buffers, site.x, base - 0.3, site.z, site.w + 0.8, 0.5, site.d + 0.8, SCAFFOLD_DARK);
         pushScaffold(buffers, site.x, base + 0.2, site.z, site.w + 0.6, site.h * 0.75, site.d + 0.6);
@@ -701,6 +726,8 @@ export function buildBuildingMesh(
   mesh.colors.set(buffers.colors);
   mesh.indices.set(buffers.indices);
   for (const home of homes) {
+    plants.push(...home.plants);
+    cars.push(...home.cars);
     mesh.facade.set(home.facade, corners * 2);
     mesh.positions.set(home.positions, corners * 3);
     mesh.normals.set(home.normals, corners * 3);

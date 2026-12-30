@@ -58,7 +58,7 @@ Applies to placed buildings; grown buildings are validated by [zoning](zoning.md
 Category buttons (Housing `Y`, Shops `U`, Offices `O`, Industry `J`); card panel with filters (Stretchable / Ready-made / Auto); placement bar: shape presets (rectangle, L, U, ring, T), floors −/+, variant ◀ ▶, front rotate, Grid/Free toggle. Inspector on click: Manage tab (stats, badges, upgrade, switch off for services, bulldoze, Show/Orbit/Walk) and Building tab (Stretch, One more, Move).
 
 ## 6. Feedback
-**Approved 2026-12-28, not built yet:** buildings react when they go up, level up or lose power. Rules: `docs/DECISIONS.md`, "Animations that tell you something".
+**Built 2026-12-29 (`life-animations.md`):** buildings react when they go up, level up or lose power. Rules: `docs/DECISIONS.md`, "Animations that tell you something".
 
 Ghost with footprint; scaffold and crane during construction; pop-bounce on completion with a dust puff and a ribbon post in the feed; green up-arrow pin when an upgrade is available; warning icons (no power ⚡, no water 💧, no sewage) above buildings; smoke for abandoned.
 
@@ -151,7 +151,7 @@ Waiting ─▶ Constructing ─▶ Built L1 ─▶ … ─▶ Built L5
 | --- | --- | --- | --- | --- |
 | Waiting | Constructing | road + power + water + demand | missing need | Placed: cost paid at placement |
 | Constructing | Paused | power/water lost | — | — |
-| Constructing | Built L1 | time elapsed | paused | Residents/workers move in over 1 day |
+| Constructing | Built L1 | time elapsed | paused | Residents/workers move in over 1 day; medium homes 2 days, high-density homes 4 days (2026-12-28) |
 | Built Ln | Built Ln+1 | requirements met for 3 days, or bought | unhappy, money | Capacity rises; tax rises |
 | Built Ln | Built Ln−1 | requirement lost for 14 days (downgrade) | — | Extra residents move out |
 | Built | Declining | a need unmet 7 days | — | Happiness falls; some leave |

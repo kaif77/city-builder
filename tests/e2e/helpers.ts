@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 export interface CityOptions {
+  /** Leave the clock as a new city has it: standing still until something is built. */
+  waiting?: boolean;
   map?: string;
   mode?: 'sandbox' | 'classic' | 'tough';
   name?: string;
@@ -30,6 +32,8 @@ export async function startCity(page: Page, options: CityOptions = {}) {
   await page.getByTestId('wizard-build').click();
   await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
+  // A new city waits for its first building (play-test 1). These tests are about a running city, unless they say so.
+  if (!options.waiting) await page.getByTestId('speed-1').click();
   // Let the first frames draw the chunks.
   await page.waitForFunction(() => Boolean((window as unknown as { __terra?: unknown }).__terra));
   // Record the city's own roads (C-2.6: a new city starts with one from the map's entrance), so a
@@ -121,4 +125,23 @@ export async function unfoldPanel(page: Page) {
   if ((await page.locator('[data-testid="tool-panel"].folded').count()) > 0) await page.getByTestId('panel-fold').click();
   const list = page.locator('[data-testid="service-list-toggle"][aria-expanded="false"]');
   if ((await list.count()) > 0) await list.click();
+}
+
+/** Close the message on screen: news waits behind it, and while the game is paused its reading time stands still. */
+export async function closeToast(page: Page) {
+  const close = page.getByTestId('toast-close');
+  if (await close.isVisible()) await close.click({ timeout: 2000 }).catch(() => {});
+}
+
+/** The kinds of the signs that stand over buildings, plants and roads now (building-signs.md). */
+export async function signKinds(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __terra: { supplyPins: () => Array<{ kind: string }> } }).__terra.supplyPins().map((pin) => pin.kind));
+}
+
+/** Put away the words that stand over buildings, as a player does who wants to click what is behind them. */
+export async function closeWords(page: Page) {
+  for (let i = 0; i < 12 && (await page.getByTestId('sign-close').count()) > 0; i += 1) {
+    await page.getByTestId('sign-close').first().click({ timeout: 1000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
 }

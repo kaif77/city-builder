@@ -4,6 +4,7 @@
     "repeatNewsDays": 10,
     "guideFoldsAt": 500,
     "nowOpenSeconds": 14,
+    "warningReturnDays": { "_note": "Play-test 20k (126): a warning the player closed comes back after this many game days while its cause is still there.", "now": 2, "soon": 10 },
     "currencySymbol": "◉",
     "startYear": 1950,
     "defaultMapSize": 128
@@ -20,6 +21,12 @@
     "pauseInMenus": true,
     "daysPerYear": 365
   },
+  "performance": {
+    "_note": "From this many residents the work of midnight is spread over several screen updates, so the picture never stands still for long. The day itself comes out the same.",
+    "spreadNightFrom": 2000,
+    "_rebuildEveryMs": "In a city above spreadNightFrom people, buildings that finish by themselves are drawn at most this often (milliseconds). What the player builds shows at once.",
+    "rebuildEveryMs": 2000
+  },
   "undo": {
     "maxSteps": 100,
     "restoreResidentsWithinGameHours": 1
@@ -27,18 +34,23 @@
   "demand": {
     "_note": "population-demand.md §2, §4, §9 and §17 (Phase 7, P-7.1). The four bars, 0–100. These numbers replace the Phase 3 stand-in that lived in buildings.json — moved here, not copied, so two formulas cannot disagree. One road cell of travel is one minute of commute (metersPerMinute 8 = one 8 m cell per minute), so the approved 60 minutes is 60 road cells, and a home with no street to its job is unemployed. homes.min is the approved 10 % floor that keeps a new city growing. tradeBase is the trade demand the industry bar rises with; Phase 9 fills it. Every number here is a starting value the owner can tune.",
     "max": 100,
+    "pacePerHour": 3,
+    "_pacePerHour": "Play-test 20k (35, 65, 111): the bars walk to their new place at this many points a game hour instead of jumping. While paused they stand still.",
     "commuteMinutes": 60,
     "metersPerMinute": 8,
     "matchPasses": 12,
     "homes": { "min": 10, "base": 55, "openJobWeight": 6, "unemploymentWeight": 40, "taxWeight": 2, "pollutionWeight": 15 },
-    "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "oversupplyWeight": 30 },
-    "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40 },
-    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40 },
+    "shops": { "base": 15, "perShopJobWeight": 2, "perShopJobCap": 20, "fairPerJob": 5, "oversupplyWeight": 30, "taxWeight": 3 },
+    "industry": { "base": 45, "tradeBase": 0, "unemployedLowWeight": 0.5, "unemployedLowCap": 40, "taxWeight": 3 },
+    "offices": { "base": 10, "educatedUnemployedWeight": 0.6, "educatedUnemployedCap": 40, "newcomerWeight": 0.5, "newcomerMax": 25, "taxWeight": 3 },
+    "_taxWeight": "Play-test 20k (115): demand points lost for every 1 % of tax above the default rate. Homes also pay with approval; shops, offices and industry only pay here, so theirs is higher.",
     "modes": { "tough": -10 }
   },
   "population": {
     "_note": "population-demand.md §2, §19 and §20 (Phase 7, P-7.1). Children are a home's pupils, which education already counts as half its people, so nobody is counted twice; seniorShare is the age mix the aggregate model starts from until the yearly ageing pass lands. Wealth bands read the land-value grid, which arrives in P-7.2, so every home is modest today. jobs.tiers is the §19 job table as data: the first row of a type whose maxLevel reaches the building's level is the education that job asks for.",
     "seniorShare": 0.12,
+    "_newcomers": "Play-test 20k, question 5: some of the adults who move in already finished high school. They take an office job when one is open and any other job when none is, so nobody is out of work because of it; the ones without an office job are the small office demand a young city has.",
+    "schooledNewcomerShare": 0.08,
     "wealth": { "middle": 70, "wellOff": 86 },
     "jobs": {
       "tiers": [
@@ -61,6 +73,9 @@
     "garbageShare": 0.06,
     "maxShare": 0.25,
     "moveSharePerDay": 0.05,
+    "_treated": "Owner, 2026-12-28 (play-test 124): a home covered by a clinic, medical centre or hospital has this share of the illness, before maxShare, and its people get well this many times as fast.",
+    "treatedShare": 0.5,
+    "treatedRecovery": 2,
     "epidemic": 3,
     "leaveAfterDays": 7,
     "leaveShare": 0.1,
@@ -85,8 +100,14 @@
     "layer": { "worstShare": 0.5 }
   },
   "deathcare": {
-    "_note": "deathcare.md §2, §4, §7, §9 and §20. Deaths are a share of the people a year, spread over the days; a cemetery holds its card's 3,000 plots and a crematorium its card's 40 a day. Three days with a body nobody collects costs 15 happiness (approval.md §19). The land-value numbers are PROPOSED and wait for Phase 7's grid. The spec calls the rate population.deathRate; the game keeps it here with the other balance numbers.",
+    "_note": "deathcare.md §2, §4, §7, §9 and §20. Deaths are a share of the people a year, spread over the days; a crematorium takes its card's 40 a day. A cemetery starts with its card's 20 spaces and gains one every spaceEveryDays days (APPROVED 2026-12-28, tune after a play-test); warnAt spaces left it warns. PROPOSED: extending adds extendSpaces for extendCost, at most extendTimes times; a cemetery from an older save gets oldSaveSpare free spaces. Three days with a body nobody collects costs 15 happiness (approval.md §19). The land-value numbers are PROPOSED and wait for Phase 7's grid. The spec calls the rate population.deathRate; the game keeps it here with the other balance numbers.",
     "deathsPerYear": 0.008,
+    "spaceEveryDays": 5,
+    "warnAt": 5,
+    "extendSpaces": 15,
+    "extendCost": 2500,
+    "extendTimes": 3,
+    "oldSaveSpare": 20,
     "uncollectedDays": 3,
     "happinessPenalty": 15,
     "landValue": { "cemetery": -5, "memorialPark": 5 }
@@ -98,6 +119,19 @@
     "decorRadiusMeters": 32,
     "areaMinSide": 2
   },
+  "light": {
+    "_note": "Play-test 20k (14, 68): how bright the map is. sun and sky are the strength of the two lights at noon and at night; a player must be able to read the map and build at any hour. nightBack is the colour round the map at night. wetRoad tints the asphalt in rain: near white keeps the lane markings, darker turns the streets into ink.",
+    "sun": { "day": 2.5, "night": 1.25 },
+    "sky": { "day": 1.15, "night": 1.35 },
+    "nightBack": "#2c4166",
+    "look": {
+      "_note": "Better look, step 1 (2026-12-29). contrast and saturation shape the finished colours by day (0 and 1 change nothing) and fade out at night. corners: soft shade where surfaces meet, on High graphics; metres is how far a wall throws it, strength how dark it gets, and between fadeFrom and fadeTo metres from the camera it fades away.",
+      "contrast": 0.45,
+      "saturation": 1.1,
+      "corners": { "metres": 3.5, "strength": 0.6, "fadeFrom": 450, "fadeTo": 700 }
+    },
+    "wetRoad": { "tint": "#c3ccd4", "roughness": 0.55, "metalness": 0.05 }
+  },
   "landValue": {
     "_note": "land-value.md §2, §4, §8 and §19 (Phase 7, P-7.2). One 0-100 value per cell, worked out once a day from engines that already exist: parks through their own coverage and card values (src/engine/parks.ts), pollution from the Phase 4 grids, crime from the P-6.4 grid, garbage from the utility solve. The park side keeps its own numbers — parks.landValueCap 12, parks.memorialBonus 2.5, parks.decorRadiusMeters 32 — and is never counted twice. base is the value of empty, ordinary land; stackCap is the approved +40 ceiling on everything good; the bands and the max home level are the approved §19 table. decoration is the Phase 13 decoration bonus (taken now, worth nothing until decorations exist), transit and heritage wait for Phases 11 and 13 and are 0. Every number here is a starting value the owner can tune.",
     "base": 30,
@@ -107,6 +141,8 @@
     "maxHomeLevel": { "modest": 2, "middle": 3, "upscale": 4, "elite": 5 },
     "water": { "radiusMeters": 64, "value": 25 },
     "service": { "police": 7, "health": 7, "education": 7 },
+    "_wellServed": "Play-test 20k (129): a building that police, health care, a school and a park all reach is 'very well served' and gets this much on top of stackCap. Base 30 + three services 21 + a park 5 + 21 - the noise of a quiet street about 6 = 71, level 4, without any water. Beside water the view (25) already does this job and the bonus is left out, so level 5 is as hard to reach as before.",
+    "wellServed": 21,
     "decoration": 5,
     "transit": 0,
     "heritage": 0,
@@ -159,6 +195,8 @@
     "labelsHideBelowPx": 900
   },
   "camera": {
+    "glideFade": 7,
+    "glideShare": 0.6,
     "minZoom": 20,
     "maxZoom": 1200,
     "minTilt": 15,
@@ -186,6 +224,8 @@
     "cardMinutes": 240,
     "tickerSeconds": 7,
     "tickerLines": 8,
+    "_tickerHours": "Play-test 20k (64, 88, 116): news that is not a lasting problem leaves the headlines after this many game hours.",
+    "tickerHours": 12,
     "ticker": true,
     "quietSeverity": 2,
     "normalSeverity": 1,
@@ -205,6 +245,8 @@
   },
   "approval": {
     "_note": "P-5.4 (approval.md §2, §19), completed in P-7.5. Approval is the weighted average of building happiness: this base, plus the tax curve (budget.json), plus funding cuts, minus pollution and untreated sewage, clamped 0-100. P-7.5 closes the two placeholders the spec's table gives a range for: land value (0 to +8, read from the P-7.2 grid at the building's own door) and commute (+3 to -10, from the average commute the people model already measures, the Phase 11 traffic refinement still to come). Coverage bonuses and disasters still add nothing. base and pollution.noiseAbove/noiseFull are PROPOSED; landValue and commute are PROPOSED and the owner can tune them.",
+    "_causeFallPoints": "Play-test 20k (95): a line has to lose this many points in a day before a headline names it as the cause of a fall.",
+    "causeFallPoints": 1,
     "base": 50,
     "min": 0,
     "max": 100,

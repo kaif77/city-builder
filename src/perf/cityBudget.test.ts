@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { measureCity, profileCityDay, buildTestCity, CITY_BUDGETS } from '../test/perfCity';
 import { buildRoadMesh } from '../render/roadMesh';
+import perfBudgets from '../data/perf-budgets.json';
+import { buildSpeedCity } from '../test/speedCity';
+import { appDay } from '../test/appDay';
 import { limitFor, withinBudget } from './budget';
 
 /**
@@ -77,4 +80,25 @@ describe('drawing the road network of a big city', () => {
     expect(world.roads.edges.size).toBeGreaterThan(1500);
     expect(result.pass).toBe(true);
   }, 60_000);
+});
+
+/**
+ * "Smooth up to 50,000 residents" (DECISIONS 2026-12-28): every later design adds work to midnight, and this
+ * is where it shows. The best of three days counts, so a busy computer does not fail the test by itself.
+ */
+describe('midnight in a city of 50,000', () => {
+  it.each(['highrise', 'mixed'] as const)('%s: all the sums, and the longest piece, stay inside their budgets', (kind) => {
+    const { residents, nightMs, pieceMs } = perfBudgets.bigCity;
+    const world = buildSpeedCity(residents, kind);
+    expect(world.population).toBeGreaterThanOrEqual(residents);
+    appDay(world, 31);
+    const days = [32, 33, 34].map((day) => appDay(world, day));
+    const totals = days.map((day) => Object.values(day).reduce((sum, ms) => sum + ms, 0));
+    const pieces = days.map((day) => Math.max(...Object.values(day)));
+    const total = Math.min(...totals);
+    const piece = Math.min(...pieces);
+    console.info(`${kind}, ${world.buildings.length} buildings: ${total.toFixed(0)} ms (limit ${nightMs}), longest piece ${piece.toFixed(0)} ms (limit ${pieceMs})`);
+    expect(total).toBeLessThan(nightMs);
+    expect(piece).toBeLessThan(pieceMs);
+  }, 120_000);
 });

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { WALK, carDef } from '../engine/explore';
-import { vehicleKind } from '../engine/vehicles';
-import { bodyGeometry, glassGeometry, lightsGeometry, shapeOf, wheelGeometry } from './vehicleMesh';
+import { singleVehicle } from './vehicleFleet';
 
 /**
  * Meshes for walk and drive mode (`walk-mode.md` §16, `drive-mode.md` §16). Everything is built from
@@ -76,56 +75,12 @@ export interface PlayerCar {
   dispose: () => void;
 }
 
-/**
- * The player's car: one of the drawn vehicle bodies at its real size, with four wheels and lights.
- * The body's front is +z, its origin on the ground.
- */
-export function buildPlayerCar(carId: string, colour: number): PlayerCar {
-  const def = carDef(carId);
-  const kind = vehicleKind(def.kind) ?? vehicleKind('sedan');
-  const length = kind?.length ?? 4.4;
-  const width = kind?.width ?? 1.9;
-  const height = kind?.height ?? 1.5;
-  const shape = shapeOf(def.kind);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.4, metalness: 0.25 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7f9fb3, roughness: 0.15, metalness: 0.4 });
-  const lightMat = new THREE.MeshStandardMaterial({ roughness: 0.4, vertexColors: true, emissive: 0x442200 });
-  const wheelMat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05, vertexColors: true });
-  const geos = [bodyGeometry(shape), glassGeometry(shape), lightsGeometry(shape), wheelGeometry()];
+/** The player's car: the body of its kind, as the traffic has it. The front is +z, the origin on the road. */
+export function buildPlayerCar(carId: string, colour: number, night: { value: number } = { value: 0 }): PlayerCar {
+  const car = singleVehicle(carId === 'pickup' ? 'pickup' : carDef(carId).kind, colour, night);
   const group = new THREE.Group();
-  const body = new THREE.Group();
-  for (const [geo, mat] of [
-    [geos[0], bodyMat],
-    [geos[1], glassMat],
-    [geos[2], lightMat],
-  ] as Array<[THREE.BufferGeometry, THREE.Material]>) {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
-    body.add(mesh);
-  }
-  body.scale.set(width, height, length);
-  group.add(body);
-  const radius = 0.18 * height + 0.05;
-  for (const side of [-1, 1]) {
-    for (const end of [-1, 1]) {
-      const wheel = new THREE.Mesh(geos[3], wheelMat);
-      wheel.scale.set(0.3, radius, radius);
-      wheel.position.set(side * (width / 2 - 0.12), radius - 0.1, end * length * 0.31);
-      wheel.castShadow = true;
-      group.add(wheel);
-    }
-  }
-  return {
-    group,
-    setColour: (next) => bodyMat.color.setHex(next),
-    dispose: () => {
-      for (const geo of geos) geo.dispose();
-      bodyMat.dispose();
-      glassMat.dispose();
-      lightMat.dispose();
-      wheelMat.dispose();
-    },
-  };
+  group.add(car.mesh);
+  return { group, setColour: car.setColour, dispose: car.dispose };
 }
 
 /** Free the shared character geometry (called when the whole scene is torn down). */

@@ -466,7 +466,13 @@ test.describe('Phase 7 piece P-7.5: the city chronicle', () => {
         world.population = 150;
         (window as unknown as { __terraProgress: { advance: () => unknown } }).__terraProgress.advance();
       });
+      // On a phone the panel covers the map, and a message never covers a panel (play-test 44, 106): it waits for it.
+      if (width === 375) {
+        await expect(page.getByTestId('celebration')).toBeHidden();
+        await page.getByTestId('panel-close').click();
+      }
       await page.getByTestId('celebration-close').click();
+      if (width === 375) await page.getByTestId('population').click();
       await expect(entries.first()).toContainText('Village');
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

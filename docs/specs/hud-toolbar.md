@@ -6,6 +6,9 @@ Status: approved · Phase: 0 (shell), 1 (camera) · Owner sign-off: ☑ 2026-11-
 The frame around the city: top bar with key numbers, bottom tool bar, side icons, panels and camera controls. It must be readable, fast and consistent.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** Panels keep one height whatever tab is open, can be folded, and stay folded for the session. The Sandbox button is on the budget's overview tab only.
+**Changed 2026-12-29:** round arrows at the edge of the screen point to serious problems out of view (three at most, one on a phone). Esc order: tool, panel, open words on the map, pause ([building-signs](building-signs.md)).
 - **Top bar:** city card (name, stage, next threshold), population, money (net/day), approval, clock + weather/time, speed, undo/redo, resource meters (power, water, sewage, garbage), demand bars.
 - **Left icons:** feed, advisors, region, quests, notifications.
 - **Bottom bar:** Roads, Transport, Utilities, Zones, Homes, Shops, Offices, Industry, Services, Parks, Yard, Landmarks, Surfaces, Terrain, Bulldoze, More (Districts, Layers, Disasters).

@@ -160,6 +160,19 @@ export function totalDebt(world: TerrainWorld): number {
   return round2(debt);
 }
 
+/** The city's income a day, averaged over the last closed days, so one lucky day buys no bigger bond. */
+export function averageIncome(world: TerrainWorld): number {
+  const days = world.economy.history.slice(-loansConfig.bondRules.averageDays);
+  return days.length === 0 ? 0 : days.reduce((sum, day) => sum + Math.max(0, day.income), 0) / days.length;
+}
+
+/** What the bank lends for one product: a fixed sum, or for the City bond some days of the city's income. */
+export function amountOf(world: TerrainWorld, size: LoanSize): number {
+  if (!size.bond) return size.amount;
+  const { incomeDays, roundTo } = loansConfig.bondRules;
+  return Math.min(size.amount, Math.floor((averageIncome(world) * incomeDays) / roundTo) * roundTo);
+}
+
 export interface LoanPlan {
   allowed: boolean;
   reasonKey?: string;
@@ -181,14 +194,14 @@ export function planLoan(world: TerrainWorld, sizeId: string): LoanPlan {
   const base: LoanPlan = {
     allowed: false,
     sizeId,
-    amount: size?.amount ?? 0,
+    amount: size ? amountOf(world, size) : 0,
     interestPct: size ? interestFor(size, world.economy.credit.rating, world.meta.mode) : 0,
     termDays: size?.termDays ?? 0,
     total: 0,
     daily: 0,
   };
   if (!size) return { ...base, reasonKey: 'msg.loans.unknown' };
-  const total = totalOf(size.amount, base.interestPct);
+  const total = totalOf(base.amount, base.interestPct);
   const plan: LoanPlan = { ...base, total, daily: round2(total / size.termDays) };
   // Sandbox never lends: its money is not a number (game-modes.md).
   if (world.treasury === null) return { ...plan, reasonKey: 'msg.loans.sandbox' };
@@ -201,6 +214,13 @@ export function planLoan(world: TerrainWorld, sizeId: string): LoanPlan {
   if (!allowed.includes(size.id)) return { ...plan, reasonKey: 'msg.loans.rating' };
   if (world.population < size.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: size.unlockResidents } };
+  }
+  if (size.bond) {
+    const { maxOpen, incomeDays } = loansConfig.bondRules;
+    if (world.economy.loans.filter((loan) => loan.sizeId === size.id).length >= maxOpen) {
+      return { ...plan, reasonKey: 'msg.loans.oneBond' };
+    }
+    if (plan.amount <= 0) return { ...plan, reasonKey: 'msg.loans.noIncome', reasonVars: { days: incomeDays } };
   }
   return { ...plan, allowed: true };
 }
@@ -376,6 +396,8 @@ export interface LoanOfferView {
   daily: number;
   unlockResidents: number;
   bond: boolean;
+  /** The City bond only: the income it is worked out from, and the most it can ever be. */
+  basis?: { days: number; income: number; most: number };
   allowed: boolean;
   reasonKey?: string;
   reasonVars?: Record<string, string | number>;
@@ -420,6 +442,7 @@ export function loansReport(world: TerrainWorld): LoansReport {
       daily: plan.daily,
       unlockResidents: size.unlockResidents,
       bond: size.bond,
+      ...(size.bond ? { basis: { days: loansConfig.bondRules.incomeDays, income: Math.round(averageIncome(world)), most: size.amount } } : {}),
       allowed: plan.allowed,
       reasonKey: plan.reasonKey,
       reasonVars: plan.reasonVars,

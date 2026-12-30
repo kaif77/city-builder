@@ -21,6 +21,8 @@
     "daysPerFloor": 0.1,
     "daysPerCell": 0.03,
     "moveInDays": 1,
+    "homesMoveInDays": { "low": 1, "medium": 2, "high": 4 },
+    "_homesMoveInDays": "Play-test 20k (81, 92): a tower fills over this many days, so jobs, power and services can follow. Workplaces use moveInDays.",
     "refillSharePerDay": 0.08
   },
   "startPace": {

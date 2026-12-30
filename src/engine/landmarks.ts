@@ -1,4 +1,6 @@
 import landmarkData from '../data/landmarks.json';
+import { BUILDERS, buildersOn, lineRefusal, projectRefusal } from './builders';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
 import type { Command } from './commands';
 import { decorCard } from './decor';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
@@ -46,7 +48,10 @@ export function landmarkCard(id: string | null | undefined): LandmarkCard | unde
   return id ? CARD_BY_ID.get(id) : undefined;
 }
 
-export interface LandmarkRecord {
+export interface LandmarkRecord extends BuiltWith {
+  /** Days of work left on a big project; missing once it stands (builder-teams.md §22). */
+  left?: number;
+  paused?: boolean;
   id: string;
   cardId: string;
   x0: number;
@@ -109,16 +114,18 @@ export function planLandmark(
   if (tiles.some((cell) => world.slopePercent(cell.x, cell.z) > LANDMARK_RULES.maxSlopePercent)) {
     return { ...plan, reasonKey: 'msg.place.tooSteep' };
   }
-  const blocked = tiles.some(
+  const blocked = tiles.find(
     (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
   );
-  if (blocked) return { ...plan, reasonKey: 'msg.place.blocked' };
+  if (blocked) return { ...plan, reasonKey: 'msg.place.blocked', reasonVars: { name: world.occupantAt(blocked.x, blocked.z)?.nameKey ?? 'map.blocker.road' } };
   if (options.mode !== 'sandbox' && options.residents < card.unlockResidents) {
     return { ...plan, reasonKey: 'msg.lock.population', reasonVars: { n: card.unlockResidents } };
   }
   if (!free && options.money !== null && options.money < card.cost) {
     return { ...plan, reasonKey: 'msg.money.notEnough', reasonVars: { cost: card.cost } };
   }
+  const project = projectRefusal(world) ?? lineRefusal(world, null);
+  if (project) return { ...plan, reasonKey: project.key, reasonVars: project.vars };
   return { ...plan, allowed: true };
 }
 
@@ -134,6 +141,7 @@ export function landmarkCommand(world: TerrainWorld, plan: LandmarkPlan, day: nu
     z1: plan.z1,
     builtDay: day,
     paid: plan.price,
+    ...(buildersOn(world) ? { left: BUILDERS.project.days } : {}),
   };
   world.nextLandmarkId += 1;
   // A prop standing where the landmark goes is displaced and refunded, the same rule a grown
@@ -181,6 +189,9 @@ export function landmarkCommand(world: TerrainWorld, plan: LandmarkPlan, day: nu
   };
 }
 
+/** The finished ones: a landmark brings nothing while it is being built. */
+export const standing = (world: TerrainWorld): LandmarkRecord[] => world.landmarks.filter((record) => !record.left);
+
 export interface LandmarkBonuses {
   /** Flat approval points the city's landmarks are worth together. */
   approval: number;
@@ -192,7 +203,7 @@ export interface LandmarkBonuses {
 export function landmarkBonuses(world: TerrainWorld): LandmarkBonuses {
   let approval = 0;
   let shopIncomePercent = 0;
-  for (const record of world.landmarks) {
+  for (const record of standing(world)) {
     const card = landmarkCard(record.cardId);
     if (!card) continue;
     approval += card.approval ?? 0;
@@ -217,7 +228,7 @@ export function landmarkShopFactor(world: TerrainWorld): number {
 export function landmarkLandValueField(world: TerrainWorld): Float32Array {
   const size = world.size;
   const field = new Float32Array(size * size);
-  for (const record of world.landmarks) {
+  for (const record of standing(world)) {
     const card = landmarkCard(record.cardId);
     if (!card?.landValue) continue;
     const radius = Math.max(0, Math.round((card.landValueRadiusMeters ?? 0) / CELL_METERS));
@@ -274,6 +285,9 @@ export function applySavedLandmarks(world: TerrainWorld, raw: unknown): void {
         z1: z0 + card.d - 1,
         builtDay: Number.isFinite(builtDay) ? builtDay : 0,
         paid: Number.isFinite(paid) ? paid : card.cost,
+        ...(Number(item.left) > 0 ? { left: Math.min(BUILDERS.project.days, Number(item.left)) } : {}),
+        ...(item.paused === true && Number(item.left) > 0 ? { paused: true } : {}),
+        ...savedBuiltWith(item),
       });
       for (let z = z0; z < z0 + card.d; z += 1) {
         for (let x = x0; x < x0 + card.w; x += 1) world.addBuildingCell(x, z, card.nameKey, id);

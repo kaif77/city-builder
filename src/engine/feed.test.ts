@@ -6,6 +6,7 @@ import {
   allows,
   applySavedFeed,
   defaultFeed,
+  emitFacts,
   emitFeed,
   feedHistory,
   feedMinute,
@@ -13,6 +14,7 @@ import {
   feedToSave,
   markFeedRead,
   persona,
+  refreshFeed,
   setVerbosity,
   templateById,
   templateFor,
@@ -233,9 +235,32 @@ describe('the cards (spec §2, §4, §12)', () => {
     const world = flatWorld({ size: 16 });
     emitFeed(world, { trigger: 'fire', day: 1, minute: 0, vars: { name: 'A' } });
     emitFeed(world, { trigger: 'fire', day: 2, minute: 0, vars: { name: 'B' } });
-    const lines = tickerPosts(world);
-    expect(lines[0].vars.name).toBe('B');
-    expect(lines[1].vars.name).toBe('A');
+    emitFeed(world, { trigger: 'firstZone', day: 2, minute: 60, vars: { n: 1 } });
+    // One line per kind of news: yesterday's fire is not a headline beside today's.
+    const lines = tickerPosts(world, { day: 2, minute: 120 });
+    expect(lines.map((line) => templateById(line.templateId)?.trigger)).toEqual(['firstZone', 'fire']);
+    expect(lines[1].vars.name).toBe('B');
+  });
+
+  it('lets a piece of news leave the ticker after twelve game hours (play-test 46)', () => {
+    const world = flatWorld({ size: 16 });
+    emitFeed(world, { trigger: 'fire', day: 1, minute: 0, vars: { name: 'A' } });
+    expect(tickerPosts(world, { day: 1, minute: 12 * 60 })).toHaveLength(1);
+    expect(tickerPosts(world, { day: 1, minute: 12 * 60 + 1 })).toEqual([]);
+  });
+
+  it('keeps a lasting problem while it is true, with today\'s number, and drops it when fixed (64, 88, 122)', () => {
+    const world = flatWorld({ size: 16 });
+    const fact = (n: number) => ({ trigger: 'noPower' as const, vars: { n } });
+    const at = { day: 9, minute: 0 };
+    emitFacts(world, { noPower: fact(12) } as never, { day: 1, minute: 0 });
+    expect(refreshFeed(world, { noPower: fact(7) } as never)).toBe(true);
+    expect(tickerPosts(world, at)[0].vars.n).toBe(7);
+    expect(refreshFeed(world, { noPower: fact(7) } as never)).toBe(false);
+    expect(refreshFeed(world, { noPower: null } as never)).toBe(true);
+    expect(tickerPosts(world, at)).toEqual([]);
+    refreshFeed(world, { noPower: fact(3) } as never);
+    expect(tickerPosts(world, at)[0].vars.n).toBe(3);
   });
 });
 

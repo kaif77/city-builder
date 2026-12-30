@@ -6,6 +6,8 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: 
 Shared rules for all public service buildings: how they cover the city, how capacity and staff work, how they are funded, extended or switched off. Each service's own spec adds its specifics.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** services count residents only, never workers. Each home takes one place per service, in the nearest building with room, so covered + not covered is the population. A cemetery covers 10,000 people and a crematorium 30,000 (`covers`); plots and cremations a day are separate numbers.
 - **Approved 2026-12-28, not built yet:** a City needs list; a missing necessary building slowly lowers approval. Rules: `docs/DECISIONS.md`, "City needs: people ask for the necessary buildings".
 - Each service building: `peopleServed` (capacity), `reachMeters`, `reachMode` (`road` = drive time, `foot` = walking distance, `radius` = straight line), `staff`, `upkeep`, `vehicles`.
 - Coverage: a home is covered if within reach of a building with free capacity; when capacity runs out, the **farthest homes lose coverage first**.
@@ -16,6 +18,12 @@ Shared rules for all public service buildings: how they cover the city, how capa
 - **Parking**: staff and visitor cars need spaces; shortage shown ("N spaces short") and reduces reach by 10 % (PROPOSED).
 - Needs road access, power, water to operate.
 - Coverage layers per service with "Build …" shortcut.
+
+**Who it would cover (approved by the owner's prompt of 2026-12-29, unreviewed).** While a service building is held over the map, the label
+says how many people (schools: pupils of its level) it would serve who have no service now, and how many it would only take over. Their homes
+light up: strong yellow for new, pale for already served. When it would serve nobody, or could not open, the label gives the main reason and at
+most one more. A building that stands gives the same reasons in its Services row and its card, with a button that opens the place to fix it
+(road, power, water, funding). The game never guesses a cause. It is worked out only when the pointer enters a new tile.
 
 ## 3. Validation
 

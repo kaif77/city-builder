@@ -33,6 +33,8 @@ interface Props {
   onShowFps: (on: boolean) => void;
   autoDropFps: boolean;
   onAutoDropFps: (on: boolean) => void;
+  slowForWarnings: boolean;
+  onSlowForWarnings: (on: boolean) => void;
   /**
    * Seasons & weather §2: the weather's effects on the city are on unless this is switched off.
    * Only shown in a running city (the weather belongs to the world, not the session), so the
@@ -44,6 +46,12 @@ interface Props {
    * Tourism §3: the module switch. Like the weather's, it belongs to the running city, so the title
    * screen's Settings leaves it out.
    */
+  /** The city cat and the goat (cat-and-goat.md). */
+  animals?: boolean;
+  onAnimals?: (on: boolean) => void;
+  /** Surprises and running jokes (surprises.md). */
+  surprises?: boolean;
+  onSurprises?: (on: boolean) => void;
   tourismEnabled?: boolean;
   onTourismEnabled?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
@@ -95,8 +103,14 @@ export function SettingsModal({
   onShowFps,
   autoDropFps,
   onAutoDropFps,
+  slowForWarnings,
+  onSlowForWarnings,
   weatherEffects,
   onWeatherEffects,
+  animals,
+  onAnimals,
+  surprises,
+  onSurprises,
   tourismEnabled,
   onTourismEnabled,
   onRestartTutorial,
@@ -292,6 +306,15 @@ export function SettingsModal({
             {t('settings.autoDrop')}
           </label>
           <p className="settings-hint">{t('settings.autoDropHint')}</p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={slowForWarnings}
+              data-testid="settings-slow-warnings"
+              onChange={(event) => onSlowForWarnings(event.target.checked)}
+            />
+            {t('settings.slowWarnings')}
+          </label>
           {onWeatherEffects ? (
             <>
               <label className="settings-toggle">
@@ -321,6 +344,24 @@ export function SettingsModal({
                 {t('settings.tourism')}
               </label>
               <p className="settings-hint">{t('settings.tourismHint')}</p>
+            </>
+          ) : null}
+          {onAnimals ? (
+            <>
+              <label className="settings-toggle">
+                <input type="checkbox" checked={animals !== false} data-testid="settings-animals" onChange={(event) => onAnimals(event.target.checked)} />
+                {t('animals.settings')}
+              </label>
+              <p className="settings-hint">{t('animals.settingsHint')}</p>
+            </>
+          ) : null}
+          {onSurprises ? (
+            <>
+              <label className="settings-toggle">
+                <input type="checkbox" checked={surprises !== false} data-testid="settings-surprises" onChange={(event) => onSurprises(event.target.checked)} />
+                {t('surprises.settings')}
+              </label>
+              <p className="settings-hint">{t('surprises.settingsHint')}</p>
             </>
           ) : null}
         </section>

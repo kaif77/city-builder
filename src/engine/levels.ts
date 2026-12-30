@@ -1,6 +1,7 @@
 import balance from '../data/balance.json';
-import { buildingDef, buildingWrongZone, type BuildingRecord } from './buildings';
+import { buildingDef, buildingWrongZone, moveInDaysOf, type BuildingRecord } from './buildings';
 import { bandOf, highwayTiles, landValueOf, maxHomeLevelFor } from './landValue';
+import { growthPausedAt } from './heritage';
 import { placedCapacity, placedCard } from './placedBuildings';
 import { CELL_METERS, type TerrainWorld } from './world';
 
@@ -84,11 +85,14 @@ export function levelUpDaysFor(building: BuildingRecord): number {
 export interface LevelInfo {
   level: number;
   top: number;
-  /** What its next level waits for: nothing more to reach, better ground, a highway, its own needs, or only time. */
-  next: 'top' | 'land' | 'highway' | 'needs' | 'time';
+  /** What its next level waits for: nothing more to reach, better ground, a highway, its own needs, a pause, or only time. */
+  next: 'top' | 'land' | 'highway' | 'needs' | 'paused' | 'time';
   landValue: number;
   /** The land value the next level asks for (only with `land`). */
   needed: number;
+  /** How many people or jobs fit at this level, and at the next one (the same at the top). */
+  holds: number;
+  nextHolds: number;
 }
 
 /** The level line on a building's card, or null for a building that never upgrades. */
@@ -101,8 +105,9 @@ export function levelInfoOf(world: TerrainWorld, building: BuildingRecord, met: 
   const needed = [0, middle, upscale, elite].find((value) => maxLevelFor(building, value) > level) ?? 0;
   const industry = building.typeId === 'industry';
   const held = maxLevelFor(building, landValue, industry && highwayNear(building, highwayTiles(world))) <= level;
-  const next = level >= top ? 'top' : !met ? 'needs' : held ? (industry ? 'highway' : 'land') : 'time';
-  return { level, top, next, landValue: Math.floor(landValue), needed };
+  const next = level >= top ? 'top' : !met ? 'needs' : held ? (industry ? 'highway' : 'land') : growthPausedAt(world, building.x0, building.z0) ? 'paused' : 'time';
+  const holds = capacityAtLevel(building, level);
+  return { level, top, next, landValue: Math.floor(landValue), needed, holds, nextHolds: level >= top ? holds : capacityAtLevel(building, level + 1) };
 }
 
 /** The upgrade worth a notice: the first time the city reaches a level. Later ones only show on the map. */
@@ -154,7 +159,7 @@ function setLevel(world: TerrainWorld, building: BuildingRecord, level: number):
   }
   if (building.jobs > capacity) building.jobs = capacity;
   // The people a level brings arrive over the usual move-in day rather than in one jump.
-  if (building.residents < capacity || building.jobs < capacity) building.moveInLeft = 1;
+  if (building.residents < capacity || building.jobs < capacity) building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);
 }
 
 /**
@@ -225,6 +230,12 @@ export function advanceBuildingLevels(
 
   for (const building of [...world.buildings]) {
     if (building.state === 'abandoned' || building.state === 'constructing') continue;
+    // A home waiting to be rebuilt stands still: it neither declines nor climbs.
+    if (building.rebuild) {
+      building.needDays = 0;
+      building.declining = false;
+      continue;
+    }
 
     const wrongZone = buildingWrongZone(world, building);
     building.wrongZoneDays = wrongZone ? (building.wrongZoneDays ?? 0) + days : 0;
@@ -267,7 +278,10 @@ export function advanceBuildingLevels(
     const industry = building.typeId === 'industry';
     if (industry) highways ??= highwayTiles(world);
     const ceiling = maxLevelFor(building, landValueOf(world, building), industry && highwayNear(building, highways ?? []));
-    if (met && building.level < ceiling) {
+    if (met && building.level < ceiling && growthPausedAt(world, building.x0, building.z0)) {
+      // The player holds growth here: it keeps its level and its good days, and climbs once released.
+      building.levelDownDays = 0;
+    } else if (met && building.level < ceiling) {
       building.levelUpDays = (building.levelUpDays ?? 0) + days;
       building.levelDownDays = 0;
       if (building.levelUpDays >= levelUpDaysFor(building)) {

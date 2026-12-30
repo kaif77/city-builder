@@ -1,3 +1,5 @@
+import { fireFactor } from './decisionEffects';
+import { CARE, levelFireRisk } from './growingCare';
 import balance from '../data/balance.json';
 import disasterData from '../data/disasters.json';
 import type { BuildingRecord } from './buildings';
@@ -6,6 +8,7 @@ import {
   cityCoverage,
   roadBesideCells,
   roadDistances,
+  type RoadStart,
   type ServicesReport,
 } from './services';
 import { solveUtilities } from './utilities';
@@ -58,6 +61,13 @@ export interface RuinRecord {
   nameKey?: string;
   /** What rebuilding this one costs (Phase 10): half of what it cost, or the grown flat price. */
   rebuildCost?: number;
+  /** The building itself, so Rebuild puts the same one back (utility-wear.md). Older ruins have none. */
+  was?: RuinedBuilding;
+}
+export type RuinedBuilding = Omit<BuildingRecord, 'cells'>;
+
+export function rememberBuilding({ cells: _cells, ...rest }: BuildingRecord): RuinedBuilding {
+  return { ...rest };
 }
 
 export interface FireEvents {
@@ -99,10 +109,12 @@ function policyFireRisk(world: TerrainWorld): number {
  * This building's chance of catching fire on one game day. Industry burns twice as easily
  * (`fire.industryRisk`), Tough multiplies the lot, and a city policy can cut it. Sandbox: none.
  *
+ * A higher level burns more easily from 1,000 residents on, and a station near halves the risk (growing-care.md).
+ *
  * `fire.abandonedRisk` is read for an abandoned building (P-7.3): an empty, boarded-up block burns
  * three times as easily as a lived-in one.
  */
-export function fireRiskOf(world: TerrainWorld, building: BuildingRecord): number {
+export function fireRiskOf(world: TerrainWorld, building: BuildingRecord, near = besideStreets(world, nearFireStreets(world), building)): number {
   if (world.meta.mode === 'sandbox') return 0;
   // P-7.3 switches on the abandoned multiplier fire.md §2 and this file's data have been waiting
   // for: a boarded-up building is `abandonedRisk` times as likely to catch fire.
@@ -114,9 +126,44 @@ export function fireRiskOf(world: TerrainWorld, building: BuildingRecord): numbe
   if (building.state !== 'built') return 0;
   let risk = FIRE.riskPerDay;
   if (building.typeId === 'industry') risk *= FIRE.industryRisk;
+  risk *= levelFireRisk(world, building);
+  if (near) risk *= CARE.fire.nearRisk;
   risk *= 1 + policyFireRisk(world) / 100;
+  risk *= fireFactor(world, building);
   if (world.meta.mode === 'tough') risk *= FIRE.modes.tough;
   return Math.max(0, risk);
+}
+
+/** The streets close to a working fire station: a building on one of them burns half as easily. */
+export function nearFireStreets(world: TerrainWorld): Set<number> {
+  const coverage = cityCoverage(world);
+  const byReach = new Map<number, RoadStart[]>();
+  for (const station of world.services) {
+    const info = coverage.byBuilding[station.id];
+    if (info?.serviceId !== 'fire' || info.state !== 'operating' || info.reachMeters <= 0) continue;
+    const reach = Math.min(CARE.fire.nearMeters, info.reachMeters);
+    byReach.set(reach, [...(byReach.get(reach) ?? []), ...roadBesideCells(world, station)]);
+  }
+  const near = new Set<number>();
+  for (const [reach, start] of byReach) for (const cell of roadDistances(world, start, reach)?.keys() ?? []) near.add(cell);
+  return near;
+}
+
+export const besideStreets = (world: TerrainWorld, streets: Set<number>, building: BuildingRecord): boolean =>
+  streets.size > 0 && roadBesideCells(world, building).some((cell) => streets.has(world.cellIndex(cell.x, cell.z)));
+
+let tall: { key: string; world: TerrainWorld; far: BuildingRecord[] } | null = null;
+
+/** Tall buildings with no fire station near. Kept while nothing it reads has changed. */
+export function tallFarFromFire(world: TerrainWorld): BuildingRecord[] {
+  const high = world.buildings.filter((item) => item.state === 'built' && (item.level ?? 1) >= CARE.fire.tallLevel);
+  if (high.length === 0) return [];
+  const key = [world.buildingRevision, world.roads.version, world.serviceRevision, world.utilityRevision, high.length].join(':');
+  if (tall?.world !== world || tall.key !== key) {
+    const streets = nearFireStreets(world);
+    tall = { world, key, far: high.filter((item) => !besideStreets(world, streets, item)) };
+  }
+  return tall.far;
 }
 
 /** The centre of a rectangle of cells, in cells. */
@@ -135,11 +182,19 @@ function stationRoads(world: TerrainWorld, coverage: ServicesReport): Map<number
     const info = coverage.byBuilding[station.id];
     if (!info || info.serviceId !== 'fire') continue;
     if (info.state !== 'operating' || info.reachMeters <= 0) continue;
-    const map = roadDistances(world, roadBesideCells(world, station), info.reachMeters + CELL_METERS * 2);
-    if (map) maps.push(map);
+    const key = `${world.roads.version}|${world.trafficControlVersion ?? 0}|${station.x0},${station.z0},${station.x1},${station.z1}|${info.reachMeters}`;
+    let map = roadsKept.get(station);
+    if (map?.key !== key) {
+      map = { key, roads: roadDistances(world, roadBesideCells(world, station), info.reachMeters + CELL_METERS * 2) };
+      roadsKept.set(station, map);
+    }
+    if (map.roads) maps.push(map.roads);
   }
   return maps;
 }
+
+/** The drive from one station changes only with the streets, and a burning city asks every minute. */
+const roadsKept = new WeakMap<object, { key: string; roads: Map<number, number> | null }>();
 
 /** The shortest road distance to this building's door, in metres; null when no engine can get there. */
 function roadMetresTo(
@@ -230,9 +285,10 @@ export function rollFires(
   if (!Number.isFinite(days) || days <= 0) return [];
   const random = options.random ?? Math.random;
   const started: FireRecord[] = [];
+  const streets = nearFireStreets(world);
   for (const building of [...world.buildings]) {
     if (world.fires.length >= FIRE.maxFires) break;
-    const risk = fireRiskOf(world, building);
+    const risk = fireRiskOf(world, building, besideStreets(world, streets, building));
     if (risk <= 0) continue;
     // One roll over several days is the same chance as one roll a day, without the loop.
     const chance = 1 - Math.pow(1 - risk, days);
@@ -350,6 +406,7 @@ function stepSlice(
         z1: building.z1,
         day: options.day,
         nameKey: building.nameKey,
+        was: rememberBuilding(building),
         // Phase 10: what rebuilding it will cost (disasters.md §2, §21).
         rebuildCost:
           building.paid > 0
@@ -403,6 +460,11 @@ function stepSlice(
       }
     }
   }
+}
+
+/** Can an engine from a working fire station drive to this place at all? */
+export function engineReaches(world: TerrainWorld, place: { x0: number; z0: number; x1: number; z1: number }): boolean {
+  return roadMetresTo(world, stationRoads(world, cityCoverage(world)), place) !== null;
 }
 
 export interface FireReport {
@@ -482,6 +544,8 @@ export function applySavedFires(world: TerrainWorld, raw: unknown): void {
       z1: Number(ruin.z1),
       day: Number.isFinite(Number(ruin.day)) ? Number(ruin.day) : 1,
       ...(typeof ruin.nameKey === 'string' ? { nameKey: ruin.nameKey } : {}),
+      ...(Number.isFinite(Number(ruin.rebuildCost ?? NaN)) ? { rebuildCost: Number(ruin.rebuildCost) } : {}),
+      ...(ruin.was && typeof ruin.was.typeId === 'string' && Number.isFinite(ruin.was.capacity) ? { was: { ...ruin.was } } : {}),
     });
   }
   world.fires = fires;

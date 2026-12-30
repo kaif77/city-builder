@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import {
@@ -14,6 +14,7 @@ import {
   type RoadType,
 } from '../engine/roads';
 import type { ModeId } from '../engine/world';
+import { rememberedFold, rememberFold, useUnfoldCall } from './panelFold';
 import { SURFACES } from '../render/roadLook';
 import { bindingForAction } from './hotkeys';
 import { RoadGlyph } from './RoadGlyph';
@@ -106,8 +107,10 @@ export function RoadPanel({
   const types = ROAD_TYPES.filter((type) => type.tab === tab);
 
   const [hovered, setHovered] = useState<RoadType | null>(null);
-  /** Collapsed panel (this session only): the header, settings row and live line stay, the tiles go. */
-  const [collapsed, setCollapsed] = useState(false);
+  /** Collapsed panel (remembered until the page is closed): the header, settings row and live line stay, the tiles go. */
+  const [collapsed, setCollapsed] = useState(() => rememberedFold('roads'));
+  const unfold = useCallback(() => setCollapsed(false), []);
+  useUnfoldCall('roads', unfold);
   /** The armed tile was clicked again: say it is already in use instead of doing nothing. */
   const [rePicked, setRePicked] = useState<string | null>(null);
   // The "already in use" hint goes as soon as the tool is used or put away (F-09).
@@ -194,7 +197,10 @@ export function RoadPanel({
           aria-expanded={!collapsed}
           aria-label={collapsed ? t('road.panel.expand') : t('road.panel.collapse')}
           title={collapsed ? t('road.panel.expand') : t('road.panel.collapse')}
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={() => {
+            rememberFold('roads', !collapsed);
+            setCollapsed(!collapsed);
+          }}
         >
           {collapsed ? '▸' : '▾'}
         </button>
@@ -263,17 +269,16 @@ export function RoadPanel({
                       data-locked={!open}
                       title={tooltip(type, open)}
                       onClick={() => {
-                        if (armed && selected === type.id) {
-                          setRePicked(type.id);
-                          return;
+                        if (armed && selected === type.id) setRePicked(type.id);
+                        else {
+                          setRePicked(null);
+                          onPick(type);
                         }
-                        setRePicked(null);
-                        onPick(type);
                         // On a small screen the open panel hides the ground you are about to draw on,
                         // so it folds away once a road is chosen; the chevron opens it again.
-                        if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px), (max-height: 800px)').matches) {
-                          setCollapsed(true);
-                        }
+                        // The road already in hand was only asked about, so on a laptop the panel stays; a phone needs its map.
+                        const small = armed && selected === type.id ? '(max-width: 700px)' : '(max-width: 700px), (max-height: 800px)';
+                        if (typeof window !== 'undefined' && window.matchMedia?.(small).matches) setCollapsed(true);
                       }}
                       onPointerEnter={() => setHovered(type)}
                       onPointerLeave={() => setHovered(null)}

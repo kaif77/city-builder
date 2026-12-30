@@ -1,0 +1,23 @@
+{
+  "_note": "Each building's own idea (docs/specs/building-ideas.md). All numbers PROPOSED. The cemetery's numbers are in balance.json, deathcare; the questions people ask (flu, police focus, safety visits, park events, full buses, dry summers) are in decisions.json.",
+  "powerStore": {
+    "_note": "An add-on for one power plant. priceShare: of the plant's price. It gives up to giveShare of the plant's output when the city is short, for hoursFull hours when full, and fills with spare power at up to fillShare an hour.",
+    "priceShare": 0.3,
+    "giveShare": 0.4,
+    "fillShare": 0.2,
+    "hoursFull": 48
+  },
+  "biggerClasses": {
+    "_note": "More pupils in the same school: room for `places` more (a share), every term takes 1 / speed as long. priceShare: of the school's price. warnFrom: how full a school is when the game mentions it.",
+    "places": 0.3,
+    "speed": 0.75,
+    "priceShare": 0.1,
+    "warnFrom": 0.95
+  },
+  "landfillPark": {
+    "_note": "A landfill this full can become a park of the card named here, for a share of that card's price.",
+    "fullFrom": 0.98,
+    "card": "townSquare",
+    "priceShare": 0.4
+  }
+}

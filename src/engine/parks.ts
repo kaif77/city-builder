@@ -147,7 +147,7 @@ export interface ParkReport {
 export function parkReport(world: TerrainWorld): ParkReport {
   const report = parksCoverage(world);
   const records = parkRecords(world);
-  const homes = world.buildings.filter((building) => building.state === 'built');
+  const homes = world.buildings.filter((building) => building.state === 'built' && building.typeId === 'homes');
   let coveredHomes = 0;
   let fullParks = 0;
   for (const building of homes) {

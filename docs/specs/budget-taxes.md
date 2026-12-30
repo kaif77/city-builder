@@ -13,6 +13,7 @@ Money is the main constraint. The budget shows where money comes from and goes, 
 - **Taxes:** four sliders 0–30 % (`budget.tax.min/max`); each row shows ₵/day and its approval effect; text "Higher rate: more money, slower growth. Above 14 % residents get angry." Per-district overrides ±5 points ([districts](districts.md)).
 - Tax income/day = Σ residents (or jobs) × wealth multiplier × `budget.tax.basePerPoint` (PROPOSED 0.21 per resident per point) × rate.
   **Changed 2026-12-28 (owner: "Fair supply first"):** in Casual free play taxes count double up to 1,000 people, fading to normal at 3,000 (`budget.json` `smallTownTax`).
+- **Changed 2026-12-28 (play-test 115, 127):** only the homes tax changes approval, 2 points a percent up to 14 %. Shops, offices and industry taxes above the default cost 3 points of demand a percent. Homes on good land pay up to 20 % more. Numbers: `budget.json`, `balance.json → demand.taxWeight`.
 - **Service funding:** 0–100 % per service (police, fire, health, education, deathcare, parks, utilities, roads, transport). Cost scales with funding; below 100 % coverage shrinks; below 70 % residents grumble; at 0 % approval penalties.
 - Daily close at midnight: taxes collected, upkeep paid, loan payment taken, City Hall posts "Yesterday's balance: {n}".
 - Charts: 7-day income/expense line chart after a week; 12-month history.

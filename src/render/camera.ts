@@ -27,6 +27,17 @@ export function clampTarget(value: number, mapSizeMeters: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * A quick flick used to throw the map many times as far as the hand moved (play-test 29). The glide fades by
+ * `glideFade` a second, so a start speed v travels v / glideFade metres: that may be at most `glideShare` of the drag.
+ */
+export function capGlide(velocity: { x: number; z: number }, dragged: number): { x: number; z: number } {
+  const speed = Math.hypot(velocity.x, velocity.z);
+  const most = Math.max(0, dragged) * CAMERA_LIMITS.glideShare * CAMERA_LIMITS.glideFade;
+  if (speed <= most || speed === 0) return velocity;
+  return { x: (velocity.x * most) / speed, z: (velocity.z * most) / speed };
+}
+
 export function clampHeight(height: number, terrainHeight: number): number {
   return Math.max(terrainHeight + CAMERA_LIMITS.minHeightAboveTerrainMeters, height);
 }

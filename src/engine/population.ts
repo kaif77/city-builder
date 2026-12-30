@@ -1,3 +1,4 @@
+import { findById } from './lookup';
 import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
 import { cityPollutionShare } from './approval';
@@ -136,14 +137,9 @@ export interface PopulationReport {
   byWorkplace: Record<string, WorkplacePeople>;
   /** Whether a finished high school covers at least one home with pupils at that level (§4). */
   highSchoolCovered: boolean;
+  /** Newcomers who arrived with a high-school diploma and have no office job yet. */
+  schooledNewcomersFree: number;
 }
-
-const NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
 
 function emptyTiers(): Record<EducationTier, number> {
   return { none: 0, primary: 0, high: 0, university: 0 };
@@ -194,9 +190,51 @@ interface JobReach {
   owners: number[];
 }
 
+/** The streets as a list: each tile's (up to four) neighbours, so a search never looks a tile up twice. */
+interface StreetList {
+  version: number;
+  /** Cell index to its place in the list, −1 when it is no street. */
+  slot: Int32Array;
+  cells: Int32Array;
+  /** Four places in the list for each tile, −1 where there is no street: east, west, south, north. */
+  next: Int32Array;
+}
+
+const streetLists = new WeakMap<TerrainWorld, StreetList>();
+
+function streetList(world: TerrainWorld): StreetList {
+  const known = streetLists.get(world);
+  if (known && known.version === world.roadCells.version) return known;
+  const size = world.size;
+  const cells = Int32Array.from(world.roadCells);
+  const slot = new Int32Array(size * size).fill(-1);
+  cells.forEach((cell, index) => {
+    slot[cell] = index;
+  });
+  const next = new Int32Array(cells.length * 4).fill(-1);
+  cells.forEach((cell, index) => {
+    const x = cell % size;
+    const z = Math.floor(cell / size);
+    if (x + 1 < size) next[index * 4] = slot[cell + 1];
+    if (x > 0) next[index * 4 + 1] = slot[cell - 1];
+    if (z + 1 < size) next[index * 4 + 2] = slot[cell + size];
+    if (z > 0) next[index * 4 + 3] = slot[cell - size];
+  });
+  const list = { version: world.roadCells.version, slot, cells, next };
+  streetLists.set(world, list);
+  return list;
+}
+
+/** What one search found: for every street tile, the metres to the nearest job (−1: none) and whose it is. */
+interface JobField {
+  size: number;
+  metres: Float64Array;
+  owners: Array<number[] | undefined>;
+}
+
 /**
  * One pass over the road network from every workplace that wants this tier, keeping for each road
- * cell the nearest such workplace. The services' `roadDistances` stops at the distance only; the
+ * cell the nearest such workplace. The services' walk stops at the distance only; the
  * job model also needs to know **whose** job is nearest, which is what this adds.
  */
 function commuteField(
@@ -204,60 +242,65 @@ function commuteField(
   workplaces: WorkplaceSource[],
   tier: EducationTier,
   limit: number,
-): Map<number, JobReach> {
-  const found = new Map<number, JobReach>();
-  const queue: Array<{ x: number; z: number; d: number; owners: number[] }> = [];
+): JobField {
+  const { slot, next, cells } = streetList(world);
+  const metres = new Float64Array(cells.length).fill(-1);
+  const owners = new Array<number[] | undefined>(cells.length);
+  const queue = new Int32Array(cells.length);
+  let size = 0;
   workplaces.forEach((workplace, owner) => {
     if (workplace.education !== tier) return;
     for (const cell of workplace.frontage) {
       if (!world.inBounds(cell.x, cell.z)) continue;
-      const index = world.cellIndex(cell.x, cell.z);
-      const seated = found.get(index);
+      const at = slot[world.cellIndex(cell.x, cell.z)];
+      if (at < 0) continue;
+      const seated = owners[at];
       // A street cell can be the frontage of several buildings (shops side by side). Every one of
       // them is a source, or the ones the first hid could never take a single worker.
       if (seated) {
-        if (!seated.owners.includes(owner)) seated.owners.push(owner);
+        if (!seated.includes(owner)) seated.push(owner);
         continue;
       }
-      const owners = [owner];
-      found.set(index, { distance: 0, owners });
-      queue.push({ x: cell.x, z: cell.z, d: 0, owners });
+      owners[at] = [owner];
+      metres[at] = 0;
+      queue[size] = at;
+      size += 1;
     }
   });
-  let head = 0;
-  while (head < queue.length) {
-    const current = queue[head];
-    head += 1;
-    for (const [dx, dz] of NEIGHBOURS) {
-      const x = current.x + dx;
-      const z = current.z + dz;
-      if (!world.inBounds(x, z)) continue;
-      const index = world.cellIndex(x, z);
-      if (!world.roadCells.has(index) || found.has(index)) continue;
-      const d = current.d + CELL_METERS;
-      if (d > limit + 1e-9) continue;
-      const owners = current.owners;
-      found.set(index, { distance: d, owners });
-      queue.push({ x, z, d, owners });
+  for (let head = 0; head < size; head += 1) {
+    const at = queue[head];
+    const d = metres[at] + CELL_METERS;
+    // The queue is nearest first, so nothing after this one is nearer.
+    if (d > limit + 1e-9) break;
+    for (let side = 0; side < 4; side += 1) {
+      const to = next[at * 4 + side];
+      if (to < 0 || metres[to] >= 0) continue;
+      metres[to] = d;
+      owners[to] = owners[at];
+      queue[size] = to;
+      size += 1;
     }
   }
-  return found;
+  return { size, metres, owners };
 }
 
 /** The nearest job a building can walk or drive to, in metres; null when no street reaches one. */
 function nearestJob(
   world: TerrainWorld,
-  field: Map<number, JobReach>,
+  field: JobField,
   frontage: TileCoord[],
 ): JobReach | null {
-  let best: JobReach | null = null;
+  const { slot } = streetList(world);
+  let best = -1;
+  let distance = Infinity;
   for (const cell of frontage) {
     if (!world.inBounds(cell.x, cell.z)) continue;
-    const reach = field.get(world.cellIndex(cell.x, cell.z));
-    if (!reach) continue;
-    if (!best || reach.distance < best.distance) best = reach;
+    const at = slot[world.cellIndex(cell.x, cell.z)];
+    if (at < 0 || field.metres[at] < 0 || field.metres[at] >= distance) continue;
+    best = at;
+    distance = field.metres[at];
   }
-  return best;
+  return best < 0 ? null : { distance, owners: field.owners[best]! };
 }
 
 interface HomeBase {
@@ -316,7 +359,7 @@ function highSchoolCovers(world: TerrainWorld): boolean {
   for (const record of world.education) {
     const count = record.at[2] ?? 0;
     if (count <= 0) continue;
-    const building = world.buildings.find((item) => item.id === record.buildingId);
+    const building = findById(world.buildings, record.buildingId);
     if (!building) continue;
     const point = centre(building);
     places.push({ id: record.buildingId, people: count, x: point.x, z: point.z });
@@ -393,9 +436,32 @@ function solve(world: TerrainWorld): PopulationReport {
     .filter((building) => building.typeId === 'homes' && building.state === 'built')
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+  // Some newcomers arrive with a diploma. Only as many as there are office jobs left over are counted
+  // as schooled workers; the rest work anywhere, so an office-free town has no extra unemployment.
+  const bases = homes.map((building) => homeBase(building, pupilsOf, landValueOf(world, building)));
+  const schooled = bases.reduce((sum, base) => sum + base.education.high, 0);
+  const officeSlots = workplaces.reduce((sum, workplace) => sum + (workplace.education === 'high' ? workplace.slots : 0), 0);
+  const newcomers = Math.floor(
+    bases.reduce((sum, base) => sum + base.adults, 0) * POPULATION_RULES.schooledNewcomerShare + 1e-9,
+  );
+  const promoted = Math.min(newcomers, Math.max(0, officeSlots - schooled));
+  let toPromote = promoted;
+  let carry = 0;
+  for (const base of bases) {
+    if (toPromote <= 0) break;
+    // The fraction is carried from home to home: a house of two adults still sends its share.
+    carry += base.adults * POPULATION_RULES.schooledNewcomerShare;
+    const here = Math.min(Math.floor(carry + 1e-9), base.education.none, toPromote);
+    if (here <= 0) continue;
+    base.education.none -= here;
+    base.education.high += here;
+    carry -= here;
+    toPromote -= here;
+  }
+
   const states: HomeState[] = [];
-  for (const building of homes) {
-    const base = homeBase(building, pupilsOf, landValueOf(world, building));
+  homes.forEach((building, index) => {
+    const base = bases[index];
     const people: HomePeople = {
       buildingId: building.id,
       residents: base.residents,
@@ -419,7 +485,7 @@ function solve(world: TerrainWorld): PopulationReport {
       looking: { ...base.education },
       reachable: { none: false, primary: false, high: false, university: false },
     });
-  }
+  });
 
   // Is a job of each tier inside this home's commute at all? It is the only thing that separates
   // "the city has no such job" from "the commute is too long" (§17).
@@ -526,6 +592,7 @@ function solve(world: TerrainWorld): PopulationReport {
     byHome,
     byWorkplace,
     highSchoolCovered: highSchoolCovers(world),
+    schooledNewcomersFree: newcomers - (promoted - toPromote),
   };
 }
 
@@ -562,7 +629,6 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
   // 100 % with 2,697 people out of work (improvement plan C7).
   const newJobs = Math.max(0, report.jobs.open - report.unemployed);
   const pollution = cityPollutionShare(world);
-  const taxAbove = Math.max(0, world.economy.taxRates.homes - budgetConfig.taxes.defaultRate);
   const shopSlots = report.slotsByType.shops;
   const residentsPerShopJob = shopSlots > 0 ? report.residents / shopSlots : report.residents;
   const oversupply = residentsPerShopJob < 1 ? 1 - residentsPerShopJob : 0;
@@ -579,26 +645,32 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
       DEMAND_RULES.homes.base +
       newJobs * DEMAND_RULES.homes.openJobWeight -
       unemployment * DEMAND_RULES.homes.unemploymentWeight -
-      taxAbove * DEMAND_RULES.homes.taxWeight -
+      taxDemandCost('homes', world.economy.taxRates.homes) -
       pollution * DEMAND_RULES.homes.pollutionWeight) *
       neighbourPercent,
     shops:
       DEMAND_RULES.shops.base +
       Math.min(residentsPerShopJob, DEMAND_RULES.shops.perShopJobCap) *
         DEMAND_RULES.shops.perShopJobWeight -
-      oversupply * DEMAND_RULES.shops.oversupplyWeight,
+      oversupply * DEMAND_RULES.shops.oversupplyWeight -
+      taxDemandCost('shops', world.economy.taxRates.shops),
     industry:
       DEMAND_RULES.industry.base +
       DEMAND_RULES.industry.tradeBase +
       Math.min(unemployedLow, DEMAND_RULES.industry.unemployedLowCap) *
-        DEMAND_RULES.industry.unemployedLowWeight,
-    // offices stay at 0 % without a high school covering the city, as the spec says (§4).
-    offices: report.highSchoolCovered
+        DEMAND_RULES.industry.unemployedLowWeight -
+      taxDemandCost('industry', world.economy.taxRates.industry),
+    // A few newcomers already finished high school, so offices are wanted a little from the start; the
+    // rest of the demand waits for the city's own high-school pupils (§4, play-test 20k question 5).
+    offices:
+      Math.min(DEMAND_RULES.offices.newcomerMax, report.schooledNewcomersFree * DEMAND_RULES.offices.newcomerWeight) +
+      (report.highSchoolCovered
       ? (DEMAND_RULES.offices.base +
           Math.min(educatedUnemployed, DEMAND_RULES.offices.educatedUnemployedCap) *
             DEMAND_RULES.offices.educatedUnemployedWeight) *
         (1 + officeDemandBoost(world))
-      : 0,
+      : 0) -
+      taxDemandCost('offices', world.economy.taxRates.offices),
   };
 
   const shift = mode === 'tough' ? DEMAND_RULES.modes.tough : 0;
@@ -609,6 +681,11 @@ export function demandFrom(world: TerrainWorld, mode: ModeId): Demand {
     industry: bar(raw.industry),
     offices: bar(raw.offices),
   };
+}
+
+/** Demand points a tax rate takes off its own bar: nothing up to the default rate, then so many a point. */
+export function taxDemandCost(type: DemandTypeId, rate: number): number {
+  return Math.max(0, rate - budgetConfig.taxes.defaultRate) * DEMAND_RULES[type].taxWeight;
 }
 
 const DEMAND_ORDER: readonly DemandTypeId[] = ['homes', 'shops', 'industry', 'offices'];

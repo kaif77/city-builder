@@ -1,9 +1,13 @@
 {
+  "_note": "driftShare: how far downwind the smoke peaks, as a share of decayMeters (it was 0.3 in the code). bands: where light haze, noticeable, heavy (the full approval charge) and worst air begin, as shares of smogThreshold. sourceBlockTiles: factories in one square this wide are named as one place.",
   "gridResolution": 128,
   "air": {
     "decayMeters": 400,
     "windX": 1,
     "windZ": 0,
+    "driftShare": 0.3,
+    "bands": [0.1, 0.5, 1, 2],
+    "sourceBlockTiles": 16,
     "rainHalves": true,
     "treeAbsorbPercent": 10,
     "treeReachMeters": 48,

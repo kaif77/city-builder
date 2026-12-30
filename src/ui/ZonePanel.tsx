@@ -3,14 +3,17 @@ import { useTranslation } from 'react-i18next';
 import {
   ZONE_BRUSHES,
   ZONE_DENSITIES,
-  ZONE_RULES,
   ZONE_TYPES,
+  zoneTypeUnlock,
   zoneUnlock,
   type ZoneBrush,
   type ZoneDensityDef,
   type ZoneTypeDef,
 } from '../engine/zones';
 import type { ModeId } from '../engine/world';
+import { usePanelFold } from './panelFold';
+import { supplyNumber } from '../engine/supplyInfo';
+import type { ZoneNeed } from '../engine/zoneNeeds';
 import { bindingForAction } from './hotkeys';
 
 interface Props {
@@ -23,6 +26,10 @@ interface Props {
   residents: number;
   liveLabel: string;
   liveAllowed: boolean | null;
+  /** What the larger office demand still waits for: a few words for the button, the sentence for its hint. */
+  officeWait?: { short: string; full: string } | null;
+  /** What the empty zoned land, with the stroke in hand, will ask of the utilities. */
+  needs?: ZoneNeed[];
   onPickType: (type: ZoneTypeDef) => void;
   onPickDensity: (density: ZoneDensityDef) => void;
   onPickBrush: (brush: ZoneBrush) => void;
@@ -53,6 +60,8 @@ export function ZonePanel({
   residents,
   liveLabel,
   liveAllowed,
+  officeWait = null,
+  needs = [],
   onPickType,
   onPickDensity,
   onPickBrush,
@@ -61,6 +70,7 @@ export function ZonePanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold('zones');
   const sandbox = mode === 'sandbox';
   const unlocked = (typeId: string, densityId: string) => sandbox || residents >= zoneUnlock(typeId, densityId);
   // Lots that are waiting, lots that lost their road, and lots with a finished building on them
@@ -77,13 +87,24 @@ export function ZonePanel({
           .join(' · ');
 
   return (
-    <section className="tool-panel zone-panel" data-testid="tool-panel" data-panel="zones">
+    <section className={fold.folded ? 'tool-panel zone-panel folded' : 'tool-panel zone-panel'} data-testid="tool-panel" data-panel="zones">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('bar.zones')}</h2>
           <kbd className="place-hotkey">{bindingForAction('tools.zones') ?? ''}</kbd>
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"
@@ -113,8 +134,8 @@ export function ZonePanel({
           <div className="zone-cards">
             {ZONE_TYPES.map((type) => {
               const isPicked = zoneArmed && picked.typeId === type.id;
-              const lockedAt = zoneUnlock(type.id, picked.densityId);
-              const isLocked = !unlocked(type.id, picked.densityId);
+              const lockedAt = zoneTypeUnlock(type.id);
+              const isLocked = !sandbox && residents < lockedAt;
               const classes = ['zone-card'];
               if (isPicked) classes.push('armed');
               if (isLocked) classes.push('locked');
@@ -126,7 +147,13 @@ export function ZonePanel({
                   aria-pressed={isPicked}
                   data-testid={`zone-card-${type.id}`}
                   data-locked={isLocked}
-                  title={isLocked ? t('zone.locked', { n: lockedAt }) : t(type.nameKey)}
+                  title={
+                    isLocked
+                      ? t('zone.locked', { n: lockedAt })
+                      : type.id === 'offices' && officeWait
+                        ? officeWait.full
+                        : t(type.nameKey)
+                  }
                   onClick={() => onPickType(type)}
                 >
                   <span className="zone-glyph" aria-hidden="true" style={{ color: type.color }}>
@@ -134,6 +161,11 @@ export function ZonePanel({
                   </span>
                   <span className="zone-name">{t(type.nameKey)}</span>
                   {isLocked ? <span className="zone-lock">{t('zone.locked', { n: lockedAt })}</span> : null}
+                  {!isLocked && type.id === 'offices' && officeWait ? (
+                    <span className="zone-lock" data-testid="zone-offices-wait">
+                      {officeWait.short}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -189,6 +221,7 @@ export function ZonePanel({
                 onClick={() => onPickDensity(density)}
               >
                 {t(density.nameKey)}
+                {isLocked ? <span className="zone-lock">{t('zone.locked', { n: zoneUnlock(picked.typeId, density.id) })}</span> : null}
               </button>
             );
           })}
@@ -207,10 +240,20 @@ export function ZonePanel({
       <p className="zone-note" data-testid="zone-lots">
         {lotText}
       </p>
+      {needs.some((item) => item.need > 0) ? (
+        <p className="zone-note" data-testid="zone-needs">
+          {t('zone.needs.lead')}{' '}
+          {needs.map((item) => (
+            <span key={item.kind} className={item.enough ? 'zone-need' : 'zone-need bad'} data-testid={`zone-need-${item.kind}`} data-enough={item.enough}>
+              {t(`zone.needs.${item.kind}`, { need: supplyNumber(item.need), spare: supplyNumber(item.spare) })}
+            </span>
+          ))}
+        </p>
+      ) : null}
       <div id="zone-help" className="place-help" data-testid="zone-help" hidden={!helpOpen}>
         <strong>{t('zone.help')}</strong>
         <p className="zone-note">{t('zone.helpText')}</p>
-        {!ZONE_RULES.requiresUtilities ? <p className="zone-note">{t('zone.utilitiesLater')}</p> : null}
+        <p className="zone-note">{t('zone.utilitiesLater')}</p>
       </div>
     </section>
   );

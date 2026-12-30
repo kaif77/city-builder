@@ -25,7 +25,9 @@
       "spacesShortReachPercent": 10,
       "spacesPerTile": 3
     },
-    "maxSlopePercent": 15
+    "maxSlopePercent": 15,
+    "walkInTiles": 8,
+    "_walkInTiles": "Play-test 20k (72): a park or square marked walkIn needs no road beside it. People walk in from every street at most this many tiles away in a straight line over dry land, and that walk counts towards its reach. 8 tiles reach the middle of a 16 x 16 block."
   },
   "services": [
     {
@@ -69,6 +71,13 @@
       "fundingId": "parks",
       "reachMode": "foot",
       "colour": "#67c07a"
+    },
+    {
+      "id": "builders",
+      "nameKey": "service.builders",
+      "fundingId": null,
+      "reachMode": "road",
+      "colour": "#e0983a"
     }
   ],
   "cards": [
@@ -293,7 +302,8 @@
       "d": 4,
       "cost": 6000,
       "upkeep": 40,
-      "capacity": 3000,
+      "capacity": 20,
+      "covers": 10000,
       "capacityUnit": "plots",
       "reachMeters": 2000,
       "reachMode": "road",
@@ -311,6 +321,7 @@
       "cost": 15000,
       "upkeep": 120,
       "capacity": 40,
+      "covers": 30000,
       "capacityUnit": "perDay",
       "reachMeters": 3000,
       "reachMode": "road",
@@ -329,6 +340,7 @@
       "capacityUnit": "people",
       "reachMeters": 300,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 0,
       "landValue": 3
@@ -345,6 +357,7 @@
       "capacityUnit": "people",
       "reachMeters": 500,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 2,
       "landValue": 5
@@ -361,6 +374,7 @@
       "capacityUnit": "people",
       "reachMeters": 600,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 2000,
       "staff": 6,
       "landValue": 8
@@ -377,6 +391,7 @@
       "capacityUnit": "people",
       "reachMeters": 400,
       "reachMode": "foot",
+      "walkIn": true,
       "unlockResidents": 0,
       "staff": 0,
       "landValue": 2
@@ -460,6 +475,21 @@
       "unlockResidents": 2000,
       "staff": 6,
       "landValue": 4
+    },
+    {
+      "id": "buildersYard",
+      "serviceId": "builders",
+      "nameKey": "service.building.buildersYard",
+      "w": 3,
+      "d": 2,
+      "cost": 8000,
+      "upkeep": 300,
+      "capacity": 3,
+      "capacityUnit": "teams",
+      "reachMeters": 0,
+      "reachMode": "road",
+      "unlockResidents": 1000,
+      "staff": 12
     },
     {
       "id": "tree",

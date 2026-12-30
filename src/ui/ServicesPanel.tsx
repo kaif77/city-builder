@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePanelFold } from './panelFold';
 import { useTranslation } from 'react-i18next';
+import type { Sentence } from '../engine/lotReason';
+import { say } from './sentence';
 import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
 import {
@@ -8,10 +10,14 @@ import {
   SERVICE_CARDS,
   serviceCard,
   serviceDef,
+  type SchoolLine,
   type ServiceId,
   type ServiceRecord,
   type ServicesReport,
 } from '../engine/services';
+import type { ServiceFix, ServiceReason } from '../engine/whoServed';
+import { BUILDERS } from '../engine/builders';
+import { ServiceReasons } from './ServiceReasons';
 import type { ModeId } from '../engine/world';
 
 interface Props {
@@ -27,6 +33,10 @@ interface Props {
   money: number | null;
   /** Who every building covers right now, from the same solve the inspector will read. */
   report: ServicesReport;
+  /** Each kind of school on its own; shown on the Education tab instead of one shared number. */
+  schools: SchoolLine[];
+  /** What the engine has to say about this service today: who is ill, treated and why. */
+  notes?: Sentence[];
   /** Every placed service building, so the switch and its state can be shown per building. */
   records: ServiceRecord[];
   liveLabel: string;
@@ -37,6 +47,9 @@ interface Props {
   onService: (id: ServiceId) => void;
   onPickCard: (cardId: string) => void;
   onSwitch: (recordId: string) => void;
+  /** Why a building covers nobody, or fewer than it could. Asked only for the rows on show. */
+  reasonsOf?: (record: ServiceRecord) => ServiceReason[];
+  onFix?: (fix: ServiceFix) => void;
   onInspect: (recordId: string) => void;
   onInspectTool: () => void;
   /** The parks area generator (P-6.9): arm or put away. */
@@ -52,6 +65,7 @@ const SERVICE_GLYPH: Record<string, string> = {
   fire: '▲',
   deathcare: '⚑',
   parks: '❀',
+  builders: '⚒',
 };
 
 function PeopleIcon() {
@@ -86,6 +100,8 @@ export function ServicesPanel({
   unlocked,
   money,
   report,
+  schools,
+  notes = [],
   records,
   liveLabel,
   liveAllowed,
@@ -94,6 +110,8 @@ export function ServicesPanel({
   onService,
   onPickCard,
   onSwitch,
+  reasonsOf,
+  onFix,
   onInspect,
   onInspectTool,
   onFillArea,
@@ -104,11 +122,17 @@ export function ServicesPanel({
   const [helpOpen, setHelpOpen] = useState(false);
   /** The list of placed buildings stays shut until asked for: open, it hid half of the map (F6). */
   const [listOpen, setListOpen] = useState(false);
-  const fold = usePanelFold();
+  // The list opens below the cards, often under the edge of the panel, so it is brought into view.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (listOpen) listRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [listOpen]);
+  const fold = usePanelFold('services');
   const sandbox = mode === 'sandbox';
   const def = serviceDef(serviceId);
   const cards = SERVICE_CARDS.filter((card) => card.serviceId === serviceId);
   const summary = report.byService[serviceId];
+  const rising = records.filter((record) => record.serviceId === serviceId && record.daysLeft > 0).length;
   const placed = records.filter((record) => record.serviceId === serviceId);
   const trouble = placed.filter((record) => ['noRoad', 'noPower', 'noWater'].includes(report.byBuilding[record.id]?.blocked ?? 'ok')).length;
 
@@ -209,10 +233,10 @@ export function ServicesPanel({
                 </span>
                 <span className="place-detail">
                   <PeopleIcon />
-                  {t('service.places', { n: card.capacity })}
+                  {t(card.capacityUnit === 'teams' ? 'builders.cardTeams' : 'service.places', { n: card.capacity })}
                 </span>
                 <span className="place-detail">
-                  {t('service.size', { w: card.w, d: card.d })} · {t('service.reach', { n: card.reachMeters })}
+                  {t('service.size', { w: card.w, d: card.d })} {card.reachMeters > 0 ? ` · ${t('service.reach', { n: card.reachMeters })}` : ''}
                 </span>
                 <span className="place-detail">{t('service.upkeepLine', { cost: formatMoney(card.upkeep) })}</span>
                 {locked ? (
@@ -238,7 +262,27 @@ export function ServicesPanel({
         ) : null}
       </div>
 
-      {summary ? (
+      {notes.map((line) => (
+        <p className="zone-note" key={line.key} data-testid="service-note">
+          {say(t, line)}
+        </p>
+      ))}
+      {serviceId === 'education' ? (
+        <ul className="service-schools" data-testid="service-schools">
+          {schools.map((line) => (
+            <li key={line.cardId} data-testid={`service-school-${line.cardId}`}>
+              <strong>{t(line.nameKey)}:</strong>{' '}
+              {line.library
+                ? t(line.built > 0 ? 'service.school.library' : 'service.school.noLibrary', { served: line.served })
+                : line.need === 0
+                  ? t('service.school.noPupils')
+                  : t(line.built > 0 ? 'service.school.some' : 'service.school.none', { served: line.served, need: line.need })}
+            </li>
+          ))}
+        </ul>
+      ) : serviceId === 'builders' ? (
+        <p className="terrain-live service-summary" data-testid="service-summary">{t('builders.yardNote', { n: BUILDERS.yard.teams, most: BUILDERS.yard.most })}</p>
+      ) : summary ? (
         <p className="terrain-live service-summary" data-testid="service-summary" aria-live="polite">
           {summary.buildings === 0
             ? t('service.none')
@@ -248,11 +292,12 @@ export function ServicesPanel({
                 served: summary.served,
                 uncovered: summary.uncovered,
               })}
+          {rising > 0 ? ` · ${t('service.rising', { n: rising })}` : null}
         </p>
       ) : null}
 
       {placed.length > 0 && listOpen ? (
-        <ul className="service-list" data-testid="service-list">
+        <ul ref={listRef} className="service-list" data-testid="service-list">
           {placed.map((record) => {
             const card = serviceCard(record.cardId);
             const coverage = report.byBuilding[record.id];
@@ -270,7 +315,9 @@ export function ServicesPanel({
                 <span className="service-row-state" data-testid={`service-state-${record.id}`}>
                   {coverage && coverage.blocked !== 'ok'
                     ? t(stateKey(coverage.blocked))
-                    : t('service.served', { served: coverage?.served ?? 0, capacity: coverage?.capacity ?? 0 })}
+                    : card?.capacityUnit === 'teams'
+                      ? t('service.state.on')
+                      : t('service.served', { served: coverage?.served ?? 0, capacity: coverage?.capacity ?? 0 })}
                 </span>
                 <button
                   type="button"
@@ -282,6 +329,7 @@ export function ServicesPanel({
                 >
                   {record.switchedOff ? t('service.switchOn') : t('service.switchOff')}
                 </button>
+                <ServiceReasons id={record.id} reasons={reasonsOf?.(record) ?? []} onFix={onFix} />
               </li>
             );
           })}

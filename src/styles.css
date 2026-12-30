@@ -881,14 +881,10 @@ button.speed.active:focus-visible {
   }
 }
 
-/* On a phone the approval score (100 % until Phase 5) gives its space to Undo/Redo. */
+/* A narrow phone keeps the approval score: it opens the card that says why, and how to raise it. */
 @media (max-width: 480px) {
   .topbar {
     gap: 0.3rem;
-  }
-
-  .topbar [data-testid='approval'] {
-    display: none;
   }
 
   /* The Time tile already shows the hour; a second clock only makes the bar taller. */
@@ -2631,7 +2627,13 @@ button.speed.active:focus-visible {
   grid-template-areas:
     'name amount button'
     'terms terms terms'
+    'basis basis basis'
     'daily daily daily';
+}
+
+.loan-basis {
+  grid-area: basis;
+  font-size: 0.74rem;
 }
 
 /* A loan fits a phone: the name gets the whole line, then the money and the button. */
@@ -2742,6 +2744,12 @@ button.speed.active:focus-visible {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
+}
+
+.policy-effect {
+  grid-column: 1 / -1;
+  font-size: 0.74rem;
+  line-height: 1.35;
 }
 
 .policy-note {
@@ -2936,6 +2944,15 @@ button.speed.active:focus-visible {
 
 /* Phase 6, P-6.3: the Services panel's list of placed buildings and the inspector.
    The rows are a list of buttons, so the list can be tapped on a phone. */
+.service-schools {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
 .service-list {
   list-style: none;
   margin: 0.45rem 0 0;
@@ -2981,6 +2998,17 @@ button.speed.active:focus-visible {
 .service-row-state {
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
+}
+
+/* Why a service building covers nobody: a line of its own under the row. */
+.service-reasons {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .service-footer-row {
@@ -3296,6 +3324,15 @@ button.speed.active:focus-visible {
   font-size: 0.62rem;
   display: grid;
   place-items: center;
+}
+.rail-badge.unread {
+  top: auto;
+  bottom: -0.2rem;
+  border-radius: 3px;
+  background: #2f6f9f;
+}
+.rail-badge.new {
+  background: #2c6b46;
 }
 .rail-badge.worried {
   background: #d68910;
@@ -4787,6 +4824,27 @@ button.speed.active:focus-visible {
   font-size: 0.8rem;
   color: var(--ink-soft);
 }
+/* How far the work of one row is. */
+.work-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+.work-bar {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 16rem;
+  height: 0.45rem;
+}
+.work-bar > span {
+  background: var(--green);
+}
+.work-percent {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
 .supply-next {
   align-self: flex-start;
   font-size: 0.68rem;
@@ -5165,10 +5223,7 @@ button.danger {
 }
 
 .badge-popup {
-  position: fixed;
-  left: 1rem;
-  bottom: 5.6rem; /* clear of the bottom tool bar */
-  z-index: 60;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -5267,12 +5322,6 @@ button.danger {
     grid-template-columns: 1fr;
   }
 
-  .badge-popup {
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: 5.4rem;
-    max-width: none;
-  }
 }
 
 /* A folded card panel keeps only its header, so the ground stays visible while you place. */
@@ -5788,6 +5837,17 @@ button.danger {
   width: min(14rem, 40vw);
 }
 
+/* On a short window the road panel stands higher than the card's second row of buttons: wider, they fit in one row. */
+@media (max-height: 800px) and (min-width: 1100px) {
+  .tutorial-card:not(.collapsed) {
+    width: 25.5rem;
+    z-index: 5; /* a tall panel just opened goes over the card, so its Close button is never covered */
+  }
+  .tutorial-card:not(.collapsed):has(.tutorial-ask) {
+    z-index: 7; /* the "Hide the guide?" question is a row taller: it goes over the panel, never under it */
+  }
+}
+
 .tutorial-card.just-advanced {
   animation: tutorial-tick 0.9s ease-out;
 }
@@ -5970,7 +6030,7 @@ button.danger {
 
 .time-menu {
   position: absolute;
-  z-index: 7;
+  z-index: 8; /* the player opened it, so it goes over the guide's card */
   top: calc(var(--topbar-h, 4.2rem) + 0.35rem);
   right: 0.8rem;
   width: min(18rem, calc(100vw - 1.6rem));
@@ -6556,9 +6616,6 @@ html[data-reduced-motion='true'] .weather-layer {
   .left-rail {
     bottom: 7.4rem;
   }
-  .badge-popup {
-    bottom: 11rem;
-  }
 }
 @media (max-width: 480px) {
   .topbar .city-card {
@@ -6815,4 +6872,738 @@ html[data-reduced-motion='true'] .weather-layer {
   z-index: -1;
   inset: -1.2rem -1rem 0;
   background: var(--paper);
+}
+
+/* The Air layer's legend, the approval tips and a home's mood (play-test 20k, group 2). */
+.layer-legend li { list-style: none; display: flex; align-items: center; gap: 0.4rem; }
+.legend-swatch { flex: none; width: 0.95rem; height: 0.95rem; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.25); }
+.tip-list, .tip-options, .mood-lines { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.tip-card { padding: 0.6rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.tip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+.tip-head button { flex: none; padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+.tip-options > li { display: flex; flex-direction: column; gap: 0.2rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.tip-do { align-self: stretch; text-align: left; white-space: normal; }
+.tip-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; font-size: 0.8rem; }
+.tip-gain { font-weight: 700; }
+.tip-gain.large, .tip-gain.medium { color: var(--green); }
+.mood-lines { gap: 0.15rem; font-size: 0.85rem; }
+.mood-lines li { display: flex; justify-content: space-between; }
+.mood-lines li.bad { color: var(--red); }
+
+/* ---- Play-test 20k, group 3: warnings before it hurts ---- */
+button.demand-bar {
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.demand-bar[aria-expanded='true'] {
+  border-color: currentColor;
+}
+.demand-card {
+  position: fixed;
+  z-index: 31;
+  top: calc(var(--topbar-h, 4.2rem) + 0.6rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(24rem, calc(100vw - 1.5rem));
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.demand-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.demand-reasons {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.demand-reasons li {
+  display: flex;
+  gap: 0.5rem;
+}
+.demand-reasons .up > :first-child {
+  color: #2f7d46;
+}
+.demand-reasons .down > :first-child {
+  color: #b3261e;
+}
+.zone-need {
+  display: inline-block;
+  margin-right: 0.7rem;
+}
+.zone-need.bad,
+.supply-why.bad {
+  color: #a3271c;
+  font-weight: 600;
+}
+.brush-row .chip .zone-lock {
+  display: block;
+  font-size: 0.68rem;
+}
+
+/* A phone with a tool in hand keeps the map in sight: only money, speed and undo stay on the top bar, the
+   guide steps aside, and the panel makes way for a slim strip once the map is touched. */
+.hand-strip {
+  display: none;
+}
+@media (max-width: 700px) {
+  .tool-in-hand .topbar > *:not(.money-stat):not(.speed-group):not(.history-group):not(.time-menu),
+  .tool-in-hand .tutorial-card,
+  .tool-in-hand .left-rail,
+  .tucked .tool-panel {
+    display: none;
+  }
+  .tucked .hand-strip {
+    position: absolute;
+    z-index: 6;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 7.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+  .hand-strip p {
+    flex: 1;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+}
+
+/* One column for every message on the map: it stands where no panel is, and the map under it stays clickable. */
+.message-stack {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: min(24rem, calc(100vw - 1rem));
+  pointer-events: none;
+}
+.message-stack:empty {
+  display: none;
+}
+.message-stack > .toast,
+.message-stack > .now-open,
+.message-stack > .now-open.supply-notice,
+.message-stack > .celebration-card {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  animation-name: ui-fade-in;
+}
+.message-stack > .toast > span:first-child,
+.message-stack > .now-open > span:first-child {
+  flex: 1 1 auto;
+}
+.message-stack > .now-open {
+  pointer-events: none;
+}
+.message-stack > .celebration-card {
+  pointer-events: none;
+}
+.message-stack button {
+  pointer-events: auto;
+}
+.toast-close {
+  margin-left: auto;
+}
+.more-warnings {
+  align-self: flex-end;
+  background: rgba(122, 74, 0, 0.97);
+}
+/* No free spot at all (a phone with a panel over the whole map): only the answer to the player's own click
+   shows, over the top bar, and lets every tap through. The rest waits. */
+.tutorial-card.gives-way {
+  visibility: hidden;
+}
+.message-stack.no-room {
+  top: 0.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Hidden, not gone: the column keeps its size, or it would look small enough to fit and blink. */
+.message-stack.no-room > :not(.toast) {
+  visibility: hidden;
+}
+.needs-you {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.needs-you li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #a3291c;
+  border-radius: 6px;
+  background: rgba(163, 41, 28, 0.07);
+}
+.needs-you.fixed li {
+  border-color: #2c6b46;
+  background: rgba(44, 107, 70, 0.1);
+}
+.needs-you li > span:not([aria-hidden]) {
+  flex: 1;
+}
+.needs-you small {
+  color: var(--ink-soft);
+}
+
+/* Steady panels (play-test 5, 13, 27, 43, 54, 57, 61): a tab, a picked layer or a longer hint never moves the
+   button the player is about to press. Each panel is as tall as its tallest tab from the start; more scrolls. */
+@media (min-width: 701px) {
+  .tool-panel:not(.folded):is([data-panel='utilities'], [data-panel='services'], [data-panel='zones'], [data-panel='layers'], [data-panel='transport'], [data-panel='budget']) {
+    height: min(var(--panel-height), calc(100vh - 6.6rem - var(--topbar-h, 7rem)));
+  }
+  .tool-panel[data-panel='utilities'] {
+    --panel-height: 21.6rem;
+  }
+  .tool-panel[data-panel='services'] {
+    --panel-height: 24.8rem;
+  }
+  .tool-panel[data-panel='zones'] {
+    --panel-height: 24.5rem;
+  }
+  .tool-panel[data-panel='layers'] {
+    --panel-height: 26rem;
+  }
+  .tool-panel[data-panel='transport'] {
+    --panel-height: 23rem;
+  }
+  .tool-panel[data-panel='budget'] {
+    --panel-height: 48rem;
+  }
+  .tool-panel > .panel-header {
+    position: sticky;
+    top: -0.9rem;
+    z-index: 2;
+    background: var(--paper);
+  }
+}
+.zone-panel .terrain-live {
+  min-height: 2.6rem;
+}
+.zone-panel .zone-card {
+  min-height: 5.4rem;
+}
+.zone-panel [data-testid^='zone-density-'] {
+  flex: 1 1 0;
+}
+/* A drag that starts on a panel is a drag, not a selection of its words (11). Text fields still select. */
+.game-root {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.game-root :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Card strips show whole cards only: a name cut in half at the edge was read as another building (78). */
+@media (min-width: 701px) {
+  .place-cards:not(.centered) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 3 * 0.6rem) / 4);
+    scroll-snap-type: x mandatory;
+  }
+  .place-cards:not(.centered) > .place-card {
+    width: auto;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 1100px) {
+  .place-cards:not(.centered) {
+    grid-auto-columns: calc((100% - 5 * 0.6rem) / 6);
+  }
+}
+
+.tutorial-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.tutorial-ask p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.confirm-roads {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+}
+
+.toast-refused {
+  border-left: 0.35rem solid var(--bad, #b3261e);
+}
+@media (max-width: 700px) {
+  /* The same on a phone: one height for the panels whose tabs or layers differ in length. */
+  .tool-panel:not(.folded):is([data-panel='utilities'], [data-panel='layers']) {
+    height: min(24rem, calc(100vh - 6.6rem - var(--topbar-h, 7rem)));
+  }
+}
+
+/* No room for this one just now: it waits, out of the column but still measurable, until a panel closes. */
+.message-stack > .waits {
+  position: absolute;
+  visibility: hidden;
+  width: 100%;
+}
+/* All five zone cards in one row, so nothing under them is cut off. */
+.zone-panel .zone-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.zone-panel .zone-cards .zone-card {
+  min-width: 0;
+  padding-inline: 0.25rem;
+}
+
+/* Drawn, not written, so a message's text is only its words. */
+.close-mark::before {
+  content: '×';
+}
+/* A laptop has little height: the layer list keeps the map in view and scrolls sooner. */
+@media (min-width: 701px) and (max-height: 800px) {
+  .tool-panel[data-panel='layers'] {
+    --panel-height: 21rem;
+  }
+}
+
+/* City talk: residents with a drawn face. */
+.people-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.voices {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.voice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #b06a2c;
+  border-radius: 6px;
+  background: rgba(176, 106, 44, 0.08);
+}
+.voice.happy,
+.voice.thanks {
+  border-color: #2c6b46;
+  background: rgba(44, 107, 70, 0.09);
+}
+.voice > div {
+  flex: 1;
+  min-width: 0;
+}
+.voice p {
+  margin: 0;
+}
+.voice-who {
+  font-size: 0.8rem;
+}
+.voice small,
+.voice-who span {
+  color: var(--ink-soft);
+}
+.resident-face {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+}
+@media (max-width: 700px) {
+  .needs-you li {
+    flex-wrap: wrap;
+  }
+  .needs-you:not(.fixed) li > span:first-child {
+    flex: 1 1 100%;
+  }
+}
+
+/* The date and the calendar. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  /* On a small laptop the bar stays one line: a second one would cover the map's top edge. */
+  .topbar .date-button [data-testid='day'] {
+    display: none;
+  }
+  .topbar {
+    gap: 0.08rem;
+  }
+}
+.date-button {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0 0.3rem;
+  margin-left: -0.3rem;
+  border: 0;
+  border-left: 3px solid var(--season, #7fae5a);
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  white-space: nowrap;
+}
+.date-button:hover,
+.date-button[aria-expanded='true'] {
+  background: rgba(35, 48, 58, 0.09);
+}
+.spring {
+  --season: #7fae5a;
+}
+.summer {
+  --season: #e0b13c;
+}
+.autumn {
+  --season: #c4713a;
+}
+.winter {
+  --season: #6f9cc0;
+}
+.calendar-panel {
+  width: min(96vw, 560px);
+}
+.calendar-panel h3 {
+  margin: 0.7rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+.calendar-year,
+.calendar-forecast,
+.calendar-coming {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.calendar-year {
+  margin-top: 0.45rem;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+.calendar-month {
+  padding: 0.3rem 0;
+  text-align: center;
+  font-size: 0.75rem;
+  border-top: 4px solid var(--season);
+  background: rgba(35, 48, 58, 0.05);
+}
+.calendar-month.now {
+  font-weight: 800;
+  background: var(--ink);
+  color: var(--paper);
+}
+.calendar-forecast li {
+  display: grid;
+  grid-template-columns: 1.9rem 5.2rem 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.calendar-forecast li.short {
+  background: rgba(178, 58, 44, 0.12);
+}
+.calendar-forecast small {
+  color: var(--ink-soft);
+}
+.forecast-when {
+  display: flex;
+  flex-direction: column;
+}
+.weather-picture {
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: #4c6a80;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.weather-picture.clear {
+  stroke: #a87812;
+}
+.calendar-coming li {
+  padding: 0.25rem 0;
+  font-size: 0.88rem;
+}
+
+/* City needs: a light, a sign and a word, never the colour alone. */
+.need-light {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+}
+.need-light.green {
+  background: #2c6b46;
+}
+.need-light.amber {
+  background: #8a5a08;
+}
+.need-light.red {
+  background: #a8371f;
+}
+
+/* City decisions: the person who asks, beside the question. */
+.decision-asker {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.decision-asker .resident-face {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+}
+.tip-side {
+  display: block;
+  font-size: 0.8rem;
+}
+.tip-side.good {
+  color: #2c6b46;
+}
+.tip-side.bad {
+  color: #a8371f;
+}
+
+/* What a small figure on the map says. */
+.fun-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  max-width: min(240px, calc(100vw - 16px));
+  width: max-content;
+  padding: 0.35rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+}
+.fun-bubble[hidden] {
+  display: none;
+}
+
+/* Money that floats up where it was spent or earned. */
+.fun-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper);
+}
+.fun-float.cost {
+  color: #8a2f22;
+}
+.fun-float.good {
+  color: #1f6b3a;
+}
+.fun-float[hidden] {
+  display: none;
+}
+
+/* The city cat's album (cat-and-goat.md). */
+.cat-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+.cat-name label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.cat-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+}
+.cat-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-photos li {
+  padding: 0.3rem 0.3rem 0.4rem;
+  font-size: 0.72rem;
+  text-align: center;
+  background: #fffdf6;
+  border-radius: 0.3rem;
+  box-shadow: 0 1px 3px rgba(60, 45, 20, 0.25);
+}
+.cat-photos svg,
+.cat-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 64 / 52;
+  margin-bottom: 0.2rem;
+  border-radius: 0.15rem;
+}
+.cat-blank {
+  background: #e6ddc8;
+}
+
+.ticker-text.upside-down {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+
+/* The words over the signs on the map (building-signs.md). Only their own boxes take a click. */
+.sign-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sign-place {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+}
+.sign-place.quiet {
+  pointer-events: none;
+}
+.sign-place.asked {
+  z-index: 1;
+}
+.sign-bubble {
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 16px));
+  padding: 0.55rem 0.65rem;
+  border: 2px solid #b9ad98;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(24, 34, 42, 0.25);
+  animation: sign-in 0.2s ease-out;
+}
+.sign-bubble.now {
+  border-color: #b3261e;
+}
+.sign-bubble.soon,
+.sign-bubble.hint {
+  border-color: #a8660a;
+}
+.sign-bubble.good {
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  border-color: #2f8f57;
+}
+.sign-bubble p {
+  margin: 0;
+}
+.sign-more {
+  font-weight: 700;
+}
+.sign-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+.sign-actions button {
+  padding: 0.28rem 0.7rem;
+  font-size: 0.8rem;
+}
+.sign-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid #b3261e;
+  border-radius: 50%;
+  background: #fff8ea;
+}
+.sign-arrow.filled {
+  background: #b3261e;
+}
+.sign-tip {
+  position: absolute;
+  inset: -3px;
+}
+.sign-tip::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  border: 7px solid transparent;
+  border-left-color: #b3261e;
+  transform: translate(-1px, -50%);
+}
+.sign-count {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  padding: 0 0.3rem;
+  border-radius: 9px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .sign-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@keyframes sign-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }

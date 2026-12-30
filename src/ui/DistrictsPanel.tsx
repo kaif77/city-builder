@@ -1,5 +1,8 @@
+import { neighbourhoods } from '../engine/neighbourhoods';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import {
   DISTRICT_RULES,
   districtCellCount,
@@ -11,7 +14,7 @@ import {
   type DistrictRecord,
   type TaxZoneId,
 } from '../engine/districts';
-import { POLICY_LIST, type PolicyResult } from '../engine/policies';
+import { POLICY_LIST, policyEffectVars, type PolicyResult } from '../engine/policies';
 import { STYLES, styleUnlocked, type StyleContext } from '../engine/styles';
 import { bindingForAction } from './hotkeys';
 import type { TerrainWorld } from '../engine/world';
@@ -33,6 +36,7 @@ interface Props {
   onStyle: (id: number, styleId: string) => void;
   onTax: (id: number, zone: TaxZoneId, points: number) => void;
   onPolicy: (id: number, policyId: string) => void;
+  onPauseGrowth: (id: number, paused: boolean) => void;
   onHeritage: (id: number) => void;
   onRevokeHeritage: (id: number) => void;
   onRebuild: (id: number) => void;
@@ -73,6 +77,7 @@ export function DistrictsPanel({
   onStyle,
   onTax,
   onPolicy,
+  onPauseGrowth,
   onHeritage,
   onRevokeHeritage,
   onRebuild,
@@ -82,21 +87,24 @@ export function DistrictsPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('districts');
   const [draftName, setDraftName] = useState('');
   const [renaming, setRenaming] = useState(false);
   const selected: DistrictRecord | null = selectedId ? (world.districts.find((d) => d.id === selectedId) ?? null) : null;
 
+  const wants = selected ? neighbourhoods(world).get(selected.id) : undefined;
   const districtPolicies = POLICY_LIST.filter((def) => def.scope === 'district');
   const selectedPolicies = selectedId ? (world.economy.policies.districts[String(selectedId)] ?? []) : [];
 
   return (
-    <section className="tool-panel district-panel" data-testid="tool-panel" data-panel="districts">
+    <section className={fold.folded ? 'tool-panel district-panel folded' : 'tool-panel district-panel'} data-testid="tool-panel" data-panel="districts">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('district.title')}</h2>
           <kbd className="place-hotkey">{(bindingForAction('tools.districts') ?? 'x').toUpperCase()}</kbd>
         </div>
         <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
           <button type="button" className="place-icon-button" data-testid="panel-close" aria-label={t('common.close')} onClick={onClose}>
             ×
           </button>
@@ -169,6 +177,7 @@ export function DistrictsPanel({
             <span className="district-swatch" aria-hidden="true" style={{ background: district.color }} />
             {district.name}
             {district.heritage ? <span aria-hidden="true"> ★</span> : null}
+            {district.pauseGrowth ? <span title={t('district.growthPaused')}> ⏸</span> : null}
             <span className="district-row-count"> {districtPopulation(world, district.id)}</span>
           </button>
         ))}
@@ -217,6 +226,12 @@ export function DistrictsPanel({
             {t('district.jobs', { n: districtJobs(world, selected.id) })}
           </p>
 
+          {wants ? (
+            <p className="zone-note" data-testid="district-wants" data-kind={wants.kind}>
+              {t(`district.kind.${wants.kind}`)} {wants.wishes.map((wish) => `${wish.met ? '✓' : '✗'} ${t(`district.wish.${wish.id}.${wish.met ? 'yes' : 'no'}`)}`).join(' ')}{' '}
+              {wants.points !== 0 ? t('district.mood', { points: wants.points > 0 ? `+${wants.points}` : `−${-wants.points}` }) : null}
+            </p>
+          ) : null}
           <div className="brush-row" role="group" aria-label={t('district.color')}>
             {DISTRICT_RULES.palette.map((color) => (
               <button
@@ -231,6 +246,20 @@ export function DistrictsPanel({
               />
             ))}
           </div>
+
+          <h3>{t('district.growth')}</h3>
+          <button
+            type="button"
+            className={selected.pauseGrowth ? 'chip active' : 'chip'}
+            aria-pressed={selected.pauseGrowth === true}
+            data-testid="district-pause-growth"
+            onClick={() => onPauseGrowth(selected.id, !selected.pauseGrowth)}
+          >
+            {t(selected.pauseGrowth ? 'district.growthResume' : 'district.growthPause')}
+          </button>
+          <p className="zone-note" data-testid="district-growth-state">
+            {t(selected.pauseGrowth ? 'district.growthPausedNote' : 'district.growthNote')}
+          </p>
 
           <h3>{t('district.taxes')}</h3>
           <p className="zone-note">{t('district.taxHint')}</p>
@@ -274,6 +303,7 @@ export function DistrictsPanel({
               <button
                 key={def.id}
                 type="button"
+                title={t(`policy.${def.id}.effect`, policyEffectVars(def))}
                 className={on ? 'chip active' : 'chip'}
                 data-testid={`district-policy-${def.id}`}
                 data-locked={!def.built}

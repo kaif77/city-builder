@@ -1,0 +1,139 @@
+{
+  "fun": {
+    "crew": {
+      "poke": {
+        "1": "Hey! That tickles!",
+        "2": "Hello up there! You have enormous fingers.",
+        "3": "Oops, my hammer. That was my good foot, too.",
+        "4": "I was working! Ask anyone. Not him.",
+        "5": "Is it lunchtime? You look like lunchtime.",
+        "6": "Careful, wet cement. And wet me.",
+        "7": "Do I know you, or do you just click everybody?",
+        "8": "Tell my mum I'm wearing my helmet."
+      },
+      "tea": {
+        "1": "Five minutes. The bricks aren't going anywhere.",
+        "2": "Who took the cheese one?",
+        "3": "Best view in town, and it isn't even built yet."
+      },
+      "jump": {
+        "1": "The boss! Look busy!",
+        "2": "We were testing the beam. It holds.",
+        "3": "This sandwich is a building material!",
+        "4": "Tea break? What tea? Hide the tea!"
+      },
+      "oops": {
+        "1": "Wait. Which way is up?",
+        "2": "Hm. That looked better on the plan.",
+        "3": "Nobody saw that. We'll put it right."
+      },
+      "tortoise": {
+        "1": "Don't rush him. He's the foreman.",
+        "2": "He started before us and he'll finish after us.",
+        "3": "He has clicked back. It will arrive on Thursday."
+      },
+      "quirk": {
+        "earlyBirds": {
+          "1": "La la laaa! Good morning, bricks!",
+          "2": "We've been up since yesterday!",
+          "3": "One more verse and the roof goes on!"
+        },
+        "slowSteady": {
+          "1": "One nail at a time. That was today's nail.",
+          "2": "The tortoise says we're going too fast.",
+          "3": "We'll be done when we're done. Same as everyone."
+        },
+        "perfectionists": {
+          "1": "Three metres. Three metres. Three metres. Once more.",
+          "2": "This brick is a little too brick-shaped.",
+          "3": "It's straight. But is it straight enough?"
+        },
+        "halsCrew": {
+          "1": "I told the wall a joke. It's still standing there.",
+          "2": "I asked the crane for a lift. It's been up all day.",
+          "3": "My ladder and I are close. We go way up."
+        },
+        "nightOwls": {
+          "1": "Is that the sun? Who left it on?",
+          "2": "Wake me when it gets dark.",
+          "3": "These aren't pyjamas. They're night workwear."
+        },
+        "grandmas": {
+          "1": "Have a biscuit, dear. You're all pixels and bones.",
+          "2": "That scaffolding will catch a cold without a scarf.",
+          "3": "In my day we built this with a spoon."
+        },
+        "dramaClub": {
+          "1": "The nail... has fallen! Oh, cruel floor!",
+          "2": "To build, or to have a second lunch?",
+          "3": "This wall is played by a real wall."
+        },
+        "newKids": {
+          "1": "Why does the plan have the sky at the bottom?",
+          "2": "Is the pointy side the roof?",
+          "3": "Did we bring the building, or do we make it here?"
+        }
+      },
+      "done": {
+        "earlyBirds": {
+          "1": "Finished! And it isn't even breakfast!",
+          "2": "Ta-daaa! In three-part harmony!",
+          "3": "Done! On to the next sunrise!"
+        },
+        "slowSteady": {
+          "1": "There. What was the hurry?",
+          "2": "Finished. The tortoise nodded.",
+          "3": "Done, and nobody fell over."
+        },
+        "perfectionists": {
+          "1": "Perfect. Almost. No, perfect. Almost.",
+          "2": "Please don't lean on it. Ever.",
+          "3": "We measured it finished."
+        },
+        "halsCrew": {
+          "1": "I'd tell you a roof joke, but it's over your head.",
+          "2": "The door works. It's an open and shut case.",
+          "3": "This building has a lot of stories. This was the short one."
+        },
+        "nightOwls": {
+          "1": "All done. Good night. What do you mean, noon?",
+          "2": "Finished. Turn off the sun when you leave.",
+          "3": "Done! We'll sleep on it."
+        },
+        "grandmas": {
+          "1": "Lovely. Now wipe your feet before you go in.",
+          "2": "All done, dears. The scarf stays.",
+          "3": "It only needed a stern look."
+        },
+        "dramaClub": {
+          "1": "Thank you! You've been a wonderful building site!",
+          "2": "And... curtain!",
+          "3": "No flowers, please. All right, one."
+        },
+        "newKids": {
+          "1": "It's staying up! It's really staying up!",
+          "2": "We built that? WE built that?",
+          "3": "Somebody take a picture before it notices!"
+        }
+      }
+    },
+    "cat": {
+      "that": "That Cat",
+      "purr": {
+        "1": "Prrrrrr.",
+        "2": "Mrrp. Five more minutes.",
+        "3": "{cat} allows it. Once.",
+        "4": "Prrr. You may continue.",
+        "5": "Purring at full power."
+      }
+    },
+    "goat": {
+      "hop": {
+        "1": "Meh-eh-eh!",
+        "2": "Too slow!",
+        "3": "Nice try. Nice fingers.",
+        "4": "Ha! Over here!"
+      }
+    }
+  }
+}

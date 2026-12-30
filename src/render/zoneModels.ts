@@ -26,7 +26,6 @@ export interface ZonePiece {
 const CELL = manifest.cellMeters;
 const FOOTPRINTS = new Map(manifest.models.map((model) => [model.id, model.footprint]));
 
-const CAR_COLOURS: readonly HomeColour[] = ['steel', 'carRed', 'carBlue', 'carCream', 'carGreen'];
 
 export const ZONE_MODEL_CLASSES = data.classes as Record<string, Record<string, number>>;
 export const MODEL_DETAIL = data.detail;
@@ -107,9 +106,7 @@ export function plotGrounds(typeId: string, seed: number, pieces: readonly ZoneP
     for (let b = 0; b <= bays; b += 1) add('trim', [start + b * 2.7, 0, back + 0.6 + long / 2], [0.12, 0.09, long]);
     for (let b = 0; b < bays; b += 1) {
       if (roll(40 + b) > 0.55) continue;
-      const x = start + (b + 0.5) * 2.7;
-      add(CAR_COLOURS[Math.floor(roll(60 + b) * CAR_COLOURS.length)], [x, 0.35, back + 0.8 + long / 2], [1.8, 0.65, 4]);
-      add('glass', [x, 1, back + 0.6 + long / 2], [1.55, 0.55, 2]);
+      add('steel', [start + (b + 0.5) * 2.7, 0.06, back + 0.7 + long / 2], [2, 1.5, 4.5], { kind: 'car' });
     }
     if (deep > 10) for (const side of [-1, 1]) tree(piece.x + side * (piece.w / 2 - 1.4), back + deep - 1.6, 3.4, true);
   });

@@ -19,6 +19,7 @@ function renderCard(overrides: Partial<Parameters<typeof TutorialCard>[0]> = {})
     justAdvanced: false,
     onCollapse: vi.fn(),
     onShow: vi.fn(),
+    onSkip: vi.fn(),
     onHide: vi.fn(),
     ...overrides,
   };
@@ -43,7 +44,14 @@ describe('the guide card (tutorial.md §5)', () => {
     const { props } = renderCard();
     fireEvent.click(screen.getByTestId('tutorial-show'));
     expect(props.onShow).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('tutorial-skip'));
+    expect(props.onSkip).toHaveBeenCalledTimes(1);
+    expect(props.onHide).not.toHaveBeenCalled();
+    // Play-test 4: hiding all ten steps asks once, and says where they come back from.
     fireEvent.click(screen.getByTestId('tutorial-hide'));
+    expect(props.onHide).not.toHaveBeenCalled();
+    expect(screen.getByTestId('tutorial-ask').textContent).toContain('Settings');
+    fireEvent.click(screen.getByTestId('tutorial-hide-confirm'));
     expect(props.onHide).toHaveBeenCalledTimes(1);
   });
 

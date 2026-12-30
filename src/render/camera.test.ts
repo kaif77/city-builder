@@ -5,11 +5,21 @@ import {
   cameraHeight,
   clampHeight,
   clampTilt,
+  capGlide,
   clampTarget,
   clampZoom,
 } from './camera';
 
 describe('camera limits', () => {
+  it('a flick glides on for at most a part of what the hand moved (29)', () => {
+    const { glideFade, glideShare } = CAMERA_LIMITS;
+    const flick = capGlide({ x: 30_000, z: 40_000 }, 100);
+    expect(Math.hypot(flick.x, flick.z) / glideFade).toBeCloseTo(100 * glideShare);
+    expect(flick.z / flick.x).toBeCloseTo(4 / 3);
+    expect(capGlide({ x: 3, z: 4 }, 100)).toEqual({ x: 3, z: 4 });
+    expect(capGlide({ x: 3, z: 4 }, 0)).toEqual({ x: 0, z: 0 });
+  });
+
   it('clamps zoom to 20..1200 m', () => {
     expect(clampZoom(1)).toBe(CAMERA_LIMITS.minZoom);
     expect(clampZoom(5000)).toBe(CAMERA_LIMITS.maxZoom);

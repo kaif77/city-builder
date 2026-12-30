@@ -29,6 +29,7 @@ import { districtIdOfBuilding, effectiveTaxRate } from './districts';
 import { demandFor, type BuildingRecord, type Demand } from './buildings';
 import { shopIncomeShare } from './industry';
 import { exportSurplus, tradeNet } from './region';
+import { landValueOf } from './landValue';
 import { landmarkShopFactor } from './landmarks';
 
 /** A district's own policy is on (read straight off the saved state, so no import circle). */
@@ -123,6 +124,8 @@ export interface DayRecord {
   districtTax?: Record<number, number>;
   /** What tourism added to the day (Phase 15B), inside `income`. Optional on older records. */
   tourism?: number;
+  /** How full the busiest road was, in percent (play-test 20k: 131). Optional: older records have none. */
+  roadPercent?: number;
 }
 
 /** One service's funding level, for the panel and the solver. */
@@ -148,6 +151,8 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 export interface TaxBreakdown {
   byZone: Record<TaxZone, number>;
   total: number;
+  /** The part of the homes tax that good areas add (already inside `byZone.homes`). */
+  goodAreas: number;
   /** What each district paid, keyed by district number (0 is the City). Phase 13B. */
   byDistrict: Record<number, number>;
 }
@@ -170,6 +175,17 @@ function taxFor(world: TerrainWorld, zone: TaxZone, people: number, rate: number
   return people * budgetConfig.taxes.basePerPoint * budgetConfig.taxes.wealthMultiplier[zone] * rate * smallTownTaxFactor(world);
 }
 
+/** How many times the normal tax a home pays on ground of this value: 1 up to `from`, `atFull` at `full`. */
+export function goodAreaFactor(landValue: number): number {
+  const { from, full, atFull } = budgetConfig.goodArea;
+  return 1 + (atFull - 1) * Math.min(1, Math.max(0, (landValue - from) / (full - from)));
+}
+
+/** The same for one building: anything that is not a home pays the normal tax. */
+export function goodAreaOf(world: TerrainWorld, building: BuildingRecord): number {
+  return building.typeId === 'homes' ? goodAreaFactor(landValueOf(world, building)) : 1;
+}
+
 /** One building's tax for today: the figure on its card and the one the books take. */
 export function taxOf(
   world: TerrainWorld,
@@ -186,7 +202,7 @@ export function taxOf(
   if (people <= 0 || rate <= 0) return 0;
   const nightFactor = zone === 'shops' && districtHasPolicy(world, districtId, 'nightShopHours') ? 1.1 : 1;
   const share = zone === 'shops' ? city.shopShare * city.landmarkFactor * nightFactor : 1;
-  return taxFor(world, zone, people, rate) * share;
+  return taxFor(world, zone, people, rate) * share * goodAreaOf(world, building);
 }
 
 /** One finished building's upkeep for a day. */
@@ -200,7 +216,10 @@ function upkeepFor(zone: TaxZone, residents: number, jobs: number): number {
   return (rules.buildingByType[zone] ?? 0) + residents * rules.perResident + jobs * rules.perJob;
 }
 
-/** What a building card would bring in a day once it is full, at today's rate, upkeep taken off. */
+/**
+ * What a building card would bring in a day once it is full, at today's rate, upkeep taken off. A card has no
+ * place yet, so it promises the normal tax only: a good area can pay more, never less.
+ */
 export function expectedEarnings(world: TerrainWorld, typeId: string, people: number): number {
   const zone = TAX_ZONES.includes(typeId as TaxZone) ? (typeId as TaxZone) : 'shops';
   const home = zone === 'homes';
@@ -214,19 +233,21 @@ export function expectedEarnings(world: TerrainWorld, typeId: string, people: nu
 export function collectTaxes(world: TerrainWorld): TaxBreakdown {
   const byZone: Record<TaxZone, number> = { homes: 0, shops: 0, offices: 0, industry: 0 };
   const byDistrict: Record<number, number> = {};
+  let goodAreas = 0;
   // A landmark depot lifts shop income, and empty shelves halve what the shops pay (spec §8, approved):
   // one shared warehouse for the city, so both are worked out once.
   const city = { shopShare: shopIncomeShare(world), landmarkFactor: landmarkShopFactor(world) };
   for (const building of world.buildings) {
     const paid = taxOf(world, building, city);
     if (paid <= 0) continue;
+    goodAreas += paid * (1 - 1 / goodAreaOf(world, building));
     const districtId = districtIdOfBuilding(world, building);
     byZone[taxZoneOf(building)] += paid;
     byDistrict[districtId] = round2((byDistrict[districtId] ?? 0) + paid);
   }
   for (const zone of TAX_ZONES) byZone[zone] = round2(byZone[zone]);
   const total = round2(TAX_ZONES.reduce((sum, zone) => sum + byZone[zone], 0));
-  return { byZone, total, byDistrict };
+  return { byZone, total, goodAreas: round2(goodAreas), byDistrict };
 }
 
 export interface UpkeepBreakdown {
@@ -368,12 +389,20 @@ export interface BudgetDay {
   warning: WarningDay;
 }
 
+/** How the treasury really moved over a closed day, the bank's payments included, for the day's headline. */
+export function dayHeadline(closed: Pick<BudgetDay, 'net' | 'loans'>): { variant: 'profit' | 'loss' | 'loanLoss'; amount: number; paid: number } {
+  const paid = closed.loans?.paid ?? 0;
+  const moved = round2(closed.net - paid);
+  const variant = moved >= 0 ? 'profit' : closed.net >= 0 ? 'loanLoss' : 'loss';
+  return { variant, amount: Math.abs(moved), paid };
+}
+
 /**
  * The midnight close: take the taxes, pay the upkeep, pay the bank, move the treasury once. Returns
  * null in Sandbox, where nothing is charged. Not an undoable command (budget-taxes §11): undoing a
  * road never refunds a day of upkeep.
  */
-export function closeDay(world: TerrainWorld, day: number, approval: number | null = null): BudgetDay | null {
+export function closeDay(world: TerrainWorld, day: number, approval: number | null = null, roadPercent: number | null = null): BudgetDay | null {
   if (world.treasury === null) {
     // A Sandbox city earns nothing, but its visitors are still recorded, so the tab's history keeps
     // going while the books stay empty.
@@ -419,6 +448,7 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
     // And the mood, when the caller has it (Phase 8). Omitted rather than written as undefined, so
     // an old city's records keep their shape.
     ...(typeof approval === 'number' && Number.isFinite(approval) ? { approval: Math.round(approval) } : {}),
+    ...(typeof roadPercent === 'number' && Number.isFinite(roadPercent) ? { roadPercent: round2(roadPercent) } : {}),
   });
   // The failure ladder reads the day's true end (P-5.8). The bank may already have taken a step
   // off the rating for a missed payment, so city hall does not take a second one.
@@ -652,6 +682,7 @@ function loadHistory(raw: unknown): DayRecord[] {
       // A record from before Phase 8 has no mood. It is left out, not loaded as zero, so the graph
       // can tell "nobody knew" from "the city was furious".
       ...(Number.isFinite(Number(entry.approval)) ? { approval: Math.round(Number(entry.approval)) } : {}),
+      ...(Number.isFinite(Number(entry.roadPercent)) ? { roadPercent: round2(Number(entry.roadPercent)) } : {}),
       // Phase 13B's per-district taxes, kept so the manager reads the same number after a reload.
       ...(entry.districtTax && typeof entry.districtTax === 'object'
         ? { districtTax: { ...(entry.districtTax as Record<number, number>) } }

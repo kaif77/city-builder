@@ -1031,6 +1031,22 @@
       "description": "Three earth-bermed lagoons with floating aerators, outlet weirs, a pump kiosk, reeds and a fence. No text, no logos."
     },
     {
+      "id": "us-builders-yard",
+      "name": "Builders' Yard",
+      "category": "services",
+      "footprint": {
+        "w": 3,
+        "d": 2
+      },
+      "floors": 1,
+      "triangleBudget": 5000,
+      "variants": [
+        "Amber fence"
+      ],
+      "approved": "2026-12-29",
+      "description": "Open timber shed with planks, a site office on blocks, sand and gravel bays, a small tower crane, pipes, two trucks and a low fence. No text, no logos."
+    },
+    {
       "id": "us-second-life-recycling",
       "name": "Second Life Recycling Centre",
       "category": "utilities",
@@ -1356,6 +1372,23 @@
       ],
       "approved": "",
       "description": "Board-clad workshop with a roller door, a lean-to, a flue and stacked stock. Our own design. No text, no logos."
+    },
+    {
+      "id": "us-boiler-house",
+      "name": "Boiler House",
+      "category": "industry",
+      "footprint": {
+        "w": 1,
+        "d": 1
+      },
+      "floors": 2,
+      "triangleBudget": 5000,
+      "variants": [
+        "Red brick and amber",
+        "Grey brick and blue"
+      ],
+      "approved": "",
+      "description": "Tall flat-roofed brick block with a high smoking stack, a silo on legs and a loading door. Our own design. No text, no logos."
     },
     {
       "id": "us-parts-works",

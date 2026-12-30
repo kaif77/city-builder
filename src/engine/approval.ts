@@ -1,6 +1,9 @@
+import { decisionKey, joyFor } from './decisionEffects';
+import { decisionApproval } from './decisions';
+import { neighbourhoodMood } from './neighbourhoods';
 import balance from '../data/balance.json';
-import pollutionData from '../data/pollution.json';
 import sewageData from '../data/sewage.json';
+import { needsKey, needsPenalty } from './cityNeeds';
 import { crimeOfBuilding, crimePenalty } from './crime';
 import { disasterApprovalHit } from './disasters';
 import { deathcarePenalty } from './deathcare';
@@ -10,11 +13,12 @@ import { taxApproval, taxZoneOf } from './budget';
 import { fundingApproval } from './funding';
 import { FAILURE } from './ladder';
 import { ensureLandValue, landValueGeneration, landValueOf } from './landValue';
-import { trafficReport } from './traffic';
+import { cityCommuteMinutes } from './traffic';
 import { populationReport } from './population';
 import { policyApproval } from './policies';
 import { heritageApprovalPenalty } from './districts';
 import { landmarkApproval } from './landmarks';
+import { pollutionShare } from './smoke';
 import { pollutionGrids, utilityCard, type PollutionState } from './utilities';
 import type { BuildingRecord } from './buildings';
 import type { TerrainWorld } from './world';
@@ -52,6 +56,9 @@ export type ApprovalReasonId =
   | 'crime'
   | 'health'
   | 'deathcare'
+  | 'needs'
+  | 'decisions'
+  | 'district'
   | 'landValue'
   | 'commute'
   | 'disaster';
@@ -63,6 +70,9 @@ export const APPROVAL_REASONS: readonly ApprovalReasonId[] = [
   'crime',
   'health',
   'deathcare',
+  'needs',
+  'decisions',
+  'district',
   'landValue',
   'commute',
   'disaster',
@@ -100,6 +110,9 @@ function emptyReasons(): Record<ApprovalReasonId, number> {
     crime: 0,
     health: 0,
     deathcare: 0,
+    needs: 0,
+    decisions: 0,
+    district: 0,
     landValue: 0,
     commute: 0,
     disaster: 0,
@@ -166,11 +179,9 @@ function pollutionShareOf(
   if (!state) return 0;
   const x = (building.x0 + building.x1 + 1) / 2;
   const z = (building.z0 + building.z1 + 1) / 2;
-  const air = sampleGrid(state, world, state.air, x, z) / pollutionData.air.smogThreshold;
-  // A quiet street is not pollution: noise only counts once it passes the annoyance line.
-  const above = APPROVAL.pollution.noiseAbove;
-  const noise = (sampleGrid(state, world, state.noise, x, z) - above) / (APPROVAL.pollution.noiseFull - above);
-  return clamp(Math.max(air, noise), 0, 1);
+  // A quiet street is not pollution: noise only counts once it passes the annoyance line. The same sum
+  // tells the card who is to blame (`smoke.ts`).
+  return pollutionShare(sampleGrid(state, world, state.air, x, z), sampleGrid(state, world, state.noise, x, z));
 }
 
 /** The pollution complaint for one building, in approval points (0 to `approvalAtFull`). */
@@ -191,7 +202,8 @@ export function cityPollutionShare(world: TerrainWorld): number {
   let weight = 0;
   let total = 0;
   for (const building of world.buildings) {
-    const people = building.residents + building.jobs;
+    // Residents only (owner, play-test 20k question 1): a factory in its own smoke has no opinion.
+    const people = building.residents;
     if (people <= 0) continue;
     total += pollutionShareOf(state, world, building) * people;
     weight += people;
@@ -208,7 +220,15 @@ export interface BuildingHappiness {
 export function buildingHappiness(world: TerrainWorld, building: BuildingRecord, pollution = true): BuildingHappiness {
   const grid = pollution && hasPollutionSource(world) ? pollutionGrids(world) : null;
   const people = populationReport(world);
-  return buildingHappinessWithGrid(world, building, grid, people.commuteMinutes, people.employed);
+  return buildingHappinessWithGrid(world, building, grid, cityCommuteMinutes(world), people.employed);
+}
+
+/** Every lived-in home with its mood. The city-wide sums are read once, so a big city takes no longer than a blink. */
+export function homesHappiness(world: TerrainWorld): Array<{ home: BuildingRecord } & BuildingHappiness> {
+  const grid = hasPollutionSource(world) ? pollutionGrids(world) : null;
+  const { employed } = populationReport(world);
+  const commute = cityCommuteMinutes(world);
+  return world.buildings.filter((item) => item.state === 'built' && item.residents > 0).map((home) => ({ home, ...buildingHappinessWithGrid(world, home, grid, commute, employed) }));
 }
 
 function buildingHappinessWithGrid(
@@ -219,6 +239,8 @@ function buildingHappinessWithGrid(
   commuteMinutes: number,
   /** How many people actually commute; with none, the commute line is neutral. */
   employed = 0,
+  /** What the city's graduates are worth, the same for everybody: added up once for the whole report. */
+  education = educationApprovalBonus(world),
 ): BuildingHappiness {
   const reasons = emptyReasons();
   reasons.taxes = taxApproval(world.economy.taxRates[taxZoneOf(building)]);
@@ -228,10 +250,15 @@ function buildingHappinessWithGrid(
   // Crime is read at the building's own door (P-6.4): a safe street and a rough one differ.
   reasons.crime = crimePenalty(crimeOfBuilding(world, building.x0, building.x1, building.z0, building.z1));
   // Illness is read at the building's own people (P-6.6): a sick street and a healthy one differ.
-  const people = building.residents + building.jobs;
+  const people = building.residents;
   reasons.health = people > 0 ? healthPenalty(sickInBuilding(world, building.id) / people) : 0;
   // A body nobody has collected for three days costs the home 15 happiness (P-6.8).
   reasons.deathcare = deathcarePenalty(world, building.id);
+  // What people have asked for and still go without. Never on top of the line that already says the same.
+  reasons.needs = needsPenalty(world, reasons);
+  // What the player decided, and what this neighbourhood wants (city-decisions.md): both can be a plus.
+  reasons.decisions = decisionApproval(world) + joyFor(world, building);
+  reasons.district = neighbourhoodMood(world, building);
   // Good ground is worth real points, and a long drive to work costs them (P-7.5).
   reasons.landValue = landValueLift(world, building);
   reasons.commute = commuteCharge(commuteMinutes, employed);
@@ -242,9 +269,6 @@ function buildingHappinessWithGrid(
   // The failure ladder's second warning costs everyone a few points (P-5.8, owner decision); it
   // lifts by itself on the first close back out of the red, because it reads the budget's state.
   const ladder = world.economy.warning === 'second' ? FAILURE.secondWarningApproval : 0;
-  // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
-  // to the mood like a policy, and it is always derived from the graduates, never stored.
-  const education = educationApprovalBonus(world);
   // Revoking a heritage district costs everyone 3 points for that one day (Phase 13).
   const heritage = heritageApprovalPenalty(world);
   const happiness = clamp(
@@ -256,6 +280,9 @@ function buildingHappinessWithGrid(
       reasons.crime +
       reasons.health +
       reasons.deathcare +
+      reasons.needs +
+      reasons.decisions +
+      reasons.district +
       reasons.landValue +
       reasons.commute +
       education +
@@ -321,6 +348,10 @@ function cacheKey(world: TerrainWorld): string {
     world.transitVersion,
     world.trafficControlVersion,
     world.wreckedCells.size,
+    needsKey(world),
+    decisionApproval(world),
+    decisionKey(world),
+    world.serviceRevision,
   ].join(':');
 }
 
@@ -337,16 +368,19 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const crowd = populationReport(world);
   // The reported commute is the **congested** one (traffic.md §2; DECISIONS 2026-11-19, answer 4a). The
   // job model above keeps its free-flow measure, so a jam makes people crosser without costing a job.
-  const traffic = crowd.employed > 0 ? trafficReport(world) : null;
-  const commuteMinutes = traffic && traffic.roadCells > 0 ? traffic.commuteMinutes : crowd.commuteMinutes;
+  const commuteMinutes = cityCommuteMinutes(world);
+  // An educated city approves of you a little more (P-6.7). A lift, not a complaint: it is added
+  // to the mood like a policy, and it is always derived from the graduates, never stored.
+  const education = educationApprovalBonus(world);
   const totals = emptyReasons();
   let weight = 0;
   let happiness = 0;
 
   for (const building of world.buildings) {
-    const people = building.residents + building.jobs;
+    // Residents only (owner, play-test 20k question 1): a factory in its own smoke has no opinion.
+    const people = building.residents;
     if (people <= 0) continue;
-    const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed);
+    const happinessOf = buildingHappinessWithGrid(world, building, grid, commuteMinutes, crowd.employed, education);
     totals.taxes += happinessOf.reasons.taxes * people;
     totals.funding += happinessOf.reasons.funding * people;
     totals.pollution += happinessOf.reasons.pollution * people;
@@ -354,6 +388,9 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
     totals.crime += happinessOf.reasons.crime * people;
     totals.health += happinessOf.reasons.health * people;
     totals.deathcare += happinessOf.reasons.deathcare * people;
+    totals.needs += happinessOf.reasons.needs * people;
+    totals.decisions += happinessOf.reasons.decisions * people;
+    totals.district += happinessOf.reasons.district * people;
     totals.landValue += happinessOf.reasons.landValue * people;
     totals.commute += happinessOf.reasons.commute * people;
     totals.disaster += happinessOf.reasons.disaster * people;
@@ -378,6 +415,23 @@ export function approvalReport(world: TerrainWorld): ApprovalReport {
   const report: ApprovalReport = { approval, reasons, gripes, people: weight };
   cache = { world, key, report };
   return report;
+}
+
+/** The approval line that lost the most points between two reports, or null when no line fell by a full point. */
+export function biggestFall(
+  before: Record<ApprovalReasonId, number>,
+  after: Record<ApprovalReasonId, number>,
+): ApprovalReasonId | null {
+  let worst: ApprovalReasonId | null = null;
+  let fall = APPROVAL.causeFallPoints;
+  for (const id of APPROVAL_REASONS) {
+    const lost = before[id] - after[id];
+    if (lost >= fall && (worst === null || lost > fall)) {
+      worst = id;
+      fall = lost;
+    }
+  }
+  return worst;
 }
 
 /** The number the HUD shows, or null when the city is empty. */

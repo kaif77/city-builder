@@ -1233,7 +1233,7 @@ export function planBetween(
         for (const other of junctionNodes(world)) {
           if (cut.snappedNode && other.id === cut.snappedNode.id) continue;
           if (Math.hypot(other.x - at.x, other.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
-            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', { n: JUNCTION_RULES.minSpacingMeters }, { lengthMeters: length, badTiles: [cell] }));
             break;
           }
         }
@@ -1241,7 +1241,7 @@ export function planBetween(
           if (otherKey === pointKey(cut.at)) continue;
           const otherAt = other.snappedNode ? { x: other.snappedNode.x, z: other.snappedNode.z } : other.at;
           if (Math.hypot(otherAt.x - at.x, otherAt.z - at.z) < JUNCTION_RULES.minSpacingMeters) {
-            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', undefined, { lengthMeters: length, badTiles: [cell] }));
+            failures.push(refuse(typeId, shape.cells, 'msg.roads.junctionTooClose', { n: JUNCTION_RULES.minSpacingMeters }, { lengthMeters: length, badTiles: [cell] }));
             break;
           }
         }
@@ -2097,14 +2097,75 @@ function besideRoad(world: TerrainWorld, tile: TileCoord, dx: number, dz: number
   return crosses ? next : null;
 }
 
+/**
+ * A drag let go just past the bank means the bank (play-test 59): the dry tile nearest the pointer, the one in
+ * line with the start first. Further out the player is building a bridge, and keeps it.
+ */
+function bankTile(world: TerrainWorld, startTile: TileCoord, endTile: TileCoord): TileCoord {
+  const wet = (tile: TileCoord) => world.isWater(tile.x, tile.z);
+  if (!world.inBounds(endTile.x, endTile.z) || !world.inBounds(startTile.x, startTile.z) || !wet(endTile) || wet(startTile)) return endTile;
+  if (world.roads.edgesAtCell(world.cellIndex(endTile.x, endTile.z)).length > 0) return endTile;
+  const reach = roadsData.snap.bankTiles;
+  let best: { tile: TileCoord; score: number } | null = null;
+  for (let dz = -reach; dz <= reach; dz += 1) {
+    for (let dx = -reach; dx <= reach; dx += 1) {
+      const tile = { x: endTile.x + dx, z: endTile.z + dz };
+      if (!world.inBounds(tile.x, tile.z) || wet(tile) || (tile.x === startTile.x && tile.z === startTile.z)) continue;
+      const inLine = tile.x === startTile.x || tile.z === startTile.z;
+      const score = dx * dx + dz * dz - (inLine ? 0.5 : 0);
+      if (!best || score < best.score) best = { tile, score };
+    }
+  }
+  return best?.tile ?? endTile;
+}
+
+/** True when this road stops over open water: allowed, but the player hears it before and after paying (59). */
+export function endsInWater(world: TerrainWorld, plan: RoadPlan, startTile: TileCoord, endTile: TileCoord): boolean {
+  if (!plan.allowed || plan.structure !== 'bridge') return false;
+  const own = new Set(plan.tiles.map((cell) => world.cellIndex(cell.x, cell.z)));
+  return [startTile, endTile].some((tile) => {
+    if (!world.inBounds(tile.x, tile.z)) return false;
+    const cell = world.cellIndex(tile.x, tile.z);
+    return own.has(cell) && world.isWater(tile.x, tile.z) && !world.roadCells.has(cell);
+  });
+}
+
+/** What a small shift can cure: something in the way, or another road too close beside. */
+const NUDGE_REASONS = new Set<string>(['msg.place.blocked', 'msg.roads.crossingLater']);
+
+/**
+ * A wide road between streets rarely fits on the first tile tried (play-test 98). When the drawn line is refused
+ * for want of room, the nearest line that does fit is taken, up to `nudgeTiles` away, so the preview shows the road
+ * that a click will build.
+ */
+function planNudged(world: TerrainWorld, typeId: string, startTile: TileCoord, endTile: TileCoord, options: RoadPlanOptions & RoadShapeOptions): RoadPlan | null {
+  const reach = roadsData.snap.nudgeTiles;
+  const steps: TileCoord[] = [];
+  for (let dz = -reach; dz <= reach; dz += 1) for (let dx = -reach; dx <= reach; dx += 1) if (dx || dz) steps.push({ x: dx, z: dz });
+  steps.sort((a, b) => Math.abs(a.x) + Math.abs(a.z) - Math.abs(b.x) - Math.abs(b.z));
+  const moved = (tile: TileCoord, by: TileCoord) => ({ x: tile.x + by.x, z: tile.z + by.z });
+  // The whole line first, so its angle stays as drawn; then one end alone.
+  for (const [start, end] of [[true, true], [false, true], [true, false]]) {
+    for (const by of steps) {
+      const from = start ? moved(startTile, by) : startTile;
+      const to = end ? moved(endTile, by) : endTile;
+      if (!world.inBounds(from.x, from.z) || !world.inBounds(to.x, to.z)) continue;
+      const plan = planDrawnShape(world, typeId, from, to, options);
+      if (plan.allowed && !plan.noop) return plan;
+    }
+  }
+  return null;
+}
+
 /** Rules for a drag in the chosen shape. Pure: nothing is changed. */
 export function planRoadShape(
   world: TerrainWorld,
   typeId: string,
   startTile: TileCoord,
-  endTile: TileCoord,
+  pointedTile: TileCoord,
   options: RoadPlanOptions & RoadShapeOptions,
 ): RoadPlan {
+  const endTile = options.shape === 'curve' || options.shape === 'arc' ? pointedTile : bankTile(world, startTile, pointedTile);
   const alongGround = (options.profile ?? 'follow') === 'follow';
   const drawn = options.shape === 'curve' || options.shape === 'arc';
   if (alongGround && !drawn && !options.snapAngle) {
@@ -2122,10 +2183,14 @@ export function planRoadShape(
       }
     }
   }
-  if (alongGround && drawn && !options.snapAngle) {
-    // A pencil road or an arc joins the same way: each end looks one tile on, the way the line is heading there.
+  const corner = options.shape === 'straight' ? cornerTile(startTile, endTile) : null;
+  const slanted = !drawn && startTile.x !== endTile.x && startTile.z !== endTile.z;
+  if (alongGround && (drawn || slanted) && !options.snapAngle) {
+    // A pencil road, an arc, an L or a free line joins the same way: each end looks one tile on, the way the
+    // line is heading there.
     const pencil = options.shape === 'curve' && options.trail && options.trail.length > 1 ? options.trail : null;
-    const inner = pencil ?? [startTile, ...(options.arcMid ? [options.arcMid] : []), endTile];
+    const bend = options.arcMid ?? corner;
+    const inner = pencil ?? [startTile, ...(bend ? [bend] : []), endTile];
     const look = (tile: TileCoord, back: TileCoord) => {
       const dx = tile.x - back.x;
       const dz = tile.z - back.z;
@@ -2144,8 +2209,50 @@ export function planRoadShape(
     }
   }
   const drawnPlan = planDrawnShape(world, typeId, startTile, endTile, options);
-  if (drawnPlan.allowed || !MERGE_REASONS.has(drawnPlan.reasonKey ?? '')) return drawnPlan;
-  return planMerged(world, typeId, startTile, endTile, options) ?? drawnPlan;
+  if (drawnPlan.allowed) return drawnPlan;
+  const merged = MERGE_REASONS.has(drawnPlan.reasonKey ?? '') ? planMerged(world, typeId, startTile, endTile, options) : null;
+  if (merged) return merged;
+  const wide = (roadType(typeId)?.widthCells ?? 1) > 1;
+  if (!wide || drawn || options.snapAngle || !NUDGE_REASONS.has(drawnPlan.reasonKey ?? '')) return drawnPlan;
+  return planNudged(world, typeId, startTile, endTile, options) ?? drawnPlan;
+}
+
+/**
+ * An end of a drawn road that stops just short of another road without joining it (play-test 20k: 96): the
+ * end's tile and how many empty tiles are left to it. Null when both ends join, or nothing is near.
+ */
+export function looseRoadEnd(world: TerrainWorld, plan: RoadPlan, startTile: TileCoord, endTile: TileCoord, options: RoadShapeOptions): { tile: TileCoord; gap: number } | null {
+  if (!plan.allowed || plan.noop) return null;
+  const type = roadType(plan.typeId);
+  if (!type) return null;
+  const own = new Set(plan.tiles.map((cell) => world.cellIndex(cell.x, cell.z)));
+  const isRoad = (cell: TileCoord) => world.inBounds(cell.x, cell.z) && world.roadCells.has(world.cellIndex(cell.x, cell.z));
+  const lines = drawnLines(type, startTile, endTile, options);
+  if (lines.length === 0) return null;
+  const ends = [
+    { tile: endTile, line: lines[lines.length - 1], t: 1, sign: 1 },
+    { tile: startTile, line: lines[0], t: 0, sign: -1 },
+  ];
+  for (const { tile, line, t, sign } of ends) {
+    const at = t === 1 ? line.b : line.a;
+    // Joined already: the new road shares a tile with an old one right here.
+    const joined = plan.tiles.some((cell) => Math.abs(cell.x - tile.x) <= 1 && Math.abs(cell.z - tile.z) <= 1 && isRoad(cell));
+    if (joined || isRoad(tile)) continue;
+    const way = directionAlong(line, t);
+    let gap = 0;
+    let previous = -1;
+    for (let step = 0.5; step <= roadsData.snap.looseEndTiles + type.widthCells + 1; step += 0.5) {
+      const cell = { x: Math.floor((at.x + way.x * sign * step * CELL_METERS) / CELL_METERS), z: Math.floor((at.z + way.z * sign * step * CELL_METERS) / CELL_METERS) };
+      if (!world.inBounds(cell.x, cell.z)) break;
+      const index = world.cellIndex(cell.x, cell.z);
+      if (index === previous || own.has(index)) continue;
+      previous = index;
+      if (isRoad(cell)) return { tile, gap };
+      gap += 1;
+      if (gap > roadsData.snap.looseEndTiles) break;
+    }
+  }
+  return null;
 }
 
 /** The refusals a bent route can solve: too flat, too close, or running over a road beside the crossing. */
@@ -2460,6 +2567,8 @@ export function previewRoad(
       deckMeters: plan.deckMeters,
       structureSpanMeters: plan.structureSpanMeters,
       bridgeStyle: plan.bridgeStyle,
+      endsInWater: Boolean(dragging && options.dragStart && endsInWater(world, plan, options.dragStart, tile)),
+      looseEnd: dragging && options.dragStart ? looseRoadEnd(world, plan, options.dragStart, tile, { ...options, shape: options.shape ?? DEFAULT_ROAD_SHAPE, snapAngle: Boolean(options.snapAngle) }) : null,
     },
   };
 }
@@ -2844,6 +2953,11 @@ export function planRoadBulldozeBox(world: TerrainWorld, box: TileBox, options: 
     const occupant = world.occupantAt(tile.x, tile.z);
     if (occupant) return none('msg.place.blocked', { name: occupant.nameKey });
   }
+  return planRoadRemoval(world, new Set(tiles.map((tile) => world.cellIndex(tile.x, tile.z))), tiles, options);
+}
+
+/** The road on these tiles, whatever stands beside it: the bulldozer box counts it apart from the buildings. */
+export function planRoadTiles(world: TerrainWorld, tiles: TileCoord[], options: RoadBulldozeOptions): RoadBulldozePlan {
   return planRoadRemoval(world, new Set(tiles.map((tile) => world.cellIndex(tile.x, tile.z))), tiles, options);
 }
 

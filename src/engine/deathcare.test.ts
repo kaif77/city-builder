@@ -154,11 +154,11 @@ describe('deathcare — deaths, plots and collection (deathcare.md §2, §10 and
     const world = streetWorld();
     const building = home(world, 'h1', 10, 400);
     const cemetery = placeBuilding(world, 'cemetery', 10);
-    cemetery.plotsUsed = serviceCard('cemetery')!.capacity; // 3,000 plots, all used
+    cemetery.plotsUsed = serviceCard('cemetery')!.capacity; // all 20 spaces used
     buryAt(world, building.id, 3);
     advanceDeathcareDays(world, 1, { day: 2 });
     expect(deathcareReport(world).waiting).toBeGreaterThanOrEqual(3);
-    expect(cemeteryPlots(cemetery).used).toBe(3000);
+    expect(cemeteryPlots(cemetery).used).toBe(20);
   });
 });
 

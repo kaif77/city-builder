@@ -99,7 +99,7 @@ export function PlacePanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
-  const fold = usePanelFold();
+  const fold = usePanelFold('place');
   const sandbox = mode === 'sandbox';
   const cards = cardsInCategory(categoryId);
   const category = PLACED_CATEGORIES.find((entry) => entry.id === categoryId);
@@ -225,7 +225,7 @@ export function PlacePanel({
                 </span>
                 {earnings && !sandbox ? (
                   <span className="place-detail place-earns" data-testid={`place-earns-${entry.id}`}>
-                    {t('place.earns', { amount: formatMoney(earnings(entry.typeId, people)) })}
+                    {t(entry.typeId === 'homes' ? 'place.earnsHome' : 'place.earns', { amount: formatMoney(earnings(entry.typeId, people)) })}
                   </span>
                 ) : null}
                 {locked ? (

@@ -1,3 +1,4 @@
+import { carefulField } from './builders';
 import balance from '../data/balance.json';
 import servicesData from '../data/services.json';
 import type { BuildingRecord } from './buildings';
@@ -224,6 +225,7 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
   const planted = decorLandValueField(world);
   const landmarkField = landmarkLandValueField(world);
   const noiseWeight = rules.pollution.noiseWeight;
+  const careful = carefulField(world);
   const districtBonus = (index: number): number => {
     const id = world.districtCells[index] ?? 0;
     if (!id) return 0;
@@ -258,7 +260,7 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
       const isWater = world.isWater(x, z);
       if (!isWater && nearWater[index]) value += rules.water.value;
       if (!builtCells.has(index)) value += decor[index] + planted[index] + landmarkField[index];
-      value += districtBonus(index);
+      value += districtBonus(index) + (careful.get(index) ?? 0);
       const gi = coarseIndex(pollution.res, size, x, z);
       value += Math.max(0, pollution.air[gi] ?? 0) * rules.pollution.airWeight;
       value += Math.max(0, pollution.noise[gi] ?? 0) * rules.pollution.noiseWeight;
@@ -285,18 +287,23 @@ export function computeLandValue(world: TerrainWorld, day = 0): LandValueGrid {
   for (const building of world.buildings) {
     const state = building.state as string;
     if (state !== 'built' && state !== 'abandoned') continue;
-    let good = parks.byBuilding[building.id] ?? 0;
+    const park = parks.byBuilding[building.id] ?? 0;
+    let good = park;
+    const reached = new Set<string>();
     for (const serviceId of coverage.coveredBy[building.id] ?? []) {
       const service = coverage.byBuilding[serviceId]?.serviceId;
       if (service === 'police') good += rules.service.police;
       else if (service === 'health') good += rules.service.health;
       else if (service === 'education') good += rules.service.education;
+      if (service === 'police' || service === 'health' || service === 'education') reached.add(service);
     }
     let bad = 0;
     if (state === 'abandoned') bad += rules.abandoned.value;
     if (garbage.has(building.id)) bad += rules.garbage.value;
-    const bonus = cappedBonus(good) + bad;
     const cell = cellOf(world, building);
+    // Everything a home could ask for lifts it to level 4 without a river; the river has its own view (129).
+    const wellServed = reached.size === 3 && park > 0 && !nearWater[cell] ? rules.wellServed : 0;
+    const bonus = cappedBonus(good) + wellServed + bad;
     // A heritage district is worth +5 % to its buildings (Phase 13, `districts.md` §2).
     const heritage = heritageFactorAt(world, cell % size, Math.floor(cell / size));
     const buildingValue = clamp((values[cell] + bonus) * heritage, 0, rules.max);

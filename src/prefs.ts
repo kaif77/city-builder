@@ -21,6 +21,8 @@ export interface Preferences {
   showFps: boolean;
   /** graphics-settings.md §4: drop a preset once per session when the game stays under 25 FPS. */
   autoDropFps: boolean;
+  /** City messages (2026-12-28): a new serious warning drops the game to 1x. Off until the player asks for it. */
+  slowForWarnings: boolean;
 }
 
 export const UI_SCALE_MIN = 85;
@@ -38,6 +40,7 @@ const DEFAULTS: Preferences = {
   reducedMotion: false,
   showFps: false,
   autoDropFps: true,
+  slowForWarnings: false,
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -83,7 +86,7 @@ export function loadPreferences(storage: StorageLike | null = safeStorage()): Pr
     const showFps = parsed.showFps === true;
     // On unless the player turned it off: an old preference file keeps the approved default.
     const autoDropFps = parsed.autoDropFps !== false;
-    return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps };
+    return { language, uiScale, graphics, audio, colorMode, keymap, reducedMotion, showFps, autoDropFps, slowForWarnings: parsed.slowForWarnings === true };
   } catch {
     return { ...DEFAULTS, reducedMotion: systemReducedMotion() };
   }

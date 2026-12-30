@@ -1,3 +1,4 @@
+import { startNewWeather } from '../engine/weather';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { mapById } from '../engine/mapGen';
@@ -50,6 +51,9 @@ export function LoadingScreen({ config, onReady, onFailed }: Props) {
         } else if (config.dailyDate) {
           startScenario(world, DAILY.id, { day: 1, date: config.dailyDate, difficulty: 'casual' });
         }
+        if (config.builders === false) world.builders.on = false;
+        // Every city gets its own weather; a scenario's is its own seed's, so the Daily Challenge is the same for everyone.
+        startNewWeather(world, world.scenario?.daily?.seed);
         for (const next of STAGES) {
           if (!alive) return;
           if (!reached.includes(next)) continue;

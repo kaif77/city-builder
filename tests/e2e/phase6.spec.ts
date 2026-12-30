@@ -517,6 +517,8 @@ test.describe('Phase 6 — services', () => {
     // A fire in the first home: the alert names it and offers to fly there. Since Phase 8 the feed
     // is the one place a fire is announced (owner answer 2026-11-18), so the card carries Show and
     // there is no second toast for the same fire.
+    // The city is paused, so the fire house's own message waits to be read (play-test 126): close it first.
+    if (await page.getByTestId('toast-close').count()) await page.getByTestId('toast-close').click();
     const lit = await page.evaluate(() =>
       (window as unknown as { __terraFires: { ignite: (id: string) => boolean } }).__terraFires.ignite('fire-h0'),
     );
@@ -716,7 +718,9 @@ test.describe('Phase 6 — services', () => {
     );
     await infect(12, 6);
     await step(1);
-    await expect(page.getByTestId('toast')).toContainText('People are leaving');
+    // A sign stands on the home, so the news goes to City talk and not into a pop-up (building-signs.md).
+    await page.getByTestId('rail-feed').click();
+    await expect(page.getByTestId('tool-panel')).toContainText('People are leaving');
     const populationAfter = await page.evaluate(
       () => (window as unknown as { __terra: { world: { population: number } } }).__terra.world.population,
     );
@@ -1053,7 +1057,7 @@ test.describe('Phase 6 — services', () => {
     await unfoldPanel(page);
     await page.getByTestId('service-open-s1').click();
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'inspector');
-    await expect(page.getByTestId('inspector-plots')).toContainText('plots used');
+    await expect(page.getByTestId('inspector-plots')).toContainText('spaces used');
     await page.getByTestId('inspector-close-park').click();
     await expect(page.getByTestId('inspector-park-state')).toHaveText('Closed as a memorial park');
     await expect(page.getByTestId('inspector-close-park')).toHaveCount(0);
@@ -1066,7 +1070,8 @@ test.describe('Phase 6 — services', () => {
     const waiting = await report();
     expect(waiting.waiting).toBeGreaterThanOrEqual(2);
     expect(waiting.complaining).toBeGreaterThanOrEqual(1);
-    await expect(page.getByTestId('toast')).toContainText('to be laid to rest');
+    await page.getByTestId('rail-feed').click();
+    await expect(page.getByTestId('tool-panel')).toContainText('to be laid to rest');
 
     // It fits a phone.
     await page.setViewportSize({ width: 375, height: 780 });

@@ -1,5 +1,6 @@
 {
   "_note": "Traffic rules and numbers (traffic.md, approved 2026-11-19). Every speed, share, price and threshold the traffic, vehicle, control and bus code uses lives here; nothing of it is hard-coded. Speeds are km/h and set both the visual pace of a vehicle and the free-flow cost of a road cell (a street's cell is one minute, the unit the approved commute table already uses).",
+  "warning": { "_note": "Play-test 20k (93): say that a road is nearly full before it jams, like the utilities do. Share of its cars an hour; said again only after it has dropped below clearPercent. Roads with fewer cars than minFlow are left out.", "nearFullPercent": 90, "clearPercent": 75, "minFlow": 200, "forecast": { "_note": "Play-test 20k (131, part 3): the busiest road is read at every midnight. When it grew over the last trendDays days, it stands at fromPercent or more, and at that pace it is full within maxDays days, the player hears it early. Gone as soon as the road is easedPercent emptier than at the last midnight.", "trendDays": 3, "fromPercent": 50, "maxDays": 4, "easedPercent": 3 } },
   "shareCap": 0.5,
   "speeds": {
     "street": 40,
@@ -60,6 +61,16 @@
     "trimPerSecond": 80,
     "spawnTries": 10,
     "emptyViewCars": 12,
+    "look": {
+      "_note": "How vehicles are painted and how far away they keep their small parts (better look, step 3, 2026-12-29; numbers PROPOSED). Metres. parked: from here on the cars in the car parks are left out. Picture only: no rule reads these.",
+      "detail": {
+        "high": { "full": 110, "middle": 220, "parked": 900 },
+        "medium": { "full": 70, "middle": 160, "parked": 600 },
+        "low": { "full": 30, "middle": 100, "parked": 300 }
+      },
+      "privateKinds": ["sedan", "hatchback", "suv", "sports", "van"],
+      "paints": ["#e9e8e3", "#b9bfc4", "#6d757c", "#2f353b", "#a8322d", "#2c5282", "#3f7f78", "#d0a03c", "#5c7f52", "#c06a3a", "#e9e8e3", "#7d96ad"]
+    },
     "driving": {
       "_note": "How the visible cars drive (owner request 2026-12-28; numbers PROPOSED). Metres and seconds. Picture only: no commute, money or approval rule reads these.",
       "accelerate": 2.6,
@@ -92,7 +103,7 @@
       { "id": "van", "labelKey": "traffic.kind.van", "weight": 6, "length": 5.4, "width": 2.1, "height": 2.3, "roof": 2.2, "color": 15198183 },
       { "id": "truck", "labelKey": "traffic.kind.truck", "weight": 4, "length": 7.2, "width": 2.4, "height": 2.8, "roof": 2.6, "color": 7307375 },
       { "id": "police", "labelKey": "traffic.kind.police", "weight": 2, "length": 4.8, "width": 2.0, "height": 1.6, "roof": 1.5, "color": 2039583 },
-      { "id": "fire", "labelKey": "traffic.kind.fire", "weight": 1, "length": 7.6, "width": 2.5, "height": 3.0, "roof": 2.8, "color": 11947730 },
+      { "id": "fire", "labelKey": "traffic.kind.fire", "weight": 1, "length": 7.6, "width": 2.5, "height": 3.0, "roof": 2.8, "color": 11740702 },
       { "id": "ambulance", "labelKey": "traffic.kind.ambulance", "weight": 1, "length": 5.8, "width": 2.2, "height": 2.5, "roof": 2.4, "color": 15790320 },
       { "id": "garbage", "labelKey": "traffic.kind.garbage", "weight": 1, "length": 7.0, "width": 2.4, "height": 2.7, "roof": 2.5, "color": 5000268 },
       { "id": "hearse", "labelKey": "traffic.kind.hearse", "weight": 1, "length": 5.6, "width": 2.0, "height": 2.0, "roof": 1.8, "color": 1644825 }

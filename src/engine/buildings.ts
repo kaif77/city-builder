@@ -1,11 +1,14 @@
+import { BUILDERS, buildersOn, jobDone, privateBuilders, syncBuilders, waitsForTeam, workRate } from './builders';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
+import { growthPace } from './cityNeeds';
 import balance from '../data/balance.json';
 import buildingData from '../data/buildings.json';
 import type { Command } from './commands';
 import { decorCard } from './decor';
-import { districtPolicyOn } from './heritage';
+import { districtPolicyOn, growthPausedAt } from './heritage';
 import { type LotEdge, type ZoneLot, frontageOf, lotsOf } from './lots';
 import { demandFrom } from './population';
-import { zoneValue } from './zones';
+import { zoneAtValue, zoneValue } from './zones';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 
 /**
@@ -39,7 +42,7 @@ export interface BuildingForm {
   jobs: number;
 }
 
-export interface BuildingRecord {
+export interface BuildingRecord extends BuiltWith {
   id: string;
   typeId: string;
   densityId: string;
@@ -106,12 +109,21 @@ export interface BuildingRecord {
   /** A Rebuild now order: the style it will become, and the days of re-skinning left (P-13.2). */
   restyleTo?: string | null;
   restyleDays?: number;
+  /**
+   * A home painted with another homes density (2026-12-28): it waits to be rebuilt as `value`. `perDay` is how
+   * many homes of that brush stroke may start in a day, `begun` how many of them already gave way. Missing on every
+   * other building and in older saves.
+   */
+  rebuild?: { value: number; perDay: number; stroke: number; begun?: number };
+  /** A building site that replaces homes painted with another density: it has builders of its own (builder-teams.md §2). Gone once it is built. */
+  replaces?: true;
 }
 
 export type DemandTypeId = 'homes' | 'shops' | 'offices' | 'industry';
 export type Demand = Record<DemandTypeId, number>;
 
-export type SavedBuilding = Omit<BuildingRecord, 'cells' | 'zoneValue'>;
+/** `zone` is saved only for a home left standing on another homes density than its own. */
+export type SavedBuilding = Omit<BuildingRecord, 'cells' | 'zoneValue'> & { zone?: number };
 
 export const BUILDING_RULES = {
   requiresUtilities: buildingData.requiresUtilities,
@@ -132,6 +144,12 @@ export function buildingDef(typeId: string, densityId: string): BuildingForm | n
   return TYPES[typeId]?.[densityId] ?? null;
 }
 
+/** Days a finished building takes to fill: the denser the homes, the longer (play-test 20k: 81, 92). */
+export function moveInDaysOf(typeId: string, densityId: string): number {
+  const byDensity = buildingData.construction.homesMoveInDays as Record<string, number>;
+  return typeId === 'homes' ? (byDensity[densityId] ?? BUILDING_RULES.moveInDays) : BUILDING_RULES.moveInDays;
+}
+
 /** Construction days from the size of the lot and the floors the form needs (0.5 to 2 days). */
 export function constructionDaysFor(def: BuildingForm, cells: number): number {
   return constructionDaysForSize(cells, def.floors);
@@ -144,12 +162,17 @@ export function constructionDaysForSize(cells: number, floors: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+/** How far a building site is, from 0 to 1. */
+export const siteProgress = (site: Pick<BuildingRecord, 'daysLeft' | 'cells' | 'floors'>): number =>
+  Math.min(1, Math.max(0, 1 - site.daysLeft / Math.max(0.01, constructionDaysForSize(site.cells.length, site.floors))));
+
 /**
  * The four demand bars (`population-demand.md` §2). The formula lives in `population.ts`; this
  * function is the one seam every caller has used since Phase 3, so it stays and delegates.
  */
 export function demandFor(world: TerrainWorld, mode: ModeId): Demand {
-  return demandFrom(world, mode);
+  // The city acts on the bars as they stand; `advanceDemand` walks them towards the formula by the hour.
+  return mode === 'sandbox' || !world.demandNow ? demandFrom(world, mode) : world.demandNow;
 }
 
 /** True when a lot already has a grown building on it (its cells are occupied by one). */
@@ -175,11 +198,10 @@ export function lotReadyToGrow(world: TerrainWorld, lot: ZoneLot, demand: Demand
   if (lotHasBuilding(world, lot)) return false;
   // A district's high-rise ban refuses high-density growth inside it (Phase 13B, answer 17a), so
   // the policy's land-value bonus is paid for with the towers the district gives up.
-  if (lot.densityId === 'high') {
-    const cx = Math.floor((lot.x0 + lot.x1) / 2);
-    const cz = Math.floor((lot.z0 + lot.z1) / 2);
-    if (districtPolicyOn(world, cx, cz, 'highRiseBan')) return false;
-  }
+  const cx = Math.floor((lot.x0 + lot.x1) / 2);
+  const cz = Math.floor((lot.z0 + lot.z1) / 2);
+  if (lot.densityId === 'high' && districtPolicyOn(world, cx, cz, 'highRiseBan')) return false;
+  if (growthPausedAt(world, cx, cz)) return false;
   const type = lot.typeId as DemandTypeId;
   return (demand[type] ?? 0) > 0;
 }
@@ -296,6 +318,8 @@ function refillBuildings(
   days: number,
   demand: Demand,
   isActive?: (building: BuildingRecord) => boolean,
+  /** How fast people move into homes (`growthPace`). */
+  pace = 1,
 ): void {
   for (const building of world.buildings) {
     if (building.state !== 'built' || building.declining || building.moveInLeft > 0) continue;
@@ -307,7 +331,7 @@ function refillBuildings(
     }
     if ((demand[building.typeId as DemandTypeId] ?? 0) <= 0) continue;
     if (isActive && !isActive(building)) continue;
-    const due = (refillCarry.get(building) ?? 0) + building.capacity * BUILDING_RULES.refillSharePerDay * days;
+    const due = (refillCarry.get(building) ?? 0) + building.capacity * BUILDING_RULES.refillSharePerDay * days * (homes ? pace : 1);
     const arriving = Math.min(empty, Math.floor(due + 1e-9));
     refillCarry.set(building, arriving === empty ? 0 : due - arriving);
     if (arriving <= 0) continue;
@@ -345,7 +369,7 @@ function startOrder(world: TerrainWorld, lot: ZoneLot): number {
  * Start building on some of the lots that can, never all at once: a painted street fills in plot by
  * plot. The first plot starts straight away, so the player sees that zoning worked.
  */
-function startWaitingLots(world: TerrainWorld, days: number, demand: Demand): BuildingRecord[] {
+function startWaitingLots(world: TerrainWorld, days: number, demand: Demand, pace: number): BuildingRecord[] {
   const ready = new Map<DemandTypeId, ZoneLot[]>();
   for (const lot of lotsOf(world)) {
     if (!lotReadyToGrow(world, lot, demand)) continue;
@@ -354,13 +378,15 @@ function startWaitingLots(world: TerrainWorld, days: number, demand: Demand): Bu
     if (list) list.push(lot);
     else ready.set(type, [lot]);
   }
+  // With builder teams on, the private builders are the one limit: so many sites at once (builder-teams.md §2).
+  if (buildersOn(world)) return startWithBuilders(world, days, ready, demand, pace);
   const before = startCarry.get(world) ?? {};
   // A type with nothing waiting is left out, so its next plot starts straight away again.
   const after: Partial<Record<DemandTypeId, number>> = {};
   const started: BuildingRecord[] = [];
   for (const [type, lots] of ready) {
     const carried = before[type];
-    const due = (carried ?? 1) + startsPerDay(lots.length, demand[type]) * days;
+    const due = (carried ?? 1) + startsPerDay(lots.length, demand[type]) * days * (type === 'homes' ? pace : 1);
     const count = Math.min(lots.length, Math.floor(due + 1e-9));
     if (count < lots.length) after[type] = due - count;
     if (count <= 0) continue;
@@ -375,6 +401,46 @@ function startWaitingLots(world: TerrainWorld, days: number, demand: Demand): Bu
   return started;
 }
 
+/** Share of full speed a zone type builds at: from lowDemandFactor with no demand to 1 with full demand. */
+const demandShare = (demand: number): number =>
+  buildingData.startPace.lowDemandFactor + (1 - buildingData.startPace.lowDemandFactor) * Math.min(1, Math.max(0, demand / DEMAND_MAX));
+
+/** Free private builders take the next plots; the type people want most gets the next site. */
+function startWithBuilders(world: TerrainWorld, days: number, ready: Map<DemandTypeId, ZoneLot[]>, demand: Demand, pace: number): BuildingRecord[] {
+  const started: BuildingRecord[] = [];
+  const { most, busy } = privateBuilders(world);
+  let free = most - busy;
+  const before = startCarry.get(world) ?? {};
+  const after: Partial<Record<DemandTypeId, number>> = {};
+  startCarry.set(world, after);
+  if (ready.size === 0) return started;
+  const sites: Partial<Record<DemandTypeId, number>> = {};
+  for (const building of world.buildings) {
+    if (building.state === 'constructing' && building.placedBy !== 'player' && !building.replaces) sites[building.typeId as DemandTypeId] = (sites[building.typeId as DemandTypeId] ?? 0) + 1;
+  }
+  const types = [...ready].map(([type, lots]) => {
+    const order = new Map(lots.map((lot) => [lot, startOrder(world, lot)]));
+    const share = demandShare(demand[type]) * (type === 'homes' ? pace : 1);
+    // They do not all arrive in the same minute: the first plot at once, the others spread over part of a day.
+    const due = Math.min(most, (before[type] ?? 1) + (most / BUILDERS.privateFillDays) * share * days);
+    return { type, share, due, lots: lots.sort((a, b) => order.get(b)! - order.get(a)!), room: Math.max(1, Math.round(most * share)) - (sites[type] ?? 0), at: sites[type] ?? 0 };
+  });
+  while (free > 0) {
+    const next = types.filter((item) => item.room > 0 && item.lots.length > 0 && item.due >= 1).sort((a, b) => b.share / (b.at + 1) - a.share / (a.at + 1))[0];
+    if (!next) break;
+    const building = startBuilding(world, next.lots.pop()!);
+    if (!building) continue;
+    started.push(building);
+    next.at += 1;
+    next.due -= 1;
+    next.room -= 1;
+    free -= 1;
+  }
+  // Starts are not saved up while there are no builders for them.
+  for (const { type, due, lots } of types) if (lots.length > 0) after[type] = Math.min(1, due);
+  return started;
+}
+
 /**
  * One day of growth: finish what was under construction, move in what finished, then start
  * construction on a few of the lots that can. Called once per game day, so it only advances while the
@@ -384,15 +450,26 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
   const events: GrowthEvents = { started: [], completed: [], movedIn: [] };
   if (!Number.isFinite(days) || days <= 0) return events;
 
+  // Low approval slows moving in, never the demand bar itself, and nobody is made to leave.
+  const { pace } = growthPace(world);
+  world.builders.day = options.day;
+  syncBuilders(world);
   for (const building of world.buildings) {
     if (building.state === 'constructing') {
+      if (waitsForTeam(world, building.id)) continue;
       // Never round the remainder: the clock ticks many times a day, and rounding a small step
       // back to two decimals froze construction completely (found while measuring the pacing).
-      building.daysLeft = Math.max(0, building.daysLeft - days);
+      building.daysLeft = Math.max(0, building.daysLeft - days * (building.placedBy === 'player' ? workRate(world, building) : 1));
       if (building.daysLeft > 0) continue;
+      if (buildersOn(world) && building.placedBy !== 'player') {
+        building.by = [];
+        building.byDay = options.day;
+      }
+      jobDone(world, building.id, building);
+      delete building.replaces;
       building.state = 'built';
       building.builtDay = options.day;
-      building.moveInLeft = BUILDING_RULES.moveInDays;
+      building.moveInLeft = moveInDaysOf(building.typeId, building.densityId);
       events.completed.push(building);
       world.touchBuildings();
       continue;
@@ -403,12 +480,12 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
       if (options.isActive && !options.isActive(building)) continue;
       // People and jobs arrive **during** the move-in day, not in one jump at the end, so a
       // finished house fills up while the player watches (owner pacing report, 2026-11-16).
-      building.moveInLeft = Math.max(0, building.moveInLeft - days);
+      building.moveInLeft = Math.max(0, building.moveInLeft - days * (building.typeId === 'homes' ? pace : 1));
       const done = building.moveInLeft === 0;
       const target = done
         ? building.capacity
         : Math.round(
-            building.capacity * (1 - building.moveInLeft / BUILDING_RULES.moveInDays),
+            building.capacity * (1 - building.moveInLeft / moveInDaysOf(building.typeId, building.densityId)),
           );
       const arrived = target - (building.typeId === 'homes' ? building.residents : building.jobs);
       if (arrived > 0) {
@@ -424,8 +501,8 @@ export function growCity(world: TerrainWorld, days: number, options: GrowthOptio
   }
 
   const demand = options.demand ?? demandFor(world, options.mode);
-  refillBuildings(world, days, demand, options.isActive);
-  events.started.push(...startWaitingLots(world, days, demand));
+  refillBuildings(world, days, demand, options.isActive, pace);
+  events.started.push(...startWaitingLots(world, days, demand, pace));
   return events;
 }
 
@@ -438,7 +515,11 @@ export function buildingWrongZone(world: TerrainWorld, building: BuildingRecord)
   // A building the player placed belongs to no zone, so no zone can be wrong under it.
   if (building.placedBy === 'player') return false;
   for (const cell of building.cells) {
-    if (world.zoneValueAt(cell.x, cell.z) !== building.zoneValue) return true;
+    const value = world.zoneValueAt(cell.x, cell.z);
+    if (value === building.zoneValue) continue;
+    // A home on any homes zone is at home: another density rebuilds it in place, it is never left to decay.
+    if (building.typeId === 'homes' && zoneAtValue(value)?.typeId === 'homes') continue;
+    return true;
   }
   return false;
 }
@@ -497,7 +578,9 @@ export function bulldozeBuildingCommand(world: TerrainWorld, building: BuildingR
 
 /** Buildings in a save: the rectangle and the state, never the cells (they are derived). */
 export function buildingsToSave(world: TerrainWorld): SavedBuilding[] {
-  return world.buildings.map(({ cells: _cells, zoneValue: _zoneValue, ...rest }) => ({ ...rest }));
+  return world.buildings.map(({ cells: _cells, zoneValue: zone, ...rest }) =>
+    zone === zoneValue(rest.typeId, rest.densityId) ? { ...rest } : { ...rest, zone },
+  );
 }
 
 /** Load buildings from a save into a world that already has its zones. Never throws on junk. */
@@ -542,7 +625,7 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       densityId: String(item.densityId),
       nameKey: def.nameKey,
       form: def.form,
-      zoneValue: zoneValue(String(item.typeId), String(item.densityId)),
+      zoneValue: zoneAtValue(Number(item.zone))?.typeId === item.typeId ? Number(item.zone) : zoneValue(String(item.typeId), String(item.densityId)),
       x0,
       z0,
       x1,
@@ -581,6 +664,13 @@ export function applySavedBuildings(world: TerrainWorld, saved: unknown): void {
       restyleTo: typeof item.restyleTo === 'string' && item.restyleTo ? item.restyleTo : null,
       restyleDays: Number.isFinite(Number(item.restyleDays)) ? Number(item.restyleDays) : 0,
     };
+    Object.assign(building, savedBuiltWith(item));
+    if (state === 'constructing' && item.replaces === true) building.replaces = true;
+    const order = item.rebuild;
+    if (order && zoneAtValue(Number(order.value))?.typeId === 'homes') {
+      building.rebuild = { value: Number(order.value), perDay: Math.max(1, Math.floor(Number(order.perDay)) || 1), stroke: Math.floor(Number(order.stroke)) || 1 };
+      if (Number(order.begun) > 0) building.rebuild.begun = Math.floor(Number(order.begun));
+    }
     world.buildings.push(building);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, def.nameKey, id);
     if (building.typeId === 'homes') world.population += building.residents;

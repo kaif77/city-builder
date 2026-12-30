@@ -1,35 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import messages from '../data/messages.json';
 import { badgeById } from '../engine/achievements';
+import { ReadingTime } from './MessageStack';
 
 interface Props {
   /** Badge ids waiting to be shown, oldest first. */
   queue: string[];
+  /** False while its reading time stands still. */
+  running: boolean;
   onDismiss: (id: string) => void;
 }
 
-/** The badge card (achievements.md §5): one at a time, 5 s, dismissable, never pauses the game. */
-export function BadgePopup({ queue, onDismiss }: Props) {
+/** The badge card (achievements.md §5): one at a time, in the message column, dismissable, never pauses the game. */
+export function BadgePopup({ queue, running, onDismiss }: Props) {
   const { t } = useTranslation();
   const current = queue[0] ?? null;
-  const [key, setKey] = useState(0);
-  // The parent hands in a new function on every HUD tick; depending on it restarted the timer for ever.
-  const dismissRef = useRef(onDismiss);
-  dismissRef.current = onDismiss;
-
-  useEffect(() => {
-    if (!current) return undefined;
-    setKey((value) => value + 1);
-    const timer = window.setTimeout(() => dismissRef.current(current), 5000);
-    return () => window.clearTimeout(timer);
-  }, [current]);
-
   if (!current) return null;
   const badge = badgeById(current);
   if (!badge) return null;
   return (
     <div
-      key={key}
+      key={current}
       className="badge-popup"
       role="status"
       aria-live="polite"
@@ -50,6 +41,7 @@ export function BadgePopup({ queue, onDismiss }: Props) {
       <button type="button" onClick={() => onDismiss(current)} data-testid="badge-dismiss">
         {t('common.close')}
       </button>
+      <ReadingTime id={current} seconds={messages.popupSeconds} running={running} onDone={() => onDismiss(current)} />
     </div>
   );
 }

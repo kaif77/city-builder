@@ -62,7 +62,7 @@ function zoneForCell(x: number, z: number): number {
 }
 
 /** Lay a street grid with the real road planner, in short segments a player could draw. */
-function layStreets(world: TerrainWorld, spacing: number): void {
+export function layStreets(world: TerrainWorld, spacing: number): void {
   const bus = new CommandBus();
   const options = { money: 100_000_000, mode: 'sandbox' as const, residents: 60_000, day: 1 };
   const last = world.size - 2;

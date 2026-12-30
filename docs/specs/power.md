@@ -8,7 +8,7 @@ built and paid for with or without a supply, and a building with no power simply
 reaches it (§20a). Choosing power sources is a trade-off between cost, output and pollution.
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not built yet:** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
+- **Built 2026-12-29 (unreviewed):** its buildings wear out and are repaired or replaced. Rules: `docs/DECISIONS.md`, "Utilities wear out: repair or replace".
 - Sources produce MW; buildings consume MW (`buildings.json → powerUse`).
 - Distribution: roads carry power automatically; **power lines** carry it across empty land (no road needed); substations extend reach; each source also powers a radius (`power.json → radiusTiles`).
 - Network solver (each game hour): connected components; each component's supply is shared; if demand > supply, buildings farthest from sources lose power first.
@@ -28,6 +28,7 @@ reaches it (§20a). Choosing power sources is a trade-off between cost, output a
 | Blocked case | Message key → English |
 | --- | --- |
 | Placement blocked/water/slope/money/locked | standard placement messages ([buildings](buildings.md)) |
+| Dam with no tile on dry land (2026-12-28: it may cover water) | `msg.power.damBank` → "A dam must reach the bank: keep at least one of its tiles on dry land." |
 | Hydro not on a river or dam site | `msg.power.needsRiver` → "Hydro plants need a river or a dam site." |
 | Power line over a building | `msg.place.blocked` |
 | Power line longer than 2 km per segment | `msg.power.lineTooLong` → "Add a pylon: lines can't span that far." |
@@ -166,3 +167,6 @@ ground finishes normally, then reads **waiting for a road** and serves nothing u
 never removed, and it starts working by itself the moment the street is there. The game says so twice: a feed
 note when a plant finishes with no road, and a line in the Utilities panel counting how many plants are waiting.
 Owner decision 2026-11-17 (DECISIONS 2026-11-17 build choices, row 5).
+
+
+**Changed 2026-12-29 (owner's design of 2026-12-28):** spare power can be stored, which version 1 left out. A power store is an add-on for one plant. Rules: `building-ideas.md`.

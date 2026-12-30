@@ -4,7 +4,6 @@ import type { TerrainPreview } from './terrainTools';
 import {
   isRoadTool,
   planRoadBulldoze,
-  planRoadBulldozeBox,
   previewRoad,
   roadType,
   ROAD_RULES,
@@ -33,7 +32,8 @@ import {
   type LinePlan,
   type UtilityPlan,
 } from './utilities';
-import { DEZONE_TOOL, isZoneTool, planZoneFill, planZoneStroke, planZoneTrail, type ZoneBrush } from './zones';
+import { planZoneBrush } from './rebuild';
+import { DEZONE_TOOL, isZoneTool, type ZoneBrush } from './zones';
 import { heritageAt } from './heritage';
 import { brushCells, DISTRICT_TOOL, planDistrictStroke } from './districts';
 import {
@@ -46,7 +46,7 @@ import {
 } from './services';
 import { PARK_AREA_TOOL, planParkArea } from './parks';
 import { DECOR_TOOL, planDecorPlacement } from './decor';
-import { bulldozeTarget, type BulldozeTarget } from './bulldoze';
+import { bulldozeTarget, planBulldozeBox, type BulldozeTarget } from './bulldoze';
 import {
   SURFACE_TOOL,
   planSurface,
@@ -54,8 +54,10 @@ import {
   surfaceStrokeCells,
   type SurfaceTool,
 } from './surfaces';
+import { snapService, snapUtility } from './placeSnap';
+import { placeArea, type PlaceArea } from './placeArea';
 import { LANDMARK_TOOL, planLandmark } from './landmarks';
-import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopAtCell } from './transit';
+import { BUS_STOP_TOOL, LINE_PICK_TOOL, planStop, stopNear, stopTile } from './transit';
 import {
   TRAFFIC_CONTROL_TOOL,
   armsOf,
@@ -179,9 +181,15 @@ export interface RoadPreviewInfo {
    * still builds, and the pill clears as soon as the road joins.
    */
   notLinked?: boolean;
+  /** An end that stops just short of another road, and the empty tiles left to it. */
+  /** The road stops over open water, joined to nothing there. */
+  endsInWater?: boolean;
+  looseEnd?: { tile: TileCoord; gap: number } | null;
 }
 
 export interface PreviewResult {
+  /** What it would serve and smoke over, drawn on the map while hovering. */
+  area?: PlaceArea | null;
   tool: string;
   tiles: TileCoord[];
   allowed: boolean;
@@ -320,6 +328,8 @@ export interface PreviewResult {
     already: number;
     brushSize: number;
   };
+  /** A bulldozer box with buildings in it: what goes, who moves out, what comes back. */
+  bulldozeBox?: { items: number; people: number; refund: number; kept: number; roadTiles: number };
   /** Zone brush: what the stroke would paint or clear. */
   zone?: {
     deleting: boolean;
@@ -330,15 +340,30 @@ export interface PreviewResult {
     skipped: number;
     /** Every cell already carries this zone: nothing would change. */
     already: boolean;
+    /** Tiles left out: too far from a road, too steep or wet. */
+    leftOut: number;
+    /** Homes that will be rebuilt as the new density, the people who move out, and the room before and after. */
+    rebuild: { homes: number; people: number; before: number; after: number } | null;
+    /** Homes that already hold as many as the new kind and stay. */
+    kept: number;
+    /** Buildings that stay standing on the changed ground. */
+    standing: number;
     cost: number;
   };
+}
+
+/** The hover preview of any tool, with the area a new building would reach (`placeArea.ts`). */
+export function previewForTool(...args: Parameters<typeof resultForTool>): PreviewResult {
+  const result = resultForTool(...args);
+  const area = placeArea(args[2], result);
+  return area ? { ...result, area } : result;
 }
 
 /**
  * Pure placement-preview rule. Every tool asks this before a click, so the
  * tile-snapped footprint is green when allowed and red (with a reason) when not.
  */
-export function previewForTool(
+function resultForTool(
   tool: string,
   tile: TileCoord | null,
   world: TerrainWorld,
@@ -416,14 +441,15 @@ export function previewForTool(
 
   // Phase 11: the bus-stop tool (P-11.4) and the new-line stop picker. Both stand on road cells.
   if (tool === BUS_STOP_TOOL) {
-    const plan = planStop(world, tile, {
+    const at = tile ? stopTile(world, tile) : null;
+    const plan = planStop(world, at, {
       money: options.money === undefined ? world.treasury : options.money,
       mode: options.mode ?? world.meta.mode,
       residents: options.residents ?? world.population,
     });
     return {
       tool,
-      tiles: tile ? [{ x: tile.x, z: tile.z }] : [],
+      tiles: at ? [{ x: at.x, z: at.z }] : [],
       allowed: plan.allowed,
       reasonKey: plan.reasonKey ?? null,
       reasonVars: plan.reasonVars,
@@ -433,11 +459,10 @@ export function previewForTool(
 
   if (tool === LINE_PICK_TOOL) {
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
-    const cell = world.cellIndex(tile.x, tile.z);
-    const stop = stopAtCell(world, cell);
+    const stop = stopNear(world, tile);
     return {
       tool,
-      tiles: [{ x: tile.x, z: tile.z }],
+      tiles: [stop ? world.cellFromIndex(stop.cell) : { x: tile.x, z: tile.z }],
       allowed: Boolean(stop),
       reasonKey: stop ? null : 'msg.transit.needsStop',
     };
@@ -649,12 +674,13 @@ export function previewForTool(
 
   if (tool === SERVICE_PLACE_TOOL) {
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
-    const plan = planServicePlacement(world, options.serviceCardId, tile, {
+    const rules = {
       mode: options.mode ?? world.meta.mode,
       money: options.money === undefined ? world.treasury : options.money,
       residents: options.residents ?? world.population,
       day: options.day ?? 1,
-    });
+    };
+    const plan = planServicePlacement(world, options.serviceCardId, options.serviceCardId ? snapService(world, options.serviceCardId, tile, rules) : tile, rules);
     if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
     return {
       tool,
@@ -680,12 +706,13 @@ export function previewForTool(
     if (!tile) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.offMap' };
     const cardId = options.utilityCardId;
     if (!cardId) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
-    const plan = planUtilityPlacement(world, cardId, tile, {
+    const rules = {
       mode: options.mode ?? world.meta.mode,
       money: options.money === undefined ? world.treasury : options.money,
       residents: options.residents ?? world.population,
       day: options.day ?? 1,
-    });
+    };
+    const plan = planUtilityPlacement(world, cardId, snapUtility(world, cardId, tile, rules), rules);
     if (!plan) return { tool, tiles: [], allowed: false, reasonKey: 'msg.place.noCard' };
     return {
       tool,
@@ -815,15 +842,12 @@ export function previewForTool(
     const value = options.zoneValue ?? 0;
     const rules = { mode: options.mode ?? world.meta.mode, residents: options.residents ?? world.population };
     const brush = options.zoneBrush ?? 'rect';
-    const plan =
-      brush === 'fill'
-        ? planZoneFill(world, kind, tile, value, rules)
-        : brush === 'paint'
-          ? planZoneTrail(world, kind, options.zoneTiles?.length ? options.zoneTiles : [tile], value, rules)
-          : planZoneStroke(world, kind, options.dragStart ?? tile, tile, value, rules);
+    const plan = planZoneBrush(world, kind, { brush, start: options.dragStart ?? tile, end: tile, trail: options.zoneTiles ?? [tile] }, value, rules);
+    const { homes } = plan;
     return {
       tool,
-      tiles: plan.tiles,
+      // Only what will really be painted lights up, so the player sees which corner is left out.
+      tiles: plan.cells.length > 0 ? plan.cells : plan.tiles,
       allowed: plan.allowed,
       reasonKey: plan.reasonKey,
       reasonVars: plan.reasonVars,
@@ -833,7 +857,11 @@ export function previewForTool(
         value: plan.value,
         cells: plan.cells.length,
         skipped: plan.skipped,
-        already: plan.cells.length === 0 && plan.already > 0 && plan.allowed,
+        already: plan.cells.length === 0 && plan.already > 0 && plan.allowed && homes.mark.length === 0,
+        leftOut: plan.leftOut ?? 0,
+        rebuild: homes.mark.length > 0 ? { homes: homes.mark.length, people: homes.people, before: homes.roomBefore, after: homes.roomAfter } : null,
+        kept: homes.keep.length,
+        standing: plan.standing,
         cost: plan.cost,
       },
     };
@@ -854,11 +882,22 @@ export function previewForTool(
     // During a drag the rule is the box, not the tile: one plan, one price, one undo (C-2.5).
     if (options.dragStart) {
       const start = options.dragStart;
-      const plan = planRoadBulldozeBox(
+      const box = planBulldozeBox(
         world,
         { minX: start.x, maxX: tile.x, minZ: start.z, maxZ: tile.z },
         { day: options.day ?? 0, mode: options.mode ?? 'classic' },
       );
+      if (box.targets.length > 0) {
+        return {
+          tool,
+          tiles: box.tiles,
+          allowed: true,
+          reasonKey: null,
+          bulldozeBox: { items: box.targets.length, people: box.people, refund: box.refund, kept: box.kept, roadTiles: box.roads.tileCount },
+        };
+      }
+      const plan = box.roads;
+      if (!box.allowed) return { tool, tiles: box.tiles, allowed: false, reasonKey: box.reasonKey, reasonVars: box.reasonVars };
       const type = plan.typeId ? roadType(plan.typeId) : undefined;
       return {
         tool,

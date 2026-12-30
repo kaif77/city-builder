@@ -12,6 +12,7 @@ import {
   setPreset,
   setSpeed,
   shouldClockRun,
+  togglePause,
   type Speed,
 } from './clock';
 
@@ -117,5 +118,15 @@ describe('game clock', () => {
     expect(loaded.speed).toBe(1);
     expect(loaded.minutesPerDay).toBe(1);
     expect(loaded.fixedPreset).toBeNull();
+  });
+});
+
+describe('the Pause key (play-test finding 19)', () => {
+  it('stops the clock and goes back to the speed it had', () => {
+    const running = setSpeed(createClock(), 4);
+    const stopped = togglePause(running);
+    expect(stopped.speed).toBe(0);
+    expect(togglePause(stopped).speed).toBe(4);
+    expect(togglePause(setSpeed(createClock(), 0)).speed).toBe(1);
   });
 });

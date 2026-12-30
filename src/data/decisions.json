@@ -1,0 +1,107 @@
+{
+  "_note": "City decisions and what neighbourhoods want (docs/specs/city-decisions.md, owner design 'Choices that make the player think', parts 2 and 4). APPROVED: somebody asks every 5 to 7 days, the main effects are shown first, no answer after 3 days has a mild result, a relaxed setting asks less often. PROPOSED: every number below. Money is for each 1,000 residents, between leastScale and mostScale thousand, rounded to roundTo.",
+  "fromResidents": 500,
+  "everyDays": { "normal": [5, 7], "relaxed": [12, 14] },
+  "openDays": 3,
+  "noAnswer": { "approval": -1, "days": 4 },
+  "mostApproval": 4,
+  "forgetAfter": 6,
+  "leastScale": 0.5,
+  "mostScale": 10,
+  "roundTo": 50,
+  "_decisions": "who: a resident. when: what the city must have. now: money at once. after: days until the result; then approval points and money a day, both for `days` days.",
+  "_does": "What an answer changes besides money and approval, while it works. ill: people falling ill. crime…: crime at homes, shops, industry. fireHere, joyHere: only within placeTiles of the place in the question. fireAll: fires everywhere. traffic: cars. seats, riders: the buses. waterUse, waterMade: water. joyHere is approval points, everything else is a factor.",
+  "placeTiles": 14,
+  "busFullFrom": 0.8,
+  "decisions": [
+    { "id": "winterFlu", "when": "flu", "options": [
+      { "id": "staff", "now": -500, "after": 1, "approval": 1, "days": 10, "does": [{ "kind": "ill", "value": 0.6 }] },
+      { "id": "volunteers", "now": -150, "after": 2, "days": 8, "does": [{ "kind": "ill", "value": 0.8 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 5 } ] },
+    { "id": "policeFocus", "when": "police", "options": [
+      { "id": "homes", "after": 1, "days": 12, "does": [{ "kind": "crimeHomes", "value": 0.6 }, { "kind": "crimeShops", "value": 1.2 }] },
+      { "id": "shops", "after": 1, "days": 12, "does": [{ "kind": "crimeShops", "value": 0.6 }, { "kind": "crimeIndustry", "value": 1.2 }] },
+      { "id": "factories", "after": 1, "days": 12, "does": [{ "kind": "crimeIndustry", "value": 0.6 }, { "kind": "crimeHomes", "value": 1.2 }] } ] },
+    { "id": "safetyVisits", "when": "fire", "place": "fireRisk", "options": [
+      { "id": "visit", "now": -400, "after": 1, "days": 30, "does": [{ "kind": "fireHere", "value": 0.4 }] },
+      { "id": "leaflets", "now": -150, "after": 1, "days": 20, "does": [{ "kind": "fireAll", "value": 0.85 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 3 } ] },
+    { "id": "parkEvent", "when": "park", "place": "park", "options": [
+      { "id": "music", "now": -350, "after": 2, "days": 2, "does": [{ "kind": "joyHere", "value": 8 }, { "kind": "traffic", "value": 1.1 }] },
+      { "id": "picnic", "now": -100, "after": 2, "days": 2, "does": [{ "kind": "joyHere", "value": 4 }] },
+      { "id": "no", "after": 1, "days": 1 } ] },
+    { "id": "fullBuses", "when": "busFull", "options": [
+      { "id": "more", "after": 1, "approval": 1, "perDay": -60, "days": 14, "does": [{ "kind": "seats", "value": 1.3 }] },
+      { "id": "fare", "after": 1, "approval": -1, "perDay": 80, "days": 14, "does": [{ "kind": "riders", "value": 0.85 }] },
+      { "id": "no", "after": 1, "approval": -1, "days": 4 } ] },
+    { "id": "dryRiver", "when": "drySummer", "options": [
+      { "id": "save", "after": 1, "approval": -1, "days": 12, "does": [{ "kind": "waterUse", "value": 0.85 }] },
+      { "id": "wells", "now": -900, "after": 2, "days": 30, "does": [{ "kind": "waterMade", "value": 1.15 }] },
+      { "id": "no", "after": 1, "days": 1 } ] },
+    { "id": "streetFair", "options": [
+      { "id": "pay", "now": -600, "after": 2, "approval": 3, "days": 8 },
+      { "id": "alone", "after": 2, "approval": 1, "days": 5 },
+      { "id": "no", "after": 1, "approval": -1, "days": 4 } ] },
+    { "id": "nightShift", "when": "industry", "options": [
+      { "id": "allNight", "after": 2, "approval": -2, "perDay": 120, "days": 8 },
+      { "id": "untilTen", "after": 2, "approval": -1, "perDay": 60, "days": 6 },
+      { "id": "no", "after": 1, "approval": 1, "perDay": -30, "days": 5 } ] },
+    { "id": "oldOak", "when": "park", "options": [
+      { "id": "cut", "after": 1, "approval": -2, "days": 5 },
+      { "id": "prune", "now": -250, "after": 2, "approval": 1, "days": 6 },
+      { "id": "keep", "after": 2, "approval": -1, "days": 3 } ] },
+    { "id": "lateShops", "when": "shops", "options": [
+      { "id": "yes", "after": 1, "approval": -1, "perDay": 70, "days": 8 },
+      { "id": "saturday", "after": 1, "perDay": 30, "days": 8 },
+      { "id": "no", "after": 1, "approval": 1, "days": 3 } ] },
+    { "id": "filmCrew", "options": [
+      { "id": "wholeStreet", "now": 700, "after": 1, "approval": -2, "days": 5 },
+      { "id": "sunday", "now": 300, "after": 1, "approval": -1, "days": 2 },
+      { "id": "no", "after": 1, "days": 1 } ] },
+    { "id": "schoolBooks", "when": "school", "options": [
+      { "id": "all", "now": -700, "after": 3, "approval": 2, "days": 14 },
+      { "id": "half", "now": -300, "after": 3, "approval": 1, "days": 8 },
+      { "id": "no", "after": 2, "approval": -1, "days": 5 } ] },
+    { "id": "warmCoats", "when": "garbage", "options": [
+      { "id": "coats", "now": -500, "after": 1, "approval": 2, "days": 7 },
+      { "id": "tea", "now": -120, "after": 1, "days": 1 },
+      { "id": "no", "after": 1, "approval": -2, "days": 5 } ] },
+    { "id": "cityRun", "options": [
+      { "id": "center", "after": 2, "approval": 2, "perDay": -40, "days": 6 },
+      { "id": "outside", "now": -200, "after": 2, "approval": 1, "days": 6 },
+      { "id": "no", "after": 1, "approval": -1, "days": 3 } ] },
+    { "id": "wallPainting", "options": [
+      { "id": "free", "after": 2, "approval": 1, "days": 9 },
+      { "id": "vote", "now": -150, "after": 4, "approval": 2, "days": 8 },
+      { "id": "no", "after": 1, "approval": -1, "days": 3 } ] },
+    { "id": "homeDoctor", "when": "health", "options": [
+      { "id": "daily", "now": -800, "after": 2, "approval": 3, "days": 10 },
+      { "id": "weekly", "now": -300, "after": 2, "approval": 1, "days": 8 },
+      { "id": "no", "after": 2, "approval": -1, "days": 4 } ] },
+    { "id": "cornerSale", "options": [
+      { "id": "sell", "now": 900, "after": 2, "approval": -2, "days": 8 },
+      { "id": "rent", "after": 1, "approval": -1, "perDay": 80, "days": 10 },
+      { "id": "no", "after": 1, "approval": 1, "days": 4 } ] },
+    { "id": "duckCrossing", "when": "park", "options": [
+      { "id": "sign", "now": -80, "after": 1, "approval": 1, "days": 6 },
+      { "id": "guard", "now": -350, "after": 1, "approval": 2, "days": 7 },
+      { "id": "no", "after": 1, "approval": -1, "days": 3 } ] },
+    { "id": "busMusic", "when": "bus", "options": [
+      { "id": "yes", "after": 1, "approval": 1, "perDay": -20, "days": 7 },
+      { "id": "quietBus", "now": -150, "after": 2, "approval": 1, "days": 9 },
+      { "id": "no", "after": 1, "approval": -1, "days": 2 } ] }
+  ],
+  "neighbourhoods": {
+    "_note": "Only districts the player painted, with at least fromPeople residents. Kind: richer from this land value on, workers from this share of people in medium and high homes, families otherwise. All wishes met is worth `met` points to the people there, none of them `none`.",
+    "fromPeople": 200,
+    "richerFromLandValue": 65,
+    "workersFromShare": 0.5,
+    "met": 3,
+    "none": -2,
+    "servedFrom": 0.6,
+    "quietBelow": 0.25,
+    "jobsWithinMeters": 1000,
+    "jobsPerPerson": 0.4,
+    "wishes": { "families": ["school", "quiet"], "workers": ["jobs"], "richer": ["park"] }
+  }
+}

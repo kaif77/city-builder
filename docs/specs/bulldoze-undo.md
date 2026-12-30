@@ -6,6 +6,8 @@ Status: tested (Phase 2 slice: roads, drag boxes, roundabout refunds, undo) · P
 Remove things and take back mistakes safely, with clear refund rules.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** A box takes every building it touches after one question with the count, the people and the refund. Roads in it stay unless ticked. A road click straight after a building asks once. One undo step.
 - **Command log:** every player action is a command with `do`/`undo` and recorded money; undo stack 100 steps (`undo.maxSteps`), cleared on load.
 - **Bulldoze (B):** click or drag-box; hover label names the target and refund ("Refund {n}" or "No refund: you didn't build it; the lot stays empty until tomorrow").
 - Refund rules (`bulldoze.json`): placed by player same game day 100 %; later 50 %; grown buildings 0 %; roads per [roads](roads.md).

@@ -1,12 +1,18 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BuildingSupplyInfo, Checklist, PlantInfo } from '../engine/supplyInfo';
-import { supplyNumber, type BuildingSupplyRow } from '../engine/supplyInfo';
+import type { BuildingSupplyInfo, Checklist, ChecklistRow, PlantInfo } from '../engine/supplyInfo';
+import { supplyNumber } from '../engine/supplyInfo';
+import type { HomeMood } from '../engine/homeMood';
+import type { SmokeSource } from '../engine/smoke';
 import type { RoadGap } from '../engine/roadGaps';
-import type { UtilityCategoryId } from '../engine/utilities';
+import type { UtilityCategoryId, UtilityRecord } from '../engine/utilities';
+import type { Sentence } from '../engine/lotReason';
+import { say } from './sentence';
+import { reasonOf } from './supplyReason';
 
 export type SupplyView =
   | { kind: 'checklist' }
-  | { kind: 'building'; info: BuildingSupplyInfo; lack?: UtilityCategoryId }
+  | { kind: 'building'; info: BuildingSupplyInfo; rebuild?: Sentence[]; lack?: UtilityCategoryId }
   | { kind: 'plant'; info: PlantInfo };
 
 interface Props {
@@ -22,6 +28,19 @@ interface Props {
   /** Sandbox has no money, so the card leaves tax and upkeep out. */
   sandbox: boolean;
   onClose: () => void;
+  /** How the people of the home on show feel; left out for anything that is not a lived-in home. */
+  mood?: HomeMood | null;
+  onShowSmoke?: (source: SmokeSource) => void;
+  /** What else to know about this building, such as its fire risk. */
+  notes?: Sentence[];
+  /** The condition of the plant on show, with repair and replace. */
+  plantCare?: ReactNode;
+  /** The builders' choices, and who built it. */
+  extra?: ReactNode;
+  /** Fly to a finished plant that waits for a road, with its card open. */
+  onShowPlant?: (plant: UtilityRecord) => void;
+  /** What the weather does to the power need, today or tomorrow. */
+  weather?: Sentence | null;
 }
 
 const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
@@ -32,8 +51,11 @@ const MAP_LAYERS: UtilityCategoryId[] = ['power', 'water', 'sewage', 'garbage'];
  * problem marked "do this next"), one building's supply, and one plant's output. Every figure is
  * handed in from `src/engine/supplyInfo.ts`; nothing is worked out here.
  */
-export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose }: Props) {
+export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGap, formatMoney, sandbox, onClose, mood, notes = [], plantCare = null, extra = null, onShowSmoke, onShowPlant, weather }: Props) {
   const { t } = useTranslation();
+  /** A row is in trouble when buildings go without or a finished plant stands still. */
+  const bad = (row: ChecklistRow) => row.missing > 0 || row.waiting.length > 0;
+  const rowClass = (row: ChecklistRow) => (bad(row) ? (row.next ? 'supply-row problem next' : 'supply-row problem') : 'supply-row ok');
 
   return (
     <section className="tool-panel supply-panel" data-testid="tool-panel" data-panel="supply" data-view={view.kind}>
@@ -60,13 +82,13 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
             {checklist.rows.map((row, index) => (
               <li
                 key={row.kind}
-                className={row.missing > 0 ? (row.next ? 'supply-row problem next' : 'supply-row problem') : 'supply-row ok'}
+                className={rowClass(row)}
                 data-testid={`supply-row-${row.kind}`}
                 data-missing={row.missing}
                 data-next={row.next}
               >
                 <span className="supply-step" aria-hidden="true">
-                  {row.missing > 0 ? index + 1 : '✓'}
+                  {bad(row) ? index + 1 : '✓'}
                 </span>
                 <span className="supply-main">
                   <strong>{t(`supply.kind.${row.kind}`)}</strong>
@@ -74,7 +96,9 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
                     {row.missing > 0 ? t('supply.missingN', { n: row.missing }) : t('supply.fine')}
                     {row.missing > 0
                       ? ` · ${
-                          row.short > 0
+                          row.covered
+                            ? t('supply.covered')
+                            : row.short > 0
                             ? t(`supply.short.${row.kind}`, { n: Math.ceil(row.short) })
                             : row.broken
                               ? t('supply.broken', { n: row.broken.buildings })
@@ -87,15 +111,35 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
                       {t(`supply.use.${row.kind}`, { used: Math.ceil(row.demand), made: Math.floor(row.supply) })}
                     </span>
                   ) : null}
+                  {row.coming ? (
+                    <span className="supply-why" data-testid={`supply-coming-${row.kind}`}>
+                      {comingText(row, t)}
+                    </span>
+                  ) : null}
+                  {row.waiting.length > 0 ? (
+                    <span className="supply-why bad" data-testid={`supply-idle-${row.kind}`}>
+                      {t('supply.idle', { name: t(row.waiting[0].nameKey), n: row.waiting.length })}
+                    </span>
+                  ) : null}
+                  {row.kind === 'power' && weather ? (
+                    <span className="supply-why" data-testid="supply-weather">
+                      {say(t, weather)}
+                    </span>
+                  ) : null}
                   {row.next ? <span className="supply-next">{t('supply.next')}</span> : null}
                 </span>
                 <span className="supply-actions">
+                  {row.waiting.length > 0 ? (
+                    <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-idle-show-${row.kind}`} onClick={() => onShowPlant?.(row.waiting[0])}>
+                      {t('supply.idleShow')}
+                    </button>
+                  ) : null}
                   {row.broken && row.short <= 0 ? (
                     <button type="button" className={row.next ? 'primary' : undefined} data-testid={`supply-gap-${row.kind}`} onClick={() => row.broken && onShowGap(row.broken.gap)}>
                       {t('supply.showGap')}
                     </button>
                   ) : null}
-                  <button type="button" className={row.next && (!row.broken || row.short > 0) ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
+                  <button type="button" className={row.next && row.waiting.length === 0 && (!row.broken || row.short > 0) ? 'primary' : undefined} data-testid={`supply-build-${row.kind}`} onClick={() => onBuild(row.kind)}>
                     {t('supply.build')}
                   </button>
                   {row.missing > 0 ? (
@@ -138,15 +182,28 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </>
             )}
           </dl>
+          {!sandbox && view.info.goodArea > 0 ? (
+            <p className="zone-note" data-testid="supply-good-area">
+              {t('supply.goodArea', { n: view.info.goodArea })}
+            </p>
+          ) : null}
           {view.info.state !== 'built' ? (
             <p className="zone-note" data-testid="supply-state">
               {t(`supply.building.${view.info.state}`)}
             </p>
           ) : null}
-          {view.info.level ? (
+          {(view.rebuild ?? []).map((line) => (
+            <p key={line.key} className="zone-note" data-testid="supply-rebuild">
+              {say(t, line)}
+            </p>
+          ))}
+          {view.info.level && !view.rebuild?.length ? (
             <p className="zone-note" data-testid="supply-level" data-level={view.info.level.level}>
               <strong>{t('supply.level.now', { level: view.info.level.level, top: view.info.level.top })}</strong>{' '}
-              {t(`supply.level.${view.info.level.next}`, { now: view.info.level.landValue, needed: view.info.level.needed })}
+              {t(`supply.level.${view.info.level.next}`, { now: view.info.level.landValue, needed: view.info.level.needed })}{' '}
+              <span data-testid="supply-level-holds">
+                {t(view.info.level.next === 'top' ? 'supply.level.holdsTop' : 'supply.level.holds', { now: view.info.level.holds, next: view.info.level.nextHolds })}
+              </span>
             </p>
           ) : null}
           {view.info.inactive ? (
@@ -182,6 +239,12 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </li>
             ))}
           </ul>
+          {notes.map((line) => (
+            <p key={line.key} className="zone-note" data-testid="building-note">
+              {say(t, line)}
+            </p>
+          ))}
+          {mood ? <MoodLines mood={mood} onShowSmoke={onShowSmoke} /> : null}
         </>
       ) : null}
 
@@ -191,7 +254,7 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
             <li className="supply-row ok">
               <span className="supply-main">
                 <span className="supply-why" data-testid="supply-plant-state">
-                  {t(`supply.state.${view.info.state}`)}
+                  {view.info.site ? say(t, view.info.site) : view.info.daysLeft > 0 ? t('supply.state.ready', { n: Math.ceil(view.info.daysLeft) }) : t(`supply.state.${view.info.state}`)}
                 </span>
                 <span className="supply-why" data-testid="supply-plant-output">
                   {t(`supply.unit.${view.info.kind}`, { n: view.info.output })}
@@ -209,9 +272,11 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
               </span>
             </li>
           </ul>
+          {plantCare}
         </>
       ) : null}
 
+      {view.kind !== 'checklist' ? extra : null}
       {view.kind !== 'checklist' ? (
         <div className="panel-actions">
           <button type="button" onClick={() => onShow(view.kind === 'plant' ? view.info.kind : firstMissing(view.info))} data-testid="supply-show">
@@ -228,15 +293,42 @@ export function SupplyPanel({ view, checklist, onBuild, onShow, onNext, onShowGa
   );
 }
 
-/** Why this building goes without, in one plain sentence: the reason the solve gives, not a guess. */
-function reasonOf(row: BuildingSupplyRow, t: (key: string, vars?: Record<string, unknown>) => unknown): string {
-  if (row.gap) return String(t(`supply.gap.${row.kind}`, { away: row.gapTiles, n: row.gap.tiles.length }));
-  if (row.reason === 'reach') return String(t('supply.notReached', { n: row.nearestTiles ?? 0 }));
-  if (row.reason === 'full' || row.reason === 'weather') {
-    const amount = t(`supply.amount.${row.kind}`, { used: supplyNumber(row.used), made: supplyNumber(row.made) });
-    return String(t(`supply.reason.${row.reason}`, { amount }));
-  }
-  return String(t(row.reason === 'ok' ? 'supply.connected' : row.reason === 'none' ? 'supply.noSource' : `supply.reason.${row.reason}`));
+/** What is being built and when it runs: "40 more MW are being built. Ready in about 1 day." */
+function comingText(row: ChecklistRow, t: (key: string, vars?: Record<string, unknown>) => unknown): string {
+  return String(t(`supply.coming.${row.kind}`, { n: supplyNumber(row.coming?.output ?? 0), days: Math.max(1, Math.ceil(row.coming?.days ?? 0)) }));
+}
+
+/** How the people here feel, line by line: the same points the Approval card averages (play-test 87). */
+function MoodLines({ mood, onShowSmoke }: { mood: HomeMood; onShowSmoke?: (source: SmokeSource) => void }) {
+  const { t } = useTranslation();
+  const { smoke } = mood;
+  // Worst first, so the first line tells.
+  const fine = (mood.lines[0]?.points ?? 0) >= 0;
+  const signed = (points: number) => `${points > 0 ? '+' : '−'}${Math.abs(points)}`;
+  return (
+    <div data-testid="home-mood" data-mood={mood.happiness}>
+      <p className="panel-title">{t('mood.title', { n: mood.happiness })}</p>
+      {fine ? <p className="zone-note">{t('mood.fine')}</p> : null}
+      <ul className="mood-lines">
+        {mood.lines.map((line) => (
+          <li key={line.id} className={line.points < 0 ? 'bad' : undefined} data-testid={`mood-${line.id}`}>
+            <span>{t(`approval.line.${line.id}`)}</span>
+            <strong>{signed(line.points)}</strong>
+          </li>
+        ))}
+      </ul>
+      {smoke ? (
+        <p className="zone-note" data-testid="mood-smoke">
+          {smoke.kind === 'factories' ? t('mood.smokeFactories', { n: smoke.count }) : t('mood.smokeFrom', { name: t(smoke.nameKey) })}{' '}
+          {onShowSmoke ? (
+            <button type="button" data-testid="mood-smoke-show" onClick={() => onShowSmoke(smoke)}>
+              {t('mood.show')}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function firstMissing(info: BuildingSupplyInfo): UtilityCategoryId {

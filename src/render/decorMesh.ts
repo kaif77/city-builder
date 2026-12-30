@@ -1,4 +1,4 @@
-import { decorCard, type DecorCard } from '../engine/decor';
+import { decorCard, isGift, type DecorCard } from '../engine/decor';
 import { CELL_METERS, type TerrainWorld } from '../engine/world';
 import { glowBox, glowCone, glowHalo, glowPool, LAMP_GLOW, type GlowBuffers } from './nightLights';
 import type { MeshData } from './terrainMesh';
@@ -25,6 +25,34 @@ function drawProp(
   const ground = world.cellHeight(x, z);
   const tint = rgbOf(card.color);
   const height = Math.max(0.2, card.height);
+  if (isGift(card.id)) {
+    const part = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, color: string) => box(buffers, half, x + x0, z + z0, x + x1, z + z1, ground + y0, ground + y1, rgbOf(color));
+    if (card.id === 'mayorStatue') {
+      // A plain figure with a hat and a rolled-up plan. It shines while people are happy (surprises.md).
+      const metal = world.surprises.mood === 'polished' ? card.color : '#8d8878';
+      part(0.26, 0.26, 0.74, 0.74, 0, 0.35, '#9a9a92');
+      part(0.37, 0.37, 0.63, 0.63, 0.35, 1.5, '#d8d2c0');
+      part(0.455, 0.475, 0.49, 0.525, 1.5, 2.4, metal);
+      part(0.51, 0.475, 0.545, 0.525, 1.5, 2.4, metal);
+      part(0.445, 0.465, 0.555, 0.535, 2.35, 3.2, metal);
+      part(0.41, 0.475, 0.445, 0.525, 2.35, 3.15, metal);
+      part(0.555, 0.475, 0.59, 0.6, 2.85, 3.02, metal);
+      part(0.55, 0.58, 0.64, 0.61, 2.8, 3.1, '#efe6cf');
+      part(0.47, 0.468, 0.53, 0.532, 3.22, 3.68, metal);
+      part(0.44, 0.44, 0.56, 0.56, 3.68, 3.76, metal);
+      part(0.468, 0.468, 0.532, 0.532, 3.76, 4.05, metal);
+    } else {
+      // The duck, about ten benches big.
+      part(0.18, 0.12, 0.82, 0.88, 0, 1.9, card.color);
+      part(0.26, 0.04, 0.74, 0.2, 1.1, 2.3, card.color);
+      part(0.12, 0.3, 0.18, 0.7, 0.7, 1.6, '#e9b92b');
+      part(0.82, 0.3, 0.88, 0.7, 0.7, 1.6, '#e9b92b');
+      part(0.3, 0.5, 0.7, 0.92, 1.9, 3.9, card.color);
+      part(0.38, 0.92, 0.62, 1.08, 2.5, 2.9, '#ee7f2d');
+      for (const side of [0.36, 0.56]) part(side, 0.915, side + 0.08, 0.93, 3.1, 3.5, '#2a2a2a');
+    }
+    return;
+  }
   const pad = 0.18;
   // The base pad lifts the prop off the ground so it never fights the terrain for the pixel.
   box(buffers, half, x + pad, z + pad, x + 1 - pad, z + 1 - pad, ground, ground + 0.12, STONE);

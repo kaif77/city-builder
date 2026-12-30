@@ -1,0 +1,18 @@
+{
+  "_note": "Surprises and running jokes (docs/specs/surprises.md). Only for fun: no prices, no traffic, no approval. Days are game days.",
+  "gapFrom": 4,
+  "gapTo": 7,
+  "nearCells": 45,
+  "statue": { "_note": "The moods read the same lines and the same 3-day average as the pace of growth (needs.json, growth).", "residents": 2000 },
+  "gary": { "lines": 6, "news": 6, "speed": 6 },
+  "pothole": { "residents": 300 },
+  "cone": { "levels": 5 },
+  "pigeon": { "loot": 3 },
+  "rival": { "residents": 1000, "everyDays": 365, "lines": 6 },
+  "door": { "residents": 500, "firstAfterDays": 12, "everyDays": 365, "openDays": 1, "minSlope": 18, "visitors": 5 },
+  "house": { "_note": "Only a home people live in, in a town of this size: in a new city the only house moving looks like a fault.", "residents": 500, "everyDays": 60, "maxTiles": 4 },
+  "duck": { "fromBenches": 2, "chance": 0.4, "everyDays": 120 },
+  "tiny": { "residents": 800, "maxZoom": 90, "buildings": 40 },
+  "upsideDown": { "month": 4, "dayOfMonth": 1 },
+  "big": { "_note": "Every running joke must have been seen this often first.", "seen": 3, "days": 2 }
+}

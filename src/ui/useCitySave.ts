@@ -18,6 +18,8 @@ interface Options {
   language?: string;
   /** Test play keeps nothing: no city lock, no autosave, no writes (map-editor.md §6). */
   persist?: boolean;
+  /** Finishes a midnight that is still being worked out, so half a day is never saved. */
+  beforeSave?: () => void;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Options {
  * The hook owns no city state: it reads the world the moment it writes, so a save is always the
  * city as it is now, never a copy from an earlier render.
  */
-export function useCitySave({ world, clock, cityId, revision, language, persist = true }: Options) {
+export function useCitySave({ world, clock, cityId, revision, language, persist = true, beforeSave }: Options) {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -65,6 +67,7 @@ export function useCitySave({ world, clock, cityId, revision, language, persist 
     async (): Promise<SaveOutcome> => {
       if (!persist) return 'readonly';
       if (readOnly) return 'readonly';
+      beforeSave?.();
       setSaving(true);
       try {
         const now = new Date().toISOString();
@@ -81,7 +84,7 @@ export function useCitySave({ world, clock, cityId, revision, language, persist 
         setSaving(false);
       }
     },
-    [cityId, language, persist, readOnly, revision],
+    [beforeSave, cityId, language, persist, readOnly, revision],
   );
 
   const saveRef = useRef(saveNow);

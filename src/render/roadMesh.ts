@@ -2,6 +2,7 @@ import { junctionArms } from '../engine/junctionArms';
 import { JUNCTION_RULES, roundaboutSize } from '../engine/junctions';
 import { edgePath, endDirection } from '../engine/roadCurve';
 import { bridgeStyleForSpan, pierPoints, STRUCTURE_ART, STRUCTURE_RULES, waterRunAlong } from '../engine/structures';
+import { roadFrameAt } from '../engine/explore';
 import { roadType } from '../engine/roads';
 import type { TerrainWorld } from '../engine/world';
 import type { MeshData } from './terrainMesh';
@@ -12,9 +13,15 @@ import {
   lampSpotAllowed,
   lampSpots,
   markingLines,
+  pavementWidth,
   roadColor,
   ROAD_LOOK,
+  sideWidth,
+  streetTreeSpots,
 } from './roadLook';
+import { laneOffsets } from '../engine/laneNet';
+import { ROAD_FINISH, type RoadFinish, type RoadPoint } from './roadSurface';
+import type { Plant } from './nature';
 
 /** How far the surface floats above the ground, so it never sinks into a hill. */
 const LIFT = 0.12;
@@ -69,7 +76,9 @@ const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055)
 // ---- The road's own furniture (F-2.5), all of it read from `roads.json` `look`. ----
 const KERB_COLOR = hexToLinear(ROAD_LOOK.kerb.color);
 const PAINT_COLOR = hexToLinear(ROAD_LOOK.markings.color);
-const WALK_COLOR = hexToLinear(ROAD_LOOK.markings.walkColor);
+const MEDIAN_COLOR = hexToLinear(ROAD_LOOK.median.color);
+const PAINTED: RoadPoint = [ROAD_FINISH.paint, 0, 0, 0];
+const PLAIN: RoadPoint = [ROAD_FINISH.plain, 0, 0, 0];
 /** The dark edge line that keeps a road network readable when the map is zoomed right out. */
 const FAR_EDGE_COLOR = hexToLinear(ROAD_LOOK.farZoom.edgeLineColor);
 const LAMP_COLOR = hexToLinear(ROAD_LOOK.lamp.color);
@@ -81,10 +90,43 @@ interface RoadEnd {
   last: number;
   angle: number;
   kerbed: boolean;
+  /** How wide its pavement (or bare kerb) is. */
+  side: number;
 }
+
+/** Where a pavement stops against another road: a corner of the junction. */
+interface CutEnd {
+  x: number;
+  y: number;
+  z: number;
+  /** Unit direction from the edge into its own road. */
+  inX: number;
+  inZ: number;
+  side: number;
+}
+
+/** A median shorter than this (metres) is only a scrap between two crossings, so it is left out. */
+const MEDIAN_LEAST = 9;
+/** A roundabout's asphalt reaches this far past its radius, where its pavement ends. */
+const RING_OVER = 0.4;
+
+/** Two pavements this close (metres) where they stop are the two sides of one corner. */
+const CORNER_REACH = 0.6;
+/** An arm of a roundabout is pulled onto its circle, so its pavement can stop a little further off. */
+const RING_REACH = 2.6;
 
 /** How finely a kerb piece is cut where it may run into another road. */
 const KERB_CUTS = 8;
+
+/** How far above the ground the drawn road is where somebody stands: the asphalt, or the pavement at its side. */
+export function roadRise(world: TerrainWorld, x: number, z: number): number {
+  const frame = roadFrameAt(world, x, z);
+  const type = frame && roadType(world.roads.edges.get(frame.edgeId)!.typeId);
+  if (!type) return 0;
+  const half = type.widthCells * 4;
+  if (frame.lateral > half) return 0;
+  return LIFT + (frame.lateral > half - pavementWidth(type) ? ROAD_LOOK.kerb.heightMeters : 0);
+}
 
 /** Is a point on a road's flat band (square ends, no round cap)? */
 export function insideBand(x: number, z: number, path: Array<{ x: number; z: number }>, halfWidth: number): boolean {
@@ -144,18 +186,20 @@ function convexHull<T extends { x: number; z: number }>(points: T[]): T[] {
  *
  * Kerbs, lane markings, street lamps and the turning-circle bulb come from `roadLook.ts` (F-2.5).
  */
-export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', glow?: GlowBuffers): MeshData {
+export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', glow?: GlowBuffers, trees?: Plant[]): MeshData {
   const m = world.cellMeters;
   const half = world.areaMeters / 2;
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
+  const made: number[] = [];
 
   const indices: number[] = [];
-  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: readonly [number, number, number]) => {
+  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: readonly [number, number, number], road: RoadPoint = PLAIN) => {
     positions.push(x - half, y, z - half);
     normals.push(nx, ny, nz);
     colors.push(rgb[0], rgb[1], rgb[2]);
+    made.push(road[0], road[1], road[2], road[3]);
     return positions.length / 3 - 1;
   };
 
@@ -309,7 +353,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
 
   /** The other roads' bands near an edge's two ends: its kerb stops where it runs into one of them. */
   const bandsMeeting = (edge: { id: string; from: string; to: string }, halfWidth: number) => {
-    const bands: Array<{ path: Array<{ x: number; z: number }>; halfWidth: number; at: { x: number; z: number }; reach: number }> = [];
+    const bands: Array<{ path: Array<{ x: number; z: number }>; halfWidth: number; at: { x: number; z: number }; reach: number; nodeId: string }> = [];
     for (const nodeId of [edge.from, edge.to]) {
       const at = world.roads.nodes.get(nodeId);
       // A roundabout's ring already ends its arms.
@@ -321,11 +365,19 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         if (other.id === edge.id || !a || !b || !otherType || other.structure === 'tunnel') continue;
         const otherHalf = (otherType.widthCells * m) / 2;
         const middle = other.curve ? { x: other.curve.cx, z: other.curve.cz } : null;
-        bands.push({ path: edgePath(a, b, middle, otherType.widthCells, STEP), halfWidth: otherHalf, at, reach: bandReach(edge, other, at, halfWidth + otherHalf) });
+        bands.push({ path: edgePath(a, b, middle, otherType.widthCells, STEP), halfWidth: otherHalf, at, nodeId, reach: bandReach(edge, other, at, halfWidth + otherHalf) });
       }
     }
     return bands;
   };
+
+  /** What a road's surface is made of; a walking street without a chosen surface is laid with slabs. */
+  const finishOf = (typeId: string, surface: string | undefined): number => {
+    if ((roadType(typeId)?.lanes ?? 0) <= 0 && (surface ?? 'asphalt') === 'asphalt') return ROAD_FINISH.slabs;
+    return ROAD_FINISH[(surface ?? 'asphalt') as RoadFinish] ?? ROAD_FINISH.asphalt;
+  };
+  /** Where pavements stop against another road, by the point where the roads meet. */
+  const cutEnds = new Map<string, CutEnd[]>();
 
   const bestAt = (nodeId: string) => {
     let best: { id: string; rank: number } | null = null;
@@ -347,8 +399,17 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const mid = edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null;
     const path = edgePath(from, to, mid, type.widthCells, STEP);
     // The road's own colour, pulled towards the chosen surface (a cosmetic choice, F-2.5).
-    const rgb = roadColor(type.color, edge.surface);
+    const rgb = roadColor(type.color, edge.surface, type.lanes);
     const [r, g, b] = rgb;
+    const finish = finishOf(edge.typeId, edge.surface);
+    const side = Math.min(sideWidth(type), halfWidth * 0.45);
+    const paved = pavementWidth(type) > 0;
+    /** Nobody paints lines on gravel or earth. */
+    const painted = finish !== ROAD_FINISH.gravel && finish !== ROAD_FINISH.dirt;
+    const sideFinish = paved ? ROAD_FINISH.pavement : ROAD_FINISH.plain;
+    const lanes = laneOffsets(edge.typeId);
+    /** How far apart the lanes are, for the wheel tracks: two single lanes are measured from the middle. */
+    const laneWidth = lanes.length === 0 ? 0 : lanes[0] === 0 ? -1 : lanes.length === 1 ? lanes[0] * 2 : (halfWidth * 2) / type.lanes;
     // A road with a chosen height profile (C-2.2.4) runs at its design height instead of on the ground.
     const design: [number, number] | null =
       edge.profile !== 'follow' && edge.levels.length >= 2 ? [edge.levels[0], edge.levels[edge.levels.length - 1]] : null;
@@ -482,7 +543,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // zoomed in). Each column follows the ground under itself.
     const columns = Math.max(2, Math.ceil((halfWidth * 2) / 4));
     const grid: number[][] = [];
+    /** Metres from the road's start to each station. */
+    const along: number[] = [];
     for (let i = 0; i < stations.length; i += 1) {
+      along.push(i === 0 ? 0 : along[i - 1] + Math.hypot(stations[i].x - stations[i - 1].x, stations[i].z - stations[i - 1].z));
       const before = stations[Math.max(0, i - 1)];
       const after = stations[Math.min(stations.length - 1, i + 1)];
       const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
@@ -495,7 +559,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         const clamped = ringClamp(stations[i].x + nx * offset, stations[i].z + nz * offset);
         const px = clamped.x;
         const pz = clamped.z;
-        row.push(push(px, stationHeight(i, px, pz), pz, 0, 1, 0, rgb));
+        row.push(push(px, stationHeight(i, px, pz), pz, 0, 1, 0, rgb, [finish, offset, along[i], laneWidth]));
       }
       grid.push(row);
     }
@@ -513,7 +577,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const endAt = (row: number, inward: number): RoadEnd => {
       const dx = stations[inward].x - stations[row].x;
       const dz = stations[inward].z - stations[row].z;
-      return { first: grid[row][0], last: grid[row][columns], angle: Math.atan2(dz, dx), kerbed };
+      return { first: grid[row][0], last: grid[row][columns], angle: Math.atan2(dz, dx), kerbed, side };
     };
     if (!startFree) addEnd(headNode, endAt(0, 1));
     if (!endFree) addEnd(tailNode, endAt(grid.length - 1, grid.length - 2));
@@ -557,55 +621,83 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       return stationHeight(i, stations[i].x + nx * across, stations[i].z + nz * across) + LANE_LIFT;
     };
 
+    /** Where this road's median really is, for its trees. */
+    const medians: Array<{ x: number; z: number }> = [];
     const meetingBands = bandsMeeting(edge, halfWidth);
+    const rings = [headNode, tailNode].flatMap((nodeId) => {
+      const record = world.roads.junctions.get(nodeId);
+      const at = world.roads.nodes.get(nodeId);
+      const size = record ? roundaboutSize(record.size) : undefined;
+      return at && size ? [{ nodeId, x: at.x, z: at.z, radius: size.radiusMeters + RING_OVER }] : [];
+    });
     /** Is this point of the road's edge out on another road's asphalt? */
     const onOtherRoad = (x: number, z: number) =>
       meetingBands.some((band) => Math.hypot(x - band.at.x, z - band.at.z) < band.reach && insideBand(x, z, band.path, band.halfWidth - 0.05));
 
     // Kerbs: a low band along each drawn edge with a small wall facing the road.
     if (edge.structure !== 'tunnel') {
-      const kerbWidth = Math.min(ROAD_LOOK.kerb.widthMeters, halfWidth * 0.4);
       const kerbRise = ROAD_LOOK.kerb.heightMeters;
-      for (const side of [-1, 1]) {
-        const rail = side === -1 ? left : right;
+      for (const hand of [-1, 1]) {
+        const rail = hand === -1 ? left : right;
         const inwardAt = (i: number) => {
           const at = vertexAt(rail[i]);
           const dx = stations[i].x - at.x;
           const dz = stations[i].z - at.z;
           const length = Math.hypot(dx, dz) || 1;
-          return { x: dx / length, z: dz / length, y: at.y, at };
+          return { x: dx / length, z: dz / length, y: at.y, at, along: along[i] };
         };
         type KerbPoint = ReturnType<typeof inwardAt>;
         const between = (p: KerbPoint, q: KerbPoint, t: number): KerbPoint => {
           const mix = (from: number, to: number) => from + (to - from) * t;
           const y = mix(p.y, q.y);
-          return { x: mix(p.x, q.x), z: mix(p.z, q.z), y, at: { x: mix(p.at.x, q.at.x), y, z: mix(p.at.z, q.at.z) } };
+          return { x: mix(p.x, q.x), z: mix(p.z, q.z), y, along: mix(p.along, q.along), at: { x: mix(p.at.x, q.at.x), y, z: mix(p.at.z, q.at.z) } };
         };
         const kerbRuns: Array<[KerbPoint, KerbPoint]> = [];
         for (let i = 0; i < rail.length - 1; i += 1) {
           const p = inwardAt(i);
           const q = inwardAt(i + 1);
-          const nearBand = meetingBands.some((band) => Math.hypot(p.at.x - band.at.x, p.at.z - band.at.z) < band.reach + STEP);
+          const ring = rings.find((item) => Math.min(Math.hypot(p.at.x - item.x, p.at.z - item.z), Math.hypot(q.at.x - item.x, q.at.z - item.z)) < item.radius + STEP);
+          const nearBand = ring !== undefined || meetingBands.some((band) => Math.hypot(p.at.x - band.at.x, p.at.z - band.at.z) < band.reach + STEP);
           if (!nearBand) {
             kerbRuns.push([p, q]);
             continue;
           }
-          // Cut the piece finely and keep the runs that are off the other roads.
-          let open = -1;
-          for (let cut = 0; cut <= KERB_CUTS; cut += 1) {
-            const t = (cut + 0.5) / KERB_CUTS;
-            const middle = between(p, q, t);
-            const clear = cut < KERB_CUTS && !onOtherRoad(middle.at.x, middle.at.z);
-            if (clear && open < 0) open = cut;
-            if (!clear && open >= 0) {
-              kerbRuns.push([between(p, q, open / KERB_CUTS), between(p, q, cut / KERB_CUTS)]);
-              open = -1;
+          // Cut the piece finely, keep the runs that are off the other roads, and end each exactly at their edge.
+          const clearAt = (t: number) => {
+            const { at } = between(p, q, t);
+            return !(ring && Math.hypot(at.x - ring.x, at.z - ring.z) < ring.radius) && !onOtherRoad(at.x, at.z);
+          };
+          let open = 0;
+          let was = clearAt(0);
+          for (let cut = 1; cut <= KERB_CUTS; cut += 1) {
+            const now = clearAt(cut / KERB_CUTS);
+            if (now !== was) {
+              let low = (cut - 1) / KERB_CUTS;
+              let high = cut / KERB_CUTS;
+              for (let halving = 0; halving < 7; halving += 1) {
+                const middle = (low + high) / 2;
+                if (clearAt(middle) === was) low = middle;
+                else high = middle;
+              }
+              const edgeAt = between(p, q, (low + high) / 2);
+              if (was) kerbRuns.push([between(p, q, open), edgeAt]);
+              else open = (low + high) / 2;
+              const beyond = between(p, q, now ? low : high).at;
+              const band = ring ?? meetingBands.find((item) => insideBand(beyond.x, beyond.z, item.path, item.halfWidth - 0.05));
+              if (band) {
+                const end: CutEnd = { x: edgeAt.at.x, y: edgeAt.y, z: edgeAt.at.z, inX: edgeAt.x, inZ: edgeAt.z, side };
+                const known = cutEnds.get(band.nodeId);
+                if (known) known.push(end);
+                else cutEnds.set(band.nodeId, [end]);
+              }
+              was = now;
             }
           }
+          if (was) kerbRuns.push([between(p, q, open), q]);
         }
         for (const [a, c] of kerbRuns) {
-          const aInner = { x: a.at.x + a.x * kerbWidth, z: a.at.z + a.z * kerbWidth };
-          const cInner = { x: c.at.x + c.x * kerbWidth, z: c.at.z + c.z * kerbWidth };
+          const aInner = { x: a.at.x + a.x * side, z: a.at.z + a.z * side };
+          const cInner = { x: c.at.x + c.x * side, z: c.at.z + c.z * side };
           // Sit on the higher of the drawn band and the ground under this corner, so a kerb never
           // sinks into a hill it is standing on (the same rule the band's own columns use).
           const kerbBase = (point: { x: number; z: number }, bandY: number) =>
@@ -618,10 +710,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           const cTopY = cBase + kerbRise;
           const aInnerTopY = aInnerBase + kerbRise;
           const cInnerTopY = cInnerBase + kerbRise;
-          const aOuterTop = push(a.at.x, aTopY, a.at.z, 0, 1, 0, KERB_COLOR);
-          const cOuterTop = push(c.at.x, cTopY, c.at.z, 0, 1, 0, KERB_COLOR);
-          const aInnerTop = push(aInner.x, aInnerTopY, aInner.z, 0, 1, 0, KERB_COLOR);
-          const cInnerTop = push(cInner.x, cInnerTopY, cInner.z, 0, 1, 0, KERB_COLOR);
+          const aOuterTop = push(a.at.x, aTopY, a.at.z, 0, 1, 0, KERB_COLOR, [sideFinish, side, a.along, 0]);
+          const cOuterTop = push(c.at.x, cTopY, c.at.z, 0, 1, 0, KERB_COLOR, [sideFinish, side, c.along, 0]);
+          const aInnerTop = push(aInner.x, aInnerTopY, aInner.z, 0, 1, 0, KERB_COLOR, [sideFinish, 0, a.along, 0]);
+          const cInnerTop = push(cInner.x, cInnerTopY, cInner.z, 0, 1, 0, KERB_COLOR, [sideFinish, 0, c.along, 0]);
           // Both kerbs face UP whichever side of the road they stand on: one fixed winding left the
           // far-side kerb turned over, so the shader lit it as a downward face and it read as black
           // (owner report 2026-11-16: "one side is cream and other end is black").
@@ -644,16 +736,25 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // request 2026-11-16: the flared pad stuck out at the sides of an end and looked odd). The cap
     // is a kerb strip with a face down to the grass, so an end reads as a neat stop.
     if (edge.structure !== 'tunnel') {
-      const capKerb = Math.min(ROAD_LOOK.kerb.widthMeters, halfWidth * 0.4);
+      const capKerb = Math.min(side, 1);
       const capRise = ROAD_LOOK.kerb.heightMeters;
       const capFace = [r * 0.6, g * 0.6, b * 0.6] as readonly [number, number, number];
       for (const free of [startFree ? 0 : -1, endFree ? 1 : -1]) {
         if (free < 0) continue;
         const last = free === 0 ? 0 : grid.length - 1;
         const before = free === 0 ? Math.min(1, grid.length - 1) : Math.max(0, grid.length - 2);
-        const across = grid[last].map((index, j) => {
-          const at = vertexAt(index);
-          const behind = vertexAt(grid[before][j]);
+        // The pavements at the sides already reach the end, so the strip across fits between them.
+        const share = side / (halfWidth * 2);
+        const between = (row: number[], t: number) => {
+          const p = vertexAt(row[Math.min(columns - 1, Math.floor(t * columns))]);
+          const q = vertexAt(row[Math.min(columns, Math.floor(t * columns) + 1)]);
+          const rest = t * columns - Math.min(columns - 1, Math.floor(t * columns));
+          return { x: p.x + (q.x - p.x) * rest, y: p.y + (q.y - p.y) * rest, z: p.z + (q.z - p.z) * rest };
+        };
+        const shares = [0, share, ...Array.from({ length: columns - 1 }, (_, j) => (j + 1) / columns).filter((t) => t > share && t < 1 - share), 1 - share, 1];
+        const across = shares.map((t) => {
+          const at = between(grid[last], t);
+          const behind = between(grid[before], t);
           const dx = at.x - behind.x;
           const dz = at.z - behind.z;
           const length = Math.hypot(dx, dz) || 1;
@@ -677,15 +778,27 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         const tops: number[] = [];
         const inners: number[] = [];
         const lows: number[] = [];
-        for (const point of across) {
-          tops.push(push(point.at.x, point.base + capRise, point.at.z, 0, 1, 0, KERB_COLOR));
-          inners.push(push(point.inner.x, point.innerBase + capRise, point.inner.z, 0, 1, 0, KERB_COLOR));
+        for (const [j, point] of across.entries()) {
+          const wide = shares[j] * halfWidth * 2;
+          tops.push(push(point.at.x, point.base + capRise, point.at.z, 0, 1, 0, KERB_COLOR, [sideFinish, capKerb, wide, 0]));
+          inners.push(push(point.inner.x, point.innerBase + capRise, point.inner.z, 0, 1, 0, KERB_COLOR, [sideFinish, 0, wide, 0]));
           lows.push(push(point.at.x, point.lowY, point.at.z, point.outX, 0, point.outZ, capFace));
         }
         for (let j = 0; j < across.length - 1; j += 1) {
           // The kerb's top faces up; its face looks out of the road, down to the grass.
-          facingTriangle(tops[j], tops[j + 1], inners[j], 0, 1, 0);
-          facingTriangle(inners[j], tops[j + 1], inners[j + 1], 0, 1, 0);
+          if (j > 0 && j < across.length - 2) {
+            facingTriangle(tops[j], tops[j + 1], inners[j], 0, 1, 0);
+            facingTriangle(inners[j], tops[j + 1], inners[j + 1], 0, 1, 0);
+            if (detail === 'high') {
+              const { outX, outZ } = across[j];
+              const wall = [across[j], across[j + 1]].flatMap((point) => [
+                push(point.inner.x, point.innerBase + capRise, point.inner.z, -outX, 0, -outZ, KERB_COLOR),
+                push(point.inner.x, point.innerBase, point.inner.z, -outX, 0, -outZ, KERB_COLOR),
+              ]);
+              facingTriangle(wall[0], wall[1], wall[2], -outX, 0, -outZ);
+              facingTriangle(wall[2], wall[1], wall[3], -outX, 0, -outZ);
+            }
+          }
           facingTriangle(tops[j], lows[j], tops[j + 1], across[j].outX, 0, across[j].outZ);
           facingTriangle(tops[j + 1], lows[j], lows[j + 1], across[j].outX, 0, across[j].outZ);
         }
@@ -697,24 +810,39 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     if (edge.structure !== 'tunnel') {
       const dash = ROAD_LOOK.markings.dashMeters;
       const gap = ROAD_LOOK.markings.dashGapMeters;
-      /** No paint stands in a junction box, so a lane line never runs through a crossing. */
+      /**
+       * No paint stands in a junction box, on a zebra or in front of its stop line. Where just two roads make a
+       * bend, the lines in the middle stop before it, or two medians would run across each other.
+       */
       const paintInset = (nodeId: string) => {
         const arms = world.roads.edgesAtNode(nodeId);
-        const junction = world.roads.junctions.has(nodeId) || arms.length >= 3;
-        if (!junction) return 0;
-        let widest = 0;
-        for (const arm of arms) {
-          const armType = roadType(arm.typeId);
-          if (armType) widest = Math.max(widest, (armType.widthCells * m) / 2);
+        const widest = Math.max(0, ...arms.map((arm) => ((roadType(arm.typeId)?.widthCells ?? 0) * m) / 2));
+        if (world.roads.junctions.has(nodeId) || arms.length >= 3) {
+          const band = junctionArms(world, nodeId).find((arm) => arm.edge.id === edge.id)?.band;
+          const stop = band ? band.end + ROAD_LOOK.stopLine.gapMeters + ROAD_LOOK.stopLine.widthMeters + 0.4 : 0;
+          return { all: Math.max(widest + ROAD_LOOK.markings.junctionInsetMeters, stop), middle: 0 };
         }
-        return widest + ROAD_LOOK.markings.junctionInsetMeters;
+        if (arms.length < 2) return { all: 0, middle: side };
+        const [one, two] = arms.map((arm) => {
+          const a = world.roads.nodes.get(arm.from)!;
+          const b = world.roads.nodes.get(arm.to)!;
+          return endDirection(a, b, arm.curve ? { x: arm.curve.cx, z: arm.curve.cz } : null, arm.from === nodeId);
+        });
+        return { all: 0, middle: one.x * two.x + one.z * two.z > -0.9 ? widest : 0 };
       };
       let roadLength = 0;
       for (let i = 1; i < stations.length; i += 1) roadLength += Math.hypot(stations[i].x - stations[i - 1].x, stations[i].z - stations[i - 1].z);
-      const paintFrom = paintInset(headNode);
-      const paintTo = roadLength - paintInset(tailNode);
+      const headInset = paintInset(headNode);
+      const tailInset = paintInset(tailNode);
+      const paintFrom = headInset.all;
+      const paintTo = roadLength - tailInset.all;
+      const shortMedian = paintTo - paintFrom - headInset.middle - tailInset.middle < MEDIAN_LEAST;
       for (const line of markingLines(type, halfWidth)) {
-        const colour = line.kind === 'walk' ? WALK_COLOR : line.kind === 'edge' ? FAR_EDGE_COLOR : PAINT_COLOR;
+        if (!painted && (line.kind === 'dash' || line.kind === 'solid')) continue;
+        if (line.kind === 'median' && shortMedian) continue;
+        const colour = line.kind === 'edge' ? FAR_EDGE_COLOR : PAINT_COLOR;
+        /** The last piece of a raised median, so its end can be closed. */
+        let medianEnd: (() => void) | null = null;
         let walked = 0;
         for (let i = 1; i < stations.length; i += 1) {
           const a = stations[i - 1];
@@ -728,17 +856,80 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           walked += step;
           if (!on) continue;
           if (start < paintFrom || walked > paintTo) continue;
+          if (line.kind !== 'edge' && (start < headInset.middle || walked > roadLength - tailInset.middle)) continue;
           if (line.kind === 'edge') {
             const over = (p: { x: number; z: number }) => onOtherRoad(p.x + nx * line.offsetMeters, p.z + nz * line.offsetMeters);
             if (over(a) || over(c)) continue;
           }
           const low = line.offsetMeters - line.widthMeters / 2;
           const high = line.offsetMeters + line.widthMeters / 2;
-          const aLow = push(a.x + nx * low, paintHeight(i - 1, low), a.z + nz * low, 0, 1, 0, colour);
-          const aHigh = push(a.x + nx * high, paintHeight(i - 1, high), a.z + nz * high, 0, 1, 0, colour);
-          const cLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, colour);
-          const cHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, colour);
+          if (line.kind === 'median') {
+            // Grass between two rows of kerbstones, as high as the pavement.
+            const rise = ROAD_LOOK.kerb.heightMeters;
+            const rim = ROAD_LOOK.median.rimMeters;
+            medians.push(a, c);
+            const at = (index: number, p: { x: number; z: number }, offset: number, up: number) => ({ x: p.x + nx * offset, y: paintHeight(index, offset) + up, z: p.z + nz * offset });
+            const strip = (from: number, to: number, rgbTop: readonly [number, number, number], made: number) => {
+              const corner = (index: number, p: { x: number; z: number }, offset: number, far: number) => {
+                const v = at(index, p, offset, rise);
+                return push(v.x, v.y, v.z, 0, 1, 0, rgbTop, [made, offset, far, 0]);
+              };
+              const p = corner(i - 1, a, from, start);
+              const q = corner(i - 1, a, to, start);
+              const s = corner(i, c, from, walked);
+              const t = corner(i, c, to, walked);
+              facingTriangle(p, q, s, 0, 1, 0);
+              facingTriangle(s, q, t, 0, 1, 0);
+            };
+            strip(low, low + rim, KERB_COLOR, ROAD_FINISH.plain);
+            strip(high - rim, high, KERB_COLOR, ROAD_FINISH.plain);
+            strip(low + rim, high - rim, MEDIAN_COLOR, ROAD_FINISH.grass);
+            const wall = (p: ReturnType<typeof at>, q: ReturnType<typeof at>, outX: number, outZ: number) => {
+              const v = [p, q].flatMap((point) => [push(point.x, point.y, point.z, outX, 0, outZ, KERB_COLOR), push(point.x, point.y - rise, point.z, outX, 0, outZ, KERB_COLOR)]);
+              facingTriangle(v[0], v[1], v[2], outX, 0, outZ);
+              facingTriangle(v[2], v[1], v[3], outX, 0, outZ);
+            };
+            if (detail === 'high') {
+              wall(at(i - 1, a, low, rise), at(i, c, low, rise), -nx, -nz);
+              wall(at(i - 1, a, high, rise), at(i, c, high, rise), nx, nz);
+              if (!medianEnd) wall(at(i - 1, a, low, rise), at(i - 1, a, high, rise), -nz, nx);
+              medianEnd = () => wall(at(i, c, low, rise), at(i, c, high, rise), nz, -nx);
+            }
+            continue;
+          }
+          const aLow = push(a.x + nx * low, paintHeight(i - 1, low), a.z + nz * low, 0, 1, 0, colour, PAINTED);
+          const aHigh = push(a.x + nx * high, paintHeight(i - 1, high), a.z + nz * high, 0, 1, 0, colour, PAINTED);
+          const cLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, colour, PAINTED);
+          const cHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, colour, PAINTED);
           indices.push(aLow, aHigh, cLow, cLow, aHigh, cHigh);
+        }
+        medianEnd?.();
+      }
+
+      // A one-way street says which way: an arrow in each lane.
+      if (type.oneWay && painted) {
+        const { spacingMeters, lengthMeters, widthMeters } = ROAD_LOOK.arrow;
+        const way = lowIsFrom ? 1 : -1;
+        for (let at = Math.max(paintFrom, 0) + spacingMeters / 4; at + lengthMeters <= paintTo; at += spacingMeters) {
+          for (const lane of lanes) {
+            /** A point of the arrow: metres from its tail towards its tip, and across. */
+            const point = (ahead: number, wide: number) => {
+              const far = way === 1 ? at + ahead : at + lengthMeters - ahead;
+              const next = Math.max(1, along.findIndex((value) => value >= far));
+              const t = (far - along[next - 1]) / (along[next] - along[next - 1] || 1);
+              const p = stations[next - 1];
+              const q = stations[next];
+              const size = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+              const px = p.x + (q.x - p.x) * t - ((q.z - p.z) / size) * (lane + wide);
+              const pz = p.z + (q.z - p.z) * t + ((q.x - p.x) / size) * (lane + wide);
+              return push(px, stationHeight(next, px, pz) + LANE_LIFT, pz, 0, 1, 0, PAINT_COLOR, PAINTED);
+            };
+            const neck = lengthMeters * 0.55;
+            const [a, b, c, d] = [point(0, -0.1), point(0, 0.1), point(neck, -0.1), point(neck, 0.1)];
+            facingTriangle(a, b, c, 0, 1, 0);
+            facingTriangle(c, b, d, 0, 1, 0);
+            facingTriangle(point(neck, -widthMeters / 2), point(neck, widthMeters / 2), point(lengthMeters, 0), 0, 1, 0);
+          }
         }
       }
     }
@@ -746,8 +937,8 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // Parking bays: a short tick across the kerb band of each bay (high detail only).
     if (edge.structure !== 'tunnel' && detail === 'high' && hasBays(type)) {
       const spacing = ROAD_LOOK.markings.baySpacingMeters;
-      const tick = ROAD_LOOK.markings.bayTickMeters;
-      const outer = halfWidth - ROAD_LOOK.markings.edgeInsetMeters;
+      const outer = halfWidth - side;
+      const tick = outer - (halfWidth - ROAD_LOOK.markings.edgeInsetMeters - ROAD_LOOK.markings.bayTickMeters);
       let walked = 0;
       for (let i = 1; i < stations.length; i += 1) {
         const a = stations[i - 1];
@@ -766,18 +957,18 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
           const aLow = push(c.x + nx * low, paintHeight(i, low), c.z + nz * low, 0, 1, 0, PAINT_COLOR);
           const aHigh = push(c.x + nx * high, paintHeight(i, high), c.z + nz * high, 0, 1, 0, PAINT_COLOR);
           const forwardLow = push(
-            c.x + nx * low + (c.x - a.x) * 0.02,
+            c.x + nx * low + (c.x - a.x) * 0.04,
             paintHeight(i, low),
-            c.z + nz * low + (c.z - a.z) * 0.02,
+            c.z + nz * low + (c.z - a.z) * 0.04,
             0,
             1,
             0,
             PAINT_COLOR,
           );
           const forwardHigh = push(
-            c.x + nx * high + (c.x - a.x) * 0.02,
+            c.x + nx * high + (c.x - a.x) * 0.04,
             paintHeight(i, high),
-            c.z + nz * high + (c.z - a.z) * 0.02,
+            c.z + nz * high + (c.z - a.z) * 0.04,
             0,
             1,
             0,
@@ -814,6 +1005,16 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         // drawn road instead of sinking into the high side of it.
         return Math.max(...grid[best].map((index) => vertexAt(index).y));
       };
+      if (trees) {
+        const size = ROAD_LOOK.streetTrees.size;
+        for (const spot of streetTreeSpots(type, stations, spots)) {
+          if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters + 2)) continue;
+          // On a short piece, or in front of a crossing, there is no median to stand on.
+          if (type.icon.marks.includes('median') && !medians.some((at) => Math.hypot(at.x - spot.x, at.z - spot.z) < STEP / 2)) continue;
+          const seed = Math.round(spot.x) * 7919 + Math.round(spot.z);
+          trees.push({ kind: 'slim', x: spot.x - half, y: world.surfaceHeightAt(spot.x / m, spot.z / m) + LIFT, z: spot.z - half, size, seed });
+        }
+      }
       for (const spot of spots) {
         if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters)) continue;
         const baseY = deckHeightNear(spot.x, spot.z);
@@ -877,30 +1078,21 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         for (let i = 0; i < railIndex.length - 1; i += 1) {
           const a = vertexAt(railIndex[i]);
           const c = vertexAt(railIndex[i + 1]);
-          const nx = c.z - a.z;
-          const nz = -(c.x - a.x);
-          const length = Math.hypot(nx, nz) || 1;
-          const normal = [nx / length, 0, nz / length] as const;
-          const baseA = push(a.x, a.y, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const topA = push(a.x, a.y + railHeight, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const baseC = push(c.x, c.y, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const topC = push(c.x, c.y + railHeight, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          if (side === -1) indices.push(baseA, baseC, topA, baseA, topA, topC);
-          else indices.push(baseA, topA, baseC, baseA, topC, topA);
-        }
-        for (let i = 0; i < railIndex.length - 1; i += 1) {
-          const a = vertexAt(railIndex[i]);
-          const c = vertexAt(railIndex[i + 1]);
-          const nx = c.z - a.z;
-          const nz = -(c.x - a.x);
-          const length = Math.hypot(nx, nz) || 1;
-          const normal = [nx / length, 0, nz / length] as const;
-          const topA = push(a.x, a.y, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const lowA = push(a.x, a.y - fascia, a.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const topC = push(c.x, c.y, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          const lowC = push(c.x, c.y - fascia, c.z, normal[0], 0, normal[2], CONCRETE_COLOR);
-          if (side === -1) indices.push(topA, topC, lowA, topA, lowA, lowC);
-          else indices.push(topA, lowA, topC, topA, lowC, topC);
+          const length = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+          /** One whole panel between two heights over the deck; `out` 1 faces away from the road, -1 faces it. */
+          const panel = (low: number, high: number, out: number) => {
+            const turn = -side * out;
+            const nx = (turn * (c.z - a.z)) / length;
+            const nz = (turn * (a.x - c.x)) / length;
+            const [topA, topC, lowC, lowA] = [[a, high], [c, high], [c, low], [a, low]].map(([at, y]) => {
+              const point = at as typeof a;
+              return push(point.x, point.y + (y as number), point.z, nx, 0, nz, CONCRETE_COLOR);
+            });
+            if (turn > 0) indices.push(topA, topC, lowC, topA, lowC, lowA);
+            else indices.push(topA, lowC, topC, topA, lowA, lowC);
+          };
+          panel(-fascia, railHeight, 1);
+          panel(0, railHeight, -1);
         }
       }
 
@@ -1098,6 +1290,22 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     else indices.push(a, c, b);
   };
 
+  /** A piece of pavement round a corner: its top, and the little wall it shows to the road. */
+  const paveArc = (arc: Array<{ outer: { x: number; z: number }; inner: { x: number; z: number }; y: number; side: number; along: number; inX: number; inZ: number }>) => {
+    const rise = ROAD_LOOK.kerb.heightMeters;
+    const finish = arc.some((p) => p.side > ROAD_LOOK.kerb.widthMeters) ? ROAD_FINISH.pavement : ROAD_FINISH.plain;
+    const outers = arc.map((p) => push(p.outer.x, p.y + rise, p.outer.z, 0, 1, 0, KERB_COLOR, [finish, p.side, p.along, 0]));
+    const inners = arc.map((p) => push(p.inner.x, p.y + rise, p.inner.z, 0, 1, 0, KERB_COLOR, [finish, 0, p.along, 0]));
+    const walls = detail === 'high' ? arc.map((p) => [rise, 0].map((up) => push(p.inner.x, p.y + up, p.inner.z, p.inX, 0, p.inZ, KERB_COLOR))) : [];
+    for (let n = 0; n < arc.length - 1; n += 1) {
+      facingTriangle(outers[n], outers[n + 1], inners[n], 0, 1, 0);
+      facingTriangle(inners[n], outers[n + 1], inners[n + 1], 0, 1, 0);
+      if (walls.length === 0) continue;
+      facingTriangle(walls[n][0], walls[n][1], walls[n + 1][0], arc[n].inX, 0, arc[n].inZ);
+      facingTriangle(walls[n + 1][0], walls[n][1], walls[n + 1][1], arc[n].inX, 0, arc[n].inZ);
+    }
+  };
+
   // The join patches: the wedge between the band ends where roads meet, filled by the best road
   // there. It used to be a disc of the road's half width, which stuck out past a bend and read as a
   // blob at the end of a road (owner report 2026-11-16: "why there is a circle at the end"). Filling
@@ -1114,7 +1322,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const edge = world.roads.edges.get(winner);
     const type = edge && roadType(edge.typeId);
     if (!edge || !type) continue;
-    const rgb = roadColor(type.color, edge.surface);
+    const rgb = roadColor(type.color, edge.surface, type.lanes);
+    const finish = finishOf(edge.typeId, edge.surface);
+    /** On a join the pattern lies along the map: the roads come in from every side. */
+    const madeAt = (x: number, z: number): RoadPoint => [finish, x, z, 0];
     const outline = ends.flatMap((end) => [end.first, end.last]).map((index) => {
       const at = vertexAt(index);
       return { x: at.x, z: at.z, y: at.y + CAP_LIFT };
@@ -1124,8 +1335,8 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const midX = hull.reduce((sum, p) => sum + p.x, 0) / hull.length;
     const midZ = hull.reduce((sum, p) => sum + p.z, 0) / hull.length;
     const midY = hull.reduce((sum, p) => sum + p.y, 0) / hull.length;
-    const centre = push(midX, midY, midZ, 0, 1, 0, rgb);
-    const ring = hull.map((p) => push(p.x, p.y, p.z, 0, 1, 0, rgb));
+    const centre = push(midX, midY, midZ, 0, 1, 0, rgb, madeAt(midX, midZ));
+    const ring = hull.map((p) => push(p.x, p.y, p.z, 0, 1, 0, rgb, madeAt(p.x, p.z)));
     for (let k = 0; k < ring.length; k += 1) flatTriangle(centre, ring[k], ring[(k + 1) % ring.length]);
 
     // The outside of a bend: where the roads leave more than half a turn open, round the corner from
@@ -1152,38 +1363,34 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       const startRadius = Math.hypot(start.x - node.x, start.z - node.z);
       const stopRadius = Math.hypot(stop.x - node.x, stop.z - node.z);
       const pieces = Math.max(1, Math.ceil(sweep / 0.2));
-      const kerbWidth = ROAD_LOOK.kerb.widthMeters;
-      const kerbRise = ROAD_LOOK.kerb.heightMeters;
       const arc = Array.from({ length: pieces + 1 }, (_, n) => {
         const t = n / pieces;
         const angle = startAngle + sweep * t;
         const radius = startRadius + (stopRadius - startRadius) * t;
         const place = (r: number) => ({ x: node.x + Math.cos(angle) * r, z: node.z + Math.sin(angle) * r });
         const outer = place(radius);
-        const inner = place(Math.max(0, radius - kerbWidth));
+        const side = from.side + (to.side - from.side) * t;
+        const inner = place(Math.max(0, radius - side));
         const level = start.y + (stop.y - start.y) * t;
         const y = Math.max(level, world.surfaceHeightAt(outer.x / m, outer.z / m) + LIFT);
-        return { outer, inner, y };
+        return { outer, inner, y, side, along: sweep * t * radius, inX: -Math.cos(angle), inZ: -Math.sin(angle) };
       });
-      const fan = arc.map((p) => push(p.outer.x, p.y + CAP_LIFT, p.outer.z, 0, 1, 0, rgb));
+      const fan = arc.map((p) => push(p.outer.x, p.y + CAP_LIFT, p.outer.z, 0, 1, 0, rgb, madeAt(p.outer.x, p.outer.z)));
       for (let n = 0; n < pieces; n += 1) flatTriangle(centre, fan[n], fan[n + 1]);
       if (!from.kerbed || !to.kerbed) continue;
-      const outers = arc.map((p) => push(p.outer.x, p.y + kerbRise, p.outer.z, 0, 1, 0, KERB_COLOR));
-      const inners = arc.map((p) => push(p.inner.x, p.y + kerbRise, p.inner.z, 0, 1, 0, KERB_COLOR));
-      for (let n = 0; n < pieces; n += 1) {
-        facingTriangle(outers[n], outers[n + 1], inners[n], 0, 1, 0);
-        facingTriangle(inners[n], outers[n + 1], inners[n + 1], 0, 1, 0);
-      }
+      paveArc(arc);
     }
   }
 
   /** A flat disc at (x, z), y = height, in one colour. */
-  const disc = (x: number, z: number, radius: number, y: number, rgb: readonly [number, number, number]) => {
-    const centre = push(x, y, z, 0, 1, 0, rgb);
+  const disc = (x: number, z: number, radius: number, y: number, rgb: readonly [number, number, number], finish: number = ROAD_FINISH.plain) => {
+    const centre = push(x, y, z, 0, 1, 0, rgb, [finish, x, z, 0]);
     const ring: number[] = [];
     for (let k = 0; k < RING_SEGMENTS; k += 1) {
       const angle = (k / RING_SEGMENTS) * Math.PI * 2;
-      ring.push(push(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius, 0, 1, 0, rgb));
+      const px = x + Math.cos(angle) * radius;
+      const pz = z + Math.sin(angle) * radius;
+      ring.push(push(px, y, pz, 0, 1, 0, rgb, [finish, px, pz, 0]));
     }
     for (let k = 0; k < RING_SEGMENTS; k += 1) flatTriangle(centre, ring[k], ring[(k + 1) % RING_SEGMENTS]);
   };
@@ -1236,7 +1443,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     const winner = bestAt(node.id);
     const entry = winner ? world.roads.edges.get(winner) : undefined;
     const entryType = entry ? roadType(entry.typeId) : undefined;
-    const rgb = entry && entryType ? roadColor(entryType.color, entry.surface) : ([0.4, 0.4, 0.4] as const);
+    const rgb = entry && entryType ? roadColor(entryType.color, entry.surface, entryType.lanes) : ([0.4, 0.4, 0.4] as const);
     const deck = entry?.profile !== 'follow' && entry && entry.levels.length >= 2 ? entry.levels[0] : null;
     // A roundabout reads as one solid surface, so it sits at the HIGHEST ground under it: on rolling
     // ground a flat disc at the junction's own height let the ground poke through as wedges of grass
@@ -1257,10 +1464,60 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // cannot leave a wedge of grass or a spike of asphalt inside the ring (owner report 2026-11-15).
     // A little wider than the rule's radius: the arms are cut at exactly that radius, so their cut
     // edge tucks under the asphalt instead of showing as a notch on the circle.
-    disc(node.x, node.z, outer + 0.4, y, rgb as readonly [number, number, number]);
+    disc(node.x, node.z, outer + RING_OVER, y, rgb as readonly [number, number, number], entry ? finishOf(entry.typeId, entry.surface) : ROAD_FINISH.asphalt);
+    // The pavement round it, open where a road comes in.
+    const side = entryType ? sideWidth(entryType) : ROAD_LOOK.kerb.widthMeters;
+    const arms = world.roads.edgesAtNode(node.id).flatMap((edge) => {
+      const a = world.roads.nodes.get(edge.from);
+      const b = world.roads.nodes.get(edge.to);
+      const type = roadType(edge.typeId);
+      if (!a || !b || !type) return [];
+      return [{ halfWidth: (type.widthCells * m) / 2, path: edgePath(a, b, edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null, type.widthCells, STEP) }];
+    });
+    const rim = outer + RING_OVER;
+    const spotAt = (angle: number, radius: number) => ({ x: node.x + Math.cos(angle) * radius, z: node.z + Math.sin(angle) * radius });
+    const free = (angle: number) => {
+      const at = spotAt(angle, rim);
+      return !arms.some((arm) => insideBand(at.x, at.z, arm.path, arm.halfWidth));
+    };
+    const pieceAt = (angle: number) => ({
+      outer: spotAt(angle, rim),
+      inner: spotAt(angle, rim - side),
+      y: y + 0.01,
+      side,
+      along: angle * outer,
+      inX: -Math.cos(angle),
+      inZ: -Math.sin(angle),
+    });
+    const RIM_STEPS = 96;
+    const stepAngle = (Math.PI * 2) / RIM_STEPS;
+    for (let k = 0; k < RIM_STEPS; k += 1) {
+      let from = k * stepAngle;
+      let to = from + stepAngle;
+      const open = [free(from), free(to)];
+      if (!open[0] && !open[1]) continue;
+      if (open[0] !== open[1]) {
+        // The pavement ends exactly at the road's edge, where the road's own pavement begins.
+        let inside = open[0] ? to : from;
+        let outside = open[0] ? from : to;
+        for (let halving = 0; halving < 8; halving += 1) {
+          const middle = (inside + outside) / 2;
+          if (free(middle)) outside = middle;
+          else inside = middle;
+        }
+        if (open[0]) to = outside;
+        else from = outside;
+        const end = pieceAt(outside);
+        const known = cutEnds.get(node.id) ?? [];
+        known.push({ x: end.outer.x, y: end.y, z: end.outer.z, inX: end.inX, inZ: end.inZ, side });
+        cutEnds.set(node.id, known);
+      }
+      paveArc([pieceAt(from), pieceAt(to)]);
+    }
     // The centre island: our own three designs, all drawn from flat shapes and one small mesh.
     const island = ISLAND_COLORS[record.island] ?? ISLAND_COLORS.grass;
-    disc(node.x, node.z, inner, islandY, island);
+    disc(node.x, node.z, inner, islandY, island, record.island === 'fountain' ? ROAD_FINISH.plain : ROAD_FINISH.grass);
+    ringShape(node.x, node.z, inner - 0.4, inner, islandY + 0.01, KERB_COLOR);
     if (record.island === 'tree') {
       // Our own low-poly tree: a short trunk and a faceted crown, sized to the island.
       const trunkRadius = Math.max(0.4, inner * 0.09);
@@ -1286,6 +1543,43 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       ringShape(node.x, node.z, basin, inner, islandY + 0.02, STONE_COLOR);
       disc(node.x, node.z, basin, islandY + 0.04, WATER_COLOR);
       cone(node.x, node.z, islandY + 0.04, Math.max(0.6, basin * 0.22), 1.6, WATER_COLOR);
+    }
+  }
+
+  // Two pavements that stop at the same corner of a junction are joined round it.
+  for (const [nodeId, ends] of cutEnds) {
+    const ring = world.roads.junctions.has(nodeId);
+    const reach = ring ? RING_REACH : CORNER_REACH;
+    const left = [...ends];
+    while (left.length > 1) {
+      const one = left.pop()!;
+      let near = -1;
+      let gap = reach;
+      left.forEach((item, at) => {
+        const far = Math.hypot(item.x - one.x, item.z - one.z);
+        if (far >= gap) return;
+        gap = far;
+        near = at;
+      });
+      if (near < 0) continue;
+      const [two] = left.splice(near, 1);
+      const turn = Math.atan2(one.inX * two.inZ - one.inZ * two.inX, one.inX * two.inX + one.inZ * two.inZ);
+      const pieces = Math.max(1, Math.ceil(Math.abs(turn) / 0.3));
+      const begin = Math.atan2(one.inZ, one.inX);
+      paveArc(
+        Array.from({ length: pieces + 1 }, (_, n) => {
+          const t = n / pieces;
+          const angle = begin + turn * t;
+          const side = one.side + (two.side - one.side) * t;
+          const outer = { x: one.x + (two.x - one.x) * t, z: one.z + (two.z - one.z) * t };
+          const inX = Math.cos(angle);
+          const inZ = Math.sin(angle);
+          const inner = { x: outer.x + inX * side, z: outer.z + inZ * side };
+          // A roundabout lies flat at its highest ground, so its corners stay level with it.
+          const y = Math.max(ring ? Math.max(one.y, two.y) : one.y + (two.y - one.y) * t, world.surfaceHeightAt(inner.x / m, inner.z / m) + LIFT);
+          return { outer, inner, y, side, along: Math.abs(turn) * t * side, inX, inZ };
+        }),
+      );
     }
   }
 
@@ -1323,7 +1617,9 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       // Bars run WITH the traffic (along the arm) and are spread across the road, so every bar stays
       // inside the asphalt of its own arm.
       const step = paint.barMeters + paint.barGapMeters;
-      const bars = Math.max(1, Math.floor((halfWidth * 2 - paint.barGapMeters) / step));
+      const armType = roadType(edge.typeId);
+      const open = halfWidth - (armType ? sideWidth(armType) : 0);
+      const bars = Math.max(1, Math.floor((open * 2 - paint.barGapMeters) / step));
       const used = bars * paint.barMeters + (bars - 1) * paint.barGapMeters;
       const firstOffset = -used / 2 + paint.barMeters / 2;
       for (let bar = 0; bar < bars; bar += 1) {
@@ -1359,11 +1655,29 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
             1,
             0,
             paintRgb,
+            PAINTED,
           ),
         );
         flatTriangle(points[0], points[1], points[2]);
         flatTriangle(points[0], points[2], points[3]);
       }
+      // The line the traffic waits behind: across the lanes that come in, never across the ones that leave.
+      const stopFrom = bandEnd + ROAD_LOOK.stopLine.gapMeters;
+      const stopTo = stopFrom + ROAD_LOOK.stopLine.widthMeters;
+      const loose = edge.surface === 'gravel' || edge.surface === 'dirt';
+      if (loose || !armType || armType.lanes <= 0 || (record && record.kind === 'roundabout') || stopTo > length - 1) continue;
+      if (armType.oneWay && edge.to !== node.id) continue;
+      const middle = armType.oneWay ? open : armType.icon.marks.includes('median') ? -ROAD_LOOK.markings.medianWidthMeters / 2 : -0.1;
+      const line = [
+        [stopFrom, -open],
+        [stopFrom, middle],
+        [stopTo, middle],
+        [stopTo, -open],
+      ].map(([out, wide]) => ({ out, x: centreX + arm.dirX * out + arm.normalX * wide, z: centreZ + arm.dirZ * out + arm.normalZ * wide }));
+      if (line.some((point) => !insideBand(point.x, point.z, arm.path, halfWidth))) continue;
+      const stop = line.map((point) => push(point.x, deckAt(point.out, point.x, point.z), point.z, 0, 1, 0, PAINT_COLOR, PAINTED));
+      flatTriangle(stop[0], stop[1], stop[2]);
+      flatTriangle(stop[0], stop[2], stop[3]);
     }
   }
 
@@ -1372,5 +1686,6 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     normals: new Float32Array(normals),
     colors: new Float32Array(colors),
     indices: new Uint32Array(indices),
+    road: new Float32Array(made),
   };
 }

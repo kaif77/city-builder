@@ -1,12 +1,17 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ServiceInspection } from '../engine/services';
 import { equipCostStep, equipStep } from '../engine/services';
+import type { ServiceFix, ServiceReason } from '../engine/whoServed';
+import { ServiceReasons } from './ServiceReasons';
 
 interface Props {
   /** One building's numbers, read from the engine (`inspectService`). */
   inspection: ServiceInspection;
   sandbox: boolean;
   formatMoney: (value: number) => string;
+  /** The builders' choices, and who built it. */
+  extra?: ReactNode;
   onEquip: () => void;
   onSwitch: () => void;
   /** A cemetery can become a memorial park (P-6.8); optional for every other building. */
@@ -14,6 +19,9 @@ interface Props {
   /** The ground's value and band from the land-value grid (P-7.2); null before it is computed. */
   landValue?: number | null;
   landBand?: string | null;
+  /** Why it covers nobody, or fewer than it could. */
+  reasons?: ServiceReason[];
+  onFix?: (fix: ServiceFix) => void;
   onClose: () => void;
 }
 
@@ -31,11 +39,14 @@ export function InspectorPanel({
   inspection,
   sandbox,
   formatMoney,
+  extra = null,
   onEquip,
   onSwitch,
   onClosePark,
   landValue,
   landBand,
+  reasons = [],
+  onFix,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -50,6 +61,7 @@ export function InspectorPanel({
     spaces: inspection.parking.spaces,
     needed: inspection.parking.needed,
   });
+  const plain = inspection.capacityUnit === 'teams';
   const next = equipStep(inspection.equipLevel + 1);
   const nextCost = equipCostStep(inspection.equipLevel + 1);
 
@@ -81,7 +93,7 @@ export function InspectorPanel({
             {t('service.inspector.badge.overloaded')}
           </span>
         ) : null}
-        {!inspection.canEquip ? (
+        {!inspection.canEquip && !plain && !inspection.extending ? (
           <span className="service-badge full" data-testid="inspector-badge-full">
             {t('service.inspector.badge.full')}
           </span>
@@ -103,14 +115,20 @@ export function InspectorPanel({
         ) : null}
       </div>
 
+      <ServiceReasons id={inspection.id} reasons={reasons} onFix={onFix} />
+
       <dl className="inspector-rows">
         <dt>{t('service.inspector.jobs', { n: inspection.jobs })}</dt>
         <dd data-testid="inspector-served">
-          {t('service.served', { served: inspection.served, capacity: inspection.capacity })}
+          {plain ? t('builders.cardTeams', { n: inspection.capacity }) : t('service.served', { served: inspection.served, capacity: inspection.capacity })}
         </dd>
 
-        <dt data-testid="inspector-reach">{reachText}</dt>
-        <dd data-testid="inspector-load">{t('service.inspector.load', { percent: loadPercent })}</dd>
+        {plain ? null : (
+          <>
+            <dt data-testid="inspector-reach">{reachText}</dt>
+            <dd data-testid="inspector-load">{t('service.inspector.load', { percent: loadPercent })}</dd>
+          </>
+        )}
 
         <dt>{parkingText}</dt>
         <dd className={inspection.parking.short > 0 ? 'inspector-bad' : 'inspector-ok'} data-testid="inspector-parking">
@@ -132,7 +150,7 @@ export function InspectorPanel({
           })}
         </dt>
         <dd data-testid="inspector-equip-level">
-          {t('service.inspector.equip', { level: inspection.equipLevel, max: inspection.maxEquip })}
+          {plain ? null : t('service.inspector.equip', { level: inspection.equipLevel, max: inspection.maxEquip })}
         </dd>
 
         {inspection.plots ? (
@@ -150,15 +168,19 @@ export function InspectorPanel({
         ) : null}
       </dl>
 
+      {extra}
       <div className="panel-actions">
         <button
           type="button"
           className="chip active"
           data-testid="inspector-equip"
+          hidden={plain}
           disabled={!inspection.canEquip}
           onClick={onEquip}
         >
-          {!inspection.canEquip
+          {inspection.extending
+            ? t('msg.builders.extending')
+            : !inspection.canEquip
             ? t('msg.services.maxEquip')
             : inspection.nextEquipPrice > 0 && !sandbox
               ? t('service.inspector.equipButton', { cost: formatMoney(inspection.nextEquipPrice) })

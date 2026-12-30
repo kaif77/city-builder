@@ -81,11 +81,20 @@ describe('the Budget panel taxes tab (P-5.2)', () => {
     expect(onRate).toHaveBeenCalledWith('homes', 12);
   });
 
+  it('shows what a work tax costs in demand, and never calls it angry residents (play-test 20k: 115)', () => {
+    render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 5, shops: 18, offices: 5 }} />);
+    fireEvent.click(screen.getByTestId('budget-tab-taxes'));
+    expect(screen.queryByTestId('tax-angry')).toBeNull();
+    expect(screen.queryByTestId('tax-approval-shops')).toBeNull();
+    expect(screen.getByTestId('tax-demand-shops').textContent).toBe('Demand −39');
+    expect(screen.getByTestId('tax-demand-offices').textContent).toBe('Demand 0');
+  });
+
   it('warns once a slider is over the anger line, and shows a negative mood', () => {
     render(<BudgetPanel {...baseProps} rates={{ ...rates, homes: 18 }} />);
     fireEvent.click(screen.getByTestId('budget-tab-taxes'));
     expect(screen.getByTestId('tax-angry')).toBeTruthy();
-    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -11');
+    expect(screen.getByTestId('tax-approval-homes').textContent).toBe('Approval -23');
     expect(screen.getByTestId('tax-row-homes').className).toContain('angry');
   });
 
@@ -196,14 +205,16 @@ describe('the Budget panel policies tab (P-5.6)', () => {
     expect(screen.queryByTestId('budget-tab-policies')).toBeNull();
   });
 
-  it('lists the city policies with their money and says what a not-built one waits for', () => {
+  it('lists the city policies with their money and says what each one does', () => {
     render(<BudgetPanel {...baseProps} rates={rates} />);
     fireEvent.click(screen.getByTestId('budget-tab-policies'));
     expect(screen.getByTestId('policy-cost-recycling').textContent).toContain('◉ 200');
     expect((screen.getByTestId('policy-toggle-recycling') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('policy-locked-recycling').textContent).toBe('Unlocks at 2000 residents.');
-    // Smoke detectors need fires, which arrive with the emergency services update.
-    expect(screen.getByTestId('policy-later-smokeDetectors').textContent).toContain('emergency services');
+    // Every row says its effect and its catch in plain numbers, and none waits for an update.
+    expect(screen.queryByTestId('policy-later-smokeDetectors')).toBeNull();
+    expect(screen.getByTestId('policy-effect-smokeDetectors').textContent).toBe('30 % fewer fires start.');
+    expect(screen.getByTestId('decree-effect-cleanupDay').textContent).toContain('until midnight');
     expect(screen.getByTestId('policy-district-note')).toBeTruthy();
   });
 

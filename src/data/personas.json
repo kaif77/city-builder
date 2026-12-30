@@ -2,7 +2,7 @@
   "_note": "city-info-feed.md §19 and the owner's 2026-11-18 answer: the builder writes the names and handles here, and the owner may rename any of them without a code change. A name and a handle are proper nouns, so they live in this content file rather than in the i18n table; every other player-facing string the feed shows is a key in en.json. `kind` decides which posts a persona can write.",
   "personas": [
     { "id": "guide", "name": "June Pell", "handle": "junepell", "kind": "guide", "roleKey": "feed.role.guide" },
-    { "id": "cityhall", "name": "Terra Nova City Hall", "handle": "cityhall", "kind": "cityhall", "roleKey": "feed.role.cityhall" },
+    { "id": "cityhall", "name": "City Hall", "handle": "cityhall", "kind": "cityhall", "roleKey": "feed.role.cityhall" },
     { "id": "utilityboard", "name": "Water & Power Board", "handle": "wpb", "kind": "utility", "roleKey": "feed.role.utility" },
     { "id": "builder", "name": "Hal Brennan", "handle": "halbrennan", "kind": "builder", "roleKey": "feed.role.builder" },
     { "id": "citizen_dot", "name": "Dot Marlow", "handle": "dotmarlow", "kind": "citizen", "roleKey": "feed.role.citizen" },

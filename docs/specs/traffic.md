@@ -6,10 +6,13 @@ Status: approved (2026-11-19, as written) · Phase: 11 · Owner sign-off: ☑ 20
 Vehicles bring the city to life and turn road layouts into a puzzle: bad layouts cause jams that hurt commutes and approval.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** A road at 90 % of its cars an hour is warned about before it jams.
 - Trips generated hourly from homes to jobs, shops, services (aggregate demand), assigned to modes (car, transit, bike, walk).
 - Pathfinding A* on the road graph in a Web Worker with link capacity and a congestion factor (BPR-style: time × (1 + 0.15 (flow/cap)^4), PROPOSED).
 - Visual vehicles sample the flows (not every trip): sedans, sports cars, vans, trucks, buses, police, fire, ambulance, garbage.
 - Parking: cars need spaces at destinations (curbside lanes, parking lots); shortage adds walking time and reduces approval slightly.
+- **Forecast (2026-12-28, play-test 131):** "This avenue will be full in about 3 days", from the busiest road at each midnight (`traffic.json → warning.forecast`).
 - Traffic layer: commute minutes, % busy streets, colour clear → jammed, with advice text.
 
 ## 3. Validation
@@ -55,6 +58,8 @@ Pathfinding timeout → straight-line estimate for that hour.
 
 ## 16. Art & assets
 Vehicle models meet the detail bar (curved bodies, wheels, glass, lights); 3 LODs; colours vary.
+
+**Build note (2026-12-29):** built by Claude Opus 5.6, unreviewed: one body for each kind, 3 levels of detail (`vehicleMesh.ts`, `vehicleFleet.ts`, numbers in `traffic.json` → `vehicles.look`).
 
 ## 17. Testing
 - Given a single-lane road above capacity, Then travel time rises per formula and the layer shows jammed.

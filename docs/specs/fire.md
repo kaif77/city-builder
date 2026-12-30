@@ -6,7 +6,7 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 (service), 10 (spre
 Buildings can catch fire; fire stations put fires out. Without coverage fires spread to neighbours. Shared rules: [services](services.md).
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not built yet:** risk rises with building level, and a fire station within about 1 km halves it and stops spread. Rules: `docs/DECISIONS.md`, "Growing cities need more care".
+- **Built 2026-12-29 (unreviewed):** risk rises with building level, and a fire station within 1 km by road halves it. Rules: [growing-care.md](growing-care.md).
 - Fire risk per building per day (`balance.json → fire.baseRisk` 0.0005, × 3 abandoned, × 2 industry).
 - Burning: building stops working; each game hour neighbours within 8 m catch fire with chance `fire.spreadChance` = 30 % × (1 − coverage) (PROPOSED).
 - Engines dispatched by road; time to arrive = road time; fire out after `fire.extinguishMinutes` = 15 on arrival.

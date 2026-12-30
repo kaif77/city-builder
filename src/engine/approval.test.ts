@@ -7,6 +7,7 @@ import {
   approvalBreakdown,
   approvalOf,
   approvalReport,
+  biggestFall,
   buildingHappiness,
   commuteCharge,
   landValueLift,
@@ -87,12 +88,12 @@ describe('approval on an empty city', () => {
 /** approval.md §2 and §17: one test per point of the tax curve. */
 describe('the tax curve is the building happiness the spec gives', () => {
   const points: Array<[number, number]> = [
-    [0, 6],
+    [0, 14],
     [5, 4],
-    [9, 0],
-    [14, -4],
-    [20, -14],
-    [30, -25],
+    [7, 0],
+    [14, -14],
+    [20, -28],
+    [30, -45],
   ];
 
   for (const [rate, approval] of points) {
@@ -117,10 +118,10 @@ describe('the tax curve is the building happiness the spec gives', () => {
     resetApprovalCache();
     const home = buildingHappiness(world, world.buildings[0], false);
     const shop = buildingHappiness(world, world.buildings[1], false);
-    expect(home.reasons.taxes).toBe(6);
-    expect(shop.reasons.taxes).toBe(-25);
-    // Equal numbers of people: the city is the mean of the two moods.
-    expect(approvalOf(world)).toBe(Math.round((home.happiness + shop.happiness) / 2));
+    expect(home.reasons.taxes).toBe(14);
+    expect(shop.reasons.taxes).toBe(-45);
+    // Only the people who live here have a say, so the shop's tax does not reach the city's approval.
+    expect(approvalOf(world)).toBe(home.happiness);
   });
 });
 
@@ -132,7 +133,7 @@ describe('approval is weighed by people', () => {
     setTaxRate(world, 'homes', 0);
     resetApprovalCache();
     const happy = approvalOf(world);
-    expect(happy).toBe(APPROVAL.base + 6);
+    expect(happy).toBe(APPROVAL.base + 14);
 
     // Now the small home has been without sewage: its mood falls 10 points, and it is a tenth
     // of the people, so the city loses one point.
@@ -140,11 +141,11 @@ describe('approval is weighed by people', () => {
     world.touchBuildings();
     resetApprovalCache();
     expect(approvalOf(world)).toBe(
-      Math.round((APPROVAL.base + 6 - 10) * 0.1 + (APPROVAL.base + 6) * 0.9),
+      Math.round((APPROVAL.base + 14 - 10) * 0.1 + (APPROVAL.base + 14) * 0.9),
     );
   });
 
-  it('counts jobs as people too, so shops can drag the mood down', () => {
+  it('counts residents only: a workplace cannot drag the mood down (play-test 20k, 86 and 89)', () => {
     const world = flatWorld();
     addBuilding(world, 'home', 'homes', 10, 0, 4, 4);
     addBuilding(world, 'shop', 'shops', 0, 30, 8, 4);
@@ -152,8 +153,8 @@ describe('approval is weighed by people', () => {
     setTaxRate(world, 'shops', 30);
     resetApprovalCache();
     const report = approvalReport(world);
-    expect(report.people).toBe(40);
-    expect(report.approval).toBe(Math.round(((APPROVAL.base + 6) * 10 + (APPROVAL.base - 25) * 30) / 40));
+    expect(report.people).toBe(10);
+    expect(report.approval).toBe(APPROVAL.base + 14);
   });
 });
 
@@ -161,7 +162,7 @@ describe('funding cuts and sewage', () => {
   it('drops approval by 2 when the police are at 0 %', () => {
     const world = flatWorld();
     addBuilding(world, 'a', 'homes', 10, 0);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     world.economy.funding.police = 0;
     resetApprovalCache();
     expect(approvalOf(world)).toBe(APPROVAL.base - 2);
@@ -170,7 +171,7 @@ describe('funding cuts and sewage', () => {
   it('charges nothing at or above the grumble line', () => {
     const world = flatWorld();
     addBuilding(world, 'a', 'homes', 10, 0);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     world.economy.funding.police = 70;
     resetApprovalCache();
     expect(approvalOf(world)).toBe(APPROVAL.base);
@@ -179,7 +180,7 @@ describe('funding cuts and sewage', () => {
   it('takes 10 points off a building that has no sewage (sewage.md §2)', () => {
     const world = flatWorld();
     const home = addBuilding(world, 'a', 'homes', 10, 0);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     home.noSewageDays = 1;
     world.touchBuildings();
     resetApprovalCache();
@@ -191,7 +192,7 @@ describe('pollution', () => {
   it('costs a home beside a factory most of the pollution line', () => {
     const world = flatWorld({ size: 32 });
     addBuilding(world, 'home', 'homes', 10, 0, 10, 10);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     resetApprovalCache();
     const clean = approvalOf(world);
 
@@ -207,7 +208,7 @@ describe('pollution', () => {
   it('charges the full line in the middle of a cloud', () => {
     const world = flatWorld({ size: 32 });
     addBuilding(world, 'home', 'homes', 10, 0, 16, 16);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     // Four factories around the home: the air cannot get any worse.
     addBuilding(world, 'f1', 'industry', 0, 5, 15, 16);
     addBuilding(world, 'f2', 'industry', 0, 5, 17, 16);
@@ -226,7 +227,7 @@ describe('pollution', () => {
     const world = flatWorld({ size: 64 });
     addBuilding(world, 'home', 'homes', 10, 0, 2, 2);
     addBuilding(world, 'plant', 'industry', 0, 10, 60, 60);
-    setTaxRate(world, 'homes', 9);
+    setTaxRate(world, 'homes', 7);
     resetApprovalCache();
     const home = buildingHappiness(world, world.buildings[0]);
     expect(home.reasons.pollution).toBe(0);
@@ -246,7 +247,7 @@ describe('the three gripes', () => {
     expect(gripes.length).toBeGreaterThan(0);
     expect(gripes.length).toBeLessThanOrEqual(balance.approval.gripes);
     expect(gripes[0].id).toBe('taxes');
-    expect(gripes[0].amount).toBe(-25);
+    expect(gripes[0].amount).toBe(-45);
     for (let index = 1; index < gripes.length; index += 1) {
       expect(gripes[index].amount).toBeGreaterThanOrEqual(gripes[index - 1].amount);
     }
@@ -259,7 +260,7 @@ describe('the three gripes', () => {
     setTaxRate(world, 'homes', 0);
     resetApprovalCache();
     expect(approvalBreakdown(world)).toEqual([]);
-    expect(approvalOf(world)).toBe(APPROVAL.base + 6);
+    expect(approvalOf(world)).toBe(APPROVAL.base + 14);
   });
 });
 
@@ -287,7 +288,7 @@ describe('staying in range and staying cache-honest', () => {
     setTaxRate(world, 'homes', 20);
     const second = approvalReport(world);
     expect(second).not.toBe(first);
-    expect(second.approval).toBe(APPROVAL.base - 14);
+    expect(second.approval).toBe(APPROVAL.base - 28);
   });
 
   it('is not stored on the world: it falls straight back when the slider does', () => {
@@ -295,7 +296,7 @@ describe('staying in range and staying cache-honest', () => {
     addBuilding(world, 'a', 'homes', 10, 0);
     setTaxRate(world, 'homes', 30);
     resetApprovalCache();
-    expect(approvalOf(world)).toBe(APPROVAL.base - 25);
+    expect(approvalOf(world)).toBe(APPROVAL.base - 45);
     setTaxRate(world, 'homes', 5);
     expect(approvalOf(world)).toBe(APPROVAL.base + 4);
   });
@@ -347,5 +348,14 @@ describe('land value and commute are real components now (P-7.5)', () => {
     const report = approvalReport(world);
     expect(report.reasons.commute).toBe(0);
     expect(report.reasons.landValue).toBe(0);
+  });
+});
+
+describe('what a fall in approval is blamed on (play-test 95)', () => {
+  it('names the line that lost the most, and nothing when no line lost a full point', () => {
+    const before = { ...approvalReport(flatWorld({ size: 16 })).reasons };
+    expect(biggestFall(before, { ...before, health: before.health - 2, traffic: 0, commute: before.commute - 5 } as typeof before)).toBe('commute');
+    expect(biggestFall(before, { ...before, commute: before.commute - 0.5 })).toBeNull();
+    expect(biggestFall(before, { ...before, commute: before.commute + 5 })).toBeNull();
   });
 });

@@ -1,3 +1,9 @@
+import { emptyBuilders, type BuildersState } from './buildersState';
+import type { AnimalsState } from './animals';
+import type { DecisionState } from './decisions';
+import type { SurprisesState } from './surprises';
+import type { WearState } from './wear';
+import type { NeedRecord } from './cityNeeds';
 import balance from '../data/balance.json';
 import budgetConfig from '../data/budget.json';
 import type { EconomyState } from './budget';
@@ -7,7 +13,7 @@ import { defaultPolicies } from './policies';
 import terrainData from '../data/terrain.json';
 import { RoadNetwork } from './roadGraph';
 import type { ZoneLot } from './lots';
-import type { BuildingRecord } from './buildings';
+import type { BuildingRecord, Demand } from './buildings';
 import type { PowerLine, UtilityRecord } from './utilities';
 import type { ServiceRecord } from './services';
 import type { CustomMap } from './mapEditor';
@@ -70,6 +76,8 @@ export interface WorldMeta {
   mode: ModeId;
   difficulty: DifficultyId;
   startYear: number;
+  /** Days of the calendar before Day 1: 59 when the city begins on 1 March. Absent in older cities (1 January). */
+  calendarOffset?: number;
   /** Extra start money for hard maps, e.g. 0.2 = +20 %. */
   startBonus?: number;
 }
@@ -116,6 +124,8 @@ export interface TerrainTypeDef {
   id: string;
   nameKey: string;
   color: string;
+  /** The colour on the map, when it is calmer than `color`. */
+  ground?: string;
   buildCostMult: number;
   treeGrowth: number;
 }
@@ -136,6 +146,27 @@ export function terrainTypeAt(index: number): TerrainTypeDef {
 }
 
 const keyOf = (x: number, z: number) => `${x},${z}`;
+
+/** A set of cells that counts its own changes, so a sum over the streets knows when it is out of date. */
+export class CellSet extends Set<number> {
+  version = 0;
+
+  add(value: number): this {
+    if (!this.has(value)) this.version = (this.version || 0) + 1;
+    return super.add(value);
+  }
+
+  delete(value: number): boolean {
+    const had = super.delete(value);
+    if (had) this.version += 1;
+    return had;
+  }
+
+  clear(): void {
+    if (this.size > 0) this.version += 1;
+    super.clear();
+  }
+}
 
 /**
  * The real world for Phase 1: one height per grid corner, one ground type and
@@ -182,7 +213,7 @@ export class TerrainWorld {
   styleId: string;
 
   private readonly occupancy = new Map<number, Occupant>();
-  readonly roadCells = new Set<number>();
+  readonly roadCells = new CellSet();
   /** Road graph (nodes + edges). It keeps `roadCells` in step, so terrain tools stay locked out. */
   readonly roads = new RoadNetwork({
     claim: (index) => {
@@ -257,7 +288,7 @@ export class TerrainWorld {
    * in constant time (a wrecked tile is closed until it is repaired, `disasters.md` §2). Rebuilt
    * from `disasters.wrecked` on load; never saved on its own.
    */
-  readonly wreckedCells = new Set<number>();
+  readonly wreckedCells = new CellSet();
   /**
    * Bus stops and lines (Phase 11, P-11.4). Made on first use, so a save from before version 20 loads
    * with no bus. Saved.
@@ -313,6 +344,22 @@ export class TerrainWorld {
    * floor (Phase 14, answer 16a). Saved, so a reload never resets a city's run of bad months.
    */
   lowApprovalMonths = 0;
+  /** What people have been missing, for how long, and what it costs (cityNeeds.ts). Saved. */
+  needs: NeedRecord[] = [];
+  /** Days this city has had 1,000 residents or more: new troubles begin one after the other (growingCare.ts). Saved. */
+  careDays = 0;
+  /** The city cat and the runaway goat (animals.ts), only for fun. Saved. */
+  animals: AnimalsState = { on: true, name: null, turn: 0, spot: null, left: 0, hinted: false, album: [], escapeDay: null, rest: 0, goat: null };
+  /** Surprises and running jokes (surprises.ts), only for fun. Saved. */
+  surprises: SurprisesState = { on: true, next: 6, turn: 0, told: { gary: 0, pothole: 0, cone: 0, pigeon: 0, house: 0 }, statue: false, mood: 'polished', gary: null, pothole: null, rival: { times: 0, day: 0 }, door: null, houseDay: 0, duckDay: null, big: null };
+  /** The open question, what was decided and how often people ask (decisions.ts). Saved. */
+  decisions: DecisionState = { pace: 'normal', next: 5, open: null, effects: [], asked: [], count: 0 };
+  /** Automatic repair and the pause between two breakdowns (wear.ts). Saved. */
+  wear: WearState = { auto: false, gap: 0, offered: false };
+  /** The city's builder teams and the line in front of them (builders.ts). Saved. */
+  builders: BuildersState = emptyBuilders();
+  /** The demand bars as they stand now, on their way to what the formula says. Null until the first hour. Saved. */
+  demandNow: Demand | null = null;
   /**
    * The city feed (Phase 8): the last posts, their cooldowns and the read marker. Made on first use,
    * so a save from before this piece loads with an empty feed.

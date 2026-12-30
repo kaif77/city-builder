@@ -1,3 +1,4 @@
+import { emitFeed } from './feed';
 import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
@@ -6,6 +7,7 @@ import {
   applySavedFires,
   douseMinutesFor,
   hasWater,
+  engineReaches,
   fireReport,
   fireRiskOf,
   firesToSave,
@@ -306,5 +308,15 @@ describe('fire', () => {
     expect(view.grid[burningZ * res + burning]).toBe(1);
     const uncovered = Math.floor((6 / world.size) * res);
     expect(view.grid[burningZ * res + uncovered]).toBeCloseTo(0.6, 5);
+  });
+
+  it('knows whether an engine can reach a fire, and the post does not promise one that cannot come', () => {
+    const world = streetWorld();
+    const house = home(world, 'h1', 5, 10);
+    expect(engineReaches(world, house)).toBe(false);
+    expect(emitFeed(world, { trigger: 'fire', variant: 'noEngine', day: 4, vars: { name: 'Homes' } })!.textKey).toBe('feed.post.fireNoEngine');
+    expect(emitFeed(world, { trigger: 'ruin', variant: 'noEngine', day: 4, vars: { name: 'Homes' } })!.textKey).toBe('feed.post.ruinNoEngine');
+    fireHouse(world);
+    expect(engineReaches(world, house)).toBe(true);
   });
 });

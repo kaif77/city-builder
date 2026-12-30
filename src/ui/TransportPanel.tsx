@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import { BUS_RULES, type BusStop, type LineReport, type TransitReport } from '../engine/transit';
 import type { ControlType } from '../engine/trafficControl';
 import type { ServiceVehicleReport } from '../engine/serviceVehicles';
@@ -159,16 +161,20 @@ export function TransportPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('transport');
   const price = (value: number) => (money === null ? t('road.panel.freeShort') : formatMoney(value));
   const locked = mode !== 'sandbox' && residents < BUS_RULES.unlockResidents;
 
   return (
-    <section className="tool-panel transport-panel" data-testid="tool-panel" data-panel="transport">
+    <section className={fold.folded ? 'tool-panel transport-panel folded' : 'tool-panel transport-panel'} data-testid="tool-panel" data-panel="transport">
       <header className="panel-header">
         <h2>{t('traffic.panel.title')}</h2>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
+          <button type="button" onClick={onClose} data-testid="panel-close">
+            {t('common.close')}
+          </button>
+        </div>
       </header>
 
       <div className="transport-tabs" role="tablist">

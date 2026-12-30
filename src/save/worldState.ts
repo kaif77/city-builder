@@ -1,3 +1,9 @@
+import { applySavedBuilders } from '../engine/builders';
+import { applySavedAnimals } from '../engine/animals';
+import { applySavedSurprises } from '../engine/surprises';
+import { applySavedDecisions } from '../engine/decisions';
+import { applySavedWear } from '../engine/wear';
+import { applySavedCare } from '../engine/growingCare';
 import { createClock, sanitizeClock, type ClockState } from '../engine/clock';
 import { generateWorldData } from '../engine/mapGen';
 import { mapWorldInit } from '../engine/mapWorld';
@@ -17,6 +23,8 @@ import { applySavedEducation, educationToSave } from '../engine/education';
 import { applySavedDeathcare, deathcareToSave } from '../engine/deathcare';
 import { applySavedEconomy, economyToSave } from '../engine/budget';
 import { applySavedFeed, feedToSave } from '../engine/feed';
+import { demandFromSave } from '../engine/demandPace';
+import { applySavedNeeds } from '../engine/cityNeeds';
 import { applySavedWeather, weatherToSave } from '../engine/weather';
 import { applySavedTourism, tourismToSave } from '../engine/tourism';
 import { applySavedIndustry, industryToSave } from '../engine/industry';
@@ -140,6 +148,7 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
       styleId: world.meta.styleId,
       difficulty: world.meta.difficulty,
       startYear: world.meta.startYear,
+      ...(world.meta.calendarOffset ? { calendarOffset: world.meta.calendarOffset } : {}),
     },
     world: {
       seed: world.meta.seed,
@@ -188,6 +197,14 @@ export function captureSave(world: TerrainWorld, clock: ClockState, options: Cap
     time: { ...clock },
     ending: world.ending ? { ...world.ending } : null,
     approvalRun: world.lowApprovalMonths,
+    demandNow: world.demandNow ? { ...world.demandNow } : null,
+    needs: world.needs.map((item) => ({ ...item })),
+    careDays: world.careDays,
+    wear: { ...world.wear },
+    decisions: structuredClone(world.decisions),
+    animals: structuredClone(world.animals),
+    surprises: structuredClone(world.surprises),
+    builders: structuredClone(world.builders),
     preferences: { language: options.language ?? base.preferences.language },
   };
 }
@@ -276,6 +293,8 @@ export function worldFromSave(save: SaveData): LiveCity {
   world.meta.difficulty = difficulty;
   world.meta.mode = save.meta.mode;
   world.meta.startYear = startYear;
+  const offset = Number(save.meta.calendarOffset ?? 0);
+  world.meta.calendarOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
   world.meta.seed = save.world.seed;
   world.styleId = world.meta.styleId;
 
@@ -296,7 +315,7 @@ export function worldFromSave(save: SaveData): LiveCity {
   applySavedDeathcare(world, save.deathcare);
   applySavedEconomy(world, save.budget.economy);
   applySavedFeed(world, save.feed);
-  applySavedWeather(world, save.weather);
+  applySavedWeather(world, save.weather, save.meta.day);
   applySavedTourism(world, save.tourism);
   applySavedIndustry(world, save.industry);
   applySavedTrade(world, save.trade);
@@ -315,8 +334,16 @@ export function worldFromSave(save: SaveData): LiveCity {
   if (save.progression) world.progression = save.progression;
   if (save.chronicle) world.chronicle = save.chronicle;
   world.ending = save.ending ? { ...save.ending } : null;
+  world.demandNow = demandFromSave(save.demandNow);
+  applySavedNeeds(world, save.needs);
+  applySavedCare(world, save.careDays);
+  applySavedWear(world, save.wear);
+  applySavedDecisions(world, save.decisions);
+  applySavedAnimals(world, save.animals);
+  applySavedSurprises(world, save.surprises);
   world.lowApprovalMonths = Number.isFinite(save.approvalRun) ? Math.max(0, Math.floor(save.approvalRun)) : 0;
   world.population = Number.isFinite(save.meta.residents) ? Math.max(0, save.meta.residents) : world.population;
+  applySavedBuilders(world, save.builders);
 
   const clock = save.time ? sanitizeClock(save.time) : createClock({ day: Math.max(1, save.meta.day) });
   return { world, clock };

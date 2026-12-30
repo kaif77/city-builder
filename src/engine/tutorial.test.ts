@@ -11,6 +11,7 @@ import {
   sanitizeTutorial,
   stepDone,
   tutorialShows,
+  skipStep,
 } from './tutorial';
 
 /** The first-steps guide (tutorial.md §17: one case per step, plus out-of-order and hide/restart). */
@@ -97,5 +98,13 @@ describe('the first-steps guide', () => {
     expect(tutorialShows('classic', { ...fresh, hidden: true })).toBe(false);
     const finished = { signals: [...TUTORIAL_SIGNALS], hidden: false };
     expect(tutorialShows('classic', finished)).toBe(false);
+  });
+});
+
+describe('skip one step (play-test 4)', () => {
+  it('ticks only the step on the card, keeps the guide, and works for a step with two signals', () => {
+    const water = TUTORIAL_STEPS.find((step) => step.id === 'water')!;
+    const next = skipStep({ signals: ['speed'], hidden: false }, water);
+    expect(next).toEqual({ signals: ['water', 'sewage', 'speed'], hidden: false });
   });
 });

@@ -8,11 +8,13 @@ import {
   applySavedZones,
   frontageDistance,
   hasFrontage,
+  openDensity,
   planZoneFill,
   planZoneStroke,
   planZoneTrail,
   zoneAtValue,
   zoneCommand,
+  zoneTypeUnlock,
   zoneUnlock,
   zoneValue,
   zonedCellCount,
@@ -197,10 +199,15 @@ describe('zone rules (P-3.1)', () => {
     expect(zonedCellCount(world)).toBe(4);
     bus.undo();
     expect(zonedCellCount(world)).toBe(0);
-    // The far cell has no frontage, so the stroke keeps the line's near cells (rule per cell).
+    // The far cell has no frontage, so the stroke keeps the line's near cells (rule per cell). Until 2026-12-28
+    // the whole stroke was refused when the last cell was too far (play-test finding 24).
     const mixed = planZoneTrail(world, 'zone', [{ x: 11, z: 10 }, { x: 22, z: 22 }], HOMES_LOW, RULES);
-    expect(mixed.cells).toHaveLength(0);
-    expect(mixed.allowed).toBe(false);
+    expect(mixed.cells).toEqual([{ x: 11, z: 10 }]);
+    expect(mixed.leftOut).toBe(1);
+    expect(mixed.allowed).toBe(true);
+    const farOnly = planZoneTrail(world, 'zone', [{ x: 22, z: 22 }], HOMES_LOW, RULES);
+    expect(farOnly.allowed).toBe(false);
+    expect(farOnly.reasonKey).toBe('msg.zoning.noRoad');
   });
 
   it('treats painting the same zone over itself as a green no-op, not a refusal', () => {
@@ -266,5 +273,24 @@ describe('zone rules (P-3.1)', () => {
     // Bad entries are ignored, never crash a load.
     applySavedZones(fresh, { tiles: [-1, 5, 999999, 5, 3, 999, 4] });
     expect(fresh.zoneValueAt(11, 10)).toBe(0);
+  });
+});
+
+describe('a density in hand never locks an open type (play-test 20k, fair play)', () => {
+  it('a type opens with its easiest density', () => {
+    expect(zoneTypeUnlock('offices')).toBe(zoneUnlock('offices', 'low'));
+    expect(zoneTypeUnlock('homes')).toBe(0);
+  });
+
+  it('keeps the density in hand when it is open, else takes the densest open one', () => {
+    const medium = zoneUnlock('offices', 'medium');
+    expect(openDensity('offices', 'high', zoneUnlock('offices', 'high'))).toBe('high');
+    expect(openDensity('offices', 'high', medium)).toBe('medium');
+    expect(openDensity('offices', 'high', medium - 1)).toBe('low');
+    expect(openDensity('offices', 'low', medium)).toBe('low');
+  });
+
+  it('nothing open: the density in hand stays, and the type itself is locked', () => {
+    expect(openDensity('offices', 'high', 0)).toBe('high');
   });
 });

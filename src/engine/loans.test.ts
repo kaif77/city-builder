@@ -40,6 +40,11 @@ function take(target: World, sizeId: string, day = 1) {
   return { plan, command };
 }
 
+/** Closed days with this much income each, oldest first: what the City bond is worked out from. */
+function earn(target: World, ...incomes: number[]): void {
+  target.economy.history = incomes.map((income, index) => ({ day: index + 1, income, expenses: 0, net: income, treasury: 0 }));
+}
+
 function addHomes(target: World, residents: number): void {
   target.buildings.push({
     id: 'h1',
@@ -77,6 +82,7 @@ describe('taking a loan (P-5.5)', () => {
     // Three sizes at once (a fourth is refused, see below); the bond needs its own city.
     for (const group of [LOANS.sizes.slice(0, 3), [LOANS.sizes[3]]]) {
       const target = world({ residents: 10000 });
+      earn(target, 50_000);
       for (const size of group) {
         const before = target.treasury as number;
         const { plan } = take(target, size.id);
@@ -127,6 +133,7 @@ describe('taking a loan (P-5.5)', () => {
     expect(planLoan(small, 'bond').reasonVars).toEqual({ n: 10000 });
 
     const big = world({ residents: 9999 });
+    earn(big, 20_000);
     expect(planLoan(big, 'bond')).toMatchObject({ allowed: false, reasonKey: 'msg.lock.population' });
     big.population = 10000;
     expect(planLoan(big, 'bond').allowed).toBe(true);
@@ -259,6 +266,7 @@ describe('the daily payment (P-5.5)', () => {
   it('raises the rating after thirty days of on-time payments', () => {
     const target = world({ residents: 10000 });
     target.treasury = 5_000_000;
+    earn(target, 20_000);
     take(target, 'bond');
     for (let day = 0; day < LOANS.rating.onTimeDaysToRise; day += 1) closeDay(target, day + 2);
     expect(target.economy.credit.rating).toBe('AA');
@@ -385,5 +393,61 @@ describe('the Bank tab numbers (P-5.5)', () => {
       interestSaved: 1250,
     });
     expect(loansReport(target).debt).toBe(26250);
+  });
+});
+
+describe('a City bond that fits the city (play-test 20k: 66, 70, 71)', () => {
+  const bond = (...incomes: number[]) => {
+    const target = world({ residents: 10_000 });
+    earn(target, ...incomes);
+    return target;
+  };
+
+  it('lends 20 days of the 7-day average income, over 120 days at 6 %', () => {
+    const plan = planLoan(bond(1, 1, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000), 'bond');
+    expect(plan).toMatchObject({ allowed: true, amount: 400_000, interestPct: 6, termDays: 120, total: 424_000 });
+    expect(plan.daily).toBeCloseTo(3533.33, 2);
+  });
+
+  it('does not let one lucky day buy a bigger bond, and never lends over 1,000,000', () => {
+    expect(planLoan(bond(10_000, 10_000, 10_000, 10_000, 10_000, 10_000, 80_000), 'bond').amount).toBe(400_000);
+    expect(planLoan(bond(50_000), 'bond').amount).toBe(1_000_000);
+    expect(planLoan(bond(300_000), 'bond').amount).toBe(1_000_000);
+  });
+
+  it('is still offered, with its real size, when it is smaller than the large loan', () => {
+    const offer = loansReport(bond(9_000)).offers.find((item) => item.bond)!;
+    expect(offer).toMatchObject({ allowed: true, amount: 180_000, basis: { days: 20, income: 9_000, most: 1_000_000 } });
+  });
+
+  it('says what is missing when no day has earned anything yet', () => {
+    expect(planLoan(bond(), 'bond')).toMatchObject({ allowed: false, reasonKey: 'msg.loans.noIncome' });
+  });
+
+  it('sells one at a time, and the three loans are untouched by it', () => {
+    const target = bond(20_000);
+    take(target, 'bond');
+    expect(planLoan(target, 'bond')).toMatchObject({ allowed: false, reasonKey: 'msg.loans.oneBond' });
+    expect(planLoan(target, 'large')).toMatchObject({ allowed: true, amount: 300_000, termDays: 80 });
+    payOffLoan(target, target.economy.loans[0].id);
+    expect(planLoan(target, 'bond').allowed).toBe(true);
+  });
+
+  it('keeps the terms of bonds an older save already holds, one or three', () => {
+    const old = { sizeId: 'bond', principal: 1_000_000, interestPct: 6, termDays: 365, remaining: 1_000_000, daysLeft: 300 };
+    for (const count of [1, 3]) {
+      const loaded = bond(20_000);
+      const history = loaded.economy.history;
+      applySavedEconomy(loaded, { loans: Array.from({ length: count }, (_, index) => ({ ...old, id: `loan-${index + 1}` })), history });
+      expect(loaded.economy.loans).toHaveLength(count);
+      expect(loaded.economy.loans[0]).toMatchObject({ termDays: 365, daysLeft: 300, principal: 1_000_000 });
+      expect(planLoan(loaded, 'bond').allowed).toBe(false);
+    }
+  });
+
+  it('costs two points more on Tough', () => {
+    const target = world({ residents: 10_000, mode: 'tough' });
+    earn(target, 20_000);
+    expect(planLoan(target, 'bond').interestPct).toBe(8);
   });
 });

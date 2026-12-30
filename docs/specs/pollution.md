@@ -6,9 +6,12 @@ Status: approved · Phase: 4 · Owner sign-off: ☑ 2026-11-17 · Related: [powe
 Cities make a mess. Pollution makes places less pleasant, lowers land value and makes people sick, pushing players to separate industry from homes and choose cleaner options.
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** parks and trees the player plants take 10 % off nearby smoke, once per spot. The Air layer uses one fixed scale with bands at 10, 50, 100 and 200 % of the smog line, marks homes, and shows the wind. Every smoke source can be named with its cost in approval.
 - **Air:** from industry, coal/gas plants and incinerators. Drifts with a global wind vector and decays over
   distance. The wind is **fixed east by default, per map** (approved 2026-11-17); weather-driven wind is Phase 15.
   Traffic exhaust is Phase 11 (see the moved rows below).
+- **Built 2026-12-29 (unreviewed):** a home in thick smoke has a sign on the map from 1,000 residents. See [growing-care.md](growing-care.md).
 - **Ground/water:** from landfills, industry, sewage outfalls; spreads in water bodies downstream.
 - **Noise:** from **roads by road type** and from **industry** only in Phase 4 (owner decision 2026-11-17); it does
   not drift and does not use traffic counts. Airport and rail noise are Phase 11.

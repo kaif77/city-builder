@@ -156,7 +156,11 @@ export function recordCityStats(profile: Profile, world: TerrainWorld, options: 
   if (options.sandbox) return { ...profile, stats };
 
   stats.bestPopulation = Math.max(stats.bestPopulation, Math.floor(world.population));
-  if (world.treasury !== null) stats.peakTreasury = Math.max(stats.peakTreasury, Math.floor(world.treasury));
+  if (world.treasury !== null) {
+    // Borrowed money is not savings: what the bank is still owed is taken off first (play-test 71).
+    const owed = world.economy.loans.reduce((sum, loan) => sum + loan.remaining, 0);
+    stats.peakTreasury = Math.max(stats.peakTreasury, Math.floor(world.treasury - owed));
+  }
   if (typeof options.transitShare === 'number' && Number.isFinite(options.transitShare)) {
     // Never above the engine's own cap, so the badge's target can be reached (achievements.md §19).
     const cap = transitShareCap();

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import { SURFACE_MATERIALS, SURFACE_RULES, type SurfaceTool } from '../engine/surfaces';
 import type { ModeId } from '../engine/world';
 
@@ -42,17 +44,21 @@ export function SurfacesPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('surfaces');
   const sandbox = mode === 'sandbox';
 
   return (
-    <section className="tool-panel place-panel" data-testid="tool-panel" data-panel="surfaces">
+    <section className={fold.folded ? 'tool-panel place-panel folded' : 'tool-panel place-panel'} data-testid="tool-panel" data-panel="surfaces">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('surface.title')}</h2>
         </div>
-        <button type="button" className="panel-close" onClick={onClose} data-testid="surfaces-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
+          <button type="button" className="panel-close" onClick={onClose} data-testid="surfaces-close">
+            {t('common.close')}
+          </button>
+        </div>
       </header>
       <p className="zone-note">{t('surface.subtitle')}</p>
 

@@ -6,6 +6,8 @@ Status: approved (owner, 2026-11-17, as written) · Phase: 6 · Owner sign-off: 
 Schools raise the education level of residents, which unlocks offices and high-tech jobs and raises tax income. Shared service rules: [services](services.md).
 
 ## 2. Core functionality
+
+**Changed 2026-12-28 (play-test 20k, owner's answers):** every school type is counted by itself against the pupils of its own level. The library is not a school and never covers Education.
 - Levels: primary, high school, university. Each child/adult needs a place at the level for their age; graduates move up one level after a term. **Term lengths approved by the owner 2026-11-18: school 30 game days, university 60 game days** (a game day is 2 real minutes, so a term is visible in a session; Tough ×1.5 still applies).
 - Reach by foot (schools) or road (university).
 - Education shares drive office demand and job matching.
@@ -86,3 +88,6 @@ Teachers as citizens.
 
 ## Open questions
 1. ~~Term lengths?~~ Settled 2026-11-18 (owner): school 30 game days, university 60.
+
+
+**Changed 2026-12-29 (owner's design of 2026-12-28):** a full school can have bigger classes: more places, longer school years. Rules: `building-ideas.md`.

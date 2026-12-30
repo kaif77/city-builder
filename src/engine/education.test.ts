@@ -1,8 +1,12 @@
+import { buildSpeedCity } from '../test/speedCity';
+import { cityCoverage, schoolLines } from './services';
+import { officeWait } from './officeWait';
 import { describe, expect, it } from 'vitest';
 import { flatWorld } from '../test/worlds';
 import { approvalReport, resetApprovalCache } from './approval';
 import type { BuildingRecord } from './buildings';
 import { demandFor } from './buildings';
+import { DEMAND_RULES, populationReport } from './population';
 import {
   EDUCATION,
   advanceEducationDays,
@@ -292,10 +296,11 @@ describe('education — what it changes (education.md §2 and §7)', () => {
     ];
     world.touchEducation();
     expect(officeDemandBoost(world)).toBeGreaterThan(0);
-    // P-7.1 keeps the approved rule: offices read 0 % until a high school covers the city (§4), so
-    // graduates alone cannot lift office demand in a town with no school. The boost is still real
-    // and still derived; `population.test.ts` covers the covered case.
-    expect(demandFor(world, 'classic').offices).toBe(0);
+    // Graduates alone cannot lift office demand in a town with no high school: all there is, is the
+    // small demand of the newcomers who already had a diploma (play-test 20k, question 5).
+    const early = Math.min(DEMAND_RULES.offices.newcomerMax, populationReport(world).schooledNewcomersFree * DEMAND_RULES.offices.newcomerWeight);
+    expect(early).toBeGreaterThan(0);
+    expect(demandFor(world, 'classic').offices).toBe(early);
     expect(educationApprovalBonus(world)).toBeGreaterThan(0);
     expect(educationApprovalBonus(world)).toBeLessThanOrEqual(EDUCATION.approval.atFull);
 
@@ -361,4 +366,49 @@ describe('education — the Education layer (map-layers.md) and the save (§10)'
     expect(fresh.education[0].at[2]).toBe(2);
     expect(fresh.education[0].graduated).toBe(0);
   });
+});
+
+/** Day by day, as the game's midnight does. */
+function advanceDays(world: TerrainWorld, days: number): void {
+  for (let day = 0; day < days; day += 1) advanceEducationDays(world, Math.min(1, days - day), { day: day + 1 });
+}
+
+describe('what the big office demand waits for (play-test 51, 82, 123)', () => {
+  it('names the first missing school, then counts the days, then stops waiting', () => {
+    const world = streetWorld();
+    home(world, 'h1', 5, 200);
+    expect(officeWait(world)).toEqual({ kind: 'needSchool', schoolKey: 'service.building.kindergarten' });
+    placeSchool(world, 'kindergarten', 8);
+    expect(officeWait(world)).toEqual({ kind: 'needSchool', schoolKey: 'service.building.primarySchool' });
+    placeSchool(world, 'primarySchool', 30);
+    expect(officeWait(world)).toEqual({ kind: 'needSchool', schoolKey: 'service.building.highSchool' });
+    placeSchool(world, 'highSchool', 52);
+    advanceDays(world, 0.001);
+    const first = officeWait(world);
+    expect(first.kind).toBe('days');
+    if (first.kind !== 'days') return;
+    advanceDays(world, 10);
+    expect(officeWait(world)).toEqual({ kind: 'days', days: first.days - 10 });
+    advanceDays(world, first.days - 10);
+    expect(officeWait(world)).toEqual({ kind: 'ready' });
+  });
+
+  it('says which school is out of reach when it exists but nobody gets a place', () => {
+    const world = streetWorld();
+    home(world, 'h1', 5, 200);
+    const school = placeSchool(world, 'kindergarten', 8);
+    placeSchool(world, 'primarySchool', 30);
+    placeSchool(world, 'highSchool', 52);
+    advanceDays(world, 0.001);
+    school.switchedOff = true;
+    expect(officeWait(world)).toEqual({ kind: 'outOfReach', schoolKey: 'service.building.kindergarten' });
+  });
+});
+
+it('gives the Education tab and the headline the same count of pupils with a place (play-test 51, 64)', () => {
+  const world = buildSpeedCity(10000, 'mixed');
+  const levels = educationReport(world).byLevel;
+  const lines = schoolLines(world, cityCoverage(world));
+  expect(lines.slice(0, 4).map((line) => [line.need, line.served])).toEqual(levels.map((level) => [level.pupils, level.enrolled]));
+  expect(levels[0].enrolled).toBeGreaterThan(0);
 });

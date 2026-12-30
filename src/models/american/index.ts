@@ -52,6 +52,7 @@ import { buildNeighbourhoodTreatment, VARIANTS as treatmentVariants } from './ne
 import { buildCinderHillIncinerator, VARIANTS as incineratorVariants } from './cinderHillIncinerator';
 import { buildIronstoneMine, VARIANTS as mineVariants } from './ironRidgeMine';
 import { buildPrairieOilWell, VARIANTS as oilWellVariants } from './prairieOilWell';
+import { buildBuildersYard, VARIANTS as yardVariants } from './buildersYard';
 import { buildSecondLifeRecycling, VARIANTS as recyclingVariants } from './secondLifeRecycling';
 import { buildAnvilSteelWorks, VARIANTS as anvilVariants } from './anvilSteelWorks';
 import { buildCedarCreekSawmill, VARIANTS as sawmillVariants } from './cedarCreekSawmill';
@@ -76,6 +77,7 @@ import {
 import {
   buildDepartmentStore, buildGlassOffice, buildPartsWorks, buildSlimOffice, buildStreetShop, buildYardWorkshop,
   DEPARTMENT_VARIANTS, GLASS_OFFICE_VARIANTS, PARTS_WORKS_VARIANTS, SLIM_OFFICE_VARIANTS, STREET_SHOP_VARIANTS, YARD_WORKSHOP_VARIANTS,
+  buildBoilerHouse, BOILER_HOUSE_VARIANTS,
 } from './infillWork';
 
 export interface ModelDef {
@@ -93,6 +95,7 @@ export const americanModels: Record<string, ModelDef> = {
   'us-department-store': { build: buildDepartmentStore, variants: DEPARTMENT_VARIANTS.length },
   'us-slim-office': { build: buildSlimOffice, variants: SLIM_OFFICE_VARIANTS.length },
   'us-glass-office': { build: buildGlassOffice, variants: GLASS_OFFICE_VARIANTS.length },
+  'us-boiler-house': { build: buildBoilerHouse, variants: BOILER_HOUSE_VARIANTS.length },
   'us-yard-workshop': { build: buildYardWorkshop, variants: YARD_WORKSHOP_VARIANTS.length },
   'us-parts-works': { build: buildPartsWorks, variants: PARTS_WORKS_VARIANTS.length },
   'us-clapboard-home': { build: buildClapboardHome, variants: homeVariants.length },
@@ -154,6 +157,7 @@ export const americanModels: Record<string, ModelDef> = {
   'us-headwall-outfall': { build: buildHeadwallOutfall, variants: outfallVariants.length },
   'us-neighbourhood-treatment': { build: buildNeighbourhoodTreatment, variants: treatmentVariants.length },
   'us-lagoon-ponds': { build: buildLagoonPonds, variants: lagoonVariants.length },
+  'us-builders-yard': { build: buildBuildersYard, variants: yardVariants.length },
   'us-second-life-recycling': { build: buildSecondLifeRecycling, variants: recyclingVariants.length },
   'us-cinder-hill-incinerator': { build: buildCinderHillIncinerator, variants: incineratorVariants.length },
   'us-ironstone-mine': { build: buildIronstoneMine, variants: mineVariants.length },

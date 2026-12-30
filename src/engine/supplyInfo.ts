@@ -1,5 +1,7 @@
+import type { Sentence } from './lotReason';
+import { siteNote } from './builders';
 import buildingData from '../data/buildings.json';
-import { taxOf, upkeepOf } from './budget';
+import { goodAreaOf, taxOf, upkeepOf } from './budget';
 import type { BuildingRecord } from './buildings';
 import { levelInfoOf, needsMet, type LevelInfo } from './levels';
 import { supplyGaps, worstGap, type RoadGap } from './roadGaps';
@@ -39,6 +41,12 @@ export interface ChecklistRow {
   short: number;
   /** The broken road that cuts off the most buildings, and how many it cuts off. */
   broken: { gap: RoadGap; buildings: number } | null;
+  /** Finished plants of this kind that stand still because no road touches them. */
+  waiting: UtilityRecord[];
+  /** What is already being built: how much it will add, and the days until all of it runs. */
+  coming: { output: number; days: number } | null;
+  /** What is being built closes the whole gap, so there is nothing more to buy. */
+  covered: boolean;
 }
 
 export interface Checklist {
@@ -59,13 +67,21 @@ export function utilityChecklist(world: TerrainWorld): Checklist {
   };
   let nextSet = false;
   const rows = CHECKLIST_ORDER.map((kind) => {
-    const next = !nextSet && missing[kind] > 0;
-    if (next) nextSet = true;
     const supply = kind === 'garbage' ? report.garbage.capacity : report[kind].supply;
     const demand = kind === 'garbage' ? report.garbage.produced : report[kind].demand;
-    return { kind, missing: missing[kind], next, supply, demand, short: Math.max(0, demand - supply), broken: missing[kind] > 0 ? worstGap(world, kind) : null };
+    const short = Math.max(0, demand - supply);
+    const plants = world.utilities.filter((record) => record.categoryId === kind);
+    const waiting = plants.filter((record) => record.state === 'waitingRoad');
+    const rising = plants.filter((record) => record.state === 'constructing');
+    const coming = rising.length > 0
+      ? { output: rising.reduce((sum, record) => sum + (utilityCard(record.cardId)?.output ?? 0), 0), days: Math.max(...rising.map((record) => record.daysLeft)) }
+      : null;
+    const covered = short > 0 && coming !== null && coming.output >= short;
+    const next = !nextSet && (missing[kind] > 0 || waiting.length > 0) && !covered;
+    if (next) nextSet = true;
+    return { kind, missing: missing[kind], next, supply, demand, short, broken: missing[kind] > 0 ? worstGap(world, kind) : null, waiting, coming, covered };
   });
-  return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: !nextSet };
+  return { rows, built: world.buildings.filter((building) => building.state === 'built').length, allGood: rows.every((row) => row.missing === 0 && row.waiting.length === 0) };
 }
 
 /** Whole numbers when they are big, one decimal when they are small: "3.9 of 4", "112 of 240". */
@@ -153,7 +169,7 @@ export function housesServed(card: UtilityCard): number | null {
  * have no street to run on, `full` it is reached but newer than the supply goes, `weather` the same but only for today, `gap` a road
  * runs there but is broken on the way, `reach` too far.
  */
-export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'gap' | 'reach';
+export type SupplyReason = 'ok' | 'none' | 'building' | 'noRoad' | 'full' | 'weather' | 'gap' | 'reach' | 'broken';
 
 function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityCategoryId, id: string): SupplyReason {
   if (!report[kind].unserved.includes(id)) return 'ok';
@@ -163,6 +179,7 @@ function supplyReason(world: TerrainWorld, report: UtilityReport, kind: UtilityC
     return kind !== 'sewage' && supplyGaps(world)[kind].has(id) ? 'gap' : 'reach';
   }
   if (plants.some((record) => record.state === 'constructing')) return 'building';
+  if (plants.some((record) => record.state === 'broken')) return 'broken';
   return plants.length > 0 ? 'noRoad' : 'none';
 }
 
@@ -195,6 +212,8 @@ export interface BuildingSupplyInfo {
   /** What it pays and costs a day right now. */
   tax: number;
   upkeep: number;
+  /** How many percent a good area adds to its tax; 0 when it adds nothing. */
+  goodArea: number;
   /** Its level and what the next one waits for; null for a building that never upgrades. */
   level: LevelInfo | null;
 }
@@ -228,6 +247,7 @@ export function buildingSupplyInfo(world: TerrainWorld, building: BuildingRecord
     capacity: building.capacity,
     tax: taxOf(world, building),
     upkeep: upkeepOf(building),
+    goodArea: Math.round((goodAreaOf(world, building) - 1) * 100),
     level: levelInfoOf(world, building, needsMet(world, building, () => !(report.byBuilding[building.id]?.inactive ?? false))),
     rows: CHECKLIST_ORDER.map((kind) => {
       const why = supplyReason(world, report, kind, building.id);
@@ -252,6 +272,10 @@ export interface PlantInfo {
   nameKey: string;
   kind: UtilityCategoryId;
   state: UtilityRecord['state'];
+  /** Days until it is finished; 0 once it stands. */
+  daysLeft: number;
+  /** The team at work here, or the place in line. */
+  site: Sentence | null;
   /** What this plant is rated for (MW, K m³/day or t/day). */
   output: number;
   /** What every plant of this kind makes and what the city asks for. */
@@ -279,6 +303,8 @@ export function plantInfo(world: TerrainWorld, record: UtilityRecord): PlantInfo
     nameKey: record.nameKey,
     kind: record.categoryId,
     state: record.state,
+    daysLeft: record.daysLeft,
+    site: siteNote(world, record.id),
     output: card.output,
     citySupply: kindReport ? kindReport.supply : report.garbage.capacity,
     cityDemand: kindReport ? kindReport.demand : report.garbage.produced,

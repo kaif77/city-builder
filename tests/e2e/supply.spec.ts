@@ -70,6 +70,8 @@ test('the No-utility counter opens an ordered checklist, a building says what it
 
   // R3: clicking the finished house, with nothing in hand, says what it lacks.
   await page.getByTestId('panel-close').click();
+  // The words over its roof come first; × puts them away.
+  await page.locator('[data-testid="sign-bubble"][data-sign="power"]').getByTestId('sign-close').click();
   const house = await cellPoint(page, row.x + 6, row.z - 3);
   await page.mouse.click(house.x, house.y);
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-view', 'building');

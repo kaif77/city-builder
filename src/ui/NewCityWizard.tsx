@@ -566,6 +566,26 @@ export function NewCityWizard({ initialError, onCancel, onBuild }: Props) {
                 />
               </label>
             </div>
+            {state.mode === 'sandbox' ? null : (
+              <div className="field">
+                <span className="field-label">{t('builders.title')}</span>
+                <div className="chip-row">
+                  {[true, false].map((on) => (
+                    <button
+                      key={String(on)}
+                      type="button"
+                      className={(state.builders !== false) === on ? 'chip active' : 'chip'}
+                      aria-pressed={(state.builders !== false) === on}
+                      data-testid={`wizard-builders-${on ? 'on' : 'off'}`}
+                      onClick={() => setState({ ...state, builders: on })}
+                    >
+                      {t(on ? 'wizard.buildersOn' : 'wizard.buildersOff')}
+                    </button>
+                  ))}
+                </div>
+                <span className="field-hint">{t('wizard.buildersHint')}</span>
+              </div>
+            )}
           </section>
         ) : null}
 

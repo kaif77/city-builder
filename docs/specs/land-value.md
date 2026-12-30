@@ -10,6 +10,7 @@ Land value shows how desirable each area is. Higher value lets buildings level u
 ## 2. Core functionality
 - Per-cell value 0–100 (bands: modest 0–39, middle 40–69, upscale 70–85, elite 86–100 — PROPOSED, the §19 table's boundaries, so 70 and 85 each sit in exactly one band) recomputed daily.
 - Pluses: parks, landmarks, water views, service coverage, transit stops, heritage, decorations (small).
+- **Very well served (2026-12-28, play-test 129):** police, health care, a school and a park together give 21 more, on top of the cap, away from water only (`landValue.wellServed`). Level 4 can be reached without a river; level 5 stays special.
 - Minuses: air/ground/noise pollution, garbage piles, crime, highways within 32 m, abandoned buildings.
 - Contributions use falloff radii in a **new** `balance.json → landValue` block (Phase 7; nothing reads it yet). The numbers that already exist: each park card's own land value (`parks.md` §19), `balance.json → parks.landValueCap` (12), `parks.memorialBonus` (2.5) and `deathcare.landValue` (cemetery −5, memorial park +5).
 

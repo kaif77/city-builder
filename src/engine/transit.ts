@@ -13,10 +13,12 @@
  *
  * Stops and lines are saved with the city (version 20). Nothing here writes to the render or the UI.
  */
+import { decisionFactor, decisionKey } from './decisionEffects';
 import { redoCheck } from './redoCheck';
 import transitData from '../data/transit.json';
 import type { Command } from './commands';
 import { type TerrainWorld, type TileCoord } from './world';
+import { cityPolicyPercent } from './policies';
 import { populationReport } from './population';
 import { carRoad, carTypeAt, cellMinutes, roadPath } from './roadWalk';
 
@@ -98,6 +100,32 @@ export function stopAtCell(world: TerrainWorld, cell: number): BusStop | undefin
 
 export function stopById(world: TerrainWorld, id: string): BusStop | undefined {
   return transitState(world).stops.find((stop) => stop.id === id);
+}
+
+/** The tile in reach of the pointer that `fits`, nearest first; a click beside the road means the road (play-test 53). */
+function nearestCell(world: TerrainWorld, tile: TileCoord, reach: number, fits: (cell: number) => boolean): TileCoord | null {
+  let best: { tile: TileCoord; away: number } | null = null;
+  for (let dz = -reach; dz <= reach; dz += 1) {
+    for (let dx = -reach; dx <= reach; dx += 1) {
+      const x = tile.x + dx;
+      const z = tile.z + dz;
+      const away = dx * dx + dz * dz;
+      if (!world.inBounds(x, z) || (best && away >= best.away) || !fits(world.cellIndex(x, z))) continue;
+      best = { tile: { x, z }, away };
+    }
+  }
+  return best?.tile ?? null;
+}
+
+/** Where a stop will stand for a click here: on the road beside the pointer when the pointer just missed it. */
+export function stopTile(world: TerrainWorld, tile: TileCoord): TileCoord {
+  return nearestCell(world, tile, transitData.pick.stopSnapTiles, (cell) => carRoad(world, cell)) ?? tile;
+}
+
+/** The stop a click means while a line is being made. */
+export function stopNear(world: TerrainWorld, tile: TileCoord): BusStop | undefined {
+  const at = nearestCell(world, tile, transitData.pick.lineSnapTiles, (cell) => stopAtCell(world, cell) !== undefined);
+  return at ? stopAtCell(world, world.cellIndex(at.x, at.z)) : undefined;
 }
 
 export interface StopPlan {
@@ -399,7 +427,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
 
   const people = populationReport(world);
   const runs = headway > 0 ? Math.max(1, Math.round((60 * 24) / (headway * 2))) : 0;
-  const capacity = line.vehicles * BUS_RULES.capacity * Math.min(runs, BUS_RULES.tripsPerVehiclePerDay);
+  const capacity = line.vehicles * BUS_RULES.capacity * Math.min(runs, BUS_RULES.tripsPerVehiclePerDay) * decisionFactor(world, 'seats');
   const catchment = catchmentOf(world, lineStops(world, line));
   // A city with no jobs yet still fills a bus from its residents; once there are jobs the workers
   // are the market, so a bedroom suburb does not out-buy a city with work in it.
@@ -411,9 +439,12 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
     1 + (percentChange / 10) * (TRANSIT_RULES.fareElasticity.perTenPercent / 100),
   );
   const running = status === 'active';
-  const riders = running ? Math.round(Math.min(demand * fareFactor, capacity)) : 0;
+  // Free transit (policies.md §19): nobody pays, more people ride, and the fare slider waits meanwhile.
+  const free = world.economy.policies.city.includes('freeTransit');
+  const pull = decisionFactor(world, 'riders') * (free ? 1 + cityPolicyPercent(world, 'freeTransit', 'transitRidership') / 100 : fareFactor);
+  const riders = running ? Math.round(Math.min(demand * pull, capacity)) : 0;
   const cost = line.vehicles * BUS_RULES.vehicleCostPerDay + line.stops.length * BUS_RULES.stopUpkeep;
-  const fares = riders * line.fare;
+  const fares = free ? 0 : riders * line.fare;
 
   return {
     id: line.id,
@@ -441,7 +472,7 @@ export function lineReport(world: TerrainWorld, line: BusLine): LineReport {
 export function transitReport(world: TerrainWorld): TransitReport {
   const state = world.transit;
   if (!state || state.lines.length === 0) return EMPTY;
-  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}`;
+  const key = `${world.transit?.version ?? 0}|${world.buildings.length}|${world.population}|${world.roads.version}|${world.economy.policies.city.includes('freeTransit')}|${decisionKey(world)}`;
   if (cached && cached.world === world && cached.key === key) return cached.report;
 
   const people = populationReport(world);

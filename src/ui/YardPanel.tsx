@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import { DECOR_RULES, DECOR_TABS, decorCardsInTab, decorCard } from '../engine/decor';
 import type { ModeId } from '../engine/world';
 
@@ -39,20 +41,24 @@ export function YardPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('yard');
   const sandbox = mode === 'sandbox';
   const cards = decorCardsInTab(tab);
   const picked = decorCard(cardId);
 
   return (
-    <section className="tool-panel place-panel" data-testid="tool-panel" data-panel="yard">
+    <section className={fold.folded ? 'tool-panel place-panel folded' : 'tool-panel place-panel'} data-testid="tool-panel" data-panel="yard">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('decor.title')}</h2>
           <kbd className="place-hotkey">{t('decor.hotkey')}</kbd>
         </div>
-        <button type="button" className="panel-close" onClick={onClose} data-testid="yard-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
+          <button type="button" className="panel-close" onClick={onClose} data-testid="yard-close">
+            {t('common.close')}
+          </button>
+        </div>
       </header>
       <p className="zone-note">{t('decor.subtitle')}</p>
       <div className="brush-row" role="tablist" aria-label={t('decor.title')}>

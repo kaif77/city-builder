@@ -20,10 +20,13 @@ import type { BudgetGroup, BudgetLine, BudgetLineId } from '../engine/budgetLine
 import { FUNDING, fundingLevel } from '../engine/funding';
 import type { FailureReport } from '../engine/ladder';
 import { LOANS, type LoansReport } from '../engine/loans';
+import { taxDemandCost } from '../engine/population';
 import { policyDef, type PoliciesReport } from '../engine/policies';
 import type { ModeId } from '../engine/world';
 
 interface Props {
+  /** The tab it opens on; the overview unless a button led straight to another one. */
+  startTab?: Tab;
   rates: TaxRates;
   /** What each slider earns today, read from the same engine the close uses. */
   income: Record<TaxZone, number>;
@@ -158,6 +161,7 @@ function OpenLine({ id, line, testId, name, amount, sign, open, formatMoney, onT
  * Sandbox has no loans at all (loans-credit §9), so its tab does not exist there.
  */
 export function BudgetPanel({
+  startTab = 'overview',
   rates,
   income,
   funding,
@@ -185,13 +189,14 @@ export function BudgetPanel({
   const { t } = useTranslation();
   // The panel opens on the summary (budget-taxes §5), which is the tax tab in Sandbox because a
   // Sandbox city has no money to summarise.
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(startTab);
   /** The one-way switch asks once (§11): the first press only shows what it will do. */
   const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   /** The Overview line whose list is open; one at a time keeps the panel short. */
   const [openId, setOpenId] = useState<BudgetLineId | null>(null);
   const sandbox = mode === 'sandbox' || money === null;
-  const angry = TAX_ZONES.some((zone) => taxAngers(rates[zone]));
+  // Only residents have an opinion, so only the homes tax can make them angry (play-test 20k: 115).
+  const angry = taxAngers(rates.homes);
   const grumbles = grumbling(funding);
   const activeTab: Tab = sandbox && (tab === 'overview' || tab === 'policies') ? 'taxes' : tab;
   const tabs: Array<{ id: Tab; labelKey: string; testId: string }> = [];
@@ -225,26 +230,6 @@ export function BudgetPanel({
           {t('common.close')}
         </button>
       </header>
-
-      {mode === 'classic' && onSwitchToSandbox ? (
-        <div className="mode-switch" data-testid="mode-switch">
-          <p className="panel-note">{t(confirmingSwitch ? 'mode.switchWarn' : 'mode.switchHint')}</p>
-          {confirmingSwitch ? (
-            <div className="chip-row">
-              <button type="button" className="danger" onClick={onSwitchToSandbox} data-testid="mode-switch-confirm">
-                {t('mode.switchConfirm')}
-              </button>
-              <button type="button" onClick={() => setConfirmingSwitch(false)} data-testid="mode-switch-cancel">
-                {t('common.cancel')}
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirmingSwitch(true)} data-testid="mode-switch-button">
-              {t('mode.switchButton')}
-            </button>
-          )}
-        </div>
-      ) : null}
 
       <div className="budget-tabs" role="tablist">
         {tabs.map((entry) => (
@@ -310,6 +295,11 @@ export function BudgetPanel({
           <h3 className="loan-heading">{t('bank.overview.moneyIn')}</h3>
           <div className="budget-lines">
             {TAX_ZONES.map((zone) => openLine(zone, `overview-in-${zone}`, `bank.tax.${zone}`, overview.income.byZone[zone], '+'))}
+            {overview.income.goodAreas >= 1 ? (
+              <p className="zone-note" data-testid="overview-good-areas">
+                {t('bank.overview.goodAreas', { amount: formatMoney(overview.income.goodAreas) })}
+              </p>
+            ) : null}
             {/* Tourism is its own line (Phase 15B): what visitors spent, already capped. */}
             <div className="budget-line" data-testid="overview-in-tourism">
               <span className="budget-line-name">{t('bank.overview.line.tourism')}</span>
@@ -455,6 +445,15 @@ export function BudgetPanel({
                 <span className="loan-terms" data-testid={`loan-terms-${offer.id}`}>
                   {t('bank.loans.terms', { pct: offer.interestPct, days: offer.termDays })}
                 </span>
+                {offer.basis ? (
+                  <span className="loan-basis" data-testid={`loan-basis-${offer.id}`}>
+                    {t('bank.loans.basis', {
+                      days: offer.basis.days,
+                      income: formatMoney(offer.basis.income),
+                      most: formatMoney(offer.basis.most),
+                    })}
+                  </span>
+                ) : null}
                 {offer.allowed ? (
                   <span className="loan-daily" data-testid={`loan-daily-${offer.id}`}>
                     {t('bank.perDay', { amount: formatMoney(offer.daily) })}
@@ -476,24 +475,36 @@ export function BudgetPanel({
               const rate = rates[zone];
               const approval = taxApproval(rate);
               const shown = Math.round(approval);
+              const homes = zone === 'homes';
+              const demand = taxDemandCost(zone, rate);
               return (
                 <div
                   key={zone}
-                  className={taxAngers(rate) ? 'tax-row angry' : 'tax-row'}
+                  className={homes && angry ? 'tax-row angry' : 'tax-row'}
                   data-testid={`tax-row-${zone}`}
                 >
                   <span className="tax-name">{t(`bank.tax.${zone}`)}</span>
                   <span className="tax-rate" data-testid={`tax-rate-${zone}`}>
                     {t('bank.rate', { n: rate })}
                   </span>
-                  <span
-                    className={approval >= 0 ? 'tax-approval ok' : 'tax-approval bad'}
-                    data-testid={`tax-approval-${zone}`}
-                    title={t('bank.approvalHint')}
-                  >
-                    {/* The curve is smooth; the panel shows whole points so the row stays readable. */}
-                    {t('bank.approval', { value: shown > 0 ? `+${shown}` : `${shown}` })}
-                  </span>
+                  {homes ? (
+                    <span
+                      className={approval >= 0 ? 'tax-approval ok' : 'tax-approval bad'}
+                      data-testid={`tax-approval-${zone}`}
+                      title={t('bank.approvalHint')}
+                    >
+                      {/* The curve is smooth; the panel shows whole points so the row stays readable. */}
+                      {t('bank.approval', { value: shown > 0 ? `+${shown}` : `${shown}` })}
+                    </span>
+                  ) : (
+                    <span
+                      className={demand > 0 ? 'tax-approval bad' : 'tax-approval ok'}
+                      data-testid={`tax-demand-${zone}`}
+                      title={t('bank.demandHint')}
+                    >
+                      {demand > 0 ? t('bank.demandCost', { n: demand }) : t('bank.demandFree')}
+                    </span>
+                  )}
                   <input
                     className="tax-slider"
                     type="range"
@@ -520,7 +531,7 @@ export function BudgetPanel({
               {t('bank.angry')}
             </p>
           ) : null}
-          <p className="zone-note">{t('bank.hint', { n: BUDGET.taxes.angerAbove })}</p>
+          <p className="zone-note">{t('bank.hint', { n: BUDGET.taxes.angerAbove, free: BUDGET.taxes.defaultRate })}</p>
         </>
       ) : activeTab === 'funding' ? (
         <>
@@ -605,6 +616,9 @@ export function BudgetPanel({
                   >
                     {t(row.on ? 'bank.policies.on' : 'bank.policies.off')}
                   </button>
+                  <span className="policy-effect" data-testid={`policy-effect-${row.id}`}>
+                    {t(row.effect.key, row.effect.vars)}
+                  </span>
                   <span className="policy-cost" data-testid={`policy-cost-${row.id}`}>
                     {row.costPerDay > 0
                       ? t('bank.perDay', { amount: formatMoney(row.costPerDay) })
@@ -651,6 +665,9 @@ export function BudgetPanel({
                   >
                     {t('bank.policies.use')}
                   </button>
+                  <span className="policy-effect" data-testid={`decree-effect-${row.id}`}>
+                    {t(row.effect.key, row.effect.vars)}
+                  </span>
                   <span className="policy-cost" data-testid={`decree-cost-${row.id}`}>
                     {row.costOnce > 0
                       ? t('bank.policies.once', { amount: formatMoney(row.costOnce) })
@@ -698,6 +715,27 @@ export function BudgetPanel({
           </p>
         </>
       )}
+
+      {/* It cannot be undone, so it stands on one tab only, below everything a player clicks often (play-test 13). */}
+      {activeTab === 'overview' && mode === 'classic' && onSwitchToSandbox ? (
+        <div className="mode-switch" data-testid="mode-switch">
+          <p className="panel-note">{t(confirmingSwitch ? 'mode.switchWarn' : 'mode.switchHint')}</p>
+          {confirmingSwitch ? (
+            <div className="chip-row">
+              <button type="button" className="danger" onClick={onSwitchToSandbox} data-testid="mode-switch-confirm">
+                {t('mode.switchConfirm')}
+              </button>
+              <button type="button" onClick={() => setConfirmingSwitch(false)} data-testid="mode-switch-cancel">
+                {t('common.cancel')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmingSwitch(true)} data-testid="mode-switch-button">
+              {t('mode.switchButton')}
+            </button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

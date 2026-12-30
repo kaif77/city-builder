@@ -1,6 +1,7 @@
 import data from '../data/disasters.json';
-import type { BuildingRecord } from './buildings';
-import { ALREADY_BURNING_KEY, isBurning, startFire, type FireRecord, type RuinRecord } from './fire';
+import { buildingDef, constructionDaysFor, type BuildingRecord } from './buildings';
+import { markUrgent } from './builders';
+import { ALREADY_BURNING_KEY, isBurning, rememberBuilding, startFire, type FireRecord, type RuinRecord } from './fire';
 import { CELL_METERS, type TerrainWorld, type TileCoord } from './world';
 
 /**
@@ -215,6 +216,7 @@ function ruinBuilding(world: TerrainWorld, building: BuildingRecord, day: number
     z1: building.z1,
     day,
     nameKey: building.nameKey,
+    was: rememberBuilding(building),
     rebuildCost: rebuildCostOf(building),
   };
   if (building.typeId === 'homes') {
@@ -617,7 +619,28 @@ export function clearRuins(world: TerrainWorld, options: { day: number; free?: b
   return { ok: true, reasonKey: null, count, price };
 }
 
-/** One ruin rebuilt by click: its own price, and the lot is free to grow again (§21). */
+/** Put the building that stood here back up, empty: its people return once it is finished. */
+function buildAgain(world: TerrainWorld, ruin: RuinRecord): boolean {
+  const { was } = ruin;
+  const def = was ? buildingDef(was.typeId, was.densityId) : null;
+  if (!was || !def) return false;
+  const cells: TileCoord[] = [];
+  for (let z = ruin.z0; z <= ruin.z1; z += 1) for (let x = ruin.x0; x <= ruin.x1; x += 1) cells.push({ x, z });
+  if (cells.some((cell) => !world.inBounds(cell.x, cell.z) || world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)))) return false;
+  const id = `b${world.nextBuildingId}`;
+  world.nextBuildingId += 1;
+  const building: BuildingRecord = {
+    ...was, id, cells, state: 'constructing', daysLeft: constructionDaysFor(def, cells.length), moveInLeft: 0, residents: 0, jobs: 0,
+    noSewageDays: 0, declining: false, needDays: 0, wrongZoneDays: 0, abandonedDay: 0,
+  };
+  world.buildings = [...world.buildings, building];
+  for (const cell of cells) world.addBuildingCell(cell.x, cell.z, building.nameKey, id);
+  world.markCellsDirty(cells);
+  markUrgent(world, id);
+  return true;
+}
+
+/** One ruin rebuilt: its own price, and the same building goes up again (an old ruin only frees its lot). */
 export function rebuildRuin(world: TerrainWorld, index: number, options: { free?: boolean }): AftermathResult {
   const ruin = world.ruins[index];
   if (!ruin) return { ok: false, reasonKey: 'msg.disasters.noRuins', count: 0, price: 0 };
@@ -627,6 +650,7 @@ export function rebuildRuin(world: TerrainWorld, index: number, options: { free?
   }
   if (price > 0) world.treasury = (world.treasury ?? 0) - price;
   world.ruins = world.ruins.filter((entry) => entry !== ruin);
+  buildAgain(world, ruin);
   world.touchBuildings();
   return { ok: true, reasonKey: null, count: 1, price };
 }

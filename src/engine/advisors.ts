@@ -3,6 +3,7 @@ import { budgetForecast } from './budget';
 import { crimeReport } from './crime';
 import { healthReport } from './health';
 import { populationReport } from './population';
+import { cityCommuteMinutes } from './traffic';
 import { solveUtilities } from './utilities';
 import type { Verbosity } from './feed';
 import type { TerrainWorld } from './world';
@@ -72,7 +73,13 @@ export function advisorReports(world: TerrainWorld): AdvisorReport[] {
   let moneyMood: AdvisorMood = 'calm';
   if (treasury !== null && treasury < ADVISORS.money.angryTreasuryBelow) moneyMood = 'angry';
   else if (forecast.net < ADVISORS.money.worriedBelow) moneyMood = 'worried';
-  reports.push(report('money', moneyMood, { amount: forecast.net }, forecast.net, 'money'));
+  const money = report('money', moneyMood, { amount: forecast.net }, forecast.net, 'money');
+  // Before the first resident there is nothing to tax, so a loss is no news and no slider helps (play-test 2).
+  if (world.population === 0 && moneyMood === 'worried') {
+    money.mood = 'calm';
+    money.lineKey = 'advisor.money.starting';
+  }
+  reports.push(money);
 
   // Safety: the people-weighted crime average, read from the same grid approval charges for.
   const crime = crimeReport(world);
@@ -101,7 +108,7 @@ export function advisorReports(world: TerrainWorld): AdvisorReport[] {
 
   // Transport: the average drive to work, in minutes of street.
   const people = populationReport(world);
-  const minutes = people.employed > 0 ? people.commuteMinutes : 0;
+  const minutes = people.employed > 0 ? cityCommuteMinutes(world) : 0;
   reports.push(
     report(
       'transport',

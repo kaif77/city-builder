@@ -10,10 +10,27 @@ import { ZONE_RULES } from './zones';
  * Growth always worked that way, but everything else looked one tile out, so the back rows of every
  * block grew, never got power, and emptied after three weeks (play-test 2026-12-27).
  */
-export function streetCellsOf(
-  world: TerrainWorld,
-  record: { x0: number; z0: number; x1: number; z1: number; placedBy?: string },
-): TileCoord[] {
+export function streetCellsOf(world: TerrainWorld, record: Footprint): TileCoord[] {
+  // Asked for every building several times a day, so the answer is kept until a street tile changes.
+  const known = kept.get(record);
+  const at = `${record.x0},${record.z0},${record.x1},${record.z1}`;
+  if (known && known.world === world && known.streets === world.roadCells.version && known.at === at) return known.cells;
+  const cells = findStreetCells(world, record);
+  kept.set(record, { world, streets: world.roadCells.version, at, cells });
+  return cells;
+}
+
+interface Footprint {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  placedBy?: string;
+}
+
+const kept = new WeakMap<Footprint, { world: TerrainWorld; streets: number; at: string; cells: TileCoord[] }>();
+
+function findStreetCells(world: TerrainWorld, record: Footprint): TileCoord[] {
   const reach = record.placedBy === 'growth' ? ZONE_RULES.maxDepthCells : 1;
   for (let d = 1; d <= reach; d += 1) {
     const cells: TileCoord[] = [];

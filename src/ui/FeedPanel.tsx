@@ -1,6 +1,14 @@
+import type { DecisionPace } from '../engine/decisions';
+import { useEffect, useRef, useState } from 'react';
+import type { CityWarning } from '../engine/cityWarnings';
+import { emptyWarningLog, stepNewsCards, type NewsCards, type WarningLog } from '../engine/warningLog';
+import { say, showLabel } from './sentence';
 import { useTranslation } from 'react-i18next';
 import { VERBOSITIES, type FeedPost, type Verbosity } from '../engine/feed';
 import { persona } from '../engine/feed';
+import { resident, type Voice } from '../engine/residents';
+import { PeopleSaying } from './PeopleSaying';
+import { ResidentFace } from './ResidentFace';
 
 /**
  * The city feed (`city-info-feed.md` §5, §6, §14 and §20) — Phase 8.
@@ -13,11 +21,27 @@ import { persona } from '../engine/feed';
 
 interface Props {
   cards: FeedPost[];
+  /** The city's open problems and what was fixed today. */
+  log?: WarningLog;
+  /** The game hour now, for "for 3 days" and "2 hours ago". */
+  hour?: number;
+  /** Paused: the cards wait with their reading time. */
+  paused?: boolean;
+  onShowWarning?: (warning: CityWarning) => void;
+  onFixWarning?: (warning: CityWarning) => void;
+  /** Which place the Show button of a problem goes to next. */
+  placeStep?: Partial<Record<string, number>>;
+  voices?: Voice[];
+  onShowVoice?: (voice: Voice) => void;
+  onRaiseApproval?: () => void;
   history: FeedPost[];
   verbosity: Verbosity;
   unread: number;
   formatMoney: (value: number) => string;
   onVerbosity: (verbosity: Verbosity) => void;
+  /** How often somebody asks for a decision. */
+  pace?: DecisionPace;
+  onPace?: (pace: DecisionPace) => void;
   onShow: (post: FeedPost) => void;
   onClose: () => void;
 }
@@ -49,6 +73,8 @@ function initials(name: string): string {
 
 function FeedAvatar({ personaId }: { personaId: string }) {
   const person = persona(personaId);
+  const face = resident(personaId);
+  if (face) return <ResidentFace look={face.face} />;
   const tone = AVATAR_TONE[person?.kind ?? 'citizen'] ?? 'citizen';
   return (
     <span className={`feed-avatar ${tone}`} aria-hidden="true">
@@ -57,11 +83,36 @@ function FeedAvatar({ personaId }: { personaId: string }) {
   );
 }
 
-export function FeedPanel({ cards, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, onShow, onClose }: Props) {
+export function FeedPanel({ cards: posted, log = emptyWarningLog(), hour = 0, paused = false, onShowWarning, onFixWarning, placeStep = {}, voices = [], onShowVoice = () => {}, onRaiseApproval = () => {}, history, verbosity, unread, formatMoney: _formatMoney, onVerbosity, pace = 'normal', onPace, onShow, onClose }: Props) {
   const { t } = useTranslation();
   // The instruments that name money arrive as strings already, so the panel needs no formatter of
   // its own; the prop is kept so a caller can pass the game's own one and is unused on purpose.
-  const text = (post: FeedPost): string => String(t(post.textKey, post.vars));
+  const text = (post: FeedPost): string => say(t, { key: post.textKey, vars: post.vars, names: post.names });
+  // A card stays its full reading time in real seconds, however fast the game runs; the next ones wait (126).
+  const [queue, setQueue] = useState<FeedPost[]>(posted);
+  const [state, setState] = useState<NewsCards>({ read: {}, done: new Set() });
+  const known = useRef(new Set(posted.map((post) => post.id)));
+  useEffect(() => {
+    const fresh = posted.filter((post) => !known.current.has(post.id));
+    if (fresh.length === 0) return;
+    for (const post of fresh) known.current.add(post.id);
+    setQueue((list) => [...list, ...fresh]);
+  }, [posted]);
+  const ids = queue.map((post) => post.id);
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    if (paused || hovered) return undefined;
+    const timer = window.setInterval(() => setState((now) => stepNewsCards(now, idsRef.current, 500).state), 500);
+    return () => window.clearInterval(timer);
+  }, [paused, hovered]);
+  const shown = new Set(stepNewsCards(state, ids, 0).shown);
+  const cards = queue.filter((post) => shown.has(post.id)).map((post) => posted.find((now) => now.id === post.id) ?? post);
+  const ago = (from: number): string => {
+    const hours = Math.max(1, hour - from);
+    return hours < 24 ? t('messages.hours', { n: hours }) : t('messages.days', { n: Math.floor(hours / 24) });
+  };
   const warning = cards.find((post) => post.severity >= 2);
 
   return (
@@ -91,6 +142,16 @@ export function FeedPanel({ cards, history, verbosity, unread, formatMoney: _for
           </button>
         ))}
       </div>
+      {onPace ? (
+        <div className="feed-verbosity" role="group" aria-label={t('decision.pace')}>
+          <span className="feed-verbosity-label">{t('decision.pace')}</span>
+          {(['normal', 'relaxed', 'off'] as const).map((id) => (
+            <button key={id} type="button" className={pace === id ? 'feed-verbosity-button active' : 'feed-verbosity-button'} aria-pressed={pace === id} data-testid={`feed-pace-${id}`} onClick={() => onPace(id)}>
+              {t(`decision.paces.${id}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <p className="panel-note">{t('feed.verbosityHint', { defaultValue: '' })}</p>
 
       {/* One live region for the worst warning (§14): a screen reader hears the serious posts. */}
@@ -98,7 +159,53 @@ export function FeedPanel({ cards, history, verbosity, unread, formatMoney: _for
         {warning ? text(warning) : ''}
       </p>
 
-      <div className="feed-cards" data-testid="feed-cards">
+      <h3 className="loan-heading">{t('messages.needsYou')}</h3>
+      {log.open.length === 0 ? (
+        <p className="panel-note" data-testid="needs-you-empty">
+          {t('messages.needsYouEmpty')}
+        </p>
+      ) : (
+        <ul className="needs-you" data-testid="needs-you">
+          {log.open.map(({ warning: item, since }) => (
+            <li key={item.id} data-testid="needs-you-row" data-warning={item.id}>
+              <span>
+                {say(t, item)} <small>{t('messages.since', { time: ago(since) })}</small>
+              </span>
+              {item.spot && onShowWarning ? (
+                <button type="button" data-testid="needs-you-show" onClick={() => onShowWarning(item)}>
+                  {showLabel(t, item, placeStep[item.id])}
+                </button>
+              ) : null}
+              {item.fix && onFixWarning ? (
+                <button type="button" className="primary" data-testid="needs-you-fix" onClick={() => onFixWarning(item)}>
+                  {t(`warn.fix.${item.id}`)}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <PeopleSaying voices={voices} onShow={onShowVoice} onRaise={onRaiseApproval} />
+
+      {log.fixed.length > 0 ? (
+        <>
+          <h3 className="loan-heading">{t('messages.fixedToday')}</h3>
+          <ul className="needs-you fixed" data-testid="fixed-today">
+            {log.fixed.map(({ warning: item, at }) => (
+              <li key={item.id} data-testid="fixed-today-row" data-warning={item.id}>
+                <span aria-hidden="true">{'✓'}</span>
+                <span>
+                  <strong>{t(`messages.fixed.${item.id}`)}</strong> <small>{t('messages.resolved', { time: ago(at) })}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      <h3 className="loan-heading">{t('messages.news')}</h3>
+      <div className="feed-cards" data-testid="feed-cards" onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
         {cards.length === 0 ? (
           <p className="panel-note" data-testid="feed-empty">
             {t('feed.empty')}

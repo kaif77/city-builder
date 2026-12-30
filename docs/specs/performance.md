@@ -6,7 +6,11 @@ Status: approved · Phase: all (budgets), 16 (final pass) · Owner sign-off: ☑
 The game must stay smooth as cities grow, on laptops and phones.
 
 ## 2. Core functionality
-- **Approved 2026-12-28, not measured or built yet:** smooth play up to 50,000 residents (25,000 on phones). Targets: `docs/DECISIONS.md`, "Smooth up to 50,000 residents".
+- **Built 2026-12-29, unreviewed:** smooth play up to 50,000 residents (25,000 on phones). Targets: `docs/DECISIONS.md`, "Smooth up to 50,000 residents".
+  Approved by the owner's prompt of 2026-12-29, numbers to confirm. How: `streetWalk.ts` walks the streets once for every service building;
+  `cityCoverage` keeps its answer until something it reads changes; from 2,000 residents midnight is done one piece at a time
+  (`useNightSteps.ts`) and the map redraws one part at a time; a save finishes the night first. Measured: `docs/reviews/speed-baseline.md`.
+- New work at midnight belongs in one of the pieces of `NIGHT_ORDER`, and must keep `cityBudget.test.ts` passing.
 - Targets: 60 FPS on a mid laptop with a 384×384 map and 3,000 buildings; 30 FPS on a mid phone on Low.
 - Engine tick ≤ 4 ms (128 map) / ≤ 8 ms (384) in the worker; main thread render ≤ 12 ms.
 - Techniques: instancing, LOD (3 levels), chunked terrain, frustum culling, worker simulation, pooled vehicles, lazy-loaded styles, compressed assets (Draco/meshopt, KTX2).

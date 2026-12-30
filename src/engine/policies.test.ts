@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+import { createI18n } from '../i18n';
 import { flatWorld } from '../test/worlds';
 import type { BuildingRecord } from './buildings';
 import { approvalOf } from './approval';
@@ -20,6 +21,8 @@ import {
   policyConflicts,
   policyDef,
   policyTaxShift,
+  POLICY_LIST,
+  policyEffectVars,
   togglePolicy,
   useDecree,
 } from './policies';
@@ -137,14 +140,16 @@ describe('a city policy (P-5.6)', () => {
     expect(activePolicyIds(world)).toEqual([]);
   });
 
-  it('refuses a policy whose systems do not exist yet and says what it waits for', () => {
+  it('has every policy built, and each says its effect in numbers (play-test 47, 48, 85)', () => {
     const world = flatWorld({ size: 16, mode: 'classic' });
     world.population = 5000;
-    expect(togglePolicy(world, 'smokeDetectors')).toEqual({
-      ok: false,
-      reasonKey: 'policy.later.services',
-    });
-    expect(togglePolicy(world, 'freeTransit').reasonKey).toBe('policy.later.transit');
+    expect(POLICY_LIST.filter((def) => !def.built)).toEqual([]);
+    for (const def of POLICY_LIST) {
+      const text = createI18n().t(`policy.${def.id}.effect`, policyEffectVars(def));
+      expect(text).not.toMatch(/[{}]|policy\./);
+      for (const value of Object.values(def.effects)) expect(text).toContain(String(Math.abs(value)));
+    }
+    expect(togglePolicy(world, 'smokeDetectors')).toEqual({ ok: true, on: true });
     // A district row is switched from its own district, never from the city list (Phase 13B made
     // the three district rows live, so the answer is the scope refusal, not the later note).
     expect(togglePolicy(world, 'highRiseBan').reasonKey).toBe('msg.policies.district');
@@ -262,7 +267,8 @@ describe('conflicts and the panel report (P-5.6)', () => {
     ]);
     expect(report.decrees.map((row) => row.id)).toEqual(['cleanupDay', 'foundersDay', 'taxHoliday']);
     expect(report.policies.find((row) => row.id === 'recycling')?.costPerDay).toBe(200);
-    expect(report.policies.find((row) => row.id === 'smokeDetectors')?.built).toBe(false);
+    expect(report.policies.find((row) => row.id === 'smokeDetectors')?.built).toBe(true);
+    expect(report.policies.find((row) => row.id === 'smokeDetectors')?.effect.vars.fireRisk).toBe(30);
     expect(report.decrees.find((row) => row.id === 'cleanupDay')?.costOnce).toBe(1000);
     expect(report.decrees.find((row) => row.id === 'cleanupDay')?.cooldownLeft).toBe(0);
     expect(report.dailyCost).toBe(0);
@@ -284,16 +290,16 @@ describe('policies in a save (P-5.6)', () => {
     expect(loadPolicies(saved)).toEqual(saved);
   });
 
-  it('drops unknown ids and rules that cannot run yet', () => {
+  it('drops unknown ids and doubles', () => {
     const loaded = loadPolicies({
       city: ['recycling', 'nonsense', 'smokeDetectors', 'recycling'],
       districts: { north: ['petFriendlyParks', 'gone'] },
       active: ['cleanupDay', 'recycling', 'ghost'],
       cooldowns: { cleanupDay: 12, ghost: 3, recycling: 5 },
     });
-    expect(loaded.city).toEqual(['recycling']);
-    // No district policy is built yet, so a saved district list loads empty.
-    expect(loaded.districts).toEqual({ north: [] });
+    // Smoke detectors work since the play-test of 2026-12-28, so a save keeps them.
+    expect(loaded.city).toEqual(['recycling', 'smokeDetectors']);
+    expect(loaded.districts).toEqual({ north: ['petFriendlyParks'] });
     expect(loaded.active).toEqual(['cleanupDay']);
     expect(loaded.cooldowns).toEqual({ cleanupDay: 12 });
   });

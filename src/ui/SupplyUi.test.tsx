@@ -57,7 +57,7 @@ describe('a building card', () => {
     kind: 'power', ok: true, reason: 'ok', used: 4.2, made: 4, hasSource: true, nearestTiles: 50, gap: null, gapTiles: 0, ...over,
   });
   const info: BuildingSupplyInfo = {
-    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0, level: null,
+    id: 'h1', nameKey: 'building.name.house', inactive: true, state: 'built', typeId: 'homes', people: 0, capacity: 6, tax: 0, upkeep: 0, goodArea: 0, level: null,
     rows: [
       row({ ok: false, reason: 'full' }),
       row({ kind: 'water', ok: false, reason: 'reach' }),
@@ -65,7 +65,7 @@ describe('a building card', () => {
       row({ kind: 'garbage', ok: false, reason: 'building' }),
     ],
   };
-  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2, broken: null }] };
+  const checklist: Checklist = { built: 1, allGood: false, rows: [{ kind: 'power', missing: 2, next: true, supply: 4, demand: 4.2, short: 0.2, broken: null, waiting: [], coming: null, covered: false }] };
   const panel = (over: Partial<Parameters<typeof SupplyPanel>[0]> = {}) => (
     <SupplyPanel
       view={{ kind: 'building', info }} checklist={checklist} sandbox={false} formatMoney={money}
@@ -83,7 +83,7 @@ describe('a building card', () => {
     expect(screen.queryByTestId('supply-fix-power')).toBeNull();
     fireEvent.click(screen.getByTestId('supply-gap-power'));
     expect(onShowGap).toHaveBeenCalledWith(gap);
-    const list = (short: number): Checklist => ({ built: 9, allGood: false, rows: [{ kind: 'power', missing: 7, next: true, supply: 64, demand: 4, short, broken: { gap, buildings: 7 } }] });
+    const list = (short: number): Checklist => ({ built: 9, allGood: false, rows: [{ kind: 'power', missing: 7, next: true, supply: 64, demand: 4, short, broken: { gap, buildings: 7 }, waiting: [], coming: null, covered: false }] });
     rerender(panel({ view: { kind: 'checklist' }, checklist: list(0), onShowGap }));
     expect(screen.getByTestId('supply-row-power').textContent).toContain('The road is broken and cuts off 7 buildings.');
     expect(screen.getByTestId('supply-gap-power').className).toBe('primary');
@@ -108,7 +108,7 @@ describe('a building card', () => {
   it('says its level and what the next one waits for, and nothing for a placed building', () => {
     const { rerender } = render(panel());
     expect(screen.queryByTestId('supply-level')).toBeNull();
-    const level = { level: 2, top: 5, next: 'land' as const, landValue: 31, needed: 40 };
+    const level = { level: 2, top: 5, next: 'land' as const, landValue: 31, needed: 40, holds: 8, nextHolds: 10 };
     rerender(panel({ view: { kind: 'building', info: { ...info, level } } }));
     expect(screen.getByTestId('supply-level').textContent).toMatch(/Level 2 of 5.*reaches 40.*it is 31/);
     rerender(panel({ view: { kind: 'building', info: { ...info, level: { ...level, level: 5, next: 'top' } } } }));
@@ -150,7 +150,7 @@ describe('cards that help decide', () => {
 
   it('a house says what it earns, and nothing about money in Sandbox', () => {
     const { rerender } = render(place('classic'));
-    expect(screen.getByTestId('place-earns-cottage').textContent).toBe('earns about ◉ 12 a day when full');
+    expect(screen.getByTestId('place-earns-cottage').textContent).toBe('earns about ◉ 12 a day when full, more on good land');
     rerender(place('sandbox'));
     expect(screen.queryByTestId('place-earns-cottage')).toBeNull();
   });

@@ -1,6 +1,7 @@
 import { housesServed } from '../engine/supplyInfo';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePanelFold } from './panelFold';
 import { isLocked } from '../engine/progression';
 import { bindingForAction } from './hotkeys';
 import {
@@ -23,6 +24,8 @@ interface Props {
   money: number | null;
   /** Plants built but with no street within one tile, so they cannot run yet. */
   waitingForRoad: number;
+  /** Fly to the first of them. */
+  onShowWaiting?: () => void;
   liveLabel: string;
   liveAllowed: boolean | null;
   formatMoney: (value: number) => string;
@@ -57,6 +60,7 @@ export function UtilityPanel({
   unlocked,
   money,
   waitingForRoad,
+  onShowWaiting,
   liveLabel,
   liveAllowed,
   formatMoney,
@@ -67,6 +71,7 @@ export function UtilityPanel({
 }: Props) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const fold = usePanelFold('utilities');
   const cards = utilityCards(category);
   const sandbox = mode === 'sandbox';
   const unit = (output: number): string => {
@@ -78,7 +83,7 @@ export function UtilityPanel({
   const amount = new Intl.NumberFormat('en');
 
   return (
-    <section className="tool-panel utility-panel" data-testid="tool-panel" data-panel="utilities">
+    <section className={fold.folded ? 'tool-panel utility-panel folded' : 'tool-panel utility-panel'} data-testid="tool-panel" data-panel="utilities">
       <header className="panel-header">
         <div className="place-title">
           <h2>{t('bar.utilities')}</h2>
@@ -99,6 +104,17 @@ export function UtilityPanel({
           ))}
         </div>
         <div className="place-header-actions">
+          <button
+            type="button"
+            className="place-icon-button"
+            data-testid="panel-fold"
+            aria-pressed={fold.folded}
+            aria-label={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            title={fold.folded ? t('panel.unfold') : t('panel.fold')}
+            onClick={fold.toggle}
+          >
+            {fold.folded ? '▴' : '▾'}
+          </button>
           <button
             type="button"
             className="place-icon-button"
@@ -215,7 +231,10 @@ export function UtilityPanel({
       </p>
       {waitingForRoad > 0 ? (
         <p className="terrain-live bad" data-testid="utility-waiting-road">
-          {t('utility.waitingRoad', { n: waitingForRoad })}
+          {t('utility.waitingRoad', { n: waitingForRoad })}{' '}
+          <button type="button" data-testid="utility-waiting-show" onClick={onShowWaiting}>
+            {t('common.show')}
+          </button>
         </p>
       ) : null}
       <div id="utility-help" className="place-help" data-testid="utility-help" hidden={!helpOpen}>
@@ -223,6 +242,11 @@ export function UtilityPanel({
         <p className="zone-note" data-testid="utility-note">
           {t('utility.note')}
         </p>
+        {['utility.helpRoads', 'utility.helpReach', 'utility.helpLines', 'utility.helpShare'].map((key) => (
+          <p key={key} className="zone-note">
+            {t(key)}
+          </p>
+        ))}
       </div>
     </section>
   );

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FoldButton } from './FoldButton';
+import { usePanelFold } from './panelFold';
 import {
   DISASTER_KINDS,
   type DisasterKind,
@@ -48,15 +50,19 @@ export function DisasterPanel({
   onClose,
 }: Props) {
   const { t } = useTranslation();
+  const fold = usePanelFold('disasters');
   const price = (value: number) => (money === null ? t('road.panel.freeShort') : formatMoney(value));
 
   return (
-    <section className="tool-panel disaster-panel" data-testid="tool-panel" data-panel="disasters">
+    <section className={fold.folded ? 'tool-panel disaster-panel folded' : 'tool-panel disaster-panel'} data-testid="tool-panel" data-panel="disasters">
       <header className="panel-header">
         <h2>{t('disaster.title')}</h2>
-        <button type="button" onClick={onClose} data-testid="panel-close">
-          {t('common.close')}
-        </button>
+        <div className="place-header-actions">
+          <FoldButton folded={fold.folded} toggle={fold.toggle} />
+          <button type="button" onClick={onClose} data-testid="panel-close">
+            {t('common.close')}
+          </button>
+        </div>
       </header>
       <p className="panel-note">{t('disaster.subtitle')}</p>
 

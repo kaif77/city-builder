@@ -1,5 +1,11 @@
+import ideas from '../data/buildingIdeas.json';
+import { applySavedStore } from './buildingIdeas';
+import { decisionFactor, decisionKey } from './decisionEffects';
+import { oldSaveWear, wearOutput } from './wear';
+import { levelRubbish, plannedRubbish, rubbishCareRuns } from './growingCare';
 import buildingData from '../data/buildings.json';
 import garbageData from '../data/garbage.json';
+import serviceData from '../data/services.json';
 import pollutionData from '../data/pollution.json';
 import trafficData from '../data/traffic.json';
 import powerData from '../data/power.json';
@@ -8,11 +14,13 @@ import waterData from '../data/water.json';
 import type { Command } from './commands';
 import { streetCellsOf } from './access';
 import { fundingShare } from './funding';
+import { savedBuiltWith, type BuiltWith } from './buildersState';
 import { buildRefusal } from './ladder';
+import { advanceWork, jobDone, lineNote, lineRefusal, notBegun, savedWork, syncBuilders, waitsForTeam, workRate, type Work } from './builders';
 import { garbageShare } from './policies';
 import type { BuildingRecord } from './buildings';
 import { CELL_METERS, type ModeId, type TerrainWorld, type TileCoord } from './world';
-import { possibleWeather, weatherEffectsOf, weatherOf } from './weather';
+import { possibleWeather, weatherEffectsOf, weatherOf, weatherAhead, type WeatherId, type WeatherState } from './weather';
 import { congestionVersion, publishedCongestion } from './congestionState';
 import { redoCheck } from './redoCheck';
 
@@ -41,6 +49,8 @@ export interface UtilityCard {
   radiusTiles: number;
   unlockResidents: number;
   needs: string;
+  /** It may stand in the water it needs, as long as one tile stays on the bank (play-test 20k: 55). */
+  inWater?: boolean;
   look: string;
   airPollution?: number;
   groundPollution?: number;
@@ -78,9 +88,9 @@ export function utilityCards(categoryId: string | null | undefined): UtilityCard
 export const POWER_PLACE_TOOL = 'utility';
 export const POWER_LINE_TOOL = 'powerLine';
 
-export type UtilityState = 'constructing' | 'waitingRoad' | 'running';
+export type UtilityState = 'constructing' | 'waitingRoad' | 'running' | 'broken';
 
-export interface UtilityRecord {
+export interface UtilityRecord extends BuiltWith {
   id: string;
   cardId: string;
   categoryId: UtilityCategoryId;
@@ -96,6 +106,12 @@ export interface UtilityRecord {
   paid: number;
   /** Landfill only: tonnes stored. */
   stored: number;
+  /** Days of wear since it was new or repaired (wear.ts); a missing one is new. */
+  wear?: number;
+  /** A power store beside the plant (buildingIdeas.ts): MWh in it, and what it gives this hour. */
+  store?: { charge: number; giving: number };
+  /** A repair the builders are working on (builders.ts). */
+  work?: Work;
 }
 
 /** A stretch of power line over empty land (its cells are conductors, never roads). */
@@ -139,7 +155,7 @@ function cellsOf(x0: number, z0: number, x1: number, z1: number): TileCoord[] {
 }
 
 /** Round to whole coins, so every price the panel shows is the price charged. */
-function roundMoney(value: number): number {
+export function roundMoney(value: number): number {
   return Math.round(value);
 }
 
@@ -163,6 +179,8 @@ export interface UtilityPlan {
 }
 
 export interface UtilityPlaceOptions {
+  /** Put in the place of this plant, whose price counts towards the new one. */
+  replaces?: { id: string; worth: number };
   mode: ModeId;
   money: number | null;
   residents: number;
@@ -213,7 +231,7 @@ export function planUtilityPlacement(
   const z1 = tile.z + card.d - 1;
   const tiles = x1 < world.size && z1 < world.size ? cellsOf(x0, z0, x1, z1) : [];
   const free = options.mode === 'sandbox' || options.money === null;
-  const price = free ? 0 : roundMoney(card.cost);
+  const price = free ? 0 : roundMoney(Math.max(0, card.cost - (options.replaces?.worth ?? 0)));
   const plan: UtilityPlan = {
     card,
     x0,
@@ -234,7 +252,8 @@ export function planUtilityPlacement(
   // hears the useful reason first.
   if (card.needs === 'water') {
     if (!touchesWater(world, tiles)) return { ...plan, reasonKey: needsKey(card) };
-    if (anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
+    if (!card.inWater && anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
+    if (tiles.every((cell) => world.isWater(cell.x, cell.z))) return { ...plan, reasonKey: 'msg.power.damBank' };
   } else {
     if (anyWater(world, tiles)) return { ...plan, reasonKey: 'msg.place.water' };
   }
@@ -255,7 +274,7 @@ export function planUtilityPlacement(
   }
 
   const blocked = tiles.filter(
-    (cell) => world.occupantAt(cell.x, cell.z) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
+    (cell) => (world.occupantAt(cell.x, cell.z) && world.occupantAt(cell.x, cell.z)?.id !== options.replaces?.id) || world.roadCells.has(world.cellIndex(cell.x, cell.z)),
   );
   if (blocked.length > 0) {
     const first = blocked[0];
@@ -279,8 +298,11 @@ export function planUtilityPlacement(
   // A plant is a new build like any other, so the failure ladder refuses it in the red (P-5.8).
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  // A plant put in the place of another goes before the line, like a repair.
+  const line = options.replaces ? null : lineRefusal(world, card.id);
+  if (line) return { ...plan, reasonKey: line.key, reasonVars: line.vars };
 
-  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? undefined : 'msg.utility.noRoad' };
+  return { ...plan, allowed: true, warningKey: roadNear(world, tiles) ? lineNote(world, card.id) : 'msg.utility.noRoad' };
 }
 
 /** True when a road cell lies beside (8-neighbour) the footprint. */
@@ -322,6 +344,7 @@ export function placeUtilityCommand(
     builtDay: options.day,
     paid: plan.price,
     stored: 0,
+    wear: 0,
   };
   const pay = (sign: 1 | -1) => {
     if (world.treasury === null || plan.price === 0) return;
@@ -356,7 +379,7 @@ export function bulldozeUtilityCommand(
   options: { day: number },
 ): Command {
   const cells = record.cells.map((cell) => ({ ...cell }));
-  const sameDay = options.day === record.builtDay;
+  const sameDay = options.day === record.builtDay || notBegun(world, record.id);
   const refund = world.treasury === null ? 0 : Math.round(record.paid * (sameDay ? 1 : 0.5));
   return {
     labelKey: 'cmd.bulldoze',
@@ -386,10 +409,19 @@ export function bulldozeUtilityCommand(
 export function advanceUtilities(world: TerrainWorld, days: number): UtilityRecord[] {
   if (!Number.isFinite(days) || days <= 0) return [];
   const finished: UtilityRecord[] = [];
+  syncBuilders(world);
+  advanceWork(world, world.utilities, days, (record) => {
+    record.wear = 0;
+    if (record.state === 'broken') record.state = roadNear(world, record.cells) ? 'running' : 'waitingRoad';
+    world.markCellsDirty(record.cells);
+    world.touchUtilities();
+  });
   for (const record of world.utilities) {
     if (record.state === 'constructing') {
-      record.daysLeft = Math.max(0, record.daysLeft - days);
+      if (waitsForTeam(world, record.id)) continue;
+      record.daysLeft = Math.max(0, record.daysLeft - days * workRate(world, record));
       if (record.daysLeft > 0) continue;
+      jobDone(world, record.id, record);
       record.state = roadNear(world, record.cells) ? 'running' : 'waitingRoad';
       finished.push(record);
       world.touchUtilities();
@@ -401,6 +433,21 @@ export function advanceUtilities(world: TerrainWorld, days: number): UtilityReco
     }
   }
   return finished;
+}
+
+/**
+ * Start every finished plant that has a road beside it now. Asked after each road edit, so a plant joined
+ * while the game is paused stops saying "no road" at once (play-test 20k: 50). True when one started.
+ */
+export function startJoinedPlants(world: TerrainWorld): boolean {
+  let started = false;
+  for (const record of world.utilities) {
+    if (record.state !== 'waitingRoad' || !roadNear(world, record.cells)) continue;
+    record.state = 'running';
+    started = true;
+  }
+  if (started) world.touchUtilities();
+  return started;
 }
 
 // ---------------------------------------------------------------------------
@@ -622,7 +669,14 @@ function demandWater(building: BuildingRecord): number {
  */
 function demandGarbage(world: TerrainWorld, building: BuildingRecord): number {
   const perPerson = building.typeId === 'homes' ? UTILITY_RULES.garbagePerPerson : UTILITY_RULES.garbagePerJob;
-  return building.capacity * perPerson * garbageShare(world);
+  return building.capacity * perPerson * garbageShare(world) * levelRubbish(world, building);
+}
+
+/** Tonnes a day once higher levels count, and what the trucks can take: the warning looks ahead with it. */
+export function rubbishAhead(world: TerrainWorld): { made: number; capacity: number } {
+  const real = rubbishCareRuns(world);
+  const made = demandBuildings(world).reduce((sum, item) => sum + demandGarbage(world, item) * (real ? 1 : plannedRubbish(item)), 0);
+  return { made, capacity: solveUtilities(world).garbage.capacity };
 }
 
 /** Buildings that a utility serves: finished, and not a utility building itself. */
@@ -666,6 +720,7 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
   const share = fundingShare(world.economy?.funding, 'utilities');
   // Seasons & weather (§2): the sun and the wind scale a plant's output. A clear day is × 1.
   const weather = weatherEffectsOf(weatherOf(world));
+  const drought = categoryId === 'water' ? decisionFactor(world, 'waterMade') : 1;
   const out: SourceEntry[] = [];
   for (const record of world.utilities) {
     if (record.categoryId !== categoryId) continue;
@@ -674,7 +729,7 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
     if (!card) continue;
     // Every other plant is unaffected, so an old city reads exactly as it did.
     const natural = card.look === 'turbine' ? weather.wind : card.look === 'solar' ? weather.solar : 1;
-    out.push({ record, card, output: card.output * share * natural });
+    out.push({ record, card, output: card.output * share * natural * drought * wearOutput(record) + (record.store?.giving ?? 0) });
   }
   return out;
 }
@@ -684,14 +739,52 @@ function runningSources(world: TerrainWorld, categoryId: UtilityCategoryId): Sou
  * slows turbines and dark skies dim solar farms, which otherwise looks like a fault to the player.
  */
 export function powerByWeather(world: TerrainWorld): { normal: number; worst: number } {
+  return {
+    normal: powerUnderSky(world, { wind: 1, solar: 1 }),
+    worst: Math.min(...possibleWeather(weatherOf(world)).map((sky) => powerUnderSky(world, sky))),
+  };
+}
+
+/** What the running power plants make under one kind of sky. */
+function powerUnderSky(world: TerrainWorld, sky: { wind: number; solar: number }): number {
   const share = fundingShare(world.economy?.funding, 'utilities');
-  const total = (sky: { wind: number; solar: number }) =>
-    world.utilities.reduce((sum, record) => {
-      const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
-      if (!card) return sum;
-      return sum + card.output * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
-    }, 0);
-  return { normal: total({ wind: 1, solar: 1 }), worst: Math.min(...possibleWeather(weatherOf(world)).map(total)) };
+  return world.utilities.reduce((sum, record) => {
+    const card = record.categoryId === 'power' && record.state === 'running' ? CARD_BY_ID.get(record.cardId) : undefined;
+    if (!card) return sum;
+    return sum + card.output * wearOutput(record) * share * (card.look === 'turbine' ? sky.wind : card.look === 'solar' ? sky.solar : 1);
+  }, 0);
+}
+
+/** What the power stores can give for a whole day with what is in them now. */
+function storeHelp(world: TerrainWorld): number {
+  return world.utilities.reduce((sum, { store, state, cardId }) => (store && state === 'running' ? sum + Math.min(store.charge / 24, (CARD_BY_ID.get(cardId)?.output ?? 0) * ideas.powerStore.giveShare) : sum), 0);
+}
+
+export interface PowerForecast {
+  weather: WeatherId;
+  /** What the city needs now, and what it will need and make tomorrow, in MW. */
+  needNow: number;
+  need: number;
+  made: number;
+  /** Tomorrow is colder than today, so the same buildings ask for more. */
+  colder: boolean;
+}
+
+/** The power of a coming day in that day's weather, for the city as it stands (play-test 20k: 120). */
+export function powerAhead(world: TerrainWorld, day: number, ahead: number): PowerForecast {
+  return powerUnderWeather(world, weatherAhead(world, day, ahead));
+}
+
+export function powerTomorrow(world: TerrainWorld, day: number): PowerForecast {
+  return powerAhead(world, day, 1);
+}
+
+/** What the city would need and make under one weather. */
+export function powerUnderWeather(world: TerrainWorld, next: WeatherState): PowerForecast {
+  const sky = weatherEffectsOf(next);
+  const today = weatherEffectsOf(weatherOf(world));
+  const needNow = solveUtilities(world).power.demand;
+  return { weather: next.state, needNow, need: (needNow / today.heating) * sky.heating, made: powerUnderSky(world, sky) + storeHelp(world), colder: sky.heating > today.heating };
 }
 
 /** Isolation among conductor cells: roads always conduct; power lines conduct only for power. */
@@ -740,6 +833,11 @@ function reachCells(world: TerrainWorld, record: UtilityRecord, radius: number):
     }
   }
   return out;
+}
+
+/** The tiles inside a plant's circle, for the map. */
+export function reachCellsOf(world: TerrainWorld, record: UtilityRecord, radius: number): TileCoord[] {
+  return reachCells(world, record, radius).map((index) => world.cellFromIndex(index));
 }
 
 /** A building's cells are in a unit's own square neighbourhood, so a plant covers its own site. */
@@ -929,7 +1027,8 @@ function solveKind(world: TerrainWorld, categoryId: UtilityCategoryId): KindRepo
   let supply = 0;
   for (const value of supplyByRoot.values()) supply += value;
   // §19: snow adds a heating load, so every power consumer asks for 10 % more while it lies.
-  const heating = categoryId === 'power' ? weatherEffectsOf(weatherOf(world)).heating : 1;
+  // People who save water in a dry summer ask for less.
+  const heating = categoryId === 'power' ? weatherEffectsOf(weatherOf(world)).heating : decisionFactor(world, 'waterUse');
   let demand = 0;
   for (const entry of entries) demand += demandPowerOrWater(entry.building, categoryId) * heating;
 
@@ -997,7 +1096,7 @@ function solveGarbage(world: TerrainWorld): GarbageReport {
   let storageLeft = 0;
   let storageTotal = 0;
   for (const { card, record } of facilities) {
-    capacity += card.output;
+    capacity += card.output * wearOutput(record);
     if (card.storage) {
       storageTotal += card.storage;
       storageLeft += Math.max(0, card.storage - record.stored);
@@ -1064,7 +1163,7 @@ function solveSewage(world: TerrainWorld): KindReport {
   const facilities = runningSources(world, 'sewage');
   const buildings = demandBuildings(world);
   let supply = 0;
-  for (const { card } of facilities) supply += card.output;
+  for (const { card, record } of facilities) supply += card.output * wearOutput(record);
   const need = (building: BuildingRecord) => demandPowerOrWater(building, 'sewage');
   const demand = buildings.reduce((sum, building) => sum + need(building), 0);
   const queue = queueFor([...buildings].sort(oldestFirst), supply, need);
@@ -1137,7 +1236,7 @@ export function solveUtilities(world: TerrainWorld): UtilityReport {
   // The weather is part of the key: solar and wind output and the snow heating load change with it,
   // and nothing else in this key moves when the sky does.
   const sky = weatherOf(world);
-  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}:${sky.state}:${sky.season}:${sky.cosmetic ? 'look' : 'effect'}`;
+  const key = `${world.revision}:${world.buildingRevision}:${world.utilityRevision}:${world.population}:${sky.state}:${sky.season}:${sky.cosmetic ? 'look' : 'effect'}:${decisionKey(world)}`;
   if (cache && cache.world === world && cache.key === key) return cache.report;
 
   const power = solveKind(world, 'power');
@@ -1257,6 +1356,13 @@ let pollutionCache: { world: TerrainWorld; key: string; state: PollutionState } 
  * change a grid, so a growing city rebuilds this a handful of times a year instead of every day
  * (the four grids cost about 12 ms on a 64-map sample; P-7.1's daily demand pass reads them).
  */
+/** Parks and planted trees, read from the card file because `services.ts` already reads this one. */
+const PARK_CARDS = new Set(serviceData.cards.filter((card) => card.serviceId === 'parks').map((card) => card.id));
+
+function smokeParks(world: TerrainWorld): Array<{ x0: number; z0: number; x1: number; z1: number }> {
+  return world.services.filter((record) => record.daysLeft <= 0 && PARK_CARDS.has(record.cardId));
+}
+
 function pollutionKey(world: TerrainWorld, rain: boolean): string {
   const MOD = 1_000_000_007;
   let industry = 0;
@@ -1273,9 +1379,12 @@ function pollutionKey(world: TerrainWorld, rain: boolean): string {
   for (const tree of world.trees) {
     treeHash = (treeHash * 31 + Math.round(tree.x) * 3 + Math.round(tree.z) * 7) % MOD;
   }
+  const parks = smokeParks(world);
+  const parkHash = parks.reduce((hash, park) => (hash * 31 + park.x0 * 3 + park.z0 * 7 + park.x1) % MOD, parks.length);
   return [
     world.revision,
     world.utilityRevision,
+    parkHash,
     industry,
     industryHash,
     world.roadCells.size,
@@ -1339,7 +1448,7 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
   for (const building of world.buildings) {
     if (building.state !== 'built' || building.typeId !== 'industry') continue;
     const c = centre(building);
-    stamp(air, c.x, c.z, pollutionData.industryAir, pollutionData.air.decayMeters, pollutionData.air.decayMeters * 0.3);
+    stamp(air, c.x, c.z, pollutionData.industryAir, pollutionData.air.decayMeters, pollutionData.air.decayMeters * pollutionData.air.driftShare);
     stamp(ground, c.x, c.z, pollutionData.industryGround, pollutionData.ground.decayMeters);
   }
   for (const record of world.utilities) {
@@ -1347,7 +1456,7 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
     const card = CARD_BY_ID.get(record.cardId);
     if (!card) continue;
     const c = centre(record);
-    if (card.airPollution) stamp(air, c.x, c.z, card.airPollution, pollutionData.air.decayMeters, pollutionData.air.decayMeters * 0.3);
+    if (card.airPollution) stamp(air, c.x, c.z, card.airPollution, pollutionData.air.decayMeters, pollutionData.air.decayMeters * pollutionData.air.driftShare);
     if (card.groundPollution) stamp(ground, c.x, c.z, card.groundPollution, pollutionData.ground.decayMeters);
   }
 
@@ -1363,6 +1472,19 @@ function buildPollutionGrids(world: TerrainWorld, rain: boolean): PollutionState
       }
     }
   }
+
+  // The same 10 % beside a park or a tree the player put there (pollution.md: "a park beside a smoker"). It
+  // counts once however many stand together, or a row of 18-Coin trees would wipe out a coal plant. Until
+  // the 20k play-test only the trees the map came with counted.
+  const shaded = new Uint8Array(res * res);
+  const reach = pollutionData.air.treeReachMeters / cellMetersAt;
+  for (const park of smokeParks(world)) {
+    const [px, pz] = [((park.x0 + park.x1 + 1) / 2 / size) * res, ((park.z0 + park.z1 + 1) / 2 / size) * res];
+    for (let z = Math.max(0, Math.floor(pz - reach)); z <= Math.min(res - 1, Math.floor(pz + reach)); z += 1) {
+      for (let x = Math.max(0, Math.floor(px - reach)); x <= Math.min(res - 1, Math.floor(px + reach)); x += 1) shaded[z * res + x] = 1;
+    }
+  }
+  for (let index = 0; index < shaded.length; index += 1) if (shaded[index]) air[index] *= absorb;
 
   // Noise: every road cell stamps its own type's noise, then a light blur carries it out 120 m.
   const types = roadTypeByCell(world);
@@ -1573,7 +1695,7 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
     }
     if (!inside) continue;
     const state: UtilityState =
-      item.state === 'constructing' || item.state === 'waitingRoad' ? item.state : 'running';
+      item.state === 'constructing' || item.state === 'waitingRoad' || item.state === 'broken' ? item.state : 'running';
     const record: UtilityRecord = {
       id: typeof item.id === 'string' && item.id ? item.id : `u${world.nextUtilityId}`,
       cardId: card.id,
@@ -1590,6 +1712,11 @@ export function applySavedUtilities(world: TerrainWorld, saved: unknown): void {
       paid: Number.isFinite(Number(item.paid)) ? Number(item.paid) : 0,
       stored: Number.isFinite(Number(item.stored)) ? Number(item.stored) : 0,
     };
+    record.wear = Number.isFinite(Number(item.wear ?? NaN)) ? Math.max(0, Number(item.wear)) : oldSaveWear(record.id);
+    applySavedStore(item.store, record);
+    Object.assign(record, savedBuiltWith(item));
+    const work = savedWork(item.work);
+    if (work && state !== 'constructing') record.work = work;
     world.utilities.push(record);
     for (const cell of cells) world.addBuildingCell(cell.x, cell.z, record.nameKey, record.id);
     const number = Number(String(record.id).replace(/^u/, ''));

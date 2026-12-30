@@ -1,6 +1,295 @@
 # Decisions
 
-## 2026-12-28 — Seasons you can plan for (design approved, NOT built)
+## 2026-12-30 — Better look, step 4: roads (Claude Opus 5.6, unreviewed)
+
+Looks only: no lane, price, rule or save field changed. Numbers in `roads.json` `look`; all of them **owner to confirm**.
+- **Pavements** stand inside the road's own tiles, 14 cm high: 1 m on a street, 1.4 m on Main street and One-way, 1.5 m on an Avenue, 0.8 m beside parking bays, 0.75 m on Wide one-way, none on Motorway, Ramp and Walking street. The width is what the lanes leave free: a test checks that the widest vehicle (2.5 m) never touches one. People walk 0.5 m from the edge (0.75 before), on top of the pavement.
+- **Asphalt is one dark grey** with only a hint of the road type's colour (it was the type's own colour: green, brown, red). The other five surfaces keep their tints and get a pattern.
+- **Patterns are worked out by the graphics card**, no picture files; Low graphics has plain colours.
+- **Paint:** solid line between two directions of two lanes, white side lines on fast roads, stop lines at crossings (not at roundabouts), arrows on one-way streets. None of it on gravel and dirt; zebras stay on every surface (`junctions.md`).
+- **Medians** are grass with kerbs, stop before a crossing and a bend, and are left out where less than 9 m would remain.
+- **Street trees:** every 12 m on both pavements of the Tree-lined street, every 16 m on the Boulevard's median. Not saved, no effect on approval or noise.
+- **Lamps** moved to the back of the pavement (0.2 m from the edge, 0.6 before).
+
+## 2026-12-30 — The guide's first step counts what the player does
+
+"Look around" ticks on a drag of 6 pixels or more, a turn, a camera key, a pinch, a zoom or after Show me. The game moving the camera by itself never ticks it.
+On a low window a panel the player opens lies over the guide card; only the card's own "Hide the guide?" question lies over the panel.
+
+## 2026-12-29 — Better look, step 3: vehicles (Claude Opus 5.6, unreviewed)
+
+Owner's order: "better vehicles". The numbers and colours are ours: **owner to confirm**. They are in `traffic.json` → `vehicles.look`; shapes in `src/render/vehicleMesh.ts`, drawing in `src/render/vehicleFleet.ts`.
+
+| What | Choice | Why |
+|---|---|---|
+| Where the shapes come from | Built in our own code. No downloaded models, although free ones were suggested to the owner first | The credits say every shape is drawn by the game's own code, and only 0.01 MB of the first download is left |
+| Bodies | One for each of the 11 kinds, the city bus, the tour bus and the player's pickup. Before, four shapes were shared by all | A police car, a hearse and a sports car could not be told apart |
+| Sizes | Unchanged, except that the pickup is drawn as a pickup (6.6 m) inside the box of the truck it drives like | Traffic and driving rules read the sizes |
+| Fire engine | Red. The number in the data was a purple by mistake | A look fix |
+| Ambulance | A green first-aid sign, never a red cross | The red cross is an emblem protected by law |
+| Private cars | Twelve quieter paints, picked by the car's number | Real streets are mostly white, grey and dark |
+| Detail | Three levels by distance, sooner on Medium and Low; vehicles outside the picture are not drawn | `traffic.md` asks for 3 levels |
+| Cars in the car parks of shops, offices and industry | The same cars, left out beyond 900 m (600 Medium, 300 Low) | One look |
+| Cars that belong to the building models | The same bodies: car, patrol car, box truck, ambulance. School bus and fire engine models keep their own | One look |
+| Lamps | Headlamps and tail lamps glow at night, brake lamps when braking. Beacons shine but do not flash | Flashing needs the reduced motion rule, so it is left for later |
+| Cost | 1,000 vehicles and 3,000 parked cars: about 1.5 to 3.5 ms a frame, measured by themselves (High, the owner's M4) | A normal laptop has not been measured |
+
+## 2026-12-29 — Better look, step 2: trees, bushes and flowers (Claude Opus 5.6, unreviewed)
+
+Owner's order: "fuller trees with bushes and flowers". The numbers and colours are ours: **owner to confirm**. All in `nature.json`; drawn by `src/render/nature.ts`.
+
+| What | Choice | Why |
+|---|---|---|
+| Where trees stand | Unchanged | Trees count for pollution, noise and industry, and are saved. Only their look is new |
+| Kinds | Pine, broad and slim, a third each. Before, two thirds were pines | Leafy woods, from the `variant` every saved tree already has, so old cities change too |
+| Bushes, flowers, tufts | Worked out from the tile. Not saved, free, in nobody's way; gone under a road, a building or paint, back when the tile is free | A look must not become a rule |
+| Detail | All leaves close by, a simple crown further off, a speck far away; nearer limits on Medium and Low | Up to 16,000 trees on a map |
+| Sorting | Trees are sorted again only after the camera has moved 6 % of its distance or turned a little | Sorting on every frame cost more than drawing |
+| Garden trees, and the trees of simple parks | The same trees as in the woods. The Tree card is one tree now, not a green square with three | One look. Card pictures still show the old shapes |
+| Cost | About 1 to 1.5 ms a frame more with the camera moving over 15,770 trees (384 map, High, the owner's M4, other programs running) | A normal laptop has not been measured |
+
+## 2026-12-29 — Better look, step 1: light and ground (Claude Opus 5.6, unreviewed)
+
+The owner approved the step ("better light, corner shading, calmer grass, zone colours only with the Zones tool"). The numbers are ours: **owner to confirm**.
+
+| What | Choice | Why | Where to change it |
+|---|---|---|---|
+| Contrast | A gentle curve (0.45) and 10 % more colour by day, on every graphics setting; none at night | Black, middle grey and white stay as they were; the night must stay readable (play-test 20k) | `balance.json → light.look` |
+| Corner shading | Our own small effect in `sceneLook.ts`, not the 3D library's | The download had 3 KB left | same |
+| Who gets it | High only; it fades out between 450 and 700 m | It costs time on every frame. The automatic drop to a lower setting still guards slow computers | `quality.ts → cornerShade` |
+| Cost | 13.6 ms a frame against 10.0 before, at 2600 × 1600 on the owner's M4 with a street of 31 buildings | A normal laptop has not been measured | - |
+| Signs over buildings | Drawn after the shade | A wall behind a sign must not dirty it | `createSceneLook` |
+| Farmland and clay | A calmer `ground` colour on the map; lists and swatches keep `color` | The orange patches were louder than the city. Building cost and tree growth are unchanged | `terrain.json → ground` |
+| Zone colours | Only while the Zones panel is open or a zone brush is held. The pegs and marks of waiting plots stay | Over a finished street they hid gardens and pavements | `CityScene.tsx → syncZones` |
+
+## 2026-12-29 — Building the approved designs: choices made while the owner was away
+
+The owner asked for every part of `docs/prompts/build-approved-designs.md` without stopping, approved the specs written for it and lifted the
+hold on the builder teams, the cat and goat, and the surprises. Everything here is unreviewed.
+
+### Assumed, owner to confirm
+
+| Part | Question | What was chosen | Why | Where to change it |
+|---|---|---|---|---|
+| 1 | How is a midnight under 0.1 seconds reached? | Less work first (each street walk and the service cover are worked out once and shared), then one piece of the day on each screen update from 2,000 residents. The clock waits, about a quarter of a second. | The day comes out exactly the same: 19 days of four cities were compared with the old code. | `balance.json → performance.spreadNightFrom` |
+| 1 | Which computer counts as "normal"? | Only this Mac (Apple M4) could be measured, so a normal laptop and a phone are still open. | No other device was at hand. | - |
+| 1 | What does the automatic speed test check? | All sums of one midnight at 50,000 residents under 700 ms and the longest piece under 200 ms in the test runner; 55 frames a second, 100 ms and 5 seconds in the browser script. | The test runner is about half as fast as the game and shares the computer. | `perf-budgets.json → bigCity` |
+| 1 | The speed tests failed only beside 170 other test files. | `npm test` runs them after the others, alone. The limits are unchanged. | A speed test beside other work measures the other work. | `package.json` |
+| 1b | What does a service building held over the map say? | How many people (or pupils of its level) it would serve who have nobody now, and how many it would only take over. Their homes light up: strong yellow for new, pale for already served. | One number answers "is this a good spot". | `src/engine/whoServed.ts` |
+| 1b | Which reasons are given, and how many? | The main one first and at most one more, each with a button where the game can help: road, power, water, funding. | More than two is a wall of text. When the cause is not known, nothing is claimed. | `whoServed.ts`, texts `service.why.*` |
+| 1b | How often is it worked out? | Only when the pointer enters a new tile: 11 to 14 ms in a city of 50,000. | It must not slow the picture. | `GameScreen.tsx` |
+| 2 | Do months have 30 days or their real length? | Real length, no leap years. | The design says "18 February" for Day 49, and that is the real calendar. | `weather.json → monthDays` |
+| 2 | How often does it snow? | 3 or 4 spells of 2 to 4 days each winter; 5 or 6 on a cold map; never on a tropical one. | "A few times each winter", and enough to plan for. | `weather.json → snowSpells` |
+| 2 | How sure is the forecast? | Days 1 to 3 always come true. Day 4 is wrong 15 % and day 5 25 % of the time, and says "likely". | A promise must hold; "likely" must mean something. | `weather.json → forecast` |
+| 2 | Is there time to build a plant after the warning? | Yes. Every plant takes one day and the warning comes up to three days before, so no quicker way is suggested. | Checked in the data. | `power.json → constructionDays` |
+| 2 | What does each season ask for? | Spring: twice the rain. Summer: more clear days, no fog, 10 % more sun power and visitors. Autumn: twice the storms, three times the fog. Winter: snow, and 15 % less sun power. | Small enough never to ruin a city. | `weather.json → seasonWeights, seasonEffects` |
+| 2 | Is everyone's Daily Challenge weather the same? | Yes, it comes from the date. All other new cities differ. | A shared challenge must be fair. | `LoadingScreen.tsx` |
+| 2 | What does the calendar list as coming? | The next season, last loan payments, the day the cemeteries fill ("about"), a scenario deadline. | These are the dates the game really knows. | `src/engine/calendar.ts` |
+| 2 | What happens in skipped days? | Each day is worked out in turn; before, a skipped week rolled once. | The forecast must come true. One older test was changed to the new rule. | `src/engine/weather.ts` |
+| 3 | Missing police, clinics and cemeteries already cost approval through crime, illness and waiting bodies. Which counts? | The larger of the two, for each home, never both. | No double charge, and a safe town without police still hears it. | `cityNeeds.json → sharedWith` |
+| 3 | When is a need amber, when green? | Green from 60 % of the people reached; under 10 % it counts as missing; between them amber, which costs nothing. | One small clinic for a big town is not an answer, but a partial one is not punished. | `cityNeeds.json → missingBelow, metFrom` |
+| 3 | How fast does the loss grow from 1 to 4? | One point every 5 days, so 4 on day 25. | "Slowly". | `cityNeeds.json → daysPerPoint` |
+| 3 | Can the player say no? | "Stop asking" in the list: no more talk or reminders, the approval loss stays. | "The player may refuse." | `NeedsTab.tsx` |
+| 3 | Where is the list? | A third tab in the Approval card. | It is about approval, and it adds no button to a full bar. | `ApprovalPanel.tsx` |
+| 3 | The old cemetery reminder at 2,000 residents | Replaced by the cemetery need (asked from day 1, reminded from day 5). | Two reminders for one thing. | `cityWarnings.ts` |
+| 3 | Does low approval slow the Homes bar or moving in? | Moving in: how fast homes fill and how many start each night. The bar and its 10 % floor stay. | The bar says what people want; the pace says how many dare to come. | `buildings.ts` |
+| 3 | What is "almost nobody"? | 5 % of the normal speed. | Never fully stopped, so a city can recover. | `cityNeeds.json → growth` |
+| 3 | Which game is Casual? | The difficulty chosen in the wizard. A Tough city always uses the whole table. | Classic starts on Casual, so new players get the mild version. | `growthPace` |
+| 4 | How much more rubbish does a level make? | 5 % more for each person per level. | A level already adds half as many people, who bring their own rubbish. | `growingCare.json → rubbish` |
+| 4 | "A warning first, one trouble at a time" | The city counts days from 1,000 residents: tall buildings warned day 1, real day 6; rubbish warned day 11, real day 16. | Old big cities get the same time as new ones. | `growingCare.json` |
+| 4 | Fire spread: near station only, or anywhere a station reaches? | As today: no spread wherever a station reaches. "Near" only halves the risk. | Making it stricter would be harsher than today. | `fire.ts` |
+| 4 | How fast does a full plant wear, and what is full? | 1.5 times from 90 % use, 0.75 times below half. | Room to spare is worth building. | `wear.json → use` |
+| 4 | What does automatic repair cost? | 10 % more. | The suggestion in the design. | `wear.json → automaticExtra` |
+| 4 | Poor landfill | Takes in 25 % less a day, keeps its room. | Rubbish that is there cannot disappear. | `utilities.ts` |
+| 4 | Is 60 days too late to matter? | Kept at 60. A busy plant gets there in 40, about 20 minutes at 4x. | The approved number; change it after a play-test. | `wear.json → wornFrom` |
+| 4 | What may replace a plant? | The same kind, at least the same output and a higher price (gas after coal, treatment after an outfall). It costs only the difference, even for a broken one. | "For the difference in price." It can be cheaper than repairing a broken plant. | `wear.ts → replaceOptions` |
+| 4 | Two plants built the same day | Up to 10 % apart, and 6 days between two breakdowns. | "Never all at once." | `wear.json` |
+| 4 | What does Rebuild do now? | The same building goes up again, empty, at its old level. The button is on the ruin's own card. Before, only the plot was freed. | The design says "the same building". | `disasters.ts → buildAgain` |
+| 4 | Which city decisions are there? | 13 questions with 39 answers, from 500 residents. | Small stories of our own, each with a good and a bad side. | `decisions.json` |
+| 4 | A relaxed setting for decisions | Normal, Less often (12 to 14 days) or Never, on the card and in the messages panel. | Easy to find when it bothers you. | `decisions.json → everyDays` |
+| 4 | Which districts want something? | Only districts the player painted, from 200 residents. | Nobody is punished for not using districts. | `decisions.json → neighbourhoods` |
+| 5 | Which milestones bring a team? | 1,000, 4,000, 10,000 and 25,000 residents. | The four stages after the first village; with two yards that makes exactly 15. | `builders.json → milestones` |
+| 5 | How can a new player never get stuck? | Below 100 residents helpers from the next town build everything at once. | Nothing to explain in the first minutes. | `builders.json → helpersBelowResidents` |
+| 5 | Which small green places need no team? | Tree, field, pocket park, park, town square, playground. | The parks people walk into; filling an area with parks would block the line. | `builders.json → noTeamCards` |
+| 5 | Private builders and the older pace of zones | Only the private builders count (10 sites, 1 more for every 1,000 residents). Free sites fill over half a day. | The plan says never both. Homes still appear a few at a time. In a test with endless demand the city had 4,100 residents on day 30 and 10,000 on day 60. | `builders.json → privateSites` |
+| 5 | Builders' yard | Under Services with a tab of its own, 3 × 2 tiles, from 1,000 residents, needs a road. | No category goes over 5 cards. | `services.json → buildersYard` |
+| 5 | How long do extensions and repairs take? | A day; a repair 0.25, 0.5 or 1 day. The building goes on as before meanwhile. | "Repairs from part 4 use the teams", without a second punishment. | `builders.json → upgradeDays, repairDays` |
+| 5 | What goes first in line? | Repairs, plants being replaced, and rebuilt ruins. They may always be ordered, also with 10 waiting. | "Emergency repairs go first." | `builders.ts → urgent` |
+| 5 | Teams in older cities | On, with the teams they have earned. Sites already begun are finished without a team. | "Old cities load without stopping work already begun." The Builders panel can switch teams off. | `builders.ts → applySavedBuilders` |
+| 5 | Landmarks | Still stand at once; they become big projects in part 6. | One change instead of two. | part 6 |
+| 5 | Truck and small workers | Come with part 7, where they can be clicked. | They are drawn once, with their jokes. | part 7 |
+| 6 | Until when can the speed be chosen? | Until a quarter of the work is done. | The choice sits on the building's card, after placing; a second question before every click would slow building down. | `builders.json → speed.chooseUntil` |
+| 6 | How much is "+1 land value close by", and its limit? | Within 3 tiles, at most +3 on any spot. | The plan asks for a limit, like parks have. | `builders.json → careful` |
+| 6 | An addition: "build with care unless I choose otherwise" | A tick box in the Builders panel, off. | Saves a click for every building. | Builders panel |
+| 6 | How do stars count with two teams, and on big projects? | With two teams the better one's stars count. On a big project each star saves a thirtieth, so three teams with 3 stars save 30 %. | Otherwise two good teams would always hit the limit of a third. | `builders.ts → workRate` |
+| 6 | Three teams are not free at once | They come one by one and hold their place; work starts with the third. | Otherwise a busy city could never begin a landmark. | `builders.ts → syncBuilders` |
+| 6 | What does an unfinished landmark bring? | Nothing: no approval, land value, visitors or tour bus. | It is a building site. | `landmarks.ts → standing` |
+| 6 | Do all five landmarks count as big projects? | Yes, the small monument too. | The plan says "a landmark". It now needs 8 teams, so about 10,000 residents, or 1,000 with a yard. | `builders.json → project` |
+| 6 | "Day 1" in the top bar | Hidden between 901 and 1360 pixels width; it is in the date's tooltip. | With the date from part 2 the bar took two lines on a small laptop and covered the map's top edge. | `styles.css`, "The date and the calendar" |
+| 7 | Where do the figures and jokes live? | In their own part of the program (`src/fun/`), loaded after the start, with their own text file. | The first download stays small, and the cat, the goat and the surprises can use the same figures and speech bubbles. | `src/fun/` |
+| 7 | How often do things happen? | See `fun.json`: a tea break about once in 4 minutes at a site, an oops once in 6. | "Rare enough to stay funny." | `fun.json → crew` |
+| 7 | Which finished jobs unlock outfits? | 5, 15 and 40, all teams together. | The first after a few minutes, the last in a small town. | `builders.json → outfits` |
+| 7 | Also on Low graphics? | Yes. | Everything together is two drawing steps. | `CityScene.tsx` |
+| 8 | Do the show vehicles join the real traffic? | No. They drive real roads but do not queue, and nothing depends on them | The design says they must not change a rule | `src/fun/life.ts` |
+| 8 | How big must a site be for a crane? | 4 tiles or 3 floors | A crane over every small house would fill the map | `motion.json`, `life.crane` |
+| 8 | How long do animations last? | Building effects under 1 second; floating money 1.5 seconds so it can be read | "Short and calm" | `motion.json`, `life` |
+| 8 | What happens to lights without power? | Kept as it was: dark windows, no flicker | Fast flashing can harm people | `nightLights.ts` |
+| 8 | How often does a big city redraw buildings that finish by themselves? | At most every 2 seconds above 2,000 people; what you build shows at once | It cost a tenth of the frames since builders finish sites all day | `balance.json`, `performance.rebuildEveryMs` |
+| 9 | What do the cemetery's choices cost? | More ground: 2,500 for 15 spaces, at most 3 times. Another cemetery and a crematorium as before | Cheaper than a new one, but not for ever | `balance.json`, `deathcare` |
+| 9 | What happens to a cemetery from an older save that holds more than 20? | It gets 20 free spaces on top of what it holds | It must not complain the moment the city loads | `balance.json`, `deathcare.oldSaveSpare` |
+| 9 | Does a crematorium stop the warning? | Yes. It takes over when the cemeteries are full | Then nobody has to wait | `cityWarnings.ts` |
+| 9 | Power for snowy days: a building or an add-on? | An add-on on any power plant: 30 % of its price, gives up to 40 % of its output for about 48 hours, fills with spare power | The power tab already has its 5 buildings | `buildingIdeas.json`, `powerStore` |
+| 9 | Bigger classes: how much? | 30 % more places, every school year a third longer, 10 % of the school's price once, back for free | Cheap but slower, as designed | `buildingIdeas.json`, `biggerClasses` |
+| 9 | How do the other ideas appear? | As six new questions in "People ask you to decide", so never all at once, and only in their season or when it applies. No answer changes nothing but the usual small no | The design asks for "now and then, never all at once" | `decisions.json` |
+| 9 | Safety visits: which district? | The streets around the building most likely to burn, whether or not you painted a district | Many cities have no painted districts | `decisions.ts`, `placeFor` |
+| 9 | What does a full landfill become? | A town square on the same ground for 40 % of its price | Same size, 3 by 3 | `buildingIdeas.json`, `landfillPark` |
+| 9 | The texts of all questions load after the start | They moved out of the main language file, which has a 200 KB limit | The limit stays as it is | `src/fun/decisions.en.json` |
+| 9 | Built for current browsers only (es2022) | Yes: Safari 16.4 and newer, Chrome and Edge 94, Firefox 93 | A smaller download, the 0.80 MB limit stays | `vite.config.ts` |
+| 9 | A click on a small worker seen from far away | Goes to the building; the worker answers only when it is big enough on screen | On a phone the workers took the clicks meant for the site | `fun.json`, `clickMeters` |
+| 10 | Which 12 places does the album have? | Tree, water, park, roof, porch, bus shelter, fire station, library steps, school gate, shop window, chimney, power plant | The four from the plan and eight every growing city gets | `animals.json`, `cat.kinds` |
+| 10 | Easy first, harder later: how? | The first 3 finds: nearest to the city's middle, and the hint can show the place. Then hints only in words. After 8 finds a hint for half of the naps | No arrows or timers needed | `animals.json`, `cat` |
+| 10 | Shortest real time between two escapes | 15 minutes | At 4x a goat every 5 minutes would be a nuisance | `animals.json`, `goat.restSeconds` |
+| 10 | How rare is the secret? | 3 % of escapes | "Very rarely" | `animals.json`, `goat.secretChance` |
+| 10 | Where is the album? | A third tab, "Album", in the City panel. The first find opens it to ask for the name | No new button on the full bar | `CatAlbum.tsx` |
+| 10 | Can the goat's prize be undone? | No, like a quest's prize | It is a gift, not a purchase | `animals.ts` |
+| 10 | On "Quiet" | No hints, and no news about the goat | The plan asks for it | `GameScreen.tsx` |
+| 10 | Sinhala and Tamil texts are left out of the finished build | Yes. The files stay; they come back when those languages are offered | They cannot be chosen yet and cost every player 4 KB | `src/i18n/index.ts` |
+| 11 | How often is a joke told? | At most one a day, with 4 to 7 days between two; the one told least comes first | "Keep them rare" | `surprises.json`, `gapFrom`, `gapTo` |
+| 11 | What is the statue? | A free yard piece beside a road near the middle of the city: its card moves it, the bulldozer takes it away, both with undo. No land value | Moving, undo and saves work as for everything else | `surprises.ts`, `decor.json` |
+| 11 | Pigeon and cone together? | The cone is on the hat, the pigeon on the cone | The plan asked to decide | `src/fun/surprises.ts` |
+| 11 | When does the duck come? | From the second bench on, 40 % for each bench, at most every 120 days. The bench always comes too. "Send it back" on its card, or keep it | Rare, free, and never a fault | `surprises.json`, `duck` |
+| 11 | Which house moves? | Only a small house you placed yourself, to the free other side of its own street, at most every 60 days. It is an ordinary step: Undo puts it back. Not while a Redo is waiting | A grown house belongs to its zone, which must not change | `surprises.ts`, `houseMove` |
+| 11 | The rival and the door: "every year" | The first time soon after 1,000 and 500 residents, then every 365 days. Flat land has no door | A game year is long | `surprises.json` |
+| 11 | Upside-down day | 1 April. Only the headline line; warnings stay the right way up | They must stay readable | `surprises.json`, `upsideDown` |
+| 11 | When does the big one happen? | When Gary, the cone and the pigeon were each told 3 times, the rival ran once, and there is a roundabout and the statue. For 2 days | It needs the other jokes to have been seen | `surprises.json`, `big` |
+| 11 | A city without a roundabout or without the statue? | The big one waits, and nothing is said about it | Never explain the joke | `surprises.ts`, `bigReady` |
+| 11 | On "Quiet" | No jokes in the news; what stands on the map stays | As for the goat | `GameScreen.tsx` |
+| 11 | The map helper carries only what it uses; shader texts without their explanations | Yes, 6 KB smaller | The 0.80 MB limit stays | `vite.config.ts` |
+| Fair play | How many signs for homes in smoke? | One for each neighbourhood of 24 by 24 tiles, with the number of homes. A click opens the nearest of them. Before: one for each small group, about 60 in a town of 1,000 | They hid the town and the more important signs | `growingCare.json`, `smoke.pinTiles` |
+| 11 | From when may a house move? | From 500 residents, and only a home people live in | In a new city the only house moving looked like a fault | `surprises.json`, `house.residents` |
+| Fair play | Keys while the pause menu is open | Only Esc works. Esc also closes the Approval card first | Panels opened behind the menu | `GameScreen.tsx` |
+| Fair play | How often does a resting cat move? | 8 small steps a second | A city where nothing else moves was drawn at full speed for it, which costs battery | `fun.json`, `restSteps` |
+
+## 2026-12-29 — Notifications stand on their building: sign first, then words (spec approved 2026-12-29)
+
+Owner request: "Notifications should show top of the relevant building." The owner chose, out of three ways, a small sign that stays over the building
+and a short bubble that says what is wrong. Not chosen: the full message box over the roof (hides the town) and signs without words. City-wide news stays
+at the side. Spec: `docs/specs/building-signs.md`, approved with all four recommendations. For a building, the sign now stays and the words close by themselves: this
+replaces "serious warnings stay until closed or fixed" there. A new level and a finished landmark stage also get a short green bubble.
+
+Choices made while building it. **Assumed, owner to confirm:**
+- News of the day about one building (went downhill, stands empty, a plant broke, people left) goes to City talk instead of a pop-up, because the building's sign says it. If the sign part cannot be loaded, the old side messages come back.
+- "People left because they were ill" is an event, not a state. Its sign stays until somebody treats that home, and is gone after the city is loaded again.
+- Clicking an arrow only flies there; the words open on arrival if they were not read yet.
+- An arrow points to the nearest place out of view of each serious kind, also when another place of that kind is in view.
+- Words that a tool cuts off do not come back; the sign can be read again with the mouse or a finger.
+- When there is no room above a sign the words stand under it, over the building, until they close.
+
+Technical: the crash-report library is left out of the build while `release.json` has no key for it (`vite.config.ts`). It never ran without a key. This saved 24 KB and pays for the signs:
+0.78 of the approved 0.80 MB. **When the owner adds a key it comes back and the build is about 7 KB over the limit**, so 7 KB must be saved then, or the owner raises the limit. `playwright.config.ts` got the option `E2E_GPU=1` from the branch `living-map`.
+
+## 2026-12-29 — Rebuilding never waits for utilities, has its own builders, and all work is in one list (owner decisions)
+
+- **Owner rule: builders do not care whether power, water or sewage is available.** Homes painted with another density are rebuilt anyway. This replaces the rule of 2026-12-28
+  that rebuilding to a higher density waits while a utility is 85 % full. A finished home without power or water stays empty until it is supplied, as every building does. The home's card says what is nearly full.
+- **Owner approved: rebuilding has builders of its own.** Its sites no longer count against the private builders of the zones. Measured with 511 homes repainted: 89 empty plots started in 4 days, the same
+  as without a repaint; before, none. The pace of 10 % of the painted homes each night stays the only limit on rebuilding.
+- **Owner approved: a message says why rebuilding stopped.** Four reasons are left: homes demand under 20 %, a high-rise ban, growth paused by the player, no road to the new plot.
+- **Owner asked for all work in the Builders panel.** Three parts: Working now, Waiting, Stopped. Alike things share a row, "Show" goes from place to place, "See what to do" opens the right panel.
+  Assumed, owner to confirm: the three headings, one row for each zone type and density, and that a pause made by the player is listed but does not raise a new alarm.
+
+- **Owner approved: progress for zones; zone builders stay separate from the teams, so zones keep their speed.** Zone sites have the same filling ring as the teams' sites, homes that wait to be rebuilt an
+  hourglass, and the Builders panel a bar for each team and row, with "Begun: 40 of 120" for a repaint. "Private builders" are called "Zone builders" now.
+  Assumed, owner to confirm (`builders.json`, `zoneSigns`): one sign each from close by; from further away one for each 8 by 8 tiles (sites) or 16 by 16 tiles (waiting homes), with a number; always joined above 150.
+  The signs stay when the teams are switched off.
+
+## 2026-12-28 — Fixing the 20,000-resident play-test: choices made while the owner was away
+
+The owner answered all 18 questions of `docs/prompts/fix-play-test-20k.md` with "all recommended" and left every open number
+and detail to the builder. The answers themselves are approved. The table lists what the builder chose on top of them.
+
+### Assumed, owner to confirm
+
+| Group | What was chosen | Why | Where to change it |
+|---|---|---|---|
+| 1 | Services count residents only; schools count pupils of their own level. Each home takes one place per service, in the nearest building with room. | "Covered + not covered" now always equals the population. A second clinic beside a full one helps. | `src/engine/services.ts` |
+| 1 | Workers are not ill at work; crime is averaged over residents. | Same reason: a job is not a person. | `health.ts`, `crime.ts` |
+| 1 | A cemetery serves 10,000 people and a crematorium 30,000. Plots (3,000) and cremations (40 a day) are unchanged. | "Reach" and "plots" were one number for two things. 30,000 keeps the crematorium's old size against a cemetery. | `services.json`, `covers` |
+| 1 | 8 % of new adults arrive with schooling. Office demand is half a percent for each of them without an office job, at most 25 %. They take other work meanwhile. | A small office quarter early, and much more once a high school has pupils. | `balance.json`: `schooledNewcomerShare`, `offices.newcomerWeight`, `newcomerMax` |
+| 1 | A lasting problem (no power, no school place, jams) is a headline while it is true, with the number of this hour. Other news leaves after 12 game hours. | Old news was the most repeated complaint. | `balance.json`: `feed.tickerHours` |
+| 1 | A fall in approval names a cause only if one line lost at least 1 point that day. | The game must not guess. | `balance.json`: `approval.causeFallPoints` |
+| 1 | Free transit, Smoke detectors and Pet-friendly parks are switched on with the numbers of the approved policies spec. Free transit replaces the fare rule while it is on. | The systems they waited for exist. | `policies.json` |
+| 1 | The key P pauses. The menu opens from its button or Esc. | The list of keys already said so. | `keymap` |
+| 2 | Smoke is explained by source: each plant by name, factories in one 16-tile square together, loud roads and car fumes apart. The Approval card shows the 3 worst, with Show. | One list of 60 factories helps nobody. | `pollution.json`: `sourceBlockTiles` |
+| 2 | The Air layer has one fixed scale. Half of it is where people are fully annoyed. Light haze starts at 10 %, noticeable at 50 %, heavy at 100 %, worst at 200 % of that line. | It used to compare with the worst spot of the map, so a faint haze looked like heavy smog. | `pollution.json`: `air.bands` |
+| 2 | Smoke goes the moment its source goes; the game now says so, and that an unzoned factory works 7 more days and rain halves smoke. The rule itself did not change. | Findings 83, 108 and 114 came from not knowing this. | text `approval.smoke.clearing` |
+| 2 | A park or tree the player plants takes 10 % off nearby smoke, once per spot however many there are. | The approved pollution spec says so, but only trees that came with the map counted. Once, or a row of 18-Coin trees would erase a coal plant. | `pollution.json`: `treeAbsorbPercent`, `treeReachMeters` |
+| 2 | Illness keeps parts of a person per building and rounds only the totals. Only a building with at least half a person ill can lose people after 7 days without a clinic. | Rounding each small home gave 0 ill people in a street of 200, and halving would have rounded most illness away. | `health.ts` |
+| 2 | Out of work people are named in the Approval card, with the fact that they do not lower approval. | No approved rule links jobs to approval (finding 31). | text `approval.noJobs` |
+| 2 | A tip gain is small under 2 points, medium from 2, large from 5; under 0.3 there is no tip. A tip offers up to 3 ways, each with its good and bad side. | Taken from the size of real approval lines (up to 15). | `approvalTips.json` |
+| 2 | A finished tip stays for 3 game days and shows how much its own approval line really rose. Two finished tips on one line share it by size. This memory is not saved with the city. | Several things can change on one day, and crime and illness fall slowly. | `approvalTips.json`: `keepDays` |
+| 2 | Tips on a long drive use estimates: a wider road takes 15 % off, a bus line 10 %, jobs near homes 25 %. | Only the size word is shown, and the game cannot know the exact result. | `approvalTips.json`: `driveCut` |
+| 2 | The approval score is shown on phones too. | It was hidden there, so nobody on a phone could open the card. | `styles.css` |
+| 3 | The demand bars walk to their new place at 3 points a game hour (72 a day) and stand still while paused. The formula itself is unchanged, and plots grow by the bar the player sees. | One open job moved Homes by 6 points, so the bar jumped from 100 to 19 within hours (35, 65, 111). A slow bar can be planned by; a fast one cannot. | `balance.json → demand.pacePerHour` |
+| 3 | A road is called nearly full at 90 % of its cars an hour in clear weather, and again only after it has dropped below 75 %. Roads with fewer than 200 cars an hour are left out. | The jam that cost 12 approval in a day (93) was visible days before. Measured in clear weather so a shower does not cry wolf. | `traffic.json → warning` |
+| 3 | Tomorrow's weather is known a day ahead and always right. A warning comes only when tomorrow's power is too little; with enough power the player reads one short line. | Snow keeps its +10 % (question 10); the unfair part was that nobody said it was coming (120). | `src/engine/weather.ts → weatherTomorrow` |
+| 3 | What zoned land will want counts the empty plots one by one, and the stroke in hand as one plot per 5 tiles. | A close estimate before the click is worth more than an exact number after it (38). | `zones.json → zoneNeeds.tilesPerLot` |
+| 3 | Plants, dams and stations move one tile when that makes them touch a road; riverside plants up to two. A spot that already works never moves. | From the normal zoom one tile is too small to see (74). | `src/engine/placeSnap.ts` |
+| 3 | A slanted road, an L and a free line now join a road they end right beside. An end that stops up to 2 empty tiles short says so before and after building. | Only straight, arc and pencil roads joined before (96). | `roads.json → snap.looseEndTiles` |
+| 3 | A city of 2,000 without a cemetery is told so; closed, that reminder returns after 10 days, an urgent warning after 2. | The game never mentioned cemeteries up to 27,000 people (109). | `balance.json → deathcare.remindFromResidents`, `game.warningReturnDays` |
+| 3 | On a phone, a tool in hand leaves only money, speed and undo on the top bar and hides the guide; touching the map replaces the panel with a slim strip (Options, Done). | Found while playing: with a tool picked, the whole map was covered on a 375-pixel phone. | `src/styles.css` (last section), `src/ui/HandStrip.tsx` |
+| 3 | The notes inside the data files and the unused parts of the crash-report library are left out of the download. | The build had reached the approved 0.80 MB limit. It is 0.72 MB now and the limit is unchanged. | `vite.config.ts`, `src/release/sentryParts.ts` |
+| 4 | Rebuilding homes waits when homes demand is under 20 %, or (only when going denser) when power, water or sewage is at least 85 % full | The design said "low" and "nearly full" without numbers; 85 % is the number the supply warning already uses | `src/data/zones.json` → `rebuild`, `balance.json` → supply warning |
+| 4 | A zone stroke paints every tile that may be painted and says how many it left out; it is refused only when nothing fits | Finding 24 and 58. An older test expected one far corner to refuse the whole stroke; it now expects the valid part to be painted | `src/engine/zones.ts`, `rebuild.ts` |
+| 4 | Pop-ups: 6 s, long ones 10 s from 90 letters; 3 warnings on the map, 1 on a phone; fixed ones stay in the list for 24 game hours; money warning at 5 days of cash left; approval warning at a fall of 8 points | The design left the length and these limits to the builder | `src/data/messages.json` |
+| 4 | A bulldozer box always asks once when it touches a building, and leaves the roads unless the player ticks them. Power lines and protected buildings stay | Finding 112: a street was lost by a near miss. The safest default is to keep it | `src/engine/bulldoze.ts` |
+| 4 | After removing a building, a click that lands on a road asks once | The same finding. Road after road is still one click each | `GameScreen.tsx` → `bulldozeSingle` |
+| 4 | A new free city stands still until the first thing is built, or a speed is pressed | Finding 1. Looking around costs no time | `GameScreen.tsx` → `waitingRef` |
+| 4 | "Skip this step" is new; "Hide the guide" asks once and names Settings | Finding 4 | `TutorialCard.tsx` |
+| 4 | Centre keeps the height and the angle | Finding 30 | `CityScene.tsx` → `goHome` |
+| 4 | After a flick the map glides on for at most 0.6 of the way the hand moved | Finding 29: it went about 5.5 times as far | `balance.json` → `camera.glideShare` |
+| 4 | A road let go within 2 tiles of the bank ends on the bank; a bridge that stops further out is still allowed and says so before and after paying | Finding 59, without taking away bridges built in parts | `roads.json` → `snap.bankTiles` |
+| 4 | A road wider than one tile that is refused for want of room tries the lines one tile beside it, and the preview shows the one that fits | Finding 98 | `roads.json` → `snap.nudgeTiles` |
+| 4 | A bus stop snaps to a road 1 tile away; while making a line, a click within 3 tiles of a stop means that stop | Finding 53 | `transit.json` → `pick` |
+| 4 | Each panel has one fixed height; more text scrolls inside. A panel folded by hand stays folded until the page is closed | Findings 5, 6, 13, 27, 43, 54, 57, 61 | end of `src/styles.css`, `panelFold.ts` |
+| 5 | City bond: when it is smaller than the 300,000 loan it is still offered, with its real amount and the line "20 days of your income, now X a day. At most 1,000,000". Amounts are rounded down to 1,000. No income means no bond. | An honest small bond is cheaper than a loan, so hiding it would hurt the player. | `loans.json → bondRules` |
+| 5 | Homes tax moves approval by 2 points for each percent up to 14 %: +14 at 0 %, +4 at the default 5 %, 0 at 7 %, −14 at 14 %, −28 at 20 %, −45 at 30 %. | At one point for three times the money, low tax was never worth it (115). The default keeps its +4, so running cities do not jump. | `budget.json → taxes.approvalCurve` |
+| 5 | Tax on shops, offices and industry above the default costs 3 points of demand for each percent (homes keep 2). It no longer touches approval. | Work leaves sooner than families do, and it needs a price of its own. | `balance.json → demand.taxWeight` |
+| 5 | A card before placing promises only the normal tax and adds "more on good land". The home's own card shows the extra percent. | The game cannot promise land value that may change. | `budget.json → goodArea` |
+| 5 | New homes fill in 1 day (low), 2 days (medium), 4 days (high). | A tower brings as many people as ten houses; 4 days leave time to react at 4x. | `buildings.json → homesMoveInDays` |
+| 5 | Pause growth stops new buildings, level-ups and rebuilding in one district. What is already going up is finished and filled, and nobody leaves. | A pause that empties homes would punish the player for using it. | `districts.ts → setPauseGrowth` |
+| 5 | Waterworks: 200 thousand m3 (was 100) and 240 a day (was 200), same price. | 130 Coins a unit against 163 for the intake, and less upkeep a unit. | `water.json` |
+| 5 | Pocket park, park, town square and playground may stand up to 8 tiles from a street, over dry land. The walk counts towards their reach, and their power and water come from those streets. | 8 tiles reach the middle of a 16 x 16 block. | `services.json → walkIn`, `walkInTiles` |
+| 5 | A dam may cover water if one tile stays on dry land. In the river it is drawn at the water; on land every plant stands on its highest ground with a concrete foot. | Findings 55, 76 and 121 are one problem. | `power.json → inWater`, `src/render/plantBase.ts` |
+| 5 | A building reached by police, health care, a school and a park gets 21 more land value, on top of the +40 cap. Beside water the bonus is left out. | Street noise takes about 6 points everywhere, so 14 was not enough. Level 5 stays as hard as before. | `balance.json → landValue.wellServed` |
+| 5 | Road forecast: the busiest road is noted every midnight. The player is told when it stands at 50 % or more and will be full within 4 days at the pace of the last 3 days. It goes away once the road is 3 percent emptier. | Early enough to act, late enough to be true. | `traffic.json → warning.forecast` |
+| 5 | Every approval tip has at least two ways. A second way may be small (from 0.05 points) when the first is worth a tip. After a disaster at 0 % homes tax only waiting is left. | Part 1 of 131. | `approvalTips.json → minOption` |
+| 6 | Night has a sun strength of 1.25 (was 0.55) and a sky of 1.35 (was 0.62); wet asphalt is tinted light grey instead of dark. | Players build at night too; the picture must stay readable. | `balance.json`: `light` |
+| 6 | Served streets and served buildings share one green in the power, water and sewage layers; collected rubbish too. | Two greens and two yellows had the same word. Three states need three colours. | `layers.json`, `layers.ts` |
+| 6 | The high school uses the campus hall in grey brick; the medical centre, police station, fire station and primary school use the second colours of their model. | No new art was needed, and neighbours in a tab no longer look the same. | `cardModels.json`: `variants` |
+| 6 | New small model "Boiler House" for the 1x1 plots of high-density industry. Its look waits for your approval, like the other zone models. | The only 1x1 factory looked like a cottage. | `zoneModels.json`, `infillWork.ts` |
+| 7 | City talk has two numbers: a red round one for problems open now, and a blue square one for news not read yet. Opening the list clears the blue one only. New cards in the search button are green. | The two must not look alike. | `LeftRail.tsx`, `styles.css` |
+| 7 | On Quiet a resident speaks every 90 seconds and only to complain, with no thank-yous; every 30 on "To the point", every 15 on Chatty. Residents' posts do not count as unread. | Quiet stays about what is wrong, and the unread number would never rest. | `residents.json`: `seconds` |
+| 7 | 24 residents in three manners of speaking, with two lines for each of 18 topics and a thank-you for six kinds of fixed problems. A topic is said once in 24 game hours; after that the old post gets the new number of people and moves up. | Every line is true for the home it comes from. Lines and names are ours to change. | `residents.json`, `en.json`: `voices` |
+| 7 | Finished buildings, first levels, graduates, a repaid loan and a better credit rating go to the list only. Decline, empty buildings, illness, an empty treasury, a worse rating and lots that go back to unzoned still pop up. | Bad news needs an answer; good news can wait. | `GameScreen.tsx`: `smallNews`, `tellNews` |
+| 7 | Show steps through at most 20 places. | Nobody clicks through 200 homes. | `messages.json`: `placesToShow` |
+| 7 | On a phone the guide's card steps aside while a message shows. | It filled the screen, so no message was ever seen there during the tutorial. | `MessageStack.tsx` |
+| 7 | On a wide screen messages stand at the side, never over the middle 40 % of the map, and stay where they are until the pile is empty or something covers them. On a phone they stay at the top middle. | The player builds in the middle and "Show" puts its place there. A message that slid in under the mouse, or a pile that jumped, took the click (fair play-test). | `messages.json`: `middleFreeShare`, `middleFreeFromWidth` |
+| 7 | Weather and new seasons go to the news list only. Tomorrow's snow still pops up, since it can cost power. | Everyday weather asks nothing of the player. | `GameScreen.tsx` |
+| all | The game never lowers the graphics by itself while a mouse button or finger is held. | Lowering draws the map anew, and that silently lost the road or zone being dragged. | `pointerHeldRef` in `GameScreen.tsx` |
+| all | A drag that ends over a panel, or on a road that is already there, says so. | Silence looks like a broken game. | texts `toast.letGoOverPanel`, `road.preview.already` |
+| 4 | Every panel that puts a tool in your hand can be folded: Disasters, Districts, Landmarks, Surfaces, Terrain, Transport and Yard now too. | Closing a panel puts its tool away since finding 84, so without a fold a tall panel hid the ground the tool needs. | `FoldButton.tsx` |
+| 4 | A panel folded by hand opens whole when a message, a tip, the checklist or the guide sends you to it. | "Add water" opened a folded bar with nothing to pick (fair play-test). | `unfoldPanel` in `panelFold.ts` |
+| 7 | When no fire station can reach a fire, residents say so and name the cure. The same for a building that burned down. | "Engines are on their way" was untrue in a city without a fire station. | `engineReaches` in `fire.ts`, `feed-templates.json`: `noEngine` |
+| 7 | The same answer given twice comes in again, with its short movement. | A second refused road looked as if nothing had happened. | keys in `GameScreen.tsx`, message stack |
+| 7 | The guide's card makes room for messages on phones only. On a short laptop window it is wider, so its buttons fit in one row above the road panel. | On a wide screen the card is small and may be being read; the road panel covered "Hide the guide". | `MessageStack.tsx`, `.tutorial-card` in `styles.css` |
+| 5 | The money headline is what the treasury did: income less costs less loan payments. If only the loans made it a loss, it says so. | "3,868 more" stood there while the treasury fell by 145. | `dayHeadline` in `budget.ts`, `feed-templates.json`: `dailyLoanLoss` |
+| 3 | A zone type opens with its easiest density. Picking a type whose density in hand is still locked takes the densest one that is open. | With High in hand, Offices looked locked until 10,000 residents, though Low opens at 1,000. | `zoneTypeUnlock`, `openDensity` in `zones.ts` |
+| 4 | Another tab in the Parks panel moves the player to Services. | The other tabs did nothing there. | `chooseService` in `GameScreen.tsx` |
+| 7 | Messages keep their place while they are read, but look for it afresh when the window changes size. | They stayed a third of the way down after a phone was turned. | `MessageStack.tsx` |
+
+
+## 2026-12-28 — Seasons you can plan for (built 2026-12-29, unreviewed)
 
 Owner request: snow falls from time to time and there is no calendar. The game knows the month and season, and snow falls only in
 December, January and February, but the player sees only a day number. In the play-test the first snow (Day 49) left 31 buildings
@@ -37,7 +326,7 @@ different weather; the same city with the same weather after a reload; weather s
 - Skipping several days rolls the weather once today; a forecast that has been shown must still come true then.
 - The season effects in point 5 that do not exist yet need numbers approved by the owner.
 
-## 2026-12-28 — Smooth up to 50,000 residents (targets approved, NOT measured or built)
+## 2026-12-28 — Smooth up to 50,000 residents (built 2026-12-29, unreviewed)
 
 Owner request: the game must stay fast up to 50,000 residents. The present bar is 3,000 buildings and says nothing about residents.
 The play-test city reached 31,183 with no slowdown noted, but its speed was not measured. No code changed yet.
@@ -73,7 +362,7 @@ can then be about four times the work.
 - Which map the 5,000-building city stands on, and which computer and phone count as "normal".
 - The results of a day must not change when its work is split up or made faster. Compare a city day by day, before and after.
 
-## 2026-12-28 — Animations that tell you something (design approved, NOT built)
+## 2026-12-28 — Animations that tell you something (design approved, built 2026-12-29 as part 8)
 
 Owner request: improve the animations, and keep the numbers easy to change. The game already has walkers, cars, chimney smoke, sway,
 demolition dust and turning wind turbines. No code changed yet.
@@ -107,7 +396,7 @@ graphics and Reduced motion; loading a city must not replay them all; and the fr
 - Vehicles in group 2 are for show. They must not change when a fire is reached or how full a service is.
 - Check what `docs/specs/buildings.md` §6 already asks for and what of it is built, before adding anything.
 
-## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, NOT built)
+## 2026-12-28 — Each building gets its own idea, cemetery first (design approved, built 2026-12-29 as part 9)
 
 Owner idea: a cemetery has limited space, new space comes with time, and the player is told when it runs short. The owner asked for one
 idea of its own for every kind of building. No code changed yet.
@@ -151,7 +440,7 @@ a closed one, old saves with more than 20 used plots, save and load, and the 50-
 - Power storage was left out of version 1 (`power.md`). The owner has now chosen it, so that spec needs updating before it is built.
 - Power and school need their own full rules and numbers, approved by the owner, before they are built.
 
-## 2026-12-28 — City needs: people ask for the necessary buildings (design approved, NOT built)
+## 2026-12-28 — City needs: people ask for the necessary buildings (built 2026-12-29, unreviewed)
 
 Owner request, after play-test finding 109: a city of 27,000 had no cemetery, it cost 0.2 approval, and nothing had asked for one. No
 code changed yet.
@@ -188,7 +477,7 @@ again; one that exists but does not reach the homes; refusing for a long time; o
 - What makes a row amber: how much of the city has to be reached.
 - The cemetery card says 3,000 plots, which is also what it covers. Raising it changes how long it takes to fill.
 
-## 2026-12-28 — Low approval slows growth (design approved, NOT built)
+## 2026-12-28 — Low approval slows growth (built 2026-12-29, unreviewed)
 
 Owner request: past about 7,000 residents the game felt like only building and decorating. Partly a repair: `approval.md` §1 says
 approval "drives growth", but the homes demand sum in `population.ts` never reads it. No code changed yet.
@@ -219,7 +508,7 @@ recovers; the message and its link; save and load (the average must survive); an
 **For the builder to settle first:** whether it slows the homes demand bar or the moving-in itself, not both; and how "almost nobody"
 fits the approved 10 % floor on homes demand, which stays.
 
-## 2026-12-28 — A City bond that fits the city (design approved, NOT built)
+## 2026-12-28 — A City bond that fits the city (built 2026-12-28, unreviewed)
 
 Owner request, same reason. Play-test findings 66, 70 and 71: one click gave 1,000,000 Coins at 10,000 residents and ended every
 money decision, and up to three bonds could be open. No code changed yet.
@@ -245,7 +534,7 @@ and with three bonds; the daily payment; the badge with and without debt; Tough;
 
 **For the builder to settle first:** a small income could make the bond smaller than the 300,000 loan, so say what the card shows then.
 
-## 2026-12-28 — Utilities wear out: repair or replace (design approved, NOT built)
+## 2026-12-28 — Utilities wear out: repair or replace (built 2026-12-29, unreviewed)
 
 Owner request: when a utility fails, the player repairs or rebuilds it. Nothing in the utilities wears out today. No code changed yet.
 
@@ -280,7 +569,7 @@ saves, whose plants must not all be old at once; undo; save and load; Rebuild af
 and whether a landfill loses space or only daily intake when Poor. 60 days are about 2 real hours at 1x and 30 minutes at 4x, so
 the 52-day play-test city would have seen no wear at all. Check that this is not too late to matter.
 
-## 2026-12-28 — Growing cities need more care (design approved, NOT built)
+## 2026-12-28 — Growing cities need more care (built 2026-12-29, unreviewed)
 
 Owner request: smoke should make people ill, higher levels should raise fire risk and need more fire stations nearby, without making
 the game too hard. No code changed yet.
@@ -306,7 +595,7 @@ covered; nothing new below 1,000 residents; rubbish per level; and the 50-year c
 **For the builder to settle first:** how much more rubbish a level makes. A higher level already holds more people, who already make
 more, so check what a level adds today before adding to it. The present spread rule is in `fire.md` §2.
 
-## 2026-12-28 — Choices that make the player think (design approved, NOT built)
+## 2026-12-28 — Choices that make the player think (parts 1 and 3 built 2026-12-28, parts 2 and 4 built 2026-12-29, unreviewed)
 
 Owner request: players should have to think and pay attention, or the game is only clicking. Related: play-test finding 115 (low
 taxes are never worth it, so the trade is not felt). No code changed yet.
@@ -335,7 +624,7 @@ decision open; the relaxed setting; and the 50-year city test.
 **For the builder to settle first:** where small, medium and large begin; and the 3 days, which are about 6 real minutes at 1x but
 only 90 seconds at 4x, so an open decision must be hard to miss. Parts 2 and 4 need their own full specs before they are built.
 
-## 2026-12-28 — Health cover lowers illness (design approved, NOT built)
+## 2026-12-28 — Health cover lowers illness (built 2026-12-28, unreviewed)
 
 Owner decision, after play-test finding 124: hospitals never made anyone better. It replaces the Phase 6 decision "Treatment is
 coverage, not a cure". The approved spec already says clinics keep people healthy (`health.md` §1) and that treated people recover.
@@ -365,7 +654,7 @@ save and load, and the 50-year city test.
 
 **For the builder to settle first:** ill people are rounded per building, so half of a small number in a small home may not show.
 
-## 2026-12-28 — A "Raise your approval" list (design approved, NOT built)
+## 2026-12-28 — A "Raise your approval" list (built 2026-12-28, unreviewed)
 
 Owner request: put every recommendation for raising approval in one list, so players know what they can do. Today the Approval card
 has one fixed line per reason (`en.json`, `approval.fix`), whatever the city's real cause. No code changed yet.
@@ -395,7 +684,7 @@ the gain measured after doing it; a finished tip; a city with no complaints; and
 **For the builder to settle first:** how the gain is worked out (it should reuse the approval sum, not a second copy), and how a
 real gain is measured when several things change on the same day.
 
-## 2026-12-28 — Messages a player can keep up with (design approved, NOT built)
+## 2026-12-28 — Messages a player can keep up with (parts 1 and 3 built 2026-12-28, unreviewed; parts 2 and 4 NOT built)
 
 Owner request: there are too many notifications and they go too fast to read. Partly a repair: `city-info-feed.md` already asks
 for 20 seconds a card and for extra cards to wait their turn. Today a card's time runs on the game clock (about 5 seconds at 4x),
@@ -425,7 +714,7 @@ when fixed and one that returns, the unread number, the 1x setting, clicks besid
 
 **For the builder to settle first:** how long a pop-up's text must be to earn more than 6 seconds.
 
-### Addition, same day: one sorted panel, "City talk" (design approved, NOT built)
+### Addition, same day: one sorted panel, "City talk" (built 2026-12-28, unreviewed)
 
 Owner request: sort the messages well, show fixed problems as resolved, and make what residents say pleasant to read. It adds to
 the four parts above and changes none of them. The panel has three parts, in this order.
@@ -453,7 +742,7 @@ the day limit, the red number, posting pace at 1x and 4x and on each setting, fo
 **For the builder to settle first:** the unread number (part 4 above) and the red problem number must not look alike, and what
 Quiet does to resident posts, since `city-info-feed.md` says Quiet shows only warnings.
 
-## 2026-12-28 — Homes on better land pay more tax (design approved, NOT built)
+## 2026-12-28 — Homes on better land pay more tax (built 2026-12-28, unreviewed)
 
 Owner decision, after finding that buildings and decorations never let the city earn more per person. The approved specs already
 ask for it (`population-demand.md` §19, `land-value.md` §2), but `budget.ts` never reads the wealth band. No code changed yet.
@@ -479,7 +768,7 @@ other zones unchanged; and the 50-year city test, because every city earns a lit
 
 **For the builder to settle first:** what a building card promises before it is placed (`expectedEarnings` has no land value yet).
 
-## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (design approved, NOT built)
+## 2026-12-28 — Rezoning lived-in homes rebuilds them in place (built 2026-12-28, unreviewed)
 
 Owner decision, after having to bulldoze homes by hand to get a higher density. It replaces the 2026-11-16 rule
 ("wrong zone" is abandoned after 7 days) **only for homes painted with another homes density**. No code changed yet.
@@ -495,7 +784,7 @@ Owner decision, after having to bulldoze homes by hand to get a higher density. 
 
 - A marked home keeps its people, tax and services and shows "waiting to be rebuilt". It does not decline or get abandoned.
 - Before the click, the label gives the homes to rebuild, the people who will move out, and the room before and after.
-- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full.
+- Rebuilding waits, and the card says why, when homes demand is low or power, water or sewage is nearly full. (Changed 2026-12-29 by the owner: utilities never stop it.)
 - A new building that needs a bigger plot waits until the marked neighbours on that plot can go too.
 - Painting the old density back, or undo, frees every home that has not started.
 - Going denser, a home that already holds as many people as the new one would at level 1 is left alone.

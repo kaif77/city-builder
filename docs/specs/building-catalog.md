@@ -195,7 +195,7 @@ Five is tight for services; this picks one starter building per core service. Bi
 
 **Zone models (2026-12-28, PROPOSED, owner approval of the looks pending).** They grow on zones and have no card or price yet:
 `us-gable-cottage` 1×1, `us-lane-house` 1×2, `us-brick-rowhouse` 1×1, `us-corner-walkup` 1×1, `us-garden-apartments` 2×2, `us-street-shop` 1×1,
-`us-department-store` 2×2, `us-slim-office` 1×1, `us-glass-office` 2×2, `us-yard-workshop` 1×1, `us-parts-works` 2×2.
+`us-department-store` 2×2, `us-slim-office` 1×1, `us-glass-office` 2×2, `us-yard-workshop` 1×1, `us-parts-works` 2×2. Added 2026-12-28 (play-test 20k: 105): `us-boiler-house` 1×1, the small plots of heavy industry.
 
 REVIEW: Yard decor and surfaces are not in this list; the MVP uses a small fixed set (for example bench, mailbox, hydrant, picket fence, lamp) to be listed when Phase 13 starts.
 REVIEW: The water tank is both the look-test landmark and a utility here; keeping it as a utility is our recommendation, so the look test may later show the courthouse as the landmark instead.

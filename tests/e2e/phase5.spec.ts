@@ -116,7 +116,8 @@ test.describe('Phase 5 — the money close', () => {
 
     await page.getByTestId('tax-slider-homes').fill('20');
     await expect(page.getByTestId('tax-rate-homes')).toHaveText('20%');
-    await expect(page.getByTestId('tax-approval-homes')).toContainText('-14');
+    // Owner, 2026-12-28 (play-test 20k: 115): each tax step changes approval more, so 20 % costs 28 points.
+    await expect(page.getByTestId('tax-approval-homes')).toContainText('-28');
     await expect(page.getByTestId('tax-angry')).toBeVisible();
 
     // The panel has to fit a phone too.
@@ -166,6 +167,8 @@ test.describe('Phase 5 — the money close', () => {
 
     await page.keyboard.press('z');
     await page.getByTestId('zone-card-homes').click();
+    // The open panel stands over this part of the street: fold it away, as a player does.
+    await page.getByTestId('panel-fold').click();
     await drag(page, await cellPoint(page, row.x + 1, row.z + 1), await cellPoint(page, row.x + 4, row.z + 3));
     await page.keyboard.press('Escape');
 
@@ -182,11 +185,11 @@ test.describe('Phase 5 — the money close', () => {
     const title = await page.getByTestId('approval').getAttribute('title');
     expect(title ?? '').toContain('Sewage is not treated');
 
-    // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 14 − 10 + 3 land value).
+    // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 28 − 10 + 3 land value).
     await page.getByTestId('money').click();
     await page.getByTestId('budget-tab-taxes').click();
     await page.getByTestId('tax-slider-homes').fill('20');
-    await expect(page.getByTestId('approval-value')).toHaveText('29%');
+    await expect(page.getByTestId('approval-value')).toHaveText('15%');
     await expect(page.getByTestId('approval')).toHaveAttribute('title', /Taxes are too high/);
 
     await page.keyboard.press('m');
@@ -300,7 +303,7 @@ test.describe('Phase 5 — the money close', () => {
     await expect(page.getByTestId('policy-row-recycling')).toBeVisible();
     // A city of nobody cannot afford the population the policy needs.
     await expect(page.getByTestId('policy-locked-recycling')).toContainText('2000 residents');
-    await expect(page.getByTestId('policy-later-smokeDetectors')).toContainText('emergency services');
+    await expect(page.getByTestId('policy-effect-smokeDetectors')).toContainText('fewer fires');
     await expect(page.getByTestId('decree-ready-cleanupDay')).toContainText('Ready to use');
 
     // Cleanup Day is paid once, at the moment it is used.

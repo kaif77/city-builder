@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReading } from './messageTiming';
 import balance from '../data/balance.json';
 import { supplyNumber, type UtilityMeter } from '../engine/supplyInfo';
 
@@ -7,18 +7,14 @@ interface Props {
   meter: UtilityMeter;
   onBuild: () => void;
   onClose: () => void;
+  /** False while its reading time stands still: paused, or the mouse is over it. */
+  running?: boolean;
 }
 
 /** "Power is nearly full: 3.6 of 4 MW." Said before buildings go dark, with a button to the right cards. */
-export function SupplyNotice({ meter, onBuild, onClose }: Props) {
+export function SupplyNotice({ meter, onBuild, onClose, running = true }: Props) {
   const { t } = useTranslation();
-  // The parent redraws several times a second: the timer must not start again each time.
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const timer = window.setTimeout(() => close.current(), balance.game.nowOpenSeconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [meter.kind]);
+  useReading(meter.kind, balance.game.nowOpenSeconds, running, onClose);
   const over = meter.used > meter.made;
   const text = meter.weather ? (over ? 'weatherNow' : 'weather') : over ? 'full' : 'near';
   return (

@@ -1,6 +1,9 @@
 import balance from '../data/balance.json';
 import feedData from '../data/feed-templates.json';
 import personasData from '../data/personas.json';
+import type { FeedFacts } from './feedFacts';
+import type { Sentence } from './lotReason';
+import { loadVoices, type Voice } from './residents';
 import type { TerrainWorld } from './world';
 
 /**
@@ -75,7 +78,9 @@ export type FeedTrigger =
   // Phase 14: one post per badge earned (achievements.md §6).
   | 'achievement'
   // Phase 15A: the guide says one line as each tutorial step is done (tutorial.md §6).
-  | 'guideStep';
+  | 'guideStep'
+  // Play-test 20k (126): small news that goes straight to the list, without a pop-up.
+  | 'cityNews';
 
 export interface Persona {
   id: string;
@@ -140,6 +145,10 @@ export interface FeedPost {
   severity: Severity;
   textKey: string;
   vars: Record<string, string | number>;
+  /** Values that are text keys themselves, translated when the post is shown. */
+  names?: Record<string, string>;
+  /** A lasting problem that has ended since: the post stays in the history but is no headline any more. */
+  over?: boolean;
   likes: number;
   reposts: number;
   /** How many times the same template folded into this card (§21). Starts at 1. */
@@ -159,6 +168,8 @@ export interface FeedState {
   verbosity: Verbosity;
   /** A counter for post ids, so two posts in the same day never collide. */
   nextId: number;
+  /** What residents said lately (`residents.ts`), newest last. Missing in saves from before 2026-12-28. */
+  voices?: Voice[];
 }
 
 export function defaultFeed(): FeedState {
@@ -192,6 +203,7 @@ export interface FeedEvent {
   day: number;
   minute?: number;
   vars?: Record<string, string | number>;
+  names?: Record<string, string>;
   focus?: { x: number; z: number } | null;
 }
 
@@ -248,6 +260,7 @@ export function emitFeed(world: TerrainWorld, event: FeedEvent): FeedPost | null
     severity: template.severity,
     textKey: template.textKey,
     vars: { ...(event.vars ?? {}) },
+    ...(event.names ? { names: { ...event.names } } : {}),
     likes: template.likes,
     reposts: template.reposts,
     repeats: 1,
@@ -256,6 +269,25 @@ export function emitFeed(world: TerrainWorld, event: FeedEvent): FeedPost | null
   state.posts.push(post);
   if (state.posts.length > FEED.keep) state.posts.splice(0, state.posts.length - FEED.keep);
   state.lastDay[template.id] = event.day;
+  return post;
+}
+
+/**
+ * News that needs no pop-up goes straight to the list (126). The same news on the same day stays one card
+ * with the newest words. `always` is for a pop-up that found the line full: that one is kept on Quiet too.
+ */
+export function listNews(world: TerrainWorld, news: Sentence & { focus?: FeedPost['focus'] }, stamp: { day: number; minute: number }, always = false): FeedPost | null {
+  const template = TEMPLATE_BY_ID.get('cityNews')!;
+  const state = feedOf(world);
+  if (!always && !allows(state.verbosity, template.severity)) return null;
+  const words = { vars: { ...news.vars }, ...(news.names ? { names: { ...news.names } } : {}), focus: news.focus ?? null };
+  const today = state.posts.find((post) => post.templateId === template.id && post.textKey === news.key && post.day === stamp.day);
+  if (today) return Object.assign(today, words);
+  const { likes, reposts, severity } = template;
+  const post: FeedPost = { id: `${template.id}:${stamp.day}:${state.nextId}`, templateId: template.id, personaId: template.persona, ...stamp, severity, textKey: news.key, likes, reposts, repeats: 1, ...words };
+  state.nextId += 1;
+  state.posts.push(post);
+  if (state.posts.length > FEED.keep) state.posts.splice(0, state.posts.length - FEED.keep);
   return post;
 }
 
@@ -299,9 +331,66 @@ export function markFeedRead(world: TerrainWorld): number {
   return unread;
 }
 
-/** The newest headlines for the ticker, newest first. */
-export function tickerPosts(world: TerrainWorld): FeedPost[] {
-  return feedOf(world).posts.slice(-FEED.tickerLines).reverse();
+/** Post the lasting problems that are true today. The cooldowns decide which of them become a new card. */
+export function emitFacts(world: TerrainWorld, facts: FeedFacts, stamp: { day: number; minute: number }): void {
+  for (const [trigger, fact] of Object.entries(facts) as Array<[FeedTrigger, FeedFacts[FeedTrigger]]>) {
+    if (fact) emitFeed(world, { trigger, ...stamp, vars: fact.vars, names: fact.names });
+  }
+}
+
+/**
+ * Hold the newest post about each lasting problem against the city as it is now: its number is brought up
+ * to date, it is marked over when the problem has gone, and it comes back if the problem does. Returns true
+ * when something changed.
+ */
+export function refreshFeed(world: TerrainWorld, facts: FeedFacts): boolean {
+  let changed = false;
+  const seen = new Set<FeedTrigger>();
+  const posts = feedOf(world).posts;
+  for (let index = posts.length - 1; index >= 0; index -= 1) {
+    const post = posts[index];
+    const trigger = TEMPLATE_BY_ID.get(post.templateId)?.trigger;
+    if (!trigger || !(trigger in facts)) continue;
+    const fact = seen.has(trigger) ? null : facts[trigger];
+    seen.add(trigger);
+    if (!fact) {
+      if (!post.over) changed = true;
+      post.over = true;
+      continue;
+    }
+    const next = JSON.stringify([fact.vars, fact.names]);
+    if (post.over || JSON.stringify([post.vars, post.names]) !== next) changed = true;
+    post.over = false;
+    post.vars = { ...fact.vars };
+    if (fact.names) post.names = { ...fact.names };
+  }
+  return changed;
+}
+
+/** The triggers `refreshFeed` looks after: they stay headlines for as long as they are true. */
+const LASTING = new Set<FeedTrigger>([
+  'noPower', 'noWater', 'sewage', 'garbage', 'commute', 'unemployment', 'schooling', 'jam', 'disconnected',
+]);
+
+/**
+ * The headlines, newest first. A lasting problem is a headline while it is true; everything else (a day's
+ * books, a fire that is out, a badge) only for `tickerHours`, and one of each kind at a time.
+ */
+export function tickerPosts(world: TerrainWorld, now: { day: number; minute: number }): FeedPost[] {
+  const oldest = feedMinute(now.day, now.minute) - FEED.tickerHours * 60;
+  const seen = new Set<FeedTrigger>();
+  const lines: FeedPost[] = [];
+  const posts = feedOf(world).posts;
+  for (let index = posts.length - 1; index >= 0 && lines.length < FEED.tickerLines; index -= 1) {
+    const post = posts[index];
+    const trigger = TEMPLATE_BY_ID.get(post.templateId)?.trigger;
+    if (!trigger || trigger === 'cityNews' || post.over) continue;
+    if (!LASTING.has(trigger) && feedMinute(post.day, post.minute) < oldest) continue;
+    if (seen.has(trigger)) continue;
+    seen.add(trigger);
+    lines.push(post);
+  }
+  return lines;
 }
 
 export function setVerbosity(world: TerrainWorld, verbosity: Verbosity): Verbosity {
@@ -319,11 +408,12 @@ export type SavedFeed = FeedState;
 export function feedToSave(world: TerrainWorld): SavedFeed {
   const state = feedOf(world);
   return {
-    posts: state.posts.map((post) => ({ ...post, vars: { ...post.vars }, focus: post.focus ? { ...post.focus } : null })),
+    posts: state.posts.map((post) => ({ ...post, vars: { ...post.vars }, ...(post.names ? { names: { ...post.names } } : {}), focus: post.focus ? { ...post.focus } : null })),
     lastDay: { ...state.lastDay },
     lastReadId: state.lastReadId,
     verbosity: state.verbosity,
     nextId: state.nextId,
+    ...(state.voices?.length ? { voices: state.voices.map((item) => ({ ...item, place: { ...item.place }, focus: { ...item.focus } })) } : {}),
   };
 }
 
@@ -347,6 +437,12 @@ function loadPost(raw: unknown): FeedPost | null {
       if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) vars[key] = value;
     }
   }
+  const names: Record<string, string> = {};
+  if (entry.names && typeof entry.names === 'object') {
+    for (const [key, value] of Object.entries(entry.names as Record<string, unknown>)) {
+      if (typeof value === 'string') names[key] = value;
+    }
+  }
   const focus = entry.focus as { x?: unknown; z?: unknown } | null | undefined;
   const hasFocus = focus && Number.isFinite(Number(focus.x)) && Number.isFinite(Number(focus.z));
   return {
@@ -358,6 +454,8 @@ function loadPost(raw: unknown): FeedPost | null {
     severity: severity as Severity,
     textKey: entry.textKey,
     vars,
+    ...(Object.keys(names).length > 0 ? { names } : {}),
+    ...(entry.over === true ? { over: true } : {}),
     likes: Number.isFinite(Number(entry.likes)) ? Math.max(0, Math.floor(Number(entry.likes))) : 0,
     reposts: Number.isFinite(Number(entry.reposts)) ? Math.max(0, Math.floor(Number(entry.reposts))) : 0,
     repeats: Number.isFinite(Number(entry.repeats)) ? Math.max(1, Math.floor(Number(entry.repeats))) : 1,
@@ -389,6 +487,8 @@ export function applySavedFeed(world: TerrainWorld, raw: unknown): void {
   const nextId = Number(source.nextId);
   // Never reuse an id that a loaded post already holds.
   state.nextId = Number.isFinite(nextId) && nextId > 0 ? Math.floor(nextId) : state.posts.length + 1;
+  const voices = loadVoices(source.voices);
+  if (voices.length > 0) state.voices = voices;
   world.feed = state;
 }
 

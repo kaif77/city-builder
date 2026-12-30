@@ -25,6 +25,7 @@ describe('preferences', () => {
       reducedMotion: false,
       showFps: false,
       autoDropFps: true,
+      slowForWarnings: false,
     });
   });
 
@@ -43,6 +44,7 @@ describe('preferences', () => {
         reducedMotion: true,
         showFps: true,
         autoDropFps: false,
+        slowForWarnings: true,
       },
       storage,
     );
@@ -56,6 +58,7 @@ describe('preferences', () => {
       reducedMotion: true,
       showFps: true,
       autoDropFps: false,
+      slowForWarnings: true,
     });
   });
 

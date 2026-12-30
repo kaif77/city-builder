@@ -20,6 +20,7 @@ import { industryPlacementRefusal } from './industry';
 import { supplyWarning } from './utilities';
 import { hasFrontage, zoneValue } from './zones';
 import { buildRefusal } from './ladder';
+import { lineNote, lineRefusal } from './builders';
 import type { ModeId, TerrainWorld, TileCoord } from './world';
 import { redoCheck } from './redoCheck';
 
@@ -187,13 +188,15 @@ export function planPlacement(
   // free spot costs nothing so it is never refused.
   const refusal = free ? null : buildRefusal(world, options.money, price);
   if (refusal) return { ...plan, reasonKey: refusal, reasonVars: { cost: price } };
+  const line = lineRefusal(world, card.id);
+  if (line) return { ...plan, reasonKey: line.key, reasonVars: line.vars };
 
   // Allowed. A spot with no street is legal and simply waits (spec §3).
   const reached = tiles.some((cell) => hasFrontage(world, cell.x, cell.z));
   const warning = reached
     ? supplyWarning(world, { x0: rect.x0, z0: rect.z0, x1: rect.x1, z1: rect.z1, typeId: card.typeId, capacity })
     : { key: 'msg.place.noAccess' };
-  return { ...plan, allowed: true, warningKey: warning?.key, warningVars: warning?.vars };
+  return { ...plan, allowed: true, warningKey: warning?.key ?? lineNote(world, card.id), warningVars: warning?.vars };
 }
 
 /**

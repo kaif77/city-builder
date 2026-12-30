@@ -1,8 +1,11 @@
+import ideas from '../data/buildingIdeas.json';
+import { findByBuilding, findById } from './lookup';
 import balance from '../data/balance.json';
 import type { BuildingRecord } from './buildings';
 import {
   SERVICE_CARDS,
   cityCoverage,
+  placesOf,
   serviceCard,
   serviceCoverage,
   serviceSupplyCheck,
@@ -132,7 +135,7 @@ export function syncEducation(world: TerrainWorld, events?: EducationEvents): Ed
 
 /** A home record, made on demand for a test or a hook. */
 function recordOf(world: TerrainWorld, buildingId: string): EducationRecord | undefined {
-  return world.education.find((record) => record.buildingId === buildingId);
+  return findByBuilding(world.education, buildingId);
 }
 
 /**
@@ -191,14 +194,12 @@ function placesAt(world: TerrainWorld, level: number): CoveredPlace[] {
   for (const record of world.education) {
     const count = record.at[level] ?? 0;
     if (count <= 0) continue;
-    const building = world.buildings.find((item) => item.id === record.buildingId);
+    const building = findById(world.buildings, record.buildingId);
     if (!building) continue;
-    places.push({
-      id: record.buildingId,
-      people: count,
-      x: (building.x0 + building.x1 + 1) / 2 - 0.5,
-      z: (building.z0 + building.z1 + 1) / 2 - 0.5,
-    });
+    // The same place every other service uses, so its street is found from the whole footprint and the
+    // schools, the Education tab and the headline count the same pupils.
+    const place = placesOf(building, world);
+    if (place) places.push({ ...place, people: count });
   }
   return places;
 }
@@ -231,13 +232,8 @@ export function educationCoverage(world: TerrainWorld): EducationCoverage {
   }
   const libraryPlaces: CoveredPlace[] = [];
   for (const building of world.buildings) {
-    if (building.state !== 'built' || building.residents + building.jobs <= 0) continue;
-    libraryPlaces.push({
-      id: building.id,
-      people: building.residents + building.jobs,
-      x: (building.x0 + building.x1 + 1) / 2 - 0.5,
-      z: (building.z0 + building.z1 + 1) / 2 - 0.5,
-    });
+    const place = placesOf(building, world);
+    if (place) libraryPlaces.push(place);
   }
   const libraryRecords = libraries(world);
   const library =
@@ -264,9 +260,12 @@ export function advanceEducationDays(
 
   const coverage = educationCoverage(world);
   const speed = EDUCATION.library.speed;
+  const crowded = new Set(world.services.filter((item) => item.bigClasses).map((item) => item.id));
+  /** Bigger classes learn more slowly, unless a school with small ones has a place too. */
+  const pace = (level: number, home: string) => (crowded.size > 0 && (coverage.reports[level]?.coveredBy[home] ?? []).every((id) => crowded.has(id)) ? ideas.biggerClasses.speed : 1);
 
   for (const record of world.education) {
-    const building = world.buildings.find((item) => item.id === record.buildingId);
+    const building = findById(world.buildings, record.buildingId);
     if (!building) continue;
     const fast = coverage.library.has(record.buildingId) ? speed : 1;
     for (let level = 0; level < LEVEL_COUNT; level += 1) {
@@ -275,7 +274,7 @@ export function advanceEducationDays(
         continue;
       }
       // A pupil with no place at its own level does not move: it waits for a school (§4).
-      if (coverage.served[level].has(record.buildingId)) record.progress[level] += days * fast;
+      if (coverage.served[level].has(record.buildingId)) record.progress[level] += days * fast * pace(level, record.buildingId);
       const term = termDaysOf(level, world.meta.mode);
       if (record.progress[level] + 1e-9 < term) continue;
       const count = record.at[level];
@@ -386,7 +385,7 @@ export function educationReport(world: TerrainWorld): EducationReport {
   let enrolled = 0;
   const worst: EducationReport['worst'] = [];
   for (const record of world.education) {
-    const building = world.buildings.find((item) => item.id === record.buildingId);
+    const building = findById(world.buildings, record.buildingId);
     if (!building) continue;
     let missing = 0;
     for (let level = 0; level < LEVEL_COUNT; level += 1) {

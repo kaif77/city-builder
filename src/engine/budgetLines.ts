@@ -17,7 +17,7 @@ import type { TerrainWorld } from './world';
 export type BudgetLineId = TaxZone | 'buildings' | 'utilities' | 'roads' | 'services' | 'policies' | 'loans';
 
 /** Why something on the list brings in or costs nothing. */
-export type BudgetNote = 'empty' | 'abandoned' | 'building' | 'waitingRoad' | 'off';
+export type BudgetNote = 'empty' | 'abandoned' | 'building' | 'waitingRoad' | 'off' | 'broken';
 
 export interface BudgetSpot {
   id: string;
@@ -92,7 +92,7 @@ export function budgetLines(world: TerrainWorld): Record<BudgetLineId, BudgetLin
   const utilityShare = fundingShare(world.economy.funding, 'utilities');
   for (const record of world.utilities) {
     const running = record.state === 'running';
-    const note = running ? null : record.state === 'constructing' ? 'building' : 'waitingRoad';
+    const note = running ? null : record.state === 'constructing' ? 'building' : record.state === 'broken' ? 'broken' : 'waitingRoad';
     lines.add('utilities', record.nameKey, running ? (utilityCard(record.cardId)?.upkeep ?? 0) * utilityShare : 0, note, middle(record));
   }
   const roadShare = fundingShare(world.economy.funding, 'roads');

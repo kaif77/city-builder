@@ -1,4 +1,5 @@
 {
+  "_note": "The waterworks (play-test 20k: 62) costs less per thousand m3 than the starter intake, to build and to run, or its unlock would be no reward.",
   "constructionDays": 1,
   "cards": [
     {
@@ -50,8 +51,8 @@
       "w": 4,
       "d": 3,
       "cost": 26000,
-      "output": 100,
-      "upkeep": 200,
+      "output": 200,
+      "upkeep": 240,
       "radiusTiles": 24,
       "unlockResidents": 6000,
       "needs": "water",

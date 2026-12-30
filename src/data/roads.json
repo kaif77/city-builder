@@ -2,7 +2,7 @@
   "_note": "Road rules and numbers (spec roads.md aspect 19, owner-approved 2026-11-13). widthCells and the slope multipliers are PROPOSED (decisions Q1 / R-05) until the owner sees them in play. Bridge, viaduct and tunnel rows arrive with step 2.4. Each type has a tile icon object (surface, marks) and, in the Streets tab, a group; both are PROPOSED panel data (road-panel-ui-prep.md). treeClearCost (coins per tree cut for a road) and each type's upgradeRank (which road is 'better' when one is drawn over another; follows junctions.md right-of-way order) are PROPOSED owner rules of 2026-11-14.",
   "cellMeters": 8,
   "snap": {
-    "endMeters": 6,
+    "looseEndTiles": 2, "bankTiles": 2, "nudgeTiles": 1, "endMeters": 6,
     "angleStepDeg": 15
   },
   "minLengthMeters": 8,
@@ -65,7 +65,7 @@
     "extraRadiusMeters": 2.5
   },
   "surfaces": [
-    { "id": "asphalt", "nameKey": "road.surface.asphalt", "color": "#6f7378", "mix": 0 },
+    { "id": "asphalt", "nameKey": "road.surface.asphalt", "color": "#56595e", "mix": 0.92 },
     { "id": "setts", "nameKey": "road.surface.setts", "color": "#8b8a82", "mix": 0.6 },
     { "id": "brick", "nameKey": "road.surface.brick", "color": "#9c6a52", "mix": 0.55 },
     { "id": "cobbles", "nameKey": "road.surface.cobbles", "color": "#7c7a72", "mix": 0.5 },
@@ -78,7 +78,7 @@
       "spacingMeters": 24,
       "sides": "both",
       "staggered": true,
-      "offsetMeters": 0.6,
+      "offsetMeters": 0.2,
       "heightMeters": 5.6,
       "postMeters": 0.24,
       "armMeters": 1.4,
@@ -91,10 +91,24 @@
     "kerb": {
       "widthMeters": 0.4,
       "heightMeters": 0.14,
-      "color": "#cfc9b8"
+      "color": "#c4c1b8"
+    },
+    "pavement": {
+      "_note": "Raised pavements inside a road's own tiles (better look, step 4, 2026-12-29; numbers PROPOSED). Metres from the edge of the road, kerbstone included; 0 = none. They keep clear of the lanes: the widest vehicle (2.5 m) still fits beside them.",
+      "widthMeters": 1,
+      "byType": { "oneWay1": 1.4, "oneWay2": 0.75, "curbParking": 0.8, "mainStreet": 1.4, "avenue": 1.5, "highway": 0, "ramp": 0, "pedestrian": 0 }
+    },
+    "median": { "color": "#7d9a58", "rimMeters": 0.18 },
+    "stopLine": { "gapMeters": 0.5, "widthMeters": 0.35 },
+    "arrow": { "spacingMeters": 24, "lengthMeters": 3, "widthMeters": 0.9 },
+    "streetTrees": {
+      "_note": "types: how many metres apart, and whether they stand on the pavement or on the grass in the middle. Looks only: nothing is saved and no rule reads them.",
+      "types": { "curbTrees": { "spacingMeters": 12, "place": "pavement" }, "boulevard": { "spacingMeters": 16, "place": "median" } },
+      "size": 0.52,
+      "lampClearMeters": 2.5
     },
     "markings": {
-      "color": "#d9d2bb",
+      "color": "#e4e1d6",
       "widthMeters": 0.16,
       "edgeWidthMeters": 0.22,
       "edgeInsetMeters": 0.5,
