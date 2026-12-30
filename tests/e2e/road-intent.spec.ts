@@ -173,6 +173,37 @@ test.describe('the road a player means', () => {
     expect(near([14, 6])).toBe(true);
   });
 
+  test('the bulldozer takes one tile of a curve, whichever way it was drawn', async ({ page }) => {
+    const { at, state } = await ready(page);
+    await page.evaluate(() => (window as unknown as Hook).__terraRoad.setShape('curve'));
+    const curves = [[6, 1], [14, -1]];
+    for (const [row, way] of curves) {
+      const points = await Promise.all(Array.from({ length: 25 }, (_, i) => at([10 - way * 7 + (way * 14 * i) / 24, row + 4 * Math.sin((i / 24) * Math.PI)])));
+      await page.mouse.move(points[0].x, points[0].y);
+      await page.mouse.down();
+      for (const point of points) await page.mouse.move(point.x, point.y);
+      await page.mouse.up();
+    }
+    let drawn = (await state()).cells;
+    expect(drawn.length).toBeGreaterThan(30);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('b');
+    // Near the end where the curve began: the piece that was left used to swing round into a ring.
+    for (const [row, way] of curves) {
+      const spot = [10 - way * 5, row + 2];
+      const [x, z] = drawn.map((cell) => cell.split(',').map(Number)).sort((p, q) => Math.hypot(p[0] - spot[0], p[1] - spot[1]) - Math.hypot(q[0] - spot[0], q[1] - spot[1]))[0];
+      const tile = await at([x, z]);
+      await page.mouse.move(tile.x, tile.y);
+      await page.mouse.click(tile.x, tile.y);
+      await expect.poll(async () => (await state()).cells.includes(`${x},${z}`)).toBe(false);
+      const left = (await state()).cells;
+      expect(left.filter((cell) => !drawn.includes(cell))).toEqual([]);
+      expect(left.length).toBeGreaterThan(drawn.length - 6);
+      drawn = left;
+    }
+  });
+
   test('a second finger, or a touch the phone takes away, builds and charges nothing', async ({ page }) => {
     const { at, state } = await ready(page);
     const before = await state();

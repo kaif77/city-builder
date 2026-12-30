@@ -2896,45 +2896,13 @@ export interface RoadBulldozePlan {
   change: RoadChange | null;
 }
 
-/** A point a fraction of the way along an edge, following its curve when it has one. */
-function edgePointAt(edge: RoadEdge, from: RoadNode, to: RoadNode, fraction: number): Pt {
-  if (!edge.curve) {
-    return { x: from.x + (to.x - from.x) * fraction, z: from.z + (to.z - from.z) * fraction };
-  }
-  const path = centrePath(from, to, { x: edge.curve.cx, z: edge.curve.cz }, 1);
-  if (path.length < 2) return { x: from.x, z: from.z };
-  let total = 0;
-  for (let i = 1; i < path.length; i += 1) total += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
-  let wanted = total * Math.max(0, Math.min(1, fraction));
-  for (let i = 1; i < path.length; i += 1) {
-    const step = Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
-    if (wanted <= step) {
-      const t = step === 0 ? 0 : wanted / step;
-      return { x: path[i - 1].x + (path[i].x - path[i - 1].x) * t, z: path[i - 1].z + (path[i].z - path[i - 1].z) * t };
-    }
-    wanted -= step;
-  }
-  const last = path[path.length - 1];
-  return { x: last.x, z: last.z };
-}
 
-/** Where a cell sits along an edge's straight direction, in metres (both ends clamped to the edge). */
-function cellSpanAlong(from: RoadNode, ux: number, uz: number, length: number, cell: TileCoord): [number, number] {
-  const x0 = cell.x * CELL_METERS;
-  const z0 = cell.z * CELL_METERS;
-  let low = Infinity;
-  let high = -Infinity;
-  for (const corner of [
-    { x: x0, z: z0 },
-    { x: x0 + CELL_METERS, z: z0 },
-    { x: x0 + CELL_METERS, z: z0 + CELL_METERS },
-    { x: x0, z: z0 + CELL_METERS },
-  ]) {
-    const along = (corner.x - from.x) * ux + (corner.z - from.z) * uz;
-    low = Math.min(low, along);
-    high = Math.max(high, along);
-  }
-  return [Math.max(0, Math.min(length, low)), Math.max(0, Math.min(length, high))];
+
+
+
+/** Nothing goes, and why. */
+function noRemoval(tiles: TileCoord[], reasonKey: string, reasonVars?: Record<string, string | number>): RoadBulldozePlan {
+  return { allowed: false, reasonKey, reasonVars, tiles, typeId: null, value: 0, refund: 0, tileCount: 0, roundaboutRefund: 0, roundaboutRemoved: false, change: null };
 }
 
 /**
@@ -2949,19 +2917,7 @@ function planRoadRemoval(
   tiles: TileCoord[],
   options: RoadBulldozeOptions,
 ): RoadBulldozePlan {
-  const none = (reasonKey: string, reasonVars?: Record<string, string | number>): RoadBulldozePlan => ({
-    allowed: false,
-    reasonKey,
-    reasonVars,
-    tiles,
-    typeId: null,
-    value: 0,
-    refund: 0,
-    tileCount: 0,
-    roundaboutRefund: 0,
-    roundaboutRemoved: false,
-    change: null,
-  });
+  const none = (reasonKey: string, reasonVars?: Record<string, string | number>) => noRemoval(tiles, reasonKey, reasonVars);
 
   // A roundabout is a junction record, not road cells: its centre tile may hold no edge at all, so
   // a box over the middle must still remove it — and refund its own price (C-2.5). The roads that
@@ -2995,6 +2951,9 @@ function planRoadRemoval(
   const addEdges: RoadEdge[] = [];
   const addNodes: RoadNode[] = [];
   const touched = new Set<string>();
+  const cuts: Array<{ edge: RoadEdge; from: RoadNode; to: RoadNode; type: RoadType; meters: number }> = [];
+  /** Pieces that keep one of the road's own ends and stop at the cut. */
+  const stubs: Array<{ piece: RoadEdge; cut: (typeof cuts)[number]; nodeId: string; meters: number }> = [];
   let value = 0;
   let refund = 0;
   let typeId: string | null = null;
@@ -3017,21 +2976,40 @@ function planRoadRemoval(
     const to = world.roads.nodes.get(edge.to);
     const type = roadType(edge.typeId);
     if (!from || !to || !type) continue;
-    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    const line: RoadLine = { a: from, b: to, mid: edge.curve ? { x: edge.curve.cx, z: edge.curve.cz } : null };
+    const length = lineLength(line);
     if (length < 0.01) continue;
-    const ux = (to.x - from.x) / length;
-    const uz = (to.z - from.z) / length;
 
     // Every cell this edge claims that is going, as a span along the edge. One tile is one span; a
     // box may cover several, and two roads sharing a cell each get their own cut.
+    /** The stretch over one tile, in metres along the road, measured the way the road runs where it passes the tile. */
+    const spanOf = (index: number) => {
+      const cell = world.cellFromIndex(index);
+      const middle = { x: (cell.x + 0.5) * CELL_METERS, z: (cell.z + 0.5) * CELL_METERS };
+      const near = nearestOnLine(line, middle);
+      const way = directionAlong(line, near.t);
+      const along = near.t * length + (middle.x - near.x) * way.x + (middle.z - near.z) * way.z;
+      const half = ((Math.abs(way.x) + Math.abs(way.z)) * CELL_METERS) / 2;
+      return [along - half, along + half].map((meters) => Math.max(0, Math.min(length, meters)));
+    };
     const spans: Array<[number, number]> = [];
     for (const index of edge.cells) {
       if (!removeCells.has(index) || roundaboutCells.has(index)) continue;
-      const cell = world.cellFromIndex(index);
-      const [low, high] = cellSpanAlong(from, ux, uz, length, cell);
+      const [low, high] = spanOf(index);
       if (high - low > 0.01) spans.push([low, high]);
     }
-    if (spans.length === 0) continue;
+    if (spans.length === 0) {
+      // A wide road reaches a little past its own end: such a tile goes, and the road keeps its length.
+      const cells = edge.cells.filter((cell) => !removeCells.has(cell) || roundaboutCells.has(cell));
+      if (cells.length === edge.cells.length || cells.length === 0) continue;
+      removeEdges.push(edge);
+      addEdges.push({ ...edge, id: world.roads.newEdgeId(), cells });
+      if (type.costPerTile > bestCost) {
+        bestCost = type.costPerTile;
+        typeId = type.id;
+      }
+      continue;
+    }
     spans.sort((a, b) => a[0] - b[0]);
     const merged: Array<[number, number]> = [];
     for (const span of spans) {
@@ -3040,12 +3018,8 @@ function planRoadRemoval(
       else merged.push([span[0], span[1]]);
     }
 
-    // Money: the stretches that go, at this type's price, back at the road refund rate.
-    const removedMeters = merged.reduce((sum, span) => sum + (span[1] - span[0]), 0);
-    const grade = gradeAlong(world, from.x, from.z, to.x, to.z);
-    const price = wholeCoins(rawPrice(world, type, removedMeters, grade, [tiles[0]], options.mode));
-    value += price;
-    refund += options.mode === 'sandbox' ? 0 : refundAmount(price, 'road', { sameDay: edge.builtDay === options.day });
+    const cut = { edge, from, to, type, meters: merged.reduce((sum, span) => sum + (span[1] - span[0]), 0) };
+    cuts.push(cut);
     if (type.costPerTile > bestCost) {
       bestCost = type.costPerTile;
       typeId = type.id;
@@ -3065,9 +3039,9 @@ function planRoadRemoval(
     if (length - cursor > BULLDOZE_MIN_PIECE_METERS) keep.push([(cursor + BULLDOZE_CUT_PAD_METERS) / length, 1]);
     for (const [fa, fb] of keep) {
       if (fb <= fa) continue;
-      const a = fa === 0 ? from : makeNode(edgePointAt(edge, from, to, fa));
-      const b = fb === 1 ? to : makeNode(edgePointAt(edge, from, to, fb));
-      const mid = edge.curve ? edgePointAt(edge, from, to, (fa + fb) / 2) : null;
+      const a = fa === 0 ? from : makeNode(pointAlong(line, fa));
+      const b = fb === 1 ? to : makeNode(pointAlong(line, fb));
+      const mid = stretchMid(line, fa, fb);
       const levels =
         edge.levels.length >= 2
           ? [
@@ -3076,10 +3050,38 @@ function planRoadRemoval(
             ]
           : null;
       const piece = buildEdge(world, world.roads.newEdgeId(), a, b, type, options.day, edge, mid, levels ? { levels } : undefined);
-      // A curve may bend back over a tile that is going; it must not claim it again.
-      piece.cells = piece.cells.filter((cell) => !removeCells.has(cell));
+      // The piece keeps the tiles the road had along it, never one that is going and never a new one.
+      const drawn = new Set(piece.cells);
+      piece.cells = edge.cells.filter((cell) => {
+        if (removeCells.has(cell)) return false;
+        const [low, high] = spanOf(cell);
+        const along = (low + high) / 2;
+        return drawn.has(cell) || (along >= fa * length && along <= fb * length);
+      });
       addEdges.push(piece);
+      if (!edge.structure && (fa === 0) !== (fb === 1)) stubs.push({ piece, cut, nodeId: fa === 0 ? edge.from : edge.to, meters: (fb - fa) * length });
     }
+  }
+
+  // A piece that is left only inside another road of its own junction is no road a player can see: it goes as well.
+  const cutIds = new Set(removeEdges.map((edge) => edge.id));
+  for (const { piece, cut, nodeId, meters } of stubs) {
+    const covered = new Set<number>();
+    for (const other of [...world.roads.edgesAtNode(nodeId).filter((item) => !cutIds.has(item.id)), ...addEdges]) {
+      if (other !== piece && !other.structure && (other.from === nodeId || other.to === nodeId)) for (const cell of other.cells) covered.add(cell);
+    }
+    if (!piece.cells.every((cell) => covered.has(cell))) continue;
+    addEdges.splice(addEdges.indexOf(piece), 1);
+    const loose = addNodes.findIndex((node) => node.id === (piece.from === nodeId ? piece.to : piece.from));
+    if (loose >= 0) addNodes.splice(loose, 1);
+    cut.meters += meters;
+  }
+
+  // Money: the stretches that go, at this type's price, back at the road refund rate.
+  for (const { edge, from, to, type, meters } of cuts) {
+    const price = wholeCoins(rawPrice(world, type, meters, gradeAlong(world, from.x, from.z, to.x, to.z), [tiles[0]], options.mode));
+    value += price;
+    refund += options.mode === 'sandbox' ? 0 : refundAmount(price, 'road', { sameDay: edge.builtDay === options.day });
   }
 
   // Nodes left with no road at all go too (a junction record on one is pruned by the graph).
@@ -3141,18 +3143,7 @@ function planRoadRemoval(
  */
 export function planRoadBulldoze(world: TerrainWorld, tile: TileCoord, options: RoadBulldozeOptions): RoadBulldozePlan {
   if (!world.inBounds(tile.x, tile.z)) {
-    return {
-      allowed: false,
-      reasonKey: 'msg.place.outOfBounds',
-      tiles: [{ x: tile.x, z: tile.z }],
-      typeId: null,
-      value: 0,
-      refund: 0,
-      tileCount: 0,
-      roundaboutRefund: 0,
-      roundaboutRemoved: false,
-      change: null,
-    };
+    return noRemoval([{ x: tile.x, z: tile.z }], 'msg.place.outOfBounds');
   }
   return planRoadRemoval(world, new Set([world.cellIndex(tile.x, tile.z)]), [{ x: tile.x, z: tile.z }], options);
 }
@@ -3169,19 +3160,7 @@ export function planRoadBulldozeBox(world: TerrainWorld, box: TileBox, options: 
   const maxZ = Math.max(box.minZ, box.maxZ);
   const tiles: TileCoord[] = [];
   for (let z = minZ; z <= maxZ; z += 1) for (let x = minX; x <= maxX; x += 1) tiles.push({ x, z });
-  const none = (reasonKey: string, reasonVars?: Record<string, string | number>): RoadBulldozePlan => ({
-    allowed: false,
-    reasonKey,
-    reasonVars,
-    tiles,
-    typeId: null,
-    value: 0,
-    refund: 0,
-    tileCount: 0,
-    roundaboutRefund: 0,
-    roundaboutRemoved: false,
-    change: null,
-  });
+  const none = (reasonKey: string, reasonVars?: Record<string, string | number>) => noRemoval(tiles, reasonKey, reasonVars);
   if (minX < 0 || minZ < 0 || maxX >= world.size || maxZ >= world.size) return none('msg.place.outOfBounds');
   for (const tile of tiles) {
     const occupant = world.occupantAt(tile.x, tile.z);
