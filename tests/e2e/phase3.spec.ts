@@ -469,8 +469,9 @@ test.describe('Phase 3 piece P-3.3: lots, road loss and idle decay', () => {
     // A street back beside them: waiting again.
     await page.keyboard.press('Escape');
     await layStreet(page, row, 10);
-    const restored = await lotsNow(page);
-    expect(restored.every((lot) => lot.state === 'waiting')).toBe(true);
+    // The game works the lots out again just after the street is built, so wait for that instead of reading at once.
+    await expect.poll(async () => (await lotsNow(page)).map((lot) => lot.state)).toEqual(blocked.map(() => 'waiting'));
+    expect((await lotsNow(page)).every((lot) => lot.frontage !== null)).toBe(true);
   });
 
   test('re-zoning one cell splits the lots there, and one undo puts the grouping back', async ({ page }) => {

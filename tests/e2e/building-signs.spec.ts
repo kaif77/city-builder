@@ -193,6 +193,8 @@ test.describe('what else can happen', () => {
     await expect.poll(sign).toBe(true);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+    // Paused: with the clock running the city changes after the save, and the menu rightly asks to save again.
+    await page.getByTestId('speed-pause').click();
     await page.getByTestId('save-button').click();
     await expect(page.locator('.toast')).toContainText('Saved');
     await page.getByTestId('menu-button').click();
