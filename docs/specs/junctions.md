@@ -22,6 +22,7 @@ Where roads meet, the game builds a correct junction automatically: kerbs, cross
 - Auto junction when a road snaps to another road's side or end (T, cross, Y, up to 6 arms).
 - Right of way by road rank (`junctions.rank`): highway > avenue > four-lane > boulevard > street > one-way > pedestrian. Lower rank gets a give-way sign.
 - Crosswalks on every arm except highways; pedestrian streets get raised crossings.
+- Tight junctions (owner, 2026-12-30): where two roads leave closer together than 75° (PROPOSED, `tightArmAngleDeg`), no street lamp or street tree stands on the asphalt of either. Where a wide road already narrows, its crosswalk and stop line keep inside the kerb. An arm with no room for a crosswalk has none.
 - Roundabout tool: click a junction to convert; sizes mini (radius 8 m), medium (16 m), large (28 m). Entry give-way rule.
   - **OWNER DECISION 2026-11-15 (replaces the three sizes):** 2 sizes — small (radius 16 m) and large (28 m), PROPOSED — and 3 centre islands: grass, tree, fountain (our own designs). Clicking an existing roundabout offers "remove roundabout" (back to a plain junction). Cost per size: PROPOSED, re-derive from the line in aspect "Balance". Step 2.3. See DECISIONS 2026-11-15.
 - Traffic control tool: signals (fixed 30 s cycle, PROPOSED), stop signs, give-way signs, no-left-turn.

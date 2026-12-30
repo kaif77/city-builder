@@ -3,7 +3,12 @@
   "cellMeters": 8,
   "snap": {
     "looseEndTiles": 2, "bankTiles": 2, "nudgeTiles": 1, "endMeters": 6,
+    "slipTiles": 1, "slipMinTiles": 6,
     "angleStepDeg": 15
+  },
+  "taper": {
+    "_note": "A two-tile road that runs straight on into a one-tile road narrows to its width over `meters`, at most `share` of its own length; `straight` is the cosine up to which the two count as in line. PROPOSED.",
+    "meters": 24, "share": 0.4, "straight": 0.97
   },
   "minLengthMeters": 8,
   "joinReachMeters": 24,

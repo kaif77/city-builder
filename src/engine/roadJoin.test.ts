@@ -86,11 +86,9 @@ describe('a street that touches a road side joins it', () => {
     expect(junctionNodes(world)).toHaveLength(0);
   });
 
-  it('stays as drawn when the junction would be too close to another', () => {
+  it('is refused when the junction would be too close to another (owner, 2026-12-30: it used to be built, touching and not joined)', () => {
     const world = grid([2, 5, 40, 5], [20, 5, 20, 16]);
-    const made = plan(world, [21, 6, 21, 12]);
-    expect(made.allowed).toBe(true);
-    expect(made.tiles.some((tile) => tile.z === 5)).toBe(false);
+    expect(plan(world, [21, 6, 21, 12])).toMatchObject({ allowed: false, reasonKey: 'msg.roads.junctionTooClose', reasonVars: { n: 16 }, change: null });
   });
 
   it('a pencil road starting beside a road joins it (owner picture 2026-12-27)', () => {
