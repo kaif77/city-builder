@@ -24,6 +24,7 @@ STEP 3, MY ANSWERS. I test with `docs/reviews/approved-designs-checklist.md` and
 STEP 4, PHASE 16 (release), only when I say so: `docs/prompts/old/2026-12-28-phase-16-continue.md`.
 
 OPEN
+- Smoke haze, a trial (2026-12-30, not committed): waits for the owner's eye and a review, `docs/reviews/smoke-haze-for-claude-review.md`.
 - "People walk the pavements near the camera" (`improvement-plan.spec.ts`) failed on and off since before both jobs; it passed in the last full run. `phase3.spec.ts:530` failed sometimes before them.
 - The font of the Living Map drawing (Outfit) is not in the game: downloading it needs my yes, and it must fit the size limit.
 - The download is a few bytes under 0.80 MB: new things must load after the start.
