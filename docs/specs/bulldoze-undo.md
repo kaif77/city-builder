@@ -79,6 +79,10 @@ drag-box over roads (the confirm-over-10 rule), street furniture on the removed 
 roundabout's own price through the bulldozer (the roundabout tool's "click again" removes it).
 Notes: `docs/reviews/bulldoze-roads-for-claude-review.md`.
 
+> **Curves and leftovers (owner, 2026-12-30):** a curved road is cut only where the player clicks, whichever way it
+was drawn: what is left stays on the old line, and the refund is for the length along the curve. A piece that would be
+left only inside another road of the same junction goes too, and is refunded. No tile that was not road becomes road.
+
 ## 19. Variants
 
 | Target | Refund | Confirm |
