@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-30 — The game is published on GitHub Pages (Claude Opus 5.6, unreviewed)
+
+The owner asked to play the game on GitHub and made the repository public. This replaces "Cloudflare Pages later" (`pwa-release.md` §18, row 1).
+- **Address:** `https://kaif77.github.io/city-builder/`, a sub-folder. `TERRA_NOVA_BASE` says which folder a build is for; without it the game sits at `/`, as before.
+- **When:** every change of `main` builds and publishes (`.github/workflows/pages.yml`). Other branches do not, so `main` is what players see. Lint and the build must pass; the tests are run before a merge, not there.
+- **Manifest:** its addresses are read from where it lies, and its `id` is left out, which means the start address: the same as before at `/`.
+- Saved cities belong to one browser and one address, so they do not move to the new site.
+
 ## 2026-12-30 — Better look, step 4: roads (Claude Opus 5.6, unreviewed)
 
 Looks only: no lane, price, rule or save field changed. Numbers in `roads.json` `look`; all of them **owner to confirm**.

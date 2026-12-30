@@ -202,7 +202,7 @@ export function PlacePanel({
               >
                 <span className="place-thumb">
                   {modelId ? (
-                    <img src={`/thumbs/${modelId}.png`} alt="" loading="lazy" />
+                    <img src={`${import.meta.env.BASE_URL}thumbs/${modelId}.png`} alt="" loading="lazy" />
                   ) : (
                     <span className="place-thumb-fallback" aria-hidden="true">
                       {GLYPH[entry.categoryId] ?? '▦'}

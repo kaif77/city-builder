@@ -2,6 +2,8 @@
 declare const __BUILD_ID__: string;
 
 interface ImportMetaEnv {
+  /** The folder the game lies in on its site, with a slash at both ends (`vite.config.ts`). */
+  readonly BASE_URL: string;
   readonly PROD: boolean;
   readonly DEV: boolean;
 }
