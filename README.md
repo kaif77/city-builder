@@ -1,6 +1,6 @@
 # Terra Nova
 
-Terra Nova is an original browser city-building game made for 4BEX. You shape the land, lay roads, and grow a city from a handful of homes into a busy town — keeping an eye on money, power, water, services and the happiness of your residents.
+Terra Nova is an original browser city-building game. You shape the land, lay roads, and grow a city from a handful of homes into a busy town — keeping an eye on money, power, water, services and the happiness of your residents.
 
 Everything in the game (the name, art, buildings, text and code) was created for this project. It is not a copy of any other game.
 

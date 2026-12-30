@@ -177,7 +177,7 @@ export function AboutScreen({ onClose, canInstall, onInstall, rolledBack, cacheF
               <p>{t('legal.privacy.errors')}</p>
               <p>{t('legal.privacy.counts')}</p>
               <p>{t('legal.privacy.clearing')}</p>
-              <p className="zone-note">{t('legal.contact', { contact: release.legal.contact })}</p>
+              {release.legal.contact ? <p className="zone-note">{t('legal.contact', { contact: release.legal.contact })}</p> : null}
             </article>
           ) : null}
 
@@ -187,7 +187,7 @@ export function AboutScreen({ onClose, canInstall, onInstall, rolledBack, cacheF
               <p>{t('legal.terms.yours')}</p>
               <p>{t('legal.terms.changes')}</p>
               <p>{t('legal.terms.noAccount')}</p>
-              <p className="zone-note">{t('legal.contact', { contact: release.legal.contact })}</p>
+              {release.legal.contact ? <p className="zone-note">{t('legal.contact', { contact: release.legal.contact })}</p> : null}
             </article>
           ) : null}
         </div>
