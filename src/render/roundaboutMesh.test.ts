@@ -4,6 +4,7 @@ import { JUNCTION_RULES, ROUNDABOUT_SIZES, junctionNodes, planRoundabout, rounda
 import { arcThrough, edgePath } from '../engine/roadCurve';
 import { planRoad, planRoadShape, roadCommand, roadType } from '../engine/roads';
 import { flatWorld } from '../test/worlds';
+import { roadColor } from './roadLook';
 import { buildRoadMesh } from './roadMesh';
 
 const OPTIONS = { money: 100000, mode: 'classic' as const, residents: 20000, day: 1 };
@@ -52,10 +53,7 @@ const paintColor = (() => {
   return [linear(((value >> 16) & 255) / 255), linear(((value >> 8) & 255) / 255), linear((value & 255) / 255)];
 })();
 
-const paintColorFor = (id: string) => {
-  const value = parseInt(roadType(id)!.color.slice(1), 16);
-  return [linear(((value >> 16) & 255) / 255), linear(((value >> 8) & 255) / 255), linear((value & 255) / 255)];
-};
+const paintColorFor = (id: string) => roadColor(roadType(id)!.color, undefined);
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 const isPaint = (point: { r: number; g: number; b: number }) =>

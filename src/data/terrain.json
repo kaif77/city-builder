@@ -4,6 +4,7 @@
       "id": "grass",
       "nameKey": "terrain.type.grass",
       "color": "#7fae6a",
+      "ground": "#84a272",
       "buildCostMult": 1,
       "treeGrowth": 0.55
     },
@@ -46,6 +47,7 @@
       "id": "farmland",
       "nameKey": "terrain.type.farmland",
       "color": "#b6a25a",
+      "ground": "#919f6c",
       "buildCostMult": 0.9,
       "treeGrowth": 0.15
     },
@@ -53,6 +55,7 @@
       "id": "clay",
       "nameKey": "terrain.type.clay",
       "color": "#a97355",
+      "ground": "#959a70",
       "buildCostMult": 1.2,
       "treeGrowth": 0.2
     },

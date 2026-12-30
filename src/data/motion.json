@@ -6,7 +6,7 @@
   "sway": { "calm": 0.16, "speed": 1.25 },
   "camera": { "zoomEase": 13, "demo": { "partSeconds": 1.6, "slideShare": 0.22, "turnDegrees": 35, "zoomShare": 0.35 } },
   "people": {
-    "max": 90, "residentsPerWalker": 8, "maxZoom": 330, "nightShare": 0.2, "speed": [1.1, 1.8], "edgeMeters": 0.75,
+    "max": 90, "residentsPerWalker": 8, "maxZoom": 330, "nightShare": 0.2, "speed": [1.1, 1.8], "edgeMeters": 0.5,
     "radiusPerZoom": 0.55, "minRadiusCells": 6, "farScale": 1.9, "stepsPerMeter": 1.3, "turnChance": 0.08,
     "spawnTries": 14, "spawnPerStep": 4, "noPavement": ["highway", "ramp"]
   },

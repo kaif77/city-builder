@@ -13,12 +13,15 @@ export interface MeshData {
   indices: Uint32Array;
   /** Two numbers a vertex for walls with windows: columns along the wall and floors up it; −1 for none. */
   facade?: Float32Array;
+  /** Four numbers a vertex for a road: what it is made of and where on the road it is (`roadSurface.ts`). */
+  road?: Float32Array;
 }
 
 /** sRGB (as written in terrain.json) → linear, which is what the lit shader expects. */
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const TYPE_RGB = TERRAIN_TYPES.map((type) => {
-  const value = parseInt(type.color.slice(1), 16);
+  // `ground` is the calmer colour on the map; `color` stays the one of lists and swatches.
+  const value = parseInt((type.ground ?? type.color).slice(1), 16);
   return [toLinear(((value >> 16) & 255) / 255), toLinear(((value >> 8) & 255) / 255), toLinear((value & 255) / 255)];
 });
 const ROCK_RGB = TYPE_RGB[TERRAIN_TYPES.findIndex((type) => type.id === 'rock')] ?? [0.55, 0.55, 0.54];

@@ -1,0 +1,22 @@
+{
+  "_note": "How trees, bushes and flowers look (better look, step 2, 2026-12-29). Looks only: where a tree of the map stands is the engine's, and bushes and flowers are not saved, cost nothing and block nothing. Metres.",
+  "detail": {
+    "_note": "full: up to here a tree has all its leaves; middle: then one simple crown, and beyond it the lightest one. ground: how far round the view bushes, flowers and tufts grow.",
+    "high": { "full": 230, "middle": 700, "ground": 260 },
+    "medium": { "full": 120, "middle": 450, "ground": 170 },
+    "low": { "full": 45, "middle": 200, "ground": 90 }
+  },
+  "leaves": {
+    "pine": ["#5b8562", "#658f66", "#547d5e", "#6f966a"],
+    "broad": ["#6f9058", "#7c9a5e", "#648552", "#7f9c5c", "#8ba262"],
+    "slim": ["#86a465", "#90ab6c", "#7a9a5e"],
+    "bush": ["#6a8a55", "#76945c", "#608050", "#7a9760"],
+    "tuft": ["#7d9c55", "#8ea85e", "#6f914e"]
+  },
+  "flowers": ["#f1ead8", "#e6bf4a", "#d9849f", "#cf5f4c", "#a58ac4"],
+  "chance": {
+    "_note": "For each free tile. bushInWoods is beside or under a tree, flowers come in patches where a slow noise is above flowersFrom.",
+    "bush": 0.05, "bushInWoods": 0.4, "flowers": 0.75, "flowersFrom": 0.64, "tuft": 0.3
+  },
+  "steepest": 24
+}

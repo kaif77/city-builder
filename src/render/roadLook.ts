@@ -19,10 +19,10 @@ export interface SurfaceDef {
   mix: number;
 }
 
-/** What one line of paint is: an edge line, a dashed or solid lane line, a median or a footpath band. */
+/** What one line of paint is: an edge line, a dashed or solid lane line, or a median. */
 export interface RoadMarkLine {
   offsetMeters: number;
-  kind: 'edge' | 'dash' | 'solid' | 'median' | 'walk';
+  kind: 'edge' | 'dash' | 'solid' | 'median';
   widthMeters: number;
 }
 
@@ -54,13 +54,13 @@ export function hexToLinear(hex: string): readonly [number, number, number] {
 
 /**
  * The colour a road is drawn in: its type's own colour, pulled towards the chosen surface's colour.
- * A surface is cosmetic (roads spec aspect 2), so it never changes the type's colour completely:
- * asphalt is the type's colour untouched, and the others are tints.
+ * A surface is cosmetic (roads spec aspect 2), so it never changes the type's colour completely: all
+ * asphalt is nearly one dark grey, with a hint of the type. A walking street keeps its own warm paving.
  */
-export function roadColor(typeColorHex: string, surfaceId: string | undefined): readonly [number, number, number] {
+export function roadColor(typeColorHex: string, surfaceId: string | undefined, lanes = 1): readonly [number, number, number] {
   const base = hexToLinear(typeColorHex);
   const surface = surfaceById(surfaceId);
-  if (surface.mix <= 0) return base;
+  if (surface.mix <= 0 || (lanes <= 0 && surface.id === DEFAULT_SURFACE)) return base;
   const tint = hexToLinear(surface.color);
   const mix = Math.max(0, Math.min(1, surface.mix));
   return [
@@ -70,38 +70,55 @@ export function roadColor(typeColorHex: string, surfaceId: string | undefined): 
   ];
 }
 
+/** How wide the raised pavement of a road type is, kerbstone included; 0 where nobody walks beside the traffic. */
+export function pavementWidth(type: RoadType): number {
+  if (type.lanes <= 0) return 0;
+  return (ROAD_LOOK.pavement.byType as Record<string, number>)[type.id] ?? ROAD_LOOK.pavement.widthMeters;
+}
+
+/** What stands along each edge: the pavement, or a bare kerb where there is none. */
+export function sideWidth(type: RoadType): number {
+  return pavementWidth(type) || ROAD_LOOK.kerb.widthMeters;
+}
+
 /**
- * The paint one road type gets from its own data: two edge lines, footpath bands on a type whose
- * marks ask for a sidewalk, and one interior line per pair of lanes — a median band where the type
- * has a median, a dashed line everywhere else. A walking street (lanes 0) gets no paint at all.
+ * The paint one road type gets from its own data: a dark line along each kerb, and one interior line per
+ * pair of lanes: a median where the type has one, a solid line between two directions of two lanes each, a
+ * dashed line everywhere else. A fast road also has a white line at each side. A walking street (lanes 0) gets
+ * no paint at all.
  */
 export function markingLines(type: RoadType, halfWidthMeters: number): RoadMarkLine[] {
   const marks = ROAD_LOOK.markings;
   const lines: RoadMarkLine[] = [];
   if (type.lanes <= 0) return lines;
-  const edgeOffset = halfWidthMeters - marks.edgeInsetMeters / 2;
-  lines.push({ offsetMeters: -edgeOffset, kind: 'edge', widthMeters: marks.edgeWidthMeters });
-  lines.push({ offsetMeters: edgeOffset, kind: 'edge', widthMeters: marks.edgeWidthMeters });
-  if (type.icon.marks.includes('sidewalk')) {
-    const walkOffset = halfWidthMeters - marks.edgeInsetMeters - marks.walkWidthMeters / 2;
-    if (walkOffset > 0) {
-      lines.push({ offsetMeters: -walkOffset, kind: 'walk', widthMeters: marks.walkWidthMeters });
-      lines.push({ offsetMeters: walkOffset, kind: 'walk', widthMeters: marks.walkWidthMeters });
-    }
-  }
-  if (type.lanes >= 2) {
-    const median = type.icon.marks.includes('median');
-    for (let lane = 1; lane < type.lanes; lane += 1) {
-      const offset = -halfWidthMeters + (halfWidthMeters * 2 * lane) / type.lanes;
-      const isCentre = Math.abs(offset) < 0.01;
-      lines.push({
-        offsetMeters: offset,
-        kind: isCentre && median ? 'median' : 'dash',
-        widthMeters: isCentre && median ? marks.medianWidthMeters : marks.widthMeters,
-      });
-    }
+  const pair = (offsetMeters: number, kind: RoadMarkLine['kind'], widthMeters: number) => {
+    lines.push({ offsetMeters: -offsetMeters, kind, widthMeters }, { offsetMeters, kind, widthMeters });
+  };
+  const inner = halfWidthMeters - sideWidth(type);
+  pair(inner - marks.edgeWidthMeters / 2, 'edge', marks.edgeWidthMeters);
+  if (pavementWidth(type) === 0) pair(inner - marks.edgeWidthMeters - 0.3, 'solid', marks.widthMeters);
+  const median = type.icon.marks.includes('median');
+  for (let lane = 1; lane < type.lanes; lane += 1) {
+    const offsetMeters = -halfWidthMeters + (halfWidthMeters * 2 * lane) / type.lanes;
+    const centre = Math.abs(offsetMeters) < 0.01;
+    if (centre && median) lines.push({ offsetMeters, kind: 'median', widthMeters: marks.medianWidthMeters });
+    else lines.push({ offsetMeters, kind: centre && type.lanes > 2 && !type.oneWay ? 'solid' : 'dash', widthMeters: marks.widthMeters });
   }
   return lines;
+}
+
+/** Where the trees of a tree-lined road stand, none of them against a lamp. */
+export function streetTreeSpots(type: RoadType, stations: Array<{ x: number; z: number }>, lamps: ReadonlyArray<{ x: number; z: number }>): LampSpot[] {
+  const look = ROAD_LOOK.streetTrees;
+  const row = (look.types as Record<string, { spacingMeters: number; place: string }>)[type.id];
+  if (!row) return [];
+  const median = row.place === 'median';
+  const spots = lampSpots(stations, {
+    spacingMeters: row.spacingMeters,
+    offsetMeters: median ? 0 : type.widthCells * 4 - 0.4,
+    sides: median ? 'left' : 'both',
+  });
+  return spots.filter((spot) => median || lamps.every((lamp) => Math.hypot(lamp.x - spot.x, lamp.z - spot.z) >= look.lampClearMeters));
 }
 
 /** Does this type draw parking-bay ticks along its kerb? (Curbside: street + parking.) */

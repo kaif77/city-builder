@@ -1,88 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import {
-  bodyGeometry,
-  easeAngle,
-  glassGeometry,
-  lightsGeometry,
-  shapeOf,
-  trimGeometry,
-  wheelGeometry,
-} from './vehicleMesh';
+import trafficData from '../data/traffic.json';
+import { CARS as PLAYER_CARS } from '../engine/explore';
+import { easeAngle, FINISH, VEHICLE_BODIES, vehicleGeometry, vehiclePart, vehicleSize } from './vehicleMesh';
 
-describe('vehicle meshes', () => {
-  it('sorts every kind into a body shape', () => {
-    expect(shapeOf('sedan')).toBe('car');
-    expect(shapeOf('bus')).toBe('bus');
-    expect(shapeOf('van')).toBe('bus');
-    // The decorative tour buses get a sightseeing body of their own (`tourism.md` §6).
-    expect(shapeOf('tourBus')).toBe('tour');
-    expect(shapeOf('truck')).toBe('cab');
-    expect(shapeOf('fire')).toBe('cab');
+const triangles = (kind: string, tier: number) => vehicleGeometry(kind, tier).getAttribute('position').count / 3;
+const finishes = (kind: string, tier: number) => new Set(vehicleGeometry(kind, tier).getAttribute('aFinish').array);
+
+describe('vehicle bodies', () => {
+  it('has a body for every kind on the roads, both buses and every car of the player', () => {
+    for (const { id } of trafficData.vehicles.kinds) expect(VEHICLE_BODIES).toContain(id);
+    for (const id of ['bus', 'tourBus', 'pickup']) expect(VEHICLE_BODIES).toContain(id);
+    for (const car of PLAYER_CARS) expect(VEHICLE_BODIES).toContain(car.kind);
   });
 
-  it('builds non-empty geometry for each shape, inside the unit box', () => {
-    for (const shape of ['car', 'bus', 'cab', 'tour'] as const) {
-      for (const geo of [bodyGeometry(shape), glassGeometry(shape), lightsGeometry(shape)]) {
-        expect(geo.attributes.position.count).toBeGreaterThan(0);
-        geo.computeBoundingBox();
-        expect(geo.boundingBox!.min.y).toBeGreaterThanOrEqual(0);
-        expect(geo.boundingBox!.max.y).toBeLessThanOrEqual(1.001);
+  for (const kind of VEHICLE_BODIES) {
+    it(`draws the ${kind} on the ground, at its real size, lighter at each level`, () => {
+      const { length, width, height } = vehicleSize(kind);
+      for (const tier of [0, 1, 2]) {
+        const shape = vehicleGeometry(kind, tier);
+        shape.computeBoundingBox();
+        const { min, max } = shape.boundingBox!;
+        if (tier < 2) expect(Math.abs(min.y)).toBeLessThan(0.02);
+        expect(max.y).toBeGreaterThan(height * 0.94);
+        expect(max.y).toBeLessThan(height + 0.2);
+        for (const end of [-min.z, max.z]) expect(Math.abs(end - length / 2)).toBeLessThan(0.06);
+        // Only the mirrors reach out over the side.
+        for (const side of [-min.x, max.x]) expect(side).toBeLessThan(width / 2 + (tier === 0 ? 0.2 : 0.02));
+        for (const name of ['position', 'normal', 'color']) expect([...shape.getAttribute(name).array].every(Number.isFinite)).toBe(true);
+        for (const part of [FINISH.paint, FINISH.glass, FINISH.head, FINISH.tail]) expect(finishes(kind, tier).has(part)).toBe(true);
       }
+      expect(triangles(kind, 0)).toBeGreaterThan(triangles(kind, 1));
+      expect(triangles(kind, 1)).toBeGreaterThan(triangles(kind, 2));
+      expect(triangles(kind, 0)).toBeLessThan(1600);
+      expect(triangles(kind, 2)).toBeLessThan(260);
+    });
+  }
+
+  it('faces outwards: no body shows its inside', () => {
+    for (const kind of VEHICLE_BODIES) {
+      const at = vehicleGeometry(kind, 2).getAttribute('position');
+      // The volume of a closed body is positive when its triangles are wound the right way.
+      let volume = 0;
+      for (let i = 0; i < at.count; i += 3) {
+        const [a, b, c] = [i, i + 1, i + 2].map((k) => [at.getX(k), at.getY(k), at.getZ(k)]);
+        volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+      expect(volume, kind).toBeGreaterThan(vehicleSize(kind).length);
     }
-    expect(wheelGeometry().attributes.position.count).toBeGreaterThan(0);
   });
 
-  it('builds the tour bus as an open top', () => {
-    const pos = bodyGeometry('tour').attributes.position;
-    let top = 0;
-    for (let i = 0; i < pos.count; i += 1) {
-      const y = pos.getY(i);
-      top = Math.max(top, y);
-      // Above the waist there is only the parapet round the rim: no roof over the deck.
-      if (y > 0.9) expect(Math.abs(pos.getX(i)) > 0.42 || Math.abs(pos.getZ(i)) > 0.42).toBe(true);
-    }
-    expect(top).toBeGreaterThan(0.95);
+  it('gives the services their beacons and no one else', () => {
+    const lit = VEHICLE_BODIES.filter((kind) => finishes(kind, 0).has(FINISH.beacon)).sort();
+    expect(lit).toEqual(['ambulance', 'fire', 'garbage', 'police']);
   });
 
-  it('keeps the tour bus windows on the lower deck', () => {
-    const glass = glassGeometry('tour');
-    glass.computeBoundingBox();
-    expect(glass.boundingBox!.max.y).toBeLessThan(0.5);
+  it('leaves the top of the tour bus open', () => {
+    const { width, height } = vehicleSize('tourBus');
+    const at = vehicleGeometry('tourBus', 0).getAttribute('position');
+    for (let i = 0; i < at.count; i += 1) {
+      if (at.getY(i) > height - 0.02) expect(Math.abs(at.getX(i)) > width / 2 - 0.2 || Math.abs(at.getZ(i)) > 4.9).toBe(true);
+    }
   });
 
-  it('gives the tour bus a signboard, a pale rail, seats and a livery band', () => {
-    const trim = trimGeometry('tour');
-    expect(trim).not.toBeNull();
-    const pos = trim!.attributes.position;
-    const colors = trim!.attributes.color;
-    let front = 0;
-    let side = 0;
-    let high = 0;
-    let seats = 0;
-    for (let i = 0; i < pos.count; i += 1) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      front = Math.max(front, z);
-      side = Math.max(side, Math.abs(x));
-      high = Math.max(high, y);
-      if (y > 0.56 && y < 0.64 && Math.abs(x) < 0.4 && Math.abs(z) < 0.4) seats += 1;
-      // Pale paint of their own (blue well above every livery colour), not the body's colour.
-      expect(colors.getZ(i)).toBeGreaterThan(0.6);
-    }
-    // Proud of the body, so the signboard shows from the front and the band from the side.
-    expect(front).toBeGreaterThan(0.5);
-    expect(side).toBeGreaterThan(0.5);
-    // The rail caps the parapet, and seat rows sit on the open deck.
-    expect(high).toBeGreaterThan(0.97);
-    expect(seats).toBeGreaterThan(0);
-    trim!.computeBoundingBox();
-    expect(trim!.boundingBox!.min.y).toBeGreaterThanOrEqual(0);
-    expect(trim!.boundingBox!.max.y).toBeLessThanOrEqual(1.001);
-    // Only the sightseeing bus carries these parts; the other shapes keep three draw calls.
-    expect(trimGeometry('bus')).toBeNull();
-    expect(trimGeometry('car')).toBeNull();
-    expect(trimGeometry('cab')).toBeNull();
+  it('is built once and shared, and an unknown kind is a sedan', () => {
+    expect(vehicleGeometry('suv', 1)).toBe(vehicleGeometry('suv', 1));
+    expect(vehicleGeometry('spaceship', 0)).toBe(vehicleGeometry('sedan', 0));
+  });
+
+  it('comes apart by finish for the parked cars', () => {
+    const parts = Object.values(FINISH).map((finish) => vehiclePart('sedan', 1, finish)?.getAttribute('position').count ?? 0);
+    expect(parts.reduce((sum, count) => sum + count, 0)).toBe(triangles('sedan', 1) * 3);
+    expect(vehiclePart('sedan', 1, FINISH.beacon)).toBeNull();
   });
 
   it('turns the short way round', () => {

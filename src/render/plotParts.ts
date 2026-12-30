@@ -7,11 +7,11 @@
  */
 export type HomeColour =
   | 'wall' | 'wall2' | 'roof' | 'door' | 'trim' | 'stone' | 'brick' | 'path' | 'hedge' | 'leaf' | 'trunk'
-  | 'accent' | 'glass' | 'steel' | 'dark' | 'carRed' | 'carBlue' | 'carCream' | 'carGreen';
+  | 'accent' | 'glass' | 'steel' | 'dark';
 
 export interface HomePart {
-  /** `walls` carry windows; `cone` and `blob` are plants, `drum` is round. */
-  kind: 'walls' | 'box' | 'cone' | 'blob' | 'drum';
+  /** `walls` carry windows; `cone` and `blob` are plants, `drum` is round, `car` is a parked car. */
+  kind: 'walls' | 'box' | 'cone' | 'blob' | 'drum' | 'car';
   x: number;
   y: number;
   z: number;

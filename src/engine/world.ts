@@ -124,6 +124,8 @@ export interface TerrainTypeDef {
   id: string;
   nameKey: string;
   color: string;
+  /** The colour on the map, when it is calmer than `color`. */
+  ground?: string;
   buildCostMult: number;
   treeGrowth: number;
 }

@@ -2,6 +2,7 @@
 // Units are metres. +z is the front (road side), +y is up.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { FINISH, vehiclePart, type Finish } from '../render/vehicleMesh';
 
 // ---------- procedural textures (canvas; skipped where no canvas exists, e.g. tests) ----------
 
@@ -624,35 +625,37 @@ export function gambrelRoof(
 
 // ---------- props ----------
 
-/** A parked car (generic, no brand), nose towards +z before rotation. */
-export function car(parent: THREE.Object3D, color: string, at: Place = {}): THREE.Group {
+/** Lower body, glass, lamps, wheels and metal of a vehicle from the streets, in the kit's own materials. */
+function vehicle(parent: THREE.Object3D, kind: string, paint: string, at: Place, cargo = '#eceae4'): THREE.Group {
   const group = new THREE.Group();
-  group.name = 'car';
-  const paint = mat(color, { roughness: 0.3, metalness: 0.5 });
-  const glassMat = mat('#2c3a46', { roughness: 0.1, metalness: 0.3 });
-  const tyre = mat('#1c1d1f', { roughness: 0.9 });
-  const chrome = mat('#d6d9dc', { roughness: 0.2, metalness: 0.9 });
-  const lampMat = mat('#fff6d8', { nightGlow: '#fff1c4' });
-  const tail = mat('#9a1d1d', { nightGlow: '#ff3b30' });
-  softBox(group, 1.8, 0.62, 4.3, paint, { y: 0.62 }, 'car-body', 0.12);
-  softBox(group, 1.6, 0.55, 2.2, glassMat, { y: 1.2, z: -0.25 }, 'car-cabin', 0.12);
-  box(group, 1.62, 0.08, 2.0, paint, { y: 1.5, z: -0.25 }, 'car-roof');
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12), tyre);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(sx * 0.82, 0.34, sz * 1.35);
-      wheel.castShadow = true;
-      wheel.name = 'car-wheel';
-      group.add(wheel);
-    }
-    box(group, 0.3, 0.14, 0.05, lampMat, { x: sx * 0.6, y: 0.7, z: 2.16 }, 'car-headlight');
-    box(group, 0.3, 0.12, 0.05, tail, { x: sx * 0.62, y: 0.72, z: -2.16 }, 'car-taillight');
+  const lamp = { nightGlow: '#fff1c4' };
+  const parts: Array<[string, Finish, THREE.Material]> = [
+    ['car-body', FINISH.paint, mat(paint, { roughness: 0.3, metalness: 0.3 })],
+    ['truck-box', FINISH.cargo, mat(cargo, { roughness: 0.6 })],
+    ['car-cabin', FINISH.glass, mat('#2c3a46', { roughness: 0.1, metalness: 0.3 })],
+    ['car-wheel', FINISH.matte, mat('#1c1d1f', { roughness: 0.9 })],
+    ['car-bumper', FINISH.chrome, mat('#b9bec3', { roughness: 0.3, metalness: 0.6 })],
+    ['car-headlight', FINISH.head, mat('#fff6d8', lamp)],
+    ['car-taillight', FINISH.tail, mat('#9a1d1d', { nightGlow: '#ff3b30' })],
+    ['light-bar', FINISH.beacon, mat('#ff3b30', { nightGlow: '#ff3b30' })],
+  ];
+  for (const [name, finish, material] of parts) {
+    const geometry = vehiclePart(kind, 1, finish);
+    if (!geometry) continue;
+    const mesh = new THREE.Mesh(worldUV(geometry), material);
+    mesh.name = name;
+    mesh.castShadow = true;
+    group.add(mesh);
   }
-  box(group, 1.84, 0.1, 0.12, chrome, { y: 0.4, z: 2.17 }, 'car-bumper');
-  box(group, 1.84, 0.1, 0.12, chrome, { y: 0.4, z: -2.17 }, 'car-bumper');
   place(group, at);
   parent.add(group);
+  return group;
+}
+
+/** A parked car (generic, no brand), nose towards +z before rotation: the same bodies as in the streets. */
+export function car(parent: THREE.Object3D, color: string, at: Place = {}): THREE.Group {
+  const group = vehicle(parent, parseInt(color.slice(1), 16) % 3 === 0 ? 'hatchback' : 'sedan', color, at);
+  group.name = 'car';
   return group;
 }
 
@@ -1021,32 +1024,8 @@ export function battens(color: string): THREE.Texture | null {
 
 /** Box truck (generic, no brand), cab towards +z before rotation. Length about 7 m. */
 export function truck(parent: THREE.Object3D, cabColour: string, at: Place = {}, boxColour = '#eceae4'): THREE.Group {
-  const group = new THREE.Group();
+  const group = vehicle(parent, 'truck', cabColour, at, boxColour);
   group.name = 'truck';
-  const cab = mat(cabColour, { roughness: 0.35, metalness: 0.4 });
-  const body = mat(boxColour, { roughness: 0.6 });
-  const glassMat = mat('#2c3a46', { roughness: 0.1, metalness: 0.3 });
-  const tyre = mat('#1c1d1f', { roughness: 0.9 });
-  const chassis = mat('#2b2f33', { roughness: 0.6 });
-  const lampMat = mat('#fff6d8', { nightGlow: '#fff1c4' });
-  box(group, 2.3, 0.4, 6.8, chassis, { y: 0.75 }, 'truck-chassis');
-  softBox(group, 2.4, 2.9, 4.8, body, { y: 2.45, z: -1.0 }, 'truck-box', 0.06);
-  softBox(group, 2.3, 2.1, 1.8, cab, { y: 1.95, z: 2.4 }, 'truck-cab', 0.12);
-  box(group, 2.1, 0.8, 0.05, glassMat, { y: 2.45, z: 3.31 }, 'truck-glass');
-  for (const sx of [-1, 1]) {
-    box(group, 0.05, 0.7, 1.0, glassMat, { x: sx * 1.16, y: 2.45, z: 2.5 }, 'truck-glass');
-    box(group, 0.3, 0.16, 0.05, lampMat, { x: sx * 0.85, y: 1.3, z: 3.31 }, 'car-headlight');
-    for (const z of [2.3, -1.6, -2.8]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 12), tyre);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(sx * 1.0, 0.5, z);
-      wheel.castShadow = true;
-      wheel.name = 'car-wheel';
-      group.add(wheel);
-    }
-  }
-  place(group, at);
-  parent.add(group);
   return group;
 }
 
@@ -1128,21 +1107,18 @@ export function fireEngine(parent: THREE.Object3D, at: Place = {}): THREE.Group 
 
 /** Patrol car: white with a dark stripe and a red/blue light bar. Nose towards +z. */
 export function patrolCar(parent: THREE.Object3D, at: Place = {}, stripe = '#24303c'): THREE.Group {
-  const group = car(parent, '#f2f0ea', {});
+  const group = vehicle(parent, 'sedan', '#f2f0ea', at);
   group.name = 'patrol-car';
-  box(group, 1.84, 0.2, 2.6, mat(stripe, { roughness: 0.4 }), { y: 0.7, z: 0.1 }, 'stripe');
-  lightBar(group, 1.62, -0.25, '#ff3b30', '#2f7dff');
-  place(group, at);
+  box(group, 1.86, 0.16, 1.7, mat(stripe, { roughness: 0.4 }), { y: 0.66 }, 'stripe');
+  lightBar(group, 1.54, -0.4, '#ff3b30', '#2f7dff');
   return group;
 }
 
 /** Ambulance: white van body, coloured stripe, light bar. Cab towards +z. */
 export function ambulance(parent: THREE.Object3D, stripe: string, at: Place = {}): THREE.Group {
-  const group = truck(parent, '#f2f0ea', {}, '#f2f0ea');
+  const group = vehicle(parent, 'ambulance', '#f2f0ea', at);
   group.name = 'ambulance';
-  box(group, 2.44, 0.35, 4.6, mat(stripe, { roughness: 0.4 }), { y: 1.9, z: -1.0 }, 'stripe');
-  lightBar(group, 3.95, 1.2, '#ff3b30', '#ffffff');
-  place(group, at);
+  box(group, 2.16, 0.26, 4.9, mat(stripe, { roughness: 0.4 }), { y: 1.09, z: -0.3 }, 'stripe');
   return group;
 }
 

@@ -8,6 +8,7 @@ import { flatWorld } from '../test/worlds';
 import { buildBuildingMesh } from './buildingMesh';
 import { emptyMotion, yawFor } from './buildingModels';
 import { CityModels, cityModel, drawnHeight, modelInfo, paintRatio, reachWithin, tierAt, TIERS, type ModelItem } from './cityModels';
+import type { ParkedCar } from './vehicleFleet';
 import { modelPaint, MODEL_DETAIL, planPlot, plotGrounds, plotOf, ZONE_MODEL_CLASSES } from './zoneModels';
 
 const DEMAND = { homes: 100, shops: 100, offices: 100, industry: 100 };
@@ -73,6 +74,19 @@ describe('zones grow the catalogue\'s own models (owner request 2026-12-28)', ()
             }
           }
         }
+      }
+    }
+  });
+
+  it('hands the cars of its car parks to the scene, on their plot and turned to their street', () => {
+    for (const side of ['N', 'E'] as const) {
+      const world = street(side, 'shops');
+      const cars: ParkedCar[] = [];
+      buildBuildingMesh(world, undefined, undefined, new Set(), [], [], cars);
+      expect(cars.length).toBeGreaterThan(3);
+      for (const car of cars) {
+        expect(world.zoneValueAt(Math.floor((car.x + 192) / 8), Math.floor((car.z + 192) / 8))).toBeGreaterThan(0);
+        expect(Math.abs(side === 'E' ? Math.cos(car.yaw) : Math.sin(car.yaw))).toBeLessThan(0.001);
       }
     }
   });

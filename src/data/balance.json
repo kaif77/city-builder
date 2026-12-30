@@ -124,6 +124,12 @@
     "sun": { "day": 2.5, "night": 1.25 },
     "sky": { "day": 1.15, "night": 1.35 },
     "nightBack": "#2c4166",
+    "look": {
+      "_note": "Better look, step 1 (2026-12-29). contrast and saturation shape the finished colours by day (0 and 1 change nothing) and fade out at night. corners: soft shade where surfaces meet, on High graphics; metres is how far a wall throws it, strength how dark it gets, and between fadeFrom and fadeTo metres from the camera it fades away.",
+      "contrast": 0.45,
+      "saturation": 1.1,
+      "corners": { "metres": 3.5, "strength": 0.6, "fadeFrom": 450, "fadeTo": 700 }
+    },
     "wetRoad": { "tint": "#c3ccd4", "roughness": 0.55, "metalness": 0.05 }
   },
   "landValue": {

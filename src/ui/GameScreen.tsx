@@ -6711,6 +6711,7 @@ export function GameScreen({
         transit={mapTransit}
         layerId={layerId}
         colorMode={colorMode}
+        showZones={openPanel === 'zones'}
         showDistricts={openPanel === 'districts' || armedTool === DISTRICT_TOOL}
         showDistrictLabels={showDistrictLabels}
         getPreview={getPreview}

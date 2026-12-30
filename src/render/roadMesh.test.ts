@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { junctionArms } from '../engine/junctionArms';
 import { CommandBus } from '../engine/commands';
 import { centrePath } from '../engine/roadCurve';
 import { bulldozeRoadCommand, planRoad, planRoadBulldoze, roadCommand, roadType } from '../engine/roads';
@@ -291,9 +292,10 @@ describe('lane paint stays out of the junction box (F-2.5)', () => {
     const painted = inColor(buildRoadMesh(world), hexToLinear(ROAD_LOOK.markings.color));
     expect(painted.length).toBeGreaterThan(0);
     for (const point of painted) {
-      const distance = Math.hypot(point.x + half - node!.x, point.z + half - node!.z);
-      // Half of the widest arm (8 m for a four-lane) plus the data's inset: never inside the box.
-      expect(distance).toBeGreaterThan(11);
+      // Every line, the stop line too, keeps off the asphalt of the roads it does not belong to.
+      const under = junctionArms(world, node!.id).filter((arm) => insideBand(point.x + half, point.z + half, arm.path, arm.halfWidth));
+      expect(under.length).toBeLessThanOrEqual(1);
+      expect(Math.hypot(point.x + half - node!.x, point.z + half - node!.z)).toBeGreaterThan(7);
     }
   });
 });

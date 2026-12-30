@@ -3,6 +3,7 @@ import { CommandBus } from '../engine/commands';
 import { planRoad, roadCommand, roadType } from '../engine/roads';
 import { buildChunkMesh } from './terrainMesh';
 import { flatWorld } from '../test/worlds';
+import { roadColor } from './roadLook';
 import { buildRoadMesh } from './roadMesh';
 
 const OPTIONS = { money: 100000, mode: 'classic' as const, residents: 20000, day: 1 };
@@ -14,11 +15,7 @@ const LIFT = 0.12;
  */
 const bumps = (x: number, z: number) => Math.sin((x * 0.7 + z * 1.3) / 3.1) * 0.6 + Math.cos((x - z) / 2.7) * 0.4;
 
-const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const roadRgb = (id: string) => {
-  const n = parseInt(roadType(id)!.color.slice(1), 16);
-  return [linear(((n >> 16) & 255) / 255), linear(((n >> 8) & 255) / 255), linear((n & 255) / 255)];
-};
+const roadRgb = (id: string) => roadColor(roadType(id)!.color, undefined);
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
 describe('road drapes over bumpy ground (F-2.3 follow-up)', () => {
