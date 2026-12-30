@@ -35,6 +35,16 @@ function trimShaders(): Plugin {
   };
 }
 
+/** The same for the shader texts in `src/render`: whole-line comments and indents go, in the build only. */
+function trimOwnShaders(): Plugin {
+  return {
+    name: 'trim-own-shaders',
+    apply: 'build',
+    enforce: 'pre',
+    transform: (code, id) => (/\/src\/render\/\w+\.tsx?$/.test(id) ? { code: code.replace(/\n[ \t]*\/\/[^\n]*/g, '').replace(/\n[ \t]+/g, '\n'), map: null } : null),
+  };
+}
+
 /**
  * Without a key in release.json the crash service never starts, so its library is not packed at all. With a key it
  * comes back by itself, and then the size check counts its 24 KB again.
@@ -53,7 +63,7 @@ const base = process.env.TERRA_NOVA_BASE || '/';
 
 export default defineConfig({
   base,
-  plugins: [dropDataNotes(), dropIdleCrashService(), trimThree(), trimShaders(), react()],
+  plugins: [dropDataNotes(), dropIdleCrashService(), trimThree(), trimShaders(), trimOwnShaders(), react()],
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
   build: {
     target: 'es2022',
