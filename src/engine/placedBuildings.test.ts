@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../data/balance.json';
 import en from '../i18n/locales/en.json';
@@ -12,6 +13,7 @@ import {
   clampFloors,
   clampSize,
   defaultSize,
+  modelForCard,
   placedCapacity,
   placedCard,
   placedCategory,
@@ -198,5 +200,11 @@ describe('placing sizes, floors, price and capacity', () => {
       };
       expect(volume(cards.length - 1)).toBeGreaterThan(volume(0));
     }
+  });
+});
+
+describe('card pictures', () => {
+  it.each(PLACED_CARDS.map((card) => card.id))('%s has its picture in public/thumbs', (id) => {
+    expect(existsSync(`public/thumbs/${modelForCard(id)}.png`)).toBe(true);
   });
 });

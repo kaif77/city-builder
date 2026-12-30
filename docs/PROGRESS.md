@@ -1,12 +1,15 @@
 # Progress
 
+**2026-12-30 — Pictures for the Guesthouse and Hotel cards: DONE, unreviewed (Claude Opus 5.6).** Both cards had no picture file. Baked from their own approved models with `scripts/gen-thumbs.mjs`, like the others. Test: `placedBuildings.test.ts` now fails when a building card has no picture (it failed for these two before). Seen in the game under "All" and Shops.
+Checks, in a clean copy: lint, build and all 3,472 unit tests pass (one timing test only when run alone). Of the 7 speed tests one, "midnight in a city of 50,000 > mixed", was over its limit while other tests kept the computer very busy; not repeated on a quiet computer. No game code changed. The browser suite was not run.
+
 **2026-12-30 — Smoke haze, clearer wisps: BUILT, unreviewed (Claude Opus 5.6).** The owner's request: the haze looked like dry grass. It now has long wisps that drift with the wind, with gaps between them; still at most 30 % (40 % in the Air pollution view). Before and after: `docs/reviews/img/smoke-haze-wisps.jpg`.
 Checks, in a clean copy: lint, `tsc -b`, build, all 3,449 unit tests, the 7 speed tests and the 6 tests of `smoke-haze.spec.ts` pass. Five speed tests and one timing test failed at first while other work kept the computer busy, and passed when repeated. The rest of the browser suite was not run.
 **Open:** the haze is still soft on dry, brown ground; nothing in the normal game says in words what it is.
 
 **2026-12-30 — Card pictures under "All": FIXED, unreviewed (Claude Opus 5.6).** Found by the owner in the public game: no picture showed under "All" in Build, Supplies, Services and Green. `AllCards.tsx` left the game's folder out of the picture address. Test: `living.test.tsx` (failed before, passes after).
 Checks: lint, all 3,445 unit tests, the 7 speed tests and the sub-folder build pass; all four menus were opened in that build. The browser suite was not run.
-**Open, older than this fix:** two Build cards have no picture file at all, in any tab: `us-ranch-bungalow.png` and `us-downtown-tower.png` are not in `public/thumbs`.
+The two Build cards that had no picture file, Guesthouse and Hotel, got theirs the same day (above).
 
 **2026-12-30 — Smoke haze, a trial: BUILT, unreviewed (Claude Opus 5.6).** A light brown haze over heavy smoke in the normal game (at most 30 %), thicker in the Air pollution view with long puffs both ways, a "Smoke haze" switch in Settings, and clearer words about the wind. A look only: no rule, price or save changed.
 Choices: top of `docs/DECISIONS.md`. Tests: `smokeHaze.test.ts`, `cityMotion.test.ts`, `smoke-haze.spec.ts`. Details and doubts: `docs/reviews/smoke-haze-for-claude-review.md`.
