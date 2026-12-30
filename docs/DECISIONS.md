@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-30 — Quick tour of the screen (Claude Opus 5.6, unreviewed)
+
+The owner asked for a quick guide with Skip and approved `tutorial.md` §22.
+- **The city waits** while the tour is open the same way it waits for the settings window; the speed the player chose is kept. Game keys do nothing meanwhile.
+- **Finished and skipped are one flag** in the profile (`tutorial.tour`, profile version 4). Older profiles count as "not seen", so players from before get the tour once, in their next new city. "Restart the tutorial" brings back June Pell's ten steps only.
+- **June Pell's card waits** until the tour ends.
+- **If the late texts cannot load** there is no tour, and the city is not held up.
+- **Browser tests** start as a player who has seen the tour (`playwright.config.ts`); `quick-tour.spec.ts` starts as a new one.
+
 ## 2026-12-30 — Living Map joined with the better look and the building signs (Claude Opus 5.6, unreviewed)
 
 The owner asked to merge every branch and to update the published game.

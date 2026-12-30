@@ -54,10 +54,12 @@ export interface TutorialState {
   signals: TutorialSignal[];
   /** "I know this, hide it" — the card stays away until Settings restarts it. */
   hidden: boolean;
+  /** The quick tour of the screen was finished or skipped (§22). */
+  tour: boolean;
 }
 
 export function emptyTutorial(): TutorialState {
-  return { signals: [], hidden: false };
+  return { signals: [], hidden: false, tour: false };
 }
 
 function isSignal(value: string): value is TutorialSignal {
@@ -80,7 +82,7 @@ export function sanitizeSignals(value: unknown): TutorialSignal[] {
 export function sanitizeTutorial(raw: unknown): TutorialState {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyTutorial();
   const item = raw as Record<string, unknown>;
-  return { signals: sanitizeSignals(item.signals), hidden: item.hidden === true };
+  return { signals: sanitizeSignals(item.signals), hidden: item.hidden === true, tour: item.tour === true };
 }
 
 /** "Skip this step": the step counts as done, and only this step (play-test 4). */
@@ -112,4 +114,9 @@ export function tutorialShows(mode: ModeId, state: TutorialState, testPlay = fal
   if (testPlay || state.hidden) return false;
   if (mode === 'scenario') return false;
   return currentStep(state.signals) !== null;
+}
+
+/** The quick tour opens by itself once: in a new free city of a player who never finished or skipped it (§22). */
+export function tourOpens(mode: ModeId, state: TutorialState, fresh: boolean, testPlay = false): boolean {
+  return fresh && !testPlay && mode !== 'scenario' && !state.tour;
 }

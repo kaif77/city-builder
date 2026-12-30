@@ -2,3 +2,4 @@
 export { AllCards } from './AllCards';
 export { MapLabels } from './MapLabels';
 export { StoryPanel } from './StoryPanel';
+export { QuickTour } from './QuickTour';

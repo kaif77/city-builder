@@ -131,6 +131,7 @@ import {
   doneCount,
   noteSignal,
   skipStep,
+  tourOpens,
   tutorialShows,
   type TutorialState,
   type TutorialStep,
@@ -563,6 +564,8 @@ const StoryPanel = lazy(() => import('./living/late').then((part) => ({ default:
 const AllCards = lazy(() => import('./living/late').then((part) => ({ default: part.AllCards })));
 const MapLabels = lazy(() => import('./living/late').then((part) => ({ default: part.MapLabels })));
 
+const QuickTour = lazy(() => import('./living/late').then((part) => ({ default: part.QuickTour })));
+
 const LABELS_KEY = 'terra-nova.map-labels';
 const hotkeyOf = (panel: string) => bindingForAction(`tools.${panel}`) ?? null;
 
@@ -647,7 +650,10 @@ export function GameScreen({
         if (here) setTextsReady(true);
         if (here) setFun({ create: layer.createFun, host: { t: (key, vars) => i18n.t(key, vars), sound: (name) => audio.effect(name), animal: (news) => animalRef.current(news) } });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Without its words there is no tour, and the city must not wait for it. It comes back with the next new city.
+        if (here) setTourOpen(false);
+      });
     return () => {
       here = false;
     };
@@ -924,6 +930,8 @@ export function GameScreen({
   const [tutorial, setTutorial] = useState<TutorialState>(() => loadProfile().tutorial);
   const tutorialRef = useRef(tutorial);
   const [tutorialCollapsed, setTutorialCollapsed] = useState(false);
+  /** The quick tour of the screen (tutorial.md §22): the city waits while it is open. */
+  const [tourOpen, setTourOpen] = useState(() => tourOpens(world.meta.mode, tutorial, waitingRef.current, testPlay));
   /** The Approval number's own card: each reason in points. */
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [approvalStart, setApprovalStart] = useState<ApprovalTab>('why');
@@ -945,7 +953,7 @@ export function GameScreen({
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const settingsRef = useRef(settingsOpen);
-  settingsRef.current = settingsOpen;
+  settingsRef.current = settingsOpen || tourOpen;
   const brushRef = useRef(brush);
   brushRef.current = brush;
   const targetRef = useRef(targetHeight);
@@ -1510,10 +1518,26 @@ export function GameScreen({
   );
 
   const restartTutorialGuide = useCallback(() => {
-    writeTutorial({ signals: [], hidden: false });
+    writeTutorial({ ...tutorialRef.current, signals: [], hidden: false });
     setTutorialCollapsed(false);
     showToast(t('toast.tutorialRestart'));
   }, [showToast, t, writeTutorial]);
+
+  const endTour = useCallback(() => {
+    setTourOpen(false);
+    writeTutorial({ ...tutorialRef.current, tour: true });
+  }, [writeTutorial]);
+
+  const startTour = useCallback(() => {
+    // Nothing may lie over the things the tour points at.
+    setSettingsOpen(false);
+    setPaused(false);
+    setArmedTool(null);
+    setOpenPanel(null);
+    setMoreOpen(false);
+    setTimeMenu(false);
+    setTourOpen(true);
+  }, []);
 
   // The two guide steps that are a panel, whichever way the player opened it (button or hotkey).
   useEffect(() => {
@@ -6438,7 +6462,7 @@ export function GameScreen({
   // The City panel's graphs and chronicle (Phase 8), read only while that panel is open.
   const cityView = openPanel === 'city' ? { graphs: cityGraphs(world), report: chronicleReport(world, clock.day) } : null;
   const tourismView = openPanel === 'townsfolk' ? tourismReport(world, clock.day, collectTaxes(world).total) : null;
-  const guideStep = tutorialShows(world.meta.mode, tutorial, testPlay) ? currentStep(tutorial.signals) : null;
+  const guideStep = !tourOpen && tutorialShows(world.meta.mode, tutorial, testPlay) ? currentStep(tutorial.signals) : null;
   const regionView = openPanel === 'region' ? regionReport(world) : null;
   // The district manager (Phase 13B): its report and, only while hired, the shortfall it buys.
   const managerView = openPanel === 'region' ? managerReport(world, clock.day) : null;
@@ -8411,6 +8435,11 @@ export function GameScreen({
         </div>
       ) : null}
 
+      {tourOpen && textsReady ? (
+        <Suspense fallback={null}>
+          <QuickTour onEnd={endTour} />
+        </Suspense>
+      ) : null}
       {settingsOpen ? (
         <SettingsModal
           language={language}
@@ -8454,6 +8483,7 @@ export function GameScreen({
             setRevision((value) => value + 1);
           }}
           onRestartTutorial={restartTutorialGuide}
+          onTour={startTour}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}

@@ -11,8 +11,8 @@ import achievementsData from '../data/achievements.json';
 import { emptyTutorial, sanitizeTutorial, type TutorialState } from './tutorial';
 
 export const PROFILE_KEY = 'terranova.profile.v1';
-/** Version 3 adds the tutorial state (tutorial.md §10); the key stays. */
-export const PROFILE_VERSION = 3;
+/** Version 3 adds the tutorial state (tutorial.md §10), version 4 whether the quick tour was seen (§22); the key stays. */
+export const PROFILE_VERSION = 4;
 
 export interface CampaignRecord {
   stars: number;
@@ -94,7 +94,12 @@ export function emptyProfile(): Profile {
 
 /** Settings → Tutorial: the card comes back at the first step. */
 export function restartTutorial(profile: Profile): Profile {
-  return { ...profile, tutorial: emptyTutorial() };
+  return { ...profile, tutorial: { ...emptyTutorial(), tour: profile.tutorial.tour } };
+}
+
+/** Settings → Tutorial, from the title screen: the quick tour opens with the next new city. */
+export function askForTour(profile: Profile): Profile {
+  return { ...profile, tutorial: { ...profile.tutorial, tour: false } };
 }
 
 function storageLike(): Storage | null {
@@ -166,7 +171,7 @@ export function sanitizeProfile(raw: unknown): Profile {
     // A version 1 profile has neither block: it loads with empty ones and keeps its stars.
     stats: readStats(entry.stats),
     achievements: readAchievements(entry.achievements),
-    // A version 1 or 2 profile has no guide state: it starts at the first step.
+    // A version 1 or 2 profile has no guide state: it starts at the first step. A version 3 one has not seen the quick tour.
     tutorial: sanitizeTutorial(entry.tutorial),
   };
 }

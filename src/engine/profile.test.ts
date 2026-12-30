@@ -9,6 +9,7 @@ import {
   recentDays,
   recordDaily,
   recordScenario,
+  askForTour,
   restartTutorial,
   sanitizeProfile,
   saveProfile,
@@ -136,14 +137,14 @@ describe('the player profile', () => {
 
 describe('the guide state in the profile (tutorial.md §10)', () => {
   it('starts at the first step, shown', () => {
-    expect(emptyProfile().tutorial).toEqual({ signals: [], hidden: false });
+    expect(emptyProfile().tutorial).toEqual({ signals: [], hidden: false, tour: false });
   });
 
   it('keeps its signals and the hidden flag across a save', () => {
     const storage = new MemoryStorage() as unknown as Storage;
-    const profile = { ...emptyProfile(), tutorial: { signals: ['look' as const, 'road' as const], hidden: true } };
+    const profile = { ...emptyProfile(), tutorial: { signals: ['look' as const, 'road' as const], hidden: true, tour: true } };
     saveProfile(profile, storage);
-    expect(loadProfile(storage).tutorial).toEqual({ signals: ['look', 'road'], hidden: true });
+    expect(loadProfile(storage).tutorial).toEqual({ signals: ['look', 'road'], hidden: true, tour: true });
   });
 
   it('loads a version 2 profile with the guide at the first step', () => {
@@ -152,21 +153,30 @@ describe('the guide state in the profile (tutorial.md §10)', () => {
       PROFILE_KEY,
       JSON.stringify({ version: 2, campaigns: {}, daily: { best: {}, streak: 0, lastDate: null }, stats: {}, achievements: {} }),
     );
-    expect(loadProfile(storage).tutorial).toEqual({ signals: [], hidden: false });
+    expect(loadProfile(storage).tutorial).toEqual({ signals: [], hidden: false, tour: false });
+  });
+
+  it('loads a version 3 profile with its steps, and the quick tour not yet seen', () => {
+    const old = sanitizeProfile({ version: 3, tutorial: { signals: ['look'], hidden: true } });
+    expect(old.version).toBe(4);
+    expect(old.tutorial).toEqual({ signals: ['look'], hidden: true, tour: false });
+    expect(sanitizeProfile({ tutorial: { tour: 'yes' } }).tutorial.tour).toBe(false);
   });
 
   it('drops signals this build does not know', () => {
     expect(sanitizeProfile({ tutorial: { signals: ['road', 'nope', 'road'], hidden: true } }).tutorial).toEqual({
       signals: ['road'],
       hidden: true,
+      tour: false,
     });
-    expect(sanitizeProfile({ tutorial: 'junk' }).tutorial).toEqual({ signals: [], hidden: false });
+    expect(sanitizeProfile({ tutorial: 'junk' }).tutorial).toEqual({ signals: [], hidden: false, tour: false });
   });
 
   it('restarts the guide from Settings and keeps the rest of the profile', () => {
-    const started = { ...emptyProfile(), tutorial: { signals: ['look' as const], hidden: true } };
+    const started = { ...emptyProfile(), tutorial: { signals: ['look' as const], hidden: true, tour: true } };
     const cleared = restartTutorial(started);
-    expect(cleared.tutorial).toEqual({ signals: [], hidden: false });
+    expect(cleared.tutorial).toEqual({ signals: [], hidden: false, tour: true });
+    expect(askForTour(started).tutorial).toEqual({ ...started.tutorial, tour: false });
     expect(cleared.version).toBe(started.version);
     expect(cleared.achievements).toEqual(started.achievements);
   });

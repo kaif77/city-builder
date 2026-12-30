@@ -1,0 +1,15 @@
+{
+  "tour": {
+    "count": "Quick tour, {n} of {total}",
+    "skip": "Skip the tour",
+    "back": "Back",
+    "next": "Next",
+    "done": "Start building",
+    "welcome": { "title": "Welcome!", "text": "Here is your screen, in five short stops." },
+    "rings": { "title": "How your city is doing", "text": "People, money, mood and supplies. Orange means it needs you. Click a ring to see why." },
+    "wheel": { "title": "Your tools", "text": "Everything you build is here. Start with Roads, then Build." },
+    "time": { "title": "Time", "text": "Stop time to think, or run it faster. Time waits until you build something." },
+    "news": { "title": "News and goals", "text": "City news, goals, builders and search. The red number counts what needs you." },
+    "signs": { "title": "Signs over roofs", "text": "A sign over a roof means something is wrong there. Click it to see why and how to fix it." }
+  }
+}

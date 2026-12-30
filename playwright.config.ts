@@ -13,6 +13,11 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // A player who has seen the quick tour; `quick-tour.spec.ts` starts as a new one.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'terranova.profile.v1', value: JSON.stringify({ version: 4, tutorial: { signals: [], hidden: false, tour: true } }) }] }],
+    },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

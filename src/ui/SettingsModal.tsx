@@ -56,6 +56,8 @@ interface Props {
   onTourismEnabled?: (on: boolean) => void;
   /** Tutorial section: bring the guide card back at the first step. */
   onRestartTutorial: () => void;
+  /** Show the quick tour: at once in a city, with the next new city from the title screen. */
+  onTour: () => void;
   onClose: () => void;
 }
 
@@ -114,6 +116,7 @@ export function SettingsModal({
   tourismEnabled,
   onTourismEnabled,
   onRestartTutorial,
+  onTour,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -126,6 +129,7 @@ export function SettingsModal({
     saveExplorePrefs(next);
   };
   const [capturing, setCapturing] = useState<string | null>(null);
+  const [tourAsked, setTourAsked] = useState(false);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   /** Where focus goes back to when the swap question is answered, so the list is not lost. */
   const captureButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -474,7 +478,11 @@ export function SettingsModal({
           <h3>{t('settings.tutorial')}</h3>
           <button type="button" className="chip" data-testid="settings-restart-tutorial" onClick={onRestartTutorial}>
             {t('settings.tutorialRestart')}
+          </button>{' '}
+          <button type="button" className="chip" data-testid="settings-tour" onClick={() => { onTour(); setTourAsked(true); }}>
+            {t('settings.tour')}
           </button>
+          {tourAsked ? <p className="settings-hint" role="status" data-testid="settings-tour-asked">{t('settings.tourNext')}</p> : null}
           <p className="settings-hint">{t('settings.tutorialHint')}</p>
         </section>
       </div>

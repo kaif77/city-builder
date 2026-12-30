@@ -15,7 +15,7 @@ import type { Keymap } from './ui/keymap';
 import { audio } from './audio';
 import type { AudioVolumes } from './audio/mixer';
 import { freshCityId, listCities, loadCity, type CityRecord } from './save/album';
-import { loadProfile, restartTutorial, saveProfile } from './engine/profile';
+import { askForTour, loadProfile, restartTutorial, saveProfile } from './engine/profile';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { worldFromSave } from './save/worldState';
 import { AlbumScreen } from './ui/AlbumScreen';
@@ -303,6 +303,10 @@ export default function App() {
     saveProfile(restartTutorial(loadProfile()));
   }, []);
 
+  const handleTour = useCallback(() => {
+    saveProfile(askForTour(loadProfile()));
+  }, []);
+
   const openWizard = useCallback(() => {
     setWizardError(null);
     setScreen('wizard');
@@ -551,6 +555,7 @@ export default function App() {
           slowForWarnings={preferences.slowForWarnings}
           onSlowForWarnings={handleSlowForWarnings}
           onRestartTutorial={handleRestartTutorial}
+          onTour={handleTour}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
