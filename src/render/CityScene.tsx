@@ -2252,8 +2252,14 @@ export function CityScene(props: Props) {
         return;
       }
       if (dragging === 'stroke') {
-        const tile = tileAt(event.clientX, event.clientY);
-        if (tile) strokeTile = tile;
+        // A road takes every point the pointer passed since the last frame, so a quick pencil stroke keeps its bends.
+        const passed = isRoadTool(propsRef.current.armedTool) ? (event.getCoalescedEvents?.() ?? []) : [];
+        for (const point of passed.length > 0 ? passed : [event]) {
+          const tile = tileAt(point.clientX, point.clientY);
+          if (!tile) continue;
+          if (isRoadTool(propsRef.current.armedTool) && (tile.x !== strokeTile?.x || tile.z !== strokeTile?.z)) propsRef.current.onStrokeTick(tile, 0, { ...mods });
+          strokeTile = tile;
+        }
       }
       refreshPreview();
     };
@@ -2276,7 +2282,12 @@ export function CityScene(props: Props) {
       if (event.pointerType === 'touch') {
         touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touches.size >= 2) {
-          if (dragging === 'stroke') propsRef.current.onStrokeEnd(strokeTile);
+          if (dragging === 'stroke') {
+            // The second finger moves the camera, so a half-drawn road is dropped: nothing is built or paid (roads.md §4).
+            if (isRoadTool(propsRef.current.armedTool)) propsRef.current.onStrokeAbort();
+            else propsRef.current.onStrokeEnd(strokeTile);
+            strokeTile = null;
+          }
           dragging = 'touch';
           pinch = pinchState();
           return;
@@ -2326,7 +2337,11 @@ export function CityScene(props: Props) {
       if (renderer.domElement.hasPointerCapture(event.pointerId)) {
         renderer.domElement.releasePointerCapture(event.pointerId);
       }
-      if (dragging === 'stroke') {
+      if (dragging === 'stroke' && event.type === 'pointercancel' && isRoadTool(propsRef.current.armedTool)) {
+        // The phone took the touch away (a call, a system gesture): the player never let go, so no road is built.
+        propsRef.current.onStrokeAbort();
+        strokeTile = null;
+      } else if (dragging === 'stroke') {
         // Letting go over a panel drops a road or bulldoze drag instead of acting behind it (P2-B-09).
         if (
           (isRoadTool(propsRef.current.armedTool) ||
