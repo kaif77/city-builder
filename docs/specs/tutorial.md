@@ -91,6 +91,26 @@ Not started → Step n → Done; Hidden ⇄ Shown.
 ## 21. Combinations & conversions
 Not applicable.
 
+## 22. Quick tour of the screen — approved by the owner 2026-12-30, built the same day, unreviewed
+The ten steps teach how to build; nothing explains the screen of the Living Map. Before the first step a new player gets a short tour: one small card beside the thing it is about, the rest of the screen a little darker.
+
+| Card | Points at | Text |
+|---|---|---|
+| 1 | The middle | Welcome! Here is your screen, in five short stops. |
+| 2 | The four rings | People, money, mood and supplies. Orange means it needs you. Click a ring to see why. |
+| 3 | The tool wheel (phone: the helmet, which opens it) | Everything you build is here. Start with Roads, then Build. |
+| 4 | Pause and speed | Stop time to think, or run it faster. Time waits until you build something. |
+| 5 | The icons on the right (phone: the menu) | City news, goals, builders and search. The red number counts what needs you. |
+| 6 | The middle, with a picture of a sign | A sign over a roof means something is wrong there. Click it to see why and how to fix it. |
+
+- **Buttons:** Next, Back, and **Skip the tour** on every card. Esc skips too; the arrow keys and Enter go on. The last card says "Start building" and June Pell's ten steps take over. Skipping the tour does not hide the ten steps.
+- **When:** once, in the first free city of a player who has never finished or skipped it. Not in scenarios, test play, or when a saved city is loaded. Settings, under Tutorial, gets "Show the quick tour": in a city it opens at once, from the title screen it opens with the next new city.
+- **Saving:** one yes/no in the profile, with a migration. City saves do not change.
+- **Edge cases:** the thing to point at is missing: the card stands in the middle. The window is resized: the card moves along. A panel is open: it closes first. While the tour is open the map does not react, and time does not run.
+- **Access:** focus stays in the card and a screen reader reads it; Reduced motion: no sliding. Buttons at least 44 px high at 375 px.
+- **Size:** loads after the start; texts go in the late text file. It took 2.1 KB of the 3.7 KB that were free.
+- **Tests:** each card at 1440 and 375 px; Next, Back, Skip and Esc from every card; never twice; not in a scenario or a loaded city; again from Settings; an old profile still loads.
+
 ## Out of scope
 Video tutorials.
 

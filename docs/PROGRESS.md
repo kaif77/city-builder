@@ -1,5 +1,11 @@
 # Progress
 
+**2026-12-30 — Quick tour of the screen: BUILT, unreviewed (Claude Opus 5.6).** Six cards in a player's first free city, Skip on every card, and "Show the quick tour" in Settings (`docs/specs/tutorial.md` §22).
+Choices: top of `docs/DECISIONS.md`. Tests: `quickTour.test.ts`, `quickTour.test.tsx`, `quick-tour.spec.ts`. Details and doubts: `docs/reviews/quick-tour-for-claude-review.md`.
+Checks: lint, build, all 3,420 unit tests and the 7 speed tests pass. Full browser suite: 335 passed, 1 failed, 18 skipped. The failure is not from the tour (below). The sub-folder build was played: tour, Skip, pictures, save, a new city without a connection.
+**Open, now and then:** `supply.spec.ts:244`: a water sign can come up over the house just as the test clicks it. It passed 4 times of 4 when run again.
+The download has about 1.5 KB left of its 0.80 MB limit.
+
 **2026-12-30 — All branches joined in `main`; the maker's name hidden: DONE, unreviewed (Claude Opus 5.6).**
 Living Map, building signs and the better look are one game now. Choices: top of `docs/DECISIONS.md`.
 Checks: lint, build, all 3,404 unit tests and the 7 speed tests pass. Full browser suite on the final code: 332 passed, none failed, 18 skipped. Before that, 10 tests written for the old frame, or short of time, were repaired.

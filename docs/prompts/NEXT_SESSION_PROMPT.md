@@ -4,7 +4,7 @@ Paste everything below the line into a new session opened in this folder. Best w
 
 ---
 
-UPDATE 2026-12-30: all branches are joined in `main`, pushed, and published at https://kaif77.github.io/city-builder/ (every change of `main` publishes). STEP 2 below is done: skip it. The better look, steps 1 to 4, also waits for a review (`docs/reviews/better-look-*-for-claude-review.md`). About 3.7 KB of the download limit are free.
+UPDATE 2026-12-30: all branches are joined in `main`, pushed, and published at https://kaif77.github.io/city-builder/ (every change of `main` publishes). STEP 2 below is done: skip it. The better look, steps 1 to 4, also waits for a review (`docs/reviews/better-look-*-for-claude-review.md`), and so does the quick tour (`docs/reviews/quick-tour-for-claude-review.md`). About 1.5 KB of the download limit are free.
 
 Two jobs are finished and unreviewed. (1) `docs/prompts/build-approved-designs.md`, all 11 parts, branch `build-approved-designs` (from `fix-play-test-20k`). (2) The Living Map, the new
 frame around the city for the whole game, branch `living-map`, cut from commit `0ca6324` of `build-approved-designs`. Nothing is pushed or merged. `build-approved-designs` may hold newer
