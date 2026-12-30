@@ -477,6 +477,36 @@ describe('speed', () => {
   }, 60000);
 });
 
+describe('tight junctions (owner, 2026-12-30)', () => {
+  // Two streets leave one side of a wide road close together: 27 and 45 degrees apart.
+  it.each([['fourLane', 37], ['avenue', 37], ['fourLane', 42], ['street', 37]])('cars keep apart and get through: %s, slant to %d', (wide, x) => {
+    const world = flatWorld({ size: 64 });
+    road(world, wide, [6, 30], [54, 30]);
+    road(world, 'street', [30, 30], [30, 54]);
+    const slant = planRoadShape(world, 'street', { x: 30, z: 30 }, { x, z: x === 37 ? 44 : 42 }, { money: 1e7, mode: 'classic', residents: 50000, day: 1, shape: 'free', snapAngle: false });
+    expect(slant.allowed, slant.reasonKey ?? '').toBe(true);
+    new CommandBus().execute(roadCommand(world, slant)!);
+    people(world);
+    const node = [...world.roads.nodes.keys()].find((id) => world.roads.edgesAtNode(id).length === 4)!;
+    expect(node).toBeDefined();
+    for (const arm of junctionArms(world, node)) {
+      const link = laneNet(world).nodes.get(node)!.inward.find((item) => item.edgeId === arm.edge.id)!;
+      if (arm.band) expect(link.length - link.end).toBeGreaterThan(arm.band.end);
+    }
+    const sim = createVehicleSim(12);
+    let bad = 0;
+    let frames = 0;
+    const crossed = new Set<number>();
+    run(sim, world, 120, () => {
+      frames += 1;
+      bad += overlaps(sim);
+      for (const car of sim.vehicles) if (car.crossing?.node.id === node) crossed.add(car.id);
+    });
+    expect(crossed.size).toBeGreaterThan(15);
+    expect(bad / frames).toBeLessThan(0.02);
+  });
+});
+
 describe('where a wide road narrows into a small one (owner, 2026-12-30)', () => {
   for (const wide of ['fourLane', 'avenue', 'boulevard']) {
     for (const small of ['street', 'oneWay1']) {

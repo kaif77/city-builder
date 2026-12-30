@@ -379,6 +379,18 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
   };
   /** Where pavements stop against another road, by the point where the roads meet. */
   const cutEnds = new Map<string, CutEnd[]>();
+  /** Do two roads leave this junction so close together that they share asphalt well past its middle? */
+  const tightNodes = new Map<string, boolean>();
+  const tightAt = (nodeId: string): boolean => {
+    let tight = tightNodes.get(nodeId);
+    if (tight === undefined) {
+      const limit = Math.cos((JUNCTION_RULES.tightArmAngleDeg * Math.PI) / 180);
+      const arms = junctionArms(world, nodeId);
+      tight = arms.some((a, i) => arms.some((b, k) => k > i && a.dirX * b.dirX + a.dirZ * b.dirZ > limit));
+      tightNodes.set(nodeId, tight);
+    }
+    return tight;
+  };
 
   const bestAt = (nodeId: string) => {
     let best: { id: string; rank: number } | null = null;
@@ -995,6 +1007,21 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
     // a viaduct already carry their own railing, and the spec asks for lamps on roads, not decks).
     if (!edge.structure) {
       const lamp = ROAD_LOOK.lamp;
+      /** Is this spot out on a road that leaves a tight junction? It reaches further than the clear space round the middle. */
+      const onTightRoad = (x: number, z: number) => {
+        const near = new Set<string>();
+        for (let i = 0; i < 9; i += 1) {
+          const [cx, cz] = [Math.floor(x / m) + (i % 3) - 1, Math.floor(z / m) + Math.floor(i / 3) - 1];
+          if (world.inBounds(cx, cz)) for (const id of world.roads.edgesAtCell(world.cellIndex(cx, cz))) if (id !== edge.id) near.add(id);
+        }
+        return [...near].some((id) => {
+          const other = world.roads.edges.get(id)!;
+          if (!tightAt(other.from) && !tightAt(other.to)) return false;
+          const wide = roadType(other.typeId)?.widthCells ?? 1;
+          const middle = other.curve ? { x: other.curve.cx, z: other.curve.cz } : null;
+          return other.structure !== 'tunnel' && insideBand(x, z, edgePath(world.roads.nodes.get(other.from)!, world.roads.nodes.get(other.to)!, middle, wide, STEP), (wide * m) / 2 - 0.4);
+        });
+      };
       /** Lamps and trees come in with the side they stand on. */
       const alongSides = <T extends { x: number; z: number; dirX: number; dirZ: number; side: number }>(all: T[]): T[] =>
         all.map((spot) => {
@@ -1026,7 +1053,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       if (trees) {
         const size = ROAD_LOOK.streetTrees.size;
         for (const spot of alongSides(streetTreeSpots(type, stations, spots))) {
-          if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters + 2)) continue;
+          if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters + 2) || onTightRoad(spot.x, spot.z)) continue;
           // On a short piece, or in front of a crossing, there is no median to stand on.
           if (type.icon.marks.includes('median') && !medians.some((at) => Math.hypot(at.x - spot.x, at.z - spot.z) < STEP / 2)) continue;
           const seed = Math.round(spot.x) * 7919 + Math.round(spot.z);
@@ -1034,7 +1061,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         }
       }
       for (const spot of spots) {
-        if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters)) continue;
+        if (!lampSpotAllowed(world, spot.x, spot.z, lamp.junctionClearMeters) || onTightRoad(spot.x, spot.z)) continue;
         const baseY = deckHeightNear(spot.x, spot.z);
         const topY = baseY + lamp.heightMeters;
         const angle = Math.atan2(spot.dirZ, spot.dirX);
@@ -1635,6 +1662,10 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       const step = paint.barMeters + paint.barGapMeters;
       const armType = roadType(edge.typeId);
       const open = halfWidth - (armType ? sideWidth(armType) : 0);
+      // Where this road already narrows towards its other end, the paint keeps to what is left of it.
+      const tapers = taperMeters(world, edge, edge.from === node.id ? edge.to : edge.from);
+      const gone = (out: number) => taperShare(tapers, length - out) * TAPER_SHIFT;
+      const lost = Math.sign(arm.shiftX * arm.normalX + arm.shiftZ * arm.normalZ);
       const bars = Math.max(1, Math.floor((open * 2 - paint.barGapMeters) / step));
       const used = bars * paint.barMeters + (bars - 1) * paint.barGapMeters;
       const firstOffset = -used / 2 + paint.barMeters / 2;
@@ -1642,6 +1673,7 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         const offset = firstOffset + bar * step;
         const inner = offset - paint.barMeters / 2;
         const outer = offset + paint.barMeters / 2;
+        if (tapers > 0 && Math.max(inner * lost, outer * lost) > open - 2 * gone(bandEnd)) continue;
         const corners = [
           {
             x: centreX + arm.dirX * bandStart + arm.normalX * inner,
@@ -1684,11 +1716,13 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
       if (loose || !armType || armType.lanes <= 0 || (record && record.kind === 'roundabout') || stopTo > length - 1) continue;
       if (armType.oneWay && edge.to !== node.id) continue;
       const middle = armType.oneWay ? open : armType.icon.marks.includes('median') ? -ROAD_LOOK.markings.medianWidthMeters / 2 : -0.1;
+      const kerb = lost < 0 ? 2 * gone(stopTo) - open : -open;
+      const centre = armType.oneWay && lost > 0 ? open - 2 * gone(stopTo) : armType.oneWay ? open : middle - lost * gone(stopTo);
       const line = [
-        [stopFrom, -open],
-        [stopFrom, middle],
-        [stopTo, middle],
-        [stopTo, -open],
+        [stopFrom, kerb],
+        [stopFrom, centre],
+        [stopTo, centre],
+        [stopTo, kerb],
       ].map(([out, wide]) => ({ out, x: centreX + arm.dirX * out + arm.normalX * wide, z: centreZ + arm.dirZ * out + arm.normalZ * wide }));
       if (line.some((point) => !insideBand(point.x, point.z, arm.path, halfWidth))) continue;
       const stop = line.map((point) => push(point.x, deckAt(point.out, point.x, point.z), point.z, 0, 1, 0, PAINT_COLOR, PAINTED));
