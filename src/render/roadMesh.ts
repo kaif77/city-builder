@@ -1039,12 +1039,12 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         const topY = baseY + lamp.heightMeters;
         const angle = Math.atan2(spot.dirZ, spot.dirX);
         column(spot.x, spot.z, angle, baseY, topY, lamp.postMeters, lamp.postMeters, LAMP_COLOR);
+        // The arm reaches over the asphalt, away from the side it stands on, and a small head hangs under its end.
+        const inwardX = spot.dirZ * spot.side * lamp.armMeters;
+        const inwardZ = -spot.dirX * spot.side * lamp.armMeters;
+        const headX = spot.x + inwardX;
+        const headZ = spot.z + inwardZ;
         if (detail === 'high') {
-          // The arm reaches over the asphalt and a small head hangs under its end.
-          const inwardX = -spot.dirZ * spot.side;
-          const inwardZ = spot.dirX * spot.side;
-          const headX = spot.x + inwardX * lamp.armMeters;
-          const headZ = spot.z + inwardZ * lamp.armMeters;
           beam(spot.x, topY, spot.z, headX, topY, headZ, lamp.postMeters * 0.7, lamp.postMeters * 0.7, LAMP_COLOR);
           column(
             headX,
@@ -1073,14 +1073,12 @@ export function buildRoadMesh(world: TerrainWorld, detail: RoadDetail = 'high', 
         }
         // The light the lamp throws on the road under its head.
         if (glow && detail === 'high') {
-          const poolX = spot.x + spot.dirZ * spot.side * lamp.armMeters * 2.3;
-          const poolZ = spot.z - spot.dirX * spot.side * lamp.armMeters * 2.3;
-          const headX = spot.x - spot.dirZ * spot.side * lamp.armMeters - half;
-          const headZ = spot.z + spot.dirX * spot.side * lamp.armMeters - half;
+          const poolX = spot.x + inwardX * 2.3;
+          const poolZ = spot.z + inwardZ * 2.3;
           glowPool(glow, poolX - half, baseY + 0.2, poolZ - half, 4, LAMP_GLOW);
           const headY = topY - lamp.headThicknessMeters;
-          glowCone(glow, headX, headY - 0.05, headZ, baseY + 0.15, 3.4, LAMP_GLOW, 0, 0.14, poolX - half, poolZ - half);
-          glowHalo(glow, headX, headY - 0.1, headZ, 1.5, LAMP_GLOW);
+          glowCone(glow, headX - half, headY - 0.05, headZ - half, baseY + 0.15, 3.4, LAMP_GLOW, 0, 0.14, poolX - half, poolZ - half);
+          glowHalo(glow, headX - half, headY - 0.1, headZ - half, 1.5, LAMP_GLOW);
         }
       }
     }

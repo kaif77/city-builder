@@ -4,6 +4,7 @@ import { CommandBus } from '../engine/commands';
 import { centrePath } from '../engine/roadCurve';
 import { bulldozeRoadCommand, planRoad, planRoadBulldoze, roadCommand, roadType } from '../engine/roads';
 import { flatWorld } from '../test/worlds';
+import { emptyGlow } from './nightLights';
 import { buildRoadMesh, insideBand } from './roadMesh';
 import { hexToLinear, roadColor, ROAD_LOOK } from './roadLook';
 import type { TerrainWorld } from '../engine/world';
@@ -172,6 +173,26 @@ describe('the road’s own furniture (F-2.5)', () => {
     expect(postTops.length).toBeGreaterThan(0);
     const zs = [...new Set(posts.map((point) => Math.round(point.z + half(64))))];
     expect(zs.length).toBeGreaterThan(1);
+  });
+
+  it('reaches every lamp over the asphalt, on both sides, whichever way the road runs (owner, 2026-12-30)', () => {
+    for (const [from, to] of [[[4, 20], [28, 20]], [[28, 20], [4, 20]], [[20, 4], [20, 28]], [[20, 28], [20, 4]]]) {
+      const world = flatWorld({ size: 64 });
+      build(world, { x: from[0], z: from[1] }, { x: to[0], z: to[1] });
+      const glow = emptyGlow();
+      const mesh = buildRoadMesh(world, 'high', glow);
+      const middle = 20.5 * 8 - half(64);
+      /** Metres from the middle of the road, with the side as the sign. */
+      const across = (point: { x: number; z: number }) => (from[1] === to[1] ? point.z : point.x) - middle;
+      const heads = inColor(mesh, hexToLinear(ROAD_LOOK.lamp.headColor)).map(across);
+      expect(heads.some((at) => at > 0) && heads.some((at) => at < 0)).toBe(true);
+      for (const at of heads) expect(Math.abs(at)).toBeLessThan(4 - ROAD_LOOK.lamp.offsetMeters);
+      // The light up at the lamp sits at the head, not over the grass.
+      const lights = Array.from({ length: glow.positions.length / 3 }, (_, i) => ({ x: glow.positions[i * 3], y: glow.positions[i * 3 + 1], z: glow.positions[i * 3 + 2] }));
+      const high = lights.filter((point) => point.y > ground + ROAD_LOOK.lamp.heightMeters - 0.6);
+      expect(high.length).toBeGreaterThan(0);
+      for (const point of high) expect(Math.abs(across(point))).toBeLessThan(4);
+    }
   });
 
   it('keeps every lamp well clear of a junction', () => {
