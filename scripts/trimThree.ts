@@ -45,6 +45,11 @@ export function dropUnusedParts(text: string): string {
   return out.join('\\n');
 }
 
+/** The library's messages for people who write code keep only the name of the part they come from, so an error can still be traced. */
+export function shortMessages(code: string): string {
+  return code.replace(/(console\.(?:warn|error)\(\s*)(['"`])(THREE\.\w+)(?:(?!\2|\$\{)[^\\\n]|\\.)*\2/g, '$1$2$3$2');
+}
+
 /** What the renderer asks of its headset part when there is no headset. */
 const NO_HEADSET = `class WebXRManager extends EventDispatcher {
 	enabled = false; isPresenting = false; cameraAutoUpdate = true;
@@ -65,6 +70,7 @@ export function trimThree(): Plugin {
     apply: 'build',
     enforce: 'pre',
     transform: (code, id) => {
+      if (/\/three\/build\/three\.core\.js$/.test(id)) return { code: shortMessages(code), map: null };
       if (!/\/three\/build\/three\.module\.js$/.test(id)) return null;
       let out = cut(code, 'class WebXRManager extends', '\n}\n', NO_HEADSET).replace(`${NO_HEADSET}\n}\n`, NO_HEADSET);
       for (const name of [...UNUSED_SHADERS, ...UNUSED_CHUNKS]) {
@@ -83,7 +89,7 @@ export function trimThree(): Plugin {
       });
       out = out.replace(/^((?:const|var) [\w$]+ = ")((?:[^"\\]|\\.)*#endif(?:[^"\\]|\\.)*)(";)$/gm, (_, head: string, text: string, end: string) => head + dropUnusedParts(text) + end);
       if (parts < 20) throw new Error(`trim-three: only ${parts} optional shader parts found; look at the new version of three`);
-      return { code: out, map: null };
+      return { code: shortMessages(out), map: null };
     },
   };
 }

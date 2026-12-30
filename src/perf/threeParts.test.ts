@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { UNUSED_FEATURES, UNUSED_MATERIALS, dropUnusedParts } from '../../scripts/trimThree';
+import { UNUSED_FEATURES, UNUSED_MATERIALS, dropUnusedParts, shortMessages } from '../../scripts/trimThree';
 
 const UNUSED = [...UNUSED_MATERIALS.map((name) => `${name}Material`), ...UNUSED_FEATURES];
 
@@ -25,4 +25,10 @@ it('leaves out only the switched-off parts of a shader', () => {
   expect(dropUnusedParts(lines('#ifdef USE_FOG', 'b', '#ifdef USE_SHEEN', 'c', '#endif', '#else', 'd', '#endif'))).toBe(lines('#ifdef USE_FOG', 'b', '#else', 'd', '#endif'));
   expect(dropUnusedParts(lines('#ifdef USE_SHEEN', 'b', '#elif defined( X )', 'c', '#else', 'd', '#endif'))).toBe(lines('#if defined( X )', 'c', '#else', 'd', '#endif'));
   expect(() => dropUnusedParts('#ifdef USE_SHEEN')).toThrow();
+});
+
+it('shortens the library\'s messages to the part they come from, and touches nothing else', () => {
+  expect(shortMessages("console.warn( 'THREE.Color: It\\'s unknown ' + name );")).toBe("console.warn( 'THREE.Color' + name );");
+  expect(shortMessages('console.error( "THREE.WebGLProgram: bad", log );')).toBe('console.error( "THREE.WebGLProgram", log );');
+  for (const same of ["console.log( 'THREE.A: b' );", 'console.warn( `THREE.A: ${ x } y` );', "throw new Error( 'THREE.A: b' );", "console.warn( 'other: c' );"]) expect(shortMessages(same)).toBe(same);
 });
