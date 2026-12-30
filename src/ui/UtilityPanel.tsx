@@ -158,7 +158,7 @@ export function UtilityPanel({
                 onClick={() => onPickCard(card.id)}
               >
                 <span className="place-thumb">
-                  <img src={`/thumbs/${card.id}.png`} alt="" loading="lazy" />
+                  <img src={`${import.meta.env.BASE_URL}thumbs/${card.id}.png`} alt="" loading="lazy" />
                 </span>
                 <span className="place-name">{t(card.nameKey)}</span>
                 <span className="place-price" data-testid={`utility-price-${card.id}`}>

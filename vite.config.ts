@@ -47,7 +47,11 @@ function dropIdleCrashService(): Plugin {
   };
 }
 
+/** Where the game sits on its site: `/` at the top of an address, `/city-builder/` on GitHub Pages. `build-sw.mjs` reads the same setting. */
+const base = process.env.TERRA_NOVA_BASE || '/';
+
 export default defineConfig({
+  base,
   plugins: [dropDataNotes(), dropIdleCrashService(), trimShaders(), react()],
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
   build: {

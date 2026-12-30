@@ -5,6 +5,8 @@ import path from 'node:path';
 import { renderServiceWorker } from './sw-template.mjs';
 
 const DIST = path.resolve('dist');
+/** Where the game sits on its site, the same setting as in vite.config.ts. */
+const BASE = process.env.TERRA_NOVA_BASE || '/';
 
 async function walk(dir, base = DIST) {
   const out = [];
@@ -31,7 +33,7 @@ if (!files.includes('/index.html')) {
   process.exit(1);
 }
 const prefix = JSON.parse(await readFile(path.resolve('src/data/release.json'), 'utf8')).cachePrefix;
-const source = renderServiceWorker({ build, prefix, precache: files });
+const source = renderServiceWorker({ build, prefix, base: BASE, precache: files.map((file) => BASE + file.slice(1)) });
 await writeFile(path.join(DIST, 'sw.js'), source, 'utf8');
 // The app reads its own build id from the injected constant; this file is the same value for tools.
 await writeFile(path.join(DIST, 'release.json'), JSON.stringify({ build, prefix, files: files.length }, null, 2));

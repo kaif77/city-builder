@@ -68,7 +68,9 @@ describe('the offline app (pwa-release.md §2a, §2g; owner answers 4–6)', () 
       icons: Array<{ src: string; sizes: string; purpose: string }>;
     };
     expect(manifest.name).toBe('Terra Nova');
-    expect(manifest.start_url).toBe('/');
+    // Read from where the manifest lies, so the game also works in a sub-folder such as GitHub Pages.
+    expect(manifest.start_url).toBe('./');
+    expect(manifest.icons.every((icon) => !icon.src.startsWith('/'))).toBe(true);
     expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBe('#23303a');
     expect(manifest.background_color).toBe('#23303a');
@@ -79,6 +81,27 @@ describe('the offline app (pwa-release.md §2a, §2g; owner answers 4–6)', () 
     for (const size of ['192x192', '512x512']) {
       expect(manifest.icons.some((icon) => icon.sizes === size)).toBe(true);
     }
+  });
+
+  it('keeps the offline copy inside the folder the game lies in', async () => {
+    const file = '../../scripts/sw-template.mjs';
+    const { renderServiceWorker } = (await import(/* @vite-ignore */ file)) as {
+      renderServiceWorker: (options: { build: string; prefix: string; precache: string[]; base?: string }) => string;
+    };
+    /** Runs the worker's text and says which requests it answers itself. */
+    const answers = (base: string | undefined, path: string) => {
+      const listeners: Record<string, (event: unknown) => void> = {};
+      const self = { addEventListener: (name: string, run: (event: unknown) => void) => (listeners[name] = run), location: { origin: 'https://a.test' } };
+      const caches = { match: () => Promise.resolve('cached') };
+      new Function('self', 'caches', renderServiceWorker({ build: '1', prefix: 'p', precache: [], base }))(self, caches);
+      let answered = false;
+      listeners.fetch!({ request: { method: 'GET', mode: 'no-cors', url: `https://a.test${path}` }, respondWith: () => (answered = true) });
+      return answered;
+    };
+    expect(answers(undefined, '/thumbs/park.png')).toBe(true);
+    expect(answers('/city-builder/', '/city-builder/thumbs/park.png')).toBe(true);
+    expect(answers('/city-builder/', '/city-builder/assets/index.js')).toBe(true);
+    expect(answers('/city-builder/', '/thumbs/park.png')).toBe(false);
   });
 
   it('credits every runtime library with its licence and a link', () => {

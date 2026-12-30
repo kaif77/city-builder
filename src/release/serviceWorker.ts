@@ -8,7 +8,7 @@ import release from '../data/release.json';
  * It is inactive under the dev server: caching Vite's modules would break hot reload.
  */
 
-export const SW_PATH = '/sw.js';
+export const SW_PATH = `${import.meta.env.BASE_URL}sw.js`;
 export const SW_MESSAGE_SKIP = 'SKIP_WAITING';
 export const SW_MESSAGE_ROLLBACK = 'ROLLBACK';
 
