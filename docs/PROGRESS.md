@@ -1,5 +1,9 @@
 # Progress
 
+**2026-12-30 — Smoke haze, clearer wisps: BUILT, unreviewed (Claude Opus 5.6).** The owner's request: the haze looked like dry grass. It now has long wisps that drift with the wind, with gaps between them; still at most 30 % (40 % in the Air pollution view). Before and after: `docs/reviews/img/smoke-haze-wisps.jpg`.
+Checks, in a clean copy: lint, `tsc -b`, build, all 3,449 unit tests, the 7 speed tests and the 6 tests of `smoke-haze.spec.ts` pass. Five speed tests and one timing test failed at first while other work kept the computer busy, and passed when repeated. The rest of the browser suite was not run.
+**Open:** the haze is still soft on dry, brown ground; nothing in the normal game says in words what it is.
+
 **2026-12-30 — Card pictures under "All": FIXED, unreviewed (Claude Opus 5.6).** Found by the owner in the public game: no picture showed under "All" in Build, Supplies, Services and Green. `AllCards.tsx` left the game's folder out of the picture address. Test: `living.test.tsx` (failed before, passes after).
 Checks: lint, all 3,445 unit tests, the 7 speed tests and the sub-folder build pass; all four menus were opened in that build. The browser suite was not run.
 **Open, older than this fix:** two Build cards have no picture file at all, in any tab: `us-ranch-bungalow.png` and `us-downtown-tower.png` are not in `public/thumbs`.

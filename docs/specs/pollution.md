@@ -33,6 +33,7 @@ Haze shader, smoke plumes, brown water, coughing posts.
 
 **Trial, built 2026-12-30 (unreviewed), asked for and chosen by the owner:** a light brown haze over smoky ground. Numbers in `pollution.json` → `haze`.
 - **Normal game:** only over heavy smoke, hiding at most 30 % (owner's number; 20 % was too soft in the game). A switch "Smoke haze" in Settings, on at first, hides it there.
+- **Wisps (owner's request, 2026-12-30):** long streaks that drift with the wind, wider where there is more smoke, always with clear gaps between them. The limits above are unchanged.
 - **Air pollution view:** from light haze up, at most 40 % (PROPOSED; the sketch had 62 %, which hid the arrows and the colours). Always on. Chimneys also send long puffs: most with the wind, some against it.
 - It draws the same air grid the rules use, so every smoke source counts (factories, coal, gas, rubbish-burning, busy roads) and clean air never looks smoky. Rain thins it, trees too. Other map layers and walk and drive mode have none.
 - Low graphics and reduced motion: the same haze, standing still, and no long puffs.
