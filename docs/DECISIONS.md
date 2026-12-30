@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-30 — Roads go where the player means (Claude Opus 5.6, unreviewed)
+
+Players said roads were built in unexpected ways. Six faults were reproduced; the owner said yes to all six repairs, with the two changes to the L.
+- **A slip of one tile is no corner** on a drag of 6 tiles or more (`roads.json` `snap.slipTiles`, `slipMinTiles`; 6 is **owner to confirm**). Straight only: Free keeps its angle, Shift its 15 degree steps.
+- **A side street leaves the road where the player pressed**, so the shorter leg may go first. **Assumed, owner to confirm:** the same holds for a road the drag ends on; before, the street met that road at the corner, not where the player let go.
+- **A street beside street ends moves one tile to join them** instead of slanting, or touching without a join. The preview shows the moved street before the player lets go. Being joined counts more than the exact row.
+- **A join is never given up** to make a street straight. The old rules still decide each road; the new ones only choose which tiles they are asked about (`planRoadShape`, `planSquare`).
+- **A road that runs up against another joins it or is refused** (owner, 2026-12-30, after a street in the owner's own city touched a road and was not joined). The reason is the one the join itself fails on, mostly "Too close to another junction"; the 16 m rule stays. This replaces "a join the junction rules refuse leaves the road as drawn". A street right beside a road and in line with it is still its own street.
+- **Both halves of a wide road's end join straight** (owner, 2026-12-30). A wide road has one joining point, in one of its two rows; a player cannot see which. A road drawn from the other row moves over by that one tile, instead of slanting to the point or touching the end unjoined. A wide road drawn up to the end of a street does the same.
+- **A wide road narrows into a small one** (owner's request, 2026-12-30: "connect like normal roads"; the 24 m and 40 % are proposed). `roadTaper.ts` holds the one rule; the road mesh and the car lanes both read it. Cars merge with the rule they already had where two lanes meet in one, only 24 m earlier. It is a look: tiles, price and capacity stay.
+- **The 3D library's own messages are shortened in the published game** to the name of the part they come from (`trimThree.ts`), to stay within the 0.80 MB download limit. The limit was not raised. In development they are complete.
+- **A second finger drops the road.** Only the road tool changed; zones, bulldozer and other drags still act when a second finger comes down.
+- **The pencil reads every point the pointer passed**, not one per picture.
+
 ## 2026-12-30 — Quick tour of the screen (Claude Opus 5.6, unreviewed)
 
 The owner asked for a quick guide with Skip and approved `tutorial.md` §22.

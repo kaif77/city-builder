@@ -1,5 +1,14 @@
 # Progress
 
+**2026-12-30 — Six road drawing faults from players: FIXED, unreviewed (Claude Opus 5.6).** Branch `fix-road-drawing`.
+A closing street joins the street ends it touches; a side street leaves the road where the player pressed; a one-tile slip draws no hook; a street beside a road end is no longer slanted; a second finger or a cancelled touch builds nothing; a quick pencil stroke keeps its bends.
+After the owner played it: a street that would touch a road without joining it is refused, in red with the reason; a road joins the end of a wide road straight from either half, and the wide road narrows into the small one instead of ending in a step. Street lamps' arms, heads and glow now reach over the asphalt; they pointed over the grass.
+Rules: `docs/specs/roads.md` §2 and §5. Choices: top of `docs/DECISIONS.md`. Tests: `roadIntent.test.ts`, `road-intent.spec.ts`. Details and doubts: `docs/reviews/road-intent-for-claude-review.md`.
+Checks: lint, build, all 3,499 unit tests (one timing test missed its limit by 0.3 ms in the full run and passed alone) and the 7 speed tests pass. Full browser suite on the final code: 339 passed, 2 failed, 18 skipped. `supply.spec.ts:244` failed once at its last step (a click on a house opened no card), then passed 8 of 8 here and 8 of 8 on the code before the road work. The other failure is `phase6.spec.ts:902` (a cemetery): it fails 6 of 6 times on the code before the road work too, cause not found yet. All six were played again in the running game, with undo and redo.
+**Known bug (older than this change), found by the owner:** bulldoze the one tile where three roads meet, then drag a street across the hole: the game says the road is already there or refuses, and the hole stays. Way round: bulldoze the last tile of each road as well and draw all three to the middle. Not fixed; the owner has not decided.
+**Known bug (older than this change), now and then:** `approved-designs.spec.ts:303` at 375 px: the click on a waiting clinic opens no card. 4 of 15 runs failed on commit `9098403`, 5 of 15 here.
+Not done: the fair play-test to 5,000 residents. Not tested: a real phone, Safari, Firefox, Edge.
+
 **2026-12-30 — Quick tour of the screen: BUILT, unreviewed (Claude Opus 5.6).** Six cards in a player's first free city, Skip on every card, and "Show the quick tour" in Settings (`docs/specs/tutorial.md` §22).
 Choices: top of `docs/DECISIONS.md`. Tests: `quickTour.test.ts`, `quickTour.test.tsx`, `quick-tour.spec.ts`. Details and doubts: `docs/reviews/quick-tour-for-claude-review.md`.
 Checks: lint, build, all 3,420 unit tests and the 7 speed tests pass. Full browser suite: 335 passed, 1 failed, 18 skipped. The failure is not from the tour (below). The sub-folder build was played: tour, Skip, pictures, save, a new city without a connection.
