@@ -13,8 +13,19 @@ Players said roads were built in unexpected ways. Six faults were reproduced; th
 - **Lamps and crosswalks at tight junctions** (owner, 2026-12-30: "normal ones stay the same"). The 9 m clear space round a junction's middle stays; where two roads leave closer together than 75° (proposed), a lamp or tree is also left out when it would stand on the other road. The crosswalk's place is unchanged, so cars stop where they did; only its bars and stop line end at the kerb where the road narrows. Two wide roads meeting squarely have the same lamp fault and were left alone: that changes normal junctions, so the owner decides.
 - **The bulldozer cuts a curve along the curve** (owner, 2026-12-30: one tile of a curved street taken away left a ring of road). It measured from the lower end of the map while the road ran the other way, and measured tiles along the straight line between the ends. Side effect: the refund for a tile of a curve is now for the true length. A leftover hidden inside another road of its junction goes with the cut. A piece keeps only tiles the road already had, so a cut can never put road under a building.
 - **The 3D library's own messages are shortened in the published game** to the name of the part they come from (`trimThree.ts`), to stay within the 0.80 MB download limit. The limit was not raised. In development they are complete.
+- **Joining the smoke haze and the roads went 1.3 KB over the download limit**; the limit stays. Left out of the build: the translation library's warnings, which only its debug mode shows (`trimI18n.ts`); more of the 3D library's messages; spaces in its shader building blocks, except the two blocks the game changes itself (`tightChunks`, guarded by a test); limits that only the tests read. 42 English texts nothing used are gone from `en.json`; texts with a Sinhala or Tamil draft stay. About 0.1 KB is left, so the next feature needs room first.
 - **A second finger drops the road.** Only the road tool changed; zones, bulldozer and other drags still act when a second finger comes down.
 - **The pencil reads every point the pointer passed**, not one per picture.
+
+## 2026-12-30 — Smoke haze, a trial (Claude Opus 5.6, unreviewed)
+
+Players asked why homes get smoke when the arrows point the other way. The owner chose a haze from moving sketches: 20 % in the normal game (raised to 30 % the same day, after seeing it in the game), a switch in Settings, clearer words. No rule, price or save changed.
+- **Two see-through sheets, not clouds** (`smokeHaze.ts`): clouds on top of each other would pass the limit. How thick a spot is comes from the air grid; only the wisps drift.
+- **Changed after seeing it in the game, owner to confirm:** the Air pollution view hides at most 40 %, not 62 % (that hid the arrows and the legend's colours); the brown is lighter than in the sketch (the dark one looked like bare ground); it is at its thickest from a smoke of 40, not 81.
+- **Off in the normal game only.** The Air pollution view always shows the haze. Other layers never do: it would spoil their colours.
+- **The words of the Air pollution view** now say that some smoke goes against the wind and that homes belong well away on every side.
+- **Download:** 0.8 KB over the limit at first. The limit stays. The build now takes comments and indents out of our own shader texts too (`vite.config.ts`), and 24 English texts that nothing used are gone from `en.json`. About 0.4 KB is left.
+- **Reference look:** how other games show smoke was read about on the web only; no art, text or styling was taken.
 
 ## 2026-12-30 — Quick tour of the screen (Claude Opus 5.6, unreviewed)
 

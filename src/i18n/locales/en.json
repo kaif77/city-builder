@@ -195,18 +195,12 @@
     "brushSize": "Size {n}",
     "delete": "Delete district",
     "deleteConfirm": "Delete {name}? Its tiles go back to the City.",
-    "mergeConfirm": "{name} already exists. Merge this district into it?",
     "population": "{n} people",
     "jobs": "{n} jobs",
     "cells": "{n} tiles",
-    "hideNames": "Hide names",
-    "showNames": "Show names",
     "hint": "Paint tiles with the district brush. Click a district card to edit it.",
     "manager": "District manager",
     "managerLocked": "Unlocks at 6,000 residents.",
-    "managerLater": "District policies arrive with their own systems in a later update.",
-    "lockedStyle": "Locked",
-    "close": "Close",
     "growth": "Growth",
     "growthPause": "Pause growth",
     "growthResume": "Let it grow again",
@@ -559,7 +553,9 @@
     "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
     "weatherEffects": "Weather affects the city",
     "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look.",
-    "slowWarnings": "Slow to 1x when a serious warning comes up"
+    "slowWarnings": "Slow to 1x when a serious warning comes up",
+    "smokeHaze": "Smoke haze",
+    "smokeHazeHint": "A light brown haze over places with heavy smoke. The Air pollution view always shows it."
   },
   "weather": {
     "seasonLabel": "Season",
@@ -596,7 +592,6 @@
     "hide": "Hide the guide",
     "collapse": "Collapse the guide",
     "expand": "Open the guide",
-    "complete": "All ten steps done. The city is yours.",
     "steps": {
       "look": {
         "title": "Look around",
@@ -744,7 +739,6 @@
     "edgeBorder": "Click a cell on the map's edge.",
     "start": "Start cell",
     "startHint": "Click dry, gentle ground to move the start.",
-    "startPlaced": "Start moved.",
     "brush": "Brush",
     "strength": "Strength",
     "soft": "Soft edge",
@@ -776,8 +770,7 @@
     "leaveTitle": "Leave the editor?",
     "leaveBody": "Save this map before leaving?",
     "cancel": "Cancel",
-    "resizeTitle": "Shrink the map?",
-    "groundPainted": "Ground painted."
+    "resizeTitle": "Shrink the map?"
   },
   "maps": {
     "title": "Your maps",
@@ -830,7 +823,6 @@
       "tooSteep": "Too steep to build here.",
       "noAccess": "No road yet. Construction waits until you build a street to it.",
       "noCard": "Pick a building card first.",
-      "sizeLimit": "This building can be {min}–{max} tiles.",
       "floorLimit": "{min}–{max} floors for this building.",
       "stretchMoved": "People have moved in. Bulldoze it and place a new one to change its size.",
       "movePickBad": "Only a building you placed can be moved.",
@@ -888,7 +880,6 @@
     "lock": {
       "style": "This style unlocks at {n} residents.",
       "population": "Unlocks at {n} residents.",
-      "reward": "Earned by {goal}.",
       "scenario": "Finish {scenario} to unlock this map."
     },
     "city": {
@@ -904,14 +895,11 @@
       "mergeSame": "A district cannot merge into itself.",
       "already": "Every one of those tiles is already in this district.",
       "heritageNeedBuilding": "Point at an old building to start a historic district.",
-      "tooYoung": "Only buildings 30+ years old can start a historic district.",
-      "managerLater": "The district manager arrives in a later update.",
-      "styleLocked": "That style isn't unlocked yet."
+      "tooYoung": "Only buildings 30+ years old can start a historic district."
     },
     "wizard": {
       "sizeNotOffered": "This map does not offer that size.",
-      "mapMissing": "Pick a map first.",
-      "loadFailed": "The land could not be built. Try another map."
+      "mapMissing": "Pick a map first."
     },
     "map": {
       "loadFailed": "Couldn't build the land. Try again."
@@ -1014,8 +1002,7 @@
     },
     "water": {
       "needsWater": "This building draws from a river or lake, so one side has to touch the water.",
-      "noGroundwater": "No groundwater under rock.",
-      "dirtySource": "This water is dirty: people may get sick."
+      "noGroundwater": "No groundwater under rock."
     },
     "sewage": {
       "needsWater": "This building drains into a river or lake, so one side has to touch the water."
@@ -1041,11 +1028,7 @@
       "noSpare": "You don't have {amount} spare.",
       "expired": "That request has already closed."
     },
-    "trade": {
-      "noConnection": "Connect a highway, railway or port to the map edge."
-    },
     "disasters": {
-      "off": "Disasters are turned off for this city.",
       "noTarget": "Nothing to burn here.",
       "noWater": "A flood needs water nearby.",
       "noRuins": "No ruins to clear.",
@@ -1061,9 +1044,7 @@
       "stopHere": "There is already a stop here.",
       "stopGone": "A stop is gone: the line passes by.",
       "noRoute": "No road joins these stops.",
-      "tooManyLines": "The city already has as many bus lines as it can run.",
-      "tooSteep": "Too steep for trams.",
-      "sameLevel": "Tracks at the same depth must meet at a station."
+      "tooManyLines": "The city already has as many bus lines as it can run."
     },
     "control": {
       "needsJunction": "Traffic control stands on a junction.",
@@ -1101,7 +1082,6 @@
     "utility": {
       "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
     },
-    "utilities": {},
     "builders": {
       "full": "{n} buildings already wait for a team. Wait until one starts, or call one off.",
       "waits": "All teams are busy. It will wait in line.",
@@ -1201,7 +1181,6 @@
     "summaryMode": "Mode",
     "summaryYear": "Start year",
     "startBonus": "Start bonus +{percent}%",
-    "selected": "Selected",
     "loading": "Preparing your city",
     "loadingShaping": "Shaping the land",
     "loadingWater": "Placing water",
@@ -1212,10 +1191,8 @@
       "2": "Sand and rock cost more to build on than grass.",
       "3": "You can reshape the ground at any time with the Terrain tools."
     },
-    "loadFailed": "The land could not be built. Try another map.",
     "mapMissing": "Pick a map first.",
     "sizeNotOffered": "This map does not offer that size.",
-    "changeMap": "Change map",
     "mapArrowHint": "Use the arrows, swipe the picture or pick a card below.",
     "customMaps": "Your maps",
     "customMapsHint": "Maps you made in the editor. A city on one starts on its ground, exactly as you left it.",
@@ -1359,7 +1336,6 @@
       "edge": "Edge",
       "sizeOption": "{key} · {meters} m",
       "percent": "{value}%",
-      "meters": "{meters} m",
       "width": "Canal width",
       "widthOne": "1 cell",
       "widthTwo": "2 cells"
@@ -1375,7 +1351,6 @@
       "area_other": "{tool} · {count} cells · {cost}",
       "warning": "Held by {list}"
     },
-    "tip": "Hold and drag the ground. Use the size and strength controls below.",
     "elevation": "Elevation view",
     "elevationKey": "Show height lines (Shift + \\)",
     "pickTool": "Pick a tool, then hold and drag on the ground.",
@@ -1389,8 +1364,6 @@
     "levelTargetClear": "Use drag start",
     "levelPicked": "Level height set to {height} m",
     "elevationOn": "Elevation view on",
-    "elevationOff": "Elevation view off",
-    "lockedHint": "Unlocks at {n} residents.",
     "lockedShort": "{n} people",
     "freeInSandbox": "Free in Sandbox"
   },
@@ -1515,7 +1488,6 @@
       "build": "Build {size} · {cost}",
       "remove": "Remove roundabout · {refund} back",
       "needs": "Needs {n} residents",
-      "blocked": "This one can't go here",
       "hint": "Pick a size, then a centre island."
     }
   },
@@ -1633,7 +1605,6 @@
       "speed": "{speed} km/h",
       "cost": "{cost} per tile",
       "upkeep": "{cost} a day per tile",
-      "live": "Road details",
       "capacity": "{n} veh/h",
       "freeShort": "Free",
       "lockedShort": "{n} people",
@@ -1663,18 +1634,15 @@
       "grade": "grade {grade}%",
       "tiles_one": "{count} tile",
       "tiles_other": "{count} tiles",
-      "profile": "{profile}",
       "levelHeight": "level {height} m",
       "startBridge": "{structure} · {cost} · drag to draw",
       "span": "{span} m of water",
-      "structureTiles": "{structure} · {count} tiles",
       "cutFill": "cut {cut} m · fill {fill} m",
       "cutOnly": "cut {cut} m",
       "fillOnly": "fill {fill} m",
       "steepOverride": "steep override",
       "side": "sides: {side}",
       "levelOnly": "Level steps only move a road in Level profile (press V)",
-      "sideHint": "Sides are kept with the road; walls and banks are drawn in a later update",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",
       "clears_other": "clears {count} trees"
@@ -1772,8 +1740,6 @@
     "people": "{n} residents",
     "jobs": "{n} jobs",
     "live": "{name} · {size} · {floors} · {people} · {price}",
-    "armed": "Placing {name}. Drag on the map, or press Esc to stop.",
-    "category": "Category",
     "help": "How to place",
     "more": "More buildings",
     "limitSize": "That is the biggest this card allows.",
@@ -1795,7 +1761,6 @@
       "W": "West"
     },
     "stretchLive": "{name} · {size} · {price}",
-    "stretchHint": "Drag to stretch {name}. One corner stays where it is.",
     "toPay": "{cost} to pay",
     "back": "{amount} back",
     "noChange": "Same price",
@@ -2049,7 +2014,7 @@
     },
     "air": {
       "name": "Air pollution",
-      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind always blows to the east: the arrows on the ground show which way the smoke goes.",
+      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind blows most of it east, along the arrows, but some spreads the other way too. Keep homes well away on every side.",
       "headline": "Homes in heavy smoke: {n}. In light haze: {light}. All homes: {total}",
       "legend": {
         "0": "Clean air",
@@ -2503,12 +2468,10 @@
     "listHide": "Hide buildings",
     "listTrouble": "{n} not working",
     "inspectTool": "Inspect a building",
-    "inspectPick": "Click a service building on the map to see what it does.",
     "inspectPill": "Inspect {name}",
     "inspector": {
       "title": "What this building does",
       "jobs": "Jobs: {n}",
-      "serves": "Covers {served} of {capacity}",
       "reach": "Reach {n} m",
       "reachCut": "Reach {n} m (was {base} m before the parking cut)",
       "load": "Load {percent}%",
@@ -2770,8 +2733,7 @@
       "waiting": "The graph starts once a day has closed.",
       "approvalWaiting": "Approval starts on the first day you play after this update. Days from before it have no mood to draw.",
       "day": "Day {day}: {value}",
-      "days": "{n} days",
-      "now": "Today"
+      "days": "{n} days"
     },
     "note": "Population and money come from the midnight close. Approval is the mood it closed with."
   },
@@ -2849,16 +2811,11 @@
       "linked": "Linked to the map edge",
       "unlinked": "No edge connection yet",
       "net": "{amount} a day from trade",
-      "deals": "Deals {amount}",
-      "contracts": "Contracts {amount}",
-      "imports": "Imports −{amount}",
-      "stock": "{n} goods in store",
       "open": "Trade"
     },
     "dealsTab": {
       "title": "Your trade contracts",
       "hint": "Sell what you have spare, or hand over what a neighbour needs. Contracts run until you change them.",
-      "resource": "Resource",
       "spare": "Spare {n} {unit}",
       "shortage": "Short {n} {unit}",
       "edge": "Goods cross the edge only with a road, railway or port to it. Deals and contracts with the towns work without one.",
@@ -2866,7 +2823,6 @@
       "handOver": "Hand over",
       "perDay": "{amount} a day",
       "none": "No contract",
-      "quantity": "Amount",
       "small": "−1",
       "smallPlus": "+1",
       "large": "−10",
@@ -2884,25 +2840,15 @@
       "hire": "Hire for {name}",
       "hired": "A manager runs {name}.",
       "nextFee": "Next fee in {n} days.",
-      "lastFee": "The last fee was charged on day {day}.",
-      "noFeeYet": "No fee has been charged yet.",
       "return": "Take the manager back",
-      "returned": "The manager has gone. The district runs itself again.",
       "shortfall": "Today the manager is buying {power} power and {water} water shortfalls.",
-      "covered": "The manager buys that district’s power and water shortfall only.",
-      "none": "No manager hired."
+      "covered": "The manager buys that district’s power and water shortfall only."
     },
     "unit": {
       "power": "MW",
       "water": "K m³",
       "sewage": "K m³",
       "garbage": "t"
-    },
-    "unitLong": {
-      "power": "MW a day",
-      "water": "thousand m³ a day",
-      "sewage": "thousand m³ a day",
-      "garbage": "tonnes a day"
     },
     "resource": {
       "power": "power",
@@ -2951,8 +2897,7 @@
       "raw": "Raw units waiting",
       "imports": "Imports cost {amount} a day",
       "chains": "Chains"
-    },
-    "tab": "Industry"
+    }
   },
   "disaster": {
     "title": "Disasters",
@@ -3032,7 +2977,6 @@
         "bus": "Bus",
         "controls": "Controls"
       },
-      "close": "Close",
       "placeStop": "Place a bus stop",
       "newLine": "New line",
       "claim": "Click each stop in order, then press Finish.",
@@ -3043,7 +2987,6 @@
       "noLines": "No bus lines yet. Place two stops and press New line.",
       "coverage": "{percent} % of residents have a stop within a short walk.",
       "riders": "{n} riders a day",
-      "stopPrice": "{cost} a stop",
       "stop": "Stop {n}"
     },
     "line": {
@@ -3088,14 +3031,7 @@
     },
     "layer": {
       "name": "Traffic",
-      "clear": "Clear",
-      "busy": "Busy",
-      "slow": "Slow",
-      "jammed": "Jammed",
-      "headline": "The commute to work",
-      "average": "{minutes} min average",
-      "busyStreets": "{percent} % of streets busy",
-      "free": "Free"
+      "headline": "The commute to work"
     },
     "advice": {
       "clear": "Traffic is flowing well.",
@@ -3295,7 +3231,6 @@
     "pick": "Pick a piece, then click a tile.",
     "live": "{name} · {cost}",
     "liveFree": "{name} · free",
-    "count": "{n} pieces placed",
     "limitNote": "{n} of {max}",
     "bonus": "+{value} land value within {radius} m",
     "noCard": "Pick a yard piece first.",
@@ -3347,13 +3282,11 @@
     "title": "Surfaces",
     "subtitle": "Paint the ground with a material. Surfaces are a look only: they never change value, taxes or growth.",
     "toolLabel": "Tool",
-    "materialLabel": "Material",
     "pick": "Pick a material, then paint.",
     "note": "A whole stroke is one undo step.",
     "live": "{name} · {cells} cells · {cost}",
     "liveFree": "{name} · {cells} cells · free",
     "perTile": "{cost} a cell",
-    "colour": "Colour {n}",
     "tool": {
       "brush": "Brush",
       "rect": "Rectangle",
@@ -3510,8 +3443,7 @@
     "cameraChase": "Chase view",
     "cameraBumper": "Bumper view",
     "speed": "{kph} km/h",
-    "speedometer": "Speed",
-    "optionsTitle": "Exploring options"
+    "speedometer": "Speed"
   },
   "drive": {
     "pickerTitle": "Choose a car",
@@ -3594,8 +3526,7 @@
     "ready": "A new version is ready.",
     "reload": "Reload now",
     "saving": "Saving your city before the update…",
-    "later": "Later",
-    "installed": "Terra Nova is installed."
+    "later": "Later"
   },
   "credits": {
     "title": "Credits",

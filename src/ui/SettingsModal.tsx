@@ -35,6 +35,9 @@ interface Props {
   onAutoDropFps: (on: boolean) => void;
   slowForWarnings: boolean;
   onSlowForWarnings: (on: boolean) => void;
+  /** The haze over smoky ground in the normal game (pollution.md §6). */
+  smokeHaze: boolean;
+  onSmokeHaze: (on: boolean) => void;
   /**
    * Seasons & weather §2: the weather's effects on the city are on unless this is switched off.
    * Only shown in a running city (the weather belongs to the world, not the session), so the
@@ -107,6 +110,8 @@ export function SettingsModal({
   onAutoDropFps,
   slowForWarnings,
   onSlowForWarnings,
+  smokeHaze,
+  onSmokeHaze,
   weatherEffects,
   onWeatherEffects,
   animals,
@@ -319,6 +324,11 @@ export function SettingsModal({
             />
             {t('settings.slowWarnings')}
           </label>
+          <label className="settings-toggle">
+            <input type="checkbox" checked={smokeHaze} data-testid="settings-smoke-haze" onChange={(event) => onSmokeHaze(event.target.checked)} />
+            {t('settings.smokeHaze')}
+          </label>
+          <p className="settings-hint">{t('settings.smokeHazeHint')}</p>
           {onWeatherEffects ? (
             <>
               <label className="settings-toggle">

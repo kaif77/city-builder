@@ -13,6 +13,20 @@
     "treeReachMeters": 48,
     "smogThreshold": 6
   },
+  "_haze": "The brown haze drawn over smoky ground (pollution.md, trial 2026-12-30). A look only. play = the normal game, layer = the Air pollution view. fromBand: which of air.bands it starts at (0 light haze, 2 heavy). cover: the most of the ground it may hide. edge: how much of that it has where it starts. fullAt: the smoke at which it is thickest (one factory makes 16, a coal plant 24). lookEverySecondsBig: how often a big city (performance.spreadNightFrom) asks for the smoke again, because the sums take longer there.",
+  "haze": {
+    "play": { "fromBand": 2, "cover": 0.3 },
+    "layer": { "fromBand": 0, "cover": 0.4 },
+    "edge": 0.1,
+    "fullAt": 40,
+    "color": "#d6c2a8",
+    "liftMeters": [7, 20],
+    "wispMeters": 70,
+    "driftMetersPerSecond": 5,
+    "fadeSeconds": 2,
+    "lookEverySeconds": 1,
+    "lookEverySecondsBig": 5
+  },
   "ground": {
     "decayMeters": 200
   },

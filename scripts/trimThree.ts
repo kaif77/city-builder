@@ -47,7 +47,19 @@ export function dropUnusedParts(text: string): string {
 
 /** The library's messages for people who write code keep only the name of the part they come from, so an error can still be traced. */
 export function shortMessages(code: string): string {
-  return code.replace(/(console\.(?:warn|error)\(\s*)(['"`])(THREE\.\w+)(?:(?!\2|\$\{)[^\\\n]|\\.)*\2/g, '$1$2$3$2');
+  return code.replace(/((?:console\.(?:warn|error|log)|new Error)\(\s*)(['"`])(THREE\.\w+)(?:(?!\2|\$\{)[^\\\n]|\\.)*\2/g, '$1$2$3$2');
+}
+
+/** Building blocks the game changes itself (`ShaderChunk` in `src/render`), so their text must stay exactly as the library has it. */
+export const CHANGED_CHUNKS = ['normal_fragment_begin', 'tonemapping_pars_fragment'];
+
+/**
+ * The spaces round signs in the building blocks the shaders `#include`. Only those: the game swaps whole lines in the shaders
+ * themselves, which stay as they are. Lines for the preprocessor (`#`) stay too.
+ */
+export function tightChunks(code: string): string {
+  return code.replace(/^(var (\w+) = ")((?:[^"\\]|\\.)*)(";)$/gm, (all, head: string, name: string, text: string, end: string) =>
+    CHANGED_CHUNKS.includes(name) ? all : head + text.split('\\n').map((line) => (line.startsWith('#') || line.endsWith('\\') ? line : line.replace(/ ?([=*+,<>?:]|[&|=!<>]=|&&) (?=[\w(.-])/g, '$1').replace(/\( (?=\S)/g, '(').replace(/(\S) (?=\))/g, '$1'))).join('\\n') + end);
 }
 
 /** What the renderer asks of its headset part when there is no headset. */

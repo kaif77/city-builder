@@ -26,6 +26,7 @@ describe('preferences', () => {
       showFps: false,
       autoDropFps: true,
       slowForWarnings: false,
+      smokeHaze: true,
     });
   });
 
@@ -45,6 +46,7 @@ describe('preferences', () => {
         showFps: true,
         autoDropFps: false,
         slowForWarnings: true,
+        smokeHaze: false,
       },
       storage,
     );
@@ -59,7 +61,13 @@ describe('preferences', () => {
       showFps: true,
       autoDropFps: false,
       slowForWarnings: true,
+      smokeHaze: false,
     });
+  });
+
+  it('keeps the smoke haze on for a file written before it existed, and remembers a no', () => {
+    expect(loadPreferences(memoryStorage({ 'terra-nova.preferences': '{"language":"en"}' })).smokeHaze).toBe(true);
+    expect(loadPreferences(memoryStorage({ 'terra-nova.preferences': '{"smokeHaze":false}' })).smokeHaze).toBe(false);
   });
 
   it('keeps the auto-drop on for a file written before it existed, and remembers a no', () => {

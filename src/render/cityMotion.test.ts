@@ -100,6 +100,30 @@ describe('dark windows (play-test 2026-12-27)', () => {
   });
 });
 
+describe('the long puffs of the Air pollution view', () => {
+  it('fly only while that view is open, and never with reduced motion', () => {
+    const world = worldWith('coalPlant');
+    const sink = emptyMotion();
+    buildUtilityMesh(world, sink);
+    const city = new CityMotion(new THREE.Scene(), true);
+    city.setSources('utilities', sink);
+    city.update(FRAME);
+    expect(city.counts()).toMatchObject({ trails: false });
+    city.update({ ...FRAME, trails: true });
+    expect(city.counts()).toMatchObject({ trails: true });
+    city.setVisible(false);
+    expect(city.counts()).toMatchObject({ trails: false });
+    city.dispose();
+  });
+
+  it('go both ways: a few puffs of every chimney against the wind, most with it', () => {
+    const { puffs } = smokePoints([{ x: 0, y: 0, z: 0, radius: 1 }]);
+    const back = Array.from({ length: motion.smoke.puffs }, (_, i) => puffs[i * 3 + 2]).filter((z) => z > 1 - motion.trails.upwindShare).length;
+    expect(back).toBeGreaterThan(0);
+    expect(back).toBeLessThan(motion.smoke.puffs / 2);
+  });
+});
+
 describe('the crumble', () => {
   const box = { x0: 0, z0: 0, x1: 10, z1: 10, base: 2 };
 
