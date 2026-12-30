@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, startCity } from './helpers';
 
 /**
  * Phase 15A step 1 — Settings (graphics-settings.md §2, accessibility.md §2).
@@ -164,6 +164,74 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('data-step', 'look');
 
+    expect(errors).toEqual([]);
+  });
+
+  test('on a low window the guide never covers the Close button of a tall panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 660 });
+    await startCity(page, { mode: 'sandbox' });
+    await expect(page.getByTestId('tutorial-card')).toHaveAttribute('data-step', 'look');
+    await page.keyboard.press('n');
+    await page.getByTestId('landmarks-close').click({ timeout: 5000 });
+    await expect(page.getByTestId('landmarks-close')).toHaveCount(0);
+    // Its own question still goes over a panel.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.keyboard.press('n');
+    await page.getByTestId('tutorial-hide').click({ timeout: 5000 });
+    await page.getByTestId('tutorial-hide-confirm').click({ timeout: 5000 });
+    await expect(page.getByTestId('tutorial-card')).toHaveCount(0);
+  });
+
+  test('every way to look round ticks step one; a click, a tool or a flight to a place does not', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('new-city').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-next').click();
+    await page.getByTestId('wizard-build').click();
+    const card = page.getByTestId('tutorial-card');
+    await expect(card).toHaveAttribute('data-step', 'look', { timeout: 30_000 });
+
+    const again = async () => {
+      await page.getByTestId('menu-button').click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByTestId('settings-restart-tutorial').click();
+      await page.getByTestId('settings-close').click();
+      await page.getByTestId('pause-resume').click();
+      await expect(card).toHaveAttribute('data-step', 'look');
+    };
+    const dragBy = async (button: 'left' | 'right', far: number) => {
+      await page.mouse.move(700, 350);
+      await page.mouse.down({ button });
+      await page.mouse.move(700 + far, 350, { steps: 4 });
+      await page.mouse.up({ button });
+    };
+
+    // An unsteady click is not a look round, and neither is the game moving the camera by itself.
+    await dragBy('left', 2);
+    await page.evaluate(() => {
+      const terra = (window as unknown as { __terra: { center: (x: number, z: number, zoom: number) => void } }).__terra;
+      terra.center(60, 60, 120);
+    });
+    await page.waitForTimeout(600);
+    await expect(card).toHaveAttribute('data-step', 'look');
+
+    const ways: Array<[string, () => Promise<void>]> = [
+      ['drag', () => dragBy('left', 80)],
+      ['turn', () => dragBy('right', 80)],
+      ['key', () => page.keyboard.press('w', { delay: 150 })],
+      ['Show me', () => page.getByTestId('tutorial-show').click()],
+      ['zoom', () => page.mouse.wheel(0, -400)],
+    ];
+    for (const [name, way] of ways) {
+      await way();
+      await expect(card, name).toHaveAttribute('data-step', 'street', { timeout: 10_000 });
+      await again();
+    }
+    // The glide of the last zoom never ticks a guide that was restarted meanwhile.
+    await page.waitForTimeout(600);
+    await expect(card).toHaveAttribute('data-step', 'look');
     expect(errors).toEqual([]);
   });
 

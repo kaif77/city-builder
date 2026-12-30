@@ -6677,10 +6677,8 @@ export function GameScreen({
       <CityScene
         key={graphics}
         preset={graphics}
-        onZoom={(zoom) => {
-          audio.setAmbience(ambienceForZoom(zoom));
-          noteTutorial('look');
-        }}
+        onZoom={(zoom) => audio.setAmbience(ambienceForZoom(zoom))}
+        onLook={() => noteTutorial('look')}
         world={world}
         revision={revision}
         armedTool={armedTool}

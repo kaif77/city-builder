@@ -182,6 +182,8 @@ interface Props extends SceneHandlers {
   reachFlash?: { cells: ReachCell[] } | null;
   /** The camera distance, sent a few times a second so the ambience can fade with zoom (audio.md §2). */
   onZoom?: (zoom: number) => void;
+  /** The player moved, turned or zoomed the map by hand, or watched Show me do it; never a glide or a flight. */
+  onLook?: () => void;
   /** Photo mode (photo-mode.md §2): a 1/0.5/0.25/0.1 multiplier on the camera's pan and rotate speed. */
   cameraScale?: number;
   /** Accessibility §2: reduced motion steps the camera instead of gliding it. */
@@ -1897,7 +1899,10 @@ export function CityScene(props: Props) {
       rig.targetZ = from.targetZ - Math.sin(from.yaw) * slide;
       rig.yaw = from.yaw + (part === 1 ? (swing * turnDegrees * Math.PI) / 180 : 0);
       rig.zoom = clampZoom(from.zoom * (part === 2 ? 1 - swing * zoomShare : 1));
-      if (part > 2) demo = null;
+      if (part > 2) {
+        demo = null;
+        propsRef.current.onLook?.();
+      }
       return true;
     };
     const goHome = () => {
@@ -2321,6 +2326,9 @@ export function CityScene(props: Props) {
       return pinLayer.hit(...at) ?? siteLayer.hit(...at);
     };
     let touched = false;
+    /** A drag this long (pixels) is a look around; less is a click with an unsteady hand. */
+    const LOOK_DRAG = 6;
+    const looked = () => propsRef.current.onLook?.();
 
     const onPointerMove = (event: PointerEvent) => {
       pointer.x = event.clientX;
@@ -2360,6 +2368,7 @@ export function CityScene(props: Props) {
           panBy(next.mid.x - pinch.mid.x, next.mid.y - pinch.mid.y);
           pinch = next;
           applyRig();
+          looked();
           return;
         }
       }
@@ -2371,12 +2380,14 @@ export function CityScene(props: Props) {
         rig.tilt = clampTilt(rig.tilt + dy * 0.2);
         last = { x: event.clientX, y: event.clientY };
         applyRig();
+        if (rmbMoved >= LOOK_DRAG) looked();
         return;
       }
       if (dragging === 'pan' || dragging === 'touch') {
         panBy(dx, dy);
         last = { x: event.clientX, y: event.clientY };
         applyRig();
+        if (Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) >= LOOK_DRAG) looked();
         return;
       }
       if (dragging === 'stroke') {
@@ -2474,7 +2485,7 @@ export function CityScene(props: Props) {
         }
         strokeTile = null;
       }
-      if (dragging === 'rotate' && rmbMoved < 6) propsRef.current.onCancel();
+      if (dragging === 'rotate' && rmbMoved < LOOK_DRAG) propsRef.current.onCancel();
       velocity = performance.now() - pannedAt > PAN_RELEASE_MS ? { x: 0, z: 0 } : capGlide(velocity, panned);
       dragging = 'none';
       refreshPreview();
@@ -2579,6 +2590,7 @@ export function CityScene(props: Props) {
       flight = null;
       zoomGoal = { zoom: wanted, at: hit ? { x: hit.x * m - half, z: hit.z * m - half } : null };
       if (propsRef.current.reducedMotion) stepZoom(1);
+      looked();
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -2967,6 +2979,7 @@ export function CityScene(props: Props) {
         rig.yaw += rotate * 1.1 * dt;
         rig.tilt = clampTilt(rig.tilt + tilt * 30 * dt);
         moved = true;
+        looked();
       } else if (!propsRef.current.reducedMotion && dragging === 'none' && Math.hypot(velocity.x, velocity.z) > rig.zoom * 0.004) {
         // Gentle inertia after a pan.
         rig.targetX += velocity.x * dt;
