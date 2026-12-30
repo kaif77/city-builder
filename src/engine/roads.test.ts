@@ -612,10 +612,10 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
 
   it('a corner tighter than the road is wide runs straight into it, instead of curling', () => {
     const world = flatWorld({ size: 32 });
-    // A four-lane drag that ends one cell off its line: the second leg is 8 m, less than the road is
+    // A short four-lane drag that ends one cell off its line (a long one is a slip, `roadIntent.test.ts`): the second leg is 8 m, less than the road is
     // wide, so it cannot be rounded. It used to curl round an 8 m arc and read as a circle at the
     // end of the road (owner report 2026-11-16).
-    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 12, z: 11 }, L);
+    const plan = planRoadShape(world, 'fourLane', { x: 2, z: 10 }, { x: 7, z: 11 }, L);
     expect(plan.allowed).toBe(true);
     expect(plan.curve).toBeUndefined();
     expect(plan.change?.addEdges.filter((edge) => edge.curve)).toHaveLength(0);
@@ -707,15 +707,15 @@ describe('C-2.2.1: Straight is an L of two grid legs', () => {
 
   it('an L whose corner lands on the side of a road builds a T junction there (C-2.3)', () => {
     const world = flatWorld({ size: 32 });
-    build(world, 'street', [12, 2], [12, 14]);
+    build(world, 'street', [12, 2], [12, 7]);
     const plan = planRoadShape(world, 'street', { x: 2, z: 5 }, { x: 12, z: 9 }, L);
     expect(plan.allowed).toBe(true);
     const command = roadCommand(world, plan);
     expect(command).not.toBeNull();
     new CommandBus().execute(command as NonNullable<typeof command>);
     // The first leg runs straight to the corner (no rounding) and cuts the road column there;
-    // the second leg runs along the column, which is already road, so it adds nothing.
-    expect(world.roads.edges.size).toBe(3); // the road column split in two, plus the first leg
+    // the second leg runs along the column, which is already road, and on past its end.
+    expect(world.roads.edges.size).toBe(4); // the road column split in two, the first leg, the new end
     const junction = [...world.roads.nodes.values()].find((node) => world.roads.edgesAtNode(node.id).length === 3);
     expect(junction).toBeDefined();
     expect(junction && Math.abs(junction.x - 100) < 1 && Math.abs(junction.z - 44) < 1).toBe(true);

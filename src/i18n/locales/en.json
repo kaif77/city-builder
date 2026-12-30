@@ -1038,8 +1038,6 @@
       "noSpare": "You don't have {amount} spare.",
       "expired": "That request has already closed."
     },
-    "trade": {
-    },
     "disasters": {
       "noTarget": "Nothing to burn here.",
       "noWater": "A flood needs water nearby.",
@@ -1094,7 +1092,6 @@
     "utility": {
       "noRoad": "No road touches it. It will be built, but it cannot run until a street does."
     },
-    "utilities": {},
     "builders": {
       "full": "{n} buildings already wait for a team. Wait until one starts, or call one off.",
       "waits": "All teams are busy. It will wait in line.",
