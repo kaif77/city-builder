@@ -345,6 +345,8 @@ import {
   budgetMonths,
   budgetOverview,
   closeDay,
+  biggestLines,
+  closeSound,
   dayHeadline,
   collectTaxes,
   expectedEarnings,
@@ -450,7 +452,7 @@ import { GROUPS, firstPanel, groupOf, tabName, type GroupId } from './living/gro
 import type { PickedCard } from './living/AllCards';
 import type { ProjectTile } from './living/MapLabels';
 import { isNarrow, usePhone } from './living/usePhone';
-import { moneyShare, type StoryTab } from '../engine/cityStory';
+import { moneyState, type StoryTab } from '../engine/cityStory';
 import { LABELS, factsNow, mapFacts } from '../engine/mapLabels';
 import { SupplyNotice } from './SupplyNotice';
 import { WarningNotice } from './WarningNotice';
@@ -2452,16 +2454,22 @@ export function GameScreen({
       setPaused(true);
     }
     if (!closed) return;
-    audio.effect('coins');
     // City Hall posts the day's books instead of a toast (owner answer 2026-11-18: the feed takes
     // over the world's announcements, so a day is reported once).
     const headline = dayHeadline(closed);
-    emitFeed(world, {
+    const gained = headline.variant === 'profit';
+    const sound = closeSound(gained ? headline.amount : -headline.amount, world.population);
+    if (sound) audio.effect(sound);
+    // Every day's result says where it came from; a day without any money has nothing to tell.
+    const why = biggestLines(closed.lines[gained ? 'income' : 'expense'], gained ? 1 : 2)
+      .map((line) => `${t(`story.money.${gained ? 'income' : 'expense'}.${line.id}`)} ${formatMoney(line.amount)}`)
+      .join(', ');
+    if (why) emitFeed(world, {
       trigger: 'dailyBalance',
       variant: headline.variant,
       day: closed.day,
       minute: clock.minute,
-      vars: { amount: formatMoney(headline.amount), loan: formatMoney(headline.paid), day: closed.day },
+      vars: { amount: formatMoney(headline.amount), loan: formatMoney(headline.paid), day: closed.day, why },
     });
     // A day that lost a real chunk of mood is worth a citizen's word.
     const history = world.economy.history;
@@ -2481,7 +2489,7 @@ export function GameScreen({
     }
     bumpFeed();
     // The failure ladder speaks once per step (P-5.8): its own line, never a game-over screen.
-    if (closed.warning.moved === 'first') tellNews({ key: 'toast.treasuryEmpty' });
+    if (closed.warning.moved === 'first') tellNews({ key: 'toast.treasuryEmpty', vars: { days: failureReport(world).needDays } });
     if (closed.warning.moved === 'second') {
       tellNews({ key: 'toast.treasuryStillRed', vars: { days: world.economy.warningDays, points: Math.abs(failureReport(world).approval) } });
     }
@@ -6724,6 +6732,7 @@ export function GameScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the hour and the revision stand for the world's changes
     [world, demandHour, revision],
   );
+  const lastDay = world.economy.history[world.economy.history.length - 1];
   const lastSpeed = useRef<Speed>(1);
   if (clock.speed > 0) lastSpeed.current = clock.speed;
   /** The speed on the pill, and what a press on it does: go on after a pause, else one step faster and round again. */
@@ -7060,7 +7069,8 @@ export function GameScreen({
           next={stageState.next ? { name: t(stageState.next.nameKey), percent: Math.floor(stageState.progress * 100) } : null}
           stage={t(stageState.stage.nameKey)}
           treasury={stats.money}
-          money={moneyShare(ringBudget)}
+          money={moneyState(stats.money, stats.population, ringBudget)}
+          lossDay={lastDay && lastDay.net < 0 && (lastDay.population ?? 0) > 0 ? lastDay.day : 0}
           approval={approval}
           moodHint={approvalHint}
           meters={meters}

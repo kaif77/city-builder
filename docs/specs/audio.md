@@ -8,7 +8,7 @@ Music and sound make the city feel alive and confirm player actions.
 ## 2. Core functionality
 - The browser's own **Web Audio API** (no library); channels: master, music, effects, ambience; volumes 0–100 %; **F2** toggles mute (M is Budget and Shift+M is road side).
 - Music: calm tracks rotating, intensity by city size/time of day.
-- Effects: UI clicks, placement pops, road paint, coins at daily close, sirens, construction.
+- Effects: UI clicks, placement pops, road paint, coins at a daily close that gained, two low notes after one that lost, sirens, construction.
 - Ambience: simple loops that fade with zoom (traffic, birds, water), not positional audio.
 
 ## 3. Validation

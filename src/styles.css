@@ -6166,23 +6166,26 @@ html[data-reduced-motion='true'] .weather-layer {
 /* What a HUD number just gained or lost: under the card, so the bar never changes size. */
 .stat-delta {
   position: absolute;
-  top: calc(100% + 1.6rem);
-  right: 0.6rem;
+  bottom: 6px;
+  left: 62px;
   z-index: 1;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
   box-shadow: var(--shadow);
   background: var(--paper);
-  font-size: 0.72rem;
+  font-size: 0.95rem;
   font-weight: 700;
+  white-space: nowrap;
   pointer-events: none;
-  animation: stat-delta-rise 1.6s ease-out both;
+  animation: stat-delta-rise 3s ease-out both;
 }
 .stat-delta.up {
-  color: #236b42;
+  background: var(--green);
+  color: #fff;
 }
 .stat-delta.down {
-  color: #a3291c;
+  background: var(--red);
+  color: #fff;
 }
 @keyframes stat-delta-rise {
   0% {

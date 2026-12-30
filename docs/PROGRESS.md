@@ -1,5 +1,11 @@
 # Progress
 
+**2026-12-30 — Money that players see and care about: BUILT, unreviewed (Claude Opus 5.6).** A gold coin and "100,000 coins", first in the top row, with what a day earns or costs and "lasts 12 days" when it runs out; its own stop in the quick tour; coins or two low notes at midnight; the day's reason first in the headlines; "What comes next" on the Money page. No price, tax, rule or save changed.
+Choices: top of `docs/DECISIONS.md`. Tests: `living.test.tsx`, `budget.test.ts`, `feed.test.ts`, `playtestUi.test.tsx`, `money.spec.ts`, `quick-tour.spec.ts`. Details and doubts: `docs/reviews/money-display-for-claude-review.md`.
+Checks: lint, `tsc -b`, build, all 3,492 unit tests and the 7 speed tests pass. Full browser suite: 348 passed, 1 failed, 18 skipped.
+**Open, now and then:** `supply.spec.ts:29`: the words of the power sign did not come up for the test to close. It passed 3 of 3 when repeated, with and without this work; a neighbour of `supply.spec.ts:244`. Cause not looked into. No fair play-test to 5,000 residents was done.
+The download has about 2.8 KB left of its 0.80 MB limit.
+
 **2026-12-30 — Pictures for the Guesthouse and Hotel cards: DONE, unreviewed (Claude Opus 5.6).** Both cards had no picture file. Baked from their own approved models with `scripts/gen-thumbs.mjs`, like the others. Test: `placedBuildings.test.ts` now fails when a building card has no picture (it failed for these two before). Seen in the game under "All" and Shops.
 Checks, in a clean copy: lint, build and all 3,472 unit tests pass (one timing test only when run alone). Of the 7 speed tests one, "midnight in a city of 50,000 > mixed", was over its limit while other tests kept the computer very busy; not repeated on a quiet computer. No game code changed. The browser suite was not run.
 

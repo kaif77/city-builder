@@ -14,6 +14,7 @@ describe('the game sounds (audio.md §2, §12)', () => {
       'engineLow',
       'engineMid',
       'error',
+      'loss',
       'notice',
       'paint',
       'place',

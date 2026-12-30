@@ -132,6 +132,7 @@ button.primary {
   padding: 0 4px;
 }
 .ring-button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -146,6 +147,23 @@ button.primary {
 }
 .ring-button.active {
   border-color: var(--accent);
+}
+/* Money comes first and looks like money: a gold coin on a soft gold ground. */
+.ring-button[data-testid='money'] {
+  background: #fff3cd;
+}
+.ring-button[data-testid='money'][data-bad='true'] {
+  background: var(--bad-paper);
+}
+.ring-button[data-testid='money'] .ring-text > b {
+  font-size: 1.375rem;
+}
+.money-coin {
+  flex: none;
+  width: 46px;
+  fill: #f5bd1f;
+  stroke: #9a6500;
+  stroke-width: 3;
 }
 .ring {
   position: relative;
@@ -1227,9 +1245,6 @@ button.chip.active:hover:not(:disabled) {
   .tool-in-hand .topbar > * {
     display: flex !important;
   }
-  .tool-in-hand .topbar > .rings {
-    display: none !important;
-  }
   .tool-wheel {
     right: 56px;
     bottom: 62px;
@@ -1780,4 +1795,22 @@ button.chip.active:hover:not(:disabled) {
 }
 .tour-actions .quiet {
   margin-right: auto;
+}
+/* What a number gained or lost takes the place of its second line for a moment, so it never covers a headline. */
+.ring-button:has(> .stat-delta) .ring-line {
+  visibility: hidden;
+}
+@media (max-width: 1130px) {
+  .ring-button > .stat-delta {
+    left: 50%;
+    bottom: 3px;
+    translate: -50%;
+    font-size: 0.8rem;
+  }
+  .tool-in-hand .ring-button > .stat-delta {
+    bottom: -16px;
+  }
+  .tool-in-hand .money-coin {
+    width: 34px;
+  }
 }

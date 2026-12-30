@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import motion from '../data/motion.json';
-import { air as AIR } from '../data/pollution.json';
+import pollution from '../data/pollution.json';
 import type { MotionSink, MovingPart, SmokeSource, Spinner } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 
@@ -13,6 +13,7 @@ import type { MeshData } from './terrainMesh';
  * building's own triangles are lifted out of the old merged mesh before it is thrown away, then sink.
  */
 
+const AIR = pollution.air;
 const DUST_BURSTS = motion.crumble.maxAtOnce;
 /** Longer than any animation runs, so a slot that was never used stays invisible. */
 const NEVER = -1000;

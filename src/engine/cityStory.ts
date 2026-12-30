@@ -29,6 +29,25 @@ export function moneyShare(budget: Pick<BudgetOverview, 'income' | 'tourism' | '
   return { moneyIn, moneyOut, spent: moneyIn > 0 ? Math.round((moneyOut / moneyIn) * 100) : null };
 }
 
+export interface MoneyState {
+  /** Coins the city gains or loses a day, whole; loans and trade included. */
+  net: number;
+  debt: boolean;
+  /** Days until the money is gone, said only when that is near enough to matter. */
+  lasts: number | null;
+  /** Something is wrong. A new city spends a little before anyone lives there, and that alone is not. */
+  bad: boolean;
+}
+
+/** The one place that decides whether money is a worry, for the money button and its page. Null money is Sandbox. */
+export function moneyState(treasury: number | null, population: number, budget: Pick<BudgetOverview, 'net' | 'daysLeft'>): MoneyState {
+  const net = Math.round(budget.net);
+  if (treasury === null) return { net, debt: false, lasts: null, bad: false };
+  const debt = treasury < 0;
+  const lasts = !debt && net < 0 && budget.daysLeft !== null && budget.daysLeft <= STORY.daysAheadMost ? budget.daysLeft : null;
+  return { net, debt, lasts, bad: debt || lasts !== null || (net < 0 && population > 0) };
+}
+
 /** The biggest bill of the day, which is where a loss is looked at first. */
 export function biggestBill(budget: Pick<BudgetOverview, 'expenses' | 'trade'>): { id: string; amount: number } | null {
   const bills = Object.entries({ ...budget.expenses, trade: Math.max(0, -budget.trade) })

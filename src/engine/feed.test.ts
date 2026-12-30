@@ -242,6 +242,18 @@ describe('the cards (spec §2, §4, §12)', () => {
     expect(lines[1].vars.name).toBe('B');
   });
 
+  it('puts the money of the day first after midnight, behind serious news only, and for six hours', () => {
+    const world = flatWorld({ size: 16 });
+    emitFeed(world, { trigger: 'dailyBalance', variant: 'loss', day: 2, minute: 0, vars: { amount: '5' } });
+    emitFeed(world, { trigger: 'firstZone', day: 2, minute: 0, vars: { n: 1 } });
+    const at = (minute: number) => tickerPosts(world, { day: 2, minute }).map((line) => templateById(line.templateId)?.trigger);
+    expect(at(1)).toEqual(['dailyBalance', 'firstZone']);
+    expect(at(6 * 60)).toEqual(['dailyBalance', 'firstZone']);
+    expect(at(6 * 60 + 1)).toEqual(['firstZone', 'dailyBalance']);
+    emitFeed(world, { trigger: 'fire', day: 2, minute: 1, vars: { name: 'A' } });
+    expect(at(2)).toEqual(['fire', 'dailyBalance', 'firstZone']);
+  });
+
   it('lets a piece of news leave the ticker after twelve game hours (play-test 46)', () => {
     const world = flatWorld({ size: 16 });
     emitFeed(world, { trigger: 'fire', day: 1, minute: 0, vars: { name: 'A' } });

@@ -387,6 +387,26 @@ export interface BudgetDay {
   loans: LoanDay | null;
   /** Where the failure ladder stands after this close, and the step it moved to (P-5.8). */
   warning: WarningDay;
+  /** What the day's money came from and went to, for the headline's reason. The names are those of the Money page. */
+  lines: { income: Record<string, number>; expense: Record<string, number> };
+}
+
+/** The biggest lines of one side of the books, largest first; lines worth nothing are left out. */
+export function biggestLines(lines: Record<string, number>, most: number): { id: string; amount: number }[] {
+  return Object.entries(lines)
+    .map(([id, amount]) => ({ id, amount }))
+    .filter((line) => Math.round(line.amount) > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, most);
+}
+
+/**
+ * What the end of a day sounds like: coins when the city gained, a low falling pair when it lost. A city
+ * nobody lives in yet always spends a little, and that is no worry, so it stays quiet.
+ */
+export function closeSound(moved: number, population: number): 'coins' | 'loss' | null {
+  if (moved > 0) return 'coins';
+  return moved < 0 && population > 0 ? 'loss' : null;
 }
 
 /** How the treasury really moved over a closed day, the bank's payments included, for the day's headline. */
@@ -415,9 +435,12 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   const tourism = advanceTourismDays(world, day, taxes.total)?.income ?? 0;
   const earned = round2(taxes.total + tourism);
   // The bank rates what the city earns itself, so the grant is not part of that figure.
-  const income = round2(earned + starterGrant(world));
+  const grant = starterGrant(world);
+  const income = round2(earned + grant);
   // The policies in force are paid at the same close as the upkeep (policies.md §2).
-  const expenses = round2(payUpkeep(world).total + policiesDailyCost(world));
+  const upkeep = payUpkeep(world);
+  const policies = policiesDailyCost(world);
+  const expenses = round2(upkeep.total + policies);
   // Trade is the third side of the books (Phase 9): deals, contracts and goods over the edge.
   const trade = tradeNet(world);
   const net = round2(income - expenses + trade);
@@ -453,7 +476,11 @@ export function closeDay(world: TerrainWorld, day: number, approval: number | nu
   // The failure ladder reads the day's true end (P-5.8). The bank may already have taken a step
   // off the rating for a missed payment, so city hall does not take a second one.
   const warning = advanceWarning(world, treasury, world.economy.credit.rating !== ratingBefore);
-  return { day, income, expenses, net, treasury, trade, tourism, loans, warning };
+  const lines = {
+    income: { ...taxes.byZone, tourism, grant, trade: Math.max(0, trade) },
+    expense: { buildings: upkeep.buildings, utilities: upkeep.utilities, roads: upkeep.roads, services: upkeep.services, policies, loans: loans?.paid ?? 0, trade: Math.max(0, -trade) },
+  };
+  return { day, income, expenses, net, treasury, trade, tourism, loans, warning, lines };
 }
 
 /**

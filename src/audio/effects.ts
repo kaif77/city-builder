@@ -2,7 +2,7 @@
  * The game's sounds, described as short tone bursts and built at play time by the Web Audio API.
  * Everything here is our own design: no sample files, no downloaded packs (ASSETS.md).
  */
-export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'siren' | 'error' | 'shutter' | 'built' | 'notice' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
+export type EffectName = 'click' | 'place' | 'paint' | 'coins' | 'loss' | 'siren' | 'error' | 'shutter' | 'built' | 'notice' | 'poke' | 'purr' | 'bleat' | 'stepRoad' | 'stepGrass' | 'engineLow' | 'engineMid' | 'engineHigh';
 
 export interface Tone {
   type: OscillatorType;
@@ -41,6 +41,13 @@ export const EFFECTS: Record<EffectName, Effect> = {
       { type: 'sine', from: 1046, at: 0, length: 0.12, gain: 0.06 },
       { type: 'sine', from: 1318, at: 0.09, length: 0.12, gain: 0.06 },
       { type: 'sine', from: 1568, at: 0.18, length: 0.2, gain: 0.05 },
+    ],
+  },
+  // The day cost more than it brought in: two low, soft, falling notes. Sad, not an alarm.
+  loss: {
+    tones: [
+      { type: 'sine', from: 330, to: 311, at: 0, length: 0.2, gain: 0.055 },
+      { type: 'sine', from: 262, to: 233, at: 0.18, length: 0.34, gain: 0.05 },
     ],
   },
   siren: {
@@ -116,6 +123,7 @@ export const EFFECT_THROTTLE_MS: Record<EffectName, number> = {
   place: 60,
   paint: 90,
   coins: 500,
+  loss: 500,
   siren: 4000,
   error: 250,
   shutter: 200,

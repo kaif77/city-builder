@@ -96,12 +96,13 @@ The ten steps teach how to build; nothing explains the screen of the Living Map.
 
 | Card | Points at | Text |
 |---|---|---|
-| 1 | The middle | Welcome! Here is your screen, in five short stops. |
-| 2 | The four rings | People, money, mood and supplies. Orange means it needs you. Click a ring to see why. |
-| 3 | The tool wheel (phone: the helmet, which opens it) | Everything you build is here. Start with Roads, then Build. |
-| 4 | Pause and speed | Stop time to think, or run it faster. Time waits until you build something. |
-| 5 | The icons on the right (phone: the menu) | City news, goals, builders and search. The red number counts what needs you. |
-| 6 | The middle, with a picture of a sign | A sign over a roof means something is wrong there. Click it to see why and how to fix it. |
+| 1 | The middle | Welcome! Here is your screen, in six short stops. |
+| 2 | The money (added 2026-12-30, owner) | Your money. Building costs coins, and taxes bring them in. Below it you see what a day earns or costs. |
+| 3 | The three rings | People, mood and supplies. Orange means it needs you. Click a ring to see why. |
+| 4 | The tool wheel (phone: the helmet, which opens it) | Everything you build is here. Start with Roads, then Build. |
+| 5 | Pause and speed | Stop time to think, or run it faster. Time waits until you build something. |
+| 6 | The icons on the right (phone: the menu) | City news, goals, builders and search. The red number counts what needs you. |
+| 7 | The middle, with a picture of a sign | A sign over a roof means something is wrong there. Click it to see why and how to fix it. |
 
 - **Buttons:** Next, Back, and **Skip the tour** on every card. Esc skips too; the arrow keys and Enter go on. The last card says "Start building" and June Pell's ten steps take over. Skipping the tour does not hide the ten steps.
 - **When:** once, in the first free city of a player who has never finished or skipped it. Not in scenarios, test play, or when a saved city is loaded. Settings, under Tutorial, gets "Show the quick tour": in a city it opens at once, from the title screen it opens with the next new city.

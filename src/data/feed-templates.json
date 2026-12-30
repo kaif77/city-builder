@@ -288,7 +288,8 @@
       "textKey": "feed.post.dailyProfit",
       "vars": [
         "amount",
-        "day"
+        "day",
+        "why"
       ]
     },
     {
@@ -304,7 +305,8 @@
       "textKey": "feed.post.dailyLoss",
       "vars": [
         "amount",
-        "day"
+        "day",
+        "why"
       ]
     },
     {
