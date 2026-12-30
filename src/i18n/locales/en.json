@@ -195,17 +195,12 @@
     "brushSize": "Size {n}",
     "delete": "Delete district",
     "deleteConfirm": "Delete {name}? Its tiles go back to the City.",
-    "mergeConfirm": "{name} already exists. Merge this district into it?",
     "population": "{n} people",
     "jobs": "{n} jobs",
     "cells": "{n} tiles",
-    "hideNames": "Hide names",
-    "showNames": "Show names",
     "hint": "Paint tiles with the district brush. Click a district card to edit it.",
     "manager": "District manager",
     "managerLocked": "Unlocks at 6,000 residents.",
-    "managerLater": "District policies arrive with their own systems in a later update.",
-    "lockedStyle": "Locked",
     "close": "Close",
     "growth": "Growth",
     "growthPause": "Pause growth",
@@ -559,7 +554,9 @@
     "tourismHint": "Visitors, hotel beds and tourism income. Off leaves the rest of the city unchanged.",
     "weatherEffects": "Weather affects the city",
     "weatherEffectsHint": "Rain, snow, fog and storms change solar and wind output, traffic, the air and fire spread. Switch this off and the weather is only a look.",
-    "slowWarnings": "Slow to 1x when a serious warning comes up"
+    "slowWarnings": "Slow to 1x when a serious warning comes up",
+    "smokeHaze": "Smoke haze",
+    "smokeHazeHint": "A light brown haze over places with heavy smoke. The Air pollution view always shows it."
   },
   "weather": {
     "seasonLabel": "Season",
@@ -744,7 +741,6 @@
     "edgeBorder": "Click a cell on the map's edge.",
     "start": "Start cell",
     "startHint": "Click dry, gentle ground to move the start.",
-    "startPlaced": "Start moved.",
     "brush": "Brush",
     "strength": "Strength",
     "soft": "Soft edge",
@@ -776,8 +772,7 @@
     "leaveTitle": "Leave the editor?",
     "leaveBody": "Save this map before leaving?",
     "cancel": "Cancel",
-    "resizeTitle": "Shrink the map?",
-    "groundPainted": "Ground painted."
+    "resizeTitle": "Shrink the map?"
   },
   "maps": {
     "title": "Your maps",
@@ -904,9 +899,7 @@
       "mergeSame": "A district cannot merge into itself.",
       "already": "Every one of those tiles is already in this district.",
       "heritageNeedBuilding": "Point at an old building to start a historic district.",
-      "tooYoung": "Only buildings 30+ years old can start a historic district.",
-      "managerLater": "The district manager arrives in a later update.",
-      "styleLocked": "That style isn't unlocked yet."
+      "tooYoung": "Only buildings 30+ years old can start a historic district."
     },
     "wizard": {
       "sizeNotOffered": "This map does not offer that size.",
@@ -1042,7 +1035,6 @@
       "expired": "That request has already closed."
     },
     "trade": {
-      "noConnection": "Connect a highway, railway or port to the map edge."
     },
     "disasters": {
       "off": "Disasters are turned off for this city.",
@@ -1215,7 +1207,6 @@
     "loadFailed": "The land could not be built. Try another map.",
     "mapMissing": "Pick a map first.",
     "sizeNotOffered": "This map does not offer that size.",
-    "changeMap": "Change map",
     "mapArrowHint": "Use the arrows, swipe the picture or pick a card below.",
     "customMaps": "Your maps",
     "customMapsHint": "Maps you made in the editor. A city on one starts on its ground, exactly as you left it.",
@@ -1389,8 +1380,6 @@
     "levelTargetClear": "Use drag start",
     "levelPicked": "Level height set to {height} m",
     "elevationOn": "Elevation view on",
-    "elevationOff": "Elevation view off",
-    "lockedHint": "Unlocks at {n} residents.",
     "lockedShort": "{n} people",
     "freeInSandbox": "Free in Sandbox"
   },
@@ -1667,14 +1656,12 @@
       "levelHeight": "level {height} m",
       "startBridge": "{structure} · {cost} · drag to draw",
       "span": "{span} m of water",
-      "structureTiles": "{structure} · {count} tiles",
       "cutFill": "cut {cut} m · fill {fill} m",
       "cutOnly": "cut {cut} m",
       "fillOnly": "fill {fill} m",
       "steepOverride": "steep override",
       "side": "sides: {side}",
       "levelOnly": "Level steps only move a road in Level profile (press V)",
-      "sideHint": "Sides are kept with the road; walls and banks are drawn in a later update",
       "already": "Already a {type} here",
       "clears_one": "clears {count} tree",
       "clears_other": "clears {count} trees"
@@ -1795,7 +1782,6 @@
       "W": "West"
     },
     "stretchLive": "{name} · {size} · {price}",
-    "stretchHint": "Drag to stretch {name}. One corner stays where it is.",
     "toPay": "{cost} to pay",
     "back": "{amount} back",
     "noChange": "Same price",
@@ -2049,7 +2035,7 @@
     },
     "air": {
       "name": "Air pollution",
-      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind always blows to the east: the arrows on the ground show which way the smoke goes.",
+      "sentence": "Factories and coal, gas and rubbish-burning plants make smoke. The wind blows most of it east, along the arrows, but some spreads the other way too. Keep homes well away on every side.",
       "headline": "Homes in heavy smoke: {n}. In light haze: {light}. All homes: {total}",
       "legend": {
         "0": "Clean air",
@@ -2503,7 +2489,6 @@
     "listHide": "Hide buildings",
     "listTrouble": "{n} not working",
     "inspectTool": "Inspect a building",
-    "inspectPick": "Click a service building on the map to see what it does.",
     "inspectPill": "Inspect {name}",
     "inspector": {
       "title": "What this building does",
@@ -2866,7 +2851,6 @@
       "handOver": "Hand over",
       "perDay": "{amount} a day",
       "none": "No contract",
-      "quantity": "Amount",
       "small": "−1",
       "smallPlus": "+1",
       "large": "−10",
@@ -2884,8 +2868,6 @@
       "hire": "Hire for {name}",
       "hired": "A manager runs {name}.",
       "nextFee": "Next fee in {n} days.",
-      "lastFee": "The last fee was charged on day {day}.",
-      "noFeeYet": "No fee has been charged yet.",
       "return": "Take the manager back",
       "returned": "The manager has gone. The district runs itself again.",
       "shortfall": "Today the manager is buying {power} power and {water} water shortfalls.",
@@ -3043,7 +3025,6 @@
       "noLines": "No bus lines yet. Place two stops and press New line.",
       "coverage": "{percent} % of residents have a stop within a short walk.",
       "riders": "{n} riders a day",
-      "stopPrice": "{cost} a stop",
       "stop": "Stop {n}"
     },
     "line": {
@@ -3094,7 +3075,6 @@
       "jammed": "Jammed",
       "headline": "The commute to work",
       "average": "{minutes} min average",
-      "busyStreets": "{percent} % of streets busy",
       "free": "Free"
     },
     "advice": {
@@ -3347,7 +3327,6 @@
     "title": "Surfaces",
     "subtitle": "Paint the ground with a material. Surfaces are a look only: they never change value, taxes or growth.",
     "toolLabel": "Tool",
-    "materialLabel": "Material",
     "pick": "Pick a material, then paint.",
     "note": "A whole stroke is one undo step.",
     "live": "{name} · {cells} cells · {cost}",
@@ -3510,8 +3489,7 @@
     "cameraChase": "Chase view",
     "cameraBumper": "Bumper view",
     "speed": "{kph} km/h",
-    "speedometer": "Speed",
-    "optionsTitle": "Exploring options"
+    "speedometer": "Speed"
   },
   "drive": {
     "pickerTitle": "Choose a car",

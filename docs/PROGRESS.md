@@ -1,5 +1,11 @@
 # Progress
 
+**2026-12-30 — Smoke haze, a trial: BUILT, unreviewed (Claude Opus 5.6).** A light brown haze over heavy smoke in the normal game (at most 30 %), thicker in the Air pollution view with long puffs both ways, a "Smoke haze" switch in Settings, and clearer words about the wind. A look only: no rule, price or save changed.
+Choices: top of `docs/DECISIONS.md`. Tests: `smokeHaze.test.ts`, `cityMotion.test.ts`, `smoke-haze.spec.ts`. Details and doubts: `docs/reviews/smoke-haze-for-claude-review.md`.
+Checks: lint, `tsc -b`, build, all 3,441 unit tests and the 7 speed tests pass. Full browser suite: 341 passed, 1 failed, 18 skipped. A first run on an overloaded computer had about 27 failures, mostly time-outs; they passed in the second.
+**Open, older than this work:** `phase6.spec.ts:902` (cemetery): the click that should place the cemetery builds nothing. It fails the same way without the haze (5 of 5). Cause not looked into.
+The haze was raised from 20 % to 30 % afterwards (owner); the unit tests, `smoke-haze.spec.ts` and the build were run again, not the whole browser suite. The download has about 0.4 KB left of its 0.80 MB limit.
+
 **2026-12-30 — Quick tour of the screen: BUILT, unreviewed (Claude Opus 5.6).** Six cards in a player's first free city, Skip on every card, and "Show the quick tour" in Settings (`docs/specs/tutorial.md` §22).
 Choices: top of `docs/DECISIONS.md`. Tests: `quickTour.test.ts`, `quickTour.test.tsx`, `quick-tour.spec.ts`. Details and doubts: `docs/reviews/quick-tour-for-claude-review.md`.
 Checks: lint, build, all 3,420 unit tests and the 7 speed tests pass. Full browser suite: 335 passed, 1 failed, 18 skipped. The failure is not from the tour (below). The sub-folder build was played: tour, Skip, pictures, save, a new city without a connection.

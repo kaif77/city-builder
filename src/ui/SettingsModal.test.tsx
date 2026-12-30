@@ -32,6 +32,8 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     onAutoDropFps: vi.fn(),
     slowForWarnings: false,
     onSlowForWarnings: vi.fn(),
+    smokeHaze: true,
+    onSmokeHaze: vi.fn(),
     onRestartTutorial: vi.fn(),
     onTour: vi.fn(),
     onClose: vi.fn(),
@@ -55,6 +57,15 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     expect(props.onGraphics).toHaveBeenCalledWith('low');
     fireEvent.click(screen.getByTestId('settings-graphics-medium'));
     expect(props.onGraphics).toHaveBeenCalledWith('medium');
+  });
+
+  it('switches the smoke haze, and says the pollution view keeps it', () => {
+    const props = renderModal();
+    const box = screen.getByTestId('settings-smoke-haze') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(props.onSmokeHaze).toHaveBeenCalledWith(false);
+    expect(screen.getByText(/The Air pollution view always shows it/)).toBeTruthy();
   });
 
   it('shows the UI scale on its range and reports every step', () => {

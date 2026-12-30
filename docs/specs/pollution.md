@@ -31,6 +31,13 @@ Smog, Dirty Water layers; noise shown in Building Info; pins mark worst spots.
 ## 6. Feedback
 Haze shader, smoke plumes, brown water, coughing posts.
 
+**Trial, built 2026-12-30 (unreviewed), asked for and chosen by the owner:** a light brown haze over smoky ground. Numbers in `pollution.json` → `haze`.
+- **Normal game:** only over heavy smoke, hiding at most 30 % (owner's number; 20 % was too soft in the game). A switch "Smoke haze" in Settings, on at first, hides it there.
+- **Air pollution view:** from light haze up, at most 40 % (PROPOSED; the sketch had 62 %, which hid the arrows and the colours). Always on. Chimneys also send long puffs: most with the wind, some against it.
+- It draws the same air grid the rules use, so every smoke source counts (factories, coal, gas, rubbish-burning, busy roads) and clean air never looks smoky. Rain thins it, trees too. Other map layers and walk and drive mode have none.
+- Low graphics and reduced motion: the same haze, standing still, and no long puffs.
+- The haze never changes a rule, a number or a save.
+
 ## 7. Effects on other systems
 Health, land value, approval (top gripes), tourism, demand.
 
@@ -69,6 +76,8 @@ Haze, plume particles, water tint.
 - Given a residential street next to an industrial block, Then the noise grid is higher at the industry and the home next to it, and no noise comes from traffic counts.
 - Given a road of a noisy type, Then noise rises along it and fades to nothing at the decay distance.
 - Given a park beside a smoker, Then nearby air pollution is 10 % lower than without the park.
+- Given heavy smoke, Then the normal game shows a haze of at most 30 %; given less than heavy smoke, Then none (`smokeHaze.test.ts`, `smoke-haze.spec.ts`).
+- Given the switch is off, Then the normal game has no haze and the Air pollution view still has it.
 - Per variant (type), Given a source, Then the right grid rises and decays with distance.
 
 ## 18. Documentation & sign-off

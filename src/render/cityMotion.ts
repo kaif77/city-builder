@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import motion from '../data/motion.json';
+import { air as AIR } from '../data/pollution.json';
 import type { MotionSink, MovingPart, SmokeSource, Spinner } from './buildingModels';
 import type { MeshData } from './terrainMesh';
 
@@ -148,11 +149,15 @@ export interface MotionFrame {
   light: number;
   /** Screen pixels a metre takes up at one metre away. */
   pixels: number;
+  /** The Air pollution view is open: chimneys also send puffs as far as the wind shows. */
+  trails?: boolean;
 }
 
 export class CityMotion {
   private readonly smoke: THREE.Points;
   private readonly smokeMaterial: THREE.ShaderMaterial;
+  private readonly trails: THREE.Points;
+  private readonly trailMaterial: THREE.ShaderMaterial;
   private readonly dust: THREE.Points;
   private readonly dustMaterial: THREE.ShaderMaterial;
   /** Falling and turning pieces; the scene lays the same snow on it as on the roofs. */
@@ -189,6 +194,26 @@ export class CityMotion {
     this.smoke = new THREE.Points(new THREE.BufferGeometry(), this.smokeMaterial);
     this.smoke.visible = false;
 
+    // Most go with the wind and some against it, because the smoke itself does (pollution.md).
+    const far = motion.trails;
+    this.trailMaterial = puffMaterial(
+      `${COMMON_VERTEX}
+      attribute vec3 aPuff;
+      void main() {
+        float t = fract(uTime / ${far.seconds.toFixed(2)} + aPuff.x);
+        float go = t * (aPuff.z > ${(1 - far.upwindShare).toFixed(2)} ? -${far.upwind.toFixed(1)} : ${far.downwind.toFixed(1)});
+        vec2 wind = vec2(${AIR.windX.toFixed(2)}, ${AIR.windZ.toFixed(2)});
+        vec3 at = position;
+        at.y += ${far.rise.toFixed(1)} * sqrt(t);
+        at.xz += wind * go + vec2(-wind.y, wind.x) * sin(aPuff.z * 40.0 + aPuff.x * 9.0) * t * ${far.side.toFixed(1)};
+        vAlpha = ${far.opacity.toFixed(2)} * smoothstep(0.0, 0.1, t) * (1.0 - t);
+        place(at, ${far.size.toFixed(1)} * (1.0 + ${far.growth.toFixed(1)} * t));
+      }`,
+      0x8d8276,
+    );
+    this.trails = new THREE.Points(this.smoke.geometry, this.trailMaterial);
+    this.trails.visible = false;
+
     this.dustMaterial = puffMaterial(
       `${COMMON_VERTEX}
       attribute vec3 aVelocity;
@@ -208,7 +233,7 @@ export class CityMotion {
     dust.setAttribute('aBirth', new THREE.BufferAttribute(new Float32Array(count * 2).fill(NEVER), 2));
     this.dust = new THREE.Points(dust, this.dustMaterial);
     this.dust.visible = false;
-    for (const points of [this.smoke, this.dust]) {
+    for (const points of [this.smoke, this.trails, this.dust]) {
       points.frustumCulled = false;
       points.renderOrder = 4;
       scene.add(points);
@@ -221,10 +246,13 @@ export class CityMotion {
     const all = [...this.sinks.values()];
     const { positions, puffs } = smokePoints(all.flatMap((item) => item.smoke));
     this.smoke.geometry.dispose();
+    this.trails.geometry.dispose();
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('aPuff', new THREE.BufferAttribute(puffs, 3));
     this.smoke.geometry = geometry;
+    this.trails.geometry = geometry.clone();
+    this.trails.geometry.setDrawRange(0, motion.trails.maxSources * motion.smoke.puffs);
     this.rebuildSpinners(all.flatMap((item) => item.spinners));
   }
 
@@ -323,13 +351,14 @@ export class CityMotion {
   /** Step everything; false when nothing on screen changed. */
   update(frame: MotionFrame): boolean {
     this.time = frame.time;
-    for (const material of [this.smokeMaterial, this.dustMaterial]) {
+    for (const material of [this.smokeMaterial, this.trailMaterial, this.dustMaterial]) {
       material.uniforms.uTime.value = frame.time;
       material.uniforms.uPixels.value = frame.pixels;
       material.uniforms.uWind.value = frame.wind;
       material.uniforms.uLight.value = 0.22 + 0.78 * frame.light;
     }
     this.smoke.visible = (this.smoke.geometry.getAttribute('position')?.count ?? 0) > 0;
+    this.trails.visible = this.smoke.visible && frame.trails === true;
     this.dust.visible = frame.time < this.dustUntil;
     for (const item of this.spinners) {
       item.angle = (item.angle + item.part.speed * (item.part.wind ? frame.wind : 1) * frame.dt) % (Math.PI * 2);
@@ -354,6 +383,7 @@ export class CityMotion {
   setVisible(on: boolean): void {
     if (on) return;
     this.smoke.visible = false;
+    this.trails.visible = false;
     this.dust.visible = false;
     this.dustUntil = 0;
     for (const { mesh } of this.falling.splice(0)) {
@@ -363,9 +393,10 @@ export class CityMotion {
   }
 
   /** What is moving now (read by the browser tests). */
-  counts(): { smoke: number; spinners: number; spin: number; falling: number; dust: boolean } {
+  counts(): { smoke: number; trails: boolean; spinners: number; spin: number; falling: number; dust: boolean } {
     return {
       smoke: this.smoke.visible ? this.smoke.geometry.getAttribute('position').count / motion.smoke.puffs : 0,
+      trails: this.trails.visible,
       spinners: this.spinners.reduce((sum, item) => sum + item.list.length, 0),
       spin: this.spinners[0]?.angle ?? 0,
       falling: this.falling.length,
@@ -376,7 +407,9 @@ export class CityMotion {
   dispose(): void {
     this.smoke.geometry.dispose();
     this.dust.geometry.dispose();
+    this.trails.geometry.dispose();
     this.smokeMaterial.dispose();
+    this.trailMaterial.dispose();
     this.dustMaterial.dispose();
     this.solid.dispose();
     this.falling.forEach(({ mesh }) => mesh.geometry.dispose());
