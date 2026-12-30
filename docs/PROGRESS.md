@@ -1,5 +1,9 @@
 # Progress
 
+**2026-12-30 — Card pictures under "All": FIXED, unreviewed (Claude Opus 5.6).** Found by the owner in the public game: no picture showed under "All" in Build, Supplies, Services and Green. `AllCards.tsx` left the game's folder out of the picture address. Test: `living.test.tsx` (failed before, passes after).
+Checks: lint, all 3,445 unit tests, the 7 speed tests and the sub-folder build pass; all four menus were opened in that build. The browser suite was not run.
+**Open, older than this fix:** two Build cards have no picture file at all, in any tab: `us-ranch-bungalow.png` and `us-downtown-tower.png` are not in `public/thumbs`.
+
 **2026-12-30 — Smoke haze, a trial: BUILT, unreviewed (Claude Opus 5.6).** A light brown haze over heavy smoke in the normal game (at most 30 %), thicker in the Air pollution view with long puffs both ways, a "Smoke haze" switch in Settings, and clearer words about the wind. A look only: no rule, price or save changed.
 Choices: top of `docs/DECISIONS.md`. Tests: `smokeHaze.test.ts`, `cityMotion.test.ts`, `smoke-haze.spec.ts`. Details and doubts: `docs/reviews/smoke-haze-for-claude-review.md`.
 Checks: lint, `tsc -b`, build, all 3,441 unit tests and the 7 speed tests pass. Full browser suite: 341 passed, 1 failed, 18 skipped. A first run on an overloaded computer had about 27 failures, mostly time-outs; they passed in the second.
