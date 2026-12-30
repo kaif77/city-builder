@@ -37,6 +37,7 @@ about the player.
 **b. Hosting: Cloudflare Pages or Netlify, preview link per push.** (Owner's original wording.)
 - The build is a static SPA (`npm run build` → `dist/`, 3.0 MB): any static host serves it. The host is question 1.
 - `vite build` has no `base` override today, so the game must sit at the domain root (`/`), not in a sub-folder.
+  Changed 2026-12-30: `TERRA_NOVA_BASE=/city-builder/` builds it for a sub-folder, and GitHub Pages publishes `main` (`docs/DECISIONS.md`).
 - REVIEW: "preview link per push" is a Cloudflare Pages / Netlify / Vercel feature that needs the owner's account
   connected to the Git repo. The agent-managed Freebuff Sites path deploys on request instead (no per-push hook).
   The spec keeps the per-push preview only if the owner picks a Git-connected host.

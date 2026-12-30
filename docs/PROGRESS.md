@@ -1,34 +1,38 @@
 # Progress
 
-**2026-12-30 — Better look, step 4 (roads): BUILT, unreviewed (Claude Opus 5.6). Not pushed.**
+**2026-12-30 — Publishing on GitHub Pages: PREPARED, unreviewed (Claude Opus 5.6).** The game now also works in a sub-folder address, and `.github/workflows/pages.yml` publishes `main`.
+Checks: lint, build (both addresses), unit and speed tests, `phase16.spec.ts` and `panel-ui.spec.ts` pass; the sub-folder build was played on a plain file server: pictures, save, a new city without a connection. The rest of the browser suite was not run again.
+**Not tried yet:** the publishing itself. It needs Pages turned on in the repository settings (Source: GitHub Actions) and this work in `main`.
+
+**2026-12-30 — Better look, step 4 (roads): BUILT, unreviewed (Claude Opus 5.6).**
 Raised pavements with kerbstones and round corners, real patterns for all six surfaces, stop lines, one-way arrows, green medians, a ring of pavement round roundabouts, and trees on the Tree-lined street and the Boulevard (they had none). Bridge and viaduct railings are whole (half of every panel was missing since November). Looks only: lanes, prices, rules and saves are unchanged; people now walk on the pavement.
 Choices: top of `docs/DECISIONS.md`. Tests: `roadStreet.test.ts`, `better-look.spec.ts`. Details and doubts: `docs/reviews/better-look-4-for-claude-review.md`.
 Checks: lint, `tsc -b`, unit tests (one timing test missed its limit by 2 ms in the full run and passed alone) and speed tests pass. Full browser suite: 314 passed, 4 failed, 18 skipped. Two were mistakes in the new tree test and one was the guide card over a Close button (below); all three are repaired and pass. After those repairs the affected files were run again, not the whole suite.
 **Open:** `approved-designs.spec.ts:460` at 375 px (crews can be poked), the known older bug.
 **Next, not started:** 5 buildings. The download has 0.4 KB left of its 0.80 MB limit, so step 5 needs room first.
 
-**2026-12-30 — Two old failing tests looked into: DONE, unreviewed (Claude Opus 5.6). Not pushed.**
+**2026-12-30 — Two old failing tests looked into: DONE, unreviewed (Claude Opus 5.6).**
 - Guide card, a real fault: the last glide of a zoom ticked "Look around" again after a restart, and only zooming ever ticked it, although the card also asks to drag and turn. Now a drag, a turn, the camera keys, a pinch, a zoom and Show me tick it, at the moment the player does it. Tests: `phase15a.spec.ts`.
 - On a low window (under 800 px) the guide card covered the Close button of a tall panel: the panel is on top now. Test: `phase15a.spec.ts`.
 - New street after bulldozing: no fault in the game. The lots are worked out again just after the street is built, and the test read them too early. The test waits now (`phase3.spec.ts`).
 - Signs after loading a saved city: the test pauses before it saves (`building-signs.spec.ts`).
 
-**2026-12-29 — Better look, step 3 (vehicles): BUILT, unreviewed (Claude Opus 5.6). Not pushed.**
+**2026-12-29 — Better look, step 3 (vehicles): BUILT, unreviewed (Claude Opus 5.6).**
 Every kind of vehicle has its own body, with wheels, windows, lamps and mirrors; the same cars drive, park and are driven by the player. Looks only: no traffic rule, price or save changed.
 Choices: top of `docs/DECISIONS.md`. Tests: `vehicleMesh.test.ts`, `vehicleFleet.test.ts`, `zoneModels.test.ts`, `better-look.spec.ts`.
 Full browser suite: 311 passed, 4 failed, 18 skipped. None of the four comes from this step. **Open:**
 - The guide card, new street and signs tests: repaired on 2026-12-30, see above.
 - `approved-designs.spec.ts:460` at 375 px (crews can be poked): the known older bug.
 
-**2026-12-29 — Better look, step 2 (trees, bushes, flowers): BUILT, unreviewed (Claude Opus 5.6). Not pushed.**
+**2026-12-29 — Better look, step 2 (trees, bushes, flowers): BUILT, unreviewed (Claude Opus 5.6).**
 Leafy trees of three kinds in the woods, in gardens and in simple parks; bushes, flowers and tufts of grass on free ground. Looks only: no rule, price or save changed.
 Choices: top of `docs/DECISIONS.md`. Tests: `nature.test.ts`, `better-look.spec.ts`.
 
-**2026-12-29 — Better look, step 1 (light and ground): BUILT, unreviewed (Claude Opus 5.6). Not pushed.** Owner's request, after comparing with a picture of a better-looking game.
+**2026-12-29 — Better look, step 1 (light and ground): BUILT, unreviewed (Claude Opus 5.6).** Owner's request, after comparing with a picture of a better-looking game.
 More contrast by day, soft shade in corners (High graphics only), calmer grass, zone colours only while the Zones tool or panel is open.
 Choices: top of `docs/DECISIONS.md`. Tests: `sceneLook.test.ts`, `better-look.spec.ts`.
 
-**2026-12-29 — Signs and bubbles on buildings: BUILT, unreviewed (Claude Opus 5.6). Not pushed.** Owner's request: notifications on top of the building they are about.
+**2026-12-29 — Signs and bubbles on buildings: BUILT, unreviewed (Claude Opus 5.6).** Owner's request: notifications on top of the building they are about.
 A sign stays over the roof while something is wrong; short words open once and close by themselves; arrows point out of view; the side keeps only news about the whole city.
 Spec: `docs/specs/building-signs.md`. Choices to confirm: `docs/DECISIONS.md`. Problems found and repaired, and doubts: `docs/reviews/building-signs-for-claude-review.md`.
 Browser, all 321 cases on the graphics chip: 294 passed, 18 skipped, 9 failed. Eight were tests of the old side messages, or timing; they are repaired and pass. The ninth is a known bug below. The full run was not repeated after that.
