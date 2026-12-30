@@ -10,6 +10,7 @@ import {
   sanitizeSignals,
   sanitizeTutorial,
   stepDone,
+  tourOpens,
   tutorialShows,
   skipStep,
 } from './tutorial';
@@ -84,7 +85,7 @@ describe('the first-steps guide', () => {
     expect(sanitizeSignals('road')).toEqual([]);
     // The table's order wins, so a shuffle in storage cannot reorder the guide.
     expect(sanitizeSignals(['style', 'look'])).toEqual(['look', 'style']);
-    expect(sanitizeTutorial({ signals: ['budget'], hidden: 'yes' })).toEqual({ signals: ['budget'], hidden: false });
+    expect(sanitizeTutorial({ signals: ['budget'], hidden: 'yes' })).toEqual({ signals: ['budget'], hidden: false, tour: false });
     expect(sanitizeTutorial(null)).toEqual(emptyTutorial());
   });
 
@@ -95,8 +96,8 @@ describe('the first-steps guide', () => {
     expect(tutorialShows('sandbox', fresh)).toBe(true);
     expect(tutorialShows('scenario', fresh)).toBe(false);
     expect(tutorialShows('classic', fresh, true)).toBe(false);
-    expect(tutorialShows('classic', { ...fresh, hidden: true })).toBe(false);
-    const finished = { signals: [...TUTORIAL_SIGNALS], hidden: false };
+    expect(tutorialShows('classic', { ...fresh, hidden: true, tour: false })).toBe(false);
+    const finished = { signals: [...TUTORIAL_SIGNALS], hidden: false, tour: false };
     expect(tutorialShows('classic', finished)).toBe(false);
   });
 });
@@ -104,7 +105,23 @@ describe('the first-steps guide', () => {
 describe('skip one step (play-test 4)', () => {
   it('ticks only the step on the card, keeps the guide, and works for a step with two signals', () => {
     const water = TUTORIAL_STEPS.find((step) => step.id === 'water')!;
-    const next = skipStep({ signals: ['speed'], hidden: false }, water);
-    expect(next).toEqual({ signals: ['water', 'sewage', 'speed'], hidden: false });
+    const next = skipStep({ signals: ['speed'], hidden: false, tour: false }, water);
+    expect(next).toEqual({ signals: ['water', 'sewage', 'speed'], hidden: false, tour: false });
+  });
+});
+
+describe('when the quick tour opens by itself (tutorial.md §22)', () => {
+  const seen = { ...emptyTutorial(), tour: true };
+  it('in the first new free city, whatever the ten steps say', () => {
+    for (const mode of ['classic', 'tough', 'sandbox'] as const) {
+      expect(tourOpens(mode, emptyTutorial(), true)).toBe(true);
+      expect(tourOpens(mode, { ...emptyTutorial(), hidden: true }, true)).toBe(true);
+      expect(tourOpens(mode, seen, true)).toBe(false);
+    }
+  });
+  it('never in a loaded city, a scenario or a test play', () => {
+    expect(tourOpens('classic', emptyTutorial(), false)).toBe(false);
+    expect(tourOpens('scenario', emptyTutorial(), true)).toBe(false);
+    expect(tourOpens('classic', emptyTutorial(), true, true)).toBe(false);
   });
 });

@@ -1719,3 +1719,65 @@ button.chip.active:hover:not(:disabled) {
 .game-root:has(.tutorial-card) .scenario-card {
   top: calc(var(--topbar-h, 82px) + var(--guide-h, 0px) + 4px);
 }
+
+/* ---- The quick tour of the screen (tutorial.md §22) ---- */
+.quick-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+}
+.quick-tour.dark {
+  background: rgba(8, 28, 42, 0.55);
+}
+.tour-light {
+  position: absolute;
+  border-radius: 26px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 200vmax rgba(8, 28, 42, 0.55);
+  transition: all 0.2s ease-out;
+}
+.tour-card {
+  position: absolute;
+  width: min(23rem, calc(100vw - 16px));
+  padding: 16px 18px;
+  border-radius: var(--round);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.tour-card h3,
+.tour-card p {
+  margin: 0 0 6px;
+}
+.tour-card .tour-count {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+.tour-sign {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 4px 16px 16px;
+  border: 4px solid var(--red);
+  border-radius: 50% 50% 50% 6px;
+  color: #b87a00;
+  transform: rotate(-45deg);
+}
+.tour-sign svg {
+  transform: rotate(45deg);
+}
+.tour-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tour-actions button {
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.tour-actions .quiet {
+  margin-right: auto;
+}

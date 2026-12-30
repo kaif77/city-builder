@@ -1,0 +1,15 @@
+{
+  "_note": "tutorial.md §22: the cards of the quick tour in order. `at`: the first selector that is on the screen is lit; none means the card stands in the middle. Sizes in pixels.",
+  "stops": [
+    { "id": "welcome", "at": [] },
+    { "id": "rings", "at": [".rings"] },
+    { "id": "wheel", "at": [".wheel-button, .wheel-core"] },
+    { "id": "time", "at": ["[data-testid=\"speed-pause\"], [data-testid=\"speed-pill\"]"] },
+    { "id": "news", "at": [".left-rail", "[data-testid=\"more-button\"]"] },
+    { "id": "signs", "at": [], "picture": "sign" }
+  ],
+  "lightPadding": 8,
+  "cardGap": 14,
+  "screenEdge": 8,
+  "followMs": 200
+}

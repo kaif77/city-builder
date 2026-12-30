@@ -33,6 +33,7 @@ function renderModal(overrides: Partial<Parameters<typeof SettingsModal>[0]> = {
     slowForWarnings: false,
     onSlowForWarnings: vi.fn(),
     onRestartTutorial: vi.fn(),
+    onTour: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -91,6 +92,14 @@ describe('the settings modal (graphics-settings.md §2, accessibility.md §2)', 
     const props = renderModal();
     fireEvent.click(screen.getByTestId('settings-restart-tutorial'));
     expect(props.onRestartTutorial).toHaveBeenCalled();
+  });
+
+  it('offers the quick tour again and says when it opens', () => {
+    const props = renderModal();
+    expect(screen.queryByTestId('settings-tour-asked')).toBeNull();
+    fireEvent.click(screen.getByTestId('settings-tour'));
+    expect(props.onTour).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-tour-asked').textContent).toContain('next new city');
   });
 
   it('reports the chosen colour mode and previews its zone colours', () => {

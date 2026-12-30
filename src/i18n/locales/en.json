@@ -533,6 +533,8 @@
     "tutorial": "Tutorial",
     "tutorialHint": "Brings the guide card back at the first step. It only shows in free play, not in scenarios.",
     "tutorialRestart": "Restart the tutorial",
+    "tour": "Show the quick tour",
+    "tourNext": "The quick tour opens with your next new city.",
     "colorMode": "Colour mode",
     "colorModeHint": "Changes the zone overlay, the map layers and the build preview. Shapes and brightness still carry the meaning, so nothing depends on colour alone.",
     "colorPreview": "Zone colours in this mode",
