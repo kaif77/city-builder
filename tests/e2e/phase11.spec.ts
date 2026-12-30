@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool } from './helpers';
 
 /**
  * Phase 11 — traffic and buses (`docs/specs/traffic.md`, `public-transport.md`). Two browser cases:
@@ -97,7 +97,7 @@ test.describe('Phase 11 — traffic and transport', () => {
     if (!spot) return;
     await centerOn(page, spot.x, spot.z, 320, 0.3);
 
-    await page.locator('[data-category="transport"]').click();
+    await openTool(page, 'transport');
     await page.getByTestId('transport-tab-controls').click();
     await page.getByTestId('transport-place-control').click();
     await expect(page.getByTestId('transport-place-control')).toHaveAttribute('aria-pressed', 'true');
@@ -129,7 +129,7 @@ test.describe('Phase 11 — traffic and transport', () => {
     await startCity(page, { mode: 'sandbox', map: 'green-valley', keepStartingRoad: true });
     await page.getByTestId('speed-pause').click();
 
-    await page.locator('[data-category="transport"]').click();
+    await openTool(page, 'transport');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'transport');
     await expect(page.getByTestId('transport-coverage')).toBeVisible();
 
@@ -194,7 +194,7 @@ test.describe('Phase 11 — traffic and transport', () => {
     await page.setViewportSize({ width: 375, height: 740 });
     await startCity(page, { mode: 'sandbox', map: 'green-valley', keepStartingRoad: true });
     await page.getByTestId('speed-pause').click();
-    await page.locator('[data-category="transport"]').click();
+    await openTool(page, 'transport');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'transport');
     const box = await page.getByTestId('tool-panel').boundingBox();
     expect(box).not.toBeNull();

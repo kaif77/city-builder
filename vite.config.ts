@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { trimThree } from './scripts/trimThree';
 
 const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 const buildId = process.env.NODE_ENV === 'production' ? `${packageJson.version}-${Date.now().toString(36)}` : 'dev';
@@ -52,7 +53,7 @@ const base = process.env.TERRA_NOVA_BASE || '/';
 
 export default defineConfig({
   base,
-  plugins: [dropDataNotes(), dropIdleCrashService(), trimShaders(), react()],
+  plugins: [dropDataNotes(), dropIdleCrashService(), trimThree(), trimShaders(), react()],
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
   build: {
     target: 'es2022',
@@ -62,7 +63,8 @@ export default defineConfig({
   // The map worker is built apart from the rest. It only makes land, so it leaves out every list it does not use.
   worker: { plugins: () => [dropDataNotes()], rollupOptions: { treeshake: { moduleSideEffects: (id) => id.includes('mapWorker') } } },
   // The offline update flow compares this id with the id baked into the service worker.
-  define: { __BUILD_ID__: JSON.stringify(buildId) },
+  // The error reporter's own debug messages and speed tracing are not used here (its documented size switches).
+  define: { __BUILD_ID__: JSON.stringify(buildId), __SENTRY_DEBUG__: 'false', __SENTRY_TRACING__: 'false' },
   test: {
     globals: true,
     environment: 'jsdom',

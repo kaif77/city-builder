@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { collectErrors, startCity, menuItem } from './helpers';
 
 /**
  * Phase 15A step 1 — Settings (graphics-settings.md §2, accessibility.md §2).
@@ -156,7 +156,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await page.getByTestId('tutorial-hide').click();
     await page.getByTestId('tutorial-hide-confirm').click();
     await expect(card).toBeHidden();
-    await page.getByTestId('menu-button').click();
+    await menuItem(page, 'menu-button');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByTestId('settings-restart-tutorial').click();
     await page.getByTestId('settings-close').click();
@@ -183,6 +183,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
   });
 
   test('every way to look round ticks step one; a click, a tool or a flight to a place does not', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     await page.goto('/');
@@ -194,7 +195,7 @@ test.describe('Phase 15A — settings, UI scale and graphics presets', () => {
     await expect(card).toHaveAttribute('data-step', 'look', { timeout: 30_000 });
 
     const again = async () => {
-      await page.getByTestId('menu-button').click();
+      await menuItem(page, 'menu-button');
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await page.getByTestId('settings-restart-tutorial').click();
       await page.getByTestId('settings-close').click();

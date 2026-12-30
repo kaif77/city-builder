@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, foldGuide } from './helpers';
 
 // Unusual roads drawn with a real mouse on ONE map (owner request 2026-12-27): bends that cross bends, a
 // line that weaves over a street, a loop, a figure 8, a ring. Each must build, join and undo.
@@ -72,6 +72,9 @@ test.describe('unusual roads on one map', () => {
     await page.keyboard.press('t');
     const fold = page.getByTestId('road-collapse');
     if ((await fold.count()) > 0) await fold.click();
+    await foldGuide(page);
+    // The helmet folds the wheel away, so the whole map is there to draw on.
+    await page.getByTestId('wheel-toggle').click();
 
     const draw = async (shape: 'curve' | 'straight' | 'free', points: P[]) => {
       await page.evaluate((s) => (window as unknown as { __terraRoad: { setShape: (x: string) => void } }).__terraRoad.setShape(s), shape);
@@ -128,6 +131,9 @@ test.describe('unusual roads on one map', () => {
     await page.keyboard.press('t');
     const fold = page.getByTestId('road-collapse');
     if ((await fold.count()) > 0) await fold.click();
+    await foldGuide(page);
+    // The helmet folds the wheel away, so the whole map is there to draw on.
+    await page.getByTestId('wheel-toggle').click();
     const draw = async (shape: 'curve' | 'straight' | 'free', from: P, to: P) => {
       await page.evaluate((s) => (window as unknown as { __terraRoad: { setShape: (x: string) => void } }).__terraRoad.setShape(s), shape);
       const a = await cellPoint(page, box.x + from[0], box.z + from[1]);

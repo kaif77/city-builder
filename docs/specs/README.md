@@ -8,7 +8,7 @@ Supporting files: [_INVENTORY.md](_INVENTORY.md) · [_GAP_REPORT.md](_GAP_REPORT
 
 | Feature | Spec | Phase | Status | Aspects |
 | --- | --- | --- | --- | --- |
-| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 + Phase 1 slice: camera, HUD) | 21/21 |
+| HUD, toolbar & camera | [hud-toolbar.md](hud-toolbar.md) | 0, 1 | tested (Phase 0 + Phase 1 slice: camera, HUD); section 22 Living Map built 2026-12-29, unreviewed | 21/21 |
 | Bulldoze & undo | [bulldoze-undo.md](bulldoze-undo.md) | 0, 2, 3 | tested (Phase 0 + Phase 2 slice: roads, boxes, refunds, undo; Phase 3 adds placed buildings, the 100-step cap and grown-building refunds) | 21/21 |
 | Day/night & clock | [day-night.md](day-night.md) | 0 (English), post-MVP | tested (Phase 0 clock) · **15A visuals partly built 2026-11-20, unreviewed**: smooth dawn/dusk grading, four fixed lights and the cycle switch; night window lights, street lamps and the night ambience are still open | 21/21 |
 | Saves & versioning | [saves.md](saves.md) | 0, 14 | **tested (Phase 0 slice + Phase 14, 2026-11-19)**: the ground in the save (version 24), a live world from a `SaveData`, the IndexedDB album with its five actions and storage meter, autosave every minute and on close, Ctrl+⌘+S, the unsaved-changes prompt, two tabs read-only, 256 × 160 thumbnails, `.city` export/import with `badFile` / `tooNew`, and the v23 regeneration migration. `worldState.test.ts` 8, `album.test.ts` 13, `tabLock.test.ts` 6, 3 browser cases | 21/21 |

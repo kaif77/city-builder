@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, openTerrain, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, openTerrain, startCity, foldGuide } from './helpers';
 
 type Terra = {
   world: {
@@ -247,7 +247,7 @@ test.describe('Phase 2 step 2.2a: price before the first click, own names, colla
     await expect(card).toContainText('/ tile');
     await expect(page.getByTestId('road-live')).toContainText('Already in use');
     const background = await card.evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(background).toBe('rgb(35, 48, 58)');
+    expect(background).toBe('rgb(15, 48, 71)');
 
     await page.getByTestId('road-collapse').click();
     await expect(page.getByTestId('road-card-street')).toHaveCount(0);
@@ -2001,6 +2001,7 @@ test.describe('Wide road hover frame (owner report 2026-11-16)', () => {
 test.describe('Phase 2 piece C-2.5 (Freebuff): bulldoze drag box over road tiles', () => {
   async function readyRoad(page: Page, tiles = 10) {
     await startCity(page, { mode: 'classic' });
+    await foldGuide(page);
     const row = await freeRow(page, tiles + 4);
     if (!row) throw new Error('no free row');
     await centerOn(page, row.x + Math.floor(tiles / 2), row.z + 3);

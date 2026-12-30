@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, closeWords, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, closeWords, collectErrors, startCity, openTool, setSpeed, openRail, openApproval, foldGuide } from './helpers';
 
 /** The designs the owner approved (docs/prompts/build-approved-designs.md), part by part, in the running game. */
 const SHOTS = process.env.SHOTS;
@@ -68,7 +68,7 @@ test.describe('who a service building would cover', () => {
       if (phone) await page.getByTestId('tutorial-collapse').click();
       const at = await homesOnAStreet(page);
       await page.getByTestId('speed-pause').click();
-      await page.locator('[data-category="services"]').click();
+      await openTool(page, 'services');
       await page.getByTestId('service-tab-education').click();
       await page.getByTestId('service-card-primarySchool').click();
       await centerOn(page, at.x + 11, at.z + 4, 150, phone ? 0 : 0.3);
@@ -116,7 +116,7 @@ test.describe('seasons you can plan for', () => {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(view.width);
       const said = await page.getByTestId('forecast-1').getAttribute('data-state');
-      await page.getByTestId('speed-4').click();
+      await setSpeed(page, 4);
       await expect(page.getByTestId('year')).toHaveText('2 Mar 1950', { timeout: 40_000 });
       await expect.poll(() => page.evaluate(() => (window as any).__terra.world.weather.state)).toBe(said);
       await page.getByTestId('date').click();
@@ -141,8 +141,7 @@ test.describe('city needs and the pace of growth', () => {
         w.needs = [{ id: 'clinic', days: 12, loss: 1, refused: false }, { id: 'police', days: 6, loss: 0, refused: false }];
         w.economy.history = [1, 2, 3].map((day) => ({ day, approval: 42, income: 0, costs: 0, net: 0 }));
       });
-      const card = page.locator('.bell-stat').filter({ hasText: 'Approval' });
-      await card.click();
+      await openApproval(page);
       await page.getByTestId('approval-tab-needs').click();
       await expect(page.getByTestId('need-clinic')).toContainText('Missing for 12 days. It costs 1 approval.');
       await expect(page.getByTestId('need-police')).toContainText('It starts to cost approval in 4 days.');
@@ -201,7 +200,7 @@ test.describe('growing care and wear', () => {
       expect(await state()).toEqual({ state: 'broken', wear: 120, money: ids.money, repairing: false });
       await shot(page, `wear-undone-${view.width}`);
       await page.getByTestId('plant-repair').click();
-      await page.getByTestId('speed-4').click();
+      await setSpeed(page, 4);
       await expect.poll(async () => (await state()).state, { timeout: 45_000 }).not.toBe('broken');
       expect((await state()).wear).toBeLessThan(2);
       await expect(page.getByTestId('plant-care')).toContainText('Condition: good');
@@ -230,7 +229,7 @@ test.describe('city decisions', () => {
       const warning = page.locator('[data-warning="decision"]');
       if (!(await warning.isVisible())) {
         // On a phone only one message shows, so the question is found in the list behind the bell.
-        await page.locator('.bell-stat').filter({ hasText: 'Notifications' }).click();
+        await openRail(page, 'rail-feed');
         await page.locator('[data-testid="needs-you-row"][data-warning="decision"]').getByTestId('needs-you-fix').click();
       } else await warning.getByTestId('city-warning-fix').click();
       const card = page.locator('[data-panel="decision"]');
@@ -284,7 +283,7 @@ test.describe('builder teams', () => {
       });
       await expect.poll(async () => (await zonePins()).filter(([kind]: [string]) => kind.startsWith('work-')).length).toBe(1);
       await shot(page, `zone-signs-${size.width}`);
-      await page.getByTestId('rail-builders').click();
+      await openRail(page, 'rail-builders');
       const row = page.getByTestId('work-rebuild-high-demand');
       await expect(row).toContainText(`${homes - 1}`, { timeout: 15_000 });
       await expect(row).toContainText('few people want to move in');
@@ -297,7 +296,7 @@ test.describe('builder teams', () => {
       await shot(page, `builders-work-fix-${size.width}`);
       // The list of problems says it as well.
       await page.keyboard.press('Escape');
-      await page.locator('.bell-stat').filter({ hasText: 'Notifications' }).click();
+      await openRail(page, 'rail-feed');
       await expect(page.locator('[data-testid="needs-you-row"][data-warning="rebuildStopped"]')).toContainText('The work stopped because few people want to move in');
       expect(errors).toEqual([]);
     });
@@ -319,9 +318,11 @@ test.describe('builder teams', () => {
         }
         w.touchServices();
       }, at);
-      await page.getByTestId('rail-builders').click();
+      // On a phone the icon and its number are in the menu.
+      if (size.width < 700) await page.getByTestId('more-button').click();
+      await expect(page.locator('[data-testid="rail-badge-builders"]:visible')).toHaveText('2', { timeout: 15_000 });
+      await openRail(page, 'rail-builders');
       await expect(page.getByTestId('builders-wait-s906')).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('rail-badge-builders')).toHaveText('2');
       await expect(page.getByTestId('builders-line')).toContainText('1. Clinic');
       await shot(page, `builders-${size.width}`);
       await page.getByTestId('builders-up-s906').click();
@@ -338,6 +339,7 @@ test.describe('builder teams', () => {
       const kinds = () => page.evaluate(() => (window as any).__terra.sitePins().map((pin: any) => String(pin.kind).split('-')[0]).sort());
       await expect.poll(kinds).toEqual(['wait', 'wait', 'work', 'work', 'work', 'work', 'work']);
       if (size.width > 900) await page.getByTestId('panel-close').click();
+      await foldGuide(page);
       await shot(page, `builders-map-${size.width}`);
       // On a phone the guide's next step can open over the clinic; fold it away, as a player would.
       const guide = page.getByRole('button', { name: 'Collapse the guide' });
@@ -393,7 +395,7 @@ test.describe('builder teams, the choices', () => {
         w.touchServices();
       }, at);
       const terra = (code: string) => page.evaluate(code);
-      await page.getByTestId('rail-builders').click();
+      await openRail(page, 'rail-builders');
       await expect(page.getByTestId('builders-team-0')).toContainText('Building: Clinic', { timeout: 15_000 });
       await expect(page.getByTestId('team-stars-0')).toContainText('★★★');
       // A team's name: refused when another has it, kept when it is new.
@@ -438,6 +440,7 @@ test.describe('builder teams, the choices', () => {
       const stage = await openPoint(page, at.x + 6, at.z + 6);
       // A worker who happens to stand on that spot takes the first click, as designed (part 7).
       await expect(async () => {
+        await closeWords(page);
         await page.mouse.click(stage.x, stage.y);
         await expect(page.getByTestId('info-card-text')).toContainText('stage 3 of 4', { timeout: 1500 });
       }).toPass({ timeout: 15_000 });
@@ -483,7 +486,7 @@ test.describe('builder teams, the fun', () => {
       // Click a worker: a line appears, and the building's card stays closed.
       const box = (await page.getByTestId('city-canvas').boundingBox())!;
       const spots = (await fun('look()')).spots as Array<{ x: number; y: number }>;
-      const inside = spots.filter((spot) => spot.y > size.height * 0.4 && spot.y < size.height * 0.75 && spot.x > 60 && spot.x < size.width * 0.7);
+      const inside = spots.filter((spot) => spot.y > size.height * 0.4 && spot.y < size.height * (size.width < 700 ? 0.84 : 0.75) && spot.x > 60 && spot.x < size.width * (size.width < 700 ? 0.9 : 0.7));
       expect(inside.length).toBeGreaterThan(0);
       await page.mouse.click(box.x + inside[0].x, box.y + inside[0].y);
       await expect(page.locator('.fun-bubble:not([hidden])').first()).toBeVisible();
@@ -494,7 +497,7 @@ test.describe('builder teams, the fun', () => {
       }
       // Outfits come with finished jobs, in the panel.
       await page.evaluate(() => ((window as any).__terra.world.builders.teams[0].built = 40));
-      await page.getByTestId('rail-builders').click();
+      await openRail(page, 'rail-builders');
       await page.getByTestId('builders-idle').click();
       await page.getByTestId('team-outfit-0').selectOption('dino');
       await page.getByTestId('team-outfit-1').selectOption('pirate');
@@ -586,7 +589,7 @@ test.describe('each building its own idea', () => {
       const spaces = () => page.evaluate(() => { const yard = (window as any).__terra.world.services.find((item: any) => item.id === 's900'); return yard.spaces ?? 20; }) as Promise<number>;
       // The full cemetery is in Needs you now, and its button opens the card with the choices.
       const answer = async (id: string) => {
-        await page.getByTestId('rail-feed').click();
+        await openRail(page, 'rail-feed');
         const row = page.locator(`[data-testid="needs-you-row"][data-warning="${id}"]`);
         await expect(row).toBeVisible({ timeout: 20_000 });
         await row.getByTestId('needs-you-fix').click();
@@ -668,7 +671,7 @@ test.describe('the city cat and the goat', () => {
       // Paused: gone. A tool in hand: not clickable.
       await page.getByTestId('speed-pause').click();
       await expect.poll(async () => (await animals()).cat).toBe(0);
-      await page.getByTestId('speed-1').click();
+      await setSpeed(page, 1);
       // Biscuit escapes from a petting farm.
       await page.evaluate(({ x, z }) => {
         const w = (window as any).__terra.world;
@@ -731,6 +734,9 @@ test.describe('surprises and running jokes', () => {
         throw new Error('covered');
       };
       const point = await open(first.x, first.z);
+      // The words over the dark homes may stand in front of it; × puts them away.
+      await page.waitForTimeout(1000);
+      await closeWords(page);
       await page.mouse.click(point.x, point.y);
       await expect(page.getByTestId('info-card')).toHaveAttribute('data-kind', 'statue');
       await expect(page.getByTestId('info-card-text')).toContainText('A thank-you from the people');

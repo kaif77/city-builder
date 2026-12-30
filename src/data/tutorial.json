@@ -42,7 +42,7 @@
       "signals": ["speed"],
       "titleKey": "tutorial.steps.speed.title",
       "textKey": "tutorial.steps.speed.text",
-      "show": { "panel": null, "selector": "[data-testid=\"speed-2\"]" }
+      "show": { "panel": null, "selector": "[data-testid=\"speed-pill\"]" }
     },
     {
       "id": "budget",
@@ -63,7 +63,7 @@
       "signals": ["approval"],
       "titleKey": "tutorial.steps.approval.title",
       "textKey": "tutorial.steps.approval.text",
-      "show": { "panel": "advisors", "selector": "[data-testid=\"rail-advisors\"]" }
+      "show": { "panel": "advisors", "selector": "[data-testid=\"more-button\"]" }
     },
     {
       "id": "style",

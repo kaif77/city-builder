@@ -7,6 +7,8 @@ The frame around the city: top bar with key numbers, bottom tool bar, side icons
 
 ## 2. Core functionality
 
+**Changed 2026-12-29 (owner chose the "Living Map" design, "build it as drawn, without Toy Town's colours or grades"):** section 22 replaces the Top bar, Left icons and Bottom bar lines below, and the "bar scrolls" line of section 4. The tools, the keys and the rules of placing are the same.
+
 **Changed 2026-12-28 (play-test 20k, owner's answers):** Panels keep one height whatever tab is open, can be folded, and stay folded for the session. The Sandbox button is on the budget's overview tab only.
 **Changed 2026-12-29:** round arrows at the edge of the screen point to serious problems out of view (three at most, one on a phone). Esc order: tool, panel, open words on the map, pause ([building-signs](building-signs.md)).
 - **Top bar:** city card (name, stage, next threshold), population, money (net/day), approval, clock + weather/time, speed, undo/redo, resource meters (power, water, sewage, garbage), demand bars.
@@ -94,3 +96,39 @@ Custom HUD layouts.
 **Added 2026-12-28 (owner approved "map pins"):** four small meters stand beside the one "No utility" counter, one each for
 power, water, sewage and garbage. Amber means nearly full, red with "!" means buildings go without. Pointing shows use and
 supply; a click opens the checklist. The counter stays one number, and now counts garbage too.
+
+## 22. Living Map (owner's choice, 2026-12-29)
+The map fills the screen. White cards with round corners float over it. Numbers are in `src/data/livingMap.json`, looks in `src/living-map.css`.
+
+**Where everything is**
+
+| Was | Is now |
+|---|---|
+| Population, money, approval, "No utility" | Four rings at the top: People, Money, Mood, Supplies. Each has a number and one plain line. A click opens its page of the story panel |
+| Date, clock, time and weather menu | In the city card at the top left; a click on the time opens the menu |
+| Step bar of the city | The People ring ("56% to Big Town") |
+| 1x, 2x, 4x buttons | One button that steps 1, 2, 4. Pause has its own button; the step button starts a paused clock again |
+| Demand bars | Story panel, People page. A bar still opens its reasons |
+| Supply meters and the checklist | Story panel, Supplies page |
+| Budget | Money ring, then "Open the budget" (the budget key works as before) |
+| Approval card | Mood ring, then "All reasons and tips" |
+| Residents panel | People ring, then "Meet the people" |
+| Left icons | A white column on the right: city talk, quests, region, builders, search |
+| Save, centre, walk, drive, advisors, city history, game menu | The menu behind the three lines at the top right |
+| 16 tools and "More" | The tool wheel at the bottom right: Build, Roads, Supplies, Services, Green, Bulldoze, Map views. Each group shows its tools as tabs |
+
+**Rules**
+- A ring turns orange, and its line red, only when something is wrong: debt or more spent than earned; mood under 40; a supply nearly full or short. An empty city is not a problem.
+- The story panel says the answer first, then one sentence, then a box: "Nothing needs you here", or what is wrong with **Why** and **Where** and a button to act. When the game does not know the place it says "All over the city" or gives no Show button. No grades.
+- The week chart needs three closed days, and says so before that. A touched bar or point says its day and number.
+- "Will be full in about N days" is an estimate from the last 7 days, shown only when the city grows and the day is at most 60 away.
+- Labels on the map: red for a city warning that has a place, with its fix, Show and close buttons; dark for a fact (a good spot for homes, the fullest supply that is fine, the happiest block). A label never covers a panel, a button or another label. A warning without a label stands in the message column, so none is lost. Never both.
+- The numbers on labels are those of this moment. A supply that is short never gets a "used" label.
+- The city moves up a stage at midnight; the People ring stays at 100% until then.
+- What a number gained or lost hangs under the card for a moment and covers no text.
+- Labels hide while a tool is in the hand, in photo mode and while exploring. The menu has a switch for them, kept in the browser.
+- "All" cards: what can be built now comes first, locked cards after them with the residents they need.
+- Under 900 px: the rings show number and name, the wheel is folded until the helmet is touched and folds again when a panel opens, panels are sheets at the bottom, and the icons and Redo are in the menu. With a tool in the hand only the money ring stays.
+- Every button is at least 40 px high, most 44. With "reduce motion" nothing slides.
+
+**Variants and transitions tested:** each ring good, bad and empty; each story page good, bad and empty; each group with and without tabs; wheel folded and open; label placed, hidden by a panel, by a tool, by the switch; phone and laptop. Tests: `cityStory.test.ts`, `mapLabels.test.ts`, `living.test.tsx`, `tests/e2e/living-map.spec.ts`.

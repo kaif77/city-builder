@@ -91,6 +91,13 @@ describe('stages (§2)', () => {
     expect(stageProgress(60000, 'classic')).toBe(1);
     expect(stageProgress(90000, 'classic')).toBe(1);
   });
+
+  it('stays full between reaching a stage and moving up at midnight', () => {
+    const world = cityWith(1014);
+    world.progression = { stage: 'village', unlocked: [], rewards: [] };
+    const report = stageReport(world);
+    expect([report.stage.id, report.next?.id, report.progress]).toEqual(['village', 'town', 1]);
+  });
 });
 
 describe('the unlock list (§3, §4)', () => {

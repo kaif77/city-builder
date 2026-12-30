@@ -15,7 +15,7 @@ import { PlantCare } from './PlantCare';
 import { advanceCare, fireNotes } from '../engine/growingCare';
 import { advanceNeeds, needStatus, refuseNeed } from '../engine/cityNeeds';
 import { dateOf } from '../engine/calendar';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import balance from '../data/balance.json';
 import categories from '../data/categories.json';
@@ -125,7 +125,6 @@ import {
 import { TutorialCard } from './TutorialCard';
 import { ApprovalPanel, type ApprovalTab, type ShownPlace } from './ApprovalPanel';
 import { NeedsTab } from './NeedsTab';
-import { StatDelta } from './StatDelta';
 import {
   TUTORIAL_STEPS,
   currentStep,
@@ -321,7 +320,6 @@ import {
   type Verbosity,
 } from '../engine/feed';
 import { BudgetPanel } from './BudgetPanel';
-import { DemandBars } from './DemandBars';
 import { TownsfolkPanel } from './TownsfolkPanel';
 import { LayersPanel } from './LayersPanel';
 import {
@@ -437,13 +435,22 @@ import {
   type ZoneTypeDef,
 } from '../engine/zones';
 import { ToolPanel } from './ToolPanel';
-import { CategoryIcon } from './CategoryIcon';
 import { SupplyPanel, type SupplyView } from './SupplyPanel';
 import { buildingSupplyInfo, lackingBuildings, nextOf, plantInfo, supplyNews, utilityChecklist, utilityMeters, type UtilityMeter } from '../engine/supplyInfo';
 import { mapTargetAt } from '../engine/mapTarget';
 import { officeWaitSentence, type Sentence } from '../engine/lotReason';
 import { dateText, endSentence, say } from './sentence';
-import { SupplyMeters } from './SupplyMeters';
+import { Icon } from './living/Icon';
+import { MoreMenu, type MoreItem } from './living/MoreMenu';
+import { Rings } from './living/Rings';
+import { GroupTabs } from './living/GroupTabs';
+import { ToolWheel } from './living/ToolWheel';
+import { GROUPS, firstPanel, groupOf, tabName, type GroupId } from './living/groups';
+import type { PickedCard } from './living/AllCards';
+import type { ProjectTile } from './living/MapLabels';
+import { isNarrow, usePhone } from './living/usePhone';
+import { moneyShare, type StoryTab } from '../engine/cityStory';
+import { LABELS, factsNow, mapFacts } from '../engine/mapLabels';
 import { SupplyNotice } from './SupplyNotice';
 import { WarningNotice } from './WarningNotice';
 import signData from '../data/signs.json';
@@ -551,6 +558,14 @@ interface Props {
 }
 
 const CATEGORIES = categories as Array<{ id: string; labelKey: string; hotkey: string | null }>;
+/** The parts of the Living Map frame the first picture does not need: they load right after the game. */
+const StoryPanel = lazy(() => import('./living/late').then((part) => ({ default: part.StoryPanel })));
+const AllCards = lazy(() => import('./living/late').then((part) => ({ default: part.AllCards })));
+const MapLabels = lazy(() => import('./living/late').then((part) => ({ default: part.MapLabels })));
+
+const LABELS_KEY = 'terra-nova.map-labels';
+const hotkeyOf = (panel: string) => bindingForAction(`tools.${panel}`) ?? null;
+
 const ACTION_TO_CATEGORY = new Map(
   CATEGORIES.filter((category) => category.hotkey).map((category) => [category.hotkey as string, category.id]),
 );
@@ -629,6 +644,7 @@ export function GameScreen({
     void Promise.all([import('../fun'), import('../i18n/late')])
       .then(([layer, texts]) => {
         texts.addLateTexts(i18n);
+        if (here) setTextsReady(true);
         if (here) setFun({ create: layer.createFun, host: { t: (key, vars) => i18n.t(key, vars), sound: (name) => audio.effect(name), animal: (news) => animalRef.current(news) } });
       })
       .catch(() => undefined);
@@ -721,8 +737,30 @@ export function GameScreen({
   const fpsMeterRef = useRef(new FpsMeter());
   const autoDropRef = useRef(new AutoDrop());
   const [timeMenu, setTimeMenu] = useState(false);
+  // The Living Map frame (hud-toolbar.md): the story behind a ring, the menu, the tool wheel and the labels.
+  const phone = usePhone();
+  const [storyTab, setStoryTab] = useState<StoryTab>('money');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [wheelShown, setWheelShown] = useState(() => !isNarrow());
+  const [textsReady, setTextsReady] = useState(false);
+  const [labelsOn, setLabelsOn] = useState(() => {
+    try {
+      return window.localStorage.getItem(LABELS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [placedLabels, setPlacedLabels] = useState<ReadonlySet<string>>(() => new Set());
+  const projectRef = useRef<ProjectTile | null>(null);
+  // On a phone the wheel lies over the map, so it folds away as soon as something else needs the room.
+  useEffect(() => {
+    setWheelShown(!phone);
+  }, [phone]);
   const [armedTool, setArmedTool] = useState<string | null>(null);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
+  useEffect(() => {
+    if (phone && openPanel) setWheelShown(false);
+  }, [openPanel, phone]);
   /** Utilities (P-4.2): the open tab and the picked card, and the power-line drag. */
   const [utilityCategory, setUtilityCategory] = useState<UtilityCategoryId>('power');
   const [utilityCardId, setUtilityCardId] = useState<string | null>(null);
@@ -6124,12 +6162,6 @@ export function GameScreen({
         : reasonText(preview.result.reasonKey ?? 'preview.blocked', preview.result.reasonVars)
     : '';
 
-  const speedButtons: Array<{ speed: Speed; key: string; testId: string }> = [
-    { speed: 0, key: 'speed.pause', testId: 'speed-pause' },
-    { speed: 1, key: 'speed.x1', testId: 'speed-1' },
-    { speed: 2, key: 'speed.x2', testId: 'speed-2' },
-    { speed: 4, key: 'speed.x4', testId: 'speed-4' },
-  ];
   // The one HUD counter for power, water and sewage (owner rule 2026-11-17). Reading it is cached
   // per world revision, so drawing it four times a second costs nothing.
   const utilityReport = solveUtilities(world);
@@ -6157,18 +6189,18 @@ export function GameScreen({
     budgetShownRef.current.set(group.key, spot.id);
     showPlace({ x: spot.x, z: spot.z, tiles: spot.cells });
   };
-  /** How far to the left of the open card a place is put on a wide screen. */
-  const placeSide = () => ((window.innerWidth / 4 + 78) * 0.83) / window.innerHeight;
+  /** How far to the left of the middle a place is put on a wide screen: a little to the right, beside the open card. */
+  const placeSide = () => -0.1;
   /** Fly to a place and light up its tiles, with the open card left beside it. */
   const showPlace = (spot: ShownPlace) => {
-    // The panel stands in the middle of a wide screen, so the place goes to its left; a phone has no room for both,
-    // and there it goes to the lower half, clear of the tall top bar and the guide.
+    // The panel stands at the bottom left of a wide screen, so the place goes up and to the right of the middle;
+    // a phone has no room for both, and there it goes to the lower half, clear of the top bar and the guide.
     const wide = window.innerWidth > 900;
     if (!wide) {
       setOpenPanel(null);
       setApprovalOpen(false);
     }
-    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? placeSide() : 0, lift: wide ? 0 : -0.17 });
+    setFlyTarget({ x: spot.x, z: spot.z, side: wide ? placeSide() : 0, lift: wide ? 0.12 : -0.17 });
     setFocusSignal((value) => value + 1);
     const meters = (cell: TileCoord) => Math.hypot(cell.x - spot.x, cell.z - spot.z) * world.cellMeters;
     setReachFlash({ cells: (spot.tiles ?? [{ x: spot.x, z: spot.z }]).map((cell) => ({ ...cell, meters: meters(cell) })) });
@@ -6522,7 +6554,13 @@ export function GameScreen({
   const [warningLog, setWarningLog] = useState(emptyWarningLog);
   const slowRef = useRef(slowForWarnings);
   slowRef.current = slowForWarnings;
+  // Looks after every drawing, and remembers what it wrote down. React may draw once and throw that drawing away;
+  // a list of dependencies would then count the new warnings as seen, and "Needs you now" stayed empty while paused.
+  const loggedRef = useRef<{ warnings: readonly CityWarning[]; hour: number } | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- it stops itself: one log step for each new list or hour
   useEffect(() => {
+    if (loggedRef.current?.warnings === warnings && loggedRef.current.hour === demandHour) return;
+    loggedRef.current = { warnings, hour: demandHour };
     setWarningLog((log) => {
       const next = stepWarningLog(log, warnings, demandHour);
       const known = new Set(log.open.map((item) => item.warning.id));
@@ -6533,7 +6571,7 @@ export function GameScreen({
     });
     // A nearly full utility has its own notice; once buildings go without, the warning says it better.
     setSupplyNotice((notice) => (notice && warnings.some((item) => item.fix?.panel === 'utilities' && item.fix.tab === notice.kind) ? null : notice));
-  }, [demandHour, warnings]);
+  });
   // Residents speak in real seconds, never while the game stands still (126).
   const [placeStep, setPlaceStep] = useState<Partial<Record<WarningId, number>>>({});
   const thanksDue = useRef<WarningLog['fixed']>([]);
@@ -6651,6 +6689,175 @@ export function GameScreen({
       ? planRoundabout(world, junctionOpen.nodeId, roundaboutPick.sizeId, roundaboutPick.islandId, junctionOptions())
       : null;
 
+  // --- The Living Map frame (hud-toolbar.md) ----------------------------------------------------
+  const ringBudget = useMemo(
+    () => budgetOverview(world),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the hour and the revision stand for the world's changes
+    [world, demandHour, revision],
+  );
+  const lastSpeed = useRef<Speed>(1);
+  if (clock.speed > 0) lastSpeed.current = clock.speed;
+  /** The speed on the pill, and what a press on it does: go on after a pause, else one step faster and round again. */
+  const nextSpeed: { shown: Speed; to: Speed } =
+    clock.speed === 0 ? { shown: lastSpeed.current, to: lastSpeed.current } : { shown: clock.speed, to: clock.speed === 1 ? 2 : clock.speed === 2 ? 4 : 1 };
+  const pickSpeed = (speed: Speed) => {
+    // The player chose: a pause pressed by hand is kept, also in a city that has not begun.
+    waitingRef.current = false;
+    setClock((current) => setSpeed(current, speed));
+    if (speed >= 2) noteTutorial('speed');
+  };
+  const clearCards = () => {
+    setApprovalOpen(false);
+    setSupplyView(null);
+    setInspectId(null);
+    setInfoTile(null);
+  };
+  const openStory = (tab: StoryTab) => {
+    clearCards();
+    setDemandOpen(null);
+    setStoryTab(tab);
+    setOpenPanel((previous) => (previous === 'story' && storyTab === tab ? null : 'story'));
+  };
+  /** A tab under a group's title, or a wheel button: the panel opens with its tool ready, as its key does. */
+  const openToolPanel = (panel: string) => {
+    clearCards();
+    setDemandOpen(null);
+    if (panel.startsWith('all-') || panel === 'disasters') setOpenPanel(panel);
+    else if (openPanel !== panel) chooseCategory(panel);
+  };
+  const openGroup = (group: GroupId) => {
+    if (groupOf(openPanel) === group) setOpenPanel(null);
+    else openToolPanel(firstPanel(group));
+  };
+  /** A card from a group's "All" page: its own panel opens with the card in hand, so there is one set of prices and rules. */
+  const pickAnyCard = (card: PickedCard) => {
+    if (isSmallScreen()) {
+      // The ground is what matters now: the panel opens as its title only, this once.
+      for (const panel of ['place', 'services', 'utilities', 'yard', 'landmarks']) {
+        const was = rememberedFold(panel);
+        rememberFold(panel, true);
+        window.setTimeout(() => rememberFold(panel, was), 300);
+      }
+    }
+    if (card.kind === 'utility') {
+      clearCards();
+      chooseCategory('utilities');
+      setUtilityCategory(card.category as UtilityCategoryId);
+      pickUtilityCard(card.cardId);
+      return;
+    }
+    openCatalogueEntry({ id: `${card.kind}:${card.cardId}`, kind: card.kind, cardId: card.cardId, category: card.category, nameKey: '', price: 0, isNew: false });
+    if (card.category === 'parks') setOpenPanel('parks');
+  };
+  const closeWarning = (warning: CityWarning) =>
+    setWarningsClosed((closed) => ({ ...closed, [warning.id]: demandHour + 24 * balance.game.warningReturnDays[warning.level] }));
+  // Labels stand on the map while the player looks at it; with a tool in hand the ground stays free.
+  const labelsLive = labelsOn && !armedTool && !photoMode && !exploreSession && !hideUi && !paused;
+  const [facts, setFacts] = useState<ReturnType<typeof mapFacts>>([]);
+  useEffect(() => {
+    if (!labelsLive) return undefined;
+    // Once a game day and after a change, a moment later, so it never holds up the change itself.
+    const timer = window.setTimeout(() => setFacts(mapFacts(world, demandFor(world, world.meta.mode))), 400);
+    return () => window.clearTimeout(timer);
+  }, [clock.day, labelsLive, revision, world]);
+  const dockGroup = supplyCard || inspection || infoCard ? null : groupOf(openPanel);
+  const moreItems = (): MoreItem[] => {
+    const badge = (n: number, kind = '', of = '') => (n > 0 ? <span className={`rail-badge ${kind}`} data-testid={of ? `rail-badge-${of}` : undefined}>{n > 99 ? '99+' : n}</span> : null);
+    const rail = (id: RailPanel, count: ReactNode = null): MoreItem => ({ id, testId: `rail-${id}`, label: t(`feed.rail.${id}`), icon: { category: id }, badge: count, onClick: () => openRailPanel(id) });
+    return [
+      { id: 'game', testId: 'menu-button', label: t('living.more.game'), icon: 'menu', onClick: () => setPaused(true) },
+      ...(testPlay ? [] : [{ id: 'save', testId: 'save-button', label: t('living.more.save'), icon: 'save' as const, disabled: citySave.saving, onClick: performSave }]),
+      ...(phone
+        ? [
+            // The top row of a phone has room for Undo only.
+            { id: 'redo', testId: 'redo-menu', label: t('hud.redo'), icon: 'redo' as const, disabled: !canRedo, onClick: handleRedo },
+            rail('feed', <>{badge(warningLog.open.length, '', 'problems')}{badge(bellUnread, 'unread', 'feed')}</>),
+            rail('quests'),
+            rail('region'),
+            rail('builders', badge(world.builders.queue.length, 'unread', 'builders')),
+            { id: 'search', testId: 'open-catalogue', label: t('catalogue.open'), icon: { category: 'search' }, onClick: () => setCatalogueOpen(true) },
+          ]
+        : []),
+      rail('advisors', badge(worriedCount, 'worried')),
+      rail('city'),
+      { id: 'centre', testId: 'camera-home', label: t('living.more.centre'), icon: 'centre', onClick: () => setHomeSignal((value) => value + 1) },
+      { id: 'walk', testId: 'walk-button', label: t('living.more.walk'), icon: 'walk', onClick: startWalk },
+      { id: 'drive', testId: 'drive-button', label: t('living.more.drive'), icon: 'drive', onClick: openDrivePicker },
+      {
+        id: 'labels',
+        testId: 'labels-switch',
+        label: t('living.more.labels'),
+        icon: 'label',
+        on: labelsOn,
+        onClick: () =>
+          setLabelsOn((value) => {
+            try {
+              window.localStorage.setItem(LABELS_KEY, value ? 'off' : 'on');
+            } catch {
+              // A browser that keeps nothing still lets the switch work until the page closes.
+            }
+            return !value;
+          }),
+      },
+    ];
+  };
+  const storyPanel = () => {
+    const mood = storyTab === 'mood';
+    const worst = approval.gripes[0]?.id;
+    return (
+      <StoryPanel
+        tab={storyTab}
+        onTab={(tab) => {
+          setDemandOpen(null);
+          setStoryTab(tab);
+        }}
+        onClose={() => {
+          setDemandOpen(null);
+          setOpenPanel(null);
+        }}
+        phone={phone}
+        formatMoney={formatMoney}
+        formatNumber={(value) => numberFormatter.format(value)}
+        history={world.economy.history}
+        treasury={world.treasury}
+        budget={ringBudget}
+        approval={approval}
+        tip={mood ? (approvalTips(world, clock.day).tips.find((tip) => tip.reason === worst) ?? null) : null}
+        smoke={mood && worst === 'pollution' ? (smokeReport(world).sources[0] ?? null) : null}
+        meters={meters}
+        plants={world.utilities}
+        population={stats.population}
+        next={stageState.next ? { name: t(stageState.next.nameKey), missing: Math.max(0, (stageState.nextThreshold ?? 0) - stats.population) } : null}
+        workers={people.workers}
+        unemployed={people.unemployed}
+        demand={demand}
+        demandOpen={demandOpen}
+        onDemand={(type) => setDemandOpen((open) => (open === type ? null : type))}
+        onShow={showPlace}
+        onBudget={() => setOpenPanel('budget')}
+        onMood={() => {
+          setOpenPanel(null);
+          setApprovalOpen(true);
+        }}
+        onChecklist={() => {
+          setOpenPanel(null);
+          setSupplyView({ kind: 'checklist' });
+        }}
+        onAddSupply={(kind) => {
+          openToolPanel('utilities');
+          unfoldPanel('utilities');
+          setUtilityCategory(kind);
+        }}
+        onPeople={() => setOpenPanel('townsfolk')}
+        onGraphs={() => {
+          setCityTab('graphs');
+          setOpenPanel('city');
+        }}
+        onJobs={() => openToolPanel('zones')}
+      />
+    );
+  };
+
   return (
     <div
       className={`game-root${armedTool ? ' tool-in-hand' : ''}${tucked ? ' tucked' : ''}`}
@@ -6688,6 +6895,7 @@ export function GameScreen({
         cameraScale={photoMode ? photoSpeed : 1}
         reducedMotion={reducedMotion}
         captureRef={captureRef}
+        projectRef={projectRef}
         explore={exploreSession}
         exploreInput={exploreInputRef}
         exploreCommand={exploreCommandRef}
@@ -6789,241 +6997,95 @@ export function GameScreen({
       {photoFlash ? <div className="photo-flash" data-testid="photo-flash" aria-hidden="true" /> : null}
 
       <header className="topbar" ref={topbarRef}>
-        {/* Always in sight: a phone has no Esc key, and nobody found the menu behind it. */}
-        <div className="menu-group">
-          <button type="button" data-testid="menu-button" title={t('hud.menuHint')} onClick={() => setPaused(true)}>
-            {t('hud.menu')}
-          </button>
-          {!testPlay ? (
-            <button type="button" data-testid="save-button" title={t('hud.saveHint')} disabled={citySave.saving} onClick={performSave}>
-              {t('hud.save')}
-            </button>
-          ) : null}
-        </div>
-        <div className="city-card" data-testid="city-card">
+        <div className="hud-card city-card" data-testid="city-card">
           <strong data-testid="city-name" title={world.meta.cityName}>{world.meta.cityName}</strong>
-          <div className="city-date">
+          <span className="city-line">
+            <span
+              className="city-stage-name"
+              data-testid="city-stage"
+              data-stage={stageState.stage.id}
+              title={stageState.next ? t('hud.stageNext', { stage: t(stageState.next.nameKey), n: numberFormatter.format(stageState.nextThreshold ?? 0) }) : t('hud.stageTop')}
+            >
+              <span data-testid="city-stage-name">{t(stageState.stage.nameKey)}</span>
+            </span>
             <button
               type="button"
-              className={`date-button ${today.season}`}
+              className="city-link"
               data-testid="date"
               aria-expanded={openPanel === 'calendar'}
               title={t('calendar.open', { date: dateText(t, today), season: t(`calendar.season.${today.season}`), day: clock.day })}
               onClick={() => setOpenPanel((previous) => (previous === 'calendar' ? null : 'calendar'))}
             >
               <span data-testid="year">{t('calendar.dateYear', { date: dateText(t, today, true), year: today.year })}</span>
-              <span data-testid="day">{t('hud.day', { day: clock.day })}</span>
+              <span className="sr-only" data-testid="day">{t('hud.day', { day: clock.day })}</span>
             </button>
-          </div>
-          {/* The stage ladder (P-7.4): where the city is and how far to the next milestone. */}
-          <div
-            className="city-stage"
-            data-testid="city-stage"
-            data-stage={stageState.stage.id}
-            title={
-              stageState.next
-                ? t('hud.stageNext', {
-                    stage: t(stageState.next.nameKey),
-                    n: numberFormatter.format(stageState.nextThreshold ?? 0),
-                  })
-                : t('hud.stageTop')
-            }
-          >
-            <span className="city-stage-name" data-testid="city-stage-name">
-              {t(stageState.stage.nameKey)}
-            </span>
-            <span
-              className="stage-bar"
-              data-testid="city-stage-bar"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(stageState.progress * 100)}
-            >
-              <span style={{ width: `${Math.round(stageState.progress * 100)}%` }} />
-            </span>
-            <span className="city-stage-next" data-testid="city-stage-next">
-              {stageState.next
-                ? t('hud.stageNext', {
-                    stage: t(stageState.next.nameKey),
-                    n: numberFormatter.format(stageState.nextThreshold ?? 0),
-                  })
-                : t('hud.stageTop')}
-            </span>
-          </div>
+            <button type="button" className="city-link" data-testid="time-menu-button" aria-expanded={timeMenu} title={t('time.title')} onClick={() => setTimeMenu((value) => !value)}>
+              <span data-testid="clock-value">{formatClock(clock)}</span>
+            </button>
+          </span>
         </div>
-        <button
-          type="button"
-          className={openPanel === 'townsfolk' ? 'stat population-stat active' : 'stat population-stat'}
-          data-testid="population"
-          title={t('townsfolk.openHint')}
-          onClick={() => setOpenPanel((previous) => (previous === 'townsfolk' ? null : 'townsfolk'))}
-        >
-          <span className="stat-label">
-            {t('hud.population')}
-            <StatDelta value={stats.population} least={10} format={(n) => numberFormatter.format(n)} testId="population-delta" />
-          </span>
-          <span className="stat-value">{numberFormatter.format(stats.population)}</span>
-        </button>
-        <button
-          type="button"
-          className={timeMenu ? 'stat clock-stat active' : 'stat clock-stat'}
-          data-testid="time-menu-button"
-          aria-expanded={timeMenu}
-          title={t('time.title')}
-          onClick={() => setTimeMenu((value) => !value)}
-        >
-          <span className="stat-label">{t('time.title')}</span>
-          <span className="stat-value" data-testid="clock-value">
-            {formatClock(clock)}
-          </span>
-        </button>
-        <DemandBars demand={demand} open={demandOpen} onOpen={(type) => setDemandOpen((open) => (open === type ? null : type))} />
-        <button
-          type="button"
-          className={openPanel === 'budget' ? 'stat money-stat active' : 'stat money-stat'}
-          data-testid="money"
-          title={t('cmd.budget')}
-          onClick={() => setOpenPanel((previous) => (previous === 'budget' ? null : 'budget'))}
-        >
-          <span className="stat-label">
-            {t('hud.money')}
-            <StatDelta value={stats.money} least={10} format={(n) => numberFormatter.format(n)} testId="money-delta" />
-          </span>
-          <span className="stat-value" data-testid="money-value">
-            {stats.money === null
-              ? `${balance.game.currencySymbol} ${t('hud.sandboxMoney')}`
-              : formatMoney(stats.money)}
-          </span>
-        </button>
-        {showFps ? (
-          <span className="stat fps-stat" data-testid="fps" title={t('settings.showFps')}>
-            <span className="stat-label">{t('hud.fps')}</span>
-            <span className="stat-value" data-testid="fps-value">
-              {fps}
-            </span>
-          </span>
-        ) : null}
-        <SupplyMeters
+        <Rings
+          open={openPanel === 'story' ? storyTab : null}
+          population={stats.population}
+          next={stageState.next ? { name: t(stageState.next.nameKey), percent: Math.floor(stageState.progress * 100) } : null}
+          stage={t(stageState.stage.nameKey)}
+          treasury={stats.money}
+          money={moneyShare(ringBudget)}
+          approval={approval}
+          moodHint={approvalHint}
           meters={meters}
-          active={supplyView?.kind === 'checklist'}
-          onOpen={() => {
-            setOpenPanel(null);
-            setSupplyView((current) => (current?.kind === 'checklist' ? null : { kind: 'checklist' }));
-          }}
+          formatNumber={(value) => numberFormatter.format(value)}
+          onOpen={openStory}
         />
-        <button
-          type="button"
-          className={supplyView?.kind === 'checklist' ? 'stat utility-stat bell-stat active' : 'stat utility-stat bell-stat'}
-          data-testid="utility-counter"
-          aria-pressed={supplyView?.kind === 'checklist'}
-          title={t('supply.hud', {
-            power: utilityReport.missing.power,
-            water: utilityReport.missing.water,
-            sewage: utilityReport.missing.sewage,
-            garbage: utilityReport.missing.garbage,
-          })}
-          onClick={() => {
-            setOpenPanel(null);
-            setSupplyView((current) => (current?.kind === 'checklist' ? null : { kind: 'checklist' }));
-          }}
-        >
-          <span className="stat-label">{t('hud.utilities')}</span>
-          <span className="stat-value" data-testid="utility-counter-value">
-            {utilityReport.attention.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          className={approvalOpen ? 'stat bell-stat active' : 'stat bell-stat'}
-          data-testid="approval"
-          title={approvalHint}
-          aria-pressed={approvalOpen}
-          onClick={() => {
-            setOpenPanel(null);
-            setSupplyView(null);
-            setApprovalOpen((open) => !open);
-          }}
-        >
-          <span className="stat-label">{t('hud.approval')}</span>
-          <span className="stat-value" data-testid="approval-value">
-            {approval.approval === null
-              ? t('hud.approvalEmpty')
-              : t('hud.approvalValue', { value: approval.approval })}
-          </span>
-        </button>
-        {/* The unread badge (Phase 8): opening the feed clears it. */}
-        <button
-          type="button"
-          className={openPanel === 'feed' ? 'stat bell-stat active' : 'stat bell-stat'}
-          data-testid="feed-bell"
-          data-unread={bellUnread}
-          title={t('feed.bellHint')}
-          aria-label={t('feed.bell')}
-          onClick={openFeed}
-        >
-          <span className="stat-label">{t('feed.bell')}</span>
-          <span className="stat-value bell-count" data-testid="feed-bell-count">
-            {bellUnread > 0 ? (bellUnread > 99 ? '99+' : bellUnread) : t('hud.approvalEmpty')}
-          </span>
-        </button>
-        <div className="clock" data-testid="clock">
-          {formatClock(clock)}
-        </div>
-        <div className="speed-group" role="group" aria-label={t('hud.play')}>
-          {speedButtons.map((button) => (
-            <button
-              key={button.key}
-              type="button"
-              className={clock.speed === button.speed ? 'speed active' : 'speed'}
-              aria-pressed={clock.speed === button.speed}
-              data-testid={button.testId}
-              onClick={() => {
-                // The player chose: a pause pressed by hand is kept, also in a city that has not begun.
-                waitingRef.current = false;
-                setClock((current) => setSpeed(current, button.speed));
-                if (button.speed >= 2) noteTutorial('speed');
-              }}
-            >
-              {t(button.key)}
-            </button>
-          ))}
-        </div>
-        <div className="history-group">
-          <button type="button" disabled={!canUndo} onClick={handleUndo} data-testid="undo" title={t('hud.undo')}>
-            {t('hud.undo')}
-          </button>
-          <button type="button" disabled={!canRedo} onClick={handleRedo} data-testid="redo" title={t('hud.redo')}>
-            {t('hud.redo')}
+        <div className="hud-card hud-controls">
+          {showFps ? (
+            <span className="fps-stat" data-testid="fps" title={t('settings.showFps')}>
+              {t('hud.fps')} <b data-testid="fps-value">{fps}</b>
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className={clock.speed === 0 ? 'hud-icon active' : 'hud-icon'}
+            aria-pressed={clock.speed === 0}
+            aria-label={t('speed.pause')}
+            title={t('speed.pause')}
+            data-testid="speed-pause"
+            onClick={() => pickSpeed(0)}
+          >
+            <Icon id="pause" />
           </button>
           <button
             type="button"
-            onClick={() => setHomeSignal((value) => value + 1)}
-            data-testid="camera-home"
-            title={t('hud.homeHint')}
+            className={clock.speed === 0 ? 'speed-pill waiting' : 'speed-pill'}
+            data-testid="speed-pill"
+            data-speed={clock.speed}
+            aria-label={t(clock.speed === 0 ? 'living.speed.resume' : 'living.speed.now', { n: nextSpeed.shown })}
+            title={t(clock.speed === 0 ? 'living.speed.resume' : 'living.speed.now', { n: nextSpeed.shown })}
+            onClick={() => pickSpeed(nextSpeed.to)}
           >
-            {t('hud.home')}
+            {t(`speed.x${nextSpeed.shown}`)}
+          </button>
+          <button type="button" className="hud-icon" disabled={!canUndo} onClick={handleUndo} data-testid="undo" aria-label={t('hud.undo')} title={t('hud.undo')}>
+            <Icon id="undo" />
+          </button>
+          <button type="button" className="hud-icon hud-redo" disabled={!canRedo} onClick={handleRedo} data-testid="redo" aria-label={t('hud.redo')} title={t('hud.redo')}>
+            <Icon id="redo" />
           </button>
           <button
             type="button"
-            className="explore-topbar-button"
-            onClick={startWalk}
-            data-testid="walk-button"
-            title={t('explore.walkTitle')}
+            className={moreOpen ? 'hud-icon active' : 'hud-icon'}
+            data-testid="more-button"
+            aria-expanded={moreOpen}
+            aria-label={t('living.more.open')}
+            title={t('living.more.open')}
+            onClick={() => setMoreOpen((value) => !value)}
           >
-            {t('explore.walkButton')}
-          </button>
-          <button
-            type="button"
-            className="explore-topbar-button"
-            onClick={openDrivePicker}
-            data-testid="drive-button"
-            title={t('explore.driveTitle')}
-          >
-            {t('explore.driveButton')}
+            <Icon id="menu" />
+            {phone && warningLog.open.length > 0 ? <span className="rail-badge">{warningLog.open.length}</span> : worriedCount > 0 ? <span className="rail-badge worried">{worriedCount}</span> : null}
           </button>
         </div>
       </header>
+      {moreOpen ? <MoreMenu items={moreItems()} onClose={() => setMoreOpen(false)} /> : null}
 
       {/* Day/night options (day-night.md §5): the cycle on or off, and a fixed light preset. */}
       {timeMenu ? (
@@ -7119,10 +7181,10 @@ export function GameScreen({
       {/* Phase 8: the city's information column and its headline ticker, both outside the HUD so
           the building tools and their hotkeys are untouched. */}
       <LeftRail
+        hidden={phone}
         openPanel={openPanel}
         unread={bellUnread}
         problems={warningLog.open.length}
-        worried={worriedCount}
         waiting={world.builders.queue.length}
         catalogueOpen={catalogueOpen}
         catalogueNewCount={catalogueNewCount}
@@ -7206,21 +7268,37 @@ export function GameScreen({
         />
       ) : null}
 
-      <nav className="bottom-bar" aria-label={t('common.more')}>
-        {CATEGORIES.map((category) => (
-          <button
-            key={category.id}
-            type="button"
-            className={openPanel === category.id ? 'category active' : 'category'}
-            data-category={category.id}
-            onClick={() => chooseCategory(category.id)}
-          >
-            <CategoryIcon id={category.id} />
-            <span className="category-label">{t(category.labelKey)}</span>
-            {category.hotkey ? <kbd>{bindingForAction(category.hotkey)}</kbd> : null}
-          </button>
-        ))}
-      </nav>
+      <ToolWheel
+        shown={wheelShown}
+        openPanel={openPanel}
+        hotkeyOf={hotkeyOf}
+        onToggle={() => {
+          // On a phone the tools and a panel share the same place: showing the wheel puts the panel away.
+          if (phone && !wheelShown) {
+            setOpenPanel(null);
+            setApprovalOpen(false);
+            setSupplyView(null);
+          }
+          setWheelShown((value) => !value);
+        }}
+        onGroup={openGroup}
+      />
+
+      {textsReady && labelsLive ? (
+        <Suspense fallback={null}>
+          <MapLabels
+            problems={onMap.shown}
+            facts={factsNow(world, facts, demand, meters)}
+            mostFacts={phone ? LABELS.factsPhone : LABELS.facts}
+            projectRef={projectRef}
+            stepOf={(id) => placeStep[id]}
+            onFix={fixWarning}
+            onShow={showWarning}
+            onClose={closeWarning}
+            onPlaced={setPlacedLabels}
+          />
+        </Suspense>
+      ) : null}
 
       {catalogueOpen ? (
         <CataloguePanel
@@ -7236,6 +7314,17 @@ export function GameScreen({
         />
       ) : null}
 
+      <div className={dockGroup ? 'tool-dock' : 'panel-host'} data-group={dockGroup ?? undefined}>
+      {dockGroup && openPanel ? (
+        <>
+          <h2 className="dock-title">
+            {t(`living.wheel.${dockGroup}`)}
+            {/* Folded away, the tabs are gone, so the title says which one is open. */}
+            {GROUPS[dockGroup].tabs.length > 1 ? <span className="dock-now">{t('living.tabs.open', { name: t(tabName(openPanel)) })}</span> : null}
+          </h2>
+          <GroupTabs group={dockGroup} openPanel={openPanel} hotkeyOf={hotkeyOf} onPick={openToolPanel} />
+        </>
+      ) : null}
       {supplyCard ? (
         <SupplyPanel
           view={supplyCard}
@@ -7418,6 +7507,30 @@ export function GameScreen({
           }}
           onClose={() => setOpenPanel(null)}
         />
+      ) : openPanel === 'story' ? (
+        textsReady ? (
+          <Suspense fallback={null}>{storyPanel()}</Suspense>
+        ) : null
+      ) : openPanel?.startsWith('all-') && dockGroup ? (
+        textsReady ? (
+          <Suspense fallback={null}>
+            <AllCards
+              group={dockGroup}
+              demand={demand}
+              residents={world.population}
+              unlocked={progressionOf(world).unlocked}
+              sandbox={world.treasury === null}
+              formatMoney={formatMoney}
+              onPick={pickAnyCard}
+              onTab={(id) => {
+                if (dockGroup === 'services') chooseService(id as ServiceId);
+                else chooseUtilityCategory(id as UtilityCategoryId);
+                setOpenPanel(dockGroup === 'services' ? 'services' : 'utilities');
+              }}
+              onClose={() => setOpenPanel(null)}
+            />
+          </Suspense>
+        ) : null
       ) : openPanel === 'feed' ? (
         <FeedPanel
           cards={feedCards}
@@ -7562,6 +7675,7 @@ export function GameScreen({
           }
           formatMoney={formatMoney}
           onCategory={chooseUtilityCategory}
+          onAll={() => setOpenPanel('all-supplies')}
           onPickCard={pickUtilityCard}
           onPickLine={pickLineTool}
           onShowWaiting={() => {
@@ -7815,6 +7929,7 @@ export function GameScreen({
           inspectArmed={armedTool === SERVICE_INSPECT_TOOL}
           formatMoney={formatMoney}
           onService={chooseService}
+          onAll={openPanel === 'parks' ? undefined : () => setOpenPanel('all-services')}
           onPickCard={pickServiceCard}
           onSwitch={switchPlacedService}
           reasonsOf={(record) => serviceReasons(world, record, serviceReport?.byBuilding[record.id])}
@@ -7847,7 +7962,6 @@ export function GameScreen({
           liveAllowed={preview?.result.place ? preview.result.allowed : null}
           formatMoney={formatMoney}
           earnings={world.treasury === null ? undefined : (typeId, people) => expectedEarnings(world, typeId, people)}
-          onPickCategory={chooseCategory}
           onPickCard={pickPlaceCard}
           onClose={() => setOpenPanel(null)}
         />
@@ -7857,9 +7971,9 @@ export function GameScreen({
           armed={armedTool === openPanel}
           onArm={() => setArmedTool(openPanel)}
           onClose={() => setOpenPanel(null)}
-          onOpenPanel={(id) => setOpenPanel(id)}
         />
       ) : null}
+      </div>
 
       {junctionOpen && popoverJunction && popoverPlan ? (
         <RoundaboutPopover
@@ -8158,14 +8272,14 @@ export function GameScreen({
           ) : null}
 
           {!celebration && !photoMode && !exploreSession
-            ? onMap.shown.map((warning) => (
+            ? onMap.shown.filter((warning) => !placedLabels.has(warning.id)).map((warning) => (
                 <WarningNotice
                   key={warning.id}
                   warning={warning}
                   step={placeStep[warning.id]}
                   onShow={() => showWarning(warning)}
                   onFix={() => fixWarning(warning)}
-                  onClose={() => setWarningsClosed((closed) => ({ ...closed, [warning.id]: demandHour + 24 * balance.game.warningReturnDays[warning.level] }))}
+                  onClose={() => closeWarning(warning)}
                 />
               ))
             : null}

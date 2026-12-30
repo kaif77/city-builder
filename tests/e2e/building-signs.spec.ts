@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, setSpeed, openRail, menuItem } from './helpers';
 
 /** Signs and bubbles on buildings (docs/specs/building-signs.md) in the running game. */
 const SHOTS = process.env.SHOTS;
@@ -48,7 +48,7 @@ const open = async (page: Page, view: { width: number; height: number }) => {
 };
 /** Let an hour go by, so the city looks at itself. */
 const hour = async (page: Page) => {
-  await page.getByTestId('speed-1').click();
+  await setSpeed(page, 1);
   await page.waitForTimeout(1500);
   await page.getByTestId('speed-pause').click();
 };
@@ -85,7 +85,7 @@ for (const view of VIEWS) {
       // Paused: it stays as long as the player likes. Then it closes and the sign is left.
       await page.waitForTimeout(1200);
       await expect(bubble(page)).toHaveCount(1);
-      await page.getByTestId('speed-1').click();
+      await setSpeed(page, 1);
       await expect(bubble(page)).toHaveCount(0, { timeout: 14_000 });
       expect(await pinSpot(page, 'power')).not.toBeNull();
       await shot(page, `sign-closed-${view.width}`);
@@ -116,7 +116,7 @@ for (const view of VIEWS) {
       await hour(page);
       await expect(bubble(page).first()).toContainText('6 buildings have no power');
       await shot(page, `sign-group-${view.width}`);
-      await page.getByTestId('rail-feed').click();
+      await openRail(page, 'rail-feed');
       const row = page.locator('[data-testid="needs-you-row"][data-warning="noPower"]');
       await expect(row).toBeVisible();
       const clear = () => page.evaluate(() => {
@@ -195,9 +195,9 @@ test.describe('what else can happen', () => {
     await page.keyboard.press('Escape');
     // Paused: with the clock running the city changes after the save, and the menu rightly asks to save again.
     await page.getByTestId('speed-pause').click();
-    await page.getByTestId('save-button').click();
+    await menuItem(page, 'save-button');
     await expect(page.locator('.toast')).toContainText('Saved');
-    await page.getByTestId('menu-button').click();
+    await menuItem(page, 'menu-button');
     await page.getByTestId('pause-main-menu').click();
     await page.getByTestId('title-continue').click();
     await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
@@ -224,7 +224,7 @@ test.describe('what else can happen', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('photo-mode')).toHaveCount(0);
     await expect(page.getByTestId('sign-layer')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Walk', exact: true }).click();
+    await menuItem(page, 'walk-button');
     await expect(page.getByTestId('sign-layer')).toHaveCount(0);
     await expect(bubble(page)).toHaveCount(0);
     expect(errors).toEqual([]);

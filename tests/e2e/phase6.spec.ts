@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity, unfoldPanel } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, unfoldPanel, openTool, openRail } from './helpers';
 
 type Point = { x: number; z: number };
 
@@ -150,7 +150,7 @@ test.describe('Phase 6 — services', () => {
 
     await page.setViewportSize({ width: 375, height: 780 });
     await page.waitForTimeout(250);
-    await page.locator('[data-category="parks"]').click();
+    await openTool(page, 'parks');
     // The Parks button opens a panel that says it is parks (baseline fix, 2026-11-19), not services.
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'parks');
     await expect(page.getByTestId('service-tab-parks')).toHaveAttribute('aria-pressed', 'true');
@@ -524,7 +524,7 @@ test.describe('Phase 6 — services', () => {
     );
     expect(lit).toBe(true);
     await expect(page.getByTestId('toast')).toHaveCount(0);
-    await page.getByTestId('rail-feed').click();
+    await openRail(page, 'rail-feed');
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'feed');
     await expect(page.getByTestId('feed-post').first()).toContainText('Fire at');
     await expect(page.getByTestId('feed-show').first()).toBeVisible();

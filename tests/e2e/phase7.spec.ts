@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openPeople, openStory } from './helpers';
 
 /**
  * Phase 7 piece P-7.1 — the four demand bars and the Townsfolk panel.
@@ -108,7 +108,7 @@ async function tileNumber(page: Page, testId: string) {
 }
 
 test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel', () => {
-  test('1440 px: four labelled bars in the top bar, and the panel counts a real city', async ({ page }) => {
+  test('1440 px: four labelled bars in the story panel, and the panel counts a real city', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -116,6 +116,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
     await page.getByTestId('speed-pause').click();
 
     // Four bars, each with its own number, a tooltip and the way it moved. Sandbox holds all at 100 %.
+    await openStory(page, 'people');
     await expect(page.getByTestId('demand-bars')).toBeVisible();
     for (const type of TYPES) {
       await expect(page.getByTestId(`demand-${type}`)).toBeVisible();
@@ -124,7 +125,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
       expect(['up', 'down', 'flat']).toContain(await page.getByTestId(`demand-${type}`).getAttribute('data-trend'));
     }
 
-    // One row on screen, in the spec's order: homes, shops, industry, offices.
+    // Two by two, all on screen, in the spec's order: homes, shops, industry, offices.
     const boxes = [] as Array<{ x: number; y: number; width: number; height: number }>;
     for (const type of TYPES) {
       const box = await page.getByTestId(`demand-${type}`).boundingBox();
@@ -134,12 +135,14 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
     for (const box of boxes) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(1440);
-      expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(2);
     }
-    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x);
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(boxes[2].y - boxes[3].y)).toBeLessThanOrEqual(2);
+    expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+    expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
 
     // The population number opens the panel; an empty city says so honestly, and the panel closes.
-    await page.getByTestId('population').click();
+    await openPeople(page);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'townsfolk');
     await expect(page.getByTestId('townsfolk-population')).toBeVisible();
     await expect(page.getByTestId('townsfolk-jobs-value')).toContainText('of');
@@ -203,7 +206,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
     expect(state.buildings, 'no home grew on the zoned land').toBeGreaterThan(0);
     expect(state.residents, 'no people moved in').toBeGreaterThan(0);
 
-    await page.getByTestId('population').click();
+    await openPeople(page);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'townsfolk');
     const people = await tileNumber(page, 'townsfolk-population');
     expect(people).toBeGreaterThan(0);
@@ -228,6 +231,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
     await page.getByTestId('speed-pause').click();
 
     // Every bar is on screen and keeps its number: no bar may hang off the right edge.
+    await openStory(page, 'people');
     const bars = await page.getByTestId('demand-bars').boundingBox();
     expect(bars).not.toBeNull();
     expect(bars!.x).toBeGreaterThanOrEqual(0);
@@ -246,7 +250,7 @@ test.describe('Phase 7 piece P-7.1: the four demand bars and the Townsfolk panel
     expect(scroll.page).toBeLessThanOrEqual(scroll.view + 1);
 
     // The panel opens from the population number and fits the phone width.
-    await page.getByTestId('population').click();
+    await openPeople(page);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'townsfolk');
     const panel = await page.getByTestId('tool-panel').boundingBox();
     expect(panel!.x).toBeGreaterThanOrEqual(0);
@@ -393,9 +397,7 @@ test.describe('Phase 7 piece P-7.4: stages, unlocks and the celebration', () => 
       // A new city starts as a Hamlet, with a bar toward the next stage and no celebration.
       await expect(page.getByTestId('city-stage-name')).toHaveText('Hamlet');
       await expect(page.getByTestId('city-stage')).toHaveAttribute('data-stage', 'hamlet');
-      const bar = page.getByTestId('city-stage-bar');
-      await expect(bar).toHaveAttribute('role', 'progressbar');
-      expect(Number(await bar.getAttribute('aria-valuenow'))).toBe(0);
+      await expect(page.getByTestId('population')).toContainText('0% to Village');
       await expect(page.getByTestId('celebration')).toHaveCount(0);
 
       // Growing the city to a hundred people moves it to a Village, once.
@@ -452,7 +454,7 @@ test.describe('Phase 7 piece P-7.5: the city chronicle', () => {
       await startCity(page, { mode: 'sandbox', path: '/?quality=high' });
       await page.getByTestId('speed-pause').click();
 
-      await page.getByTestId('population').click();
+      await openPeople(page);
       await expect(page.getByTestId('tool-panel')).toBeVisible();
       const list = page.getByTestId('chronicle-list');
       await expect(list).toBeVisible();
@@ -472,7 +474,7 @@ test.describe('Phase 7 piece P-7.5: the city chronicle', () => {
         await page.getByTestId('panel-close').click();
       }
       await page.getByTestId('celebration-close').click();
-      if (width === 375) await page.getByTestId('population').click();
+      if (width === 375) await openPeople(page);
       await expect(entries.first()).toContainText('Village');
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -10,6 +10,7 @@ import { installCrashHandlers } from './release/crash';
 import { reportToCrashService, startCrashService } from './release/sentry';
 import { requestRollback } from './release/serviceWorker';
 import './styles.css';
+import './living-map.css';
 
 const instance = createI18n();
 const preferences = loadPreferences();

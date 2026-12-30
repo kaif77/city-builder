@@ -8,7 +8,7 @@ export function ReadingTime({ id, seconds, running, onDone }: { id: string; seco
 }
 
 /** Everything a message must leave alone. */
-export const TAKEN = '.tool-panel, .tutorial-card, .time-menu, .left-rail, .hand-strip, .confirm-bar, .disaster-alert, .stage-story, [role="dialog"]';
+export const TAKEN = '.tool-panel, .tutorial-card, .time-menu, .left-rail, .tool-dock, .wheel-button, .wheel-core, .more-menu, .demand-card, .map-label.shown, .hand-strip, .confirm-bar, .disaster-alert, .stage-story, [role="dialog"]';
 
 interface Props {
   paused: boolean;
@@ -42,12 +42,13 @@ export function MessageStack({ paused, children }: Props) {
     // A waiting message is only taken out of the column, not unmeasured, so this cannot chase itself.
     const ticker = document.querySelector('.city-ticker')?.getBoundingClientRect();
     const bar = document.querySelector('.topbar')?.getBoundingClientRect();
-    const tools = document.querySelector('.bottom-bar')?.getBoundingClientRect();
+    // In line with the cards of the top row.
+    const edge = window.innerWidth > 900 ? 20 : 8;
     const area = {
-      left: 8,
-      right: window.innerWidth - 8,
+      left: edge,
+      right: window.innerWidth - edge,
       top: Math.max(ticker?.bottom ?? 0, bar?.bottom ?? 0) + 8,
-      bottom: (tools && tools.height > 0 ? tools.top : window.innerHeight) - 8,
+      bottom: window.innerHeight - 8,
     };
     const boxes = (items: HTMLElement[]) => items.map((item) => item.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
     const inTheWay = [...document.querySelectorAll<HTMLElement>(TAKEN)].filter((item) => !stack.contains(item));

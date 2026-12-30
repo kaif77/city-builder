@@ -33,7 +33,7 @@ export async function startCity(page: Page, options: CityOptions = {}) {
   await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-testid="city-canvas"] canvas')).toBeVisible();
   // A new city waits for its first building (play-test 1). These tests are about a running city, unless they say so.
-  if (!options.waiting) await page.getByTestId('speed-1').click();
+  if (!options.waiting) await setSpeed(page, 1);
   // Let the first frames draw the chunks.
   await page.waitForFunction(() => Boolean((window as unknown as { __terra?: unknown }).__terra));
   // Record the city's own roads (C-2.6: a new city starts with one from the map's entrance), so a
@@ -106,7 +106,7 @@ export async function cornerHeight(page: Page, x: number, z: number): Promise<nu
 
 export async function openTerrain(page: Page) {
   if ((await page.locator('[data-panel="terrain"]').count()) === 0) {
-    await page.locator('[data-category="terrain"]').click();
+    await openTool(page, 'terrain');
   }
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'terrain');
 }
@@ -144,4 +144,96 @@ export async function closeWords(page: Page) {
     await page.getByTestId('sign-close').first().click({ timeout: 1000 }).catch(() => undefined);
     await page.waitForTimeout(250);
   }
+}
+
+/* The Living Map frame (hud-toolbar.md): tools behind seven wheel buttons, numbers behind four rings, the rest in one menu. */
+
+/** Open a tool as a player does: the wheel, its group, then the tab. */
+export async function openTool(page: Page, id: string) {
+  const button = page.locator(`button[data-category="${id}"]`).first();
+  // Services and supplies open on all their cards; the panel itself is one tab further.
+  const single = id === 'services' ? { all: 'all-services', tab: 'all-tab-education' } : id === 'utilities' ? { all: 'all-supplies', tab: 'all-tab-power' } : null;
+  if (!(await button.isVisible())) {
+    const group = await page.evaluate(
+      (name) =>
+        Object.entries({
+          roads: ['roads', 'transport'], build: ['zones', 'housing', 'shops', 'offices', 'industry'], supplies: ['utilities'], services: ['services'],
+          green: ['parks', 'landmarks', 'yard', 'surfaces', 'terrain'], bulldoze: ['bulldoze'], views: ['layers', 'districts', 'disasters'],
+        }).find((entry) => entry[1].includes(name))?.[0],
+      id,
+    );
+    if (!(await page.locator(`button[data-group="${group}"]`).isVisible())) {
+      // On a phone a panel lies over the wheel, and an open panel folds it away.
+      const close = page.locator('.tool-dock [data-testid="panel-close"], .tool-panel [data-testid="panel-close"]').first();
+      if (!(await page.getByTestId('wheel-toggle').isVisible()) || (await close.isVisible())) await close.click();
+      if (!(await page.locator(`button[data-group="${group}"]`).isVisible())) await page.getByTestId('wheel-toggle').click();
+    }
+    await page.locator(`button[data-group="${group}"]`).click();
+    if (!single && (await page.locator(`[data-panel="${id}"]`).count()) === 0 && (await button.isVisible())) await button.click();
+  } else {
+    await button.click();
+  }
+  if (single) {
+    await expect(page.locator(`[data-panel="${single.all}"], [data-panel="${id}"]`).first()).toBeAttached();
+    if (await page.locator(`[data-panel="${single.all}"]`).count()) await page.getByTestId(single.tab).click();
+  }
+}
+
+/** The number on the speed button; a paused clock starts again with the first click. */
+export async function setSpeed(page: Page, speed: 1 | 2 | 4) {
+  const pill = page.getByTestId('speed-pill');
+  for (let i = 0; i < 4 && (await pill.getAttribute('data-speed')) !== String(speed); i += 1) {
+    const before = await pill.getAttribute('data-speed');
+    await pill.click();
+    await expect(pill).not.toHaveAttribute('data-speed', before!);
+  }
+  await expect(pill).toHaveAttribute('data-speed', String(speed));
+}
+
+/** A button of the menu behind the three lines. */
+export async function menuItem(page: Page, id: string) {
+  if (!(await page.getByTestId('more-menu').isVisible())) await page.getByTestId('more-button').click();
+  await page.getByTestId('more-menu').getByTestId(id).click();
+}
+
+/** A button of the icon column, which is in the menu on a phone. */
+export async function openRail(page: Page, id: string) {
+  const button = page.getByTestId('left-rail').getByTestId(id);
+  // Up to 900 px the column is in the menu. By width, not by sight: just after a resize the old frame is still there.
+  // Advisors and the city's graphs are in the menu at every width.
+  if ((page.viewportSize()?.width ?? 1280) > 900 && !['rail-advisors', 'rail-city'].includes(id)) await button.click();
+  else await menuItem(page, id);
+}
+
+/** One page of the story behind the numbers. */
+export async function openStory(page: Page, tab: 'money' | 'mood' | 'supplies' | 'people') {
+  if ((await page.locator(`[data-panel="story"][data-tab="${tab}"]`).count()) > 0) return;
+  await page.getByTestId({ money: 'money', mood: 'approval', supplies: 'supplies-ring', people: 'population' }[tab]).click();
+  await expect(page.locator(`[data-panel="story"][data-tab="${tab}"]`)).toBeVisible();
+}
+
+export async function openBudget(page: Page) {
+  await openStory(page, 'money');
+  await page.getByTestId('story-budget').click();
+}
+
+export async function openApproval(page: Page) {
+  await openStory(page, 'mood');
+  await page.getByTestId('story-mood-more').click();
+}
+
+export async function openChecklist(page: Page) {
+  await openStory(page, 'supplies');
+  await page.getByTestId('story-checklist').click();
+}
+
+export async function openPeople(page: Page) {
+  await openStory(page, 'people');
+  await page.getByTestId('story-people').click();
+}
+
+/** Fold the guide's card to its name, as a player does who needs the ground behind it. */
+export async function foldGuide(page: Page) {
+  const button = page.locator('.tutorial-card:not(.collapsed) [data-testid="tutorial-collapse"]');
+  if (await button.isVisible()) await button.click();
 }

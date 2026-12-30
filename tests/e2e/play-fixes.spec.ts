@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, menuItem, openBudget } from './helpers';
 
 /** What the December 2026 play-test found and fixed: `docs/reviews/play-test-2026-12-27.md`. */
 
@@ -50,7 +50,7 @@ async function turbine(page: Page) {
   const at = await besideRoad(page);
   if (!at) throw new Error('no free spot beside the street');
   await centerOn(page, at.x, at.z, 260, 0.3);
-  await page.locator('[data-category="utilities"]').click();
+  await openTool(page, 'utilities');
   await page.getByTestId('utility-card-windTurbine').click();
   const spot = await cellPoint(page, at.x, at.z);
   await page.mouse.move(spot.x - 2, spot.y);
@@ -130,7 +130,7 @@ test.describe('play-test fixes', () => {
     await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true })));
     await page.waitForTimeout(400);
     expect(await mapPoint(page)).toEqual(before);
-    await page.getByTestId('drive-button').click();
+    await menuItem(page, 'drive-button');
     await expect(page.getByTestId('car-sedan')).toBeVisible();
     await page.keyboard.down('w');
     await page.waitForTimeout(400);
@@ -147,20 +147,20 @@ test.describe('play-test fixes', () => {
         return bar.scrollWidth - bar.clientWidth;
       });
       expect(over).toBeLessThanOrEqual(0);
-      await page.getByTestId('money').click();
+      await openBudget(page);
       await page.getByTestId('budget-tab-funding').click();
       await page.waitForTimeout(300);
       const colours = await page.getByTestId('budget-tab-funding').evaluate((element) => {
         const style = getComputedStyle(element);
         return [style.color, style.backgroundColor];
       });
-      expect(colours).toEqual(['rgb(255, 255, 255)', 'rgb(47, 143, 87)']);
+      expect(colours).toEqual(['rgb(255, 255, 255)', 'rgb(11, 92, 158)']);
     });
   }
 
   test('a locked bus stop says how many residents it needs', async ({ page }) => {
     await startCity(page, { mode: 'classic', keepStartingRoad: true });
-    await page.locator('[data-category="transport"]').click();
+    await openTool(page, 'transport');
     await page.getByTestId('transport-place-stop').click();
     const start = await page.evaluate(() => (window as unknown as { __terra: Hook }).__terra.world.start);
     await centerOn(page, start.x, start.z, 260, 0.4);

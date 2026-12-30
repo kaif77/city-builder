@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-12-30 — Living Map joined with the better look and the building signs (Claude Opus 5.6, unreviewed)
+
+The owner asked to merge every branch and to update the published game.
+- **Who shows a warning?** A problem at a building, a plant or a road is a sign over it (`building-signs.md` rule 5). "Something is missing" near a building may be a red Living Map label. The rest stands at the side. Never two at once. Labels for useful places stay, and make way for the words of a sign.
+- **Download:** the two together were 3.7 KB over the limit. The limit stays. `trimThree.ts` now also leaves out the 3D library's reflections, shared uniform groups, morphing and five colour curves; `threeParts.test.ts` stops the game from using them. It keeps the library's slot for our own day colours (`sceneLook.ts`), which Living Map alone had left out. About 3.7 KB are free.
+- **The maker's name is hidden for now** (owner, 2026-12-30): not on the title screen, in the legal pages or in the README. The contact line in Privacy and Terms shows only when `release.json` has an address; the old one was a made-up example. `makerName.test.ts` keeps it so. Working documents still name it.
+
 ## 2026-12-30 — The game is published on GitHub Pages (Claude Opus 5.6, unreviewed)
 
 The owner asked to play the game on GitHub and made the repository public. This replaces "Cloudflare Pages later" (`pwa-release.md` §18, row 1).
@@ -69,6 +76,27 @@ The owner approved the step ("better light, corner shading, calmer grass, zone c
 | Signs over buildings | Drawn after the shade | A wall behind a sign must not dirty it | `createSceneLook` |
 | Farmland and clay | A calmer `ground` colour on the map; lists and swatches keep `color` | The orange patches were louder than the city. Building cost and tree growth are unchanged | `terrain.json → ground` |
 | Zone colours | Only while the Zones panel is open or a zone brush is held. The pegs and marks of waiting plots stay | Over a finished street they hid gardens and pavements | `CityScene.tsx → syncZones` |
+
+## 2026-12-29 — Living Map: the new frame around the city
+
+The owner chose design 6, "Living Map. Build it as drawn, without Toy Town's colours or grades". Rules: `docs/specs/hud-toolbar.md` section 22. Unreviewed.
+
+| Question | What was chosen | Why |
+|---|---|---|
+| The drawing has labels with street names ("happiest street") | "Happiest block" | Streets have no names in the game, and a made-up one would be a guess |
+| What is a "good spot for homes"? | Empty, dry land without a zone, at most 3 tiles from a road, the nearest to where people live; only when homes are wanted 40% or more | It can be measured, so it is never a guess |
+| A warning on the map and in the message column at once? | Only one of the two. No room for a label: it goes back to the column | Said twice is noise; not said at all is worse |
+| Seven groups, but services and supplies had tabs of their own | Their tabs stand beside "All" in the same row | One row of tabs in every group |
+| The loan rating has a letter (A, B, ...) | Kept | It was there before and is the owner's approved rule; "no grades" was said of the Toy Town design |
+| Where do labels get their numbers? | Places are looked for once a day and after a change; the numbers are those of this moment | A label must never say something else than the ring |
+| Reached the next stage, but the city moves up at midnight | The People ring stays at 100% until then | "0% to Town" at 1,014 people was wrong |
+| "Utilities" or "Supplies"? | "Supplies" on the wheel, the panel and in the guide | One name for one thing |
+| The guide card and an open panel on a small laptop | From 901 to 1500 pixels wide the panel ends below the guide | The Close button must stay in reach |
+| Where does the "Fire!" card stand when a panel is open? | Under the guide, on the right | It covered the Close button of the panel |
+| Texts of the old bars | 27 texts that nothing uses were removed; all others stay | They made the download bigger |
+| Browser tests may use the graphics chip | `E2E_GPU=1`; without it nothing changes | About six times faster, and three groups can run side by side |
+| The drawing uses the font Outfit | Not in the game yet: a similar font of the player's computer is used | It has to be downloaded, which needs the owner's yes |
+| The new screens made the download 20 KB too large (limit 0.80 MB) | The limit stays. The 3D library's parts for headsets and for effects no model uses, the error reporter's own debug texts, and texts and styles of the old bars are left out (`scripts/trimThree.ts`) | The game draws the same. A new version of the library that looks different stops the build, and a test stops a model from using a part that is left out |
 
 ## 2026-12-29 — Building the approved designs: choices made while the owner was away
 

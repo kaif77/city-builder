@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, foldGuide } from './helpers';
 
 type Hook = {
   world: { start: { x: number; z: number } };
@@ -72,7 +72,9 @@ for (const quality of ['high', 'low'] as const) {
     await startCity(page, { mode: 'sandbox', path: `/?quality=${quality}` });
     await page.getByTestId('speed-pause').click();
     const start = await page.evaluate(() => (window as unknown as { __terra: Hook }).__terra.world.start);
-    await centerOn(page, start.x, start.z, 130, 0.3);
+    // The road is drawn on open ground, clear of the bars, the panel and the guide.
+    await foldGuide(page);
+    await centerOn(page, start.x + 4, start.z + 4, 130, 0.3);
     const small = () =>
       page.evaluate(() => {
         const at = (window as unknown as { __terra: { motion: () => Record<string, number> } }).__terra.motion();
@@ -84,8 +86,8 @@ for (const quality of ['high', 'low'] as const) {
 
     await page.keyboard.press('t');
     await page.getByTestId('road-card-street').click();
-    const from = await cellPoint(page, start.x - 6, start.z);
-    const to = await cellPoint(page, start.x + 6, start.z);
+    const from = await cellPoint(page, start.x + 3, start.z + 4);
+    const to = await cellPoint(page, start.x + 11, start.z + 4);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });

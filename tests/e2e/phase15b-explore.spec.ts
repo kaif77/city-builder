@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, menuItem } from './helpers';
 
 /**
  * Phase 15B — walk mode and drive mode (`walk-mode.md`, `drive-mode.md`).
@@ -121,11 +121,11 @@ test.describe('Phase 15B — walk mode', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });
-    await page.getByTestId('walk-button').click();
+    await menuItem(page, 'walk-button');
     await expect(page.getByTestId('city-canvas')).toHaveAttribute('data-explore-mode', 'walk');
     await page.keyboard.press('F3');
     await expect(page.getByTestId('city-canvas')).not.toHaveAttribute('data-explore-mode', /.+/, { timeout: 4000 });
-    await page.getByTestId('walk-button').click();
+    await menuItem(page, 'walk-button');
     await expect(page.getByTestId('explore-exit')).toBeVisible();
     await page.getByTestId('explore-exit').click();
     await expect(page.getByTestId('explore-hud')).toBeHidden();
@@ -148,7 +148,7 @@ test.describe('Phase 15B — walk mode', () => {
     await startCity(page, { mode: 'sandbox' });
     await page.keyboard.press('F3');
     await expect(page.getByTestId('toast')).toHaveText('Build a street first.');
-    await page.getByTestId('drive-button').click();
+    await menuItem(page, 'drive-button');
     await expect(page.getByTestId('toast')).toHaveText('Build a street first.');
     await expect(page.getByTestId('car-picker')).toHaveCount(0);
   });
@@ -157,7 +157,7 @@ test.describe('Phase 15B — walk mode', () => {
     await page.setViewportSize({ width: 375, height: 720 });
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });
-    await page.getByTestId('walk-button').click();
+    await menuItem(page, 'walk-button');
     await expect(page.getByTestId('explore-touch')).toBeVisible();
     await expect(page.getByTestId('explore-stick')).toBeVisible();
     await page.waitForTimeout(1300);
@@ -182,13 +182,13 @@ test.describe('Phase 15B — walk mode', () => {
   test('the gentle-camera option is remembered', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });
-    await page.getByTestId('walk-button').click();
+    await menuItem(page, 'walk-button');
     await page.getByTestId('explore-comfort').check();
     await page.getByTestId('explore-look-rose').click();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('terra-nova.explore') ?? '{}'));
     expect(saved).toMatchObject({ comfort: true, look: 3 });
     await page.getByTestId('explore-exit').click();
-    await page.getByTestId('walk-button').click();
+    await menuItem(page, 'walk-button');
     await expect(page.getByTestId('explore-comfort')).toBeChecked();
   });
 });
@@ -248,7 +248,7 @@ test.describe('Phase 15B — drive mode', () => {
     await expect(page.getByTestId('city-canvas')).not.toHaveAttribute('data-explore-mode', /.+/, { timeout: 4000 });
 
     // The last car and colour are the ones shown next time.
-    await page.getByTestId('drive-button').click();
+    await menuItem(page, 'drive-button');
     await expect(page.getByTestId('car-sports')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('car-colour-3')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
@@ -260,7 +260,7 @@ test.describe('Phase 15B — drive mode', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });
-    await page.getByTestId('drive-button').click();
+    await menuItem(page, 'drive-button');
     await page.getByTestId('car-sports').click();
     await page.getByTestId('car-start').click();
     await page.waitForTimeout(1300);
@@ -286,7 +286,7 @@ test.describe('Phase 15B — drive mode', () => {
     await page.setViewportSize({ width: 375, height: 720 });
     const errors = collectErrors(page);
     await startCity(page, { mode: 'sandbox', keepStartingRoad: true });
-    await page.getByTestId('drive-button').click();
+    await menuItem(page, 'drive-button');
     await expect(page.getByTestId('car-picker')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByTestId('car-start').click();

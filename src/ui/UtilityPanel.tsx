@@ -32,6 +32,8 @@ interface Props {
   onCategory: (category: UtilityCategoryId) => void;
   onPickCard: (cardId: string) => void;
   onPickLine: () => void;
+  /** The page with the cards of every tab. */
+  onAll?: () => void;
   onClose: () => void;
 }
 
@@ -67,6 +69,7 @@ export function UtilityPanel({
   onCategory,
   onPickCard,
   onPickLine,
+  onAll,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -90,6 +93,11 @@ export function UtilityPanel({
           <kbd className="place-hotkey">{bindingForAction('tools.utilities') ?? ''}</kbd>
         </div>
         <div className="brush-row" role="group" aria-label={t('utility.category')}>
+          {onAll ? (
+            <button type="button" className="chip" aria-pressed={false} data-testid="utility-tab-all" onClick={onAll}>
+              {t('living.tabs.all')}
+            </button>
+          ) : null}
           {UTILITY_CATEGORIES.map((tab) => (
             <button
               key={tab.id}
@@ -167,13 +175,12 @@ export function UtilityPanel({
                 <span className="place-detail">
                   <OutputIcon />
                   {unit(card.output)}
-                  {sandbox || money === null ? null : (
-                    <>
-                      {' · '}
-                      <span data-testid={`utility-upkeep-${card.id}`}>{t('utility.upkeep', { cost: formatMoney(card.upkeep) })}</span>
-                    </>
-                  )}
                 </span>
+                {sandbox || money === null ? null : (
+                  <span className="place-detail" data-testid={`utility-upkeep-${card.id}`}>
+                    {t('utility.upkeep', { cost: formatMoney(card.upkeep) })}
+                  </span>
+                )}
                 {housesServed(card) !== null ? (
                   <span className="place-detail" data-testid={`utility-serves-${card.id}`}>
                     {t('utility.serves', { n: amount.format(housesServed(card) ?? 0) })}

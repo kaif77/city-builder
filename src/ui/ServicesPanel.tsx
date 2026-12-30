@@ -55,18 +55,10 @@ interface Props {
   /** The parks area generator (P-6.9): arm or put away. */
   onFillArea: () => void;
   fillAreaArmed: boolean;
+  /** The page with the cards of every tab. */
+  onAll?: () => void;
   onClose: () => void;
 }
-
-const SERVICE_GLYPH: Record<string, string> = {
-  education: '▣',
-  health: '✚',
-  police: '★',
-  fire: '▲',
-  deathcare: '⚑',
-  parks: '❀',
-  builders: '⚒',
-};
 
 function PeopleIcon() {
   return (
@@ -116,6 +108,7 @@ export function ServicesPanel({
   onInspectTool,
   onFillArea,
   fillAreaArmed,
+  onAll,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -150,6 +143,11 @@ export function ServicesPanel({
           <kbd className="place-hotkey">{bindingForAction('tools.services') ?? ''}</kbd>
         </div>
         <div className="brush-row" role="group" aria-label={t('service.tabs')}>
+          {onAll ? (
+            <button type="button" className="chip" aria-pressed={false} data-testid="service-tab-all" onClick={onAll}>
+              {t('living.tabs.all')}
+            </button>
+          ) : null}
           {SERVICES.map((entry) => (
             <button
               key={entry.id}
@@ -159,9 +157,6 @@ export function ServicesPanel({
               data-testid={`service-tab-${entry.id}`}
               onClick={() => onService(entry.id)}
             >
-              <span aria-hidden="true" style={{ marginRight: '0.25rem' }}>
-                {SERVICE_GLYPH[entry.id] ?? '▦'}
-              </span>
               {t(entry.nameKey)}
             </button>
           ))}

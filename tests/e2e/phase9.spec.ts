@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, startCity } from './helpers';
+import { collectErrors, startCity, openRail } from './helpers';
 
 /**
  * Phase 9 — the region: neighbour towns, their deals, the player's trade contracts and the
@@ -11,7 +11,7 @@ import { collectErrors, startCity } from './helpers';
  */
 
 async function openRegion(page: Page) {
-  await page.getByTestId('rail-region').click();
+  await openRail(page, 'rail-region');
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'region');
 }
 

@@ -95,9 +95,9 @@ test.describe('New City wizard', () => {
     await expect(page.getByTestId('city-name')).toHaveText('Maple Bend');
     await expect(page.getByTestId('year')).toHaveText('1 Mar 1950');
     await expect(page.getByTestId('money-value')).toContainText('55,000');
-    await expect(page.getByTestId('population')).toContainText('0');
+    await expect(page.getByTestId('population-value')).toHaveText('0 people');
     // Phase 5: an empty city has no mood to average, so the HUD shows a dash, not a number.
-    await expect(page.getByTestId('approval-value')).toHaveText('—');
+    await expect(page.getByTestId('approval-value')).toHaveText('No mood yet');
     expect(errors).toEqual([]);
   });
 
@@ -131,7 +131,7 @@ test.describe('New City wizard', () => {
     for (const map of ['tea-slopes', 'coral-bay', 'twin-lakes']) {
       const errors = collectErrors(page);
       await startCity(page, { map, mode: 'sandbox' });
-      await expect(page.getByTestId('money-value')).toContainText('∞');
+      await expect(page.getByTestId('money-value')).toHaveText('No limit');
       expect(errors).toEqual([]);
     }
   });

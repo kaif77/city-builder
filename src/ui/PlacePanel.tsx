@@ -42,7 +42,6 @@ interface Props {
   formatMoney: (value: number) => string;
   /** What a card brings in a day once full (`expectedEarnings`); left out where there is no money. */
   earnings?: (typeId: string, people: number) => number;
-  onPickCategory: (categoryId: string) => void;
   onPickCard: (card: PlacedCard) => void;
   onClose: () => void;
 }
@@ -93,7 +92,6 @@ export function PlacePanel({
   liveAllowed,
   formatMoney,
   earnings,
-  onPickCategory,
   onPickCard,
   onClose,
 }: Props) {
@@ -120,24 +118,6 @@ export function PlacePanel({
         <div className="place-title">
           <h2>{t(heading ?? 'bar.housing')}</h2>
           {category ? <kbd className="place-hotkey">{category.hotkey.toUpperCase()}</kbd> : null}
-        </div>
-        <div className="brush-row" role="group" aria-label={t('place.category')}>
-          {PLACED_CATEGORIES.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={entry.id === categoryId ? 'chip active' : 'chip'}
-              aria-pressed={entry.id === categoryId}
-              data-testid={`place-category-${entry.id}`}
-              onClick={() => onPickCategory(entry.id)}
-            >
-              <span aria-hidden="true" style={{ marginRight: '0.25rem' }}>
-                {GLYPH[entry.id] ?? '▦'}
-              </span>
-              {t(entry.nameKey)}
-              <kbd className="place-chip-key">{entry.hotkey.toUpperCase()}</kbd>
-            </button>
-          ))}
         </div>
         <div className="place-header-actions">
           <button

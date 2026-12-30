@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { cellPoint, centerOn, startCity } from './helpers';
+import { cellPoint, centerOn, startCity, openTool, setSpeed } from './helpers';
 
 const categories = JSON.parse(
   readFileSync(new URL('../../src/data/categories.json', import.meta.url), 'utf8'),
@@ -30,10 +30,10 @@ test('title screen, New City and English-only language picker', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('every bottom-bar category opens its panel by click', async ({ page }) => {
+test('every tool opens its panel by click', async ({ page }) => {
   await startCity(page);
   for (const category of categoryList) {
-    await page.locator(`[data-category="${category.id}"]`).click();
+    await openTool(page, category.id);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', category.id);
   }
 });
@@ -50,13 +50,13 @@ test('every category hotkey opens its panel', async ({ page }) => {
 
 test('toggling a panel twice collapses it and reopening works (E-UI-03)', async ({ page }) => {
   await startCity(page);
-  const button = page.locator('[data-category="zones"]');
+  const button = page.locator('button[data-group="roads"]');
   await button.click();
-  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'zones');
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'roads');
   await button.click();
   await expect(page.getByTestId('tool-panel')).toHaveCount(0);
   await button.click();
-  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'zones');
+  await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'roads');
 });
 
 test('Esc cancels the tool first, then the panel, then opens pause', async ({ page }) => {
@@ -85,7 +85,7 @@ test('hover preview shows green and red tiles with a reason before any click', a
     if (message.type() === 'error') errors.push(message.text());
   });
   await startCity(page);
-  await page.locator('[data-category="housing"]').click();
+  await openTool(page, 'housing');
   // Since P-3.5 the Housing panel is the Buildings panel and arms its first card on opening, so the
   // hover footprint is live straight away.
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'housing');
@@ -172,7 +172,7 @@ test('no missing translation keys or console errors (en)', async ({ page }) => {
   await startCity(page);
 
   for (const category of categoryList) {
-    await page.locator(`[data-category="${category.id}"]`).click();
+    await openTool(page, category.id);
   }
 
   expect(missing).toEqual([]);
@@ -181,8 +181,8 @@ test('no missing translation keys or console errors (en)', async ({ page }) => {
 
 test('speed buttons switch the game speed', async ({ page }) => {
   await startCity(page);
-  await page.getByTestId('speed-2').click();
-  await expect(page.getByTestId('speed-2')).toHaveAttribute('aria-pressed', 'true');
+  await setSpeed(page, 2);
+  await expect(page.getByTestId('speed-pill')).toHaveAttribute('data-speed', '2');
   await page.getByTestId('speed-pause').click();
   await expect(page.getByTestId('speed-pause')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -200,14 +200,16 @@ test('title screen and city at 375 px do not clip the page', async ({ page }) =>
   expect(pageFits).toBe(true);
 });
 
-test('at 375 px the bottom bar labels hide and every tool is in sight', async ({ page }) => {
+test('at 375 px the tool wheel folds away, and every tool is in sight when it opens', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await startCity(page);
-  const firstLabel = page.locator('.category-label').first();
-  await expect(firstLabel).toBeHidden();
+  await expect(page.locator('.wheel-button')).toHaveCount(0);
+  await page.getByTestId('wheel-toggle').click();
+  await expect(page.locator('.wheel-button')).toHaveCount(7);
+  await page.waitForTimeout(400);
   // Bulldoze and Districts used to be scrolled out of sight (play-test 2026-12-27).
   const outside = await page
-    .locator('.bottom-bar .category')
-    .evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().right > window.innerWidth).length);
+    .locator('.wheel-button')
+    .evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().right > window.innerWidth || node.getBoundingClientRect().left < 0).length);
   expect(outside).toBe(0);
 });

@@ -65,11 +65,12 @@ test('the library, university, hospital, police, fire, death-care and park cards
     if (!(await page.getByTestId('tool-panel').isVisible()) || (await page.getByTestId('tool-panel').getAttribute('data-panel')) !== 'services') {
       await page.keyboard.press('c');
     }
-    await page.getByTestId(`service-tab-${card.tab}`).click();
     await unfoldPanel(page);
+    await page.getByTestId(`service-tab-${card.tab}`).click();
     await expect(page.getByTestId(`service-card-${card.id}`).locator('img')).toBeVisible();
     let count = 0;
     for (let attempt = 0; attempt < 6 && count === 0; attempt += 1) {
+      await unfoldPanel(page);
       await page.getByTestId(`service-card-${card.id}`).click();
       const at = await spot(page, card.w, card.d, attempt);
       if (!at) break;

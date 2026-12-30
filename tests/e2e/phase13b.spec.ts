@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, openTool, openRail } from './helpers';
 
 /**
  * Phase 13B — the catalogue, landmarks, the yard and painted surfaces
@@ -12,7 +12,7 @@ import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
 
 async function openCategory(page: Page, id: string) {
   if ((await page.locator(`[data-panel="${id}"]`).count()) === 0) {
-    await page.locator(`button[data-category="${id}"]`).click();
+    await openTool(page, id);
   }
   await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', id);
 }
@@ -91,12 +91,9 @@ test.describe('Phase 13B — catalogue, landmarks, yard and surfaces', () => {
       await page.keyboard.press('x');
       await page.getByTestId('district-new-name').fill('Old Town');
       await page.getByTestId('district-new-save').click();
-      // The panel covers the lower half, so the brush paints above the camera's target.
+      // The panel stands on the left and the guide at the top right: paint in the clear ground between them and the wheel.
       await centerOn(page, 25, 25, 320, 0.45);
-      // The district card covers the middle of the map, so paint a cell in the clear strip beside it.
-      await centerOn(page, 25, 25, 320, 0.45);
-      const spot = await cellPoint(page, 45, 25);
-      await page.mouse.click(spot.x, spot.y);
+      await page.mouse.click(740, 420);
       await expect(page.getByTestId('district-card')).toContainText(/[1-9]\d* tiles/);
       await page.keyboard.press('Escape');
       // The switch lives in the Layers panel (I); the sprite only shows from the far zoom out.
@@ -131,7 +128,6 @@ test.describe('Phase 13B — phone width', () => {
       landmarks: 'landmarks-close',
     };
     for (const id of ['yard', 'surfaces', 'landmarks']) {
-      await page.locator(`button[data-category="${id}"]`).scrollIntoViewIfNeeded();
       await openCategory(page, id);
       const panel = page.getByTestId('tool-panel');
       const box = await panel.boundingBox();
@@ -142,7 +138,7 @@ test.describe('Phase 13B — phone width', () => {
     }
 
     // A phone has no `/` key: the search sits in the left rail, which turns into a row.
-    await page.getByTestId('open-catalogue').click();
+    await openRail(page, 'open-catalogue');
     const modal = page.getByTestId('catalogue-panel');
     await expect(modal).toBeVisible();
     const box = await modal.boundingBox();

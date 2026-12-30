@@ -29,7 +29,6 @@ const baseProps = {
   liveLabel: '',
   liveAllowed: null as boolean | null,
   formatMoney: (value: number) => `◉ ${value}`,
-  onPickCategory: () => undefined,
   onPickCard: () => undefined,
   onClose: () => undefined,
 };

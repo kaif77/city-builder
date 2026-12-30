@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, centerOn, collectErrors, startCity } from './helpers';
+import { cellPoint, centerOn, collectErrors, startCity, setSpeed, openRail, openBudget } from './helpers';
 
 type Terra = {
   world: {
@@ -89,15 +89,15 @@ test.describe('Phase 5 — the money close', () => {
     });
 
     const moneyBefore = await page.getByTestId('money-value').textContent();
-    expect(moneyBefore).toContain('◉');
+    expect(moneyBefore).toMatch(/\d/);
 
     // Two real minutes make a game day, so four times speed closes a day in about thirty seconds.
-    await page.getByTestId('speed-4').click();
+    await setSpeed(page, 4);
     await expect(page.getByTestId('day')).toContainText('Day 2', { timeout: 90_000 });
 
     await expect(page.getByTestId('money-value')).not.toHaveText(moneyBefore ?? '', { timeout: 10_000 });
     // Since Phase 8 City Hall posts the day's books in the feed rather than in a second toast.
-    await page.getByTestId('rail-feed').click();
+    await openRail(page, 'rail-feed');
     await expect(page.getByTestId('feed-history')).toContainText('◉');
     expect(errors).toEqual([]);
   });
@@ -107,7 +107,7 @@ test.describe('Phase 5 — the money close', () => {
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
 
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await expect(page.getByTestId('tool-panel')).toHaveAttribute('data-panel', 'budget');
     await page.getByTestId('budget-tab-taxes').click();
     expect(await page.getByRole('slider').count()).toBe(4);
@@ -137,7 +137,7 @@ test.describe('Phase 5 — the money close', () => {
     await page.getByTestId('speed-pause').click();
 
     // A new city has nobody to ask (approval.md §4).
-    await expect(page.getByTestId('approval-value')).toHaveText('—');
+    await expect(page.getByTestId('approval-value')).not.toContainText('%');
     await expect(page.getByTestId('approval')).toHaveAttribute('title', 'Nobody lives here yet');
 
     const row = await freeRow(page, 10);
@@ -176,20 +176,20 @@ test.describe('Phase 5 — the money close', () => {
     await growDays(page, 1);
     await growDays(page, 4);
     await growDays(page, 4);
-    await expect(page.getByTestId('population')).not.toContainText('0', { timeout: 20_000 });
+    await expect(page.getByTestId('population-value')).not.toHaveText('0 people', { timeout: 20_000 });
 
     // Base 50, plus the 5 % tax curve's +4, minus 10 for a city with no sewage works yet
     // (sewage.md §2), plus the +3 land value a quiet street earns (approval.md §19, Phase 7).
     // A quiet street is not pollution.
-    await expect(page.getByTestId('approval-value')).toHaveText('47%');
+    await expect(page.getByTestId('approval-value')).toHaveText('47% happy');
     const title = await page.getByTestId('approval').getAttribute('title');
     expect(title ?? '').toContain('Sewage is not treated');
 
     // Raise homes tax to 20 %: the HUD number follows the slider (base 50 − 28 − 10 + 3 land value).
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await page.getByTestId('budget-tab-taxes').click();
     await page.getByTestId('tax-slider-homes').fill('20');
-    await expect(page.getByTestId('approval-value')).toHaveText('15%');
+    await expect(page.getByTestId('approval-value')).toHaveText('15% happy');
     await expect(page.getByTestId('approval')).toHaveAttribute('title', /Taxes are too high/);
 
     await page.keyboard.press('m');
@@ -203,6 +203,7 @@ test.describe('Phase 5 — the money close', () => {
   });
 
   test('the loans tab lends the money, refuses a fourth loan, and pays one off', async ({ page }) => {
+    test.setTimeout(60_000);
     const errors = collectErrors(page);
     await startCity(page, { mode: 'classic', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
@@ -212,7 +213,7 @@ test.describe('Phase 5 — the money close', () => {
         () => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury,
       );
 
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await page.getByTestId('budget-tab-overview').click();
     await expect(page.getByTestId('credit-rating-value')).toHaveText('A');
     await expect(page.getByTestId('credit-rating-word')).toHaveText('Good');
@@ -267,7 +268,7 @@ test.describe('Phase 5 — the money close', () => {
     await startCity(page, { mode: 'sandbox', map: 'green-valley' });
     await page.getByTestId('speed-pause').click();
 
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await page.getByTestId('budget-tab-funding').click();
     await expect(page.getByTestId('funding-level-utilities')).toHaveText('100%');
     await expect(page.getByTestId('funding-cost-utilities')).toHaveText('Free in Sandbox');
@@ -298,7 +299,7 @@ test.describe('Phase 5 — the money close', () => {
         () => (window as unknown as { __terra: { world: { treasury: number } } }).__terra.world.treasury,
       );
 
-    await page.getByTestId('money').click();
+    await openBudget(page);
     await page.getByTestId('budget-tab-policies').click();
     await expect(page.getByTestId('policy-row-recycling')).toBeVisible();
     // A city of nobody cannot afford the population the policy needs.
@@ -337,7 +338,7 @@ test('the overview shows the day\'s money and waits seven days for its chart', a
   await startCity(page, { mode: 'classic', map: 'green-valley', keepStartingRoad: true });
   await page.getByTestId('speed-pause').click();
 
-  await page.getByTestId('money').click();
+  await openBudget(page);
   // The panel opens on the summary (P-5.7): tiles, money lines, the bank and the charts.
   await expect(page.getByTestId('budget-tab-overview')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('overview-income')).toContainText('Money in');
@@ -358,7 +359,7 @@ test('the overview shows the day\'s money and waits seven days for its chart', a
     }
   });
   await page.getByTestId('panel-close').click();
-  await page.getByTestId('money').click();
+  await openBudget(page);
   await expect(page.getByTestId('chart-7')).toBeVisible();
   await expect(page.getByTestId('chart-waiting')).toHaveCount(0);
 
@@ -395,7 +396,7 @@ test('the red treasury shows its warning and refuses a new road (P-5.8)', async 
     world.economy.warningDays = 3;
   });
 
-  await page.getByTestId('money').click();
+  await openBudget(page);
   await expect(page.getByTestId('budget-failure')).toBeVisible();
   await expect(page.getByTestId('budget-failure')).toContainText('Day 3 of 10');
   const box = await page.getByTestId('budget-failure').boundingBox();
@@ -415,7 +416,7 @@ test('the red treasury shows its warning and refuses a new road (P-5.8)', async 
 
   // The wider warning fits a phone too.
   await page.keyboard.press('Escape');
-  await page.getByTestId('money').click();
+  await openBudget(page);
   await page.setViewportSize({ width: 375, height: 780 });
   await page.waitForTimeout(250);
   const phone = await page.getByTestId('budget-failure').boundingBox();

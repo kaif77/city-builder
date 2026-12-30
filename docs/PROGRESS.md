@@ -1,8 +1,13 @@
 # Progress
 
-**2026-12-30 — Publishing on GitHub Pages: PREPARED, unreviewed (Claude Opus 5.6).** The game now also works in a sub-folder address, and `.github/workflows/pages.yml` publishes `main`.
+**2026-12-30 — All branches joined in `main`; the maker's name hidden: DONE, unreviewed (Claude Opus 5.6).**
+Living Map, building signs and the better look are one game now. Choices: top of `docs/DECISIONS.md`.
+Checks: lint, build, all 3,404 unit tests and the 7 speed tests pass. Full browser suite on the final code: 332 passed, none failed, 18 skipped. Before that, 10 tests written for the old frame, or short of time, were repaired.
+**Open:** a review by another model; no new fair play-test to 5,000 residents was done on the joined game.
+
+**2026-12-30 — Publishing on GitHub Pages: DONE, unreviewed (Claude Opus 5.6).** The game now also works in a sub-folder address, and `.github/workflows/pages.yml` publishes `main`.
 Checks: lint, build (both addresses), unit and speed tests, `phase16.spec.ts` and `panel-ui.spec.ts` pass; the sub-folder build was played on a plain file server: pictures, save, a new city without a connection. The rest of the browser suite was not run again.
-**Not tried yet:** the publishing itself. It needs Pages turned on in the repository settings (Source: GitHub Actions) and this work in `main`.
+**Published the same day:** https://kaif77.github.io/city-builder/ was played online: pictures, save, and a new city without a connection.
 
 **2026-12-30 — Better look, step 4 (roads): BUILT, unreviewed (Claude Opus 5.6).**
 Raised pavements with kerbstones and round corners, real patterns for all six surfaces, stop lines, one-way arrows, green medians, a ring of pavement round roundabouts, and trees on the Tree-lined street and the Boulevard (they had none). Bridge and viaduct railings are whole (half of every panel was missing since November). Looks only: lanes, prices, rules and saves are unchanged; people now walk on the pavement.
@@ -38,6 +43,14 @@ Spec: `docs/specs/building-signs.md`. Choices to confirm: `docs/DECISIONS.md`. P
 Browser, all 321 cases on the graphics chip: 294 passed, 18 skipped, 9 failed. Eight were tests of the old side messages, or timing; they are repaired and pass. The ninth is a known bug below. The full run was not repeated after that.
 Not done: the fair play-test to 5,000 residents.
 **Known bug (older than this change):** `approved-designs`, "crews can be poked" at 375 px finds no worker in the middle of the screen; it fails the same way on commit `dd7c3a1`.
+
+**2026-12-29 — Living Map, the new frame around the city: BUILT, unreviewed (Claude Opus 5.6).** Branch `living-map`, from `0ca6324` of `build-approved-designs`.
+The owner's choice of six designs. Four rings, the story behind the numbers, the tool wheel, labels on the map, cards for every group, for the whole game and for the phone.
+Rules: `docs/specs/hud-toolbar.md` section 22. Choices: top of `docs/DECISIONS.md`. Fair play to 5,375 residents and 12 findings, all fixed: `docs/reviews/play-test-living-map-2026-12-29.md`.
+- **Verified:** lint, `tsc -b`, build (12 bytes under the 0.80 MB limit), all 3,258 unit tests with the 6 speed tests, on the final code. Full browser run: 306 passed, 4 failed. Two were the
+  timing of the test and pass when repeated, one looked for a reworded notice, and one found a real fault (L12, fixed). After that last fix, 10 of the 36 browser files were repeated: 108 passed, none failed.
+- **Known, open:** `improvement-plan.spec.ts` "people walk the pavements near the camera" (old) comes and goes; it passed in the last full run. The font of the drawing (Outfit) is not in the game: it needs the owner's yes to download.
+- **Joined** with `build-approved-designs` on 2026-12-30, see the top.
 
 **2026-12-29 — Zones repainted to a higher density: DONE, unreviewed (Claude Opus 5.6). Not pushed.** Owner's report: "my buildings are not building".
 Rebuilding no longer waits for utilities, has builders of its own, says why it stops, and the Builders panel lists all work (Working now, Waiting, Stopped). Choices: top of `docs/DECISIONS.md`.
