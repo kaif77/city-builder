@@ -128,9 +128,9 @@ describe('F-02 / F-08: a refused or priced L carries both legs', () => {
 describe('rounded corner of the L', () => {
   it('shrinks the corner on a short leg instead of refusing the L (one-cell leg)', () => {
     const world = flatWorld({ size: 32 });
-    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 4 }, L);
+    const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 7, z: 4 }, L);
     expect(plan.allowed).toBe(true);
-    expect(plan.legLengths).toEqual([80, 8]);
+    expect(plan.legLengths).toEqual([40, 8]);
     expect(plan.curve?.radius).toBeLessThan(roadType('street')?.minRadiusMeters ?? 0);
     expect(plan.curve?.radius).toBeGreaterThan(0);
   });
@@ -177,7 +177,8 @@ describe('rounded corner of the L', () => {
   });
   it('an L whose first leg runs along an existing road builds only the rest', () => {
     const world = flatWorld({ size: 32 });
-    execute(world, planRoad(world, 'street', { x: 2, z: 3 }, { x: 12, z: 3 }, OPTS));
+    // The old road starts further on: a drag that starts ON a road leaves it where it was pressed (`roadIntent.test.ts`).
+    execute(world, planRoad(world, 'street', { x: 5, z: 3 }, { x: 12, z: 3 }, OPTS));
     const fresh = planRoadShape(flatWorld({ size: 32 }), 'street', { x: 2, z: 3 }, { x: 12, z: 9 }, L);
     const plan = planRoadShape(world, 'street', { x: 2, z: 3 }, { x: 12, z: 9 }, L);
     expect(plan.allowed).toBe(true);

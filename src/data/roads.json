@@ -3,6 +3,7 @@
   "cellMeters": 8,
   "snap": {
     "looseEndTiles": 2, "bankTiles": 2, "nudgeTiles": 1, "endMeters": 6,
+    "slipTiles": 1, "slipMinTiles": 6,
     "angleStepDeg": 15
   },
   "minLengthMeters": 8,
