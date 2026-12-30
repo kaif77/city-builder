@@ -114,7 +114,7 @@ export function AllCards({ group, demand, residents, unlocked, sandbox, formatMo
           return (
             <button key={`${card.kind}:${card.cardId}`} type="button" className={shut ? 'place-card locked' : 'place-card'} data-testid={`all-card-${card.cardId}`} data-locked={shut} onClick={() => onPick(card)}>
               <span className="place-thumb">
-                {card.picture ? <img src={`/thumbs/${card.picture}.png`} alt="" loading="lazy" /> : <span className="decor-dot" aria-hidden="true" style={{ background: card.color, height: '26px' }} />}
+                {card.picture ? <img src={`${import.meta.env.BASE_URL}thumbs/${card.picture}.png`} alt="" loading="lazy" /> : <span className="decor-dot" aria-hidden="true" style={{ background: card.color, height: '26px' }} />}
               </span>
               <span className="place-name">{t(card.nameKey)}</span>
               <span className="place-price">{sandbox ? t('place.free') : card.from ? t('all.from', { price: formatMoney(card.price) }) : formatMoney(card.price)}</span>

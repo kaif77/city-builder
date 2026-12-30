@@ -156,6 +156,18 @@ describe('the page with all cards', () => {
     fireEvent.click(within(screen.getByTestId('all-cards')).getAllByRole('button')[0]);
     expect(calls.onPick).toHaveBeenCalledWith(expect.objectContaining({ kind: 'placed' }));
   });
+  it.each(['build', 'supplies', 'services', 'green'] as const)('finds the pictures of %s when the game sits in a sub-folder', (group) => {
+    vi.stubEnv('BASE_URL', '/city-builder/');
+    try {
+      cards(group);
+      const pictures = [...screen.getByTestId('all-cards').querySelectorAll('img')].map((image) => image.getAttribute('src'));
+      expect(pictures.length).toBeGreaterThan(0);
+      expect(pictures.filter((src) => !src?.startsWith('/city-builder/thumbs/'))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('leads to the tabs of services and supplies', () => {
     const calls = cards('supplies');
     fireEvent.click(screen.getByTestId('all-tab-water'));
