@@ -375,6 +375,8 @@ const LASTING = new Set<FeedTrigger>([
 /**
  * The headlines, newest first. A lasting problem is a headline while it is true; everything else (a day's
  * books, a fire that is out, a badge) only for `tickerHours`, and one of each kind at a time.
+ * The day's books lead for `moneyLeadHours`: midnight brings much other news, and at high speed their turn never came.
+ * Only news as serious as a fire goes before them.
  */
 export function tickerPosts(world: TerrainWorld, now: { day: number; minute: number }): FeedPost[] {
   const oldest = feedMinute(now.day, now.minute) - FEED.tickerHours * 60;
@@ -389,6 +391,13 @@ export function tickerPosts(world: TerrainWorld, now: { day: number; minute: num
     if (seen.has(trigger)) continue;
     seen.add(trigger);
     lines.push(post);
+  }
+  const books = lines.findIndex((post) => TEMPLATE_BY_ID.get(post.templateId)?.trigger === 'dailyBalance');
+  if (books > 0 && feedMinute(lines[books].day, lines[books].minute) >= oldest + (FEED.tickerHours - FEED.moneyLeadHours) * 60) {
+    const [money] = lines.splice(books, 1);
+    let at = 0;
+    while (at < books && lines[at].severity >= 2) at += 1;
+    lines.splice(at, 0, money);
   }
   return lines;
 }

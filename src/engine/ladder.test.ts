@@ -234,6 +234,7 @@ describe('money never ends a game (P-5.8)', () => {
       'day',
       'expenses',
       'income',
+      'lines',
       'loans',
       'net',
       'tourism',

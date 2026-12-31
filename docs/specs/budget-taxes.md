@@ -41,6 +41,8 @@ Click money in the top bar to open Budget: header tiles, Money in & out list, Ta
 ## 6. Feedback
 Numbers count up/down; red net when negative; feed posts; coins sound on daily close.
 
+**A gain and a loss feel different (owner, 2026-12-30).** Coins sound only after a day that gained. A day that lost money has two low, soft notes; a city without people is quiet. The day's message says why: the two biggest bills after a loss, the biggest income after a gain. It stands first in the headlines for 6 game hours. The Money page says what comes next: below zero nothing new can be built, and after 10 days the mood falls 3 points and the bank's rating falls. Warnings in steps (30, 15, 5 days) were not chosen for now. No price, tax or rule changed.
+
 ## 7. Effects on other systems
 Approval, growth, service coverage, loans, scenario goals.
 

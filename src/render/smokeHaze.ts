@@ -27,6 +27,14 @@ export function hazeCover(air: number, view: HazeView): number {
   return HAZE[view].cover * (HAZE.edge * edge + (1 - HAZE.edge) * deep);
 }
 
+/** How much of that a spot gets from the wisps: 0 to 1, by the noise there and how deep the smoke is. The shader does the same sum. */
+export function wispShare(wisp: number, deep: number): number {
+  const from = HAZE.wispFrom - HAZE.wispWiden * deep;
+  const t = Math.min(1, Math.max(0, (wisp - from) / HAZE.wispSoft));
+  const gap = HAZE.wispGap * deep;
+  return gap + (1 - gap) * t * t * (3 - 2 * t);
+}
+
 const glsl = (value: number) => value.toFixed(4);
 
 const VERTEX = `attribute float aAir;
@@ -53,10 +61,14 @@ float cloud(vec2 p) {
 void main() {
   float deep = clamp((vAir - ${glsl(HEAVY)}) / ${glsl(HAZE.fullAt - HEAVY)}, 0.0, 1.0);
   float thick = ${glsl(HAZE.edge)} * clamp((vAir - uFrom) / (uFrom * 0.5), 0.0, 1.0) + ${glsl(1 - HAZE.edge)} * deep;
-  vec2 p = (vAt.xz - vec2(${glsl(AIR.windX)}, ${glsl(AIR.windZ)}) * uTime * ${glsl(HAZE.driftMetersPerSecond)}) / ${glsl(HAZE.wispMeters)} + vAt.y * 3.7;
+  // Long with the wind and a little bent. Both sheets share one pattern, or the wisps of one would fill the gaps of the other.
+  vec2 wind = vec2(${glsl(AIR.windX)}, ${glsl(AIR.windZ)});
+  vec2 p = vec2((dot(vAt.xz, wind) - uTime * ${glsl(HAZE.driftMetersPerSecond)}) / ${glsl(HAZE.wispStretch)}, dot(vAt.xz, vec2(-wind.y, wind.x))) / ${glsl(HAZE.wispMeters)};
+  p.y += cloud(p * 0.8);
   float wisp = cloud(p) * 0.65 + cloud(p * 2.7 + uTime * 0.02) * 0.35;
-  // Broken wisps where there is little smoke; where there is much they close up, but never to one flat sheet.
-  thick *= mix(smoothstep(0.35, 0.75, wisp), 0.4 + 0.6 * smoothstep(0.25, 0.55, wisp), deep);
+  // Wider wisps where there is more smoke, always with gaps between them: one flat sheet looks like dry grass.
+  float from = ${glsl(HAZE.wispFrom)} - ${glsl(HAZE.wispWiden)} * deep;
+  thick *= mix(${glsl(HAZE.wispGap)} * deep, 1.0, smoothstep(from, from + ${glsl(HAZE.wispSoft)}, wisp));
   // Gone before the edge of the map, or it would stain the sky behind it.
   vec2 edge = uHalf - abs(vAt.xz);
   thick *= smoothstep(0.0, ${glsl(HAZE.wispMeters)}, min(edge.x, edge.y));

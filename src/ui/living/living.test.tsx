@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import categories from '../../data/categories.json';
 import { APPROVAL_REASONS, type ApprovalReport } from '../../engine/approval';
 import type { BudgetOverview, DayRecord } from '../../engine/budget';
-import { STORY_TABS, moneyShare, type StoryTab } from '../../engine/cityStory';
+import { STORY_TABS, moneyState, type StoryTab } from '../../engine/cityStory';
 import type { UtilityMeter } from '../../engine/supplyInfo';
 import { createI18n } from '../../i18n';
 import { addLateTexts } from '../../i18n/late';
@@ -47,7 +47,7 @@ describe('the four rings', () => {
   const rings = (over: Partial<Parameters<typeof Rings>[0]> = {}) => {
     const onOpen = vi.fn();
     show(
-      <Rings open={null} population={8420} next={{ name: 'Big Town', percent: 56 }} stage="Town" treasury={84200} money={moneyShare(budget(100, 62))} approval={mood(78, { crime: -4 })}
+      <Rings open={null} population={8420} next={{ name: 'Big Town', percent: 56 }} stage="Town" treasury={84200} money={moneyState(84200, 8420, budget(100, 62))} lossDay={0} approval={mood(78, { crime: -4 })}
         moodHint="Too much traffic" meters={SHORT} formatNumber={(value) => value.toLocaleString('en-US')} onOpen={onOpen} {...over} />,
     );
     return onOpen;
@@ -56,7 +56,7 @@ describe('the four rings', () => {
     rings();
     expect(screen.getByTestId('population').textContent).toContain('8,420 people');
     expect(screen.getByTestId('population').textContent).toContain('56% to Big Town');
-    expect(screen.getByTestId('money').textContent).toContain('62% of income spent');
+    expect(screen.getByTestId('money').textContent).toContain('84,200 coins+38 a day');
     expect(screen.getByTestId('approval').textContent).toContain('78% happy');
     expect(screen.getByTestId('supplies-ring').textContent).toContain('3 of 4 fine');
     expect(screen.getByTestId('supplies-ring').textContent).toContain('Power: 473 without');
@@ -65,11 +65,36 @@ describe('the four rings', () => {
     rings();
     expect(['population', 'money', 'approval', 'supplies-ring'].map((id) => screen.getByTestId(id).dataset.bad)).toEqual(['false', 'false', 'false', 'true']);
     cleanup();
-    rings({ treasury: -50, approval: mood(20), meters: FINE });
+    rings({ treasury: -50, money: moneyState(-50, 8420, budget(100, 62)), approval: mood(20), meters: FINE });
     expect(['money', 'approval', 'supplies-ring'].map((id) => screen.getByTestId(id).dataset.bad)).toEqual(['true', 'true', 'false']);
     cleanup();
-    rings({ money: moneyShare(budget(100, 150)) });
+    rings({ money: moneyState(84200, 8420, budget(100, 150)) });
     expect(screen.getByTestId('money').dataset.bad).toBe('true');
+  });
+  it('put money first, as a coin and not a ring', () => {
+    rings();
+    expect(within(screen.getByRole('group')).getAllByRole('button').map((item) => item.dataset.testid)).toEqual(['money', 'population', 'approval', 'supplies-ring']);
+    expect(screen.getByTestId('money').querySelector('.money-coin')).not.toBeNull();
+    expect(screen.getByTestId('money').querySelector('.ring')).toBeNull();
+  });
+  it.each([
+    ['a gain', 500, 9, budget(100, 62), '500 coins+38 a day', 'Money', 'false'],
+    ['an even day', 500, 9, budget(62, 62), '500 coins0 a day', 'Money', 'false'],
+    ['a loss far from the end', 9000, 9, budget(100, 150, 180), '9,000 coins−50 a day', 'Money', 'true'],
+    ['a loss with the end in sight', 600, 9, budget(100, 150, 12), '600 coins−50 a day, lasts 12 days', '12 days left', 'true'],
+    ['one day left', 60, 9, budget(100, 150, 1), '60 coins−50 a day, lasts 1 day', '1 day left', 'true'],
+    ['the last evening', 20, 9, budget(100, 150, 0), '20 coins−50 a day, runs out tonight', 'Ends tonight', 'true'],
+    ['a debt', -250, 9, budget(100, 150, 0), '250 in debt−50 a day, building is stopped', 'In debt', 'true'],
+    ['a debt that shrinks', -250, 9, budget(100, 62, 0), '250 in debt+38 a day, building is stopped', 'In debt', 'true'],
+    ['a new city', 100000, 0, budget(0, 24, 4166), '100,000 coins−24 a day', 'Money', 'false'],
+    ['a new city that spent it all', 240, 0, budget(0, 24, 10), '240 coins−24 a day, lasts 10 days', '10 days left', 'true'],
+    ['a sandbox', null, 9, budget(100, 150), 'No limitSandbox', 'Money', 'false'],
+  ] as const)('say how the money moves: %s', (_name, treasury, population, books, words, phone, bad) => {
+    rings({ treasury, population, money: moneyState(treasury, population, books) });
+    const money = screen.getByTestId('money');
+    expect(money.querySelector('.ring-text')!.textContent).toBe(words);
+    expect(money.querySelector('.ring-short .ring-line')!.textContent).toBe(phone);
+    expect(money.dataset.bad).toBe(bad);
   });
   it('do not guess in an empty city or a sandbox', () => {
     rings({ treasury: null, approval: mood(null), meters: FINE.map((item) => ({ ...item, state: 'idle' as const, used: 0, percent: 0 })) });
@@ -156,6 +181,18 @@ describe('the page with all cards', () => {
     fireEvent.click(within(screen.getByTestId('all-cards')).getAllByRole('button')[0]);
     expect(calls.onPick).toHaveBeenCalledWith(expect.objectContaining({ kind: 'placed' }));
   });
+  it.each(['build', 'supplies', 'services', 'green'] as const)('finds the pictures of %s when the game sits in a sub-folder', (group) => {
+    vi.stubEnv('BASE_URL', '/city-builder/');
+    try {
+      cards(group);
+      const pictures = [...screen.getByTestId('all-cards').querySelectorAll('img')].map((image) => image.getAttribute('src'));
+      expect(pictures.length).toBeGreaterThan(0);
+      expect(pictures.filter((src) => !src?.startsWith('/city-builder/thumbs/'))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('leads to the tabs of services and supplies', () => {
     const calls = cards('supplies');
     fireEvent.click(screen.getByTestId('all-tab-water'));
@@ -192,6 +229,23 @@ describe('the story behind the numbers', () => {
     expect(headline()).toContain('50');
     expect(screen.getByTestId('story-line').textContent).toContain('12');
     expect(screen.getByTestId('story-problem').textContent).toMatch(/road/i);
+  });
+  it('says what comes next when money runs out, and how a debt ends', () => {
+    story('money', { budget: budget(100, 150, 12) });
+    expect(screen.getByTestId('story-next').textContent).toMatch(/nothing new can be built.*10 days.*3 points/);
+    cleanup();
+    story('money', { treasury: -76, budget: budget(100, 62, 0) });
+    expect(screen.getByTestId('story-line').textContent).toContain('about 2 days');
+    expect(screen.getByTestId('story-problem').textContent).toContain('in debt');
+    cleanup();
+    story('money');
+    expect(screen.queryByTestId('story-next')).toBeNull();
+    expect(screen.getByTestId('story-good').textContent).toContain('62% of income spent');
+  });
+  it('does not alarm a city nobody lives in yet', () => {
+    story('money', { population: 0, treasury: 100000, budget: budget(0, 24, 4166) });
+    expect(screen.queryByTestId('story-problem')).toBeNull();
+    expect(screen.getByTestId('story-line').textContent).toContain('Every new city spends before it earns');
   });
   it('draws the days once three are saved, and tells the one that is touched', () => {
     story('money');

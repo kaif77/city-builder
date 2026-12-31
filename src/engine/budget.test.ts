@@ -32,7 +32,7 @@ import {
 } from './budget';
 import { applyMigrations } from '../save/migrations';
 import { planLoan, takeLoanCommand } from './loans';
-import { BUDGET, dayHeadline } from './budget';
+import { BUDGET, biggestLines, closeSound, dayHeadline } from './budget';
 
 type World = ReturnType<typeof flatWorld>;
 
@@ -632,6 +632,31 @@ describe('shops, offices and industry pay for a high tax with demand (play-test 
     setTaxRate(world, 'industry', 30);
     expect(demandFrom(world, 'classic').industry).toBe(0);
     expect(demandReasons(world, 'industry')).toContainEqual({ up: false, key: 'demand.why.tax', vars: { rate: 30, points: 75 } });
+  });
+});
+
+describe('why a day gained or lost money (budget-taxes.md §6)', () => {
+  it('names the biggest lines first and leaves out what is worth nothing', () => {
+    expect(biggestLines({ roads: 240, utilities: 400, services: 0, loans: 0.3, policies: 90 }, 2)).toEqual([{ id: 'utilities', amount: 400 }, { id: 'roads', amount: 240 }]);
+    expect(biggestLines({ roads: 24, loans: 0 }, 2)).toEqual([{ id: 'roads', amount: 24 }]);
+    expect(biggestLines({ roads: 0 }, 2)).toEqual([]);
+  });
+  it('gives lines that add up to the day in the books', () => {
+    const world = flatWorld({ size: 16, mode: 'classic' });
+    street(world, 2, 9, 5);
+    addBuilding(world, 'h', 'homes', 40, 0);
+    const day = closeDay(world, 1)!;
+    const sum = (lines: Record<string, number>) => Object.values(lines).reduce((total, amount) => total + amount, 0);
+    expect(day.lines.expense.roads).toBeGreaterThan(0);
+    expect(day.lines.income.homes).toBeGreaterThan(0);
+    expect(sum(day.lines.income) - sum(day.lines.expense)).toBeCloseTo(day.net - (day.loans?.paid ?? 0), 1);
+  });
+  it('sounds happy after a gain, low after a loss, and leaves a city without people in peace', () => {
+    expect(closeSound(1, 10)).toBe('coins');
+    expect(closeSound(1, 0)).toBe('coins');
+    expect(closeSound(-1, 10)).toBe('loss');
+    expect(closeSound(-24, 0)).toBeNull();
+    expect(closeSound(0, 10)).toBeNull();
   });
 });
 

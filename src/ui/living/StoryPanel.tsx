@@ -5,8 +5,9 @@ import type { ApprovalTip } from '../../engine/approvalTips';
 import type { BudgetOverview, DayRecord } from '../../engine/budget';
 import type { Demand, DemandTypeId } from '../../engine/buildings';
 import type { ApprovalReport } from '../../engine/approval';
-import { STORY, STORY_TABS, biggestBill, chartY, daysUntilFull, moneyShare, moodBars, supplyShare, type StoryTab } from '../../engine/cityStory';
+import { STORY, STORY_TABS, biggestBill, chartY, daysUntilFull, moneyShare, moneyState, moodBars, supplyShare, type StoryTab } from '../../engine/cityStory';
 import type { SmokeSource } from '../../engine/smoke';
+import { FAILURE } from '../../engine/ladder';
 import type { UtilityMeter } from '../../engine/supplyInfo';
 import type { UtilityCategoryId, UtilityRecord } from '../../engine/utilities';
 import { UTILITY_MARK } from '../../render/utilityIcons';
@@ -56,7 +57,7 @@ interface Action {
 }
 
 /** The left half of every page: the answer in big words, one plain sentence, and what is wrong with where and why. */
-function Lead({ headline, line, bad, note, actions }: { headline: string; line: string; bad?: { title: string; why: string; where: string } | null; note?: string; actions: Action[] }) {
+function Lead({ headline, line, bad, note, actions }: { headline: string; line: string; bad?: { title: string; why: string; where: string; next?: string } | null; note?: string; actions: Action[] }) {
   const { t } = useTranslation();
   const buttons = (
     <span className="story-actions">
@@ -86,6 +87,11 @@ function Lead({ headline, line, bad, note, actions }: { headline: string; line: 
           <p>
             <b>{t('story.where')}</b> {bad.where}
           </p>
+          {bad.next ? (
+            <p data-testid="story-next">
+              <b>{t('story.next')}</b> {bad.next}
+            </p>
+          ) : null}
           {buttons}
         </div>
       ) : (
@@ -153,10 +159,10 @@ function Bars({ rows, most, format, bad = false }: { rows: ReadonlyArray<{ id: s
   );
 }
 
-function MoneyPage({ formatMoney, history, treasury, budget, onBudget }: Props) {
+function MoneyPage({ formatMoney, history, treasury, population, budget, onBudget }: Props) {
   const { t } = useTranslation();
-  const { moneyIn, moneyOut } = moneyShare(budget);
-  const net = Math.round(budget.net);
+  const { moneyIn, moneyOut, spent } = moneyShare(budget);
+  const { net, debt, bad } = moneyState(treasury, population, budget);
   const bill = biggestBill(budget);
   const billText = (key: string) => (bill ? t(key, { bill: t(`story.money.bill.${bill.id}`), amount: formatMoney(bill.amount) }) : t('story.money.noBill'));
   const sandbox = treasury === null;
@@ -176,10 +182,29 @@ function MoneyPage({ formatMoney, history, treasury, budget, onBudget }: Props) 
       <Lead
         headline={sandbox ? t('story.money.sandbox') : net === 0 ? t('story.money.even') : t(net > 0 ? 'story.money.plus' : 'story.money.minus', { amount: formatMoney(Math.abs(net)) })}
         line={
-          sandbox ? t('story.money.sandboxLine') : net >= 0 ? t('story.money.plusLine') : budget.daysLeft !== null && budget.daysLeft > 0 ? t('story.money.minusDays', { n: budget.daysLeft }) : t('story.money.minusLine')
+          sandbox
+            ? t('story.money.sandboxLine')
+            : debt && net > 0
+              ? t('story.money.debtDays', { n: Math.ceil(-(treasury ?? 0) / net) })
+              : net >= 0
+                ? t(debt ? 'story.money.debtTitle' : 'story.money.plusLine')
+                : !bad
+                  ? t('advisor.money.starting')
+                  : budget.daysLeft !== null && budget.daysLeft > 0
+                    ? t('story.money.minusDays', { n: budget.daysLeft })
+                    : t('story.money.minusLine')
         }
-        bad={!sandbox && net < 0 ? { title: t('story.money.badTitle'), why: billText('story.money.badWhy'), where: bill ? t('story.money.whereBill', { bill: t(`story.money.expense.${bill.id}`) }) : t('story.everywhere') } : null}
-        note={billText('story.money.goodLine')}
+        bad={
+          bad
+            ? {
+                title: t(debt ? 'story.money.debtTitle' : 'story.money.badTitle'),
+                why: billText('story.money.badWhy'),
+                where: bill ? t('story.money.whereBill', { bill: t(`story.money.expense.${bill.id}`) }) : t('story.everywhere'),
+                next: t('story.money.next', { days: FAILURE.secondWarningDays, points: -FAILURE.secondWarningApproval }),
+              }
+            : null
+        }
+        note={`${spent === null ? '' : `${t('living.rings.spent', { n: spent })}. `}${billText('story.money.goodLine')}`}
         actions={actions}
       />
       <div className="story-charts">

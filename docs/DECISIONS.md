@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-30 — Money that players see and care about (Claude Opus 5.6, unreviewed)
+
+Players asked where their money is and did not mind when it went up or down. The owner chose: gold coin, Money first, its own tour stop, different good and bad days, the reason, days left, and what comes next. Step warnings are left out for now. No price, tax, rule or save changed.
+- **"Lasts N days" shows from 60 days down** (`story.daysAheadMost`, the number the supplies already use). "Lasts 4,166 days" helps nobody. **Owner to confirm.**
+- **Paying is not bad news.** The figure is red only when a day closed at a loss; a payment is white. It stays 3 seconds, not 1.6.
+- **A new city is not told off** for its first road: no red, no sad sound, and the Money page explains it. Before, the button said "No income yet" and the page showed a red box.
+- **In debt with a gain** the Money page said "Nothing needs you here". It now names the debt and about how many days it takes to pay off.
+- **The day's money leads the headlines for 6 game hours** (`feed.moneyLeadHours`). Other midnight news stood before it, and at 4x its turn never came. Only serious news such as a fire goes first. **Owner to confirm.**
+- **Download:** the work was 0.5 KB over the limit at first. The limit stays. Data files are now packed whole (`json.namedExports: false` in `vite.config.ts`), and about 40 English texts that nothing used are gone. About 2.8 KB is free.
+
 ## 2026-12-30 — Roads go where the player means (Claude Opus 5.6, unreviewed)
 
 Players said roads were built in unexpected ways. Six faults were reproduced; the owner said yes to all six repairs, with the two changes to the L.
@@ -22,6 +32,7 @@ Players said roads were built in unexpected ways. Six faults were reproduced; th
 Players asked why homes get smoke when the arrows point the other way. The owner chose a haze from moving sketches: 20 % in the normal game (raised to 30 % the same day, after seeing it in the game), a switch in Settings, clearer words. No rule, price or save changed.
 - **Two see-through sheets, not clouds** (`smokeHaze.ts`): clouds on top of each other would pass the limit. How thick a spot is comes from the air grid; only the wisps drift.
 - **Changed after seeing it in the game, owner to confirm:** the Air pollution view hides at most 40 %, not 62 % (that hid the arrows and the legend's colours); the brown is lighter than in the sketch (the dark one looked like bare ground); it is at its thickest from a smoke of 40, not 81.
+- **Clearer wisps, same day (owner's request; the 30 % stays):** the haze looked like dry grass. In heavy smoke the wisps closed up into one sheet, and the two sheets had different patterns, so one filled the gaps of the other. Now both share one pattern, stretched along the wind, with real gaps (`pollution.json` → `haze`, `wisp…`). The colour is unchanged. In the Air pollution view the wisps changed too; its 40 % did not.
 - **Off in the normal game only.** The Air pollution view always shows the haze. Other layers never do: it would spoil their colours.
 - **The words of the Air pollution view** now say that some smoke goes against the wind and that homes belong well away on every side.
 - **Download:** 0.8 KB over the limit at first. The limit stays. The build now takes comments and indents out of our own shader texts too (`vite.config.ts`), and 24 English texts that nothing used are gone from `en.json`. About 0.4 KB is left.

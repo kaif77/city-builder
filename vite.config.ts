@@ -70,6 +70,8 @@ const base = process.env.TERRA_NOVA_BASE || '/';
 export default defineConfig({
   base,
   plugins: [dropDataNotes(), dropIdleCrashService(), trimI18n(), trimThree(), trimShaders(), trimOwnShaders(), react()],
+  // Data and text files are always read whole, so no name of its own for every part of them.
+  json: { namedExports: false },
   // The browsers the game supports (AGENTS.md: the latest four) need no older spelling, which is a smaller download.
   build: {
     target: 'es2022',

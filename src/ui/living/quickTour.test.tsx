@@ -19,17 +19,17 @@ const press = (key: string, on: Element = document.activeElement!) => fireEvent.
 const ids = TOUR.stops.map((stop) => stop.id);
 
 describe('the quick tour (tutorial.md §22)', () => {
-  it('has the six approved cards, each with its words and Skip', () => {
+  it('has the seven cards, each with its words and Skip', () => {
     open();
-    expect(ids).toEqual(['welcome', 'rings', 'wheel', 'time', 'news', 'signs']);
+    expect(ids).toEqual(['welcome', 'money', 'rings', 'wheel', 'time', 'news', 'signs']);
     ids.forEach((id, index) => {
       expect(at()).toBe(id);
-      expect(screen.getByTestId('tour-count').textContent).toBe(`Quick tour, ${index + 1} of 6`);
+      expect(screen.getByTestId('tour-count').textContent).toBe(`Quick tour, ${index + 1} of 7`);
       expect(screen.getByTestId('tour-card').textContent).not.toContain('tour.');
       expect(screen.getByTestId('tour-skip').textContent).toBe('Skip the tour');
       expect(screen.queryByTestId('tour-back') !== null).toBe(index > 0);
       expect(screen.queryByTestId('tour-sign') !== null).toBe(id === 'signs');
-      if (index < 5) fireEvent.click(screen.getByTestId('tour-next'));
+      if (index < 6) fireEvent.click(screen.getByTestId('tour-next'));
     });
     expect(screen.getByTestId('tour-next').textContent).toBe('Start building');
   });
@@ -51,7 +51,7 @@ describe('the quick tour (tutorial.md §22)', () => {
     press('ArrowLeft');
     expect(at()).toBe('welcome');
     press('ArrowRight');
-    expect(at()).toBe('rings');
+    expect(at()).toBe('money');
     fireEvent.click(screen.getByTestId('tour-back'));
     expect(at()).toBe('welcome');
     for (let i = 0; i < 9; i += 1) press('ArrowRight');

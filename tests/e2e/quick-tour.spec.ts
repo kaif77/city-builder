@@ -15,14 +15,15 @@ const tour = (page: Page) => page.getByTestId('quick-tour');
 const minute = (page: Page) => page.getByTestId('clock-value').textContent();
 
 for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 640 }, { width: 375, height: 740 }]) {
-  test(`six cards beside the things they are about, then June Pell's steps (${size.width} px)`, async ({ page }) => {
+  test(`seven cards beside the things they are about, then June Pell's steps (${size.width} px)`, async ({ page }) => {
+    test.setTimeout(60_000);
     const errors = collectErrors(page);
     await page.setViewportSize(size);
     await page.goto('/');
     await newCity(page);
     await expect(tour(page)).toBeVisible();
     await expect(page.getByTestId('tutorial-card')).toHaveCount(0);
-    for (const [index, id] of ['welcome', 'rings', 'wheel', 'time', 'news', 'signs'].entries()) {
+    for (const [index, id] of ['welcome', 'money', 'rings', 'wheel', 'time', 'news', 'signs'].entries()) {
       await expect(tour(page)).toHaveAttribute('data-stop', id);
       await page.waitForTimeout(450);
       const card = (await page.getByTestId('tour-card').boundingBox())!;
@@ -31,7 +32,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 640 }, 
       expect(card.y).toBeGreaterThanOrEqual(0);
       expect(card.y + card.height).toBeLessThanOrEqual(size.height);
       const light = page.getByTestId('tour-light');
-      const points = index > 0 && index < 5;
+      const points = index > 0 && index < 6;
       await expect(light).toHaveCount(points ? 1 : 0);
       if (points) {
         const lit = (await light.boundingBox())!;
@@ -76,7 +77,7 @@ test('Skip ends it for good, a saved city never opens it, and Settings brings it
   expect(await minute(page)).toBe(before);
   await expect(page.locator('[data-panel="roads"]')).toHaveCount(0);
   await page.keyboard.press('ArrowRight');
-  await expect(tour(page)).toHaveAttribute('data-stop', 'rings');
+  await expect(tour(page)).toHaveAttribute('data-stop', 'money');
   // The card moves along with the window.
   await page.setViewportSize({ width: 375, height: 740 });
   await expect.poll(async () => { const box = (await page.getByTestId('tour-card').boundingBox())!; return box.x >= 0 && box.x + box.width <= 375; }).toBe(true);

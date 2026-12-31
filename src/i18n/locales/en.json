@@ -247,12 +247,16 @@
       "label": "City numbers",
       "people": "{n} people",
       "peopleNext": "{n}% to {stage}",
-      "saved": "{amount} saved",
+      "coins": "{amount} coins",
       "debt": "{amount} in debt",
       "noLimit": "No limit",
       "sandbox": "Sandbox",
       "spent": "{n}% of income spent",
-      "noIncome": "No income yet",
+      "net": "{net} a day",
+      "lasts_zero": "{net} a day, runs out tonight",
+      "lasts_one": "{net} a day, lasts {count} day",
+      "lasts_other": "{net} a day, lasts {count} days",
+      "noBuilding": "{net} a day, building is stopped",
       "happy": "{n}% happy",
       "nobody": "No mood yet",
       "nobodyLine": "Nobody lives here",
@@ -262,7 +266,7 @@
       "full": "{name} {n}% full",
       "without": "{name}: {n} without",
       "noSupply": "None built yet",
-      "short": { "people": "People", "money": "Money", "mood": "Mood" }
+      "short": { "people": "People", "money": "Money", "mood": "Mood", "debt": "In debt", "lasts_zero": "Ends tonight", "lasts_one": "{count} day left", "lasts_other": "{count} days left" }
     },
     "hurt": {
       "taxes": "Tax",
@@ -305,6 +309,12 @@
       "walk": "Walk",
       "drive": "Drive",
       "labels": "Labels on the map"
+    }
+  },
+  "story": {
+    "money": {
+      "income": { "homes": "Homes", "shops": "Shops", "offices": "Offices", "industry": "Industry", "tourism": "Visitors", "grant": "Starter help", "trade": "Trade" },
+      "expense": { "buildings": "Buildings", "utilities": "Plants", "roads": "Roads", "services": "Services", "policies": "Policies", "loans": "Loans", "trade": "Trade" }
     }
   },
   "hud": {
@@ -1436,7 +1446,7 @@
     "loanRepaid": "A loan is finished",
     "ratingUp": "Your credit rating is now {rating}.",
     "ratingDown": "Your credit rating fell to {rating}.",
-    "treasuryEmpty": "The treasury is empty — take a loan, raise taxes or cut spending. No new building can start until it is back above zero.",
+    "treasuryEmpty": "The treasury is empty — take a loan, raise taxes or cut spending. Nothing new can be built until it is back above zero, and after {days} days people get unhappier.",
     "treasuryStillRed": "Still in the red after {days} days. Approval is {points} lower and your credit rating has fallen a step.",
     "policyOn": "{name} is now in force.",
     "policyOff": "{name} is lifted.",
@@ -2470,7 +2480,6 @@
     "inspectTool": "Inspect a building",
     "inspectPill": "Inspect {name}",
     "inspector": {
-      "title": "What this building does",
       "jobs": "Jobs: {n}",
       "reach": "Reach {n} m",
       "reachCut": "Reach {n} m (was {base} m before the parking cut)",
@@ -2521,7 +2530,6 @@
     "demandDown": "Demand for {what} fell by {n} points.",
     "tourismFirst": "The first {n} visitors arrived in the city.",
     "tourismBoom": "Tourists came in numbers: {n} in one day.",
-    "title": "The chronicle of {name}",
     "foundedYear": "Founded in {year}",
     "nowYear": "Now {year}",
     "eras": "Who lives in each era",
@@ -2601,9 +2609,9 @@
       "noSewage": "Places without sewage: {n}. After fourteen days the homes there empty out.",
       "garbage": "The landfill cannot collect everything. Places with rubbish piling up: {n}.",
       "ribbonCutting": "The ribbon is cut: {name} is open and serving the city today.",
-      "dailyProfit": "Day {day} closed with {amount} more in the treasury.",
+      "dailyProfit": "The city made {amount} in a day. The most came from: {why}.",
       "dailyLoanLoss": "Day {day} closed {amount} short: loan payments took {loan}, more than the day brought in.",
-      "dailyLoss": "Day {day} closed {amount} short. Look at the tax sliders and the upkeep.",
+      "dailyLoss": "The city lost {amount} in a day. Biggest bills: {why}. Click the money to see what to do.",
       "stageChange": "{city} is a {stage} now. Word is getting out.",
       "arrival": "{n} new people moved in today. Somebody is doing something right.",
       "approvalDrop": "Mood in the city fell {n} points today. No single reason stands out.",
@@ -2814,7 +2822,6 @@
       "open": "Trade"
     },
     "dealsTab": {
-      "title": "Your trade contracts",
       "hint": "Sell what you have spare, or hand over what a neighbour needs. Contracts run until you change them.",
       "spare": "Spare {n} {unit}",
       "shortage": "Short {n} {unit}",
@@ -2859,7 +2866,6 @@
     "sandbox": "Sandbox: trade and joint projects cost nothing."
   },
   "industry": {
-    "title": "Industry",
     "subtitle": "Chains make goods, shops sell them, and the edge buys the rest.",
     "chain": {
       "farming": "Farming",
@@ -3028,10 +3034,6 @@
       "vehicles": "Service vehicles",
       "response": "{minutes} min",
       "hint": "Each arm carries one control. Remove puts it back the way it was."
-    },
-    "layer": {
-      "name": "Traffic",
-      "headline": "The commute to work"
     },
     "advice": {
       "clear": "Traffic is flowing well.",
@@ -3933,7 +3935,7 @@
     "fire": "Buildings on fire: {n}. Engines from a fire station reached by road put it out.",
     "money": {
       "empty": "The city has no money left and loses about {loss} a day.",
-      "low": "Money runs out in about {days} days: the city loses about {loss} a day."
+      "low": "Money runs out in about {days} days: the city loses about {loss} a day. Below zero nothing new can be built."
     },
     "approvalDrop": "Approval fell from {before} to {after} in one day.",
     "emptying": "Buildings on ground zoned for something else: {n}. They are left empty after {days} days.",

@@ -226,6 +226,8 @@
     "tickerLines": 8,
     "_tickerHours": "Play-test 20k (64, 88, 116): news that is not a lasting problem leaves the headlines after this many game hours.",
     "tickerHours": 12,
+    "_moneyLeadHours": "city-info-feed.md §2: after midnight the day's money stands first in the headlines for this many game hours.",
+    "moneyLeadHours": 6,
     "ticker": true,
     "quietSeverity": 2,
     "normalSeverity": 1,

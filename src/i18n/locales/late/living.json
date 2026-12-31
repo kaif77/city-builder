@@ -5,6 +5,7 @@
     "tabs": { "money": "Money", "mood": "Mood", "supplies": "Supplies", "people": "People" },
     "why": "Why:",
     "where": "Where:",
+    "next": "What comes next:",
     "showMe": "Show me",
     "everywhere": "All over the city.",
     "marked": "Press Show me to go there.",
@@ -23,6 +24,9 @@
       "day": "Day {day}: {amount}",
       "in": "Money in",
       "out": "Money out",
+      "next": "Below zero, nothing new can be built. After {days} days of that the mood falls {points} points and the bank gives worse loans.",
+      "debtTitle": "The city is in debt",
+      "debtDays": "The debt is paid off in about {n} days. Until then nothing new can be built.",
       "badTitle": "The city spends more than it earns",
       "badWhy": "The biggest bill is {bill}: {amount} a day.",
       "goodLine": "The biggest bill is {bill}: {amount} a day.",
@@ -37,9 +41,7 @@
         "policies": "policies",
         "loans": "paying back loans",
         "trade": "buying from other towns"
-      },
-      "income": { "homes": "Homes", "shops": "Shops", "offices": "Offices", "industry": "Industry", "tourism": "Visitors", "grant": "Starter help", "trade": "Trade" },
-      "expense": { "buildings": "Buildings", "utilities": "Plants", "roads": "Roads", "services": "Services", "policies": "Policies", "loans": "Loans", "trade": "Trade" }
+      }
     },
     "mood": {
       "headline": "{n}% are happy",

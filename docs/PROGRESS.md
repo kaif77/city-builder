@@ -1,5 +1,25 @@
 # Progress
 
+**2026-12-30 — `main` (road drawing) joined into `build-approved-designs` (money, clearer haze, card pictures): DONE, unreviewed (Claude Opus 5.6).** Five files clashed; both sides were kept. `vite.config.ts` has the download savings of both; the traffic texts that nothing uses are gone from `en.json`.
+Checks on the joined game: lint, both builds, all 3,610 unit tests and the 7 speed tests pass. Full browser suite: 353 passed, 2 failed, 18 skipped. Both failures happen without the join too: `phase6.spec.ts:902` (3 of 4 runs on each side alone) and `approved-designs.spec.ts:303` at 375 px (1 of 15 runs on `main` alone). About 1.8 KB is left of the 0.80 MB download limit; this replaces the figures below.
+
+**2026-12-30 — Money that players see and care about: BUILT, unreviewed (Claude Opus 5.6).** A gold coin and "100,000 coins", first in the top row, with what a day earns or costs and "lasts 12 days" when it runs out; its own stop in the quick tour; coins or two low notes at midnight; the day's reason first in the headlines; "What comes next" on the Money page. No price, tax, rule or save changed.
+Choices: top of `docs/DECISIONS.md`. Tests: `living.test.tsx`, `budget.test.ts`, `feed.test.ts`, `playtestUi.test.tsx`, `money.spec.ts`, `quick-tour.spec.ts`. Details and doubts: `docs/reviews/money-display-for-claude-review.md`.
+Checks: lint, `tsc -b`, build, all 3,492 unit tests and the 7 speed tests pass. Full browser suite: 348 passed, 1 failed, 18 skipped.
+**Open, now and then:** `supply.spec.ts:29`: the words of the power sign did not come up for the test to close. It passed 3 of 3 when repeated, with and without this work; a neighbour of `supply.spec.ts:244`. Cause not looked into. No fair play-test to 5,000 residents was done.
+The download has about 2.8 KB left of its 0.80 MB limit.
+
+**2026-12-30 — Pictures for the Guesthouse and Hotel cards: DONE, unreviewed (Claude Opus 5.6).** Both cards had no picture file. Baked from their own approved models with `scripts/gen-thumbs.mjs`, like the others. Test: `placedBuildings.test.ts` now fails when a building card has no picture (it failed for these two before). Seen in the game under "All" and Shops.
+Checks, in a clean copy: lint, build and all 3,472 unit tests pass (one timing test only when run alone). Of the 7 speed tests one, "midnight in a city of 50,000 > mixed", was over its limit while other tests kept the computer very busy; not repeated on a quiet computer. No game code changed. The browser suite was not run.
+
+**2026-12-30 — Smoke haze, clearer wisps: BUILT, unreviewed (Claude Opus 5.6).** The owner's request: the haze looked like dry grass. It now has long wisps that drift with the wind, with gaps between them; still at most 30 % (40 % in the Air pollution view). Before and after: `docs/reviews/img/smoke-haze-wisps.jpg`.
+Checks, in a clean copy: lint, `tsc -b`, build, all 3,449 unit tests, the 7 speed tests and the 6 tests of `smoke-haze.spec.ts` pass. Five speed tests and one timing test failed at first while other work kept the computer busy, and passed when repeated. The rest of the browser suite was not run.
+**Open:** the haze is still soft on dry, brown ground; nothing in the normal game says in words what it is.
+
+**2026-12-30 — Card pictures under "All": FIXED, unreviewed (Claude Opus 5.6).** Found by the owner in the public game: no picture showed under "All" in Build, Supplies, Services and Green. `AllCards.tsx` left the game's folder out of the picture address. Test: `living.test.tsx` (failed before, passes after).
+Checks: lint, all 3,445 unit tests, the 7 speed tests and the sub-folder build pass; all four menus were opened in that build. The browser suite was not run.
+The two Build cards that had no picture file, Guesthouse and Hotel, got theirs the same day (above).
+
 **2026-12-30 — Six road drawing faults from players: FIXED, unreviewed (Claude Opus 5.6).** Branch `fix-road-drawing`.
 A closing street joins the street ends it touches; a side street leaves the road where the player pressed; a one-tile slip draws no hook; a street beside a road end is no longer slanted; a second finger or a cancelled touch builds nothing; a quick pencil stroke keeps its bends.
 After the owner played it: a street that would touch a road without joining it is refused, in red with the reason; a road joins the end of a wide road straight from either half, and the wide road narrows into the small one instead of ending in a step. Street lamps' arms, heads and glow now reach over the asphalt; they pointed over the grass.

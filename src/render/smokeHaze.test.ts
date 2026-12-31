@@ -4,7 +4,7 @@ import pollution from '../data/pollution.json';
 import { pollutionGrids, utilityCard, type UtilityRecord } from '../engine/utilities';
 import type { TerrainWorld } from '../engine/world';
 import { flatWorld } from '../test/worlds';
-import { SmokeHaze, hazeCover, type HazeFrame } from './smokeHaze';
+import { SmokeHaze, hazeCover, wispShare, type HazeFrame } from './smokeHaze';
 
 /** The haze draws the smoke the game already counts (pollution.md §6, trial 2026-12-30). */
 
@@ -60,6 +60,26 @@ describe('how thick the haze is', () => {
   it('the normal game is fainter than the pollution view, at the 30 % the owner chose', () => {
     expect(pollution.haze.play.cover).toBe(0.3);
     for (const air of [8, 20, 60, 200]) expect(hazeCover(air, 'play')).toBeLessThan(hazeCover(air, 'layer'));
+  });
+});
+
+describe('the wisps in it', () => {
+  it.each([0, 0.5, 1])('has clear gaps and full wisps, never past the limit (smoke at %s of its thickest)', (deep) => {
+    expect(wispShare(0.25, deep)).toBeLessThanOrEqual(pollution.haze.wispGap);
+    expect(wispShare(0.75, deep)).toBe(1);
+    let before = 0;
+    for (let wisp = 0; wisp <= 1; wisp += 0.01) {
+      const now = wispShare(wisp, deep);
+      expect(now).toBeGreaterThanOrEqual(before);
+      expect(now).toBeLessThanOrEqual(1);
+      before = now;
+    }
+  });
+
+  it('are wider where there is more smoke', () => {
+    expect(wispShare(0.5, 1)).toBeGreaterThan(wispShare(0.5, 0));
+    // Not one flat sheet: a middling spot is still well short of a full wisp.
+    expect(wispShare(0.45, 1)).toBeLessThan(0.75);
   });
 });
 

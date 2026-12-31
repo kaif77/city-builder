@@ -40,11 +40,25 @@ describe('the figure beside a HUD number (E1)', () => {
     view.rerender(at(400));
     act(() => void vi.advanceTimersByTime(500));
     expect(screen.getByTestId('delta').textContent).toBe('+300');
-    act(() => void vi.advanceTimersByTime(2000));
+    act(() => void vi.advanceTimersByTime(3100));
     expect(screen.queryByTestId('delta')).toBeNull();
     view.rerender(at(200));
     act(() => void vi.advanceTimersByTime(700));
     expect(screen.getByTestId('delta').textContent).toBe('−200');
+  });
+
+  it('is red for a day that lost money, and calm when the player paid for something', () => {
+    const money = (value: number, alarm: number) => <StatDelta value={value} least={10} format={String} testId="delta" alarm={alarm} />;
+    const view = render(money(1000, 0));
+    const change = (value: number, alarm: number) => {
+      view.rerender(money(value, alarm));
+      act(() => void vi.advanceTimersByTime(700));
+      return screen.getByTestId('delta').className;
+    };
+    expect(change(800, 0)).toBe('stat-delta calm');
+    expect(change(700, 3)).toBe('stat-delta down');
+    expect(change(500, 3)).toBe('stat-delta calm');
+    expect(change(900, 3)).toBe('stat-delta up');
   });
 
   it('says nothing for a small change or a Sandbox city', () => {

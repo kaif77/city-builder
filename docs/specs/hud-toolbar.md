@@ -104,7 +104,7 @@ The map fills the screen. White cards with round corners float over it. Numbers 
 
 | Was | Is now |
 |---|---|
-| Population, money, approval, "No utility" | Four rings at the top: People, Money, Mood, Supplies. Each has a number and one plain line. A click opens its page of the story panel |
+| Population, money, approval, "No utility" | At the top: Money (a coin, first and larger, see below), then three rings: People, Mood, Supplies. Each has a number and one plain line. A click opens its page of the story panel |
 | Date, clock, time and weather menu | In the city card at the top left; a click on the time opens the menu |
 | Step bar of the city | The People ring ("56% to Big Town") |
 | 1x, 2x, 4x buttons | One button that steps 1, 2, 4. Pause has its own button; the step button starts a paused clock again |
@@ -125,10 +125,24 @@ The map fills the screen. White cards with round corners float over it. Numbers 
 - Labels on the map: red for a city warning that has a place, with its fix, Show and close buttons; dark for a fact (a good spot for homes, the fullest supply that is fine, the happiest block). A label never covers a panel, a button or another label. A warning without a label stands in the message column, so none is lost. Never both.
 - The numbers on labels are those of this moment. A supply that is short never gets a "used" label.
 - The city moves up a stage at midnight; the People ring stays at 100% until then.
-- What a number gained or lost hangs under the card for a moment and covers no text.
+- What a number gained or lost takes the place of its second line for 3 seconds, on phones too, and covers no headline. Green for a gain. For money, red only for a day that closed at a loss; what the player pays is white.
 - Labels hide while a tool is in the hand, in photo mode and while exploring. The menu has a switch for them, kept in the browser.
 - "All" cards: what can be built now comes first, locked cards after them with the residents they need.
 - Under 900 px: the rings show number and name, the wheel is folded until the helmet is touched and folds again when a panel opens, panels are sheets at the bottom, and the icons and Redo are in the menu. With a tool in the hand only the money ring stays.
 - Every button is at least 40 px high, most 44. With "reduce motion" nothing slides.
 
 **Variants and transitions tested:** each ring good, bad and empty; each story page good, bad and empty; each group with and without tabs; wheel folded and open; label placed, hidden by a panel, by a tool, by the switch; phone and laptop. Tests: `cityStory.test.ts`, `mapLabels.test.ts`, `living.test.tsx`, `tests/e2e/living-map.spec.ts`.
+
+**The money button (owner, 2026-12-30: "gold coin, Money first").** Players did not find their money, or did not see that it was money. It stands first, on soft gold, with our own gold coin and a larger number: "100,000 coins". The ring that showed the share of income spent is gone; that share is on the Money page.
+
+| State | Second line | Phone | Orange and red? |
+|---|---|---|---|
+| Gain | +320 a day | Money | no |
+| Loss, the money lasts more than 60 days (`story.daysAheadMost`) | −640 a day | Money | yes, once somebody lives there |
+| Loss, 60 days or fewer | −640 a day, lasts 12 days | 12 days left | yes |
+| Runs out at the next midnight | −640 a day, runs out tonight | Ends tonight | yes |
+| Debt | 1,250 in debt; −24 a day, building is stopped | In debt | yes |
+| New city without people | −24 a day | Money | no |
+| Sandbox | No limit; Sandbox | Money | no |
+
+The button and the Money page ask one function (`moneyState`), so they never disagree. Tests: `living.test.tsx`, `playtestUi.test.tsx`, `tests/e2e/money.spec.ts` at 1440, 1280, 1024 and 375 px.
